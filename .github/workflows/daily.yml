@@ -1,0 +1,68 @@
+name: Atualização diária do dashboard
+
+on:
+  schedule:
+    - cron: "30 9 * * *"   # ~06:30 BRT (UTC-3)
+  workflow_dispatch:        # permite rodar manualmente pelo painel do GitHub
+
+permissions:
+  contents: write           # para commitar o dashboard.json + histórico
+
+concurrency:
+  group: daily-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Coletar dados + gerar dashboard.json
+        working-directory: collector
+        env:
+          INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          META_API_VERSION: ${{ secrets.META_API_VERSION }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: uv run collect.py
+
+      - name: Renovar token do Instagram e regravar no secret (se houver GH_PAT)
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "GH_PAT ausente — pulando refresh (token IG dura ~60 dias; configure GH_PAT para renovar sozinho)."
+            exit 0
+          fi
+          NEW=$(uv run --with requests python - <<'PY'
+          import os, requests
+          tok = os.environ["INSTAGRAM_ACCESS_TOKEN"]
+          r = requests.get("https://graph.instagram.com/refresh_access_token",
+                           params={"grant_type": "ig_refresh_token", "access_token": tok}, timeout=30)
+          print(r.json().get("access_token", ""))
+          PY
+          )
+          if [ -n "$NEW" ]; then
+            echo "$NEW" | gh secret set INSTAGRAM_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY"
+            echo "Token renovado e regravado no secret."
+          else
+            echo "Refresh não retornou token novo — mantendo o atual."
+          fi
+
+      - name: Commit do dashboard + histórico
+        run: |
+          git config user.name  "emaus-dashboard-bot"
+          git config user.email "bot@coletivoemaus.com"
+          git add web/data/dashboard.json data/history/ 2>/dev/null || true
+          if git diff --staged --quiet; then
+            echo "Sem mudanças para commitar."
+          else
+            git commit -m "chore: atualização diária do dashboard ($(date -u +%F))"
+            git push
+          fi

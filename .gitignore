@@ -1,0 +1,23 @@
+# Segredos — NUNCA commitar
+.env
+*.env
+**/.env
+
+# Ambiente Python do coletor
+collector/.venv/
+**/__pycache__/
+*.pyc
+
+# Estado interno do coletor (não público)
+data/cache/
+data/dashboard.json          # artefato antigo (agora canônico em web/data/)
+
+# Logs e marcadores da automação local
+automation/*.log
+automation/.last_refresh
+
+# macOS
+.DS_Store
+
+# NÃO ignorar: data/history/*.jsonl (persistidos entre runs do Actions)
+#               web/data/dashboard.json (artefato público servido)

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.emaus.dashboard.daily</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/mac/Documents/Emaús/Estrutura/dashboard/automation/run_daily.sh</string>
+    </array>
+
+    <!-- Dispara todo dia às 06:30. Se o Mac estiver dormindo, roda no próximo wake. -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>6</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/mac/Documents/Emaús/Estrutura/dashboard/automation/launchd.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/mac/Documents/Emaús/Estrutura/dashboard/automation/launchd.err.log</string>
+</dict>
+</plist>

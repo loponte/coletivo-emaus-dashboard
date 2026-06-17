@@ -1,0 +1,10 @@
+[project]
+name = "emaus-ig-dashboard-collector"
+version = "0.1.0"
+description = "Coletor diário de analytics do Instagram (@coletivo_emaus) para o dashboard"
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+    "tzdata>=2024.1",
+]

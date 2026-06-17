@@ -1,0 +1,303 @@
+"""
+collect.py — Pipeline diário do dashboard de analytics do @coletivo_emaus.
+
+Fluxo:
+  1. Snapshot de perfil/demografia/alcance/stories  -> data/history/*.jsonl
+  2. Coleta incremental de insights de mídia (janela 90d) -> data/cache/media_insights.json
+  3. Análise (7/30/90d) via analyze.py
+  4. Seções de IA (7-9) via gemini.py
+  5. Escreve data/dashboard.json (único arquivo lido pelo front-end)
+
+Uso:  uv run collect.py            (coleta normal)
+      uv run collect.py --no-ai    (pula a geração via Gemini)
+"""
+from __future__ import annotations
+import argparse
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import ig_api
+import analyze
+import gemini
+
+_HERE = Path(__file__).resolve().parent
+DATA = _HERE.parent / "data"
+HISTORY = DATA / "history"
+CACHE = DATA / "cache"
+# Artefato público servido pela web (Cloudflare Pages serve a pasta web/).
+DASHBOARD_JSON = _HERE.parent / "web" / "data" / "dashboard.json"
+MEDIA_CACHE = CACHE / "media_insights.json"
+
+try:
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("America/Sao_Paulo")
+except Exception:
+    TZ = timezone(timedelta(hours=-3))
+
+WINDOW_DAYS = 90          # janela máxima de mídia analisada
+REFRESH_DAYS = 30         # posts < 30d têm insights re-buscados (métricas ainda mudam)
+
+
+# ---- utilidades de persistência ----------------------------------------------
+
+def _append_jsonl(path: Path, record: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def _read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                pass
+    return out
+
+
+def _today() -> str:
+    return datetime.now(TZ).strftime("%Y-%m-%d")
+
+
+def _upsert_daily(path: Path, record: dict) -> None:
+    """Append diário idempotente: substitui o registro de hoje se já existir."""
+    existing = [r for r in _read_jsonl(path) if r.get("date") != record["date"]]
+    existing.append(record)
+    existing.sort(key=lambda r: r.get("date", ""))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        for r in existing:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+# ---- etapas ------------------------------------------------------------------
+
+def snapshot_profile() -> dict:
+    print("· perfil...")
+    p = ig_api.profile()
+    _upsert_daily(HISTORY / "followers.jsonl", {
+        "date": _today(),
+        "followers": p.get("followers_count"),
+        "follows": p.get("follows_count"),
+        "media_count": p.get("media_count"),
+    })
+    return p
+
+
+def snapshot_demographics() -> dict:
+    print("· demografia...")
+    demo = ig_api.demographics()
+    _upsert_daily(HISTORY / "demographics.jsonl", {"date": _today(), **demo})
+    return demo
+
+
+def snapshot_account_reach() -> dict:
+    print("· alcance da conta...")
+    ar = ig_api.account_reach()
+    _upsert_daily(HISTORY / "account_reach.jsonl", {"date": _today(), **ar})
+    return ar
+
+
+def snapshot_stories() -> list[dict]:
+    print("· stories ativos...")
+    st = ig_api.stories()
+    _upsert_daily(HISTORY / "stories.jsonl", {"date": _today(), "stories": st})
+    return st
+
+
+def collect_media() -> list[dict]:
+    """Lista mídia da janela e busca insights com cache incremental."""
+    print(f"· mídia (últimos {WINDOW_DAYS} dias)...")
+    cutoff = datetime.now(TZ) - timedelta(days=WINDOW_DAYS)
+    refresh_cutoff = datetime.now(TZ) - timedelta(days=REFRESH_DAYS)
+
+    cache = {}
+    if MEDIA_CACHE.exists():
+        cache = json.loads(MEDIA_CACHE.read_text(encoding="utf-8"))
+
+    def too_old(item):
+        ts = item.get("timestamp")
+        if not ts:
+            return False
+        t = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S%z")
+        return t < cutoff
+
+    media = []
+    fetched = 0
+    for item in ig_api.paginate(
+        f"{ig_api.IG_ID}/media",
+        {"fields": ig_api.MEDIA_FIELDS, "limit": 50},
+        stop_when=too_old,
+    ):
+        if too_old(item):
+            break
+        mid = item["id"]
+        t = datetime.strptime(item["timestamp"], "%Y-%m-%dT%H:%M:%S%z")
+        cached = cache.get(mid)
+        need = (
+            cached is None
+            or t >= refresh_cutoff            # recente: métricas ainda mudam
+            or "insights" not in cached
+        )
+        if need:
+            item["insights"] = ig_api.media_insights(mid, item.get("media_product_type"))
+            fetched += 1
+        else:
+            item["insights"] = cached["insights"]
+        cache[mid] = item
+        media.append(item)
+
+    CACHE.mkdir(parents=True, exist_ok=True)
+    MEDIA_CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+    print(f"  {len(media)} posts na janela · {fetched} insights buscados (resto do cache)")
+    return media
+
+
+def build_growth_series(current_followers: int) -> dict:
+    """Curva de seguidores: reconstrução retroativa (follower_count, 90d) +
+    snapshots diários próprios (precedência). Calcula a taxa de crescimento real.
+    """
+    # 1) snapshots próprios (medição exata, point-in-time)
+    snapshots = {r["date"]: r["followers"]
+                 for r in _read_jsonl(HISTORY / "followers.jsonl") if r.get("followers")}
+
+    # 2) ganhos diários reais via API (paginado em janelas de 30d)
+    api_gains = ig_api.follower_count_series(90)
+    gains = {g["date"]: g["gain"] for g in api_gains}
+
+    # 3) reconstrói a curva cumulativa ancorada no total atual, andando para trás
+    today = datetime.now(TZ).date()
+    cum = {today.isoformat(): current_followers}
+    if api_gains:
+        earliest = min(datetime.strptime(g["date"], "%Y-%m-%d").date() for g in api_gains)
+        cur = today
+        while cur > earliest:
+            prev = cur - timedelta(days=1)
+            gain_cur = gains.get(cur.isoformat(), 0)        # follows ganhos DURANTE 'cur'
+            cum[prev.isoformat()] = cum[cur.isoformat()] - gain_cur
+            cur = prev
+
+    # 4) mescla: snapshot real tem precedência sobre o valor reconstruído
+    all_dates = sorted(set(cum) | set(snapshots))
+    series = []
+    for d in all_dates:
+        if d in snapshots:
+            series.append({"date": d, "followers": snapshots[d], "source": "snapshot"})
+        else:
+            series.append({"date": d, "followers": round(cum[d]), "source": "api"})
+
+    # 5) métricas de crescimento (a partir dos ganhos reais)
+    gain_vals = [g["gain"] for g in api_gains]
+    net_30d = sum(gain_vals[-30:])
+    net_7d = sum(gain_vals[-7:])
+    base_30d = current_followers - net_30d
+    growth_30d_pct = round(net_30d / base_30d * 100, 2) if base_30d else None
+
+    last7 = gain_vals[-7:]
+    prev7 = gain_vals[-14:-7]
+    avg_last7 = sum(last7) / len(last7) if last7 else 0
+    avg_prev7 = sum(prev7) / len(prev7) if prev7 else 0
+    if not prev7:
+        trend = "coletando"
+    elif avg_last7 > avg_prev7 * 1.05:
+        trend = "acelerando"
+    elif avg_last7 < avg_prev7 * 0.95:
+        trend = "desacelerando"
+    else:
+        trend = "estável"
+
+    measured = sorted(snapshots)
+    return {
+        "series": series,
+        "daily_net": api_gains,                  # [{date, gain}]
+        "history_since": series[0]["date"] if series else _today(),
+        "measured_since": measured[0] if measured else _today(),
+        "growth_rate_monthly_pct": growth_30d_pct,
+        "net_30d": net_30d,
+        "net_7d": net_7d,
+        "avg_daily_7d": round(avg_last7, 1),
+        "trend": trend,
+        "note": "Curva reconstruída via follower_count da API (estimativa de até ~90 "
+                "dias) e medida com precisão pelos snapshots diários a partir de "
+                + (measured[0] if measured else _today()) + ".",
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-ai", action="store_true", help="pula geração via Gemini")
+    args = ap.parse_args()
+
+    print(f"== Coleta {_today()} · @{ig_api.os.getenv('INSTAGRAM_USERNAME','?')} ==")
+    try:
+        profile = snapshot_profile()
+        demographics = snapshot_demographics()
+        account_reach = snapshot_account_reach()
+        stories = snapshot_stories()
+        media = collect_media()
+    except ig_api.IGError as exc:
+        print(f"ERRO de API: {exc}", file=sys.stderr)
+        return 1
+
+    print("· evolução de seguidores + alcance (séries temporais)...")
+    growth = build_growth_series(profile.get("followers_count"))
+    reach_evolution = ig_api.reach_series(30)
+
+    print("· analisando...")
+    analysis = analyze.analyze(media)
+
+    ai_sections = None
+    if not args.no_ai:
+        print("· gerando seções de IA (Gemini)...")
+        ai_sections = gemini.generate(
+            analysis["windows"]["30d"], profile, demographics
+        )
+        print(f"  fonte: {ai_sections.get('_source')}")
+
+    dashboard = {
+        "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
+        "account": {
+            "username": profile.get("username"),
+            "followers": profile.get("followers_count"),
+            "follows": profile.get("follows_count"),
+            "media_count": profile.get("media_count"),
+            "biography": profile.get("biography"),
+            "profile_picture_url": profile.get("profile_picture_url"),
+        },
+        "account_reach": account_reach,
+        "reach_series": reach_evolution,
+        "growth": growth,
+        "demographics": demographics,
+        "stories_today": stories,
+        "analysis": analysis,
+        "ai": ai_sections,
+        "gaps": {
+            "follower_history": "Evolução de seguidores reconstruída via follower_count "
+                                "(estimativa, desde " + growth["history_since"] + "); "
+                                "medições exatas pelos snapshots a partir de "
+                                + growth["measured_since"] + ".",
+            "views_series": "Views por dia não vêm em série na API (só agregado) — usamos "
+                            "views por post e o total diário da conta.",
+            "market_benchmark": "Benchmarks de mercado não existem na API orgânica — "
+                                "usamos a média histórica da própria conta como referência.",
+            "impressions": "‘Impressões’ correspondem à métrica `views` (impressions "
+                           "foi descontinuada pela Meta).",
+        },
+    }
+    DASHBOARD_JSON.parent.mkdir(parents=True, exist_ok=True)
+    DASHBOARD_JSON.write_text(
+        json.dumps(dashboard, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(f"OK -> {DASHBOARD_JSON}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
