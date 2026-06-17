@@ -32,35 +32,91 @@
   </script>
   <style>
     :root {
-      --bg-grad-1: rgba(139,92,246,0.12); --bg-grad-2: rgba(59,130,246,0.12); --bg: #060912;
-      --card-from: rgba(20,29,49,0.85); --card-to: rgba(15,22,38,0.85); --card-border: rgba(255,255,255,0.07);
-      --glass-bg: rgba(255,255,255,0.07); --glass-border: rgba(255,255,255,0.16);
-      --scroll: #1b2640; --nav-active: #fff;
+      --bg: #05070e; --scroll: #1b2640; --nav-active: #fff;
+      /* aurora (escuro) */
+      --aur-base: #05070e;
+      --aur-1: rgba(139,92,246,0.42); --aur-2: rgba(59,130,246,0.40);
+      --aur-3: rgba(236,72,153,0.30); --aur-4: rgba(34,211,238,0.28);
+      /* Liquid Glass — escuro (marcante, refinado) */
+      --lg-blur: 20px; --lg-sat: 185%; --lg-bri: 1.12;
+      --lg-fill-a: rgba(255,255,255,0.11); --lg-fill-b: rgba(255,255,255,0.03);
+      --lgst-a: rgba(10,14,28,0.66); --lgst-b: rgba(8,11,22,0.74);
+      --lgs-a: rgba(22,30,52,0.62); --lgs-b: rgba(13,19,36,0.70);
+      --lg-rim-top: rgba(255,255,255,0.55); --lg-rim-bot: rgba(255,255,255,0.08);
+      --lg-sheen: rgba(255,255,255,0.13);
+      --lg-shadow: 0 18px 50px -18px rgba(0,0,0,0.65);
+      --lg-inset: rgba(255,255,255,0.16); --lg-glow: rgba(130,150,255,0.10);
       color-scheme: dark;
     }
     html.light {
-      --bg-grad-1: rgba(139,92,246,0.20); --bg-grad-2: rgba(59,130,246,0.18); --bg: #e8edf6;
-      --card-from: rgba(255,255,255,0.82); --card-to: rgba(255,255,255,0.62); --card-border: rgba(15,23,42,0.10);
-      --glass-bg: rgba(255,255,255,0.55); --glass-border: rgba(255,255,255,0.85);
-      --scroll: #c3ccdb; --nav-active: #0b1220;
+      --bg: #e9eef8; --scroll: #c3ccdb; --nav-active: #0b1220;
+      /* aurora (claro) — mais saturado e visível */
+      --aur-base: #eaeef8;
+      --aur-1: rgba(139,92,246,0.46); --aur-2: rgba(59,130,246,0.44);
+      --aur-3: rgba(236,72,153,0.40); --aur-4: rgba(34,211,238,0.42);
+      /* Liquid Glass — claro (BEM evidente) */
+      --lg-blur: 22px; --lg-sat: 200%; --lg-bri: 1.10;
+      --lg-fill-a: rgba(255,255,255,0.55); --lg-fill-b: rgba(255,255,255,0.26);
+      --lgst-a: rgba(255,255,255,0.78); --lgst-b: rgba(255,255,255,0.60);
+      --lgs-a: rgba(255,255,255,0.72); --lgs-b: rgba(255,255,255,0.55);
+      --lg-rim-top: rgba(255,255,255,0.98); --lg-rim-bot: rgba(255,255,255,0.30);
+      --lg-sheen: rgba(255,255,255,0.70);
+      --lg-shadow: 0 18px 46px -20px rgba(30,41,59,0.40);
+      --lg-inset: rgba(255,255,255,0.90); --lg-glow: rgba(255,255,255,0.30);
       color-scheme: light;
     }
-    body { min-height: 100vh; background:
-      radial-gradient(1200px 600px at 80% -10%, var(--bg-grad-1), transparent 60%),
-      radial-gradient(900px 500px at -10% 10%, var(--bg-grad-2), transparent 55%),
-      var(--bg); }
+    html, body { overflow-x: clip; }
+    body { min-height: 100vh; background: var(--aur-base); }
+
+    /* ===== Aurora animada (a luz que o vidro refrata) ===== */
+    #aurora { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+    #aurora span { position: absolute; border-radius: 50%; filter: blur(64px); opacity: .92; will-change: transform; }
+    .aur-a { width: 48vw; height: 48vw; left: -8vw; top: -8vw;  background: radial-gradient(circle at 35% 35%, var(--aur-1), transparent 70%); animation: drift1 27s ease-in-out infinite alternate; }
+    .aur-b { width: 52vw; height: 52vw; right:-12vw; top: -12vw; background: radial-gradient(circle at 60% 40%, var(--aur-2), transparent 70%); animation: drift2 33s ease-in-out infinite alternate; }
+    .aur-c { width: 46vw; height: 46vw; left:  8vw; bottom:-18vw; background: radial-gradient(circle at 50% 50%, var(--aur-3), transparent 70%); animation: drift3 30s ease-in-out infinite alternate; }
+    .aur-d { width: 40vw; height: 40vw; right:  2vw; bottom:-12vw; background: radial-gradient(circle at 50% 50%, var(--aur-4), transparent 70%); animation: drift1 38s ease-in-out infinite alternate-reverse; }
+    @keyframes drift1 { from { transform: translate3d(0,0,0) scale(1);    } to { transform: translate3d(6vw,4vw,0) scale(1.12);  } }
+    @keyframes drift2 { from { transform: translate3d(0,0,0) scale(1.05); } to { transform: translate3d(-5vw,6vw,0) scale(0.96); } }
+    @keyframes drift3 { from { transform: translate3d(0,0,0) scale(1);    } to { transform: translate3d(4vw,-5vw,0) scale(1.1); } }
+
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    .card { background: linear-gradient(180deg, var(--card-from), var(--card-to));
-      border: 1px solid var(--card-border);
-      backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%); }
-    .glass { background: var(--glass-bg); border: 1px solid var(--glass-border);
-      backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%); }
+
+    /* ===== Liquid Glass — material ===== */
+    .lg, .lg-strong, .lg-solid, .card, .glass {
+      position: relative; isolation: isolate; border: 0;
+      background: linear-gradient(135deg, var(--lg-fill-a), var(--lg-fill-b));
+      -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bri));
+      backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bri));
+      box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-inset), inset 0 -26px 42px -32px var(--lg-glow);
+    }
+    .card, .lg-solid { background: linear-gradient(135deg, var(--lgs-a), var(--lgs-b));
+      /* sem backdrop-filter nos ~20 cards de dados (perf: aurora animada não reborra cada um) */
+      -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .lg-strong { background: linear-gradient(135deg, var(--lgst-a), var(--lgst-b)); }
+    /* sheen no topo */
+    .lg::before, .lg-strong::before, .lg-solid::before, .card::before, .glass::before {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+      background: linear-gradient(180deg, var(--lg-sheen) 0%, transparent 44%);
+    }
+    /* rim especular (brilho de borda + leve cromático) */
+    .lg::after, .lg-strong::after, .lg-solid::after, .card::after, .glass::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+      background: linear-gradient(135deg, var(--lg-rim-top) 0%, rgba(180,220,255,0.20) 22%, rgba(255,255,255,0) 48%, var(--lg-rim-bot) 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    /* conteúdo acima dos pseudos */
+    .lg > *, .lg-strong > *, .lg-solid > *, .card > *, .glass > * { position: relative; z-index: 3; }
+    /* hover líquido (só chips/botões/links de vidro) */
+    .glass { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease; }
+    .glass:hover { transform: translateY(-1px); }
+
     .on-accent { color: #fff !important; }
     html.light .brand-logo { filter: invert(1); }
     .tnum { font-variant-numeric: tabular-nums; }
-    .nav-link.active { background: rgba(59,130,246,0.16); color: var(--nav-active); }
+    .nav-link.active { background: rgba(59,130,246,0.18); color: var(--nav-active); }
     .nav-link.active .nav-ico { color: #60a5fa; }
     .heat-cell { transition: transform .12s ease; }
     .heat-cell:hover { transform: scale(1.18); outline: 1px solid rgba(120,120,120,0.45); }
@@ -82,14 +138,31 @@
 
     /* ===== Drawer mobile ===== */
     #drawer.hidden { display: none; }
-    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+    /* ===== Performance no mobile: menos blur, sem hover-lift ===== */
+    @media (max-width: 640px) {
+      .lg, .lg-strong, .glass {
+        -webkit-backdrop-filter: blur(13px) saturate(170%) brightness(var(--lg-bri));
+        backdrop-filter: blur(13px) saturate(170%) brightness(var(--lg-bri));
+      }
+      #aurora span { filter: blur(52px); }
+      .glass:hover { transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, #aurora span { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
+  <!-- Aurora animada (fundo que o Liquid Glass refrata) -->
+  <div id="aurora" aria-hidden="true">
+    <span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span>
+  </div>
+
   <div class="flex min-h-screen">
 
     <!-- ===== SIDEBAR ===== -->
-    <aside class="hidden lg:flex w-64 shrink-0 flex-col border-r border-line bg-ink-800/60 backdrop-blur sticky top-0 h-screen">
+    <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen">
       <div class="flex items-center gap-3 px-6 h-20 border-b border-line">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
           <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
@@ -106,51 +179,62 @@
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
       <!-- Topbar -->
-      <header class="sticky top-0 z-30 bg-ink-900/80 backdrop-blur border-b border-line">
-        <div class="flex items-center gap-2 sm:gap-3 px-4 sm:px-8 h-16 lg:h-20">
-          <!-- mobile: hambúrguer -->
-          <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
-            <i data-lucide="menu" class="w-5 h-5"></i>
-          </button>
-          <!-- mobile: marca -->
-          <div class="lg:hidden flex items-center gap-2 min-w-0">
-            <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-7 h-7 object-contain shrink-0" />
-            <div class="leading-tight min-w-0">
-              <p class="font-display font-bold text-white text-sm leading-tight">Emaús</p>
-              <p class="text-[10px] text-slate-400 leading-tight">Analytics</p>
-            </div>
-          </div>
-          <!-- desktop: título -->
-          <div class="min-w-0 hidden lg:block">
-            <h1 class="font-display text-2xl font-bold text-white">Visão de Performance</h1>
-            <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
-          </div>
-          <div class="flex items-center gap-2 sm:gap-3 ml-auto">
-            <!-- period selector -->
-            <div class="inline-flex rounded-xl bg-ink-700 p-1 border border-line shrink-0" id="period-switch" role="tablist" aria-label="Período">
-              <button data-window="7d"  class="period-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400">7d</button>
-              <button data-window="30d" class="period-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400">30d</button>
-              <button data-window="90d" class="period-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400">90d</button>
-            </div>
-            <!-- account chip (telas grandes) -->
-            <div class="hidden xl:flex items-center gap-2.5 rounded-xl bg-ink-700 border border-line pl-2 pr-3 py-1.5">
-              <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
-              <div class="leading-tight">
-                <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
-                <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
+      <header class="sticky top-0 z-30 lg-strong">
+        <div class="px-4 sm:px-8">
+          <!-- linha 1 -->
+          <div class="flex items-center gap-2 sm:gap-3 h-16 lg:h-20">
+            <!-- mobile: hambúrguer -->
+            <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <!-- mobile: marca -->
+            <div class="lg:hidden flex items-center gap-2 min-w-0">
+              <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-7 h-7 object-contain shrink-0" />
+              <div class="leading-tight min-w-0">
+                <p class="font-display font-bold text-white text-sm leading-tight truncate">Emaús</p>
+                <p class="text-[10px] text-slate-400 leading-tight">Analytics</p>
               </div>
             </div>
-            <!-- toggle tema claro/escuro -->
-            <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro">
-              <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
-            </button>
-            <!-- logout (Cloudflare Access) -->
-            <a href="/cdn-cgi/access/logout" id="logout-btn"
-               class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
-               title="Encerrar sessão">
-              <i data-lucide="log-out" class="w-4 h-4"></i>
-              <span class="hidden md:inline">Sair</span>
-            </a>
+            <!-- desktop: título -->
+            <div class="min-w-0 hidden lg:block">
+              <h1 class="font-display text-2xl font-bold text-white">Visão de Performance</h1>
+              <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
+              <!-- period selector (desktop) -->
+              <div class="hidden lg:inline-flex glass rounded-xl p-1 shrink-0" role="tablist" aria-label="Período">
+                <button data-window="7d"  class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">7d</button>
+                <button data-window="30d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">30d</button>
+                <button data-window="90d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">90d</button>
+              </div>
+              <!-- account chip (telas grandes) -->
+              <div class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5">
+                <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
+                <div class="leading-tight">
+                  <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
+                  <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
+                </div>
+              </div>
+              <!-- toggle tema -->
+              <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro">
+                <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
+              </button>
+              <!-- logout -->
+              <a href="/cdn-cgi/access/logout" id="logout-btn"
+                 class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
+                 title="Encerrar sessão">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span class="hidden md:inline">Sair</span>
+              </a>
+            </div>
+          </div>
+          <!-- linha 2 (mobile): seletor de período full-width -->
+          <div class="lg:hidden pb-3">
+            <div class="glass flex w-full p-1 rounded-xl" role="tablist" aria-label="Período">
+              <button data-window="7d"  class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">7d</button>
+              <button data-window="30d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">30d</button>
+              <button data-window="90d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">90d</button>
+            </div>
           </div>
         </div>
       </header>
@@ -333,7 +417,7 @@
   <!-- ===== MENU MOBILE (drawer) ===== -->
   <div id="drawer" class="fixed inset-0 z-50 hidden lg:hidden" role="dialog" aria-modal="true" aria-label="Menu de navegação">
     <div id="drawer-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
-    <aside id="drawer-panel" class="glass absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
+    <aside id="drawer-panel" class="lg-strong absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
       <div class="flex items-center gap-3 mb-5">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0">
           <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
