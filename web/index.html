@@ -31,22 +31,57 @@
     };
   </script>
   <style>
-    :root { color-scheme: dark; }
-    body { background:
-      radial-gradient(1200px 600px at 80% -10%, rgba(139,92,246,0.10), transparent 60%),
-      radial-gradient(900px 500px at -10% 10%, rgba(59,130,246,0.10), transparent 55%),
-      #060912; }
+    :root {
+      --bg-grad-1: rgba(139,92,246,0.12); --bg-grad-2: rgba(59,130,246,0.12); --bg: #060912;
+      --card-from: rgba(20,29,49,0.85); --card-to: rgba(15,22,38,0.85); --card-border: rgba(255,255,255,0.07);
+      --glass-bg: rgba(255,255,255,0.07); --glass-border: rgba(255,255,255,0.16);
+      --scroll: #1b2640; --nav-active: #fff;
+      color-scheme: dark;
+    }
+    html.light {
+      --bg-grad-1: rgba(139,92,246,0.20); --bg-grad-2: rgba(59,130,246,0.18); --bg: #e8edf6;
+      --card-from: rgba(255,255,255,0.82); --card-to: rgba(255,255,255,0.62); --card-border: rgba(15,23,42,0.10);
+      --glass-bg: rgba(255,255,255,0.55); --glass-border: rgba(255,255,255,0.85);
+      --scroll: #c3ccdb; --nav-active: #0b1220;
+      color-scheme: light;
+    }
+    body { min-height: 100vh; background:
+      radial-gradient(1200px 600px at 80% -10%, var(--bg-grad-1), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, var(--bg-grad-2), transparent 55%),
+      var(--bg); }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-thumb { background: #1b2640; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    .card { background: linear-gradient(180deg, rgba(20,29,49,0.85), rgba(15,22,38,0.85));
-      border: 1px solid var(--tw-line, rgba(255,255,255,0.07)); backdrop-filter: blur(6px); }
+    .card { background: linear-gradient(180deg, var(--card-from), var(--card-to));
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%); }
+    .glass { background: var(--glass-bg); border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%); }
+    .on-accent { color: #fff !important; }
+    html.light .brand-logo { filter: invert(1); }
     .tnum { font-variant-numeric: tabular-nums; }
-    .nav-link.active { background: rgba(59,130,246,0.14); color: #fff; }
+    .nav-link.active { background: rgba(59,130,246,0.16); color: var(--nav-active); }
     .nav-link.active .nav-ico { color: #60a5fa; }
     .heat-cell { transition: transform .12s ease; }
-    .heat-cell:hover { transform: scale(1.18); outline: 1px solid rgba(255,255,255,0.25); }
+    .heat-cell:hover { transform: scale(1.18); outline: 1px solid rgba(120,120,120,0.45); }
     [x-cloak] { display: none; }
+
+    /* ===== Light mode: re-tint as utilidades de cor usadas ===== */
+    html.light body { color: #1e293b; }
+    html.light .text-white { color: #0b1220 !important; }
+    html.light .text-slate-200 { color: #1e293b !important; }
+    html.light .text-slate-300 { color: #334155 !important; }
+    html.light .text-slate-400 { color: #475569 !important; }
+    html.light .text-slate-500 { color: #64748b !important; }
+    html.light .bg-ink-900\/80 { background: rgba(248,250,252,0.85) !important; }
+    html.light .bg-ink-800\/60 { background: rgba(248,250,252,0.70) !important; }
+    html.light .bg-ink-700 { background: #ffffff !important; }
+    html.light .bg-ink-600 { background: #e2e8f0 !important; }
+    html.light .bg-ink-500 { background: #e2e8f0 !important; }
+    html.light .border-line { border-color: rgba(15,23,42,0.10) !important; }
+
+    /* ===== Drawer mobile ===== */
+    #drawer.hidden { display: none; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -57,7 +92,7 @@
     <aside class="hidden lg:flex w-64 shrink-0 flex-col border-r border-line bg-ink-800/60 backdrop-blur sticky top-0 h-screen">
       <div class="flex items-center gap-3 px-6 h-20 border-b border-line">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
-          <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="w-full h-full object-contain" />
+          <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
         </div>
         <div>
           <p class="font-display font-bold text-white leading-tight">Emaús</p>
@@ -65,42 +100,53 @@
         </div>
       </div>
       <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm" id="nav"></nav>
-      <div class="px-3 pb-4">
-        <div class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-slate-500 cursor-not-allowed select-none border border-dashed border-line">
-          <i data-lucide="package" class="w-4 h-4"></i>
-          <span>Estoque (Bling)</span>
-          <span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-ink-600 text-slate-400">em breve</span>
-        </div>
-      </div>
+      <div class="px-3 pb-4" id="estoque-desktop"></div>
     </aside>
 
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
       <!-- Topbar -->
-      <header class="sticky top-0 z-20 bg-ink-900/80 backdrop-blur border-b border-line">
-        <div class="flex flex-wrap items-center gap-4 px-5 sm:px-8 h-auto py-4 lg:h-20 lg:py-0">
-          <div class="min-w-0">
-            <h1 class="font-display text-xl sm:text-2xl font-bold text-white">Visão de Performance</h1>
+      <header class="sticky top-0 z-30 bg-ink-900/80 backdrop-blur border-b border-line">
+        <div class="flex items-center gap-2 sm:gap-3 px-4 sm:px-8 h-16 lg:h-20">
+          <!-- mobile: hambúrguer -->
+          <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <!-- mobile: marca -->
+          <div class="lg:hidden flex items-center gap-2 min-w-0">
+            <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-7 h-7 object-contain shrink-0" />
+            <div class="leading-tight min-w-0">
+              <p class="font-display font-bold text-white text-sm leading-tight">Emaús</p>
+              <p class="text-[10px] text-slate-400 leading-tight">Analytics</p>
+            </div>
+          </div>
+          <!-- desktop: título -->
+          <div class="min-w-0 hidden lg:block">
+            <h1 class="font-display text-2xl font-bold text-white">Visão de Performance</h1>
             <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
           </div>
-          <div class="flex items-center gap-3 ml-auto">
+          <div class="flex items-center gap-2 sm:gap-3 ml-auto">
             <!-- period selector -->
-            <div class="inline-flex rounded-xl bg-ink-700 p-1 border border-line" id="period-switch" role="tablist" aria-label="Período">
-              <button data-window="7d"  class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">7d</button>
-              <button data-window="30d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">30d</button>
-              <button data-window="90d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">90d</button>
+            <div class="inline-flex rounded-xl bg-ink-700 p-1 border border-line shrink-0" id="period-switch" role="tablist" aria-label="Período">
+              <button data-window="7d"  class="period-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400">7d</button>
+              <button data-window="30d" class="period-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400">30d</button>
+              <button data-window="90d" class="period-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400">90d</button>
             </div>
-            <!-- account chip -->
-            <div class="hidden sm:flex items-center gap-2.5 rounded-xl bg-ink-700 border border-line pl-2 pr-3 py-1.5">
+            <!-- account chip (telas grandes) -->
+            <div class="hidden xl:flex items-center gap-2.5 rounded-xl bg-ink-700 border border-line pl-2 pr-3 py-1.5">
               <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
               <div class="leading-tight">
                 <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
                 <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
               </div>
             </div>
+            <!-- toggle tema claro/escuro -->
+            <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro">
+              <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
+            </button>
             <!-- logout (Cloudflare Access) -->
             <a href="/cdn-cgi/access/logout" id="logout-btn"
-               class="inline-flex items-center gap-1.5 rounded-xl bg-ink-700 border border-line px-3 py-2 text-sm text-slate-300 hover:text-white hover:border-brand-red/40 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-red/40"
+               class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
                title="Encerrar sessão">
               <i data-lucide="log-out" class="w-4 h-4"></i>
               <span class="hidden md:inline">Sair</span>
@@ -282,6 +328,28 @@
         </footer>
       </div>
     </main>
+  </div>
+
+  <!-- ===== MENU MOBILE (drawer) ===== -->
+  <div id="drawer" class="fixed inset-0 z-50 hidden lg:hidden" role="dialog" aria-modal="true" aria-label="Menu de navegação">
+    <div id="drawer-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+    <aside id="drawer-panel" class="glass absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0">
+          <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
+        </div>
+        <div class="leading-tight">
+          <p class="font-display font-bold text-white">Emaús</p>
+          <p class="text-xs text-slate-400">Analytics</p>
+        </div>
+        <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white" aria-label="Fechar menu">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <nav id="nav-mobile" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
+      <div id="estoque-mobile" class="pt-3"></div>
+      <p class="text-[11px] text-slate-500 mt-3" id="updated-at-m"></p>
+    </aside>
   </div>
 
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4"></div>

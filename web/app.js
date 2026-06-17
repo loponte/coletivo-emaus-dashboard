@@ -5,8 +5,25 @@ const C = {
   blue: '#3b82f6', violet: '#8b5cf6', amber: '#f59e0b', pink: '#ec4899',
   green: '#10b981', red: '#ef4444', cyan: '#22d3ee', slate: '#94a3b8',
   grid: 'rgba(255,255,255,0.06)', text: '#cbd5e1',
+  tooltipBg: '#0a0f1c', tooltipText: '#e2e8f0',
 };
 const FMT_COLOR = { Reels: C.pink, Carrossel: C.violet, Imagem: C.amber };
+
+const THEME_KEY = 'emaus-theme';
+
+// Botão glassmorphism "Estoque (Bling) — em breve" (sidebar + drawer)
+const ESTOQUE_HTML = `
+  <button class="glass w-full rounded-xl px-3 py-3 flex items-center gap-3 cursor-not-allowed select-none" disabled
+          title="Em breve: integração de estoque com o Bling">
+    <span class="grid place-items-center w-9 h-9 rounded-lg bg-gradient-to-br from-brand-amber/30 to-brand-pink/30 shrink-0">
+      <i data-lucide="package" class="w-4 h-4 text-brand-amber"></i>
+    </span>
+    <span class="text-left min-w-0">
+      <span class="block text-sm font-semibold text-white leading-tight">Estoque (Bling)</span>
+      <span class="block text-[10px] text-slate-400 leading-tight">controle de estoque</span>
+    </span>
+    <span class="on-accent ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gradient-to-r from-brand-amber to-brand-pink shrink-0">em breve</span>
+  </button>`;
 
 const NAV = [
   ['sec-overview', 'Visão geral', 'layout-dashboard'],
@@ -48,6 +65,7 @@ function showError(msg) {
 // ---------- boot ----------
 async function boot() {
   buildNav();
+  applyTheme(currentTheme(), false);   // aplica tema salvo antes de renderizar
   try {
     const res = await fetch('data/dashboard.json', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -62,6 +80,35 @@ async function boot() {
   loadIdentity();
   lucide.createIcons();
 }
+
+// ---------- tema (claro/escuro) ----------
+function currentTheme() { return localStorage.getItem(THEME_KEY) || 'dark'; }
+
+function setChartPalette(theme) {
+  if (theme === 'light') {
+    C.grid = 'rgba(15,23,42,0.10)'; C.text = '#334155'; C.slate = '#64748b';
+    C.tooltipBg = '#ffffff'; C.tooltipText = '#0f172a';
+  } else {
+    C.grid = 'rgba(255,255,255,0.06)'; C.text = '#cbd5e1'; C.slate = '#94a3b8';
+    C.tooltipBg = '#0a0f1c'; C.tooltipText = '#e2e8f0';
+  }
+}
+
+function applyTheme(theme, rerender) {
+  const html = document.documentElement;
+  html.classList.toggle('light', theme === 'light');
+  html.classList.toggle('dark', theme !== 'light');
+  localStorage.setItem(THEME_KEY, theme);
+  setChartPalette(theme);
+  const wrap = $('theme-icon-wrap');
+  if (wrap) wrap.innerHTML = `<i data-lucide="${theme === 'light' ? 'moon' : 'sun'}" class="w-5 h-5"></i>`;
+  if (rerender && DATA) { renderStatic(); setWindow(WINDOW); }
+  lucide.createIcons();
+}
+
+// ---------- drawer (menu mobile) ----------
+function openDrawer() { const d = $('drawer'); if (d) { d.classList.remove('hidden'); lucide.createIcons(); } }
+function closeDrawer() { const d = $('drawer'); if (d) d.classList.add('hidden'); }
 
 // Mostra quem está logado (Cloudflare Access) no botão Sair. Silencioso fora do Access.
 async function loadIdentity() {
@@ -81,16 +128,29 @@ async function loadIdentity() {
 }
 
 function buildNav() {
-  const nav = $('nav');
-  NAV.forEach(([id, label, ico]) => {
-    const a = el('a', 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-slate-400 hover:text-white hover:bg-ink-700/60 transition-colors cursor-pointer');
-    a.href = '#' + id;
-    a.dataset.target = id;
-    a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
-    nav.appendChild(a);
+  const containers = [['nav', false], ['nav-mobile', true]];
+  containers.forEach(([cid, isMobile]) => {
+    const nav = $(cid);
+    if (!nav) return;
+    NAV.forEach(([id, label, ico]) => {
+      const a = el('a', 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-slate-400 hover:text-white hover:bg-ink-700/60 transition-colors cursor-pointer');
+      a.href = '#' + id;
+      a.dataset.target = id;
+      a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
+      if (isMobile) a.addEventListener('click', closeDrawer);
+      nav.appendChild(a);
+    });
   });
+  // botão Estoque (glass) nos dois lugares
+  ['estoque-desktop', 'estoque-mobile'].forEach((id) => { const c = $(id); if (c) c.innerHTML = ESTOQUE_HTML; });
+  // controles
   document.querySelectorAll('.period-btn').forEach((b) =>
     b.addEventListener('click', () => setWindow(b.dataset.window)));
+  $('hamburger') && $('hamburger').addEventListener('click', openDrawer);
+  $('drawer-close') && $('drawer-close').addEventListener('click', closeDrawer);
+  $('drawer-backdrop') && $('drawer-backdrop').addEventListener('click', closeDrawer);
+  $('theme-toggle') && $('theme-toggle').addEventListener('click',
+    () => applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true));
 }
 
 // ---------- static (não-janelado) ----------
@@ -100,7 +160,9 @@ function renderStatic() {
   $('acc-followers').textContent = nf(a.followers) + ' seguidores';
   if (a.profile_picture_url) $('acc-pic').src = a.profile_picture_url;
   $('acc-pic').onerror = () => { $('acc-pic').style.display = 'none'; };
-  $('updated-at').textContent = 'Atualizado em ' + new Date(DATA.generated_at).toLocaleString('pt-BR');
+  const upTxt = 'Atualizado em ' + new Date(DATA.generated_at).toLocaleString('pt-BR');
+  if ($('updated-at')) $('updated-at').textContent = upTxt;
+  if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;
 
   renderGrowth();
   renderDemographics();
@@ -221,7 +283,7 @@ function renderAI() {
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     const col = impColor[r.impacto] || C.slate;
     c.innerHTML = `
-      <div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold text-white" style="background:${C.blue}">${i + 1}</div>
+      <div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.blue}">${i + 1}</div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
           <p class="font-semibold text-white">${r.acao}</p>
@@ -429,7 +491,7 @@ function mkChart(id, type, data, opts = {}) {
     options: {
       responsive: true, maintainAspectRatio: false,
       animation: reduce ? false : { duration: 500 },
-      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0a0f1c', borderColor: C.grid, borderWidth: 1, padding: 10 }, ...(opts.plugins || {}) },
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: C.tooltipBg, titleColor: C.tooltipText, bodyColor: C.tooltipText, borderColor: C.grid, borderWidth: 1, padding: 10 }, ...(opts.plugins || {}) },
       cutout: opts.cutout,
       indexAxis: opts.indexAxis,
       scales: opts.scales,
@@ -440,12 +502,12 @@ function mkChart(id, type, data, opts = {}) {
 // ---------- scrollspy ----------
 function setupScrollSpy() {
   const links = document.querySelectorAll('.nav-link');
-  const byId = {}; links.forEach((l) => byId[l.dataset.target] = l);
   const obs = new IntersectionObserver((entries) => {
     entries.forEach((e) => {
       if (e.isIntersecting) {
         links.forEach((l) => l.classList.remove('active'));
-        if (byId[e.target.id]) byId[e.target.id].classList.add('active');
+        document.querySelectorAll('.nav-link[data-target="' + e.target.id + '"]')
+          .forEach((l) => l.classList.add('active'));
       }
     });
   }, { rootMargin: '-20% 0px -70% 0px' });
