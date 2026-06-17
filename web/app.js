@@ -59,7 +59,25 @@ async function boot() {
   renderStatic();
   setWindow('30d');
   setupScrollSpy();
+  loadIdentity();
   lucide.createIcons();
+}
+
+// Mostra quem está logado (Cloudflare Access) no botão Sair. Silencioso fora do Access.
+async function loadIdentity() {
+  const btn = $('logout-btn');
+  if (!btn) return;
+  try {
+    const r = await fetch('/cdn-cgi/access/get-identity', { cache: 'no-store' });
+    if (!r.ok) return;
+    const id = await r.json();
+    const email = id.email || (id.identity && id.identity.email);
+    if (email) {
+      btn.title = 'Sair — ' + email;
+      const lbl = btn.querySelector('span');
+      if (lbl) lbl.textContent = 'Sair';
+    }
+  } catch (_) { /* rodando local, fora do Access — botão segue como link simples */ }
 }
 
 function buildNav() {
