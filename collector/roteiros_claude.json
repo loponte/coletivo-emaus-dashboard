@@ -1,83 +1,86 @@
 [
   {
-    "baseado_em": "Reel 'Vila Nazaré' (02/06) — 2.922 interações, 344 compartilhamentos, ~12,5s de retenção média",
-    "por_que_esse_padrao": "Foi o reel de maior engajamento e recirculação do mês: humor de futebol de várzea + narração estilo meme + mensagem espiritual. Retenção alta (~12,5s) e muito compartilhamento. Aqui a gente replica o FORMATO que deu certo (não o jogo da Vila Nazaré), com um tema novo.",
-    "titulo": "Davi × Golias — a maior zebra da várzea",
-    "tema": "1 Samuel 17 — Davi e Golias, lido como um racha de várzea onde ninguém apostava no franzino.",
-    "objetivo": "Alcance e compartilhamento (humor + mensagem). Métrica: compartilhamento, alcance e salvamento — não espera muito like, é vídeo de mensagem.",
+    "baseado_em": "Padrão do reel 'Ezequiel 1' — testemunho em 1ª pessoa de uma visão avassaladora da glória, narração descritiva, clímax de contemplação.",
+    "por_que_esse_padrao": "É um dos vídeos de mensagem que mais emociona: o espectador 'vê junto' a glória de Deus e desaba com o profeta. Replicamos o FORMATO (testemunho em 1ª pessoa, construção sensorial até o ajoelhar), com uma cena bíblica nova.",
+    "titulo": "Isaías 6 — Eu vi o Senhor",
+    "tema": "Isaías 6 — a visão do trono: os serafins, o 'Santo, Santo, Santo', a brasa viva no lábio, o chamado.",
+    "objetivo": "Alcance, compartilhamento e a mensagem (não venda direta). Métrica: compartilhamento, salvamento e alcance.",
+    "duracao": "0:50–1:30",
+    "gancho": "Era pra ser um dia comum no templo. Mas naquele dia eu vi o Senhor.",
+    "setup": "Ele estava sentado num trono alto, e só a barra do manto dele já enchia o templo inteiro.",
+    "desenvolvimento": [
+      "Em volta dele tinham seres de fogo, cada um com seis asas: com duas cobriam o rosto, com duas os pés, e com duas voavam.",
+      "E eles clamavam um pro outro, sem parar: 'Santo, Santo, Santo é o Senhor dos Exércitos. Toda a terra está cheia da glória dele.'",
+      "A cada clamor, as colunas do templo tremiam, e a casa toda se enchia de fumaça.",
+      "Aí eu olhei pra mim. E desabei: 'Ai de mim, estou perdido. Sou um homem de lábios impuros, e os meus olhos viram o Rei.'"
+    ],
+    "virada": "Foi quando um daqueles seres voou até mim com uma brasa viva, tirada do altar. Encostou no meu lábio e disse: 'A tua culpa foi tirada, o teu pecado, perdoado.' E então eu ouvi a voz: 'Quem eu vou enviar?'. E de dentro de mim só saiu: 'Eis-me aqui, envia a mim.'",
+    "cta": "Tem coisa que a gente não esquece depois que vê. Camiseta Isaías 6, tá no nosso site, coletivoemaus.com. Não pensa, só vai.",
+    "cena_a_cena": [
+      "'naquele dia eu vi o Senhor' → câmera sobe devagar no templo vazio, luz dourada invadindo, plano contínuo.",
+      "'um trono alto… o manto enchia o templo' → reveal do trono no alto, a barra do manto descendo e cobrindo o chão todo.",
+      "'seres de fogo, seis asas' → os serafins surgindo entre a fumaça, asas cobrindo rosto e pés, fogo vivo.",
+      "'Santo, Santo, Santo' → eco em mantra, colunas tremendo, fumaça subindo, a tela quase branca de glória.",
+      "'ai de mim… desabei' → o homem pequeno de joelhos, contraluz, o peso da presença.",
+      "a brasa no lábio → macro na brasa viva tocando o lábio; o rosto mudando de pavor pra paz.",
+      "'eis-me aqui, envia a mim' → ele se levanta na luz; corte seco pras costas de alguém real com a camiseta Isaías 6."
+    ],
+    "legenda": "'Ai de mim… porque os meus olhos viram o Rei.' Isaías viu a glória e nunca mais foi o mesmo. E você, o que tem visto?"
+  },
+  {
+    "baseado_em": "Padrão do reel 'Found by Jesus' — parábola de resgate movida a música, do escuro à luz, o abraço; a peça é quem foi achado.",
+    "por_que_esse_padrao": "Vídeo de mensagem que a galera repassa pela emoção do 'ser procurado e achado'. Replicamos o FORMATO (resgate emocional, trilha forte, escuro→luz, o reencontro), com outra parábola.",
+    "titulo": "O Pai que correu — o filho pródigo",
+    "tema": "Lucas 15 — o filho pródigo: a partida, o chiqueiro, o Pai que vê de longe e corre, o abraço, a festa.",
+    "objetivo": "Alcance e compartilhamento + a mensagem do retorno. Métrica: compartilhamento, salvamento e alcance.",
     "duracao": "1:00–1:30",
-    "gancho": "Cê já viu o favorito tomar de 7 a 1 de quem ninguém deu nada? Então senta, que a maior zebra da várzea tá pra começar.",
-    "setup": "De um lado, Golias. Um zagueirão de quase três metros, peito estufado, já chegou xingando a torcida. Do outro, Davi. O caçula, mais magro que poste de luz, que tava era cuidando de ovelha.",
+    "gancho": "Tem uma distância que parece curta na hora de ir, mas é longa demais na hora de voltar.",
+    "setup": "Um filho pegou a parte que era dele, deu as costas pra casa do pai, e foi viver o que achava que era liberdade.",
     "desenvolvimento": [
-      "[MEME] 'Olho no lance, meu amigo!' — Golias entra batendo no peito, gritando que ia comer o time todo no café da manhã.",
-      "O time de Israel? Tremendo. Todo mundo escondido atrás do alambrado, ninguém queria pegar o homem.",
-      "Aí chega o pivete. Davi. Sem chuteira, sem caneleira, com um estilingue e cinco pedrinha no bolso. A torcida riu: 'esse aí?'.",
-      "Golias riu mais ainda: 'mandaram um menino brincar comigo?'. Mano, ele nem viu o que tava vindo.",
-      "[MEME] 'Tá com fogo no pé!' — Davi correu pra cima, rodou o estilingue… e mandou a pedrada do meio de campo.",
-      "Uma pedra só. Na testa. O gigante caiu que nem zagueiro pisando na própria bola. A torcida explodiu: a Vila do Davi tinha ganhado a parada."
+      "Gastou tudo. O dinheiro, os amigos, a festa. Quando a fome bateu, tava no chiqueiro, dividindo a comida com os porcos.",
+      "Foi ali, no fundo do poço, que ele lembrou de casa: 'até os empregados do meu pai comem melhor que eu.'",
+      "Levantou sujo, ensaiando o pedido: 'Pai, eu pequei. Já não sou digno de ser chamado teu filho.'",
+      "Mas o pai… o pai já tava de olho na estrada. Fazia tempo que esperava."
     ],
-    "virada": "E é aí que tá o negócio: Davi não ganhou no tamanho, ganhou na fé. Enquanto todo mundo via o problema gigante, ele viu um Deus maior. O gigante que tá te assombrando hoje já tem data pra cair — cê só tá esperando virar a pedra na mão.",
-    "cta": "Marca aquele parceiro que tá encarando um Golias agora. E comenta aqui: qual é o teu gigante?",
+    "virada": "Quando o filho ainda tava longe, o velho viu. E correu. Um pai correndo, de roupa levantada, no meio do povo, sem ligar pra vergonha nenhuma. Abraçou, beijou, nem deixou o menino terminar o discurso. Mandou trazer a melhor roupa, o anel no dedo e a festa: 'esse meu filho estava morto e voltou a viver, estava perdido e foi achado.'",
+    "cta": "A casa nunca deixou de ser tua. O Pai nunca saiu da estrada. Camiseta Filho Pródigo, tá no nosso site, coletivoemaus.com. Volta pra casa.",
     "cena_a_cena": [
-      "'a maior zebra da várzea tá pra começar' → ilustração de quebrada: campo de várzea de fim de tarde, dois lados, torcida no alambrado.",
-      "'Golias… peito estufado' → o gigante entrando soberbo, sem taça, zoando a torcida (ilustração popular, sem terror realista).",
-      "'chega o pivete, Davi' → o menino franzino entrando humilde, estilingue na mão, os cinco pedrinha no bolso.",
-      "[MEME] 'tá com fogo no pé' → Davi rodando o estilingue, câmera tremida handheld, poeira subindo.",
-      "a pedra na testa → corte seco, o gigante caindo; torcida explodindo.",
-      "corte seco da comemoração → a peça/estampa da campanha (não gerar cena virando camiseta)."
+      "'uma distância que parece curta…' → estrada de terra ao entardecer, silhueta indo embora, música entrando baixinho.",
+      "'gastou tudo… o chiqueiro' → cortes do declínio, luz fria, o filho no chão entre os porcos, fome no rosto.",
+      "'lembrou de casa' → close nos olhos, lembrança em luz quente da casa ao longe.",
+      "'o pai já tava de olho na estrada' → o velho na varanda, olhando o horizonte, a mesma estrada do começo.",
+      "'e correu' → o Pai correndo em câmera lenta, manto ao vento, indo na direção do filho (clímax).",
+      "o abraço → encontro no meio da estrada, abraço apertado, o filho desabando no choro; anel, roupa, a casa se acendendo.",
+      "corte pras costas reais de alguém com a camiseta Filho Pródigo, entrando na luz da casa."
     ],
-    "legenda": "A maior zebra da várzea. Deus sempre joga no time do pequeno. ⚽🙏"
+    "legenda": "Ele ainda tá de olho na estrada. 'Estava perdido, e foi achado.' Marca quem precisa lembrar que dá pra voltar."
   },
   {
-    "baseado_em": "Reel 'Here I Am / Levar Jesus' (31/05) — 1.524 interações, 300 compartilhamentos (taxa de compartilhamento bem acima da média)",
-    "por_que_esse_padrao": "Reel que a galera REPASSA pra marcar posição: mensagem direta, na primeira pessoa, de identidade/missão. Replica o FORMATO (mensagem que dá vontade de compartilhar), com um tema novo de testemunho.",
-    "titulo": "Você é a mensagem (mesmo calado)",
-    "tema": "2 Coríntios 3:2 — 'vocês são a nossa carta'. O testemunho que se vê antes de se ouvir; a vida e a roupa como recado.",
-    "objetivo": "Alcance, compartilhamento e identidade de marca. Métrica: compartilhamento e salvamento (é mensagem, não venda direta).",
-    "duracao": "0:45–1:10",
-    "gancho": "Presta atenção numa coisa: você prega um sermão todo dia sem abrir a boca.",
-    "setup": "Antes de você falar qualquer coisa, as pessoas já te leram. O jeito que cê anda, o jeito que cê trata o garçom, o que cê veste, a cara que cê faz no busão lotado.",
-    "desenvolvimento": [
-      "Tem gente esperando o dia que vai 'ter coragem de evangelizar'. Mano, cê já tá evangelizando — pro bem ou pro mal.",
-      "O seu corpo só veste aquilo que tá cheio no seu coração. Se o coração tá rendido, transborda. Se tá vazio, também aparece.",
-      "Por isso aqui no Emaús a gente fala: o que você veste hoje comunica o que você vive. A estampa é desculpa pra começar a conversa que importa.",
-      "Cê pode ser a única Bíblia que aquela pessoa vai 'ler' essa semana. Que página cê tá sendo?"
-    ],
-    "virada": "Não precisa de palco, nem de microfone. Precisa de coerência. Honra a presença de Deus na tua vida e deixa as tuas vestes apresentarem Ele pro próximo. Você é a mensagem que as pessoas vão mais ouvir.",
-    "cta": "Marca aquele parceiro que é mensagem viva por onde passa. Ele precisa ler isso hoje.",
-    "cena_a_cena": [
-      "'você prega um sermão sem abrir a boca' → Tom em close, rua de quebrada, plano handheld, encarando a câmera.",
-      "'as pessoas já te leram' → cortes rápidos do cotidiano: andar na rua, tratar bem alguém, o busão lotado.",
-      "'o corpo veste o que tá cheio o coração' → close no detalhe da peça/estampa, Tom mostrando de perto.",
-      "virada → Tom parado, peso na fala, olhando firme.",
-      "CTA → close final, leve, sorriso de canto."
-    ],
-    "legenda": "Você é a mensagem que as pessoas vão mais ouvir. Marca quem precisa lembrar disso hoje."
-  },
-  {
-    "baseado_em": "Reel 'Holy Trinity / Santa Trindade' (05/06) — 1.097 interações; storytelling de produto explicando cada elemento da estampa",
-    "por_que_esse_padrao": "Reel de autoridade/storytelling que prende quem curte o conceito por trás da peça: decodifica o significado de cada elemento da estampa. Replica o FORMATO (decodificar símbolos), com uma estampa de tema diferente.",
-    "titulo": "Leão e Cordeiro — o que cada detalhe esconde",
-    "tema": "Apocalipse 5 — o Leão da tribo de Judá que venceu, e que aparece como Cordeiro. Força e mansidão no mesmo Rei.",
-    "objetivo": "Autoridade e salvamento (storytelling de produto). Métrica: salvamento, comentário e clique no site.",
+    "baseado_em": "Padrão do reel 'YHWH' — um nome/presença de Deus costurado pela Escritura, os elementos se fundindo, a mantra do nome; a peça é a ponte entre a glória e o corpo.",
+    "por_que_esse_padrao": "O vídeo de mensagem mais imersivo: a presença que persiste do deserto até hoje, com aquela cadência de narração (Iavé, Iavé). Replicamos o FORMATO (um nome atravessando a Escritura, tudo se fundindo, a mantra), com outro nome de Deus.",
+    "titulo": "Emanuel — o Deus que não foi embora",
+    "tema": "Emanuel, 'Deus conosco' — a promessa em Isaías 7, o presépio em Mateus 1, o 'estarei convosco todos os dias' em Mateus 28.",
+    "objetivo": "Alcance, compartilhamento e a mensagem da presença. Métrica: compartilhamento, salvamento e alcance.",
     "duracao": "0:50–1:20",
-    "gancho": "Tá vendo essa camiseta aqui? Cada risco dela tem um porquê. Vem que eu te mostro o que tá escondido.",
-    "setup": "À primeira vista é um leão e um cordeiro. Mas presta atenção, porque a estampa conta uma história inteira em três detalhes.",
+    "gancho": "Antes de ser nome de Natal, Emanuel foi uma promessa sussurrada no meio do medo.",
+    "setup": "Num tempo de guerra, Deus mandou um sinal: uma virgem dará à luz um filho, e o nome dele será Emanuel — Deus conosco.",
     "desenvolvimento": [
-      "Primeiro: o leão. Ele é a força, a realeza — o Leão da tribo de Judá, aquele que venceu. O Rei que ninguém segura.",
-      "Agora olha aqui do lado: um cordeiro. O mesmo Rei que ruge é o que se entrega. Força e mansidão na mesma pessoa, tá ligado?",
-      "E olha esse detalhe que quase ninguém vê: a marca no cordeiro. É a cicatriz. A vitória dele passou pela entrega — Ele venceu se doando.",
-      "Por isso a peça é preta com o traço claro: pra esses dois saírem na frente, limpo, do jeito que o Emaús gosta — popular, mas com peso."
+      "A promessa ficou guardada por séculos. Até que, numa noite, num cocho de animais, a presença se fez carne. O Deus que enchia o templo agora cabia num colo.",
+      "Ele andou na poeira, comeu com os errados, chorou na sepultura do amigo. Deus conosco — de verdade, na pele.",
+      "E quando ia voltar pro Pai, não deixou os seus órfãos. Prometeu de novo: 'eis que estou convosco todos os dias, até o fim.'",
+      "Do profeta, ao presépio, à cruz, até este exato segundo: a mesma presença, o mesmo nome."
     ],
-    "virada": "Quando cê veste isso, não tá levando um desenho bonito. Tá carregando um lembrete na pele: dá pra ter força sem perder a mansidão. O Rei te ensinou os dois no mesmo corpo.",
-    "cta": "Salva esse aqui pra não esquecer o significado. Tá no site, coletivoemaus.com — não pensa, só vai.",
+    "virada": "Emanuel, Emanuel — Deus conosco. Não um Deus distante, lá em cima, te olhando de longe. Um Deus que escolheu ficar. Que tá aqui agora — no quarto, no busão, no teu silêncio. Você nunca andou sozinho; você só não tinha percebido Quem caminhava do teu lado o tempo todo.",
+    "cta": "Carrega esse nome contigo. Camiseta Emanuel, tá no nosso site, coletivoemaus.com. Não pensa, só vai.",
     "cena_a_cena": [
-      "'cada risco tem um porquê' → close na peça/estampa, Tom mostrando de perto, luz boa, fundo neutro.",
-      "'o leão… o Rei que ninguém segura' → zoom no leão da estampa, corte pra Tom encarando.",
-      "'do lado, um cordeiro' → pan pro cordeiro, alternando close do detalhe com o Tom.",
-      "'a cicatriz no cordeiro' → macro no detalhe pequeno, peso na fala.",
-      "CTA → plano do look completo, corte seco pra tela do site."
+      "'uma promessa sussurrada no meio do medo' → cidade antiga em penumbra, uma luz pequena nascendo ao longe.",
+      "'uma virgem dará à luz… Emanuel' → o nome/letras se formando em luz, transição suave (tudo se fundindo, estilo YHWH).",
+      "'a presença se fez carne… num colo' → o esplendor do templo se fundindo na luz humilde do presépio.",
+      "'andou na poeira, chorou na sepultura' → cenas da vida de Jesus em luz quente, próximas, humanas.",
+      "'estou convosco todos os dias' → a luz sobe, mas deixa um rastro que desce sobre pessoas comuns, hoje.",
+      "'Emanuel, Emanuel' (mantra) → a palavra se repetindo, a luz central pulsando; gente de hoje banhada por ela.",
+      "fecho realista → pessoa de costas com a camiseta Emanuel, a luz da promessa atrás; órbita pra frente."
     ],
-    "legenda": "Leão e Cordeiro: força e mansidão no mesmo Rei. Qual detalhe você não tinha percebido?"
+    "legenda": "Emanuel: Deus conosco. Não foi embora, e não vai. Você nunca andou sozinho."
   }
 ]

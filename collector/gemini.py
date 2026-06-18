@@ -84,45 +84,43 @@ _SYSTEM = (
     "Escreva em português do Brasil, objetivo e acionável."
 )
 
-# Guia de voz e estrutura do Tom (extraído da vault: 01-marca/02-tom-de-voz.md,
-# 03-voz-captada.md e 03-conteudo/01-roteiros-prontos.md). Embutido para os roteiros
-# saírem na voz real do Tom mesmo na geração automática.
+# Guia de voz da LINHA MENSAGEM do Emaús (Ezequiel / Found by Jesus / YHWH).
+# Extraído da vault: 03-conteudo/01-roteiros-prontos.md (roteiros 7/8/9) e a narração
+# 99-anexos/yhwh/narracao.srt. Esta é a voz dos roteiros: evangélica, emocional, fé
+# palpável — para EMOCIONAR. NÃO é a linha popular/humor (Folha de Caná/Vila Nazaré).
 _TOM_GUIA = """
-VOZ DO TOM (Coletivo Emaús) — siga à risca nos roteiros:
-- Popular, de quebrada, humano, direto. Marca popular, NÃO chique. Profundo na fé sem ser religioso formal.
-- Começa LEVE e puxa pro PESO. Conecta necessidade humana à espiritual. Foco na MENSAGEM, não na frase bonita.
-- Oral: usa "cê/você", "tá", "pra", "mano", "parceiro", "Zé Mané", "olha isso aqui", "tá ligado?", "presta atenção no que eu vou te falar".
-- Repete palavra-chave pra dar peso ("rei, rei, rei do quê?"). Pergunta e responde sozinho.
-- Repertório popular: pagode, piseiro, Paraisópolis, quebrada, vira-lata caramelo, narração de futebol meme (Silvio Luiz). Humor irreverente quando cabe.
-- CTA SECO, uma ação só: "Marca aquele seu parceiro…", "Comenta aí…", "Não pensa, só vai", "Tá no site coletivoemaus.com".
+VOZ DOS ROTEIROS — LINHA MENSAGEM (Coletivo Emaús). Siga à risca:
+- Mensagem evangélica FORTE, emocional, fé PALPÁVEL. O objetivo é EMOCIONAR e tocar — não vender, não provocar.
+- Linguagem DESCRITIVA e lírica: a pessoa é uma TESTEMUNHA dizendo "eu vi isso". Não é catequese nem explicação.
+- Ancorada na ESCRITURA ao pé da letra (cite a cena bíblica viva: o trono, os serafins, a sarça, o sopro, o Pai correndo).
+- Cadência: frases curtas, em camadas, fluindo. Repetição-mantra do nome/ideia central (ex.: "Iavé, Iavé, Iavé"; "Santo, Santo").
+- Reação corporal pra dar emoção: "o coração disparou", "as pernas fraquejaram", "eu só conseguia contemplar".
+- Arco: abertura leve/contemplativa → construção sensorial (fogo, luz, cor, presença) → pico emocional (assombro/quebra) → clímax de contemplação/abraço/repouso/intimidade.
+- A PEÇA entra COMO TESTEMUNHO no fim, nunca como venda. CTA seco e reverente: "Camiseta [Nome], tá no site coletivoemaus.com, não pensa, só vai."
 
-PROIBIDO (anti-robotização — o Tom odeia, soa como IA):
-- A fórmula "não é X, é Y" (e variações). NUNCA use.
-- Frase que afaga ego ("pra quem quer…", "para quem deseja…").
-- Redundância, palavra repetida à toa, linguagem de catálogo ("este produto", "esta peça").
-- Saudação formal ("olá", "bem-vindos"), CTA empilhado ("comenta, salva, compartilha").
-- Cada roteiro tem que soar DIFERENTE do outro.
+PROIBIDO (não tem nada disso aqui):
+- Humor, piada, ironia sobre fé, provocação ("vem que eu te provo", "quer ver?").
+- Bordão de zoeira ("Zé Mané", "mano", "tá ligado?"), tom de roda de amigos, casual demais.
+- Produto em 1º plano ("essa camiseta é top", "olha o design"), linguagem de catálogo.
+- A fórmula "não é X, é Y". Frase que afaga ego ("pra quem quer…"). Saudação formal. CTA empilhado.
+- Tom condescendente com a Bíblia ("aí vem a parte chata", "presta atenção agora").
 
 ESTRUTURA DE CADA ROTEIRO (campos do JSON):
-- titulo: nome + tagline popular (ex.: "Folha de Caná — Jesus já foi num pagode").
-- tema: a referência bíblica/cultural por trás.
-- objetivo: alcance/autoridade (mensagem) OU venda — e a métrica esperada.
-- duracao: ex. "1:00–1:30".
-- gancho: 1ª fala que fisga (leve, para o scroll).
-- setup: prepara a história/pergunta.
-- desenvolvimento: lista de falas (beats) — a narração na voz do Tom.
-- virada: a mensagem (peso espiritual + ligação com a marca/estampa).
-- cta: fechamento seco, uma ação.
-- cena_a_cena: lista "quando falo X → aparece Y" (direção, escrito não desenhado).
-- legenda: legenda curta de IG que deixa espaço pra comentário.
+- titulo: nome + ideia central (ex.: "YHWH — a presença que não foi embora").
+- tema: a referência bíblica viva por trás.
+- objetivo: alcance/compartilhamento + a MENSAGEM (não venda direta); a métrica esperada.
+- duracao: ex. "0:50–1:30".
+- gancho: 1ª fala/imagem que abre leve e fisga (contemplação ou observação).
+- setup: prepara a cena bíblica / o estado emocional.
+- desenvolvimento: lista de beats da NARRAÇÃO (descritiva, lírica, sensorial).
+- virada: o clímax emocional — a presença/o amor/o resgate se revela e toca.
+- cta: a peça como TESTEMUNHO + chamada seca ao site.
+- cena_a_cena: lista "quando narro X → aparece Y" (direção visual, câmera em movimento contínuo).
+- legenda: legenda curta de IG, com peso, que deixa espaço pra comentário.
 
-EXEMPLO REAL (Folha de Caná) — referência de VOZ e FORMATO (NÃO copie o tema):
-- gancho: "Você sabia que Jesus já foi num pagode? Calma, calma. Vem comigo que eu te explico essa."
-- setup: "Qual é o milagre que você queria que Jesus fizesse na sua vida hoje? Pensa nisso aí enquanto eu te conto uma história numa quebrada que se chamava Caná."
-- desenvolvimento (beats): "Caná era a quebrada da quebrada da quebrada…" / "Imagina o pagode, todo mundo junto, até o caramelo tava lá… e Jesus no meio do povo." / "Aí a bebida acabou. Sabe quando a festa começa a miar?" / "Jesus mandou encher os potes de água… e a água virava vinho. O melhor da festa."
-- virada: "O primeiro milagre não foi numa igreja chique. Foi numa festa, na quebrada, com a galera comum. Deus não tá só no seu dia perfeito — tá a cada segundo do seu lado."
-- cta: "Marca aquele seu parceiro que tá precisando de um milagre. E me conta: qual milagre você tá esperando?"
-- legenda: "Jesus já foi num pagode? A história do primeiro milagre que ninguém te contou desse jeito."
+EXEMPLO REAL (YHWH — narração verbatim) — referência de VOZ/CADÊNCIA (NÃO copie o tema):
+"A sarça, mas não era consumida; o candelabro permanecia aceso, lembrando que aquela chama jamais deveria se apagar. O espírito veio do alto em forma de uma pomba — não para visitar um lugar, mas para habitar em pessoas. O que começou diante de Moisés no deserto, brilhou no tabernáculo e desceu sobre a igreja, continua revelando a mesma realidade. Iavé, Iavé, Iavé, o Deus presente. A chama não se apaga, a luz permanece viva, e o espírito que repousa aponta para um único nome. Iavé, a presença que transforma sem destruir. Quanto mais você se aproxima da luz, mais você revela quem você é diante dele."
+(Ezequiel fecha assim: "...o meu coração disparou, as minhas pernas ficaram fracas, eu só conseguia contemplar, porque eu vi algo que nenhum homem conseguiu explicar. Camiseta Oversize, Ezequiel 1, tá no nosso site, coletivoemaus.com, não pensa, só vai.")
 """
 
 
