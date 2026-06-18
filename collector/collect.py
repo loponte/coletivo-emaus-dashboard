@@ -233,6 +233,8 @@ def build_growth_series(current_followers: int) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-ai", action="store_true", help="pula geração via Gemini")
+    ap.add_argument("--refresh-roteiros", action="store_true",
+                    help="deixa o Gemini regenerar os roteiros (ignora os autorais do Claude)")
     args = ap.parse_args()
 
     print(f"== Coleta {_today()} · @{ig_api.os.getenv('INSTAGRAM_USERNAME','?')} ==")
@@ -260,6 +262,24 @@ def main() -> int:
             analysis["windows"]["30d"], profile, demographics
         )
         print(f"  fonte: {ai_sections.get('_source')}")
+        # Preserva roteiros autorais do Claude (mais fiéis à voz do Tom) entre os
+        # runs diários: diagnóstico/recomendações seguem frescos do Gemini, mas os
+        # roteiros marcados _roteiros_author:'claude' não são sobrescritos.
+        if not args.refresh_roteiros and DASHBOARD_JSON.exists():
+            try:
+                prev_ai = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8")).get("ai") or {}
+                if prev_ai.get("_roteiros_author") == "claude" and prev_ai.get("roteiros"):
+                    ai_sections["roteiros"] = prev_ai["roteiros"]
+                    ai_sections["_roteiros_author"] = "claude"
+                    print("  roteiros: mantidos os autorais do Claude (use --refresh-roteiros p/ regenerar)")
+            except (json.JSONDecodeError, OSError):
+                pass
+    elif DASHBOARD_JSON.exists():
+        # --no-ai: não regenera, mas preserva o bloco ai anterior (inclui roteiros)
+        try:
+            ai_sections = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8")).get("ai")
+        except (json.JSONDecodeError, OSError):
+            ai_sections = None
 
     dashboard = {
         "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),

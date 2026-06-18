@@ -295,16 +295,30 @@ function renderAI() {
   });
 
   $('scripts').innerHTML = '';
-  (ai.roteiros || []).forEach((r) => {
-    const c = el('div', 'card rounded-2xl p-5 space-y-3');
+  const sec = (label, color, html) => html ? `<div><p class="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style="color:${color}">${label}</p>${html}</div>` : '';
+  const beats = (arr, tag, cls) => `<${tag} class="${cls}">${(arr || []).map((s) => `<li>${s}</li>`).join('')}</${tag}>`;
+  const chip = (t) => t ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/12 text-slate-300 border border-slate-500/20">${t}</span>` : '';
+  (ai.roteiros || []).forEach((r, i) => {
+    const c = el('div', 'card rounded-2xl p-5 sm:p-6 space-y-4');
     c.innerHTML = `
-      <span class="text-[11px] px-2 py-0.5 rounded-full bg-brand-cyan/15 text-brand-cyan inline-block">${r.baseado_em || ''}</span>
-      <h3 class="font-display font-bold text-white text-lg">${r.titulo || ''}</h3>
-      <p class="text-xs text-slate-500 italic">${r.por_que_esse_padrao || ''}</p>
-      <div><p class="text-xs font-semibold text-brand-amber mb-1">GANCHO</p><p class="text-sm text-slate-200">${r.gancho || ''}</p></div>
-      <div><p class="text-xs font-semibold text-brand-blue mb-1">DESENVOLVIMENTO</p>
-        <ol class="text-sm text-slate-300 space-y-1 list-decimal list-inside">${(r.desenvolvimento || []).map((s) => `<li>${s}</li>`).join('')}</ol></div>
-      <div><p class="text-xs font-semibold text-brand-green mb-1">CTA</p><p class="text-sm text-slate-200">${r.cta || ''}</p></div>`;
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-brand-cyan/15 text-brand-cyan font-semibold">Roteiro ${i + 1}</span>
+        <span class="text-[11px] text-slate-500">${r.baseado_em || ''}</span>
+      </div>
+      <h3 class="font-display font-bold text-white text-xl">${r.titulo || ''}</h3>
+      ${r.por_que_esse_padrao ? `<p class="text-sm text-slate-400 italic">${r.por_que_esse_padrao}</p>` : ''}
+      <div class="flex flex-wrap gap-2">${chip(r.tema)}${chip(r.objetivo)}${chip(r.duracao)}</div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        ${sec('Gancho', C.amber, `<p class="text-sm text-slate-200">${r.gancho || ''}</p>`)}
+        ${sec('Setup', C.cyan, `<p class="text-sm text-slate-200">${r.setup || ''}</p>`)}
+      </div>
+      ${sec('Desenvolvimento', C.blue, beats(r.desenvolvimento, 'ol', 'text-sm text-slate-300 space-y-1.5 list-decimal list-inside marker:text-slate-500'))}
+      ${sec('Virada · mensagem', C.violet, `<p class="text-sm text-slate-200">${r.virada || ''}</p>`)}
+      ${sec('CTA', C.green, `<p class="text-sm text-slate-200 font-medium">${r.cta || ''}</p>`)}
+      ${r.cena_a_cena && r.cena_a_cena.length ? sec('Cena a cena', C.pink, beats(r.cena_a_cena, 'ul', 'text-xs text-slate-400 space-y-1 list-disc list-inside marker:text-slate-600')) : ''}
+      ${r.legenda ? `<div class="rounded-xl bg-slate-500/10 border border-slate-500/20 p-3">
+        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Legenda IG</p>
+        <p class="text-sm text-slate-200">${r.legenda}</p></div>` : ''}`;
     $('scripts').appendChild(c);
   });
 }

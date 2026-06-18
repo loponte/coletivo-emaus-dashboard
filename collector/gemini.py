@@ -57,12 +57,20 @@ _SCHEMA = {
                     "baseado_em": {"type": "string"},
                     "por_que_esse_padrao": {"type": "string"},
                     "titulo": {"type": "string"},
+                    "tema": {"type": "string"},
+                    "objetivo": {"type": "string"},
+                    "duracao": {"type": "string"},
                     "gancho": {"type": "string"},
+                    "setup": {"type": "string"},
                     "desenvolvimento": {"type": "array", "items": {"type": "string"}},
+                    "virada": {"type": "string"},
                     "cta": {"type": "string"},
+                    "cena_a_cena": {"type": "array", "items": {"type": "string"}},
+                    "legenda": {"type": "string"},
                 },
-                "required": ["baseado_em", "por_que_esse_padrao", "titulo",
-                             "gancho", "desenvolvimento", "cta"],
+                "required": ["baseado_em", "por_que_esse_padrao", "titulo", "tema",
+                             "objetivo", "duracao", "gancho", "setup",
+                             "desenvolvimento", "virada", "cta", "cena_a_cena", "legenda"],
             },
         },
     },
@@ -73,10 +81,49 @@ _SYSTEM = (
     "Você é analista de social media do Coletivo Emaús (marca streetwear/lifestyle "
     "popular, tom de quebrada, carregado de amor). Analise SOMENTE com base nos "
     "dados fornecidos. Onde faltar dado, diga que falta — nunca invente número. "
-    "Os roteiros devem replicar a LÓGICA e o FORMATO do vídeo de referência "
-    "(estrutura, gancho, desenvolvimento, CTA), com tema ORIGINAL — não copie o "
-    "conteúdo. Escreva em português do Brasil, objetivo e acionável."
+    "Escreva em português do Brasil, objetivo e acionável."
 )
+
+# Guia de voz e estrutura do Tom (extraído da vault: 01-marca/02-tom-de-voz.md,
+# 03-voz-captada.md e 03-conteudo/01-roteiros-prontos.md). Embutido para os roteiros
+# saírem na voz real do Tom mesmo na geração automática.
+_TOM_GUIA = """
+VOZ DO TOM (Coletivo Emaús) — siga à risca nos roteiros:
+- Popular, de quebrada, humano, direto. Marca popular, NÃO chique. Profundo na fé sem ser religioso formal.
+- Começa LEVE e puxa pro PESO. Conecta necessidade humana à espiritual. Foco na MENSAGEM, não na frase bonita.
+- Oral: usa "cê/você", "tá", "pra", "mano", "parceiro", "Zé Mané", "olha isso aqui", "tá ligado?", "presta atenção no que eu vou te falar".
+- Repete palavra-chave pra dar peso ("rei, rei, rei do quê?"). Pergunta e responde sozinho.
+- Repertório popular: pagode, piseiro, Paraisópolis, quebrada, vira-lata caramelo, narração de futebol meme (Silvio Luiz). Humor irreverente quando cabe.
+- CTA SECO, uma ação só: "Marca aquele seu parceiro…", "Comenta aí…", "Não pensa, só vai", "Tá no site coletivoemaus.com".
+
+PROIBIDO (anti-robotização — o Tom odeia, soa como IA):
+- A fórmula "não é X, é Y" (e variações). NUNCA use.
+- Frase que afaga ego ("pra quem quer…", "para quem deseja…").
+- Redundância, palavra repetida à toa, linguagem de catálogo ("este produto", "esta peça").
+- Saudação formal ("olá", "bem-vindos"), CTA empilhado ("comenta, salva, compartilha").
+- Cada roteiro tem que soar DIFERENTE do outro.
+
+ESTRUTURA DE CADA ROTEIRO (campos do JSON):
+- titulo: nome + tagline popular (ex.: "Folha de Caná — Jesus já foi num pagode").
+- tema: a referência bíblica/cultural por trás.
+- objetivo: alcance/autoridade (mensagem) OU venda — e a métrica esperada.
+- duracao: ex. "1:00–1:30".
+- gancho: 1ª fala que fisga (leve, para o scroll).
+- setup: prepara a história/pergunta.
+- desenvolvimento: lista de falas (beats) — a narração na voz do Tom.
+- virada: a mensagem (peso espiritual + ligação com a marca/estampa).
+- cta: fechamento seco, uma ação.
+- cena_a_cena: lista "quando falo X → aparece Y" (direção, escrito não desenhado).
+- legenda: legenda curta de IG que deixa espaço pra comentário.
+
+EXEMPLO REAL (Folha de Caná) — referência de VOZ e FORMATO (NÃO copie o tema):
+- gancho: "Você sabia que Jesus já foi num pagode? Calma, calma. Vem comigo que eu te explico essa."
+- setup: "Qual é o milagre que você queria que Jesus fizesse na sua vida hoje? Pensa nisso aí enquanto eu te conto uma história numa quebrada que se chamava Caná."
+- desenvolvimento (beats): "Caná era a quebrada da quebrada da quebrada…" / "Imagina o pagode, todo mundo junto, até o caramelo tava lá… e Jesus no meio do povo." / "Aí a bebida acabou. Sabe quando a festa começa a miar?" / "Jesus mandou encher os potes de água… e a água virava vinho. O melhor da festa."
+- virada: "O primeiro milagre não foi numa igreja chique. Foi numa festa, na quebrada, com a galera comum. Deus não tá só no seu dia perfeito — tá a cada segundo do seu lado."
+- cta: "Marca aquele seu parceiro que tá precisando de um milagre. E me conta: qual milagre você tá esperando?"
+- legenda: "Jesus já foi num pagode? A história do primeiro milagre que ninguém te contou desse jeito."
+"""
 
 
 def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
@@ -121,9 +168,16 @@ def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
     prompt = (
         _SYSTEM
         + "\n\nDADOS (JSON):\n" + _payload(analysis_30d, profile, demographics)
-        + "\n\nProduza: diagnóstico (o que funciona, o que trava, maior gap), "
-          "3 a 5 recomendações ordenadas por impacto, e 3 roteiros baseados nos "
-          "3 reels de maior engajamento acima (um por reel)."
+        + "\n\n" + _TOM_GUIA
+        + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava, maior gap), "
+          "(2) 3 a 5 recomendações ordenadas por impacto, e (3) 3 ROTEIROS COMPLETOS "
+          "— um para cada um dos 3 reels de maior engajamento acima. Cada roteiro deve "
+          "REPLICAR O PADRÃO VENCEDOR daquele reel (o formato/lógica que deu certo), com "
+          "TEMA ORIGINAL E NOVO (não copie o conteúdo do reel), 100% na voz do Tom e na "
+          "estrutura completa (titulo, tema, objetivo, duracao, gancho, setup, "
+          "desenvolvimento em beats, virada, cta, cena_a_cena, legenda). Em 'baseado_em' "
+          "diga qual reel serviu de base e em 'por_que_esse_padrao' por que aquele padrão "
+          "foi escolhido (ancorado nas métricas)."
     )
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -186,7 +240,9 @@ def _fallback(w: dict, reason: str) -> dict:
                 "baseado_em": f"Reel de {r['date_label']} (engajamento {r['engagement']})",
                 "por_que_esse_padrao": r["hypothesis"],
                 "titulo": "(gerar com IA — fallback ativo)",
-                "gancho": "—", "desenvolvimento": ["—"], "cta": "—",
+                "tema": "—", "objetivo": "—", "duracao": "—",
+                "gancho": "—", "setup": "—", "desenvolvimento": ["—"],
+                "virada": "—", "cta": "—", "cena_a_cena": ["—"], "legenda": "—",
             }
             for r in w.get("top_reels", [])
         ],

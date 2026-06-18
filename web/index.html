@@ -32,7 +32,7 @@
   </script>
   <style>
     :root {
-      --bg: #0a0713; --scroll: #2a2140; --nav-active: #fff;
+      --bg: #0a0713; --scroll: #2a2140; --nav-active: #fff; --hairline: rgba(255,255,255,0.07);
       /* aurora (escuro) — roxo profundo estilo nebulosa (ref Quantix) */
       --aur-base: #0a0713;
       --aur-1: rgba(139,92,246,0.52); --aur-2: rgba(34,211,238,0.34);
@@ -40,8 +40,8 @@
       /* Liquid Glass — escuro roxo-vidro premium */
       --lg-blur: 20px; --lg-sat: 190%; --lg-bri: 1.12;
       --lg-fill-a: rgba(190,170,255,0.12); --lg-fill-b: rgba(255,255,255,0.03);
-      --lgst-a: rgba(20,14,38,0.70); --lgst-b: rgba(12,8,26,0.80);
-      --lgs-a: rgba(32,22,56,0.62); --lgs-b: rgba(18,13,34,0.72);
+      --lgst-a: rgba(20,14,38,0.66); --lgst-b: rgba(14,10,28,0.72);
+      --lgs-a: rgba(30,22,52,0.44); --lgs-b: rgba(22,16,40,0.50);
       --lg-rim-top: rgba(214,200,255,0.60); --lg-rim-bot: rgba(139,92,246,0.10);
       --lg-sheen: rgba(214,200,255,0.13);
       --lg-shadow: 0 20px 54px -18px rgba(0,0,0,0.70);
@@ -49,7 +49,7 @@
       color-scheme: dark;
     }
     html.light {
-      --bg: #e9eef8; --scroll: #c3ccdb; --nav-active: #0b1220;
+      --bg: #e9eef8; --scroll: #c3ccdb; --nav-active: #0b1220; --hairline: rgba(15,23,42,0.10);
       /* aurora (claro) — mais saturado e visível */
       --aur-base: #eaeef8;
       --aur-1: rgba(139,92,246,0.46); --aur-2: rgba(59,130,246,0.44);
@@ -129,6 +129,13 @@
     /* hover líquido (só chips/botões/links de vidro) */
     .glass { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease; }
     .glass:hover { transform: translateY(-1px); }
+
+    /* Header e sidebar: barras "costuradas" (sem rim/sheen/sombra que criavam emenda) — drawer mantém o vidro completo */
+    header.lg-strong, aside.lg-strong:not(#drawer-panel) { box-shadow: none; }
+    header.lg-strong::before, header.lg-strong::after,
+    aside.lg-strong:not(#drawer-panel)::before, aside.lg-strong:not(#drawer-panel)::after { display: none; }
+    header.lg-strong { border-bottom: 1px solid var(--hairline); }
+    aside.lg-strong:not(#drawer-panel) { border-right: 1px solid var(--hairline); }
 
     .on-accent { color: #fff !important; }
     html.light .brand-logo { filter: invert(1); }
@@ -423,7 +430,7 @@
             <i data-lucide="clapperboard" class="w-5 h-5 text-brand-cyan"></i>
             <h2 class="font-display text-lg font-semibold text-white">9 · Roteiros baseados nos top vídeos</h2>
           </div>
-          <div class="grid lg:grid-cols-3 gap-4" id="scripts"></div>
+          <div class="space-y-5" id="scripts"></div>
         </section>
 
         <footer class="pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line">
