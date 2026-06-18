@@ -217,7 +217,7 @@ function renderGrowth() {
       {
         type: 'bar', label: 'Novos/dia', yAxisID: 'y1',
         data: pts.map((p) => netByDate[p.date] ?? null),
-        backgroundColor: 'rgba(59,130,246,0.45)', borderRadius: 3, order: 2,
+        backgroundColor: barFill('rgba(59,130,246,0.45)'), borderRadius: 3, order: 2,
       },
     ],
   }, {
@@ -237,7 +237,7 @@ function renderDemographics() {
     const keys = Object.keys(d.age);
     mkChart('chart-age', 'bar', {
       labels: keys,
-      datasets: [{ data: keys.map((k) => d.age[k]), backgroundColor: C.blue, borderRadius: 6 }],
+      datasets: [{ data: keys.map((k) => d.age[k]), backgroundColor: barFill(C.blue), borderRadius: 6 }],
     }, { indexAxis: 'y', scales: { x: axisX(), y: axisYcat() } });
   } else gap('chart-age');
 
@@ -256,7 +256,7 @@ function renderDemographics() {
     const top = Object.entries(d.city).sort((a, b) => b[1] - a[1]).slice(0, 6);
     mkChart('chart-city', 'bar', {
       labels: top.map(([k]) => k.split(',')[0]),
-      datasets: [{ data: top.map(([, v]) => v), backgroundColor: C.violet, borderRadius: 6 }],
+      datasets: [{ data: top.map(([, v]) => v), backgroundColor: barFill(C.violet), borderRadius: 6 }],
     }, { indexAxis: 'y', scales: { x: axisX(), y: axisYcat() } });
   } else gap('chart-city');
 }
@@ -358,7 +358,7 @@ function renderOverviewChart(win) {
   mkChart('chart-overview', 'bar', {
     labels: daily.map((d) => d.date.slice(5)),
     datasets: [
-      { type: 'bar', label: 'Alcance', data: daily.map((d) => d.reach), backgroundColor: 'rgba(139,92,246,0.55)', borderRadius: 5, order: 2 },
+      { type: 'bar', label: 'Alcance', data: daily.map((d) => d.reach), backgroundColor: barFill('rgba(139,92,246,0.55)'), borderRadius: 5, order: 2 },
       { type: 'line', label: 'Views', data: daily.map((d) => d.views), borderColor: C.amber, backgroundColor: 'transparent', tension: 0.35, pointRadius: 0, borderWidth: 2, order: 1 },
     ],
   }, { plugins: { legend: { display: true, labels: legendLabels() } }, scales: { x: axisXcat(), y: axisY() } });
@@ -369,7 +369,7 @@ function renderEngagement(win) {
   const keys = Object.keys(bf);
   mkChart('chart-fmt-eng', 'bar', {
     labels: keys,
-    datasets: [{ data: keys.map((k) => bf[k].eng_rate), backgroundColor: keys.map((k) => FMT_COLOR[k] || C.blue), borderRadius: 8 }],
+    datasets: [{ data: keys.map((k) => bf[k].eng_rate), backgroundColor: barFillArr(keys.map((k) => FMT_COLOR[k] || C.blue)), borderRadius: 8 }],
   }, { plugins: { tooltip: pctTip('% engajamento') }, scales: { x: axisXcat(), y: { ...axisY(), ticks: { ...axisY().ticks, callback: (v) => v + '%' } } } });
 
   const daily = win.daily || [];
@@ -378,7 +378,7 @@ function renderEngagement(win) {
   mkChart('chart-eng-trend', 'bar', {
     labels: daily.map((d) => d.date.slice(5)),
     datasets: [
-      { type: 'bar', label: 'Interações', yAxisID: 'y', data: daily.map((d) => d.engagement), backgroundColor: 'rgba(236,72,153,0.45)', borderRadius: 4, order: 3 },
+      { type: 'bar', label: 'Interações', yAxisID: 'y', data: daily.map((d) => d.engagement), backgroundColor: barFill('rgba(236,72,153,0.45)'), borderRadius: 4, order: 3 },
       { type: 'line', label: 'Taxa eng. (%)', yAxisID: 'y1', data: daily.map((d) => d.eng_rate), borderColor: C.cyan, backgroundColor: 'transparent', tension: 0.35, pointRadius: 0, borderWidth: 2, order: 1 },
       { type: 'line', label: 'Média', yAxisID: 'y1', data: daily.map(() => avg), borderColor: C.slate, borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5, order: 2 },
     ],
@@ -431,7 +431,7 @@ function renderTiming(win) {
   const keys = Object.keys(bf);
   mkChart('chart-fmt-reach', 'bar', {
     labels: keys,
-    datasets: [{ data: keys.map((k) => bf[k].avg_reach), backgroundColor: keys.map((k) => FMT_COLOR[k] || C.blue), borderRadius: 8 }],
+    datasets: [{ data: keys.map((k) => bf[k].avg_reach), backgroundColor: barFillArr(keys.map((k) => FMT_COLOR[k] || C.blue)), borderRadius: 8 }],
   }, { plugins: { tooltip: pctTip('alcance médio', true) }, scales: { x: axisXcat(), y: axisY() } });
 
   const bt = win.best_time;
@@ -474,6 +474,32 @@ function renderHeatmap(cells) {
 }
 
 // ---------- Chart.js helpers ----------
+// Barras: no DARK vira gradiente vertical/horizontal neon; no LIGHT mantém sólido (sem regressão).
+function _isLight() { return document.documentElement.classList.contains('light'); }
+function _toRGBA(c, a) {
+  if (typeof c !== 'string') return c;
+  if (c[0] === '#') {
+    let h = c.slice(1); if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+  const m = c.match(/rgba?\(([^)]+)\)/);
+  if (m) { const p = m[1].split(',').map((s) => s.trim()); return `rgba(${p[0]},${p[1]},${p[2]},${a})`; }
+  return c;
+}
+function _gradFor(color, chart) {
+  const area = chart.chartArea; if (!area) return _toRGBA(color, 0.9);
+  const horiz = chart.options.indexAxis === 'y';
+  const g = horiz
+    ? chart.ctx.createLinearGradient(area.left, 0, area.right, 0)
+    : chart.ctx.createLinearGradient(0, area.bottom, 0, area.top);
+  g.addColorStop(0, _toRGBA(color, 0.16));
+  g.addColorStop(1, _toRGBA(color, 0.98));
+  return g;
+}
+function barFill(color) { return _isLight() ? color : (ctx) => _gradFor(color, ctx.chart); }
+function barFillArr(colors) { return _isLight() ? colors : (ctx) => _gradFor(colors[ctx.dataIndex % colors.length], ctx.chart); }
+
 function axisY() { return { grid: { color: C.grid }, border: { display: false }, ticks: { color: C.slate, callback: (v) => compact(v) } }; }
 function axisX() { return { grid: { color: C.grid }, border: { display: false }, ticks: { color: C.slate, callback: (v) => compact(v) } }; }
 function axisXcat() { return { grid: { display: false }, border: { display: false }, ticks: { color: C.slate, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } }; }
