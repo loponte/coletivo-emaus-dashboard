@@ -262,18 +262,33 @@ def main() -> int:
             analysis["windows"]["30d"], profile, demographics
         )
         print(f"  fonte: {ai_sections.get('_source')}")
-        # Preserva roteiros autorais do Claude (mais fiéis à voz do Tom) entre os
-        # runs diários: diagnóstico/recomendações seguem frescos do Gemini, mas os
-        # roteiros marcados _roteiros_author:'claude' não são sobrescritos.
-        if not args.refresh_roteiros and DASHBOARD_JSON.exists():
+        prev_ai = {}
+        if DASHBOARD_JSON.exists():
             try:
                 prev_ai = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8")).get("ai") or {}
-                if prev_ai.get("_roteiros_author") == "claude" and prev_ai.get("roteiros"):
-                    ai_sections["roteiros"] = prev_ai["roteiros"]
-                    ai_sections["_roteiros_author"] = "claude"
-                    print("  roteiros: mantidos os autorais do Claude (use --refresh-roteiros p/ regenerar)")
             except (json.JSONDecodeError, OSError):
-                pass
+                prev_ai = {}
+
+        # Roteiros autorais do Claude (mais fiéis à voz do Tom): preservados entre os
+        # runs diários — diagnóstico/recomendações seguem frescos do Gemini, mas os
+        # roteiros marcados _roteiros_author:'claude' não são sobrescritos.
+        if not args.refresh_roteiros and prev_ai.get("_roteiros_author") == "claude" and prev_ai.get("roteiros"):
+            ai_sections["roteiros"] = prev_ai["roteiros"]
+            ai_sections["_roteiros_author"] = "claude"
+            print("  roteiros: mantidos os autorais do Claude (use --refresh-roteiros p/ regenerar)")
+
+        # Diagnóstico/recomendações: se ESTE run caiu no fallback (Gemini sobrecarregado),
+        # preserva o último texto REAL do Gemini em vez de exibir o fallback factual.
+        # Mantém o selinho "IA · Gemini" (o conteúdo exibido é real).
+        if (ai_sections.get("_source") == "fallback"
+                and str(prev_ai.get("_source", "")).startswith("gemini")
+                and prev_ai.get("diagnostico") and prev_ai.get("recomendacoes")):
+            ai_sections["diagnostico"] = prev_ai["diagnostico"]
+            ai_sections["recomendacoes"] = prev_ai["recomendacoes"]
+            ai_sections["_diag_fallback_reason"] = ai_sections.get("_reason")
+            ai_sections["_source"] = prev_ai["_source"]
+            print(f"  diagnóstico/recomendações: Gemini indisponível agora — "
+                  f"mantido o último válido ({prev_ai['_source']})")
     elif DASHBOARD_JSON.exists():
         # --no-ai: não regenera, mas preserva o bloco ai anterior (inclui roteiros)
         try:

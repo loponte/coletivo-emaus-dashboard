@@ -7,6 +7,7 @@ fallback factual (sem inventar) para o dashboard nunca ficar vazio.
 from __future__ import annotations
 import json
 import os
+import time
 from pathlib import Path
 
 import requests
@@ -22,8 +23,35 @@ for _cand in (
         load_dotenv(_cand)
 
 _KEY = os.getenv("GEMINI_API_KEY")
-_MODEL = os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
-_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{_MODEL}:generateContent"
+# Cadeia de modelos: tenta em ordem. Se um estiver sobrecarregado (503/overloaded),
+# cai pro próximo. GEMINI_TEXT_MODEL (se definido) entra como primeiro da fila.
+_MODELS = [
+    os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-flash"),
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+]
+_MODELS = list(dict.fromkeys(m for m in _MODELS if m))  # dedup preservando ordem
+_API = "https://generativelanguage.googleapis.com/v1beta/models"
+# Esperas (segundos) entre tentativas do MESMO modelo — sobrecarga é transitória.
+_RETRY_WAITS = [2, 5, 12]
+
+
+def _url_for(model: str) -> str:
+    return f"{_API}/{model}:generateContent"
+
+
+def _is_transient(status_code: int, err: dict | None) -> bool:
+    """True se vale repetir (sobrecarga/limite transitório); False se é erro fixo."""
+    if status_code in (429, 500, 503):
+        return True
+    if err:
+        status = (err.get("status") or "").upper()
+        if status in ("UNAVAILABLE", "RESOURCE_EXHAUSTED", "INTERNAL"):
+            return True
+        msg = (err.get("message") or "").lower()
+        if any(s in msg for s in ("overloaded", "high demand", "try again", "try later")):
+            return True
+    return False
 
 _SCHEMA = {
     "type": "object",
@@ -159,7 +187,8 @@ def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
 
 
 def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
-    """Retorna {diagnostico, recomendacoes, roteiros}. Fallback factual em falha."""
+    """Retorna {diagnostico, recomendacoes, roteiros}. Tenta uma cadeia de modelos
+    com retry/backoff em sobrecarga; só cai no fallback factual se todos falharem."""
     if not _KEY:
         return _fallback(analysis_30d, "GEMINI_API_KEY ausente em Site/_tools/.env")
 
@@ -185,26 +214,66 @@ def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
             "responseSchema": _SCHEMA,
         },
     }
-    try:
-        resp = requests.post(
-            _URL, params={"key": _KEY}, json=body, timeout=120
-        )
-        data = resp.json()
-        if "error" in data:
-            return _fallback(analysis_30d, f"Gemini erro: {data['error'].get('message')}")
-        text = data["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(text)
-        parsed["_source"] = f"gemini:{_MODEL}"
-        return parsed
-    except (requests.RequestException, KeyError, ValueError, IndexError) as exc:
-        return _fallback(analysis_30d, f"Falha ao chamar Gemini: {exc}")
+    last_reason = "sem resposta do Gemini"
+    for model in _MODELS:
+        for wait in (0, *_RETRY_WAITS):   # 1ª tentativa imediata + 3 retries com backoff
+            if wait:
+                time.sleep(wait)
+            try:
+                resp = requests.post(
+                    _url_for(model), params={"key": _KEY}, json=body, timeout=120
+                )
+            except requests.RequestException as exc:
+                last_reason = f"Falha de rede ({model}): {exc}"
+                continue                  # rede instável → repete o mesmo modelo
+            try:
+                data = resp.json()
+            except ValueError:
+                last_reason = f"Resposta não-JSON ({model}, HTTP {resp.status_code})"
+                if _is_transient(resp.status_code, None):
+                    continue
+                break                     # erro fixo → próximo modelo
+            err = data.get("error")
+            if err:
+                last_reason = f"{model}: {err.get('message')}"
+                if _is_transient(resp.status_code, err):
+                    continue              # sobrecarga → repete o mesmo modelo
+                break                     # erro fixo (ex.: chave) → próximo modelo
+            try:
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = json.loads(text)
+            except (KeyError, IndexError, ValueError) as exc:
+                last_reason = f"Resposta inesperada ({model}): {exc}"
+                break                     # próximo modelo
+            parsed["_source"] = f"gemini:{model}"
+            return parsed
+    return _fallback(analysis_30d, last_reason)
 
 
 def _fallback(w: dict, reason: str) -> dict:
-    """Seções mínimas e 100% factuais quando a IA não está disponível."""
+    """Seções mínimas e 100% factuais quando a IA não está disponível.
+    O motivo técnico vai só para `_reason` (debug) — nunca no texto visível."""
     ov = w.get("overview", {})
     best_fmt = w.get("best_format")
     bt = w.get("best_time") or {}
+    low = w.get("low_performers", {}).get("patterns", [])
+
+    # maior_gap factual, derivado dos números já calculados (sem detalhe técnico)
+    gap_parts = []
+    if best_fmt:
+        gap_parts.append(f"dobrar a aposta no formato de melhor engajamento ({best_fmt})")
+    if bt:
+        gap_parts.append(
+            f"publicar mais na faixa de melhor alcance ({bt.get('weekday_label')} {bt.get('hour')}h)"
+        )
+    if low:
+        gap_parts.append("reduzir os posts no padrão de baixo desempenho da seção 5")
+    maior_gap = (
+        "Maior oportunidade no momento: " + "; ".join(gap_parts) + "."
+        if gap_parts else
+        "Janela de dados ainda curta para apontar o maior gap com segurança — seguindo a coleta."
+    )
+
     recs = []
     if best_fmt:
         recs.append({
@@ -224,9 +293,8 @@ def _fallback(w: dict, reason: str) -> dict:
         "diagnostico": {
             "funcionando": [f"Formato {best_fmt} lidera o engajamento" if best_fmt else
                             "Dados coletados; análise textual via IA indisponível"],
-            "travando": w.get("low_performers", {}).get("patterns", []),
-            "maior_gap": "Geração de texto por IA indisponível — exibindo apenas fatos. "
-                         + reason,
+            "travando": low,
+            "maior_gap": maior_gap,
         },
         "recomendacoes": recs or [{
             "acao": "Coletar mais dias de dados antes de recomendações finas",
