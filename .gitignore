@@ -19,5 +19,8 @@ automation/.last_refresh
 # macOS
 .DS_Store
 
+# Backup físico local do single-page (snapshot; também há tag pre-multipage + branch backup/single-page)
+_backup_singlepage/
+
 # NÃO ignorar: data/history/*.jsonl (persistidos entre runs do Actions)
 #               web/data/dashboard.json (artefato público servido)

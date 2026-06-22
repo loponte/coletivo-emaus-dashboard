@@ -1,0 +1,189 @@
+/* app-shared.js — base comum às 3 páginas (Orgânico · Anúncios · Loja Integrada).
+   Sem build: vanilla JS + Chart.js + Lucide.
+   Contém: paleta, helpers, tema, drawer, identidade, MENU entre páginas (buildTopNav),
+   e todos os helpers de Chart.js. Cada página carrega este arquivo ANTES do seu app-<página>.js. */
+
+const C = {
+  blue: '#3b82f6', violet: '#8b5cf6', amber: '#f59e0b', pink: '#ec4899',
+  green: '#10b981', red: '#ef4444', cyan: '#22d3ee', slate: '#94a3b8',
+  grid: 'rgba(255,255,255,0.06)', text: '#cbd5e1',
+  tooltipBg: '#0a0f1c', tooltipText: '#e2e8f0',
+};
+
+const THEME_KEY = 'emaus-theme';
+const charts = {};
+
+// Páginas do app (menu entre páginas). [href, rótulo, ícone, chave-ativa]
+const PAGES = [
+  ['index.html',    'Orgânico',       'instagram',     'organico'],
+  ['anuncios.html', 'Anúncios',       'megaphone',     'anuncios'],
+  ['loja.html',     'Loja Integrada', 'shopping-bag',  'loja'],
+];
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const nf = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR').format(Math.round(n)));
+const compact = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
+const brl = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n));
+const li = (t) => `<li class="flex gap-2"><span class="text-slate-500 mt-1">•</span><span>${t}</span></li>`;
+
+function deltaBadge(v) {
+  if (v == null) return '<span class="text-slate-500 text-xs">— sem base anterior</span>';
+  const up = v >= 0;
+  const col = up ? 'text-brand-green' : 'text-brand-red';
+  const ico = up ? 'arrow-up-right' : 'arrow-down-right';
+  return `<span class="inline-flex items-center gap-1 ${col} text-xs font-medium tnum">
+    <i data-lucide="${ico}" class="w-3.5 h-3.5"></i>${up ? '+' : ''}${v}%</span>`;
+}
+
+function showError(msg) {
+  const b = $('error-banner');
+  if (!b) return;
+  b.textContent = msg;
+  b.classList.remove('hidden');
+}
+
+// ---------- tema (claro/escuro) ----------
+function currentTheme() { return localStorage.getItem(THEME_KEY) || 'dark'; }
+
+function setChartPalette(theme) {
+  if (theme === 'light') {
+    C.grid = 'rgba(15,23,42,0.10)'; C.text = '#334155'; C.slate = '#64748b';
+    C.tooltipBg = '#ffffff'; C.tooltipText = '#0f172a';
+  } else {
+    C.grid = 'rgba(255,255,255,0.06)'; C.text = '#cbd5e1'; C.slate = '#94a3b8';
+    C.tooltipBg = '#0a0f1c'; C.tooltipText = '#e2e8f0';
+  }
+}
+
+function applyTheme(theme, rerender) {
+  const html = document.documentElement;
+  html.classList.toggle('light', theme === 'light');
+  html.classList.toggle('dark', theme !== 'light');
+  localStorage.setItem(THEME_KEY, theme);
+  setChartPalette(theme);
+  const wrap = $('theme-icon-wrap');
+  if (wrap) wrap.innerHTML = `<i data-lucide="${theme === 'light' ? 'moon' : 'sun'}" class="w-5 h-5"></i>`;
+  // cada página define seu próprio re-render (desacoplado de DATA/WINDOW)
+  if (rerender && typeof window.__rerender === 'function') window.__rerender();
+  lucide.createIcons();
+}
+
+// ---------- drawer (menu mobile) ----------
+function openDrawer() { const d = $('drawer'); if (d) { d.classList.remove('hidden'); lucide.createIcons(); } }
+function closeDrawer() { const d = $('drawer'); if (d) d.classList.add('hidden'); }
+
+// Mostra quem está logado (Cloudflare Access) no botão Sair. Silencioso fora do Access.
+async function loadIdentity() {
+  const btn = $('logout-btn');
+  if (!btn) return;
+  try {
+    const r = await fetch('/cdn-cgi/access/get-identity', { cache: 'no-store' });
+    if (!r.ok) return;
+    const id = await r.json();
+    const email = id.email || (id.identity && id.identity.email);
+    if (email) {
+      btn.title = 'Sair — ' + email;
+      const lbl = btn.querySelector('span');
+      if (lbl) lbl.textContent = 'Sair';
+    }
+  } catch (_) { /* rodando local, fora do Access — botão segue como link simples */ }
+}
+
+// ---------- MENU entre páginas ----------
+// Injeta os links de página (Orgânico/Anúncios/Loja) na sidebar e no drawer.
+// `active` = chave da página atual ('organico' | 'anuncios' | 'loja').
+function buildTopNav(active) {
+  ['topnav', 'topnav-mobile'].forEach((cid) => {
+    const nav = $(cid);
+    if (!nav) return;
+    nav.innerHTML = '';
+    PAGES.forEach(([href, label, ico, key]) => {
+      const on = key === active;
+      const a = el('a', 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer '
+        + (on ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60'));
+      a.href = href;
+      if (cid === 'topnav-mobile') a.addEventListener('click', closeDrawer);
+      a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
+      nav.appendChild(a);
+    });
+  });
+}
+
+// Liga os controles do shell presentes em todas as páginas (hambúrguer, drawer, tema).
+// NÃO liga seletor de período nem nav de seções (esses são por página).
+function bindShellControls() {
+  $('hamburger') && $('hamburger').addEventListener('click', openDrawer);
+  $('drawer-close') && $('drawer-close').addEventListener('click', closeDrawer);
+  $('drawer-backdrop') && $('drawer-backdrop').addEventListener('click', closeDrawer);
+  $('theme-toggle') && $('theme-toggle').addEventListener('click',
+    () => applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true));
+}
+
+// Estado "aguardando credencial" / vazio: card neutro de vidro (NÃO é erro vermelho).
+// Usado pelas páginas Anúncios/Loja enquanto a credencial não existe.
+function awaitingCard(opts) {
+  const o = opts || {};
+  return `
+    <div class="card rounded-2xl p-8 text-center max-w-2xl mx-auto">
+      <div class="grid place-items-center w-14 h-14 rounded-2xl mx-auto mb-4 bg-gradient-to-br from-brand-violet/25 to-brand-cyan/20">
+        <i data-lucide="${o.icon || 'plug-zap'}" class="w-7 h-7 text-brand-violet"></i>
+      </div>
+      <h3 class="font-display text-lg font-bold text-white">${o.title || 'Aguardando credencial'}</h3>
+      <p class="text-sm text-slate-400 mt-2 leading-relaxed">${o.message || ''}</p>
+      ${o.hint ? `<p class="text-xs text-slate-500 mt-4">${o.hint}</p>` : ''}
+    </div>`;
+}
+
+// ---------- Chart.js helpers ----------
+// Barras: no DARK vira gradiente vertical/horizontal neon; no LIGHT mantém sólido (sem regressão).
+function _isLight() { return document.documentElement.classList.contains('light'); }
+function _toRGBA(c, a) {
+  if (typeof c !== 'string') return c;
+  if (c[0] === '#') {
+    let h = c.slice(1); if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+  const m = c.match(/rgba?\(([^)]+)\)/);
+  if (m) { const p = m[1].split(',').map((s) => s.trim()); return `rgba(${p[0]},${p[1]},${p[2]},${a})`; }
+  return c;
+}
+function _gradFor(color, chart) {
+  const area = chart.chartArea; if (!area) return _toRGBA(color, 0.9);
+  const horiz = chart.options.indexAxis === 'y';
+  const g = horiz
+    ? chart.ctx.createLinearGradient(area.left, 0, area.right, 0)
+    : chart.ctx.createLinearGradient(0, area.bottom, 0, area.top);
+  g.addColorStop(0, _toRGBA(color, 0.16));
+  g.addColorStop(1, _toRGBA(color, 0.98));
+  return g;
+}
+function barFill(color) { return _isLight() ? color : (ctx) => _gradFor(color, ctx.chart); }
+function barFillArr(colors) { return _isLight() ? colors : (ctx) => _gradFor(colors[ctx.dataIndex % colors.length], ctx.chart); }
+
+function axisY() { return { grid: { color: C.grid }, border: { display: false }, ticks: { color: C.slate, callback: (v) => compact(v) } }; }
+function axisX() { return { grid: { color: C.grid }, border: { display: false }, ticks: { color: C.slate, callback: (v) => compact(v) } }; }
+function axisXcat() { return { grid: { display: false }, border: { display: false }, ticks: { color: C.slate, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } }; }
+function axisYcat() { return { grid: { display: false }, border: { display: false }, ticks: { color: C.text } }; }
+function legendLabels() { return { color: C.text, usePointStyle: true, pointStyle: 'circle', padding: 14, font: { size: 11 } }; }
+function pctTip(label, plain) { return { callbacks: { label: (ctx) => ` ${label}: ${plain ? nf(ctx.parsed.y) : ctx.parsed.y + '%'}` } }; }
+
+function mkChart(id, type, data, opts = {}) {
+  const cv = $(id);
+  if (!cv) return;
+  if (charts[id]) charts[id].destroy();
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  charts[id] = new Chart(cv, {
+    type, data,
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: reduce ? false : { duration: 500 },
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: C.tooltipBg, titleColor: C.tooltipText, bodyColor: C.tooltipText, borderColor: C.grid, borderWidth: 1, padding: 10 }, ...(opts.plugins || {}) },
+      cutout: opts.cutout,
+      indexAxis: opts.indexAxis,
+      scales: opts.scales,
+    },
+  });
+}

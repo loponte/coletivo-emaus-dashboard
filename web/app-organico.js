@@ -1,29 +1,7 @@
-/* app.js — carrega data/dashboard.json e renderiza o dashboard.
-   Sem build: vanilla JS + Chart.js + Lucide. */
+/* app-organico.js — página Orgânico (Instagram @coletivo_emaus).
+   Depende de app-shared.js (carregado antes). Lê data/dashboard.json. */
 
-const C = {
-  blue: '#3b82f6', violet: '#8b5cf6', amber: '#f59e0b', pink: '#ec4899',
-  green: '#10b981', red: '#ef4444', cyan: '#22d3ee', slate: '#94a3b8',
-  grid: 'rgba(255,255,255,0.06)', text: '#cbd5e1',
-  tooltipBg: '#0a0f1c', tooltipText: '#e2e8f0',
-};
 const FMT_COLOR = { Reels: C.pink, Carrossel: C.violet, Imagem: C.amber };
-
-const THEME_KEY = 'emaus-theme';
-
-// Botão glassmorphism "Estoque (Bling) — em breve" (sidebar + drawer)
-const ESTOQUE_HTML = `
-  <button class="glass w-full rounded-xl px-3 py-3 flex items-center gap-3 cursor-not-allowed select-none" disabled
-          title="Em breve: integração de estoque com o Bling">
-    <span class="grid place-items-center w-9 h-9 rounded-lg bg-gradient-to-br from-brand-amber/30 to-brand-pink/30 shrink-0">
-      <i data-lucide="package" class="w-4 h-4 text-brand-amber"></i>
-    </span>
-    <span class="text-left min-w-0">
-      <span class="block text-sm font-semibold text-white leading-tight">Estoque (Bling)</span>
-      <span class="block text-[10px] text-slate-400 leading-tight">controle de estoque</span>
-    </span>
-    <span class="on-accent ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gradient-to-r from-brand-amber to-brand-pink shrink-0">em breve</span>
-  </button>`;
 
 const NAV = [
   ['sec-overview', 'Visão geral', 'layout-dashboard'],
@@ -39,33 +17,14 @@ const NAV = [
 
 let DATA = null;
 let WINDOW = '30d';
-const charts = {};
-
-// ---------- helpers ----------
-const $ = (id) => document.getElementById(id);
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const nf = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR').format(Math.round(n)));
-const compact = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
-
-function deltaBadge(v) {
-  if (v == null) return '<span class="text-slate-500 text-xs">— sem base anterior</span>';
-  const up = v >= 0;
-  const col = up ? 'text-brand-green' : 'text-brand-red';
-  const ico = up ? 'arrow-up-right' : 'arrow-down-right';
-  return `<span class="inline-flex items-center gap-1 ${col} text-xs font-medium tnum">
-    <i data-lucide="${ico}" class="w-3.5 h-3.5"></i>${up ? '+' : ''}${v}%</span>`;
-}
-
-function showError(msg) {
-  const b = $('error-banner');
-  b.textContent = msg;
-  b.classList.remove('hidden');
-}
 
 // ---------- boot ----------
 async function boot() {
-  buildNav();
+  buildTopNav('organico');             // menu entre páginas (shared)
+  buildNav();                          // nav de seções + período (organico)
+  bindShellControls();                 // hambúrguer/drawer/tema (shared)
   applyTheme(currentTheme(), false);   // aplica tema salvo antes de renderizar
+  window.__rerender = () => { if (DATA) { renderStatic(); setWindow(WINDOW); } };
   try {
     const res = await fetch('data/dashboard.json', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -79,52 +38,6 @@ async function boot() {
   setupScrollSpy();
   loadIdentity();
   lucide.createIcons();
-}
-
-// ---------- tema (claro/escuro) ----------
-function currentTheme() { return localStorage.getItem(THEME_KEY) || 'dark'; }
-
-function setChartPalette(theme) {
-  if (theme === 'light') {
-    C.grid = 'rgba(15,23,42,0.10)'; C.text = '#334155'; C.slate = '#64748b';
-    C.tooltipBg = '#ffffff'; C.tooltipText = '#0f172a';
-  } else {
-    C.grid = 'rgba(255,255,255,0.06)'; C.text = '#cbd5e1'; C.slate = '#94a3b8';
-    C.tooltipBg = '#0a0f1c'; C.tooltipText = '#e2e8f0';
-  }
-}
-
-function applyTheme(theme, rerender) {
-  const html = document.documentElement;
-  html.classList.toggle('light', theme === 'light');
-  html.classList.toggle('dark', theme !== 'light');
-  localStorage.setItem(THEME_KEY, theme);
-  setChartPalette(theme);
-  const wrap = $('theme-icon-wrap');
-  if (wrap) wrap.innerHTML = `<i data-lucide="${theme === 'light' ? 'moon' : 'sun'}" class="w-5 h-5"></i>`;
-  if (rerender && DATA) { renderStatic(); setWindow(WINDOW); }
-  lucide.createIcons();
-}
-
-// ---------- drawer (menu mobile) ----------
-function openDrawer() { const d = $('drawer'); if (d) { d.classList.remove('hidden'); lucide.createIcons(); } }
-function closeDrawer() { const d = $('drawer'); if (d) d.classList.add('hidden'); }
-
-// Mostra quem está logado (Cloudflare Access) no botão Sair. Silencioso fora do Access.
-async function loadIdentity() {
-  const btn = $('logout-btn');
-  if (!btn) return;
-  try {
-    const r = await fetch('/cdn-cgi/access/get-identity', { cache: 'no-store' });
-    if (!r.ok) return;
-    const id = await r.json();
-    const email = id.email || (id.identity && id.identity.email);
-    if (email) {
-      btn.title = 'Sair — ' + email;
-      const lbl = btn.querySelector('span');
-      if (lbl) lbl.textContent = 'Sair';
-    }
-  } catch (_) { /* rodando local, fora do Access — botão segue como link simples */ }
 }
 
 function buildNav() {
@@ -141,16 +54,9 @@ function buildNav() {
       nav.appendChild(a);
     });
   });
-  // botão Estoque (glass) nos dois lugares
-  ['estoque-desktop', 'estoque-mobile'].forEach((id) => { const c = $(id); if (c) c.innerHTML = ESTOQUE_HTML; });
-  // controles
+  // seletor de período (só o Orgânico tem janelas 7/30/90d)
   document.querySelectorAll('.period-btn').forEach((b) =>
     b.addEventListener('click', () => setWindow(b.dataset.window)));
-  $('hamburger') && $('hamburger').addEventListener('click', openDrawer);
-  $('drawer-close') && $('drawer-close').addEventListener('click', closeDrawer);
-  $('drawer-backdrop') && $('drawer-backdrop').addEventListener('click', closeDrawer);
-  $('theme-toggle') && $('theme-toggle').addEventListener('click',
-    () => applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true));
 }
 
 // ---------- static (não-janelado) ----------
@@ -322,7 +228,6 @@ function renderAI() {
     $('scripts').appendChild(c);
   });
 }
-const li = (t) => `<li class="flex gap-2"><span class="text-slate-500 mt-1">•</span><span>${t}</span></li>`;
 
 // ---------- janelado (muda com 7/30/90d) ----------
 function setWindow(w) {
@@ -345,7 +250,6 @@ function setWindow(w) {
 
 function renderKPIs(win) {
   const o = win.overview, d = o.delta || {};
-  const ar = DATA.account_reach || {};
   const cards = [
     ['Publicações', nf(o.posts), d.posts, 'image', C.blue],
     ['Alcance somado', compact(o.reach), d.reach, 'eye', C.violet],
@@ -487,66 +391,14 @@ function renderHeatmap(cells) {
   wrap.appendChild(table);
 }
 
-// ---------- Chart.js helpers ----------
-// Barras: no DARK vira gradiente vertical/horizontal neon; no LIGHT mantém sólido (sem regressão).
-function _isLight() { return document.documentElement.classList.contains('light'); }
-function _toRGBA(c, a) {
-  if (typeof c !== 'string') return c;
-  if (c[0] === '#') {
-    let h = c.slice(1); if (h.length === 3) h = h.split('').map((x) => x + x).join('');
-    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-    return `rgba(${r},${g},${b},${a})`;
-  }
-  const m = c.match(/rgba?\(([^)]+)\)/);
-  if (m) { const p = m[1].split(',').map((s) => s.trim()); return `rgba(${p[0]},${p[1]},${p[2]},${a})`; }
-  return c;
-}
-function _gradFor(color, chart) {
-  const area = chart.chartArea; if (!area) return _toRGBA(color, 0.9);
-  const horiz = chart.options.indexAxis === 'y';
-  const g = horiz
-    ? chart.ctx.createLinearGradient(area.left, 0, area.right, 0)
-    : chart.ctx.createLinearGradient(0, area.bottom, 0, area.top);
-  g.addColorStop(0, _toRGBA(color, 0.16));
-  g.addColorStop(1, _toRGBA(color, 0.98));
-  return g;
-}
-function barFill(color) { return _isLight() ? color : (ctx) => _gradFor(color, ctx.chart); }
-function barFillArr(colors) { return _isLight() ? colors : (ctx) => _gradFor(colors[ctx.dataIndex % colors.length], ctx.chart); }
-
-function axisY() { return { grid: { color: C.grid }, border: { display: false }, ticks: { color: C.slate, callback: (v) => compact(v) } }; }
-function axisX() { return { grid: { color: C.grid }, border: { display: false }, ticks: { color: C.slate, callback: (v) => compact(v) } }; }
-function axisXcat() { return { grid: { display: false }, border: { display: false }, ticks: { color: C.slate, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } }; }
-function axisYcat() { return { grid: { display: false }, border: { display: false }, ticks: { color: C.text } }; }
-function legendLabels() { return { color: C.text, usePointStyle: true, pointStyle: 'circle', padding: 14, font: { size: 11 } }; }
-function pctTip(label, plain) { return { callbacks: { label: (ctx) => ` ${label}: ${plain ? nf(ctx.parsed.y) : ctx.parsed.y + '%'}` } }; }
-
-function mkChart(id, type, data, opts = {}) {
-  const cv = $(id);
-  if (!cv) return;
-  if (charts[id]) charts[id].destroy();
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  charts[id] = new Chart(cv, {
-    type, data,
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      animation: reduce ? false : { duration: 500 },
-      plugins: { legend: { display: false }, tooltip: { backgroundColor: C.tooltipBg, titleColor: C.tooltipText, bodyColor: C.tooltipText, borderColor: C.grid, borderWidth: 1, padding: 10 }, ...(opts.plugins || {}) },
-      cutout: opts.cutout,
-      indexAxis: opts.indexAxis,
-      scales: opts.scales,
-    },
-  });
-}
-
-// ---------- scrollspy ----------
+// ---------- scrollspy (só nav de seções, não o menu entre páginas) ----------
 function setupScrollSpy() {
-  const links = document.querySelectorAll('.nav-link');
+  const sectionLinks = document.querySelectorAll('#nav .nav-link, #nav-mobile .nav-link');
   const obs = new IntersectionObserver((entries) => {
     entries.forEach((e) => {
       if (e.isIntersecting) {
-        links.forEach((l) => l.classList.remove('active'));
-        document.querySelectorAll('.nav-link[data-target="' + e.target.id + '"]')
+        sectionLinks.forEach((l) => l.classList.remove('active'));
+        document.querySelectorAll('#nav .nav-link[data-target="' + e.target.id + '"], #nav-mobile .nav-link[data-target="' + e.target.id + '"]')
           .forEach((l) => l.classList.add('active'));
       }
     });

@@ -1,0 +1,128 @@
+"""
+ads_api.py — Wrapper SOMENTE-LEITURA da Meta Marketing API (graph.facebook.com).
+Para o run DIÁRIO headless (GitHub Actions). Precisa de:
+  ADS_ACCESS_TOKEN  — token com escopo ads_read (idealmente System User, sem expirar)
+  ADS_ACCOUNT_ID    — id da conta de anúncios (com ou sem prefixo 'act_')
+  META_API_VERSION  — opcional (default v23.0)
+
+O conector Meta do claude.ai (interativo) NÃO roda aqui — por isso o token próprio.
+Devolve RAW de insights; o shape final fica em ads_analyze.py.
+"""
+from __future__ import annotations
+import os
+import sys
+import time
+from pathlib import Path
+
+import requests
+from dotenv import load_dotenv
+
+_HERE = Path(__file__).resolve()
+_ESTRUTURA = _HERE.parents[2]
+for _cand in (_HERE.parent / ".env", _ESTRUTURA / "claude-instagram" / ".env"):
+    if _cand.exists():
+        load_dotenv(_cand, override=False)
+
+TOKEN = os.getenv("ADS_ACCESS_TOKEN")
+_ACCT = (os.getenv("ADS_ACCOUNT_ID") or "").replace("act_", "").strip()
+API_VER = os.getenv("META_API_VERSION", "v23.0")
+BASE = f"https://graph.facebook.com/{API_VER}"
+_TIMEOUT = 60
+
+_INSIGHT_FIELDS = ("spend,impressions,clicks,ctr,cpc,cpm,reach,frequency,"
+                   "actions,action_values,purchase_roas")
+
+
+def has_creds() -> bool:
+    return bool(TOKEN and _ACCT)
+
+
+def _get(path: str, params: dict, *, retries: int = 4):
+    url = f"{BASE}/{path.lstrip('/')}"
+    p = dict(params or {})
+    p["access_token"] = TOKEN
+    backoff = 5
+    for attempt in range(retries):
+        try:
+            resp = requests.get(url, params=p, timeout=_TIMEOUT)
+        except requests.RequestException as exc:
+            print(f"  [rede] {exc} — retry {backoff}s", file=sys.stderr)
+            time.sleep(backoff); backoff *= 2; continue
+        try:
+            data = resp.json()
+        except ValueError:
+            return {"error": {"message": f"não-JSON HTTP {resp.status_code}"}}
+        err = data.get("error")
+        if err:
+            code = err.get("code")
+            if code in (1, 2, 4, 17, 32, 613) and attempt < retries - 1:  # transitório/rate
+                print(f"  [transitório] code={code} — retry {backoff}s", file=sys.stderr)
+                time.sleep(backoff); backoff *= 2; continue
+            return data
+        return data
+    return data
+
+
+def _insights(extra: dict) -> list[dict]:
+    params = {"fields": _INSIGHT_FIELDS}
+    params.update(extra)
+    out, data = [], _get(f"act_{_ACCT}/insights", params)
+    if data.get("error"):
+        raise RuntimeError(data["error"].get("message"))
+    out.extend(data.get("data", []))
+    # paginação simples
+    nxt = (data.get("paging") or {}).get("next")
+    guard = 0
+    while nxt and guard < 20:
+        try:
+            r = requests.get(nxt, timeout=_TIMEOUT).json()
+        except Exception:
+            break
+        out.extend(r.get("data", []))
+        nxt = (r.get("paging") or {}).get("next")
+        guard += 1
+    return out
+
+
+def collect_all(date_preset: str = "last_30d") -> dict:
+    """Coleta insights da conta para a página de Anúncios. Tolerante: devolve
+    status awaiting/error em vez de levantar quando faltar credencial."""
+    if not has_creds():
+        return {"status": "awaiting_credentials",
+                "reason": "Falta ADS_ACCESS_TOKEN (ads_read) e/ou ADS_ACCOUNT_ID."}
+    try:
+        overview = (_insights({"date_preset": date_preset, "level": "account"}) or [{}])
+        campaigns = _insights({"date_preset": date_preset, "level": "campaign",
+                               "fields": _INSIGHT_FIELDS + ",campaign_id,campaign_name"})
+        trend = _insights({"date_preset": date_preset, "level": "account",
+                           "time_increment": "1", "fields": "spend,ctr"})
+        age = _insights({"date_preset": date_preset, "level": "account",
+                         "breakdowns": "age", "fields": "impressions"})
+        gender = _insights({"date_preset": date_preset, "level": "account",
+                            "breakdowns": "gender", "fields": "impressions"})
+        placement = _insights({"date_preset": date_preset, "level": "account",
+                               "breakdowns": "platform_position", "fields": "impressions"})
+        # status das campanhas
+        st = _get(f"act_{_ACCT}/campaigns", {"fields": "id,name,effective_status", "limit": 200})
+        status_by_id = {c["id"]: c.get("effective_status") for c in st.get("data", [])}
+        return {
+            "status": "ok",
+            "account": {"ad_account_id": _ACCT},
+            "period": "últimos 30 dias",
+            "raw_overview": overview[0] if overview else {},
+            "raw_campaigns": campaigns,
+            "campaign_status": status_by_id,
+            "raw_trend": trend,
+            "raw_age": age,
+            "raw_gender": gender,
+            "raw_placement": placement,
+        }
+    except RuntimeError as exc:
+        return {"status": "error", "reason": str(exc)}
+
+
+if __name__ == "__main__":
+    import json
+    print(f"creds: {'ok' if has_creds() else 'AUSENTES'} · acct={_ACCT or '—'}")
+    if has_creds():
+        print(json.dumps(collect_all(), ensure_ascii=False, indent=2)[:1500])

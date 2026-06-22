@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-06-22T08:36:16-03:00",
+  "generated_at": "2026-06-22T20:15:36-03:00",
   "account": {
     "username": "coletivo_emaus",
-    "followers": 270583,
-    "follows": 1942,
-    "media_count": 7420,
+    "followers": 270504,
+    "follows": 1943,
+    "media_count": 7421,
     "biography": "11 anos criando um lifestyle carregado de amor.\n🚨ATIVE AS NOTIFICAÇÕES!!\n🎁 De Sábado usamos Emaús!\n📦 ENVIAMOS PARA TODO O MUNDO",
-    "profile_picture_url": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-19/686548274_18588182158010972_1252844069654942249_n.jpg?stp=dst-jpg_s206x206_tt6&_nc_cat=104&ccb=7-5&_nc_sid=bf7eb4&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy45NjIuQzMifQ%3D%3D&_nc_ohc=1Oc9TFBCkrkQ7kNvwEaMuU3&_nc_oc=AdpvRAZwU7NnLfFfDuFJQpIkWxtkBXgvt1qsTqS5KhLcvGrafQoHYT08sceQuRO769o&_nc_zt=24&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=AP4hL3IEAAAA&_nc_gid=s3R3jHhE5e8dc44mQ4cuYg&_nc_tpa=Q5bMBQHpldpRCjH7h-3Kvvqv8DRXGrl4WescAa5FC1LfuZO0t3g8gufpkba2Mjert866FW7lNkyEUxhyJA&oh=00_Af9vyyNcNsWBfm3pBVz7okvFhdHCKFomnpXm2hgG9u0RFA&oe=6A3EFFDC"
+    "profile_picture_url": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-19/686548274_18588182158010972_1252844069654942249_n.jpg?stp=dst-jpg_s206x206_tt6&_nc_cat=104&ccb=7-5&_nc_sid=bf7eb4&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy45NjIuQzMifQ%3D%3D&_nc_ohc=1Oc9TFBCkrkQ7kNvwE5_zR0&_nc_oc=AdoXGuFpMqeYwj8fJluin6yQiqNdj5qJ8ukxN1iJxva7ilh9S87xJpah9ja3jnMQ6WZk3sMfb9nZ419UivO3iNUQ&_nc_zt=24&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=AP4hL3IEAAAA&_nc_gid=2ZGD7gaDnDD4aTxs-wBeRQ&_nc_tpa=Q5bMBQHzViPITbVRQTWhp50CTMggvsAPJSuGuOsS_rHR33eVuCIfID-hGDpZeP2nb4FzIZL4VNm7MloRsQ&oh=00_Af_JdziUUgzeVeJ13iMUuEERhEPX8EZA5KUbilcTBmVoOA&oe=6A3FA89C"
   },
   "account_reach": {
-    "day": 22309,
-    "week": 22309,
-    "days_28": 22309,
-    "views_day": 49863
+    "day": 39059,
+    "week": 39059,
+    "days_28": 39059,
+    "views_day": 107928
   },
   "reach_series": [
     {
@@ -133,429 +133,429 @@
     },
     {
       "date": "2026-06-22",
-      "reach": 1565
+      "reach": 23736
     }
   ],
   "growth": {
     "series": [
       {
         "date": "2026-03-25",
-        "followers": 253123,
+        "followers": 253044,
         "source": "api"
       },
       {
         "date": "2026-03-26",
-        "followers": 253373,
+        "followers": 253294,
         "source": "api"
       },
       {
         "date": "2026-03-27",
-        "followers": 253630,
+        "followers": 253551,
         "source": "api"
       },
       {
         "date": "2026-03-28",
-        "followers": 253897,
+        "followers": 253818,
         "source": "api"
       },
       {
         "date": "2026-03-29",
-        "followers": 254121,
+        "followers": 254042,
         "source": "api"
       },
       {
         "date": "2026-03-30",
-        "followers": 254338,
+        "followers": 254259,
         "source": "api"
       },
       {
         "date": "2026-03-31",
-        "followers": 254574,
+        "followers": 254495,
         "source": "api"
       },
       {
         "date": "2026-04-01",
-        "followers": 254808,
+        "followers": 254729,
         "source": "api"
       },
       {
         "date": "2026-04-02",
-        "followers": 255020,
+        "followers": 254941,
         "source": "api"
       },
       {
         "date": "2026-04-03",
-        "followers": 255369,
+        "followers": 255290,
         "source": "api"
       },
       {
         "date": "2026-04-04",
-        "followers": 255651,
+        "followers": 255572,
         "source": "api"
       },
       {
         "date": "2026-04-05",
-        "followers": 255959,
+        "followers": 255880,
         "source": "api"
       },
       {
         "date": "2026-04-06",
-        "followers": 256176,
+        "followers": 256097,
         "source": "api"
       },
       {
         "date": "2026-04-07",
-        "followers": 256407,
+        "followers": 256328,
         "source": "api"
       },
       {
         "date": "2026-04-08",
-        "followers": 256618,
+        "followers": 256539,
         "source": "api"
       },
       {
         "date": "2026-04-09",
-        "followers": 256879,
+        "followers": 256800,
         "source": "api"
       },
       {
         "date": "2026-04-10",
-        "followers": 257133,
+        "followers": 257054,
         "source": "api"
       },
       {
         "date": "2026-04-11",
-        "followers": 257397,
+        "followers": 257318,
         "source": "api"
       },
       {
         "date": "2026-04-12",
-        "followers": 257662,
+        "followers": 257583,
         "source": "api"
       },
       {
         "date": "2026-04-13",
-        "followers": 257890,
+        "followers": 257811,
         "source": "api"
       },
       {
         "date": "2026-04-14",
-        "followers": 258105,
+        "followers": 258026,
         "source": "api"
       },
       {
         "date": "2026-04-15",
-        "followers": 258344,
+        "followers": 258265,
         "source": "api"
       },
       {
         "date": "2026-04-16",
-        "followers": 258597,
+        "followers": 258518,
         "source": "api"
       },
       {
         "date": "2026-04-17",
-        "followers": 258789,
+        "followers": 258710,
         "source": "api"
       },
       {
         "date": "2026-04-18",
-        "followers": 259075,
+        "followers": 258996,
         "source": "api"
       },
       {
         "date": "2026-04-19",
-        "followers": 259464,
+        "followers": 259385,
         "source": "api"
       },
       {
         "date": "2026-04-20",
-        "followers": 259775,
+        "followers": 259696,
         "source": "api"
       },
       {
         "date": "2026-04-21",
-        "followers": 260101,
+        "followers": 260022,
         "source": "api"
       },
       {
         "date": "2026-04-22",
-        "followers": 260352,
+        "followers": 260273,
         "source": "api"
       },
       {
         "date": "2026-04-23",
-        "followers": 260636,
+        "followers": 260557,
         "source": "api"
       },
       {
         "date": "2026-04-24",
-        "followers": 260910,
+        "followers": 260831,
         "source": "api"
       },
       {
         "date": "2026-04-25",
-        "followers": 261194,
+        "followers": 261115,
         "source": "api"
       },
       {
         "date": "2026-04-26",
-        "followers": 261500,
+        "followers": 261421,
         "source": "api"
       },
       {
         "date": "2026-04-27",
-        "followers": 261745,
+        "followers": 261666,
         "source": "api"
       },
       {
         "date": "2026-04-28",
-        "followers": 261952,
+        "followers": 261873,
         "source": "api"
       },
       {
         "date": "2026-04-29",
-        "followers": 262201,
+        "followers": 262122,
         "source": "api"
       },
       {
         "date": "2026-04-30",
-        "followers": 262432,
+        "followers": 262353,
         "source": "api"
       },
       {
         "date": "2026-05-01",
-        "followers": 262674,
+        "followers": 262595,
         "source": "api"
       },
       {
         "date": "2026-05-02",
-        "followers": 262910,
+        "followers": 262831,
         "source": "api"
       },
       {
         "date": "2026-05-03",
-        "followers": 263057,
+        "followers": 262978,
         "source": "api"
       },
       {
         "date": "2026-05-04",
-        "followers": 263196,
+        "followers": 263117,
         "source": "api"
       },
       {
         "date": "2026-05-05",
-        "followers": 263345,
+        "followers": 263266,
         "source": "api"
       },
       {
         "date": "2026-05-06",
-        "followers": 263646,
+        "followers": 263567,
         "source": "api"
       },
       {
         "date": "2026-05-07",
-        "followers": 263907,
+        "followers": 263828,
         "source": "api"
       },
       {
         "date": "2026-05-08",
-        "followers": 264080,
+        "followers": 264001,
         "source": "api"
       },
       {
         "date": "2026-05-09",
-        "followers": 264250,
+        "followers": 264171,
         "source": "api"
       },
       {
         "date": "2026-05-10",
-        "followers": 264442,
+        "followers": 264363,
         "source": "api"
       },
       {
         "date": "2026-05-11",
-        "followers": 264603,
+        "followers": 264524,
         "source": "api"
       },
       {
         "date": "2026-05-12",
-        "followers": 264777,
+        "followers": 264698,
         "source": "api"
       },
       {
         "date": "2026-05-13",
-        "followers": 264955,
+        "followers": 264876,
         "source": "api"
       },
       {
         "date": "2026-05-14",
-        "followers": 265163,
+        "followers": 265084,
         "source": "api"
       },
       {
         "date": "2026-05-15",
-        "followers": 265354,
+        "followers": 265275,
         "source": "api"
       },
       {
         "date": "2026-05-16",
-        "followers": 265567,
+        "followers": 265488,
         "source": "api"
       },
       {
         "date": "2026-05-17",
-        "followers": 265762,
+        "followers": 265683,
         "source": "api"
       },
       {
         "date": "2026-05-18",
-        "followers": 265941,
+        "followers": 265862,
         "source": "api"
       },
       {
         "date": "2026-05-19",
-        "followers": 266110,
+        "followers": 266031,
         "source": "api"
       },
       {
         "date": "2026-05-20",
-        "followers": 266263,
+        "followers": 266184,
         "source": "api"
       },
       {
         "date": "2026-05-21",
-        "followers": 266377,
+        "followers": 266298,
         "source": "api"
       },
       {
         "date": "2026-05-22",
-        "followers": 266512,
+        "followers": 266433,
         "source": "api"
       },
       {
         "date": "2026-05-23",
-        "followers": 266650,
+        "followers": 266571,
         "source": "api"
       },
       {
         "date": "2026-05-24",
-        "followers": 266753,
+        "followers": 266674,
         "source": "api"
       },
       {
         "date": "2026-05-25",
-        "followers": 266877,
+        "followers": 266798,
         "source": "api"
       },
       {
         "date": "2026-05-26",
-        "followers": 266980,
+        "followers": 266901,
         "source": "api"
       },
       {
         "date": "2026-05-27",
-        "followers": 267087,
+        "followers": 267008,
         "source": "api"
       },
       {
         "date": "2026-05-28",
-        "followers": 267213,
+        "followers": 267134,
         "source": "api"
       },
       {
         "date": "2026-05-29",
-        "followers": 267331,
+        "followers": 267252,
         "source": "api"
       },
       {
         "date": "2026-05-30",
-        "followers": 267454,
+        "followers": 267375,
         "source": "api"
       },
       {
         "date": "2026-05-31",
-        "followers": 267609,
+        "followers": 267530,
         "source": "api"
       },
       {
         "date": "2026-06-01",
-        "followers": 267742,
+        "followers": 267663,
         "source": "api"
       },
       {
         "date": "2026-06-02",
-        "followers": 267966,
+        "followers": 267887,
         "source": "api"
       },
       {
         "date": "2026-06-03",
-        "followers": 268196,
+        "followers": 268117,
         "source": "api"
       },
       {
         "date": "2026-06-04",
-        "followers": 268434,
+        "followers": 268355,
         "source": "api"
       },
       {
         "date": "2026-06-05",
-        "followers": 268685,
+        "followers": 268606,
         "source": "api"
       },
       {
         "date": "2026-06-06",
-        "followers": 268943,
+        "followers": 268864,
         "source": "api"
       },
       {
         "date": "2026-06-07",
-        "followers": 269105,
+        "followers": 269026,
         "source": "api"
       },
       {
         "date": "2026-06-08",
-        "followers": 269254,
+        "followers": 269175,
         "source": "api"
       },
       {
         "date": "2026-06-09",
-        "followers": 269430,
+        "followers": 269351,
         "source": "api"
       },
       {
         "date": "2026-06-10",
-        "followers": 269590,
+        "followers": 269511,
         "source": "api"
       },
       {
         "date": "2026-06-11",
-        "followers": 269880,
+        "followers": 269801,
         "source": "api"
       },
       {
         "date": "2026-06-12",
-        "followers": 270251,
+        "followers": 270172,
         "source": "api"
       },
       {
         "date": "2026-06-13",
-        "followers": 270583,
+        "followers": 270504,
         "source": "api"
       },
       {
         "date": "2026-06-14",
-        "followers": 270583,
+        "followers": 270504,
         "source": "api"
       },
       {
         "date": "2026-06-15",
-        "followers": 270583,
+        "followers": 270504,
         "source": "api"
       },
       {
         "date": "2026-06-16",
-        "followers": 270583,
+        "followers": 270504,
         "source": "api"
       },
       {
@@ -580,12 +580,12 @@
       },
       {
         "date": "2026-06-21",
-        "followers": 270583,
+        "followers": 270504,
         "source": "api"
       },
       {
         "date": "2026-06-22",
-        "followers": 270583,
+        "followers": 270504,
         "source": "snapshot"
       }
     ],
@@ -953,7 +953,7 @@
     ],
     "history_since": "2026-03-25",
     "measured_since": "2026-06-17",
-    "growth_rate_monthly_pct": 1.47,
+    "growth_rate_monthly_pct": 1.48,
     "net_30d": 3933,
     "net_7d": 0,
     "avg_daily_7d": 0.0,
@@ -1025,15 +1025,87 @@
   },
   "stories_today": [
     {
+      "id": "18058517969741703",
+      "media_type": "VIDEO",
+      "timestamp": "2026-06-22T18:59:07+0000",
+      "permalink": "https://www.instagram.com/stories/coletivo_emaus/3925321122349877644",
+      "insights": {
+        "reach": 402,
+        "views": 477,
+        "replies": 1,
+        "total_interactions": 6
+      }
+    },
+    {
+      "id": "18077970449678914",
+      "media_type": "VIDEO",
+      "timestamp": "2026-06-22T18:50:39+0000",
+      "permalink": "https://www.instagram.com/stories/coletivo_emaus/3925316847188099422",
+      "insights": {
+        "reach": 417,
+        "views": 479,
+        "replies": 0,
+        "total_interactions": 1
+      }
+    },
+    {
+      "id": "18139150504546904",
+      "media_type": "VIDEO",
+      "timestamp": "2026-06-22T18:49:32+0000",
+      "permalink": "https://www.instagram.com/stories/coletivo_emaus/3925316279036066984",
+      "insights": {
+        "reach": 429,
+        "views": 500,
+        "replies": 0,
+        "total_interactions": 2
+      }
+    },
+    {
+      "id": "17874936084655169",
+      "media_type": "VIDEO",
+      "timestamp": "2026-06-22T18:48:24+0000",
+      "permalink": "https://www.instagram.com/stories/coletivo_emaus/3925315774268343878",
+      "insights": {
+        "reach": 455,
+        "views": 536,
+        "replies": 0,
+        "total_interactions": 3
+      }
+    },
+    {
+      "id": "18105292583278819",
+      "media_type": "VIDEO",
+      "timestamp": "2026-06-22T18:47:15+0000",
+      "permalink": "https://www.instagram.com/stories/coletivo_emaus/3925315135232605472",
+      "insights": {
+        "reach": 484,
+        "views": 591,
+        "replies": 0,
+        "total_interactions": 4
+      }
+    },
+    {
+      "id": "17926394727351003",
+      "media_type": "VIDEO",
+      "timestamp": "2026-06-22T18:46:05+0000",
+      "permalink": "https://www.instagram.com/stories/coletivo_emaus/3925314550848616393",
+      "insights": {
+        "reach": 535,
+        "views": 681,
+        "replies": 0,
+        "total_interactions": 4
+      }
+    },
+    {
       "id": "18096861167231942",
       "media_type": "IMAGE",
       "timestamp": "2026-06-22T00:38:39+0000",
       "permalink": "https://www.instagram.com/stories/coletivo_emaus/3924767109560848437",
       "insights": {
-        "reach": 2967,
-        "views": 3879,
+        "reach": 4891,
+        "views": 6222,
         "replies": 1,
-        "total_interactions": 19
+        "total_interactions": 29
       }
     }
   ],
@@ -1044,240 +1116,240 @@
         "days": 7,
         "overview": {
           "posts": 6,
-          "reach": 48798,
-          "views": 93408,
-          "engagement": 4481,
-          "eng_rate": 9.18,
+          "reach": 53902,
+          "views": 111102,
+          "engagement": 4533,
+          "eng_rate": 8.41,
           "delta": {
-            "reach": -8.1,
-            "views": -15.8,
-            "engagement": -14.1,
-            "posts": 50.0,
-            "eng_rate": -6.5
+            "reach": 111.1,
+            "views": 141.0,
+            "engagement": 196.1,
+            "posts": 100.0,
+            "eng_rate": 40.2
           },
           "prev": {
-            "posts": 4,
-            "reach": 53094,
-            "views": 110917,
-            "engagement": 5216,
-            "eng_rate": 9.82
+            "posts": 3,
+            "reach": 25536,
+            "views": 46107,
+            "engagement": 1531,
+            "eng_rate": 6.0
           }
         },
         "by_format": {
           "Carrossel": {
-            "posts": 3,
-            "reach": 24733,
-            "engagement": 2417,
-            "avg_reach": 8244,
-            "eng_rate": 9.77
+            "posts": 4,
+            "reach": 37364,
+            "engagement": 3250,
+            "avg_reach": 9341,
+            "eng_rate": 8.7
           },
           "Reels": {
-            "posts": 3,
-            "reach": 24065,
-            "engagement": 2064,
-            "avg_reach": 8022,
-            "eng_rate": 8.58
+            "posts": 2,
+            "reach": 16538,
+            "engagement": 1283,
+            "avg_reach": 8269,
+            "eng_rate": 7.76
           }
         },
         "daily": [
           {
-            "date": "2026-06-15",
-            "reach": 7824,
-            "views": 11650,
-            "engagement": 798,
-            "posts": 1,
-            "eng_rate": 10.2
-          },
-          {
             "date": "2026-06-16",
-            "reach": 8468,
-            "views": 11658,
-            "engagement": 953,
+            "reach": 8543,
+            "views": 11735,
+            "engagement": 958,
             "posts": 1,
-            "eng_rate": 11.25
+            "eng_rate": 11.21
           },
           {
             "date": "2026-06-17",
-            "reach": 17452,
-            "views": 40213,
-            "engagement": 1904,
+            "reach": 17864,
+            "views": 40781,
+            "engagement": 1940,
             "posts": 1,
-            "eng_rate": 10.91
+            "eng_rate": 10.86
           },
           {
             "date": "2026-06-18",
-            "reach": 3299,
-            "views": 9313,
-            "engagement": 226,
+            "reach": 3386,
+            "views": 9599,
+            "engagement": 235,
             "posts": 1,
-            "eng_rate": 6.85
+            "eng_rate": 6.94
           },
           {
             "date": "2026-06-19",
-            "reach": 7773,
-            "views": 10887,
-            "engagement": 313,
+            "reach": 7995,
+            "views": 11207,
+            "engagement": 325,
             "posts": 1,
-            "eng_rate": 4.03
+            "eng_rate": 4.07
           },
           {
             "date": "2026-06-20",
-            "reach": 3982,
-            "views": 9687,
-            "engagement": 287,
+            "reach": 4227,
+            "views": 10267,
+            "engagement": 295,
             "posts": 1,
-            "eng_rate": 7.21
+            "eng_rate": 6.98
+          },
+          {
+            "date": "2026-06-22",
+            "reach": 11887,
+            "views": 27513,
+            "engagement": 780,
+            "posts": 1,
+            "eng_rate": 6.56
           }
         ],
         "best_format": "Carrossel",
         "heatmap": [
           {
+            "weekday": 0,
+            "weekday_label": "Seg",
+            "hour": 12,
+            "avg_reach": 11887,
+            "avg_eng": 780,
+            "posts": 1
+          },
+          {
             "weekday": 5,
             "weekday_label": "Sáb",
             "hour": 12,
-            "avg_reach": 3982,
-            "avg_eng": 287,
+            "avg_reach": 4227,
+            "avg_eng": 295,
             "posts": 1
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 9,
-            "avg_reach": 7773,
-            "avg_eng": 313,
+            "avg_reach": 7995,
+            "avg_eng": 325,
             "posts": 1
           },
           {
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 20,
-            "avg_reach": 3299,
-            "avg_eng": 226,
+            "avg_reach": 3386,
+            "avg_eng": 235,
             "posts": 1
           },
           {
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 12,
-            "avg_reach": 17452,
-            "avg_eng": 1904,
+            "avg_reach": 17864,
+            "avg_eng": 1940,
             "posts": 1
           },
           {
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 12,
-            "avg_reach": 8468,
-            "avg_eng": 953,
-            "posts": 1
-          },
-          {
-            "weekday": 0,
-            "weekday_label": "Seg",
-            "hour": 10,
-            "avg_reach": 7824,
-            "avg_eng": 798,
+            "avg_reach": 8543,
+            "avg_eng": 958,
             "posts": 1
           }
         ],
         "best_time": {
           "weekday_label": "Qua",
           "hour": 12,
-          "avg_reach": 17452
+          "avg_reach": 17864
         },
         "top_reach": [
           {
             "id": "18106050004799516",
             "permalink": "https://www.instagram.com/p/DZsUf2FFlO_/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwGQyIJx&_nc_oc=Adq317cwgZkJI4_JYaxpVuwojNZpqxU3H6y9NfEeUS6bxFvvIPHpzWjRV0fhM_A5PGc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQGrtHnahHXQrYasfICP2_IptL9gwfQWEFLsiAtYgjnRTq5bUs9LiYXIlrtWTSki-9IbgM7h2SRVJA&oh=00_Af_Xj_bL6VHCm2YbfCbu3qwI7EVzamnQsM-sdWzUdCTE7A&oe=6A3EEAE1",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwHQRonE&_nc_oc=AdpH9FVg1jrUg26iY-nSh5iM0cfVRQ6lMv1uCX94xqJi5BrVDERcflZE6euVDZLpyIHt5LuYJ2P3dcw2Mv3S6mKC&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQFjyn9TrWCiA6a37z9-njVW3-ju-cDJpvYDH_0F3nY8K1UZEjyEInRFLcgBVyZeiVaWzQiEC7lsPQ&oh=00_Af_-yKhWym0q2PZjt-qHtZsU9IHivwXZppbYGTSXQVOKIQ&oe=6A3F93A1",
             "format": "Carrossel",
             "timestamp": "2026-06-17T15:45:15+0000",
             "date_label": "17/06/2026",
             "caption": "Cristo não aparece nesta arte como espectador, mas como alguém que entrou em campo pra mudar nossa vida!\n\nEle não deixou Marrocos fazer o pr",
-            "reach": 17452,
-            "views": 40213,
-            "engagement": 1904,
-            "eng_rate": 10.91,
-            "likes": 1614,
+            "reach": 17864,
+            "views": 40781,
+            "engagement": 1940,
+            "eng_rate": 10.86,
+            "likes": 1641,
             "comments": 13,
-            "saved": 103,
-            "shares": 162,
+            "saved": 107,
+            "shares": 166,
+            "avg_watch_time": null,
+            "hypothesis": "engajamento dentro do padrão para o formato"
+          },
+          {
+            "id": "18350270236301286",
+            "permalink": "https://www.instagram.com/p/DZ5MjT4mri0/",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/728675339_18601746055010972_5425115891430194067_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=9lpQAcEmix8Q7kNvwF4uFyI&_nc_oc=AdpunRQ-INvnAzT0Mygug1t42CGCDaIb5nHUFphOKDqtIQ9JIwBvM41ay1KwrMwmO975wYl7SoKeHY2SmQYHdlf6&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEx577AD2eCn1YFBRJVfz9Z4HbAaux_wq-lva3rLkqFrPdcHvXZs3zszFHzE81xPbPzijyWG_5Ozw&oh=00_Af8QVJtopXtvzJeiGOVi7TWJbMzo2mvlrGZeLewadk3TNg&oe=6A3F79D9",
+            "format": "Carrossel",
+            "timestamp": "2026-06-22T15:46:05+0000",
+            "date_label": "22/06/2026",
+            "caption": "Jesus e o Samba, existe relação? Calma… baixe a guarda e tenta entender…\nSe Jesus estivesse em nossos dias, onde seria o primeiro milagre de",
+            "reach": 11887,
+            "views": 27513,
+            "engagement": 780,
+            "eng_rate": 6.56,
+            "likes": 488,
+            "comments": 112,
+            "saved": 111,
+            "shares": 56,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18130018759610659",
             "permalink": "https://www.instagram.com/reel/DZpvTljgvgK/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/720570659_2230888364394574_901863578376596934_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=106&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=rEOG20XDmLsQ7kNvwEnl-iS&_nc_oc=Adr3Zv7n7ygPU4VNvtQ19bi93an59uoVlJaiyS5jFLZQNQVTG503YjzOTHC8-FvBS2o&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQG6C7RzXQT5MVIs0F4VIK_ubOhOrsodGEYDI5WvwgX6kk8_ETCwTdzcWMM7d-rCRiDOjBt2A7drJw&oh=00_Af_rWsahC5Yn247iyFOkcQXSqTFXx32K29laUej_bcbTpw&oe=6A3EE2D9",
+            "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.71878-15/720570659_2230888364394574_901863578376596934_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=106&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=rEOG20XDmLsQ7kNvwEPieuA&_nc_oc=AdoqupgNoUlB0ysiTD260Yr1q_TVwyG_Ve-Etus5ililxycOZKg-sq2gfWQbyE_YkZLW5gjTP_J6UqbVWu-aVSc8&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEy6n6fZregDzLNooJpDVjMfmPAEv24tP_mfIcTbsDGxp2RfeMfBegwZ-l6mlpRG4FSMXjCZZcVbw&oh=00_Af_3DUw58QtPq3NzTVrWOXu2T-bGI-3n-DR3WSoiM5-2hw&oe=6A3F8B99",
             "format": "Reels",
             "timestamp": "2026-06-16T15:44:09+0000",
             "date_label": "16/06/2026",
             "caption": "Uma ovelha não sai do rebanho pensando em se perder.\n\nEla apenas continua andando.\n\nUm passo.\n\nDepois outro.\n\nQuando percebe, já não consegu",
-            "reach": 8468,
-            "views": 11658,
-            "engagement": 953,
-            "eng_rate": 11.25,
-            "likes": 675,
+            "reach": 8543,
+            "views": 11735,
+            "engagement": 958,
+            "eng_rate": 11.21,
+            "likes": 680,
             "comments": 7,
             "saved": 49,
             "shares": 144,
-            "avg_watch_time": 7013,
-            "hypothesis": "engajamento dentro do padrão para o formato"
-          },
-          {
-            "id": "17945197086080889",
-            "permalink": "https://www.instagram.com/reel/DZm5QzbAmxj/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/724164151_2887164241635714_3807350299413689289_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=108&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=N9-0-hljZI4Q7kNvwG7IZ_U&_nc_oc=Adr-zpxekA78XYMPVJBOB0rnbAt8Ihmn-kiO04BddEyUqg4p-BibGsDjspA5JjlHesc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQHPmo8zFJ6UT6BbWn4BbF3ST-ZvrZfKgGsEnMhppjoA6IwPSKYcKAIA3-ejb-fUbU803dOdRZEcXQ&oh=00_Af8LM6Bz_vA23dr4FJ6qmCWDsBnaaHs3zQVGsmEUcGrYGw&oe=6A3EF646",
-            "format": "Reels",
-            "timestamp": "2026-06-15T13:14:03+0000",
-            "date_label": "15/06/2026",
-            "caption": "Quando Ezequiel ergueu os olhos, não encontrou explicações fáceis. Diante dele surgiu uma cena impossível de descrever por completo.\n\nRodas ",
-            "reach": 7824,
-            "views": 11650,
-            "engagement": 798,
-            "eng_rate": 10.2,
-            "likes": 562,
-            "comments": 15,
-            "saved": 77,
-            "shares": 117,
-            "avg_watch_time": 13210,
+            "avg_watch_time": 7017,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17900840979451750",
             "permalink": "https://www.instagram.com/reel/DZxE0xLgpJ7/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/727524434_18600653563010972_1666045210705852739_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=2Z0hmcOrfMoQ7kNvwGnSIG2&_nc_oc=Adrm9G7k0x65hN_Jf5G4_Hpg_J2hk95cHwoetlj7-LRcDGGYKwnD5rRt7UkyK0Q0pgk&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFcPKIlMJ_WB4oyTuVQop5p7Uch-rC5tPMb2zOY8d7s95gUsb4xvgxlm3B4Zm7wIV2Xtnb4x_nCUQ&oh=00_Af9g1Lxr25l3u4iKTakcrnYNEM2amMsRCpPfj05J2M264w&oe=6A3EDF36",
+            "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.82787-15/727524434_18600653563010972_1666045210705852739_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=2Z0hmcOrfMoQ7kNvwGQge0E&_nc_oc=AdpOtY8zyNJO6Bebv2t1xeMr69jmEnouypAX5U2wpTfbfydD0XqFuz4U1FpCc4xWIinWiGIR6mqXpFO7KKLwFf0p&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEBN1TLxnV0-8aTCYA91JEOseKbBPg7RH-Hhj_0s5cd0CkG2BeCNTllNiGcdOXWsBVb4aUwknAkig&oh=00_Af9lmjwSwhwDdZBhxQi8UD6akrt0W2fL_USVVM3AvTzo9Q&oe=6A3F87F6",
             "format": "Reels",
             "timestamp": "2026-06-19T12:07:52+0000",
             "date_label": "19/06/2026",
             "caption": "Novo moletom Metanoia! Estilo Oversized! Já tem o seu? Corre que fizemos apenas 18 unidades! E não vai ter mais! Exclusivo! \n\nColetivoemaus.",
-            "reach": 7773,
-            "views": 10887,
-            "engagement": 313,
-            "eng_rate": 4.03,
-            "likes": 230,
+            "reach": 7995,
+            "views": 11207,
+            "engagement": 325,
+            "eng_rate": 4.07,
+            "likes": 240,
             "comments": 3,
-            "saved": 32,
-            "shares": 43,
-            "avg_watch_time": 6460,
+            "saved": 33,
+            "shares": 44,
+            "avg_watch_time": 6484,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17903682129281790",
             "permalink": "https://www.instagram.com/p/DZ0CsyglrjQ/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwE-6B5X&_nc_oc=Ado8lunKcefZoDPIShrCF6drTqmVPjcMBN-irJA64D37_71IfUa-_jrQhN56xcNWPTo&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFEmSbVhyJ6KQ5xKoKzPP5I1XaGhnoR7ZW6rntixU7OhNTbSB6d30mj7lHeSpw7t9TONgb7GkB1Ig&oh=00_Af8yE9vLoXtG-KwJNORi4F3BzGhlmXhgFP_9ZbbbNPcNbQ&oe=6A3EE6E9",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwF4yOIj&_nc_oc=AdqaPwruAer9Rpglp7ZaLDRb_8HaO5ZGeNRwLg_sSJnVbmflz_KjcGH8EraObXzr2HDOEgmRoJ92JoHdO33pHkr-&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQHnnylHaxVHsypKf2ZB6HEY2nYzpBv8j6CjlzkwHzLoa1-FWc2DG0bTxTZgeFBy1ObPDZCmFzWNiA&oh=00_Af9ftuMpUW5451tmZgt_H94cCrT8RvHqE08mBPVLRW8xhw&oe=6A3F8FA9",
             "format": "Carrossel",
             "timestamp": "2026-06-20T15:43:39+0000",
             "date_label": "20/06/2026",
             "caption": "Yhwh! O sopro que trouxe vida! \nCamiseta Clássica do Emaús! yhwh! \n\nA sarça que é o candelabro que é a presença eterna dEle!",
-            "reach": 3982,
-            "views": 9687,
-            "engagement": 287,
-            "eng_rate": 7.21,
-            "likes": 218,
+            "reach": 4227,
+            "views": 10267,
+            "engagement": 295,
+            "eng_rate": 6.98,
+            "likes": 223,
             "comments": 0,
-            "saved": 40,
-            "shares": 20,
+            "saved": 41,
+            "shares": 22,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           }
@@ -1286,95 +1358,95 @@
           {
             "id": "18106050004799516",
             "permalink": "https://www.instagram.com/p/DZsUf2FFlO_/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwGQyIJx&_nc_oc=Adq317cwgZkJI4_JYaxpVuwojNZpqxU3H6y9NfEeUS6bxFvvIPHpzWjRV0fhM_A5PGc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQGrtHnahHXQrYasfICP2_IptL9gwfQWEFLsiAtYgjnRTq5bUs9LiYXIlrtWTSki-9IbgM7h2SRVJA&oh=00_Af_Xj_bL6VHCm2YbfCbu3qwI7EVzamnQsM-sdWzUdCTE7A&oe=6A3EEAE1",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwHQRonE&_nc_oc=AdpH9FVg1jrUg26iY-nSh5iM0cfVRQ6lMv1uCX94xqJi5BrVDERcflZE6euVDZLpyIHt5LuYJ2P3dcw2Mv3S6mKC&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQFjyn9TrWCiA6a37z9-njVW3-ju-cDJpvYDH_0F3nY8K1UZEjyEInRFLcgBVyZeiVaWzQiEC7lsPQ&oh=00_Af_-yKhWym0q2PZjt-qHtZsU9IHivwXZppbYGTSXQVOKIQ&oe=6A3F93A1",
             "format": "Carrossel",
             "timestamp": "2026-06-17T15:45:15+0000",
             "date_label": "17/06/2026",
             "caption": "Cristo não aparece nesta arte como espectador, mas como alguém que entrou em campo pra mudar nossa vida!\n\nEle não deixou Marrocos fazer o pr",
-            "reach": 17452,
-            "views": 40213,
-            "engagement": 1904,
-            "eng_rate": 10.91,
-            "likes": 1614,
+            "reach": 17864,
+            "views": 40781,
+            "engagement": 1940,
+            "eng_rate": 10.86,
+            "likes": 1641,
             "comments": 13,
-            "saved": 103,
-            "shares": 162,
+            "saved": 107,
+            "shares": 166,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18130018759610659",
             "permalink": "https://www.instagram.com/reel/DZpvTljgvgK/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/720570659_2230888364394574_901863578376596934_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=106&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=rEOG20XDmLsQ7kNvwEnl-iS&_nc_oc=Adr3Zv7n7ygPU4VNvtQ19bi93an59uoVlJaiyS5jFLZQNQVTG503YjzOTHC8-FvBS2o&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQG6C7RzXQT5MVIs0F4VIK_ubOhOrsodGEYDI5WvwgX6kk8_ETCwTdzcWMM7d-rCRiDOjBt2A7drJw&oh=00_Af_rWsahC5Yn247iyFOkcQXSqTFXx32K29laUej_bcbTpw&oe=6A3EE2D9",
+            "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.71878-15/720570659_2230888364394574_901863578376596934_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=106&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=rEOG20XDmLsQ7kNvwEPieuA&_nc_oc=AdoqupgNoUlB0ysiTD260Yr1q_TVwyG_Ve-Etus5ililxycOZKg-sq2gfWQbyE_YkZLW5gjTP_J6UqbVWu-aVSc8&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEy6n6fZregDzLNooJpDVjMfmPAEv24tP_mfIcTbsDGxp2RfeMfBegwZ-l6mlpRG4FSMXjCZZcVbw&oh=00_Af_3DUw58QtPq3NzTVrWOXu2T-bGI-3n-DR3WSoiM5-2hw&oe=6A3F8B99",
             "format": "Reels",
             "timestamp": "2026-06-16T15:44:09+0000",
             "date_label": "16/06/2026",
             "caption": "Uma ovelha não sai do rebanho pensando em se perder.\n\nEla apenas continua andando.\n\nUm passo.\n\nDepois outro.\n\nQuando percebe, já não consegu",
-            "reach": 8468,
-            "views": 11658,
-            "engagement": 953,
-            "eng_rate": 11.25,
-            "likes": 675,
+            "reach": 8543,
+            "views": 11735,
+            "engagement": 958,
+            "eng_rate": 11.21,
+            "likes": 680,
             "comments": 7,
             "saved": 49,
             "shares": 144,
-            "avg_watch_time": 7013,
+            "avg_watch_time": 7017,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
-            "id": "17945197086080889",
-            "permalink": "https://www.instagram.com/reel/DZm5QzbAmxj/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/724164151_2887164241635714_3807350299413689289_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=108&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=N9-0-hljZI4Q7kNvwG7IZ_U&_nc_oc=Adr-zpxekA78XYMPVJBOB0rnbAt8Ihmn-kiO04BddEyUqg4p-BibGsDjspA5JjlHesc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQHPmo8zFJ6UT6BbWn4BbF3ST-ZvrZfKgGsEnMhppjoA6IwPSKYcKAIA3-ejb-fUbU803dOdRZEcXQ&oh=00_Af8LM6Bz_vA23dr4FJ6qmCWDsBnaaHs3zQVGsmEUcGrYGw&oe=6A3EF646",
-            "format": "Reels",
-            "timestamp": "2026-06-15T13:14:03+0000",
-            "date_label": "15/06/2026",
-            "caption": "Quando Ezequiel ergueu os olhos, não encontrou explicações fáceis. Diante dele surgiu uma cena impossível de descrever por completo.\n\nRodas ",
-            "reach": 7824,
-            "views": 11650,
-            "engagement": 798,
-            "eng_rate": 10.2,
-            "likes": 562,
-            "comments": 15,
-            "saved": 77,
-            "shares": 117,
-            "avg_watch_time": 13210,
+            "id": "18350270236301286",
+            "permalink": "https://www.instagram.com/p/DZ5MjT4mri0/",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/728675339_18601746055010972_5425115891430194067_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=9lpQAcEmix8Q7kNvwF4uFyI&_nc_oc=AdpunRQ-INvnAzT0Mygug1t42CGCDaIb5nHUFphOKDqtIQ9JIwBvM41ay1KwrMwmO975wYl7SoKeHY2SmQYHdlf6&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEx577AD2eCn1YFBRJVfz9Z4HbAaux_wq-lva3rLkqFrPdcHvXZs3zszFHzE81xPbPzijyWG_5Ozw&oh=00_Af8QVJtopXtvzJeiGOVi7TWJbMzo2mvlrGZeLewadk3TNg&oe=6A3F79D9",
+            "format": "Carrossel",
+            "timestamp": "2026-06-22T15:46:05+0000",
+            "date_label": "22/06/2026",
+            "caption": "Jesus e o Samba, existe relação? Calma… baixe a guarda e tenta entender…\nSe Jesus estivesse em nossos dias, onde seria o primeiro milagre de",
+            "reach": 11887,
+            "views": 27513,
+            "engagement": 780,
+            "eng_rate": 6.56,
+            "likes": 488,
+            "comments": 112,
+            "saved": 111,
+            "shares": 56,
+            "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17900840979451750",
             "permalink": "https://www.instagram.com/reel/DZxE0xLgpJ7/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/727524434_18600653563010972_1666045210705852739_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=2Z0hmcOrfMoQ7kNvwGnSIG2&_nc_oc=Adrm9G7k0x65hN_Jf5G4_Hpg_J2hk95cHwoetlj7-LRcDGGYKwnD5rRt7UkyK0Q0pgk&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFcPKIlMJ_WB4oyTuVQop5p7Uch-rC5tPMb2zOY8d7s95gUsb4xvgxlm3B4Zm7wIV2Xtnb4x_nCUQ&oh=00_Af9g1Lxr25l3u4iKTakcrnYNEM2amMsRCpPfj05J2M264w&oe=6A3EDF36",
+            "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.82787-15/727524434_18600653563010972_1666045210705852739_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=2Z0hmcOrfMoQ7kNvwGQge0E&_nc_oc=AdpOtY8zyNJO6Bebv2t1xeMr69jmEnouypAX5U2wpTfbfydD0XqFuz4U1FpCc4xWIinWiGIR6mqXpFO7KKLwFf0p&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEBN1TLxnV0-8aTCYA91JEOseKbBPg7RH-Hhj_0s5cd0CkG2BeCNTllNiGcdOXWsBVb4aUwknAkig&oh=00_Af9lmjwSwhwDdZBhxQi8UD6akrt0W2fL_USVVM3AvTzo9Q&oe=6A3F87F6",
             "format": "Reels",
             "timestamp": "2026-06-19T12:07:52+0000",
             "date_label": "19/06/2026",
             "caption": "Novo moletom Metanoia! Estilo Oversized! Já tem o seu? Corre que fizemos apenas 18 unidades! E não vai ter mais! Exclusivo! \n\nColetivoemaus.",
-            "reach": 7773,
-            "views": 10887,
-            "engagement": 313,
-            "eng_rate": 4.03,
-            "likes": 230,
+            "reach": 7995,
+            "views": 11207,
+            "engagement": 325,
+            "eng_rate": 4.07,
+            "likes": 240,
             "comments": 3,
-            "saved": 32,
-            "shares": 43,
-            "avg_watch_time": 6460,
+            "saved": 33,
+            "shares": 44,
+            "avg_watch_time": 6484,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17903682129281790",
             "permalink": "https://www.instagram.com/p/DZ0CsyglrjQ/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwE-6B5X&_nc_oc=Ado8lunKcefZoDPIShrCF6drTqmVPjcMBN-irJA64D37_71IfUa-_jrQhN56xcNWPTo&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFEmSbVhyJ6KQ5xKoKzPP5I1XaGhnoR7ZW6rntixU7OhNTbSB6d30mj7lHeSpw7t9TONgb7GkB1Ig&oh=00_Af8yE9vLoXtG-KwJNORi4F3BzGhlmXhgFP_9ZbbbNPcNbQ&oe=6A3EE6E9",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwF4yOIj&_nc_oc=AdqaPwruAer9Rpglp7ZaLDRb_8HaO5ZGeNRwLg_sSJnVbmflz_KjcGH8EraObXzr2HDOEgmRoJ92JoHdO33pHkr-&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQHnnylHaxVHsypKf2ZB6HEY2nYzpBv8j6CjlzkwHzLoa1-FWc2DG0bTxTZgeFBy1ObPDZCmFzWNiA&oh=00_Af9ftuMpUW5451tmZgt_H94cCrT8RvHqE08mBPVLRW8xhw&oe=6A3F8FA9",
             "format": "Carrossel",
             "timestamp": "2026-06-20T15:43:39+0000",
             "date_label": "20/06/2026",
             "caption": "Yhwh! O sopro que trouxe vida! \nCamiseta Clássica do Emaús! yhwh! \n\nA sarça que é o candelabro que é a presença eterna dEle!",
-            "reach": 3982,
-            "views": 9687,
-            "engagement": 287,
-            "eng_rate": 7.21,
-            "likes": 218,
+            "reach": 4227,
+            "views": 10267,
+            "engagement": 295,
+            "eng_rate": 6.98,
+            "likes": 223,
             "comments": 0,
-            "saved": 40,
-            "shares": 20,
+            "saved": 41,
+            "shares": 22,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           }
@@ -1383,58 +1455,39 @@
           {
             "id": "18130018759610659",
             "permalink": "https://www.instagram.com/reel/DZpvTljgvgK/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/720570659_2230888364394574_901863578376596934_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=106&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=rEOG20XDmLsQ7kNvwEnl-iS&_nc_oc=Adr3Zv7n7ygPU4VNvtQ19bi93an59uoVlJaiyS5jFLZQNQVTG503YjzOTHC8-FvBS2o&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQG6C7RzXQT5MVIs0F4VIK_ubOhOrsodGEYDI5WvwgX6kk8_ETCwTdzcWMM7d-rCRiDOjBt2A7drJw&oh=00_Af_rWsahC5Yn247iyFOkcQXSqTFXx32K29laUej_bcbTpw&oe=6A3EE2D9",
+            "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.71878-15/720570659_2230888364394574_901863578376596934_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=106&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=rEOG20XDmLsQ7kNvwEPieuA&_nc_oc=AdoqupgNoUlB0ysiTD260Yr1q_TVwyG_Ve-Etus5ililxycOZKg-sq2gfWQbyE_YkZLW5gjTP_J6UqbVWu-aVSc8&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEy6n6fZregDzLNooJpDVjMfmPAEv24tP_mfIcTbsDGxp2RfeMfBegwZ-l6mlpRG4FSMXjCZZcVbw&oh=00_Af_3DUw58QtPq3NzTVrWOXu2T-bGI-3n-DR3WSoiM5-2hw&oe=6A3F8B99",
             "format": "Reels",
             "timestamp": "2026-06-16T15:44:09+0000",
             "date_label": "16/06/2026",
             "caption": "Uma ovelha não sai do rebanho pensando em se perder.\n\nEla apenas continua andando.\n\nUm passo.\n\nDepois outro.\n\nQuando percebe, já não consegu",
-            "reach": 8468,
-            "views": 11658,
-            "engagement": 953,
-            "eng_rate": 11.25,
-            "likes": 675,
+            "reach": 8543,
+            "views": 11735,
+            "engagement": 958,
+            "eng_rate": 11.21,
+            "likes": 680,
             "comments": 7,
             "saved": 49,
             "shares": 144,
-            "avg_watch_time": 7013,
-            "hypothesis": "engajamento dentro do padrão para o formato"
-          },
-          {
-            "id": "17945197086080889",
-            "permalink": "https://www.instagram.com/reel/DZm5QzbAmxj/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/724164151_2887164241635714_3807350299413689289_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=108&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=N9-0-hljZI4Q7kNvwG7IZ_U&_nc_oc=Adr-zpxekA78XYMPVJBOB0rnbAt8Ihmn-kiO04BddEyUqg4p-BibGsDjspA5JjlHesc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQHPmo8zFJ6UT6BbWn4BbF3ST-ZvrZfKgGsEnMhppjoA6IwPSKYcKAIA3-ejb-fUbU803dOdRZEcXQ&oh=00_Af8LM6Bz_vA23dr4FJ6qmCWDsBnaaHs3zQVGsmEUcGrYGw&oe=6A3EF646",
-            "format": "Reels",
-            "timestamp": "2026-06-15T13:14:03+0000",
-            "date_label": "15/06/2026",
-            "caption": "Quando Ezequiel ergueu os olhos, não encontrou explicações fáceis. Diante dele surgiu uma cena impossível de descrever por completo.\n\nRodas ",
-            "reach": 7824,
-            "views": 11650,
-            "engagement": 798,
-            "eng_rate": 10.2,
-            "likes": 562,
-            "comments": 15,
-            "saved": 77,
-            "shares": 117,
-            "avg_watch_time": 13210,
+            "avg_watch_time": 7017,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17900840979451750",
             "permalink": "https://www.instagram.com/reel/DZxE0xLgpJ7/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/727524434_18600653563010972_1666045210705852739_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=2Z0hmcOrfMoQ7kNvwGnSIG2&_nc_oc=Adrm9G7k0x65hN_Jf5G4_Hpg_J2hk95cHwoetlj7-LRcDGGYKwnD5rRt7UkyK0Q0pgk&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFcPKIlMJ_WB4oyTuVQop5p7Uch-rC5tPMb2zOY8d7s95gUsb4xvgxlm3B4Zm7wIV2Xtnb4x_nCUQ&oh=00_Af9g1Lxr25l3u4iKTakcrnYNEM2amMsRCpPfj05J2M264w&oe=6A3EDF36",
+            "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.82787-15/727524434_18600653563010972_1666045210705852739_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=2Z0hmcOrfMoQ7kNvwGQge0E&_nc_oc=AdpOtY8zyNJO6Bebv2t1xeMr69jmEnouypAX5U2wpTfbfydD0XqFuz4U1FpCc4xWIinWiGIR6mqXpFO7KKLwFf0p&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEBN1TLxnV0-8aTCYA91JEOseKbBPg7RH-Hhj_0s5cd0CkG2BeCNTllNiGcdOXWsBVb4aUwknAkig&oh=00_Af9lmjwSwhwDdZBhxQi8UD6akrt0W2fL_USVVM3AvTzo9Q&oe=6A3F87F6",
             "format": "Reels",
             "timestamp": "2026-06-19T12:07:52+0000",
             "date_label": "19/06/2026",
             "caption": "Novo moletom Metanoia! Estilo Oversized! Já tem o seu? Corre que fizemos apenas 18 unidades! E não vai ter mais! Exclusivo! \n\nColetivoemaus.",
-            "reach": 7773,
-            "views": 10887,
-            "engagement": 313,
-            "eng_rate": 4.03,
-            "likes": 230,
+            "reach": 7995,
+            "views": 11207,
+            "engagement": 325,
+            "eng_rate": 4.07,
+            "likes": 240,
             "comments": 3,
-            "saved": 32,
-            "shares": 43,
-            "avg_watch_time": 6460,
+            "saved": 33,
+            "shares": 44,
+            "avg_watch_time": 6484,
             "hypothesis": "engajamento dentro do padrão para o formato"
           }
         ],
@@ -1443,43 +1496,43 @@
             {
               "id": "18129532768612432",
               "permalink": "https://www.instagram.com/p/DZvsAq8FmJG/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/726575778_18600489769010972_6814790440131409346_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KgS4qdc2NvAQ7kNvwG9LOLi&_nc_oc=AdrKkbUhga2btjdSTafewYpsSM8n65b_jnpdgMVJ4hcmSDIrpPLDBxBeNZov-z2vsoc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFjcyeue6goL0KjFLOPnrtFd0zraMbkoHXvlCHidGWlLU9NcMySVD0Fpogy-RpIUev5-8jhNedvCg&oh=00_Af-kf75LdBvjzYcsuX-akHVZXzaT3PZmZLM0CUtSIEimmQ&oe=6A3EE3BA",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/726575778_18600489769010972_6814790440131409346_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KgS4qdc2NvAQ7kNvwFsamAg&_nc_oc=AdpLUyZro0F_pC1_tXFmDLoXJR_dxItCr8rYAb9RzAc_RIg2X0ioditUCE5DMqNsFJRQRlfiHDjmrBfSk8Y_zIte&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEI356ffPCsGmhm7CQi3InwnP6pKFsyJ59RqhCBLywgTHOetR4LBm0YSqdsyH22zA39j6dLMeOXZw&oh=00_Af_VkfMCVap4gEouQX9aTLfUznkXdqP6iT1VTDGvZdTRBw&oe=6A3F8C7A",
               "format": "Carrossel",
               "timestamp": "2026-06-18T23:08:25+0000",
               "date_label": "18/06/2026",
               "caption": "Novo moletom Metanoia! Dessa vez na modelagem Oversized, com gorro e bolsos canguru.\n\nTá animal! Agora falta dizer que fizemos esse desenho ",
-              "reach": 3299,
-              "views": 9313,
-              "engagement": 226,
-              "eng_rate": 6.85,
-              "likes": 178,
+              "reach": 3386,
+              "views": 9599,
+              "engagement": 235,
+              "eng_rate": 6.94,
+              "likes": 186,
               "comments": 0,
               "saved": 15,
-              "shares": 30,
+              "shares": 31,
               "avg_watch_time": null,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "17903682129281790",
               "permalink": "https://www.instagram.com/p/DZ0CsyglrjQ/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwE-6B5X&_nc_oc=Ado8lunKcefZoDPIShrCF6drTqmVPjcMBN-irJA64D37_71IfUa-_jrQhN56xcNWPTo&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFEmSbVhyJ6KQ5xKoKzPP5I1XaGhnoR7ZW6rntixU7OhNTbSB6d30mj7lHeSpw7t9TONgb7GkB1Ig&oh=00_Af8yE9vLoXtG-KwJNORi4F3BzGhlmXhgFP_9ZbbbNPcNbQ&oe=6A3EE6E9",
+              "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwF4yOIj&_nc_oc=AdqaPwruAer9Rpglp7ZaLDRb_8HaO5ZGeNRwLg_sSJnVbmflz_KjcGH8EraObXzr2HDOEgmRoJ92JoHdO33pHkr-&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQHnnylHaxVHsypKf2ZB6HEY2nYzpBv8j6CjlzkwHzLoa1-FWc2DG0bTxTZgeFBy1ObPDZCmFzWNiA&oh=00_Af9ftuMpUW5451tmZgt_H94cCrT8RvHqE08mBPVLRW8xhw&oe=6A3F8FA9",
               "format": "Carrossel",
               "timestamp": "2026-06-20T15:43:39+0000",
               "date_label": "20/06/2026",
               "caption": "Yhwh! O sopro que trouxe vida! \nCamiseta Clássica do Emaús! yhwh! \n\nA sarça que é o candelabro que é a presença eterna dEle!",
-              "reach": 3982,
-              "views": 9687,
-              "engagement": 287,
-              "eng_rate": 7.21,
-              "likes": 218,
+              "reach": 4227,
+              "views": 10267,
+              "engagement": 295,
+              "eng_rate": 6.98,
+              "likes": 223,
               "comments": 0,
-              "saved": 40,
-              "shares": 20,
+              "saved": 41,
+              "shares": 22,
               "avg_watch_time": null,
               "hypothesis": "engajamento dentro do padrão para o formato"
             }
           ],
-          "avg_reach_window": 8133,
+          "avg_reach_window": 8984,
           "patterns": [
             "2/2 dos posts fracos são do formato Carrossel",
             "publicados em média por volta das 16h"
@@ -1491,289 +1544,297 @@
         "days": 30,
         "overview": {
           "posts": 22,
-          "reach": 268146,
-          "views": 503060,
-          "engagement": 23639,
-          "eng_rate": 8.82,
+          "reach": 275016,
+          "views": 518518,
+          "engagement": 24274,
+          "eng_rate": 8.83,
           "delta": {
-            "reach": -9.7,
-            "views": -5.4,
-            "engagement": 51.5,
-            "posts": -45.0,
-            "eng_rate": 67.7
+            "reach": -8.9,
+            "views": -4.8,
+            "engagement": 53.4,
+            "posts": -46.3,
+            "eng_rate": 68.5
           },
           "prev": {
-            "posts": 40,
-            "reach": 296948,
-            "views": 531964,
-            "engagement": 15607,
-            "eng_rate": 5.26
+            "posts": 41,
+            "reach": 301932,
+            "views": 544395,
+            "engagement": 15821,
+            "eng_rate": 5.24
           }
         },
         "by_format": {
           "Carrossel": {
             "posts": 8,
-            "reach": 119974,
-            "engagement": 12466,
-            "avg_reach": 14997,
-            "eng_rate": 10.39
+            "reach": 126126,
+            "engagement": 13072,
+            "avg_reach": 15766,
+            "eng_rate": 10.36
           },
           "Reels": {
             "posts": 12,
-            "reach": 125015,
-            "engagement": 9391,
-            "avg_reach": 10418,
-            "eng_rate": 7.51
+            "reach": 125710,
+            "engagement": 9420,
+            "avg_reach": 10476,
+            "eng_rate": 7.49
           },
           "Imagem": {
             "posts": 2,
-            "reach": 23157,
+            "reach": 23180,
             "engagement": 1782,
-            "avg_reach": 11578,
-            "eng_rate": 7.7
+            "avg_reach": 11590,
+            "eng_rate": 7.69
           }
         },
         "daily": [
           {
-            "date": "2026-05-23",
-            "reach": 6646,
-            "views": 14603,
-            "engagement": 237,
-            "posts": 1,
-            "eng_rate": 3.57
-          },
-          {
             "date": "2026-05-25",
-            "reach": 12317,
-            "views": 20483,
+            "reach": 12342,
+            "views": 20511,
             "engagement": 527,
             "posts": 2,
-            "eng_rate": 4.28
+            "eng_rate": 4.27
           },
           {
             "date": "2026-05-26",
-            "reach": 8630,
-            "views": 19822,
+            "reach": 8637,
+            "views": 19848,
             "engagement": 508,
             "posts": 1,
-            "eng_rate": 5.89
+            "eng_rate": 5.88
           },
           {
             "date": "2026-05-27",
             "reach": 39818,
-            "views": 89094,
-            "engagement": 4797,
+            "views": 89126,
+            "engagement": 4799,
             "posts": 1,
             "eng_rate": 12.05
           },
           {
             "date": "2026-05-29",
-            "reach": 7856,
-            "views": 10344,
-            "engagement": 476,
+            "reach": 7892,
+            "views": 10363,
+            "engagement": 477,
             "posts": 1,
-            "eng_rate": 6.06
+            "eng_rate": 6.04
           },
           {
             "date": "2026-05-30",
-            "reach": 26186,
-            "views": 44715,
+            "reach": 26209,
+            "views": 44748,
             "engagement": 1694,
             "posts": 2,
-            "eng_rate": 6.47
+            "eng_rate": 6.46
           },
           {
             "date": "2026-05-31",
-            "reach": 14957,
-            "views": 20660,
+            "reach": 15022,
+            "views": 20673,
             "engagement": 1526,
             "posts": 1,
-            "eng_rate": 10.2
+            "eng_rate": 10.16
           },
           {
             "date": "2026-06-02",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "posts": 1,
             "eng_rate": 8.5
           },
           {
             "date": "2026-06-03",
-            "reach": 4399,
-            "views": 5751,
-            "engagement": 129,
+            "reach": 4417,
+            "views": 5780,
+            "engagement": 130,
             "posts": 1,
-            "eng_rate": 2.93
+            "eng_rate": 2.94
           },
           {
             "date": "2026-06-05",
-            "reach": 10992,
-            "views": 15872,
+            "reach": 11043,
+            "views": 15922,
             "engagement": 1119,
             "posts": 1,
-            "eng_rate": 10.18
+            "eng_rate": 10.13
           },
           {
             "date": "2026-06-08",
-            "reach": 35651,
-            "views": 76750,
-            "engagement": 4493,
+            "reach": 35745,
+            "views": 76927,
+            "engagement": 4502,
             "posts": 2,
-            "eng_rate": 12.6
+            "eng_rate": 12.59
           },
           {
             "date": "2026-06-09",
-            "reach": 10741,
-            "views": 24648,
-            "engagement": 432,
+            "reach": 10859,
+            "views": 24734,
+            "engagement": 433,
             "posts": 1,
-            "eng_rate": 4.02
+            "eng_rate": 3.99
           },
           {
             "date": "2026-06-14",
-            "reach": 6702,
-            "views": 9519,
-            "engagement": 291,
+            "reach": 6755,
+            "views": 9615,
+            "engagement": 290,
             "posts": 1,
-            "eng_rate": 4.34
+            "eng_rate": 4.29
           },
           {
             "date": "2026-06-15",
-            "reach": 7824,
-            "views": 11650,
-            "engagement": 798,
+            "reach": 7922,
+            "views": 11758,
+            "engagement": 808,
             "posts": 1,
             "eng_rate": 10.2
           },
           {
             "date": "2026-06-16",
-            "reach": 8468,
-            "views": 11658,
-            "engagement": 953,
+            "reach": 8543,
+            "views": 11735,
+            "engagement": 958,
             "posts": 1,
-            "eng_rate": 11.25
+            "eng_rate": 11.21
           },
           {
             "date": "2026-06-17",
-            "reach": 17452,
-            "views": 40213,
-            "engagement": 1904,
+            "reach": 17864,
+            "views": 40781,
+            "engagement": 1940,
             "posts": 1,
-            "eng_rate": 10.91
+            "eng_rate": 10.86
           },
           {
             "date": "2026-06-18",
-            "reach": 3299,
-            "views": 9313,
-            "engagement": 226,
+            "reach": 3386,
+            "views": 9599,
+            "engagement": 235,
             "posts": 1,
-            "eng_rate": 6.85
+            "eng_rate": 6.94
           },
           {
             "date": "2026-06-19",
-            "reach": 7773,
-            "views": 10887,
-            "engagement": 313,
+            "reach": 7995,
+            "views": 11207,
+            "engagement": 325,
             "posts": 1,
-            "eng_rate": 4.03
+            "eng_rate": 4.07
           },
           {
             "date": "2026-06-20",
-            "reach": 3982,
-            "views": 9687,
-            "engagement": 287,
+            "reach": 4227,
+            "views": 10267,
+            "engagement": 295,
             "posts": 1,
-            "eng_rate": 7.21
+            "eng_rate": 6.98
+          },
+          {
+            "date": "2026-06-22",
+            "reach": 11887,
+            "views": 27513,
+            "engagement": 780,
+            "posts": 1,
+            "eng_rate": 6.56
           }
         ],
         "best_format": "Carrossel",
         "heatmap": [
           {
+            "weekday": 0,
+            "weekday_label": "Seg",
+            "hour": 12,
+            "avg_reach": 11887,
+            "avg_eng": 780,
+            "posts": 1
+          },
+          {
             "weekday": 5,
             "weekday_label": "Sáb",
             "hour": 12,
-            "avg_reach": 9185,
-            "avg_eng": 656,
-            "posts": 3
+            "avg_reach": 10582,
+            "avg_eng": 870,
+            "posts": 2
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 9,
-            "avg_reach": 7773,
-            "avg_eng": 313,
+            "avg_reach": 7995,
+            "avg_eng": 325,
             "posts": 1
           },
           {
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 20,
-            "avg_reach": 3299,
-            "avg_eng": 226,
+            "avg_reach": 3386,
+            "avg_eng": 235,
             "posts": 1
           },
           {
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 12,
-            "avg_reach": 10926,
-            "avg_eng": 1016,
+            "avg_reach": 11140,
+            "avg_eng": 1035,
             "posts": 2
           },
           {
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 12,
-            "avg_reach": 8549,
-            "avg_eng": 730,
+            "avg_reach": 8590,
+            "avg_eng": 733,
             "posts": 2
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 10,
-            "avg_reach": 7824,
-            "avg_eng": 798,
+            "avg_reach": 7922,
+            "avg_eng": 808,
             "posts": 1
           },
           {
             "weekday": 6,
             "weekday_label": "Dom",
             "hour": 12,
-            "avg_reach": 6702,
-            "avg_eng": 291,
+            "avg_reach": 6755,
+            "avg_eng": 290,
             "posts": 1
           },
           {
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 20,
-            "avg_reach": 10741,
-            "avg_eng": 432,
+            "avg_reach": 10859,
+            "avg_eng": 433,
             "posts": 1
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 18,
-            "avg_reach": 6245,
-            "avg_eng": 418,
+            "avg_reach": 6297,
+            "avg_eng": 420,
             "posts": 1
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 13,
-            "avg_reach": 17818,
-            "avg_eng": 2206,
+            "avg_reach": 17845,
+            "avg_eng": 2210,
             "posts": 2
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 10,
-            "avg_reach": 10992,
+            "avg_reach": 11043,
             "avg_eng": 1119,
             "posts": 1
           },
@@ -1782,14 +1843,14 @@
             "weekday_label": "Ter",
             "hour": 18,
             "avg_reach": 34453,
-            "avg_eng": 2929,
+            "avg_eng": 2928,
             "posts": 1
           },
           {
             "weekday": 6,
             "weekday_label": "Dom",
             "hour": 13,
-            "avg_reach": 14957,
+            "avg_reach": 15022,
             "avg_eng": 1526,
             "posts": 1
           },
@@ -1797,7 +1858,7 @@
             "weekday": 5,
             "weekday_label": "Sáb",
             "hour": 13,
-            "avg_reach": 9260,
+            "avg_reach": 9271,
             "avg_eng": 250,
             "posts": 1
           },
@@ -1805,8 +1866,8 @@
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 12,
-            "avg_reach": 7856,
-            "avg_eng": 476,
+            "avg_reach": 7892,
+            "avg_eng": 477,
             "posts": 1
           },
           {
@@ -1814,14 +1875,14 @@
             "weekday_label": "Qua",
             "hour": 11,
             "avg_reach": 39818,
-            "avg_eng": 4797,
+            "avg_eng": 4799,
             "posts": 1
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 9,
-            "avg_reach": 6086,
+            "avg_reach": 6100,
             "avg_eng": 189,
             "posts": 1
           }
@@ -1835,16 +1896,16 @@
           {
             "id": "18353274880243066",
             "permalink": "https://www.instagram.com/p/DY2Ji4Wlrhw/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHBi9lc&_nc_oc=AdrLT-IeG3ZtWS1wZs--ffLCGUdnf3sRCPFmm8ZUT8hHR_1VrsS2Zqz8Kj-C_9BksdA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEz7wo9maSxh7mPkOg9CRDmgefvauKIQQoWR92OH-rVVtmwA9YUmnAFlJUpGfwZqPJ5KyepL8ibdQ&oh=00_Af8O8GIblTq5v5XvO56rhFIVqdIsNnhbvZu-Bvjr0cnEoA&oe=6A3EF5AB",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHXo1Em&_nc_oc=AdqkMoY8fMovE6f3cGG9717BBH2krBOr-AQHbYq7p02OhFWTu-MzoIpGY_npqF96lLqSU8wBJXyzPUm_41e6xFGL&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQG915PLO8aO2_CjTvl1g75eV024S8q86dGnVxYVkiCIXnirmGN1BiRyuIH1UYX4n-QS8LuY_1azIg&oh=00_Af9A43xDXo1KNNmay4KHLWnAdQMwZzzhsCJbV4ZVECQ2xA&oe=6A3F9E6B",
             "format": "Carrossel",
             "timestamp": "2026-05-27T14:50:02+0000",
             "date_label": "27/05/2026",
             "caption": "E se Jesus montasse um time?\n\nMas não um time dos mais fortes, dos mais prontos ou dos mais famosos. Um time com gente comum. Gente simples.",
             "reach": 39818,
-            "views": 89094,
-            "engagement": 4797,
+            "views": 89126,
+            "engagement": 4799,
             "eng_rate": 12.05,
-            "likes": 3953,
+            "likes": 3955,
             "comments": 32,
             "saved": 236,
             "shares": 549,
@@ -1854,70 +1915,70 @@
           {
             "id": "17856881463658510",
             "permalink": "https://www.instagram.com/reel/DZGRi_8AdQ5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEejVhX&_nc_oc=Ado4ZL2umcQKhpcMmq1WLogMVCKTVjseHyMq6elr2anKLPa9Htwk27XkrW8VIdUwRsA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFeQvAo-bOb7FOLmj6DSuUDozoXxs58Kq8EdWN8cbgY-8bRVAR9LsknCPctHdg2cN0vyIBSDzB_ag&oh=00_Af_g6WQ3HLTlhWxmPrB20g-CnSRMKErPZm4xCgWRHZhT7g&oe=6A3EEB9E",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEC3ayr&_nc_oc=Adqvmwx4lXLQY2vonAHc46cFP0Rtq_e4N8RlmwqX6-nEkFZZA1A8ueQ7iTckI_TAh8QUSz3rJx3HX3l5UgbVxXtq&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQGBjbVMDjIaYere3BfhWNE8Lq24jeWz9VwMj53ISM3sbNsa3aOz59dUC2BSCsFCkIRtAWn4Qo2LXQ&oh=00_Af-lmrdKmIqjmdx7dTeUhfn4jA3WuqEXXHgYqf4bTjaypg&oe=6A3F945E",
             "format": "Reels",
             "timestamp": "2026-06-02T21:11:30+0000",
             "date_label": "02/06/2026",
             "caption": "A Vila Nazaré entra em campo mais uma vez! Dessa vez contra os Enviados de Satanás! Quem será que ganha essa partida?\n\nFaçam suas apostas! A",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "eng_rate": 8.5,
             "likes": 2376,
             "comments": 19,
-            "saved": 145,
+            "saved": 144,
             "shares": 344,
-            "avg_watch_time": 12500,
+            "avg_watch_time": 12498,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17891536605509971",
             "permalink": "https://www.instagram.com/p/DZVRbQgll9g/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/720200242_18597398650010972_7170063373577552301_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ckm4t82kqM8Q7kNvwE8HErq&_nc_oc=AdrjP9UGNnrzrZBSp9sW0rSoHQyifTCqqyjRDd1sBBGqgZ-sb7Vj99EYaeK3xcXlmco&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEDeIYzOnAuQtOt9FxMVLsV4BrqRx5CH3F0lw8U8JZTCG8_ybN5kt2G30hWRc5EKMdtaCZg4Ecj4g&oh=00_Af8pwy8yfpQx0E_-rkWO4qQVX5BmQ9sSlmDvMvK1eST-RA&oe=6A3F0098",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/720200242_18597398650010972_7170063373577552301_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ckm4t82kqM8Q7kNvwFDODmj&_nc_oc=AdqOw4rwJzEpzBtEOwutKw8waSR7uZlQRqb7HQOsn1HwwyH4sNWBU7RI7VOKxJZ5ziJg8cgIvV4CGK36-BkVELhv&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEJ9ct7sh8P43bleZ4goVQajuEyFrv9CQiLDpSdKTw1k__kj3Ec5sDVEQVe2Lgzjt1q_vVlKWpF_g&oh=00_Af-DG75xFT_ou-iW7vUzre1xoc8id78mc8bmDX65VawKEQ&oe=6A3FA958",
             "format": "Carrossel",
             "timestamp": "2026-06-08T16:55:52+0000",
             "date_label": "08/06/2026",
             "caption": "Lançamento da semana! Versão azul com off e off com azul! Dessa vez Brasil com S! \n\nCorre lá no site, que são pouquíssimas unidades!\nColetiv",
-            "reach": 29406,
-            "views": 67448,
-            "engagement": 4075,
+            "reach": 29448,
+            "views": 67567,
+            "engagement": 4082,
             "eng_rate": 13.86,
-            "likes": 3282,
+            "likes": 3287,
             "comments": 12,
-            "saved": 282,
-            "shares": 485,
+            "saved": 283,
+            "shares": 486,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18106050004799516",
             "permalink": "https://www.instagram.com/p/DZsUf2FFlO_/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwGQyIJx&_nc_oc=Adq317cwgZkJI4_JYaxpVuwojNZpqxU3H6y9NfEeUS6bxFvvIPHpzWjRV0fhM_A5PGc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQGrtHnahHXQrYasfICP2_IptL9gwfQWEFLsiAtYgjnRTq5bUs9LiYXIlrtWTSki-9IbgM7h2SRVJA&oh=00_Af_Xj_bL6VHCm2YbfCbu3qwI7EVzamnQsM-sdWzUdCTE7A&oe=6A3EEAE1",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwHQRonE&_nc_oc=AdpH9FVg1jrUg26iY-nSh5iM0cfVRQ6lMv1uCX94xqJi5BrVDERcflZE6euVDZLpyIHt5LuYJ2P3dcw2Mv3S6mKC&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQFjyn9TrWCiA6a37z9-njVW3-ju-cDJpvYDH_0F3nY8K1UZEjyEInRFLcgBVyZeiVaWzQiEC7lsPQ&oh=00_Af_-yKhWym0q2PZjt-qHtZsU9IHivwXZppbYGTSXQVOKIQ&oe=6A3F93A1",
             "format": "Carrossel",
             "timestamp": "2026-06-17T15:45:15+0000",
             "date_label": "17/06/2026",
             "caption": "Cristo não aparece nesta arte como espectador, mas como alguém que entrou em campo pra mudar nossa vida!\n\nEle não deixou Marrocos fazer o pr",
-            "reach": 17452,
-            "views": 40213,
-            "engagement": 1904,
-            "eng_rate": 10.91,
-            "likes": 1614,
+            "reach": 17864,
+            "views": 40781,
+            "engagement": 1940,
+            "eng_rate": 10.86,
+            "likes": 1641,
             "comments": 13,
-            "saved": 103,
-            "shares": 162,
+            "saved": 107,
+            "shares": 166,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17889670509515244",
             "permalink": "https://www.instagram.com/p/DY97FF9AFK2/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/712410531_18594642493010972_3120995911670547092_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=107&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=pnTfyWAZRFgQ7kNvwFl_8fZ&_nc_oc=AdpWYCBS4ca2EFNA7TQLMDHX1aKDFngo8eR0M6noISAPeXjHsHKIzQKe-rsJpFG3TDw&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFaC5LX1KhVqgc33qZA1ynZOcvBiby2PlEC5SX3ULpDSux3eoxFRQB1JRIV1Rd-JGrKMBPqt97q7w&oh=00_Af_11y-L_Lot00PvgbHPO9mIIkcrB9jurtu2e83prVX1QA&oe=6A3EE538",
+            "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/712410531_18594642493010972_3120995911670547092_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=107&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=-wMJkYBunCEQ7kNvwFWzvL-&_nc_oc=AdoBpHEHyk984gwwt5MzJsFwc7T-chTJOrDYrBTmZVoqqnppF5A-aWGjywSdgXHAKb8XHO6HB7j5QRnyn35lU7-h&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQHNyS4qXq8H9bd97V2zILxIN2n5jLr9UW8RPk1mGsE5bCsI0jFgV-sOeF8U_yv3225DMJ8l2naw8g&oh=00_Af-R87sY51Bv32Luy-rLfIqkwuW814aXo6WvcKH1AL73WA&oe=6A3F8DF8",
             "format": "Imagem",
             "timestamp": "2026-05-30T15:24:04+0000",
             "date_label": "30/05/2026",
             "caption": "Já teve a impressão de uma mula falar com vc? Então…",
-            "reach": 16926,
-            "views": 32178,
+            "reach": 16938,
+            "views": 32197,
             "engagement": 1444,
             "eng_rate": 8.53,
             "likes": 1281,
@@ -1932,16 +1993,16 @@
           {
             "id": "18353274880243066",
             "permalink": "https://www.instagram.com/p/DY2Ji4Wlrhw/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHBi9lc&_nc_oc=AdrLT-IeG3ZtWS1wZs--ffLCGUdnf3sRCPFmm8ZUT8hHR_1VrsS2Zqz8Kj-C_9BksdA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEz7wo9maSxh7mPkOg9CRDmgefvauKIQQoWR92OH-rVVtmwA9YUmnAFlJUpGfwZqPJ5KyepL8ibdQ&oh=00_Af8O8GIblTq5v5XvO56rhFIVqdIsNnhbvZu-Bvjr0cnEoA&oe=6A3EF5AB",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHXo1Em&_nc_oc=AdqkMoY8fMovE6f3cGG9717BBH2krBOr-AQHbYq7p02OhFWTu-MzoIpGY_npqF96lLqSU8wBJXyzPUm_41e6xFGL&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQG915PLO8aO2_CjTvl1g75eV024S8q86dGnVxYVkiCIXnirmGN1BiRyuIH1UYX4n-QS8LuY_1azIg&oh=00_Af9A43xDXo1KNNmay4KHLWnAdQMwZzzhsCJbV4ZVECQ2xA&oe=6A3F9E6B",
             "format": "Carrossel",
             "timestamp": "2026-05-27T14:50:02+0000",
             "date_label": "27/05/2026",
             "caption": "E se Jesus montasse um time?\n\nMas não um time dos mais fortes, dos mais prontos ou dos mais famosos. Um time com gente comum. Gente simples.",
             "reach": 39818,
-            "views": 89094,
-            "engagement": 4797,
+            "views": 89126,
+            "engagement": 4799,
             "eng_rate": 12.05,
-            "likes": 3953,
+            "likes": 3955,
             "comments": 32,
             "saved": 236,
             "shares": 549,
@@ -1951,136 +2012,136 @@
           {
             "id": "17891536605509971",
             "permalink": "https://www.instagram.com/p/DZVRbQgll9g/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/720200242_18597398650010972_7170063373577552301_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ckm4t82kqM8Q7kNvwE8HErq&_nc_oc=AdrjP9UGNnrzrZBSp9sW0rSoHQyifTCqqyjRDd1sBBGqgZ-sb7Vj99EYaeK3xcXlmco&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEDeIYzOnAuQtOt9FxMVLsV4BrqRx5CH3F0lw8U8JZTCG8_ybN5kt2G30hWRc5EKMdtaCZg4Ecj4g&oh=00_Af8pwy8yfpQx0E_-rkWO4qQVX5BmQ9sSlmDvMvK1eST-RA&oe=6A3F0098",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/720200242_18597398650010972_7170063373577552301_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ckm4t82kqM8Q7kNvwFDODmj&_nc_oc=AdqOw4rwJzEpzBtEOwutKw8waSR7uZlQRqb7HQOsn1HwwyH4sNWBU7RI7VOKxJZ5ziJg8cgIvV4CGK36-BkVELhv&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEJ9ct7sh8P43bleZ4goVQajuEyFrv9CQiLDpSdKTw1k__kj3Ec5sDVEQVe2Lgzjt1q_vVlKWpF_g&oh=00_Af-DG75xFT_ou-iW7vUzre1xoc8id78mc8bmDX65VawKEQ&oe=6A3FA958",
             "format": "Carrossel",
             "timestamp": "2026-06-08T16:55:52+0000",
             "date_label": "08/06/2026",
             "caption": "Lançamento da semana! Versão azul com off e off com azul! Dessa vez Brasil com S! \n\nCorre lá no site, que são pouquíssimas unidades!\nColetiv",
-            "reach": 29406,
-            "views": 67448,
-            "engagement": 4075,
+            "reach": 29448,
+            "views": 67567,
+            "engagement": 4082,
             "eng_rate": 13.86,
-            "likes": 3282,
+            "likes": 3287,
             "comments": 12,
-            "saved": 282,
-            "shares": 485,
+            "saved": 283,
+            "shares": 486,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17856881463658510",
             "permalink": "https://www.instagram.com/reel/DZGRi_8AdQ5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEejVhX&_nc_oc=Ado4ZL2umcQKhpcMmq1WLogMVCKTVjseHyMq6elr2anKLPa9Htwk27XkrW8VIdUwRsA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFeQvAo-bOb7FOLmj6DSuUDozoXxs58Kq8EdWN8cbgY-8bRVAR9LsknCPctHdg2cN0vyIBSDzB_ag&oh=00_Af_g6WQ3HLTlhWxmPrB20g-CnSRMKErPZm4xCgWRHZhT7g&oe=6A3EEB9E",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEC3ayr&_nc_oc=Adqvmwx4lXLQY2vonAHc46cFP0Rtq_e4N8RlmwqX6-nEkFZZA1A8ueQ7iTckI_TAh8QUSz3rJx3HX3l5UgbVxXtq&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQGBjbVMDjIaYere3BfhWNE8Lq24jeWz9VwMj53ISM3sbNsa3aOz59dUC2BSCsFCkIRtAWn4Qo2LXQ&oh=00_Af-lmrdKmIqjmdx7dTeUhfn4jA3WuqEXXHgYqf4bTjaypg&oe=6A3F945E",
             "format": "Reels",
             "timestamp": "2026-06-02T21:11:30+0000",
             "date_label": "02/06/2026",
             "caption": "A Vila Nazaré entra em campo mais uma vez! Dessa vez contra os Enviados de Satanás! Quem será que ganha essa partida?\n\nFaçam suas apostas! A",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "eng_rate": 8.5,
             "likes": 2376,
             "comments": 19,
-            "saved": 145,
+            "saved": 144,
             "shares": 344,
-            "avg_watch_time": 12500,
+            "avg_watch_time": 12498,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18106050004799516",
             "permalink": "https://www.instagram.com/p/DZsUf2FFlO_/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwGQyIJx&_nc_oc=Adq317cwgZkJI4_JYaxpVuwojNZpqxU3H6y9NfEeUS6bxFvvIPHpzWjRV0fhM_A5PGc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQGrtHnahHXQrYasfICP2_IptL9gwfQWEFLsiAtYgjnRTq5bUs9LiYXIlrtWTSki-9IbgM7h2SRVJA&oh=00_Af_Xj_bL6VHCm2YbfCbu3qwI7EVzamnQsM-sdWzUdCTE7A&oe=6A3EEAE1",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/726548679_18600048286010972_7042724008999848696_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=jUJWJWcTs6AQ7kNvwHQRonE&_nc_oc=AdpH9FVg1jrUg26iY-nSh5iM0cfVRQ6lMv1uCX94xqJi5BrVDERcflZE6euVDZLpyIHt5LuYJ2P3dcw2Mv3S6mKC&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQFjyn9TrWCiA6a37z9-njVW3-ju-cDJpvYDH_0F3nY8K1UZEjyEInRFLcgBVyZeiVaWzQiEC7lsPQ&oh=00_Af_-yKhWym0q2PZjt-qHtZsU9IHivwXZppbYGTSXQVOKIQ&oe=6A3F93A1",
             "format": "Carrossel",
             "timestamp": "2026-06-17T15:45:15+0000",
             "date_label": "17/06/2026",
             "caption": "Cristo não aparece nesta arte como espectador, mas como alguém que entrou em campo pra mudar nossa vida!\n\nEle não deixou Marrocos fazer o pr",
-            "reach": 17452,
-            "views": 40213,
-            "engagement": 1904,
-            "eng_rate": 10.91,
-            "likes": 1614,
+            "reach": 17864,
+            "views": 40781,
+            "engagement": 1940,
+            "eng_rate": 10.86,
+            "likes": 1641,
             "comments": 13,
-            "saved": 103,
-            "shares": 162,
+            "saved": 107,
+            "shares": 166,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18594684319041471",
             "permalink": "https://www.instagram.com/reel/DZAoIuUge5m/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/709844011_27324858343805095_2705155599247698673_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=YujyT_ASltcQ7kNvwGELurf&_nc_oc=AdoeiMCPdQw1wcdF4orHfQDWPJAoNbpkZIKuy1MpR5pgwNHpeKjVtyQ2u5k_Nh-JndA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQGYw04hStnBeWj045PNMH__rE2XtTBvYjEe0CtGHAvr5uFcdJCqESV9lGjbf5ov0lDT-dncItrwcg&oh=00_Af-rwVDB5eFILlnJ8IoowSxE_RdIWDRASk2LH7ZRFPAa1w&oe=6A3EECD3",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/709844011_27324858343805095_2705155599247698673_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=3qnYsr3HxhoQ7kNvwHN-3Jw&_nc_oc=AdpRyjUHcTelbnVmaK0YnjZcikDfFkH9sSNolUi7vSa_BxjPvZ2NkznVZasNKghhUuvxq5W0pZgENxHMs-pJIkAh&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEhZ8YRNc3DG0cdcSSAUyM-f4jSkiNcCX89mTTWamI2CAymmx-Zd8rTiHvYdrOzBUxLjGhij40Zhg&oh=00_Af8YBp053_rGTak2WrFcFE8jUtbcDAp8II3QRbYap97AgQ&oe=6A3F9593",
             "format": "Reels",
             "timestamp": "2026-05-31T16:32:21+0000",
             "date_label": "31/05/2026",
             "caption": "Jesus te chama para ir a todas as nações da Terra! Isso é o sentimento e sentido da vida! Levar Jesus onde vc for!\n\nHere I Am! Estou aqui! M",
-            "reach": 14957,
-            "views": 20660,
+            "reach": 15022,
+            "views": 20673,
             "engagement": 1526,
-            "eng_rate": 10.2,
+            "eng_rate": 10.16,
             "likes": 1020,
             "comments": 28,
             "saved": 100,
             "shares": 300,
-            "avg_watch_time": 8447,
-            "hypothesis": "alta taxa de compartilhamento (conteúdo que as pessoas repassam)"
+            "avg_watch_time": 8443,
+            "hypothesis": "engajamento dentro do padrão para o formato"
           }
         ],
         "top_reels": [
           {
             "id": "17856881463658510",
             "permalink": "https://www.instagram.com/reel/DZGRi_8AdQ5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEejVhX&_nc_oc=Ado4ZL2umcQKhpcMmq1WLogMVCKTVjseHyMq6elr2anKLPa9Htwk27XkrW8VIdUwRsA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFeQvAo-bOb7FOLmj6DSuUDozoXxs58Kq8EdWN8cbgY-8bRVAR9LsknCPctHdg2cN0vyIBSDzB_ag&oh=00_Af_g6WQ3HLTlhWxmPrB20g-CnSRMKErPZm4xCgWRHZhT7g&oe=6A3EEB9E",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEC3ayr&_nc_oc=Adqvmwx4lXLQY2vonAHc46cFP0Rtq_e4N8RlmwqX6-nEkFZZA1A8ueQ7iTckI_TAh8QUSz3rJx3HX3l5UgbVxXtq&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQGBjbVMDjIaYere3BfhWNE8Lq24jeWz9VwMj53ISM3sbNsa3aOz59dUC2BSCsFCkIRtAWn4Qo2LXQ&oh=00_Af-lmrdKmIqjmdx7dTeUhfn4jA3WuqEXXHgYqf4bTjaypg&oe=6A3F945E",
             "format": "Reels",
             "timestamp": "2026-06-02T21:11:30+0000",
             "date_label": "02/06/2026",
             "caption": "A Vila Nazaré entra em campo mais uma vez! Dessa vez contra os Enviados de Satanás! Quem será que ganha essa partida?\n\nFaçam suas apostas! A",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "eng_rate": 8.5,
             "likes": 2376,
             "comments": 19,
-            "saved": 145,
+            "saved": 144,
             "shares": 344,
-            "avg_watch_time": 12500,
+            "avg_watch_time": 12498,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18594684319041471",
             "permalink": "https://www.instagram.com/reel/DZAoIuUge5m/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/709844011_27324858343805095_2705155599247698673_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=YujyT_ASltcQ7kNvwGELurf&_nc_oc=AdoeiMCPdQw1wcdF4orHfQDWPJAoNbpkZIKuy1MpR5pgwNHpeKjVtyQ2u5k_Nh-JndA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQGYw04hStnBeWj045PNMH__rE2XtTBvYjEe0CtGHAvr5uFcdJCqESV9lGjbf5ov0lDT-dncItrwcg&oh=00_Af-rwVDB5eFILlnJ8IoowSxE_RdIWDRASk2LH7ZRFPAa1w&oe=6A3EECD3",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/709844011_27324858343805095_2705155599247698673_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=3qnYsr3HxhoQ7kNvwHN-3Jw&_nc_oc=AdpRyjUHcTelbnVmaK0YnjZcikDfFkH9sSNolUi7vSa_BxjPvZ2NkznVZasNKghhUuvxq5W0pZgENxHMs-pJIkAh&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEhZ8YRNc3DG0cdcSSAUyM-f4jSkiNcCX89mTTWamI2CAymmx-Zd8rTiHvYdrOzBUxLjGhij40Zhg&oh=00_Af8YBp053_rGTak2WrFcFE8jUtbcDAp8II3QRbYap97AgQ&oe=6A3F9593",
             "format": "Reels",
             "timestamp": "2026-05-31T16:32:21+0000",
             "date_label": "31/05/2026",
             "caption": "Jesus te chama para ir a todas as nações da Terra! Isso é o sentimento e sentido da vida! Levar Jesus onde vc for!\n\nHere I Am! Estou aqui! M",
-            "reach": 14957,
-            "views": 20660,
+            "reach": 15022,
+            "views": 20673,
             "engagement": 1526,
-            "eng_rate": 10.2,
+            "eng_rate": 10.16,
             "likes": 1020,
             "comments": 28,
             "saved": 100,
             "shares": 300,
-            "avg_watch_time": 8447,
-            "hypothesis": "alta taxa de compartilhamento (conteúdo que as pessoas repassam)"
+            "avg_watch_time": 8443,
+            "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18102507533051792",
             "permalink": "https://www.instagram.com/reel/DZNIJmcAuAu/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/715990298_1397370815505195_845531217647562750_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=5kn-2VupD00Q7kNvwHg3P_M&_nc_oc=Adp6adIa0SBQepiy12VtITh6ZyHimEf6EyfdfuzgsJcDeOVft5OTPWDCSwioX2JMhAc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFQS0W7eNR2d_CI7bYSdPMu3FT_8tvhJgzdpC5Zluaf1_lTdAjECFiRq8tZFNY7qyqufsF-WcLR0w&oh=00_Af8CS_WVuhjrSFqx2eRX8iomdpneSOsOIvD_BQuVoQQqKw&oe=6A3EDBE3",
+            "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.71878-15/715990298_1397370815505195_845531217647562750_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=5kn-2VupD00Q7kNvwFwiEmc&_nc_oc=Adq-dghw3QNJue7SfMI7JPIPOV5C0qAJmPM7V33AuedixF1s2-rJxhRJNFoSf0u5W1FyzlkwLQxDc8nYFtWiZwue&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEbGoaQ--fS2_Zyf8OuoBNvwf28JiD1tI9qazHGPbzTZHvgwAvxg-dH4yu88p8Gj5L7rygXdN_2FQ&oh=00_Af8JmaJS4X4lxc2tlc4d1c51INI1dWP-EFuNmI8Kw9CwAQ&oe=6A3F84A3",
             "format": "Reels",
             "timestamp": "2026-06-05T13:36:46+0000",
             "date_label": "05/06/2026",
             "caption": "Holy Trinity ou Santa Trindade! Essa camiseta é um clássico do Emaús e nesse reel mostramos pra vocês o significado de cada elemento!",
-            "reach": 10992,
-            "views": 15872,
+            "reach": 11043,
+            "views": 15922,
             "engagement": 1119,
-            "eng_rate": 10.18,
+            "eng_rate": 10.13,
             "likes": 969,
             "comments": 3,
             "saved": 79,
             "shares": 46,
-            "avg_watch_time": 7556,
+            "avg_watch_time": 7553,
             "hypothesis": "engajamento dentro do padrão para o formato"
           }
         ],
@@ -2089,91 +2150,91 @@
             {
               "id": "18129532768612432",
               "permalink": "https://www.instagram.com/p/DZvsAq8FmJG/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/726575778_18600489769010972_6814790440131409346_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KgS4qdc2NvAQ7kNvwG9LOLi&_nc_oc=AdrKkbUhga2btjdSTafewYpsSM8n65b_jnpdgMVJ4hcmSDIrpPLDBxBeNZov-z2vsoc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFjcyeue6goL0KjFLOPnrtFd0zraMbkoHXvlCHidGWlLU9NcMySVD0Fpogy-RpIUev5-8jhNedvCg&oh=00_Af-kf75LdBvjzYcsuX-akHVZXzaT3PZmZLM0CUtSIEimmQ&oe=6A3EE3BA",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/726575778_18600489769010972_6814790440131409346_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KgS4qdc2NvAQ7kNvwFsamAg&_nc_oc=AdpLUyZro0F_pC1_tXFmDLoXJR_dxItCr8rYAb9RzAc_RIg2X0ioditUCE5DMqNsFJRQRlfiHDjmrBfSk8Y_zIte&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEI356ffPCsGmhm7CQi3InwnP6pKFsyJ59RqhCBLywgTHOetR4LBm0YSqdsyH22zA39j6dLMeOXZw&oh=00_Af_VkfMCVap4gEouQX9aTLfUznkXdqP6iT1VTDGvZdTRBw&oe=6A3F8C7A",
               "format": "Carrossel",
               "timestamp": "2026-06-18T23:08:25+0000",
               "date_label": "18/06/2026",
               "caption": "Novo moletom Metanoia! Dessa vez na modelagem Oversized, com gorro e bolsos canguru.\n\nTá animal! Agora falta dizer que fizemos esse desenho ",
-              "reach": 3299,
-              "views": 9313,
-              "engagement": 226,
-              "eng_rate": 6.85,
-              "likes": 178,
+              "reach": 3386,
+              "views": 9599,
+              "engagement": 235,
+              "eng_rate": 6.94,
+              "likes": 186,
               "comments": 0,
               "saved": 15,
-              "shares": 30,
+              "shares": 31,
               "avg_watch_time": null,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "17903682129281790",
               "permalink": "https://www.instagram.com/p/DZ0CsyglrjQ/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwE-6B5X&_nc_oc=Ado8lunKcefZoDPIShrCF6drTqmVPjcMBN-irJA64D37_71IfUa-_jrQhN56xcNWPTo&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFEmSbVhyJ6KQ5xKoKzPP5I1XaGhnoR7ZW6rntixU7OhNTbSB6d30mj7lHeSpw7t9TONgb7GkB1Ig&oh=00_Af8yE9vLoXtG-KwJNORi4F3BzGhlmXhgFP_9ZbbbNPcNbQ&oe=6A3EE6E9",
+              "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/728622654_18601054729010972_239399103017795550_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=100&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=JQp3ZgpwabkQ7kNvwF4yOIj&_nc_oc=AdqaPwruAer9Rpglp7ZaLDRb_8HaO5ZGeNRwLg_sSJnVbmflz_KjcGH8EraObXzr2HDOEgmRoJ92JoHdO33pHkr-&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQHnnylHaxVHsypKf2ZB6HEY2nYzpBv8j6CjlzkwHzLoa1-FWc2DG0bTxTZgeFBy1ObPDZCmFzWNiA&oh=00_Af9ftuMpUW5451tmZgt_H94cCrT8RvHqE08mBPVLRW8xhw&oe=6A3F8FA9",
               "format": "Carrossel",
               "timestamp": "2026-06-20T15:43:39+0000",
               "date_label": "20/06/2026",
               "caption": "Yhwh! O sopro que trouxe vida! \nCamiseta Clássica do Emaús! yhwh! \n\nA sarça que é o candelabro que é a presença eterna dEle!",
-              "reach": 3982,
-              "views": 9687,
-              "engagement": 287,
-              "eng_rate": 7.21,
-              "likes": 218,
+              "reach": 4227,
+              "views": 10267,
+              "engagement": 295,
+              "eng_rate": 6.98,
+              "likes": 223,
               "comments": 0,
-              "saved": 40,
-              "shares": 20,
+              "saved": 41,
+              "shares": 22,
               "avg_watch_time": null,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "18017079419751800",
               "permalink": "https://www.instagram.com/reel/DZIMDPEgVgA/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/716630638_2125208394690544_5564225469025928381_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=tzRwCgKeEqMQ7kNvwHJ2e7W&_nc_oc=AdqttSTpkpT7gaebNccSsFIMwcXvT54IuCBd4638o5Xs2Umvl2FJWdvZo96I6JCEiCI&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQHgxduOP_giAsxhhKYq1yKyof5ImmaxwbY0E0eStkaqWJEY-qkomwS10L1F3rFrH9_FsO1YdkIHyg&oh=00_Af_s_P9lggiST8wYcCstObNyF-S-zGsLLHcuPUtg0lM7cA&oe=6A3EF09D",
+              "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.71878-15/716630638_2125208394690544_5564225469025928381_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=tzRwCgKeEqMQ7kNvwG1PsCq&_nc_oc=Ado-AMr_7Ma6QgIuOCXX_w-ao5cl3gA5InQJEGIeSom-9-IVMrKcrD1r3mZwAb0kk3KOLS7oTTeYOxdUv3XU5lQ9&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQELp-xCsaqP1xAKmqtwlQ1VrG2MAqhVls9HZ-RPIXWjLfxpkkPMcpoZd6dUGty6DQmm3CZ4_2U6IQ&oh=00_Af_TNz0spU0Bmalg4_u1ZOcc37sm4IZ_05N1L7vj_BHfPg&oe=6A3F995D",
               "format": "Reels",
               "timestamp": "2026-06-03T15:04:34+0000",
               "date_label": "03/06/2026",
               "caption": "Jaqueta que desenvolvemos em collab com a @igreja.onda (Onda Dura) do @pastorlipao ficou muito bacana o resultado final!\n\nVocê sabe que o Em",
-              "reach": 4399,
-              "views": 5751,
-              "engagement": 129,
-              "eng_rate": 2.93,
-              "likes": 90,
+              "reach": 4417,
+              "views": 5780,
+              "engagement": 130,
+              "eng_rate": 2.94,
+              "likes": 91,
               "comments": 4,
               "saved": 8,
               "shares": 26,
-              "avg_watch_time": 4506,
+              "avg_watch_time": 4497,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "17890737822480925",
               "permalink": "https://www.instagram.com/reel/DYwwIUugQ22/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/706035395_2229562084244883_4569426827574796401_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=8HOvaqhgWPgQ7kNvwHa0GjC&_nc_oc=Adojm2ZJ8ZCiPb3EsNZ70xIVNa-_znZSJt1ieYiuERMLqRMyqgRRqUYcFIw1HM8Uolk&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQH_UPxMt77l-FaM0gvh63t0lv37BiuiRqJqGpEXjDETn4iSz_BH0r-Cq0aafuJaAFGQ966oA-suvg&oh=00_Af8Y5KBPIFnXJFuJsUe8uONiAz4bHB01IaRukhSmr0ZlPQ&oe=6A3F09A6",
+              "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.71878-15/706035395_2229562084244883_4569426827574796401_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=8HOvaqhgWPgQ7kNvwF5z4V6&_nc_oc=Adr1hVbz2lUmAYDcKlinNCPT7m-xjgSP7YUn1i-cV5jKkwcy_b928hj0rMK1OdlAshzf-P4tKbmvoyKjrvz8m5jR&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQF7FflrVZOui_6hzPhUN4IV6UF1iqOV0hOb06gwsKIznPV6zvkgbcs7px6K5iZuhboihFib7p-geA&oh=00_Af8nlwed3bVuSPFQzZ084zT6UJFl4WFJsuuVv4HSt9EHhA&oe=6A3F7A26",
               "format": "Reels",
               "timestamp": "2026-05-25T12:35:39+0000",
               "date_label": "25/05/2026",
               "caption": "Jesus tá morto!\n\n. Só q não!",
-              "reach": 6086,
-              "views": 8217,
+              "reach": 6100,
+              "views": 8228,
               "engagement": 189,
-              "eng_rate": 3.11,
+              "eng_rate": 3.1,
               "likes": 160,
               "comments": 4,
               "saved": 7,
               "shares": 13,
-              "avg_watch_time": 8196,
+              "avg_watch_time": 8195,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "18119326273679815",
               "permalink": "https://www.instagram.com/p/DYxJ4jGAWn5/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/706629153_18593123365010972_8774412296864147755_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=fsDFfnms-f4Q7kNvwHYTeBB&_nc_oc=AdorxX5J4y-i4o4cSLK3IKLShNb6J8s2MVsyHwNcaItwZbsm1eWonR6MPUMEyfuPRAo&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQGvZ6Q5cU276si0AWEWdN3GtJxQIW0Vtd0xrmTHx3lB-dQXsdCc9GF5fvMTd6nOrrzZjQ-SW-jO2w&oh=00_Af-1QhMYhLZM5dHoa2gEPxavepI03h3ziQKtdC0u5E5xRw&oe=6A3ED503",
+              "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/706629153_18593123365010972_8774412296864147755_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=fsDFfnms-f4Q7kNvwHEwAvy&_nc_oc=AdqI1sDYlEpraut21TxO9SjHHTJbrVhdmDAJPfV70tvraTuU3nm0Ph1H8UKLCCAr4L7ZGNDzwjcWwH864-shM52F&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQHF5BYzyv_ZusCtaroyfJRqzNVaVOwY6Etns9S9hy4vO7HrlH3hTHkBFEkWfgBCiBELeTj2-TgCvw&oh=00_Af-dAwBvr01R-6PLUlWGPzYLF4lMTMFFk5WcBe3DASJg8A&oe=6A3F7DC3",
               "format": "Imagem",
               "timestamp": "2026-05-25T16:17:33+0000",
               "date_label": "25/05/2026",
               "caption": "Alguém pediu Brasil com S?",
-              "reach": 6231,
-              "views": 12266,
+              "reach": 6242,
+              "views": 12283,
               "engagement": 338,
-              "eng_rate": 5.42,
+              "eng_rate": 5.41,
               "likes": 273,
               "comments": 4,
               "saved": 21,
@@ -2184,64 +2245,45 @@
             {
               "id": "18101855276113431",
               "permalink": "https://www.instagram.com/reel/DZVxPDGPfaZ/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/719851958_1029216422869185_547765210041802556_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=WIxYW5hoyUkQ7kNvwE36RQg&_nc_oc=AdoFKxlZgVoU44fbq3ZYZsI4_lxwg3RXnYQwuFLN3qnlho0uVLBfVnK0sKPbUfLWRmg&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQHvEKbn2Zy9ysuhA4AEPnPu5kyvy4V6CU9DrvVJFtTJVuKeXcvfAMmwVftElLiUhWTod9bG-kFSdw&oh=00_Af95Oh3IZn6Rcrl7Vwy0hVP3wc2X2pUjky3vr3G2GwwPqA&oe=6A3EE2E4",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.71878-15/719851958_1029216422869185_547765210041802556_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=pzv_q7A0cVgQ7kNvwEYrK9U&_nc_oc=Adr327fisThESfTb7I4hWnpRp9Tv0J-xDmmcTzL5vj0vsVPbhOlEExo1GmTpIwAFminHdNoBUwtZCvOYXQEwolxZ&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQG52hyLeuzggwLBpgsDFocSUSdhugHSUhXzHrpa13T8su86jQu5DE1QVHIbct8mFdZhWDy6t0-vpw&oh=00_Af8Cm22oWzJeld3FVsAcKKwv1B-d-8OT5pLrF1vhr7ohHw&oe=6A3F8BA4",
               "format": "Reels",
               "timestamp": "2026-06-08T21:35:08+0000",
               "date_label": "08/06/2026",
               "caption": "O Brasil com S está presente! Agora sim! Coleção completa no site! Categoria Brasil!\n\nEdições limitadas! Camisetas e jaquetas! Corre que ain",
-              "reach": 6245,
-              "views": 9302,
-              "engagement": 418,
-              "eng_rate": 6.69,
+              "reach": 6297,
+              "views": 9360,
+              "engagement": 420,
+              "eng_rate": 6.67,
               "likes": 226,
               "comments": 5,
               "saved": 51,
-              "shares": 133,
-              "avg_watch_time": 5757,
+              "shares": 135,
+              "avg_watch_time": 5769,
               "hypothesis": "alta taxa de compartilhamento (conteúdo que as pessoas repassam)"
-            },
-            {
-              "id": "18203302789349319",
-              "permalink": "https://www.instagram.com/p/DYr5qIZFuFg/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/704784727_18592481584010972_2468081032784775641_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=IXxW0XpWu50Q7kNvwEQ8APT&_nc_oc=AdroHvCVmTZxejEHVrlaU9HRs6w0y0R1TB2ALzMfy46Grrd9a0nDl3vTXR2JzzVkHBM&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQH2fzrxOoTxj3p8g2Y13S0yyaA1dokrRMadq9BACGb90Np2TLfcBPmZSqDrEZvUmlBz-M5Hbw8IMQ&oh=00_Af8GzNgW4gGV-1Nb3WsQItFFs_7YpIkUmauHzpNfdzqIig&oe=6A3EF1FA",
-              "format": "Carrossel",
-              "timestamp": "2026-05-23T15:19:19+0000",
-              "date_label": "23/05/2026",
-              "caption": "Faz frio em São Paulo! Pra mim tá sempre bom… (continue nos comentários) \n\nE a promo dos moletons continua! Comprou moletom, ganhou o gorro!",
-              "reach": 6646,
-              "views": 14603,
-              "engagement": 237,
-              "eng_rate": 3.57,
-              "likes": 190,
-              "comments": 2,
-              "saved": 25,
-              "shares": 19,
-              "avg_watch_time": null,
-              "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "17983230009009439",
               "permalink": "https://www.instagram.com/reel/DZkjqeTAYD2/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/722809955_878379675295611_467919138482991615_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=13szO6oIAnoQ7kNvwHbYIro&_nc_oc=AdpgKHTejymNNyxyd9mx3km2y4-bn0YXllvt67LDTpX0Ct5LwoXzG3KeDCKRN1iqc3E&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQERpDwW8Wg3dpGhTF6cxzRGtb1L0XhAT2DYDCog-CLrO7i7hFKfuUqw91ivFwXH-2SOAC-YOoAZ2A&oh=00_Af9iNFaucmZmW1V1fvquEn0rt0tptEIDJ1BJrxe3viUPfw&oe=6A3EEDD5",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.71878-15/722809955_878379675295611_467919138482991615_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=13szO6oIAnoQ7kNvwF09XFl&_nc_oc=AdqpqVPFdG9zjK-GzJvgM064EQkYg8TmyQ0tOBcVgzwS-W-SL9u2sN6cKuz36PD92wx3_fbcuZjAZAd_uCIe6VmZ&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQFcL5jR1-sBqPu-r63uyb1tiJCU_MwV0o2oKEuMkNul5EQraM-S_noEJ6XS5yVPWyEBqPa-BGbXvQ&oh=00_Af-6p_CqbWQriZ_k6VyFsWvqVVek5zlWCWhvHVx3_Cma2A&oe=6A3F9695",
               "format": "Reels",
               "timestamp": "2026-06-14T15:26:12+0000",
               "date_label": "14/06/2026",
               "caption": "Onde seria o primeiro milagre d Jesus hoje? Responde aqui com seu comentário. ⬇️⬇️⬇️",
-              "reach": 6702,
-              "views": 9519,
-              "engagement": 291,
-              "eng_rate": 4.34,
+              "reach": 6755,
+              "views": 9615,
+              "engagement": 290,
+              "eng_rate": 4.29,
               "likes": 228,
               "comments": 2,
-              "saved": 19,
+              "saved": 18,
               "shares": 35,
-              "avg_watch_time": 10557,
+              "avg_watch_time": 10627,
               "hypothesis": "engajamento dentro do padrão para o formato"
             }
           ],
-          "avg_reach_window": 12188,
+          "avg_reach_window": 12501,
           "patterns": [
-            "4/8 dos posts fracos são do formato Reels",
+            "4/7 dos posts fracos são do formato Reels",
             "publicados em média por volta das 14h",
             "1 Reels com tempo médio de exibição baixo (<5s)"
           ]
@@ -2252,10 +2294,10 @@
         "days": 90,
         "overview": {
           "posts": 86,
-          "reach": 1036940,
-          "views": 1966695,
-          "engagement": 87241,
-          "eng_rate": 8.41,
+          "reach": 1043866,
+          "views": 1988101,
+          "engagement": 87951,
+          "eng_rate": 8.43,
           "delta": {
             "reach": null,
             "views": null,
@@ -2273,56 +2315,48 @@
         },
         "by_format": {
           "Carrossel": {
-            "posts": 26,
-            "reach": 481651,
-            "engagement": 55287,
-            "avg_reach": 18525,
-            "eng_rate": 11.48
+            "posts": 27,
+            "reach": 493942,
+            "engagement": 56127,
+            "avg_reach": 18294,
+            "eng_rate": 11.36
           },
           "Reels": {
-            "posts": 49,
-            "reach": 431950,
-            "engagement": 24291,
-            "avg_reach": 8815,
-            "eng_rate": 5.62
+            "posts": 48,
+            "reach": 426873,
+            "engagement": 24167,
+            "avg_reach": 8893,
+            "eng_rate": 5.66
           },
           "Imagem": {
             "posts": 11,
-            "reach": 123339,
-            "engagement": 7663,
-            "avg_reach": 11213,
-            "eng_rate": 6.21
+            "reach": 123051,
+            "engagement": 7657,
+            "avg_reach": 11186,
+            "eng_rate": 6.22
           }
         },
         "daily": [
           {
-            "date": "2026-03-24",
-            "reach": 4664,
-            "views": 5973,
-            "engagement": 136,
-            "posts": 1,
-            "eng_rate": 2.92
-          },
-          {
             "date": "2026-03-25",
             "reach": 7938,
-            "views": 10672,
-            "engagement": 82,
+            "views": 10666,
+            "engagement": 83,
             "posts": 1,
-            "eng_rate": 1.03
+            "eng_rate": 1.05
           },
           {
             "date": "2026-03-26",
-            "reach": 13719,
-            "views": 22030,
+            "reach": 13711,
+            "views": 22023,
             "engagement": 946,
             "posts": 1,
             "eng_rate": 6.9
           },
           {
             "date": "2026-03-27",
-            "reach": 13719,
-            "views": 20713,
+            "reach": 13708,
+            "views": 20696,
             "engagement": 166,
             "posts": 2,
             "eng_rate": 1.21
@@ -2330,31 +2364,31 @@
           {
             "date": "2026-03-30",
             "reach": 29083,
-            "views": 64684,
-            "engagement": 2156,
+            "views": 64670,
+            "engagement": 2155,
             "posts": 1,
             "eng_rate": 7.41
           },
           {
             "date": "2026-03-31",
-            "reach": 11694,
-            "views": 20342,
+            "reach": 11678,
+            "views": 20302,
             "engagement": 358,
             "posts": 2,
-            "eng_rate": 3.06
+            "eng_rate": 3.07
           },
           {
             "date": "2026-04-01",
-            "reach": 10531,
-            "views": 17948,
+            "reach": 10522,
+            "views": 17915,
             "engagement": 360,
             "posts": 2,
             "eng_rate": 3.42
           },
           {
             "date": "2026-04-02",
-            "reach": 11671,
-            "views": 22827,
+            "reach": 11663,
+            "views": 22805,
             "engagement": 951,
             "posts": 1,
             "eng_rate": 8.15
@@ -2362,475 +2396,491 @@
           {
             "date": "2026-04-03",
             "reach": 198144,
-            "views": 453360,
-            "engagement": 28238,
+            "views": 453304,
+            "engagement": 28244,
             "posts": 1,
             "eng_rate": 14.25
           },
           {
             "date": "2026-04-05",
             "reach": 18746,
-            "views": 29071,
+            "views": 29060,
             "engagement": 1278,
             "posts": 1,
             "eng_rate": 6.82
           },
           {
             "date": "2026-04-08",
-            "reach": 7847,
-            "views": 9870,
+            "reach": 7835,
+            "views": 9859,
             "engagement": 238,
             "posts": 1,
-            "eng_rate": 3.03
+            "eng_rate": 3.04
           },
           {
             "date": "2026-04-09",
-            "reach": 68542,
-            "views": 124236,
-            "engagement": 9888,
+            "reach": 68450,
+            "views": 124133,
+            "engagement": 9881,
             "posts": 2,
-            "eng_rate": 14.43
+            "eng_rate": 14.44
           },
           {
             "date": "2026-04-11",
-            "reach": 8453,
-            "views": 12389,
+            "reach": 8415,
+            "views": 12375,
             "engagement": 322,
             "posts": 1,
-            "eng_rate": 3.81
+            "eng_rate": 3.83
           },
           {
             "date": "2026-04-14",
-            "reach": 23685,
-            "views": 43075,
+            "reach": 23671,
+            "views": 43040,
             "engagement": 1380,
             "posts": 2,
             "eng_rate": 5.83
           },
           {
             "date": "2026-04-17",
-            "reach": 24247,
-            "views": 39480,
-            "engagement": 973,
+            "reach": 24241,
+            "views": 39434,
+            "engagement": 971,
             "posts": 2,
             "eng_rate": 4.01
           },
           {
             "date": "2026-04-18",
-            "reach": 5263,
-            "views": 10111,
+            "reach": 5252,
+            "views": 10087,
             "engagement": 119,
             "posts": 1,
-            "eng_rate": 2.26
+            "eng_rate": 2.27
           },
           {
             "date": "2026-04-22",
-            "reach": 13900,
-            "views": 24890,
+            "reach": 13861,
+            "views": 24819,
             "engagement": 404,
             "posts": 2,
             "eng_rate": 2.91
           },
           {
             "date": "2026-04-24",
-            "reach": 5419,
-            "views": 11709,
+            "reach": 5399,
+            "views": 11664,
             "engagement": 204,
             "posts": 1,
-            "eng_rate": 3.76
+            "eng_rate": 3.78
           },
           {
             "date": "2026-04-28",
-            "reach": 8567,
-            "views": 19296,
+            "reach": 8555,
+            "views": 19260,
             "engagement": 649,
             "posts": 1,
-            "eng_rate": 7.58
+            "eng_rate": 7.59
           },
           {
             "date": "2026-04-29",
-            "reach": 12523,
-            "views": 24529,
-            "engagement": 783,
+            "reach": 12502,
+            "views": 24478,
+            "engagement": 782,
             "posts": 2,
             "eng_rate": 6.25
           },
           {
             "date": "2026-04-30",
-            "reach": 5819,
-            "views": 13074,
+            "reach": 5808,
+            "views": 13037,
             "engagement": 297,
             "posts": 1,
-            "eng_rate": 5.1
+            "eng_rate": 5.11
           },
           {
             "date": "2026-05-02",
-            "reach": 7017,
-            "views": 10177,
-            "engagement": 346,
+            "reach": 6987,
+            "views": 10150,
+            "engagement": 345,
             "posts": 1,
-            "eng_rate": 4.93
+            "eng_rate": 4.94
           },
           {
             "date": "2026-05-04",
-            "reach": 19853,
-            "views": 41301,
-            "engagement": 1394,
+            "reach": 19826,
+            "views": 41206,
+            "engagement": 1393,
             "posts": 3,
-            "eng_rate": 7.02
+            "eng_rate": 7.03
           },
           {
             "date": "2026-05-05",
-            "reach": 26658,
-            "views": 41982,
+            "reach": 26576,
+            "views": 41852,
             "engagement": 915,
             "posts": 5,
-            "eng_rate": 3.43
+            "eng_rate": 3.44
           },
           {
             "date": "2026-05-06",
-            "reach": 15824,
-            "views": 26299,
+            "reach": 15750,
+            "views": 26177,
             "engagement": 525,
             "posts": 4,
-            "eng_rate": 3.32
+            "eng_rate": 3.33
           },
           {
             "date": "2026-05-07",
-            "reach": 8904,
-            "views": 14508,
+            "reach": 8879,
+            "views": 14430,
             "engagement": 225,
             "posts": 2,
             "eng_rate": 2.53
           },
           {
             "date": "2026-05-08",
-            "reach": 8847,
-            "views": 20145,
+            "reach": 8793,
+            "views": 20062,
             "engagement": 404,
             "posts": 2,
-            "eng_rate": 4.57
+            "eng_rate": 4.59
           },
           {
             "date": "2026-05-09",
-            "reach": 14950,
-            "views": 29140,
-            "engagement": 414,
+            "reach": 14915,
+            "views": 28974,
+            "engagement": 413,
             "posts": 3,
             "eng_rate": 2.77
           },
           {
             "date": "2026-05-10",
-            "reach": 22798,
-            "views": 41120,
-            "engagement": 2018,
+            "reach": 22655,
+            "views": 41018,
+            "engagement": 2016,
             "posts": 1,
-            "eng_rate": 8.85
+            "eng_rate": 8.9
           },
           {
             "date": "2026-05-11",
-            "reach": 22850,
-            "views": 44982,
-            "engagement": 998,
+            "reach": 22641,
+            "views": 44771,
+            "engagement": 996,
             "posts": 3,
-            "eng_rate": 4.37
+            "eng_rate": 4.4
           },
           {
             "date": "2026-05-12",
-            "reach": 11363,
-            "views": 17452,
+            "reach": 11276,
+            "views": 17325,
             "engagement": 238,
             "posts": 2,
-            "eng_rate": 2.09
+            "eng_rate": 2.11
           },
           {
             "date": "2026-05-13",
-            "reach": 35745,
-            "views": 61485,
-            "engagement": 2795,
+            "reach": 35578,
+            "views": 61335,
+            "engagement": 2793,
             "posts": 2,
-            "eng_rate": 7.82
+            "eng_rate": 7.85
           },
           {
             "date": "2026-05-15",
-            "reach": 8342,
-            "views": 12317,
+            "reach": 8269,
+            "views": 12236,
             "engagement": 396,
             "posts": 1,
-            "eng_rate": 4.75
+            "eng_rate": 4.79
           },
           {
             "date": "2026-05-16",
-            "reach": 10871,
-            "views": 15450,
-            "engagement": 548,
+            "reach": 10767,
+            "views": 15376,
+            "engagement": 547,
             "posts": 1,
-            "eng_rate": 5.04
+            "eng_rate": 5.08
           },
           {
             "date": "2026-05-18",
-            "reach": 29561,
-            "views": 59208,
-            "engagement": 1892,
+            "reach": 29476,
+            "views": 59086,
+            "engagement": 1888,
             "posts": 1,
-            "eng_rate": 6.4
+            "eng_rate": 6.41
           },
           {
             "date": "2026-05-20",
-            "reach": 12482,
-            "views": 16017,
-            "engagement": 320,
+            "reach": 12327,
+            "views": 15871,
+            "engagement": 319,
             "posts": 2,
-            "eng_rate": 2.56
+            "eng_rate": 2.59
           },
           {
             "date": "2026-05-21",
-            "reach": 8555,
-            "views": 11773,
-            "engagement": 246,
+            "reach": 8414,
+            "views": 11602,
+            "engagement": 242,
             "posts": 2,
             "eng_rate": 2.88
           },
           {
             "date": "2026-05-23",
-            "reach": 6646,
-            "views": 14603,
-            "engagement": 237,
+            "reach": 6539,
+            "views": 14485,
+            "engagement": 234,
             "posts": 1,
-            "eng_rate": 3.57
+            "eng_rate": 3.58
           },
           {
             "date": "2026-05-25",
-            "reach": 12317,
-            "views": 20483,
+            "reach": 12342,
+            "views": 20511,
             "engagement": 527,
             "posts": 2,
-            "eng_rate": 4.28
+            "eng_rate": 4.27
           },
           {
             "date": "2026-05-26",
-            "reach": 8630,
-            "views": 19822,
+            "reach": 8637,
+            "views": 19848,
             "engagement": 508,
             "posts": 1,
-            "eng_rate": 5.89
+            "eng_rate": 5.88
           },
           {
             "date": "2026-05-27",
             "reach": 39818,
-            "views": 89094,
-            "engagement": 4797,
+            "views": 89126,
+            "engagement": 4799,
             "posts": 1,
             "eng_rate": 12.05
           },
           {
             "date": "2026-05-29",
-            "reach": 7856,
-            "views": 10344,
-            "engagement": 476,
+            "reach": 7892,
+            "views": 10363,
+            "engagement": 477,
             "posts": 1,
-            "eng_rate": 6.06
+            "eng_rate": 6.04
           },
           {
             "date": "2026-05-30",
-            "reach": 26186,
-            "views": 44715,
+            "reach": 26209,
+            "views": 44748,
             "engagement": 1694,
             "posts": 2,
-            "eng_rate": 6.47
+            "eng_rate": 6.46
           },
           {
             "date": "2026-05-31",
-            "reach": 14957,
-            "views": 20660,
+            "reach": 15022,
+            "views": 20673,
             "engagement": 1526,
             "posts": 1,
-            "eng_rate": 10.2
+            "eng_rate": 10.16
           },
           {
             "date": "2026-06-02",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "posts": 1,
             "eng_rate": 8.5
           },
           {
             "date": "2026-06-03",
-            "reach": 4399,
-            "views": 5751,
-            "engagement": 129,
+            "reach": 4417,
+            "views": 5780,
+            "engagement": 130,
             "posts": 1,
-            "eng_rate": 2.93
+            "eng_rate": 2.94
           },
           {
             "date": "2026-06-05",
-            "reach": 10992,
-            "views": 15872,
+            "reach": 11043,
+            "views": 15922,
             "engagement": 1119,
             "posts": 1,
-            "eng_rate": 10.18
+            "eng_rate": 10.13
           },
           {
             "date": "2026-06-08",
-            "reach": 35651,
-            "views": 76750,
-            "engagement": 4493,
+            "reach": 35745,
+            "views": 76927,
+            "engagement": 4502,
             "posts": 2,
-            "eng_rate": 12.6
+            "eng_rate": 12.59
           },
           {
             "date": "2026-06-09",
-            "reach": 10741,
-            "views": 24648,
-            "engagement": 432,
+            "reach": 10859,
+            "views": 24734,
+            "engagement": 433,
             "posts": 1,
-            "eng_rate": 4.02
+            "eng_rate": 3.99
           },
           {
             "date": "2026-06-14",
-            "reach": 6702,
-            "views": 9519,
-            "engagement": 291,
+            "reach": 6755,
+            "views": 9615,
+            "engagement": 290,
             "posts": 1,
-            "eng_rate": 4.34
+            "eng_rate": 4.29
           },
           {
             "date": "2026-06-15",
-            "reach": 7824,
-            "views": 11650,
-            "engagement": 798,
+            "reach": 7922,
+            "views": 11758,
+            "engagement": 808,
             "posts": 1,
             "eng_rate": 10.2
           },
           {
             "date": "2026-06-16",
-            "reach": 8468,
-            "views": 11658,
-            "engagement": 953,
+            "reach": 8543,
+            "views": 11735,
+            "engagement": 958,
             "posts": 1,
-            "eng_rate": 11.25
+            "eng_rate": 11.21
           },
           {
             "date": "2026-06-17",
-            "reach": 17452,
-            "views": 40213,
-            "engagement": 1904,
+            "reach": 17864,
+            "views": 40781,
+            "engagement": 1940,
             "posts": 1,
-            "eng_rate": 10.91
+            "eng_rate": 10.86
           },
           {
             "date": "2026-06-18",
-            "reach": 3299,
-            "views": 9313,
-            "engagement": 226,
+            "reach": 3386,
+            "views": 9599,
+            "engagement": 235,
             "posts": 1,
-            "eng_rate": 6.85
+            "eng_rate": 6.94
           },
           {
             "date": "2026-06-19",
-            "reach": 7773,
-            "views": 10887,
-            "engagement": 313,
+            "reach": 7995,
+            "views": 11207,
+            "engagement": 325,
             "posts": 1,
-            "eng_rate": 4.03
+            "eng_rate": 4.07
           },
           {
             "date": "2026-06-20",
-            "reach": 3982,
-            "views": 9687,
-            "engagement": 287,
+            "reach": 4227,
+            "views": 10267,
+            "engagement": 295,
             "posts": 1,
-            "eng_rate": 7.21
+            "eng_rate": 6.98
+          },
+          {
+            "date": "2026-06-22",
+            "reach": 11887,
+            "views": 27513,
+            "engagement": 780,
+            "posts": 1,
+            "eng_rate": 6.56
           }
         ],
         "best_format": "Carrossel",
         "heatmap": [
           {
+            "weekday": 0,
+            "weekday_label": "Seg",
+            "hour": 12,
+            "avg_reach": 16987,
+            "avg_eng": 1337,
+            "posts": 3
+          },
+          {
             "weekday": 5,
             "weekday_label": "Sáb",
             "hour": 12,
-            "avg_reach": 9185,
-            "avg_eng": 656,
+            "avg_reach": 9235,
+            "avg_eng": 658,
             "posts": 3
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 9,
-            "avg_reach": 7773,
-            "avg_eng": 313,
+            "avg_reach": 7995,
+            "avg_eng": 325,
             "posts": 1
           },
           {
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 20,
-            "avg_reach": 3299,
-            "avg_eng": 226,
+            "avg_reach": 3386,
+            "avg_eng": 235,
             "posts": 1
           },
           {
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 12,
-            "avg_reach": 9610,
-            "avg_eng": 630,
+            "avg_reach": 9686,
+            "avg_eng": 637,
             "posts": 5
           },
           {
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 12,
-            "avg_reach": 7464,
-            "avg_eng": 441,
+            "avg_reach": 7460,
+            "avg_eng": 442,
             "posts": 6
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 10,
-            "avg_reach": 5624,
-            "avg_eng": 452,
+            "avg_reach": 5652,
+            "avg_eng": 456,
             "posts": 2
           },
           {
             "weekday": 6,
             "weekday_label": "Dom",
             "hour": 12,
-            "avg_reach": 6702,
-            "avg_eng": 291,
+            "avg_reach": 6755,
+            "avg_eng": 290,
             "posts": 1
           },
           {
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 20,
-            "avg_reach": 10741,
-            "avg_eng": 432,
+            "avg_reach": 10859,
+            "avg_eng": 433,
             "posts": 1
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 18,
-            "avg_reach": 6211,
-            "avg_eng": 330,
+            "avg_reach": 6234,
+            "avg_eng": 332,
             "posts": 2
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 13,
-            "avg_reach": 17818,
-            "avg_eng": 2206,
+            "avg_reach": 17845,
+            "avg_eng": 2210,
             "posts": 2
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 10,
-            "avg_reach": 10992,
+            "avg_reach": 11043,
             "avg_eng": 1119,
             "posts": 1
           },
@@ -2838,15 +2888,15 @@
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 18,
-            "avg_reach": 16330,
-            "avg_eng": 1140,
+            "avg_reach": 16319,
+            "avg_eng": 1139,
             "posts": 3
           },
           {
             "weekday": 6,
             "weekday_label": "Dom",
             "hour": 13,
-            "avg_reach": 14957,
+            "avg_reach": 15022,
             "avg_eng": 1526,
             "posts": 1
           },
@@ -2854,7 +2904,7 @@
             "weekday": 5,
             "weekday_label": "Sáb",
             "hour": 13,
-            "avg_reach": 8322,
+            "avg_reach": 8287,
             "avg_eng": 312,
             "posts": 4
           },
@@ -2862,39 +2912,39 @@
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 12,
-            "avg_reach": 54184,
-            "avg_eng": 7295,
+            "avg_reach": 54180,
+            "avg_eng": 7297,
             "posts": 4
           },
           {
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 11,
-            "avg_reach": 23304,
-            "avg_eng": 2548,
+            "avg_reach": 23296,
+            "avg_eng": 2550,
             "posts": 2
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 9,
-            "avg_reach": 8490,
-            "avg_eng": 479,
+            "avg_reach": 8442,
+            "avg_eng": 478,
             "posts": 2
           },
           {
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 18,
-            "avg_reach": 3770,
-            "avg_eng": 184,
+            "avg_reach": 3660,
+            "avg_eng": 180,
             "posts": 1
           },
           {
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 14,
-            "avg_reach": 4785,
+            "avg_reach": 4754,
             "avg_eng": 62,
             "posts": 1
           },
@@ -2902,31 +2952,31 @@
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 18,
-            "avg_reach": 12768,
-            "avg_eng": 1174,
+            "avg_reach": 12658,
+            "avg_eng": 1173,
             "posts": 2
           },
           {
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 14,
-            "avg_reach": 5939,
-            "avg_eng": 97,
+            "avg_reach": 5874,
+            "avg_eng": 96,
             "posts": 1
           },
           {
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 20,
-            "avg_reach": 16622,
-            "avg_eng": 984,
+            "avg_reach": 16571,
+            "avg_eng": 982,
             "posts": 2
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 11,
-            "avg_reach": 8245,
+            "avg_reach": 8206,
             "avg_eng": 258,
             "posts": 2
           },
@@ -2934,7 +2984,7 @@
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 10,
-            "avg_reach": 3941,
+            "avg_reach": 3927,
             "avg_eng": 60,
             "posts": 1
           },
@@ -2942,7 +2992,7 @@
             "weekday": 0,
             "weekday_label": "Seg",
             "hour": 17,
-            "avg_reach": 8532,
+            "avg_reach": 8477,
             "avg_eng": 124,
             "posts": 1
           },
@@ -2950,15 +3000,15 @@
             "weekday": 6,
             "weekday_label": "Dom",
             "hour": 10,
-            "avg_reach": 22798,
-            "avg_eng": 2018,
+            "avg_reach": 22655,
+            "avg_eng": 2016,
             "posts": 1
           },
           {
             "weekday": 5,
             "weekday_label": "Sáb",
             "hour": 16,
-            "avg_reach": 6158,
+            "avg_reach": 6131,
             "avg_eng": 238,
             "posts": 2
           },
@@ -2967,14 +3017,14 @@
             "weekday_label": "Sáb",
             "hour": 9,
             "avg_reach": 4946,
-            "avg_eng": 154,
+            "avg_eng": 153,
             "posts": 1
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 17,
-            "avg_reach": 4552,
+            "avg_reach": 4538,
             "avg_eng": 94,
             "posts": 2
           },
@@ -2982,7 +3032,7 @@
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 11,
-            "avg_reach": 4754,
+            "avg_reach": 4744,
             "avg_eng": 140,
             "posts": 1
           },
@@ -2990,7 +3040,7 @@
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 9,
-            "avg_reach": 4150,
+            "avg_reach": 4135,
             "avg_eng": 85,
             "posts": 1
           },
@@ -2998,7 +3048,7 @@
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 22,
-            "avg_reach": 3726,
+            "avg_reach": 3702,
             "avg_eng": 76,
             "posts": 1
           },
@@ -3006,7 +3056,7 @@
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 21,
-            "avg_reach": 5216,
+            "avg_reach": 5183,
             "avg_eng": 144,
             "posts": 2
           },
@@ -3022,7 +3072,7 @@
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 19,
-            "avg_reach": 5661,
+            "avg_reach": 5645,
             "avg_eng": 173,
             "posts": 1
           },
@@ -3030,7 +3080,7 @@
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 17,
-            "avg_reach": 6732,
+            "avg_reach": 6721,
             "avg_eng": 189,
             "posts": 1
           },
@@ -3038,7 +3088,7 @@
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 15,
-            "avg_reach": 9915,
+            "avg_reach": 9905,
             "avg_eng": 630,
             "posts": 2
           },
@@ -3046,31 +3096,23 @@
             "weekday": 1,
             "weekday_label": "Ter",
             "hour": 11,
-            "avg_reach": 3583,
+            "avg_reach": 3566,
             "avg_eng": 182,
             "posts": 1
-          },
-          {
-            "weekday": 0,
-            "weekday_label": "Seg",
-            "hour": 12,
-            "avg_reach": 19538,
-            "avg_eng": 1616,
-            "posts": 2
           },
           {
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 16,
-            "avg_reach": 9381,
-            "avg_eng": 803,
+            "avg_reach": 9364,
+            "avg_eng": 801,
             "posts": 2
           },
           {
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 17,
-            "avg_reach": 6790,
+            "avg_reach": 6782,
             "avg_eng": 360,
             "posts": 2
           },
@@ -3078,7 +3120,7 @@
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 9,
-            "avg_reach": 7422,
+            "avg_reach": 7408,
             "avg_eng": 191,
             "posts": 1
           },
@@ -3086,7 +3128,7 @@
             "weekday": 5,
             "weekday_label": "Sáb",
             "hour": 10,
-            "avg_reach": 5263,
+            "avg_reach": 5252,
             "avg_eng": 119,
             "posts": 1
           },
@@ -3095,14 +3137,14 @@
             "weekday_label": "Sex",
             "hour": 21,
             "avg_reach": 16261,
-            "avg_eng": 603,
+            "avg_eng": 601,
             "posts": 1
           },
           {
             "weekday": 4,
             "weekday_label": "Sex",
             "hour": 19,
-            "avg_reach": 7986,
+            "avg_reach": 7980,
             "avg_eng": 370,
             "posts": 1
           },
@@ -3110,8 +3152,8 @@
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 10,
-            "avg_reach": 55599,
-            "avg_eng": 8579,
+            "avg_reach": 55531,
+            "avg_eng": 8576,
             "posts": 1
           },
           {
@@ -3126,7 +3168,7 @@
             "weekday": 3,
             "weekday_label": "Qui",
             "hour": 12,
-            "avg_reach": 12695,
+            "avg_reach": 12687,
             "avg_eng": 948,
             "posts": 2
           },
@@ -3134,7 +3176,7 @@
             "weekday": 2,
             "weekday_label": "Qua",
             "hour": 10,
-            "avg_reach": 5618,
+            "avg_reach": 5609,
             "avg_eng": 177,
             "posts": 1
           },
@@ -3143,39 +3185,31 @@
             "weekday_label": "Qua",
             "hour": 13,
             "avg_reach": 7938,
-            "avg_eng": 82,
-            "posts": 1
-          },
-          {
-            "weekday": 1,
-            "weekday_label": "Ter",
-            "hour": 13,
-            "avg_reach": 4664,
-            "avg_eng": 136,
+            "avg_eng": 83,
             "posts": 1
           }
         ],
         "best_time": {
           "weekday_label": "Qui",
           "hour": 10,
-          "avg_reach": 55599
+          "avg_reach": 55531
         },
         "top_reach": [
           {
             "id": "17846389083694410",
             "permalink": "https://www.instagram.com/p/DWrLGRpljy5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/657347365_18579420667010972_2016754055799361195_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=gpE9ocWfiQsQ7kNvwEptELL&_nc_oc=AdpTfE4suVBg2-UUFvkLO2pY0CI8vz4DNlQMhXpPReyg1aIE9tV0maL97cm9jsmagRQ&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQGFHtJg7FIiGYJyQVstn7F-WITaIdDlW6B6QfmeTH_wmads4n3X5B5zu5LWnayvuoffQO7pCg5aLQ&oh=00_Af9NSx0Ku7MDUBt09Wk_0PUx4JgyqeLFt9Vif95NK1Xnqw&oe=6A3F0581",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/657347365_18579420667010972_2016754055799361195_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=gpE9ocWfiQsQ7kNvwE4Ijzm&_nc_oc=Adqa5kPIQr-7UnzfNKgHgfk7i9fX1NMnx4HHAiONm-z3Uy1T-Fj_ay3XE0BLRpu1MvhmPT4UYGiz9ULn0cmYiqil&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQEQvitJPfbpr5sc86S9TFLOdMPlvIRQ6aQtJ5x9y2PGive-2PzQaFJKJlVAfh3j8pnST6Dcw2_jfQ&oh=00_Af-LK86jZD_sjNL-MgfRsTExkeaC6qn8jQMVwMU1oQkHoA&oe=6A3FAE41",
             "format": "Carrossel",
             "timestamp": "2026-04-03T15:29:41+0000",
             "date_label": "03/04/2026",
             "caption": "Tem lugar na mesa! Nessa sexta feira santa todo sacrifício foi feito para que você encontrasse sua cadeira ao lado dEle!\nNão deixe a religio",
             "reach": 198144,
-            "views": 453360,
-            "engagement": 28238,
+            "views": 453304,
+            "engagement": 28244,
             "eng_rate": 14.25,
-            "likes": 23577,
+            "likes": 23582,
             "comments": 243,
-            "saved": 1865,
+            "saved": 1866,
             "shares": 1630,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
@@ -3183,35 +3217,35 @@
           {
             "id": "18099352160025969",
             "permalink": "https://www.instagram.com/p/DW6ZWUjljC4/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/662513166_18580781536010972_1959320991857093459_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=7AUEWjMsubMQ7kNvwFsApP7&_nc_oc=AdpbERtgwsEZbFszgwQg4FhYIw6-3YpT_FtFanjPMXHInGKN10A0aEycSZUuMlAqSAw&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQEo0IVI5S3QrL2itSgJD_N2vVMRs46bJTxqWkAgV2cOkjDdJ6C3LAcoPyIzmGh_XZlGK0KKP4RfRg&oh=00_Af_pqctvw3nIglXj50x_MfhkAZg_2TNWBj7T8lKIm3NCmA&oe=6A3F0378",
+            "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/662513166_18580781536010972_1959320991857093459_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=7AUEWjMsubMQ7kNvwE3kRNf&_nc_oc=Adr7hD_rytcWWhV4TtG8a3bQtimUF9rPji-Lcbv4XubLUNdefm0C5pF_0_idjGX3ZFDSdnF07ptpsMjVSHmRyijY&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQHqWHXPgBnSWP1LH6F08ggflA_hGxNaohiunF4gdZcM6rzjPP0bVRYnNjTDD60i9kIaHHkNmENn-Q&oh=00_Af-SSbnpR0wWTGdXuM2vNx6okst3RWYssyebQP-S_YVS1Q&oe=6A3FAC38",
             "format": "Carrossel",
             "timestamp": "2026-04-09T13:22:49+0000",
             "date_label": "09/04/2026",
             "caption": "Vai Brasil! Chama o menino Ney q a copa é nossa!\nE chama Jesus pra avivar teu coração e tua nação! \n\nNova camiseta Emaús no clima Brasileiro",
-            "reach": 55599,
-            "views": 105501,
-            "engagement": 8579,
-            "eng_rate": 15.43,
-            "likes": 6178,
+            "reach": 55531,
+            "views": 105447,
+            "engagement": 8576,
+            "eng_rate": 15.44,
+            "likes": 6176,
             "comments": 91,
             "saved": 944,
-            "shares": 1328,
+            "shares": 1327,
             "avg_watch_time": null,
             "hypothesis": "alta taxa de compartilhamento (conteúdo que as pessoas repassam)"
           },
           {
             "id": "18353274880243066",
             "permalink": "https://www.instagram.com/p/DY2Ji4Wlrhw/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHBi9lc&_nc_oc=AdrLT-IeG3ZtWS1wZs--ffLCGUdnf3sRCPFmm8ZUT8hHR_1VrsS2Zqz8Kj-C_9BksdA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEz7wo9maSxh7mPkOg9CRDmgefvauKIQQoWR92OH-rVVtmwA9YUmnAFlJUpGfwZqPJ5KyepL8ibdQ&oh=00_Af8O8GIblTq5v5XvO56rhFIVqdIsNnhbvZu-Bvjr0cnEoA&oe=6A3EF5AB",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHXo1Em&_nc_oc=AdqkMoY8fMovE6f3cGG9717BBH2krBOr-AQHbYq7p02OhFWTu-MzoIpGY_npqF96lLqSU8wBJXyzPUm_41e6xFGL&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQG915PLO8aO2_CjTvl1g75eV024S8q86dGnVxYVkiCIXnirmGN1BiRyuIH1UYX4n-QS8LuY_1azIg&oh=00_Af9A43xDXo1KNNmay4KHLWnAdQMwZzzhsCJbV4ZVECQ2xA&oe=6A3F9E6B",
             "format": "Carrossel",
             "timestamp": "2026-05-27T14:50:02+0000",
             "date_label": "27/05/2026",
             "caption": "E se Jesus montasse um time?\n\nMas não um time dos mais fortes, dos mais prontos ou dos mais famosos. Um time com gente comum. Gente simples.",
             "reach": 39818,
-            "views": 89094,
-            "engagement": 4797,
+            "views": 89126,
+            "engagement": 4799,
             "eng_rate": 12.05,
-            "likes": 3953,
+            "likes": 3955,
             "comments": 32,
             "saved": 236,
             "shares": 549,
@@ -3221,38 +3255,38 @@
           {
             "id": "17856881463658510",
             "permalink": "https://www.instagram.com/reel/DZGRi_8AdQ5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEejVhX&_nc_oc=Ado4ZL2umcQKhpcMmq1WLogMVCKTVjseHyMq6elr2anKLPa9Htwk27XkrW8VIdUwRsA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFeQvAo-bOb7FOLmj6DSuUDozoXxs58Kq8EdWN8cbgY-8bRVAR9LsknCPctHdg2cN0vyIBSDzB_ag&oh=00_Af_g6WQ3HLTlhWxmPrB20g-CnSRMKErPZm4xCgWRHZhT7g&oe=6A3EEB9E",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEC3ayr&_nc_oc=Adqvmwx4lXLQY2vonAHc46cFP0Rtq_e4N8RlmwqX6-nEkFZZA1A8ueQ7iTckI_TAh8QUSz3rJx3HX3l5UgbVxXtq&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQGBjbVMDjIaYere3BfhWNE8Lq24jeWz9VwMj53ISM3sbNsa3aOz59dUC2BSCsFCkIRtAWn4Qo2LXQ&oh=00_Af-lmrdKmIqjmdx7dTeUhfn4jA3WuqEXXHgYqf4bTjaypg&oe=6A3F945E",
             "format": "Reels",
             "timestamp": "2026-06-02T21:11:30+0000",
             "date_label": "02/06/2026",
             "caption": "A Vila Nazaré entra em campo mais uma vez! Dessa vez contra os Enviados de Satanás! Quem será que ganha essa partida?\n\nFaçam suas apostas! A",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "eng_rate": 8.5,
             "likes": 2376,
             "comments": 19,
-            "saved": 145,
+            "saved": 144,
             "shares": 344,
-            "avg_watch_time": 12500,
+            "avg_watch_time": 12498,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18024774116650214",
             "permalink": "https://www.instagram.com/p/DYf5_wyAC8E/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/700482459_18591113872010972_5711223918010718451_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=dLEptowBLdgQ7kNvwEwoyaO&_nc_oc=Adp2oEuO-BMAdCOy2K2qzoLil4vu1XVfEi4hkAsaR4yq-hjqc5W178vG_eAEVIjpttM&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEVqcgYJ--UUHN-WUK-XiPPLAa3M3acwoV3VM97AeyXwsLhxBVHWWm2sSwfhcQryyWDOrLtzR70bQ&oh=00_Af9iAvcu985DiS-O6j-FB2IFtDvhE2x8KbL8bp3FxQSFqw&oe=6A3ED4E5",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/700482459_18591113872010972_5711223918010718451_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiRkVFRC5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=t8n4itiOHMUQ7kNvwEPIGnZ&_nc_oc=AdqawdXPLVamCGBb0B4GRgGwauFy0Crv35XqMOUz_3n3IyhffS3YASwmCPAbA7KNxeeualVkDdIhGE2oEYMnjIx8&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQGXV0TX2wRPPcacNIhdfxZouFtND08InHlgRfXZxzs_QpXz_kIm_u_Cu3o62Mdb59R8vnAZHj-shQ&oh=00_Af9fE-Ujhbc9EX_UU9-OSAEfopfRHq6_MRXtx7SUgsf2aQ&oe=6A3F7DA5",
             "format": "Imagem",
             "timestamp": "2026-05-18T23:33:01+0000",
             "date_label": "18/05/2026",
             "caption": "Ae sim Ancelotti! Mandou bem! E o menino @neymarjr aproveitou o bazar e comprou pro time todo! Invejosos dirão que é IA! 😅😅😅",
-            "reach": 29561,
-            "views": 59208,
-            "engagement": 1892,
-            "eng_rate": 6.4,
-            "likes": 1813,
+            "reach": 29476,
+            "views": 59086,
+            "engagement": 1888,
+            "eng_rate": 6.41,
+            "likes": 1811,
             "comments": 15,
             "saved": 26,
-            "shares": 31,
+            "shares": 29,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           }
@@ -3261,18 +3295,18 @@
           {
             "id": "17846389083694410",
             "permalink": "https://www.instagram.com/p/DWrLGRpljy5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/657347365_18579420667010972_2016754055799361195_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=gpE9ocWfiQsQ7kNvwEptELL&_nc_oc=AdpTfE4suVBg2-UUFvkLO2pY0CI8vz4DNlQMhXpPReyg1aIE9tV0maL97cm9jsmagRQ&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQGFHtJg7FIiGYJyQVstn7F-WITaIdDlW6B6QfmeTH_wmads4n3X5B5zu5LWnayvuoffQO7pCg5aLQ&oh=00_Af9NSx0Ku7MDUBt09Wk_0PUx4JgyqeLFt9Vif95NK1Xnqw&oe=6A3F0581",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.82787-15/657347365_18579420667010972_2016754055799361195_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=gpE9ocWfiQsQ7kNvwE4Ijzm&_nc_oc=Adqa5kPIQr-7UnzfNKgHgfk7i9fX1NMnx4HHAiONm-z3Uy1T-Fj_ay3XE0BLRpu1MvhmPT4UYGiz9ULn0cmYiqil&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQEQvitJPfbpr5sc86S9TFLOdMPlvIRQ6aQtJ5x9y2PGive-2PzQaFJKJlVAfh3j8pnST6Dcw2_jfQ&oh=00_Af-LK86jZD_sjNL-MgfRsTExkeaC6qn8jQMVwMU1oQkHoA&oe=6A3FAE41",
             "format": "Carrossel",
             "timestamp": "2026-04-03T15:29:41+0000",
             "date_label": "03/04/2026",
             "caption": "Tem lugar na mesa! Nessa sexta feira santa todo sacrifício foi feito para que você encontrasse sua cadeira ao lado dEle!\nNão deixe a religio",
             "reach": 198144,
-            "views": 453360,
-            "engagement": 28238,
+            "views": 453304,
+            "engagement": 28244,
             "eng_rate": 14.25,
-            "likes": 23577,
+            "likes": 23582,
             "comments": 243,
-            "saved": 1865,
+            "saved": 1866,
             "shares": 1630,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
@@ -3280,35 +3314,35 @@
           {
             "id": "18099352160025969",
             "permalink": "https://www.instagram.com/p/DW6ZWUjljC4/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/662513166_18580781536010972_1959320991857093459_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=7AUEWjMsubMQ7kNvwFsApP7&_nc_oc=AdpbERtgwsEZbFszgwQg4FhYIw6-3YpT_FtFanjPMXHInGKN10A0aEycSZUuMlAqSAw&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQEo0IVI5S3QrL2itSgJD_N2vVMRs46bJTxqWkAgV2cOkjDdJ6C3LAcoPyIzmGh_XZlGK0KKP4RfRg&oh=00_Af_pqctvw3nIglXj50x_MfhkAZg_2TNWBj7T8lKIm3NCmA&oe=6A3F0378",
+            "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/662513166_18580781536010972_1959320991857093459_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=7AUEWjMsubMQ7kNvwE3kRNf&_nc_oc=Adr7hD_rytcWWhV4TtG8a3bQtimUF9rPji-Lcbv4XubLUNdefm0C5pF_0_idjGX3ZFDSdnF07ptpsMjVSHmRyijY&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQHqWHXPgBnSWP1LH6F08ggflA_hGxNaohiunF4gdZcM6rzjPP0bVRYnNjTDD60i9kIaHHkNmENn-Q&oh=00_Af-SSbnpR0wWTGdXuM2vNx6okst3RWYssyebQP-S_YVS1Q&oe=6A3FAC38",
             "format": "Carrossel",
             "timestamp": "2026-04-09T13:22:49+0000",
             "date_label": "09/04/2026",
             "caption": "Vai Brasil! Chama o menino Ney q a copa é nossa!\nE chama Jesus pra avivar teu coração e tua nação! \n\nNova camiseta Emaús no clima Brasileiro",
-            "reach": 55599,
-            "views": 105501,
-            "engagement": 8579,
-            "eng_rate": 15.43,
-            "likes": 6178,
+            "reach": 55531,
+            "views": 105447,
+            "engagement": 8576,
+            "eng_rate": 15.44,
+            "likes": 6176,
             "comments": 91,
             "saved": 944,
-            "shares": 1328,
+            "shares": 1327,
             "avg_watch_time": null,
             "hypothesis": "alta taxa de compartilhamento (conteúdo que as pessoas repassam)"
           },
           {
             "id": "18353274880243066",
             "permalink": "https://www.instagram.com/p/DY2Ji4Wlrhw/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHBi9lc&_nc_oc=AdrLT-IeG3ZtWS1wZs--ffLCGUdnf3sRCPFmm8ZUT8hHR_1VrsS2Zqz8Kj-C_9BksdA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEz7wo9maSxh7mPkOg9CRDmgefvauKIQQoWR92OH-rVVtmwA9YUmnAFlJUpGfwZqPJ5KyepL8ibdQ&oh=00_Af8O8GIblTq5v5XvO56rhFIVqdIsNnhbvZu-Bvjr0cnEoA&oe=6A3EF5AB",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/707739631_18593584501010972_2803519800161469050_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=YK3kScljc0IQ7kNvwHXo1Em&_nc_oc=AdqkMoY8fMovE6f3cGG9717BBH2krBOr-AQHbYq7p02OhFWTu-MzoIpGY_npqF96lLqSU8wBJXyzPUm_41e6xFGL&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQG915PLO8aO2_CjTvl1g75eV024S8q86dGnVxYVkiCIXnirmGN1BiRyuIH1UYX4n-QS8LuY_1azIg&oh=00_Af9A43xDXo1KNNmay4KHLWnAdQMwZzzhsCJbV4ZVECQ2xA&oe=6A3F9E6B",
             "format": "Carrossel",
             "timestamp": "2026-05-27T14:50:02+0000",
             "date_label": "27/05/2026",
             "caption": "E se Jesus montasse um time?\n\nMas não um time dos mais fortes, dos mais prontos ou dos mais famosos. Um time com gente comum. Gente simples.",
             "reach": 39818,
-            "views": 89094,
-            "engagement": 4797,
+            "views": 89126,
+            "engagement": 4799,
             "eng_rate": 12.05,
-            "likes": 3953,
+            "likes": 3955,
             "comments": 32,
             "saved": 236,
             "shares": 549,
@@ -3318,39 +3352,39 @@
           {
             "id": "17891536605509971",
             "permalink": "https://www.instagram.com/p/DZVRbQgll9g/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/720200242_18597398650010972_7170063373577552301_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ckm4t82kqM8Q7kNvwE8HErq&_nc_oc=AdrjP9UGNnrzrZBSp9sW0rSoHQyifTCqqyjRDd1sBBGqgZ-sb7Vj99EYaeK3xcXlmco&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEDeIYzOnAuQtOt9FxMVLsV4BrqRx5CH3F0lw8U8JZTCG8_ybN5kt2G30hWRc5EKMdtaCZg4Ecj4g&oh=00_Af8pwy8yfpQx0E_-rkWO4qQVX5BmQ9sSlmDvMvK1eST-RA&oe=6A3F0098",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/720200242_18597398650010972_7170063373577552301_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=ckm4t82kqM8Q7kNvwFDODmj&_nc_oc=AdqOw4rwJzEpzBtEOwutKw8waSR7uZlQRqb7HQOsn1HwwyH4sNWBU7RI7VOKxJZ5ziJg8cgIvV4CGK36-BkVELhv&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEJ9ct7sh8P43bleZ4goVQajuEyFrv9CQiLDpSdKTw1k__kj3Ec5sDVEQVe2Lgzjt1q_vVlKWpF_g&oh=00_Af-DG75xFT_ou-iW7vUzre1xoc8id78mc8bmDX65VawKEQ&oe=6A3FA958",
             "format": "Carrossel",
             "timestamp": "2026-06-08T16:55:52+0000",
             "date_label": "08/06/2026",
             "caption": "Lançamento da semana! Versão azul com off e off com azul! Dessa vez Brasil com S! \n\nCorre lá no site, que são pouquíssimas unidades!\nColetiv",
-            "reach": 29406,
-            "views": 67448,
-            "engagement": 4075,
+            "reach": 29448,
+            "views": 67567,
+            "engagement": 4082,
             "eng_rate": 13.86,
-            "likes": 3282,
+            "likes": 3287,
             "comments": 12,
-            "saved": 282,
-            "shares": 485,
+            "saved": 283,
+            "shares": 486,
             "avg_watch_time": null,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "17856881463658510",
             "permalink": "https://www.instagram.com/reel/DZGRi_8AdQ5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEejVhX&_nc_oc=Ado4ZL2umcQKhpcMmq1WLogMVCKTVjseHyMq6elr2anKLPa9Htwk27XkrW8VIdUwRsA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFeQvAo-bOb7FOLmj6DSuUDozoXxs58Kq8EdWN8cbgY-8bRVAR9LsknCPctHdg2cN0vyIBSDzB_ag&oh=00_Af_g6WQ3HLTlhWxmPrB20g-CnSRMKErPZm4xCgWRHZhT7g&oe=6A3EEB9E",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEC3ayr&_nc_oc=Adqvmwx4lXLQY2vonAHc46cFP0Rtq_e4N8RlmwqX6-nEkFZZA1A8ueQ7iTckI_TAh8QUSz3rJx3HX3l5UgbVxXtq&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQGBjbVMDjIaYere3BfhWNE8Lq24jeWz9VwMj53ISM3sbNsa3aOz59dUC2BSCsFCkIRtAWn4Qo2LXQ&oh=00_Af-lmrdKmIqjmdx7dTeUhfn4jA3WuqEXXHgYqf4bTjaypg&oe=6A3F945E",
             "format": "Reels",
             "timestamp": "2026-06-02T21:11:30+0000",
             "date_label": "02/06/2026",
             "caption": "A Vila Nazaré entra em campo mais uma vez! Dessa vez contra os Enviados de Satanás! Quem será que ganha essa partida?\n\nFaçam suas apostas! A",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "eng_rate": 8.5,
             "likes": 2376,
             "comments": 19,
-            "saved": 145,
+            "saved": 144,
             "shares": 344,
-            "avg_watch_time": 12500,
+            "avg_watch_time": 12498,
             "hypothesis": "engajamento dentro do padrão para o formato"
           }
         ],
@@ -3358,113 +3392,94 @@
           {
             "id": "17856881463658510",
             "permalink": "https://www.instagram.com/reel/DZGRi_8AdQ5/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEejVhX&_nc_oc=Ado4ZL2umcQKhpcMmq1WLogMVCKTVjseHyMq6elr2anKLPa9Htwk27XkrW8VIdUwRsA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFeQvAo-bOb7FOLmj6DSuUDozoXxs58Kq8EdWN8cbgY-8bRVAR9LsknCPctHdg2cN0vyIBSDzB_ag&oh=00_Af_g6WQ3HLTlhWxmPrB20g-CnSRMKErPZm4xCgWRHZhT7g&oe=6A3EEB9E",
+            "thumbnail": "https://scontent-gru1-2.cdninstagram.com/v/t51.71878-15/713664411_1464076321701845_117391619812042811_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=103&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=0PV3LttlWQUQ7kNvwEC3ayr&_nc_oc=Adqvmwx4lXLQY2vonAHc46cFP0Rtq_e4N8RlmwqX6-nEkFZZA1A8ueQ7iTckI_TAh8QUSz3rJx3HX3l5UgbVxXtq&_nc_zt=23&_nc_ht=scontent-gru1-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQGBjbVMDjIaYere3BfhWNE8Lq24jeWz9VwMj53ISM3sbNsa3aOz59dUC2BSCsFCkIRtAWn4Qo2LXQ&oh=00_Af-lmrdKmIqjmdx7dTeUhfn4jA3WuqEXXHgYqf4bTjaypg&oe=6A3F945E",
             "format": "Reels",
             "timestamp": "2026-06-02T21:11:30+0000",
             "date_label": "02/06/2026",
             "caption": "A Vila Nazaré entra em campo mais uma vez! Dessa vez contra os Enviados de Satanás! Quem será que ganha essa partida?\n\nFaçam suas apostas! A",
             "reach": 34453,
-            "views": 57391,
-            "engagement": 2929,
+            "views": 57411,
+            "engagement": 2928,
             "eng_rate": 8.5,
             "likes": 2376,
             "comments": 19,
-            "saved": 145,
+            "saved": 144,
             "shares": 344,
-            "avg_watch_time": 12500,
+            "avg_watch_time": 12498,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18118617220651206",
             "permalink": "https://www.instagram.com/reel/DWg1uPFgNrB/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/656711974_3614953698645408_9151804988136406494_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=kgkSeXl3GPUQ7kNvwGAX-3p&_nc_oc=Adr-qLGftxcfbnXHdZfeAjnVY0obv7T0_lYTxC55O31MQFlSdm61EWUzAW3VsN5I7wA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQGcAcqgQ4MsK-DXijiWK-VkM3ucQWBD3IclJTTwC9U5sdBFO77d_6ISTwFSbb2v6NLOQqC6mIiGSw&oh=00_Af9WTSpbZ25ONBl4TMwGo-ChSFLwWNpfhpLKaEOqOrWO7g&oe=6A3ED4C8",
+            "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.71878-15/656711974_3614953698645408_9151804988136406494_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=kgkSeXl3GPUQ7kNvwHBOBTA&_nc_oc=Adr-SSyXREOReZh2FJOU7xpcyWPm69W0dazIx_wwawuEiCEu372fQLkYiaYgy99lK_9aGFZiaFPztHRfHGJIIiC-&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQE2QXKuG2O1FauVnKf2aKzAduvHf95nq7EL3g2GanGQY6SIZPlQFMumQZ6XP_XgBFQf2wegYIRphg&oh=00_Af-vpa-XVgSeHWjrhjJFmzbnyAjM6KgMB2Xrsn1_ZBL_FA&oe=6A3F7D88",
             "format": "Reels",
             "timestamp": "2026-03-30T15:14:04+0000",
             "date_label": "30/03/2026",
             "caption": "Aqui é o Brasil! Novidade na área! Torça de um jeito diferente! Nova camiseta Boxy sized! Verde com detalhes em mostarda!",
             "reach": 29083,
-            "views": 64684,
-            "engagement": 2156,
+            "views": 64670,
+            "engagement": 2155,
             "eng_rate": 7.41,
             "likes": 1997,
             "comments": 5,
-            "saved": 64,
+            "saved": 63,
             "shares": 79,
-            "avg_watch_time": 5501,
+            "avg_watch_time": 5502,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
             "id": "18169863559417669",
             "permalink": "https://www.instagram.com/reel/DYSzBiKAK-x/",
-            "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/697084708_18589638481010972_6423885144253649046_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=ITEQlWSdhuYQ7kNvwHG1qIq&_nc_oc=AdoGkVEQPNcK9c4hOWYyDY-K2-rp0r5KwQpF1Tas68omSnxchV0EflTk-jFUti8EtSw&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEgPkz9ZiVsx8dP99u97KCfn5lICU-qMqrpcr6k46wR6UViiC8uxFk0rn9RjsUQvN_vQaOoKo2EEw&oh=00_Af8WZSVQa1uizpiJs-u3v-ksnTeh39eP9bTMkA4oMrU6Cg&oe=6A3EE9A8",
+            "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.82787-15/697084708_18589638481010972_6423885144253649046_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=GJMixr7vEOEQ7kNvwHQ3qgs&_nc_oc=AdpqjigQ6dwZmsDPKAdCXytFbAevvM6lf6I0clHdisT_L_Rg67DZPMPFnAvEX4JKH0Z_egyTiJt9vtvquLtMyAWs&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQF6H3-qNjMifMQ3Ga3Nd5ix2nspNGxbWmgiGBWKrbYGVC9oIGlb-q3s9cmkaI7pjW4pfP1jYY4pxg&oh=00_Af-0NlxdA21iXW6moWE-mkmhBLA-DOOUhU7mZsTKLRwGEQ&oe=6A3F9268",
             "format": "Reels",
             "timestamp": "2026-05-13T21:24:10+0000",
             "date_label": "13/05/2026",
             "caption": "Vamos fechar… a loja em Ferraz! E em breve iremos para um novo espaço em Poá, cidade vizinha… \nPq Tom? Deus que sabe… heheheh tem coisas que",
-            "reach": 18992,
-            "views": 29106,
-            "engagement": 2125,
-            "eng_rate": 11.19,
-            "likes": 1408,
+            "reach": 18863,
+            "views": 29011,
+            "engagement": 2123,
+            "eng_rate": 11.25,
+            "likes": 1406,
             "comments": 68,
             "saved": 59,
             "shares": 568,
-            "avg_watch_time": 21248,
+            "avg_watch_time": 21307,
             "hypothesis": "alta taxa de compartilhamento (conteúdo que as pessoas repassam)"
           }
         ],
         "low_performers": {
           "items": [
             {
-              "id": "18129532768612432",
-              "permalink": "https://www.instagram.com/p/DZvsAq8FmJG/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/726575778_18600489769010972_6814790440131409346_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KgS4qdc2NvAQ7kNvwG9LOLi&_nc_oc=AdrKkbUhga2btjdSTafewYpsSM8n65b_jnpdgMVJ4hcmSDIrpPLDBxBeNZov-z2vsoc&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFjcyeue6goL0KjFLOPnrtFd0zraMbkoHXvlCHidGWlLU9NcMySVD0Fpogy-RpIUev5-8jhNedvCg&oh=00_Af-kf75LdBvjzYcsuX-akHVZXzaT3PZmZLM0CUtSIEimmQ&oe=6A3EE3BA",
-              "format": "Carrossel",
-              "timestamp": "2026-06-18T23:08:25+0000",
-              "date_label": "18/06/2026",
-              "caption": "Novo moletom Metanoia! Dessa vez na modelagem Oversized, com gorro e bolsos canguru.\n\nTá animal! Agora falta dizer que fizemos esse desenho ",
-              "reach": 3299,
-              "views": 9313,
-              "engagement": 226,
-              "eng_rate": 6.85,
-              "likes": 178,
-              "comments": 0,
-              "saved": 15,
-              "shares": 30,
-              "avg_watch_time": null,
-              "hypothesis": "engajamento dentro do padrão para o formato"
-            },
-            {
               "id": "18093790463517928",
               "permalink": "https://www.instagram.com/reel/DX96QgeA8hJ/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/686532828_1476979584134991_1072029565232891124_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=6kjNy5uDINcQ7kNvwH0bTXS&_nc_oc=AdpkmoZ83v65JZq8DFir7oRKdLe0MRo0HwB21lHwD9ZgAmBYiWYpJcKdmvQZHLp2IGg&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQFV99yyEGQZmdFEwjfB3uzRoVvIo_bgThvGRj5_A5YdlSB_yxCN1n7ZgvoyVxG_bXCIuKKsTPjbaw&oh=00_Af8pfNgjNxd5HLSDQDklNNFdgMTXuy4Cvxaj1MqeqiQR5Q&oe=6A3EDFF0",
+              "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.71878-15/686532828_1476979584134991_1072029565232891124_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=6kjNy5uDINcQ7kNvwG9Lsz_&_nc_oc=Adq2Ln-xYLXxQnaUkWwtMVV1PiY8DH1WbJEItObUJJUjgMfCYwJ2-14sPAmxA-LiWQ87hKPE---hZsbe3Teg-B5s&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQFXKlk1yi5oSWLF5qdlQ8cw9JqQGDGUmmRr3t9NhGEKZtx_21vugGhpve_GnLljOZ4vls8c9xfCxA&oh=00_Af9-cMgHZWFUjrS97QtHjVYe7h-Z0Zh3RcXUFvMOFlRE-g&oe=6A3F88B0",
               "format": "Reels",
               "timestamp": "2026-05-05T18:40:29+0000",
               "date_label": "05/05/2026",
               "caption": "Dia 8 tá chegando… experimente um aperitivo do que vem por ae… e quem perguntar “kd a preta” não ganha presente!",
-              "reach": 3324,
-              "views": 4644,
+              "reach": 3304,
+              "views": 4620,
               "engagement": 95,
-              "eng_rate": 2.86,
+              "eng_rate": 2.88,
               "likes": 77,
               "comments": 9,
               "saved": 2,
               "shares": 5,
-              "avg_watch_time": 6993,
+              "avg_watch_time": 7011,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "18390575830089440",
               "permalink": "https://www.instagram.com/p/DYM10y6line/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/691621557_18589013620010972_3341219259499366690_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=2WIb_fKHhFcQ7kNvwF2BctL&_nc_oc=AdqBxKvqQUu0rFOa--Y3UEv1t5rx0jwfeJ1-DgyVksuDi5CKyZJFgI_9NFFDuW4ubB8&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQHkEWWh8N1tUxUUB6j9nDii6TkweZGGnsZEEBHBouI46DxwtEU4amEQ7gtasKaxqmmpncfByECbZA&oh=00_Af9xJ_LSoXM9_HlhlGX5nPHphW7Y8OQWY_51BVlHDaf6Pg&oe=6A3EDB29",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/691621557_18589013620010972_3341219259499366690_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=2WIb_fKHhFcQ7kNvwFu8dRl&_nc_oc=AdoqraJsZaDjxULaP3wI5lmm_KH0YHozBRIc9_EIXGtZhV7YjxDvzw9eLXFzTsQP0QBfqhTs266EskuBHrg5t7Q3&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEjuRCe8652fsf8HrbjrrgWQFW4Z4Cp09d_L2AT1C7b53NrK0CXFKgwZAi6nmZAK_TCbvzdNKW_Ig&oh=00_Af_GVtuvieA24VSr_F3vB_COybSTTZm4YSGWDQMbZPQqRA&oe=6A3F83E9",
               "format": "Carrossel",
               "timestamp": "2026-05-11T13:49:22+0000",
               "date_label": "11/05/2026",
               "caption": "Ele é provisão diaria! 25hs por dia, 32 dias por mês, 367 dias no ano! Quem entende que Ele é Pai consegue viver como Filho mais novo!",
-              "reach": 3423,
-              "views": 7178,
+              "reach": 3381,
+              "views": 7102,
               "engagement": 105,
-              "eng_rate": 3.07,
+              "eng_rate": 3.11,
               "likes": 95,
               "comments": 0,
               "saved": 5,
@@ -3473,36 +3488,55 @@
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
+              "id": "18129532768612432",
+              "permalink": "https://www.instagram.com/p/DZvsAq8FmJG/",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/726575778_18600489769010972_6814790440131409346_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=109&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=KgS4qdc2NvAQ7kNvwFsamAg&_nc_oc=AdpLUyZro0F_pC1_tXFmDLoXJR_dxItCr8rYAb9RzAc_RIg2X0ioditUCE5DMqNsFJRQRlfiHDjmrBfSk8Y_zIte&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEI356ffPCsGmhm7CQi3InwnP6pKFsyJ59RqhCBLywgTHOetR4LBm0YSqdsyH22zA39j6dLMeOXZw&oh=00_Af_VkfMCVap4gEouQX9aTLfUznkXdqP6iT1VTDGvZdTRBw&oe=6A3F8C7A",
+              "format": "Carrossel",
+              "timestamp": "2026-06-18T23:08:25+0000",
+              "date_label": "18/06/2026",
+              "caption": "Novo moletom Metanoia! Dessa vez na modelagem Oversized, com gorro e bolsos canguru.\n\nTá animal! Agora falta dizer que fizemos esse desenho ",
+              "reach": 3386,
+              "views": 9599,
+              "engagement": 235,
+              "eng_rate": 6.94,
+              "likes": 186,
+              "comments": 0,
+              "saved": 15,
+              "shares": 31,
+              "avg_watch_time": null,
+              "hypothesis": "engajamento dentro do padrão para o formato"
+            },
+            {
               "id": "18201798955344115",
               "permalink": "https://www.instagram.com/reel/DYF16X6pCU2/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/688031952_18588236812010972_815767297894023205_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=u7IiwIue8rsQ7kNvwEjsePR&_nc_oc=Adrk3wPIIrTEivlIZqpEuXhB7YXdDezbfuR3y8Wvk4rLOhlfARzs54LNDC469nHNBww&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQEAEbo9OZekPnXmy9WGQ6q8QfceOFR6848nKTGHUtCZBtwo9LFG-ToocqLpMe2Ooi4Nr2O3-8pq7w&oh=00_Af9NZ2LxMYHeRWZC7wyZ9RSZyxtMjDAfcpIr-12wO1y6aw&oe=6A3EE258",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.82787-15/688031952_18588236812010972_815767297894023205_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=111&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=u7IiwIue8rsQ7kNvwFhgEL0&_nc_oc=Adp7aYUwFSY924oQYReR5eC8gV7JBcWyZrxdakQqZJSnUTZB04_Lw3b9IDIlVZwauD0bL6WuZscB7QGC50-8n3Wt&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQH5xX1mIjzuOkakqpT5Xl9_gA3Xtv6ii3_0-HQlgIFILph3qJtH3ykwZYpYN22M1Z8Z6hOZdDIEJA&oh=00_Af_T4L1ThXz9FkVAioILrxDN2-f2AQneZWOnxdmqmZ6gfQ&oe=6A3F8B18",
               "format": "Reels",
               "timestamp": "2026-05-08T20:35:10+0000",
               "date_label": "08/05/2026",
               "caption": "Nova coleção Essentials! Design, conforto e muito mais para todos os dias da sua vida! \n\nColetivoemaus.com",
-              "reach": 3532,
-              "views": 4856,
+              "reach": 3510,
+              "views": 4823,
               "engagement": 141,
-              "eng_rate": 3.99,
+              "eng_rate": 4.02,
               "likes": 111,
               "comments": 4,
               "saved": 5,
               "shares": 17,
-              "avg_watch_time": 6932,
+              "avg_watch_time": 6965,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "18005299445876080",
               "permalink": "https://www.instagram.com/p/DX9esgIlvr8/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.82787-15/682376209_18587344453010972_8579749947885704514_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=idb94WlZyA8Q7kNvwH_Eww7&_nc_oc=AdrMgWqDlx9Xgpb1BSt2Ydt5e0owDASTXQX4sRPziOtZevCDckjd6AEmPr5HJYkztgE&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQH1w8NIkYtHhtQmHGhb1idZaEWQ1qPWtqG9mnSrDT2TAlkNOiLs-Y1-0327CipkK9E86aivs4_iTg&oh=00_Af-WF8SWfAb3EPzq_rnNl86oybXCgrj9F8MnbBNtsuduTg&oe=6A3F016D",
+              "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.82787-15/682376209_18587344453010972_8579749947885704514_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=102&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0FST1VTRUxfSVRFTS5iZXN0X2ltYWdlX3VybGdlbi5DMyJ9&_nc_ohc=idb94WlZyA8Q7kNvwF2C7O-&_nc_oc=AdomLuo9vZRFKod3mBSDUg57vUbStCnnfh_RsfjTqjvc7uKSkQ1FLt-MKiPBlmH5F7PFHsS13PFNF7YfOl1uxjG4&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQGtMHKq_tPdO5Swj81nrrMgO9bXj6FpnkspRS1Qrx5mVHn2_1lBpEAi116z62gWiuoFrhrM4fUQZQ&oh=00_Af-qbSwuoZTpSVw6zK7xo3MOn6Yh8Ow2kiyumZnrCx5aRw&oe=6A3FAA2D",
               "format": "Carrossel",
               "timestamp": "2026-05-05T14:38:39+0000",
               "date_label": "05/05/2026",
               "caption": "Tecnologia e conforto em alfaiataria. É disso que estamos falando com a nova calça do Emaús!\nDia 8/05 - 12hs - vc nunca viu nada igual!",
-              "reach": 3583,
-              "views": 8676,
+              "reach": 3566,
+              "views": 8651,
               "engagement": 182,
-              "eng_rate": 5.08,
+              "eng_rate": 5.1,
               "likes": 147,
               "comments": 4,
               "saved": 17,
@@ -3513,64 +3547,64 @@
             {
               "id": "17881830411413563",
               "permalink": "https://www.instagram.com/reel/DYA1_3SAw0z/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/685666717_1428102215735621_3772371413312301975_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=faT6Ox0ToucQ7kNvwEo-L9K&_nc_oc=AdrQCWrtuAKnXEuaKUB9mAY-R2isln6cgylFPpu7IbxofcrcRV98ctH-5XfEzE_26SA&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQFj_pFj3Ww5KYUuzEQ8Nt5pdRYts8gxVZLLAUPD7EWcz7hKW-lJ9ZoZjrcNhBPOcckbc0cC08NGiw&oh=00_Af-CpXM1ENqX7q2T44bfge7KmwAHjc8g3nroXWNVpQ2aeA&oe=6A3F0037",
+              "thumbnail": "https://scontent-gru2-2.cdninstagram.com/v/t51.71878-15/685666717_1428102215735621_3772371413312301975_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=105&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=faT6Ox0ToucQ7kNvwHNOF4C&_nc_oc=AdrF2kznLDyh-nd8az2-MjmRkLeB24TkoReGdvW7g4qfsAEl3VTIzDBMSaZj20esEmRDmnoV_LX3GXh5fl-RD3YU&_nc_zt=23&_nc_ht=scontent-gru2-2.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQEjPT2EPtiIoLb6Bgj6bqpobFGvdM_wa4IajgZWJieT6aSvaiGEC-RaEScFYpPfYM8lIGayNVh0Gw&oh=00_Af-LMWpUZHPyK1E89w53_Ig3yzKkqnIM2ZajxvJEe88X3A&oe=6A3FA8F7",
               "format": "Reels",
               "timestamp": "2026-05-06T22:02:40+0000",
               "date_label": "06/05/2026",
               "caption": "Dia 8! Falta pouco! Hehehehe",
               "reach": 3612,
-              "views": 4766,
+              "views": 4740,
               "engagement": 113,
               "eng_rate": 3.13,
               "likes": 82,
               "comments": 8,
               "saved": 5,
               "shares": 15,
-              "avg_watch_time": 7095,
+              "avg_watch_time": 7115,
+              "hypothesis": "engajamento dentro do padrão para o formato"
+            },
+            {
+              "id": "18189352690334410",
+              "permalink": "https://www.instagram.com/reel/DYnZ6p6AXqL/",
+              "thumbnail": "https://scontent-gru2-1.cdninstagram.com/v/t51.71878-15/703633852_2357004548042394_2693498036914288511_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=107&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=yKRZoKUA0ecQ7kNvwE3j19E&_nc_oc=Adr_ZeZo6bkg6iLwLrRY-01paOLeJsnvvpVmolp8epZDguirIb6FJTmTz8gy7RwTzGcdXgLckLSgiAGhbfWAYoHb&_nc_zt=23&_nc_ht=scontent-gru2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=9Hrmen4lP6HDQ3bGSJYXQA&_nc_tpa=Q5bMBQHOMgUaz8-6YN3n9j7DRuVwTxsox-utXntfEVGZjG45nCOZnXgXZJJMWR5vsLnWFc9FNwmOGRjP8w&oh=00_Af-MbUnZ-AJ9Vcba02PLImabZ6J1tszhnTTGMeCAc5rOmw&oe=6A3F8F93",
+              "format": "Reels",
+              "timestamp": "2026-05-21T21:28:26+0000",
+              "date_label": "21/05/2026",
+              "caption": "Holy Lamb ou Cordeiro Santo. Toda camiseta do Emaús é uma mensagem profética que você carrega com seu corpo.\nA vida é um presente eterno! \nC",
+              "reach": 3660,
+              "views": 4912,
+              "engagement": 180,
+              "eng_rate": 4.92,
+              "likes": 137,
+              "comments": 10,
+              "saved": 18,
+              "shares": 10,
+              "avg_watch_time": 8810,
               "hypothesis": "engajamento dentro do padrão para o formato"
             },
             {
               "id": "18120601633574718",
               "permalink": "https://www.instagram.com/reel/DX72TCFgKbo/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/683621751_3832447727051025_3288749950305419449_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=fAO1bc4y5gUQ7kNvwEz7v2q&_nc_oc=AdoafP41LQgRAkRvUsBy2n967OkVGmDlZ8nLFpLi2C5B4G8crUPh82UzqRFjHNRBiNo&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=L9D3tc2Xoo8lGOh0XbOBJA&_nc_tpa=Q5bMBQFuegp0UJX2PlFRr5FSL3xkaHlag3pKfGQQ0PlJ2fuQLxLzDoThs8R3LGCxJ6HgpdXEHft3ztYZNw&oh=00_Af9jad0piFGx6FfpojVopvX_UVgRuZ3NX1Td2-rmcyh_Ng&oe=6A3ED6E5",
+              "thumbnail": "https://scontent-gru1-1.cdninstagram.com/v/t51.71878-15/683621751_3832447727051025_3288749950305419449_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=104&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=fAO1bc4y5gUQ7kNvwE11Gim&_nc_oc=AdqQgH3Aw8Fen2O4WjkiTLQ4pBkCJlY2y8wwjhPE6PXIlMCtTT5IV1fTg5Xxi_mZ5wUfIdVY9l-mA3AMp_SQKa_L&_nc_zt=23&_nc_ht=scontent-gru1-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=sz0fTb2lj_02B90ukBtmjQ&_nc_tpa=Q5bMBQFIkCFuF3yGF6n96Vu0SvzbTK7Ani1rGKbILQWjb3c8D_BNP1PhGB9-sEcxjzqXA1F8T2IehcuK6Q&oh=00_Af-XJdtUKbopRkFDc8WQuCpUmis0vfZGvnm1rtYj2_HEGA&oe=6A3F7FA5",
               "format": "Reels",
               "timestamp": "2026-05-04T23:27:28+0000",
               "date_label": "04/05/2026",
               "caption": "8/05 - todos os dias um pedacinho dessa surpresa maravilhosa pra vcs! - essencial Emaús!",
-              "reach": 3684,
-              "views": 5435,
+              "reach": 3666,
+              "views": 5410,
               "engagement": 75,
-              "eng_rate": 2.04,
+              "eng_rate": 2.05,
               "likes": 64,
               "comments": 0,
               "saved": 6,
               "shares": 3,
-              "avg_watch_time": 6741,
-              "hypothesis": "engajamento dentro do padrão para o formato"
-            },
-            {
-              "id": "17872136892608968",
-              "permalink": "https://www.instagram.com/reel/DYBLQV5gABU/",
-              "thumbnail": "https://scontent-ams2-1.cdninstagram.com/v/t51.71878-15/689144705_2397209434116955_7832409553833388875_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=106&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=crlcesvXFicQ7kNvwGNZZDq&_nc_oc=AdrLaAFk1GRQ_9HdjVxYdPH9NvNk5fqD2rwYaJkj7u0HVPfBwfNBPe-VH2IpHLi9qqU&_nc_zt=23&_nc_ht=scontent-ams2-1.cdninstagram.com&edm=ANo9K5cEAAAA&_nc_gid=xU4UyqZfbb6NsouoBKDsOw&_nc_tpa=Q5bMBQHS5K7KwxY0X5Bw_d8Fl3UxJO6beDwqJBCH2DRIgkxfYnW6Qc0gy-4jFxhwz9oWWo7VAiDWTJ8CeQ&oh=00_Af8hsZ1voYKsqWVngflKy4eeo6R7P0I62liIj0CgT3N89A&oe=6A3ED948",
-              "format": "Reels",
-              "timestamp": "2026-05-07T01:08:39+0000",
-              "date_label": "06/05/2026",
-              "caption": "A preta tá ae… em algum@lugar! Dia 8!",
-              "reach": 3726,
-              "views": 5165,
-              "engagement": 76,
-              "eng_rate": 2.04,
-              "likes": 63,
-              "comments": 4,
-              "saved": 2,
-              "shares": 6,
-              "avg_watch_time": 5666,
+              "avg_watch_time": 6725,
               "hypothesis": "engajamento dentro do padrão para o formato"
             }
           ],
-          "avg_reach_window": 12057,
+          "avg_reach_window": 12138,
           "patterns": [
-            "25/45 dos posts fracos são do formato Reels",
+            "24/44 dos posts fracos são do formato Reels",
             "publicados em média por volta das 14h",
             "2 Reels com tempo médio de exibição baixo (<5s)"
           ]
@@ -3579,6 +3613,8 @@
     }
   },
   "ai": {
+    "_source": "gemini:gemini-2.5-flash",
+    "_reason": "GEMINI_API_KEY ausente no ambiente",
     "diagnostico": {
       "funcionando": [
         "Engajamento em alta: A taxa de engajamento subiu 67,7% no período, atingindo 8,82%, e o número total de engajamentos cresceu 51,5%.",
@@ -3702,8 +3738,8 @@
         "legenda": "Emanuel: Deus conosco. Não foi embora, e não vai. Você nunca andou sozinho."
       }
     ],
-    "_source": "gemini:gemini-2.5-flash",
-    "_roteiros_author": "claude"
+    "_roteiros_author": "claude",
+    "_diag_fallback_reason": "GEMINI_API_KEY ausente no ambiente"
   },
   "gaps": {
     "follower_history": "Evolução de seguidores reconstruída via follower_count (estimativa, desde 2026-03-25); medições exatas pelos snapshots a partir de 2026-06-17.",

@@ -26,8 +26,11 @@ _HERE = Path(__file__).resolve().parent
 DATA = _HERE.parent / "data"
 HISTORY = DATA / "history"
 CACHE = DATA / "cache"
-# Artefato público servido pela web (Cloudflare Pages serve a pasta web/).
-DASHBOARD_JSON = _HERE.parent / "web" / "data" / "dashboard.json"
+# Artefatos públicos servidos pela web (Cloudflare Pages serve a pasta web/).
+WEB_DATA = _HERE.parent / "web" / "data"
+DASHBOARD_JSON = WEB_DATA / "dashboard.json"
+LOJA_JSON = WEB_DATA / "loja.json"
+ADS_JSON = WEB_DATA / "ads.json"
 MEDIA_CACHE = CACHE / "media_insights.json"
 
 try:
@@ -230,12 +233,130 @@ def build_growth_series(current_followers: int) -> dict:
     }
 
 
+def _write_json(path: Path, obj: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _write_status(path: Path, status: str, reason: str | None) -> None:
+    """Grava um JSON de status. Em 'error' transitório, preserva o último válido (status ok)."""
+    if status == "error" and path.exists():
+        try:
+            if json.loads(path.read_text(encoding="utf-8")).get("status") == "ok":
+                print(f"  {path.name}: erro transitório — mantido o último JSON válido")
+                return
+        except (json.JSONDecodeError, OSError):
+            pass
+    _write_json(path, {
+        "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
+        "status": status, "reason": reason,
+    })
+
+
+def run_loja(no_ai: bool = False) -> None:
+    """Coleta da Loja Integrada (somente leitura, tolerante a falha). Escreve loja.json.
+    Nunca levanta exceção: sem credencial → status awaiting; erro → preserva o último bom."""
+    print("· Loja Integrada...")
+    try:
+        import loja_api
+        import loja_analyze
+        raw = loja_api.collect_all()
+        if raw.get("status") != "ok":
+            _write_status(LOJA_JSON, raw.get("status", "awaiting_credentials"), raw.get("reason"))
+            print(f"  loja: {raw.get('status')} — {raw.get('reason')}")
+            return
+        body = loja_analyze.analyze(raw)
+        ai = None
+        if not no_ai:
+            import gemini
+            ai = gemini.generate_loja(body)
+            print(f"  loja IA: {ai.get('_source') if ai else 'n/a'}")
+        out = {
+            "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
+            "status": "ok", "reason": None,
+            "account": {"username": "Coletivo Emaús", "loja": "coletivoemaus.com"},
+            "note": "Dados da Loja Integrada (somente leitura).",
+            **body, "ai": ai,
+        }
+        _write_json(LOJA_JSON, out)
+        print(f"  OK -> {LOJA_JSON} ({len(raw.get('pedidos', []))} pedidos · "
+              f"{len(raw.get('produtos', []))} produtos)")
+    except Exception as exc:  # blindagem total: Loja nunca derruba o pipeline
+        print(f"  [loja] pulada: {exc}", file=sys.stderr)
+        if not LOJA_JSON.exists():
+            _write_status(LOJA_JSON, "error", str(exc))
+
+
+def run_ads(no_ai: bool = False) -> None:
+    """Coleta de Anúncios (Meta Ads), tolerante a falha. Escreve ads.json.
+    Sem ADS_ACCESS_TOKEN/ADS_ACCOUNT_ID → status awaiting (o ads.json semente do MCP,
+    se existir e for status ok, é preservado)."""
+    print("· Anúncios (Meta Ads)...")
+    import os
+    token = os.getenv("ADS_ACCESS_TOKEN")
+    acct = os.getenv("ADS_ACCOUNT_ID")
+    if not token or not acct:
+        # preserva semente válida (status ok) se já existir; senão grava awaiting
+        if ADS_JSON.exists():
+            try:
+                if json.loads(ADS_JSON.read_text(encoding="utf-8")).get("status") == "ok":
+                    print("  ads: sem token headless — mantida a semente (MCP) existente")
+                    return
+            except (json.JSONDecodeError, OSError):
+                pass
+        _write_status(ADS_JSON, "awaiting_credentials",
+                      "Falta ADS_ACCESS_TOKEN (escopo ads_read) e/ou ADS_ACCOUNT_ID (act_…).")
+        print("  ads: awaiting_credentials (sem token headless)")
+        return
+    try:
+        import ads_api
+        import ads_analyze
+        raw = ads_api.collect_all()
+        if raw.get("status") != "ok":
+            _write_status(ADS_JSON, raw.get("status", "error"), raw.get("reason"))
+            return
+        body = ads_analyze.analyze(raw)
+        ai = None
+        if not no_ai:
+            import gemini
+            ai = gemini.generate_ads(body, raw.get("organico_context"))
+        out = {
+            "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
+            "status": "ok", "reason": None, **body, "ai": ai,
+        }
+        _write_json(ADS_JSON, out)
+        print(f"  OK -> {ADS_JSON}")
+    except Exception as exc:
+        print(f"  [ads] pulada: {exc}", file=sys.stderr)
+        if not ADS_JSON.exists():
+            _write_status(ADS_JSON, "error", str(exc))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-ai", action="store_true", help="pula geração via Gemini")
     ap.add_argument("--refresh-roteiros", action="store_true",
                     help="deixa o Gemini regenerar os roteiros (ignora os autorais do Claude)")
+    ap.add_argument("--no-loja", action="store_true", help="não coleta a Loja Integrada")
+    ap.add_argument("--no-ads", action="store_true", help="não coleta os Anúncios")
+    ap.add_argument("--only-loja", action="store_true", help="coleta só a Loja Integrada")
+    ap.add_argument("--only-ads", action="store_true", help="coleta só os Anúncios")
+    ap.add_argument("--probe-loja", action="store_true", help="só testa a autenticação da Loja e sai")
     args = ap.parse_args()
+
+    if args.probe_loja:
+        import loja_api
+        out = loja_api.probe_auth()
+        print(out.get("detail"))
+        return 0 if out.get("ok") else 2
+
+    # Modos --only-*: rodam só aquele bloco (sem tocar IG/orgânico).
+    if args.only_loja:
+        run_loja(no_ai=args.no_ai)
+        return 0
+    if args.only_ads:
+        run_ads(no_ai=args.no_ai)
+        return 0
 
     print(f"== Coleta {_today()} · @{ig_api.os.getenv('INSTAGRAM_USERNAME','?')} ==")
     try:
@@ -331,6 +452,13 @@ def main() -> int:
         json.dumps(dashboard, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print(f"OK -> {DASHBOARD_JSON}")
+
+    # Blocos INDEPENDENTES e tolerantes: uma credencial faltando (Loja/Ads) NUNCA
+    # derruba o orgânico, que já foi escrito acima.
+    if not args.no_loja:
+        run_loja(no_ai=args.no_ai)
+    if not args.no_ads:
+        run_ads(no_ai=args.no_ai)
     return 0
 
 

@@ -1,0 +1,57 @@
+{
+  "generated_at": "2026-06-22T12:00:00-03:00",
+  "status": "ok",
+  "reason": null,
+  "currency": "BRL",
+  "period": "últimos 30 dias",
+  "account": { "name": "Coletivo Emaús", "ad_account_id": "0000000000" },
+  "note": "DADOS DE EXEMPLO (sintéticos) — apenas para validar o layout. Substituídos pelos dados reais quando a conta de anúncios do Emaús for conectada.",
+  "overview": {
+    "spend": 4820.0, "impressions": 612000, "clicks": 9180, "ctr": 1.5,
+    "cpc": 0.53, "cpm": 7.88, "reach": 188000, "frequency": 3.26,
+    "roas": 2.4, "results": 312, "cpr": 15.45
+  },
+  "trend": [
+    { "date": "2026-05-24", "spend": 150.0, "ctr": 1.3 },
+    { "date": "2026-05-31", "spend": 1100.0, "ctr": 1.4 },
+    { "date": "2026-06-07", "spend": 1180.0, "ctr": 1.6 },
+    { "date": "2026-06-14", "spend": 1240.0, "ctr": 1.5 },
+    { "date": "2026-06-21", "spend": 1150.0, "ctr": 1.7 }
+  ],
+  "by_campaign": [
+    { "nome": "Reel YHWH — alcance", "status": "ACTIVE", "spend": 1980.0, "impressions": 268000, "ctr": 1.8, "cpc": 0.41, "cpm": 7.39, "reach": 92000, "frequency": 2.91, "roas": 3.1 },
+    { "nome": "Conversão site — camisetas mensagem", "status": "ACTIVE", "spend": 1640.0, "impressions": 198000, "ctr": 1.6, "cpc": 0.52, "cpm": 8.28, "reach": 61000, "frequency": 3.25, "roas": 2.6 },
+    { "nome": "Found by Jesus — engajamento", "status": "PAUSED", "spend": 720.0, "impressions": 96000, "ctr": 1.1, "cpc": 0.68, "cpm": 7.5, "reach": 28000, "frequency": 3.43, "roas": 1.2 },
+    { "nome": "Remarketing 7d — carrinho", "status": "ACTIVE", "spend": 480.0, "impressions": 50000, "ctr": 1.4, "cpc": 0.69, "cpm": 9.6, "reach": 11000, "frequency": 4.55, "roas": 4.8 }
+  ],
+  "audiencia": {
+    "age": { "18-24": 41, "25-34": 33, "35-44": 16, "45-54": 7, "55+": 3 },
+    "gender": { "F": 58, "M": 41, "U": 1 },
+    "placement": { "Reels": 47, "Feed": 28, "Stories": 19, "Explore": 6 }
+  },
+  "ai": {
+    "_source": "exemplo",
+    "diagnostico": {
+      "funcionando": [
+        "Remarketing de carrinho com ROAS 4.8× — escala segura.",
+        "Criativo do Reel YHWH puxa CTR 1.8% (acima da média da conta)."
+      ],
+      "travando": [
+        "Campanha 'Found by Jesus' com ROAS 1.2 e frequência 3.4× — fadiga de criativo.",
+        "Frequência geral 3.3× indica audiência saturando; faltam criativos novos."
+      ],
+      "maior_gap": "O remarketing converte (4.8×) mas é pequeno (R$480). Há espaço para escalar o público quente antes de gastar mais em frio."
+    },
+    "recomendacoes": [
+      { "acao": "Escalar o remarketing de 7d (ROAS 4.8×) e ampliar a janela para 14d", "justificativa": "Melhor ROAS da conta com gasto baixo — dinheiro na mesa.", "impacto": "alto" },
+      { "acao": "Pausar/renovar o criativo de 'Found by Jesus' (ROAS 1.2, freq 3.4×)", "justificativa": "Frequência alta + ROAS baixo = fadiga; está queimando verba.", "impacto": "alto" },
+      { "acao": "Subir 2–3 criativos novos no padrão do Reel YHWH", "justificativa": "É o ângulo de maior CTR; variações reduzem a fadiga geral.", "impacto": "médio" }
+    ],
+    "sugestao_anuncio": {
+      "publico_alvo": "Mulheres 18–34, fãs de conteúdo cristão/streetwear, lookalike 1% dos compradores + remarketing 14d.",
+      "angulo_criativo": "Reel testemunho na voz de mensagem (YHWH/Ezequiel) — clímax emocional e CTA seco pro site.",
+      "produto_a_empurrar": "Camiseta Oversized YHWH Preta (campeã de receita na Loja) — repor antes de subir o anúncio.",
+      "baseado_em": "Melhor reel orgânico (YHWH) × campanha de maior CTR × produto nº1 em receita."
+    }
+  }
+}

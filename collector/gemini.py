@@ -14,13 +14,15 @@ import requests
 from dotenv import load_dotenv
 
 _HERE = Path(__file__).resolve()
-_EMAUS = _HERE.parents[3]  # .../Documents/Emaús
+_ESTRUTURA = _HERE.parents[2]  # .../Estrutura
+# Carrega .env de várias fontes (sem 'break': agrega; variável já no ambiente tem
+# precedência via override=False — no Actions a GEMINI_API_KEY vem de Secrets).
 for _cand in (
-    _EMAUS / "Site" / "_tools" / ".env",
-    _HERE.parents[2] / "claude-instagram" / ".env",
+    _HERE.parent / ".env",                       # collector/.env (local)
+    _ESTRUTURA / "claude-instagram" / ".env",     # credenciais reaproveitadas
 ):
     if _cand.exists():
-        load_dotenv(_cand)
+        load_dotenv(_cand, override=False)
 
 _KEY = os.getenv("GEMINI_API_KEY")
 # Cadeia de modelos: tenta em ordem. Se um estiver sobrecarregado (503/overloaded),
@@ -186,32 +188,17 @@ def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
     return json.dumps(ctx, ensure_ascii=False, indent=1)
 
 
-def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
-    """Retorna {diagnostico, recomendacoes, roteiros}. Tenta uma cadeia de modelos
-    com retry/backoff em sobrecarga; só cai no fallback factual se todos falharem."""
+def _call_gemini(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict | None, str]:
+    """Motor reusável: tenta a CADEIA de modelos com retry/backoff em sobrecarga.
+    Em sucesso, devolve (parsed_com__source, "gemini:<model>"); senão (None, motivo)."""
     if not _KEY:
-        return _fallback(analysis_30d, "GEMINI_API_KEY ausente em Site/_tools/.env")
-
-    prompt = (
-        _SYSTEM
-        + "\n\nDADOS (JSON):\n" + _payload(analysis_30d, profile, demographics)
-        + "\n\n" + _TOM_GUIA
-        + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava, maior gap), "
-          "(2) 3 a 5 recomendações ordenadas por impacto, e (3) 3 ROTEIROS COMPLETOS "
-          "— um para cada um dos 3 reels de maior engajamento acima. Cada roteiro deve "
-          "REPLICAR O PADRÃO VENCEDOR daquele reel (o formato/lógica que deu certo), com "
-          "TEMA ORIGINAL E NOVO (não copie o conteúdo do reel), 100% na voz do Tom e na "
-          "estrutura completa (titulo, tema, objetivo, duracao, gancho, setup, "
-          "desenvolvimento em beats, virada, cta, cena_a_cena, legenda). Em 'baseado_em' "
-          "diga qual reel serviu de base e em 'por_que_esse_padrao' por que aquele padrão "
-          "foi escolhido (ancorado nas métricas)."
-    )
+        return None, "GEMINI_API_KEY ausente no ambiente"
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.7,
+            "temperature": temperature,
             "responseMimeType": "application/json",
-            "responseSchema": _SCHEMA,
+            "responseSchema": schema,
         },
     }
     last_reason = "sem resposta do Gemini"
@@ -246,8 +233,29 @@ def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
                 last_reason = f"Resposta inesperada ({model}): {exc}"
                 break                     # próximo modelo
             parsed["_source"] = f"gemini:{model}"
-            return parsed
-    return _fallback(analysis_30d, last_reason)
+            return parsed, f"gemini:{model}"
+    return None, last_reason
+
+
+def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
+    """Retorna {diagnostico, recomendacoes, roteiros}. Tenta uma cadeia de modelos
+    com retry/backoff em sobrecarga; só cai no fallback factual se todos falharem."""
+    prompt = (
+        _SYSTEM
+        + "\n\nDADOS (JSON):\n" + _payload(analysis_30d, profile, demographics)
+        + "\n\n" + _TOM_GUIA
+        + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava, maior gap), "
+          "(2) 3 a 5 recomendações ordenadas por impacto, e (3) 3 ROTEIROS COMPLETOS "
+          "— um para cada um dos 3 reels de maior engajamento acima. Cada roteiro deve "
+          "REPLICAR O PADRÃO VENCEDOR daquele reel (o formato/lógica que deu certo), com "
+          "TEMA ORIGINAL E NOVO (não copie o conteúdo do reel), 100% na voz do Tom e na "
+          "estrutura completa (titulo, tema, objetivo, duracao, gancho, setup, "
+          "desenvolvimento em beats, virada, cta, cena_a_cena, legenda). Em 'baseado_em' "
+          "diga qual reel serviu de base e em 'por_que_esse_padrao' por que aquele padrão "
+          "foi escolhido (ancorado nas métricas)."
+    )
+    parsed, reason = _call_gemini(prompt, _SCHEMA, 0.7)
+    return parsed if parsed is not None else _fallback(analysis_30d, reason)
 
 
 def _fallback(w: dict, reason: str) -> dict:
@@ -313,3 +321,269 @@ def _fallback(w: dict, reason: str) -> dict:
             for r in w.get("top_reels", [])
         ],
     }
+
+
+# ============================================================================
+# LOJA INTEGRADA — diagnóstico + recomendações para VENDER MAIS (seção 6 da loja)
+# ============================================================================
+
+_LOJA_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "diagnostico": {
+            "type": "object",
+            "properties": {
+                "funcionando": {"type": "array", "items": {"type": "string"}},
+                "travando": {"type": "array", "items": {"type": "string"}},
+                "maior_gap": {"type": "string"},
+            },
+            "required": ["funcionando", "travando", "maior_gap"],
+        },
+        "recomendacoes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "acao": {"type": "string"},
+                    "justificativa": {"type": "string"},
+                    "impacto": {"type": "string", "enum": ["alto", "médio", "baixo"]},
+                },
+                "required": ["acao", "justificativa", "impacto"],
+            },
+        },
+    },
+    "required": ["diagnostico", "recomendacoes"],
+}
+
+_LOJA_SYSTEM = (
+    "Você é analista de e-commerce/vendas do Coletivo Emaús (streetwear cristão, "
+    "loja na Loja Integrada, audiência de ~270k no Instagram). Seu foco é VENDER MAIS: "
+    "giro de estoque, reposição do que sai, reativação de clientes inativos, ticket "
+    "médio e recompra. Analise SOMENTE os dados fornecidos; onde faltar dado, diga que "
+    "falta — nunca invente número. PT-BR, objetivo e ACIONÁVEL (o que fazer esta semana)."
+)
+
+
+def _loja_payload(loja_body: dict) -> str:
+    w30 = (loja_body.get("windows") or {}).get("30d", {})
+    est = loja_body.get("estoque", {})
+    ctx = {
+        "janela": "30 dias",
+        "visao_geral": w30.get("overview"),
+        "mais_vendidos": w30.get("mais_vendidos"),
+        "maior_receita": w30.get("ranking_receita"),
+        "estoque_zerado": est.get("zerado"),
+        "estoque_baixo": est.get("baixo"),
+        "estoque_parado": est.get("parado"),
+        "acoes_pendentes_detectadas": loja_body.get("acoes_pendentes"),
+        "clientes_inativos_qtd": len(loja_body.get("clientes_inativos") or []),
+        "clientes_inativos_top": (loja_body.get("clientes_inativos") or [])[:5],
+    }
+    return json.dumps(ctx, ensure_ascii=False, indent=1)
+
+
+def generate_loja(loja_body: dict) -> dict:
+    """Diagnóstico + recomendações de vendas para a página da Loja Integrada.
+    `loja_body` = saída de loja_analyze.analyze(). Fallback factual se a IA falhar."""
+    prompt = (
+        _LOJA_SYSTEM
+        + "\n\nDADOS (JSON):\n" + _loja_payload(loja_body)
+        + "\n\nProduza: (1) diagnóstico (o que está funcionando nas vendas, o que está "
+          "travando, e o MAIOR gap/oportunidade agora) e (2) 3 a 5 recomendações ordenadas "
+          "por impacto para vender mais nas próximas semanas — priorize repor o que vende e "
+          "está acabando, girar estoque parado e reativar clientes inativos de maior ticket. "
+          "Cada recomendação: acao, justificativa (ancorada nos números), impacto."
+    )
+    parsed, reason = _call_gemini(prompt, _LOJA_SCHEMA, 0.6)
+    return parsed if parsed is not None else _loja_fallback(loja_body, reason)
+
+
+def _loja_fallback(loja_body: dict, reason: str) -> dict:
+    """Diagnóstico/recomendações 100% factuais quando a IA não está disponível."""
+    w30 = (loja_body.get("windows") or {}).get("30d", {})
+    ov = w30.get("overview", {})
+    mv = w30.get("mais_vendidos") or []
+    est = loja_body.get("estoque", {})
+    zerado, baixo, parado = est.get("zerado", []), est.get("baixo", []), est.get("parado", [])
+    inativos = loja_body.get("clientes_inativos") or []
+
+    funcionando, travando = [], []
+    if mv:
+        funcionando.append(f"Campeão de vendas em 30d: {mv[0].get('nome')} ({mv[0].get('qty')} un.).")
+    if ov.get("recompra_pct") is not None:
+        funcionando.append(f"Taxa de recompra em 30d: {ov.get('recompra_pct')}%.")
+    if zerado:
+        travando.append(f"{len(zerado)} produto(s) zerado(s) — incluindo itens com saída.")
+    if parado:
+        travando.append(f"{len(parado)} produto(s) com estoque parado (sem venda recente).")
+
+    gap = "Janela de dados ainda curta para apontar o maior gap."
+    if baixo:
+        b = baixo[0]
+        gap = (f"{b.get('nome')} vende bem ({b.get('vendas_30d')} un./30d) e está com "
+               f"{b.get('estoque')} em estoque — repor evita perder a venda do carro-chefe.")
+    elif zerado:
+        gap = f"Repor com urgência os {len(zerado)} itens zerados que ainda têm procura."
+
+    recs = []
+    if baixo or zerado:
+        recs.append({"acao": "Repor os campeões que estão acabando/esgotados",
+                     "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+                     "impacto": "alto"})
+    if parado:
+        recs.append({"acao": "Montar kit/queima dos itens de estoque parado",
+                     "justificativa": f"{len(parado)} produto(s) sem giro imobilizam capital.",
+                     "impacto": "médio"})
+    if inativos:
+        recs.append({"acao": f"Reativar os {min(len(inativos),10)} clientes inativos de maior ticket",
+                     "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+                     "impacto": "médio"})
+    return {
+        "_source": "fallback",
+        "_reason": reason,
+        "diagnostico": {
+            "funcionando": funcionando or ["Dados de vendas coletados; análise textual via IA indisponível."],
+            "travando": travando,
+            "maior_gap": gap,
+        },
+        "recomendacoes": recs or [{
+            "acao": "Coletar mais dias de vendas antes de recomendações finas",
+            "justificativa": "Janela ainda curta para padrões robustos.",
+            "impacto": "médio",
+        }],
+    }
+
+
+# ============================================================================
+# ANÚNCIOS (META ADS) — diagnóstico + recomendações + SUGESTÃO de anúncio
+# (cruza melhor conteúdo orgânico × campanha que performa × produto da Loja)
+# ============================================================================
+
+_ADS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "diagnostico": {
+            "type": "object",
+            "properties": {
+                "funcionando": {"type": "array", "items": {"type": "string"}},
+                "travando": {"type": "array", "items": {"type": "string"}},
+                "maior_gap": {"type": "string"},
+            },
+            "required": ["funcionando", "travando", "maior_gap"],
+        },
+        "recomendacoes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "acao": {"type": "string"},
+                    "justificativa": {"type": "string"},
+                    "impacto": {"type": "string", "enum": ["alto", "médio", "baixo"]},
+                },
+                "required": ["acao", "justificativa", "impacto"],
+            },
+        },
+        "sugestao_anuncio": {
+            "type": "object",
+            "properties": {
+                "publico_alvo": {"type": "string"},
+                "angulo_criativo": {"type": "string"},
+                "produto_a_empurrar": {"type": "string"},
+                "baseado_em": {"type": "string"},
+            },
+            "required": ["publico_alvo", "angulo_criativo", "produto_a_empurrar", "baseado_em"],
+        },
+    },
+    "required": ["diagnostico", "recomendacoes", "sugestao_anuncio"],
+}
+
+_ADS_SYSTEM = (
+    "Você é gestor de tráfego pago do Coletivo Emaús (streetwear cristão, ~270k no "
+    "Instagram, loja própria). Analise SOMENTE os dados de anúncios fornecidos; onde "
+    "faltar dado, diga que falta — nunca invente número. Foque em ROAS, CTR, CPC, CPM e "
+    "FREQUÊNCIA (fadiga de criativo). PT-BR, objetivo e acionável. Na 'sugestao_anuncio', "
+    "CRUZE o melhor conteúdo orgânico, a campanha que mais performa e o produto campeão da "
+    "loja para propor o próximo anúncio (público, ângulo de criativo, produto, base)."
+)
+
+
+def _ads_payload(ads_body: dict, organico_context: dict | None) -> str:
+    ctx = {
+        "periodo": ads_body.get("period"),
+        "visao_geral": ads_body.get("overview"),
+        "por_campanha": ads_body.get("by_campaign"),
+        "publico": ads_body.get("audiencia"),
+        "contexto_organico": organico_context or "indisponível",
+    }
+    return json.dumps(ctx, ensure_ascii=False, indent=1)
+
+
+def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
+    """Diagnóstico + recomendações + sugestão de anúncio para a página de Anúncios.
+    `ads_body` = saída de ads_analyze.analyze(). Fallback factual se a IA falhar."""
+    prompt = (
+        _ADS_SYSTEM
+        + "\n\nDADOS (JSON):\n" + _ads_payload(ads_body, organico_context)
+        + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava/desperdiça verba — "
+          "olhe fadiga por frequência e ROAS baixo, maior gap), (2) 3 a 5 recomendações por "
+          "impacto (escalar o que tem ROAS alto, pausar/renovar criativo fatigado, testar "
+          "novos ângulos), e (3) UMA sugestao_anuncio cruzando o melhor conteúdo orgânico × "
+          "a campanha de melhor performance × o produto campeão da loja."
+    )
+    parsed, reason = _call_gemini(prompt, _ADS_SCHEMA, 0.6)
+    return parsed if parsed is not None else _ads_fallback(ads_body, reason)
+
+
+def _ads_fallback(ads_body: dict, reason: str) -> dict:
+    ov = ads_body.get("overview", {})
+    camps = ads_body.get("by_campaign") or []
+    best = max(camps, key=lambda c: (c.get("roas") or 0), default=None)
+    worst = min(camps, key=lambda c: (c.get("roas") if c.get("roas") is not None else 9e9), default=None)
+
+    funcionando, travando = [], []
+    if best and best.get("roas"):
+        funcionando.append(f"Campanha '{best.get('nome')}' com ROAS {best.get('roas')}× lidera o retorno.")
+    if ov.get("ctr") is not None:
+        funcionando.append(f"CTR médio da conta: {ov.get('ctr')}%.")
+    if worst and (worst.get("roas") is not None) and worst is not best:
+        travando.append(f"'{worst.get('nome')}' com ROAS {worst.get('roas')}× — candidata a pausar/renovar.")
+    if (ov.get("frequency") or 0) >= 3:
+        travando.append(f"Frequência {ov.get('frequency')}× sugere fadiga de criativo.")
+
+    gap = "Sem dados suficientes de campanha para apontar o maior gap."
+    if best and best.get("roas"):
+        gap = f"Escalar a campanha de melhor ROAS ('{best.get('nome')}') com mais verba e públicos semelhantes."
+
+    recs = []
+    if best:
+        recs.append({"acao": f"Escalar '{best.get('nome')}' (melhor ROAS)",
+                     "justificativa": "Mais retorno por real investido; aumentar orçamento com cautela.",
+                     "impacto": "alto"})
+    if worst and worst is not best:
+        recs.append({"acao": f"Pausar/renovar '{worst.get('nome')}'",
+                     "justificativa": "ROAS baixo e/ou frequência alta indicam desperdício.",
+                     "impacto": "alto"})
+    recs.append({"acao": "Subir criativos novos no ângulo de maior CTR",
+                 "justificativa": "Variações reduzem a fadiga e sustentam o CTR.",
+                 "impacto": "médio"})
+
+    return {
+        "_source": "fallback",
+        "_reason": reason,
+        "diagnostico": {
+            "funcionando": funcionando or ["Dados de anúncios coletados; análise textual via IA indisponível."],
+            "travando": travando,
+            "maior_gap": gap,
+        },
+        "recomendacoes": recs,
+        "sugestao_anuncio": {
+            "publico_alvo": "Lookalike dos compradores + remarketing recente (defina ao conectar a conta).",
+            "angulo_criativo": "Reel testemunho na voz de mensagem (maior CTR orgânico).",
+            "produto_a_empurrar": (organico_or_loja_hint(ads_body)),
+            "baseado_em": "Melhor campanha por ROAS × ângulo de maior CTR.",
+        },
+    }
+
+
+def organico_or_loja_hint(ads_body: dict) -> str:
+    return "Produto campeão de receita da loja (repor antes de anunciar)."

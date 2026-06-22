@@ -1,0 +1,111 @@
+{
+  "generated_at": "2026-06-22T12:00:00-03:00",
+  "status": "ok",
+  "reason": null,
+  "currency": "BRL",
+  "account": { "username": "Coletivo Emaús", "loja": "coletivoemaus.com" },
+  "note": "DADOS DE EXEMPLO (sintéticos) — apenas para validar o layout. Substituídos por dados reais quando a chave_aplicacao for cadastrada.",
+  "windows": {
+    "7d": {
+      "overview": { "pedidos": 38, "receita": 5320.0, "ticket_medio": 140.0, "recompra_pct": 21, "itens_vendidos": 61 },
+      "mais_vendidos": [
+        { "nome": "Camiseta Oversized YHWH Preta", "sku": "YHWH-PT-M", "qty": 14, "receita": 1386.0 },
+        { "nome": "Camiseta Ezequiel 1 Off-White", "sku": "EZQ-OW-G", "qty": 11, "receita": 1089.0 },
+        { "nome": "Camiseta Found by Jesus", "sku": "FBJ-PT-P", "qty": 9, "receita": 801.0 }
+      ],
+      "ranking_receita": [
+        { "nome": "Camiseta Oversized YHWH Preta", "sku": "YHWH-PT-M", "qty": 14, "receita": 1386.0 },
+        { "nome": "Camiseta Ezequiel 1 Off-White", "sku": "EZQ-OW-G", "qty": 11, "receita": 1089.0 },
+        { "nome": "Moletom Emanuel", "sku": "EMN-CZ-G", "qty": 4, "receita": 956.0 }
+      ]
+    },
+    "30d": {
+      "overview": { "pedidos": 162, "receita": 22480.0, "ticket_medio": 138.8, "recompra_pct": 27, "itens_vendidos": 268 },
+      "mais_vendidos": [
+        { "nome": "Camiseta Oversized YHWH Preta", "sku": "YHWH-PT-M", "qty": 58, "receita": 5742.0 },
+        { "nome": "Camiseta Ezequiel 1 Off-White", "sku": "EZQ-OW-G", "qty": 47, "receita": 4653.0 },
+        { "nome": "Camiseta Found by Jesus", "sku": "FBJ-PT-P", "qty": 39, "receita": 3471.0 },
+        { "nome": "Camiseta Filho Pródigo", "sku": "FPR-BG-M", "qty": 31, "receita": 2759.0 },
+        { "nome": "Moletom Emanuel", "sku": "EMN-CZ-G", "qty": 22, "receita": 5258.0 },
+        { "nome": "Boné Coletivo Emaús", "sku": "BNE-PT-U", "qty": 18, "receita": 1062.0 }
+      ],
+      "ranking_receita": [
+        { "nome": "Camiseta Oversized YHWH Preta", "sku": "YHWH-PT-M", "qty": 58, "receita": 5742.0 },
+        { "nome": "Moletom Emanuel", "sku": "EMN-CZ-G", "qty": 22, "receita": 5258.0 },
+        { "nome": "Camiseta Ezequiel 1 Off-White", "sku": "EZQ-OW-G", "qty": 47, "receita": 4653.0 },
+        { "nome": "Camiseta Found by Jesus", "sku": "FBJ-PT-P", "qty": 39, "receita": 3471.0 },
+        { "nome": "Camiseta Filho Pródigo", "sku": "FPR-BG-M", "qty": 31, "receita": 2759.0 },
+        { "nome": "Boné Coletivo Emaús", "sku": "BNE-PT-U", "qty": 18, "receita": 1062.0 }
+      ]
+    },
+    "90d": {
+      "overview": { "pedidos": 437, "receita": 61290.0, "ticket_medio": 140.3, "recompra_pct": 31, "itens_vendidos": 712 },
+      "mais_vendidos": [
+        { "nome": "Camiseta Oversized YHWH Preta", "sku": "YHWH-PT-M", "qty": 151, "receita": 14949.0 },
+        { "nome": "Camiseta Ezequiel 1 Off-White", "sku": "EZQ-OW-G", "qty": 128, "receita": 12672.0 },
+        { "nome": "Camiseta Found by Jesus", "sku": "FBJ-PT-P", "qty": 104, "receita": 9256.0 },
+        { "nome": "Moletom Emanuel", "sku": "EMN-CZ-G", "qty": 63, "receita": 15057.0 },
+        { "nome": "Camiseta Filho Pródigo", "sku": "FPR-BG-M", "qty": 88, "receita": 7832.0 }
+      ],
+      "ranking_receita": [
+        { "nome": "Moletom Emanuel", "sku": "EMN-CZ-G", "qty": 63, "receita": 15057.0 },
+        { "nome": "Camiseta Oversized YHWH Preta", "sku": "YHWH-PT-M", "qty": 151, "receita": 14949.0 },
+        { "nome": "Camiseta Ezequiel 1 Off-White", "sku": "EZQ-OW-G", "qty": 128, "receita": 12672.0 },
+        { "nome": "Camiseta Found by Jesus", "sku": "FBJ-PT-P", "qty": 104, "receita": 9256.0 },
+        { "nome": "Camiseta Filho Pródigo", "sku": "FPR-BG-M", "qty": 88, "receita": 7832.0 }
+      ]
+    }
+  },
+  "estoque": {
+    "zerado": [
+      { "nome": "Camiseta Found by Jesus (P)", "sku": "FBJ-PT-P", "estoque": 0 },
+      { "nome": "Camiseta Ezequiel 1 (GG)", "sku": "EZQ-OW-GG", "estoque": 0 }
+    ],
+    "baixo": [
+      { "nome": "Camiseta Oversized YHWH Preta (M)", "sku": "YHWH-PT-M", "estoque": 4, "vendas_30d": 58 },
+      { "nome": "Moletom Emanuel (G)", "sku": "EMN-CZ-G", "estoque": 6, "vendas_30d": 22 }
+    ],
+    "parado": [
+      { "nome": "Camiseta Coletivo Logo Vintage", "sku": "LOG-VT-M", "estoque": 47, "dias_sem_vender": 73 },
+      { "nome": "Boné Trucker Cinza", "sku": "BNE-CZ-U", "estoque": 31, "dias_sem_vender": 58 }
+    ]
+  },
+  "acoes_pendentes": [
+    { "tipo": "reposicao", "titulo": "Repor YHWH Preta (M) — só 4 em estoque", "detalhe": "Vendeu 58 un. em 30d; no ritmo atual esgota em ~2 dias. É o nº 1 em receita.", "prioridade": "alta" },
+    { "tipo": "reposicao", "titulo": "Repor Found by Jesus (P) — esgotado", "detalhe": "Item entre os mais vendidos está zerado há 3 dias; perdendo vendas.", "prioridade": "alta" },
+    { "tipo": "pedido", "titulo": "5 pedidos aguardando envio há +48h", "detalhe": "Pedidos #10482, #10485, #10490, #10491, #10493 pagos e ainda não despachados.", "prioridade": "média" },
+    { "tipo": "preco", "titulo": "Liquidar 'Logo Vintage' — 47 un. paradas há 73 dias", "detalhe": "Capital parado em estoque. Sugerir kit ou desconto para girar.", "prioridade": "baixa" }
+  ],
+  "clientes_inativos": [
+    { "nome_completo": "Mariana Alves de Souza", "dias_sem_comprar": 96, "ultima_compra": "2026-03-18", "total_pedidos": 4, "total_gasto": 612.0 },
+    { "nome_completo": "Rafael Pereira Lima", "dias_sem_comprar": 88, "ultima_compra": "2026-03-26", "total_pedidos": 3, "total_gasto": 447.0 },
+    { "nome_completo": "Juliana Costa Martins", "dias_sem_comprar": 75, "ultima_compra": "2026-04-08", "total_pedidos": 5, "total_gasto": 980.0 },
+    { "nome_completo": "Pedro Henrique Rocha", "dias_sem_comprar": 71, "ultima_compra": "2026-04-12", "total_pedidos": 2, "total_gasto": 268.0 }
+  ],
+  "tabela_precos": [
+    { "nome": "Camiseta Oversized YHWH Preta", "sku": "YHWH-PT-M", "preco": 99.0, "promo": null },
+    { "nome": "Moletom Emanuel", "sku": "EMN-CZ-G", "preco": 239.0, "promo": 219.0 }
+  ],
+  "ai": {
+    "_source": "exemplo",
+    "diagnostico": {
+      "funcionando": [
+        "As camisetas de mensagem (YHWH, Ezequiel 1, Found by Jesus) puxam a maior parte da receita — alinhado ao que viraliza no orgânico.",
+        "Recompra subindo de 21% (7d) para 31% (90d): a base está voltando a comprar."
+      ],
+      "travando": [
+        "Os 2 itens mais vendidos estão em ruptura/baixo estoque — perda direta de receita.",
+        "R$ ~10k em capital parado em produtos sem giro há +60 dias."
+      ],
+      "maior_gap": "YHWH Preta (M) é o nº 1 em receita e está com 4 unidades. Repor hoje evita rasgar a venda do produto-carro-chefe."
+    },
+    "acoes_pendentes": [
+      { "item": "Repor YHWH Preta (M)", "motivo": "carro-chefe perto da ruptura", "prioridade": "alta" }
+    ],
+    "recomendacoes": [
+      { "acao": "Reabastecer os 3 campeões antes de qualquer campanha nova", "justificativa": "Anunciar produto esgotado queima verba e frustra a audiência de 270k.", "impacto": "alto" },
+      { "acao": "Disparar reativação para os 4 clientes inativos de maior ticket", "justificativa": "Já compraram 3–5×; um cupom de retorno costuma converter melhor que público frio.", "impacto": "médio" },
+      { "acao": "Montar kit/queima dos itens parados (Logo Vintage, Trucker Cinza)", "justificativa": "Libera R$ ~10k de capital parado e abre espaço para os lançamentos de mensagem.", "impacto": "médio" }
+    ]
+  }
+}
