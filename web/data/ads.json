@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-22T20:15:40-03:00",
+  "generated_at": "2026-06-22T20:21:08-03:00",
   "status": "awaiting_credentials",
   "reason": "Falta ADS_ACCESS_TOKEN (escopo ads_read) e/ou ADS_ACCOUNT_ID (act_…)."
 }
