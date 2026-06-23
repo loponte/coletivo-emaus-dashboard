@@ -204,11 +204,13 @@ def _retencao_ctx(vr: dict) -> dict:
     orgânico); o porquê é INFERÊNCIA a partir dos padrões dos reels."""
     def slim(r):
         return {"data": r.get("date_label"), "tempo_medio_s": r.get("watch_s"),
+                "duracao_s": r.get("duration_s"), "pct_assistido": r.get("pct_watched"),
                 "views": r.get("views"), "engajamento": r.get("engagement"),
                 "eng_rate": r.get("eng_rate"), "saves": r.get("saved"),
                 "shares": r.get("shares"), "legenda": r.get("caption")}
     return {
         "mediana_tempo_medio_s_da_conta": vr.get("median_watch_s"),
+        "mediana_pct_assistido_da_conta": vr.get("median_pct"),
         "reels_que_menos_seguram": [slim(r) for r in vr.get("weakest", [])],
         "reels_que_mais_seguram": [slim(r) for r in vr.get("best", [])],
     }
@@ -279,8 +281,10 @@ def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
           "desenvolvimento em beats, virada, cta, cena_a_cena, legenda). Em 'baseado_em' "
           "diga qual reel serviu de base e em 'por_que_esse_padrao' por que aquele padrão "
           "foi escolhido (ancorado nas métricas); e (4) RETENÇÃO DE VÍDEO em 'retencao_video': "
-          "use o bloco 'retencao_video' dos dados — 'tempo_medio_s' é o ÚNICO número real "
-          "(o segundo médio em que largam); NÃO existe curva por segundo no orgânico, então o "
+          "use o bloco 'retencao_video' dos dados — 'tempo_medio_s' (segundo médio em que largam) "
+          "e 'pct_assistido' (= tempo médio ÷ duração) são os números reais; priorize o "
+          "'pct_assistido' por ser mais justo (vídeo longo derruba o %; vídeo curto que segura "
+          "pouco em segundos pode reter bem em %). NÃO existe curva por segundo no orgânico, então o "
           "porquê é INFERÊNCIA. Contraste os 'reels_que_menos_seguram' com os 'reels_que_mais_seguram' "
           "e entregue: 'por_que_pulam' (3-5 hipóteses de por que largam cedo — começo lento, sem "
           "gancho nos 3s, ritmo, etc., ancoradas nos reels de menor tempo), 'padrao_vencedor' "
@@ -359,29 +363,41 @@ def _fallback(w: dict, reason: str) -> dict:
 
 
 def _retencao_fallback(w: dict) -> dict:
-    """Retenção 100% factual quando a IA cai: usa só os números reais (tempo médio)."""
+    """Retenção 100% factual quando a IA cai: usa só os números reais (tempo médio / %)."""
     vr = w.get("video_retention", {}) or {}
     med = vr.get("median_watch_s")
+    medp = vr.get("median_pct")
     weakest = vr.get("weakest", [])
     best = vr.get("best", [])
     por_que = []
-    fracos = [r for r in weakest if med is not None and (r.get("watch_s") or 0) < med]
-    if fracos:
-        por_que.append(
-            f"{len(fracos)} reels seguraram abaixo da mediana da conta ({med}s) — "
-            "largam cedo (provável gancho fraco nos primeiros segundos)."
-        )
-    if weakest:
-        pior = weakest[0]
-        por_que.append(
-            f"O que menos segurou ({pior.get('date_label')}) parou em média no segundo "
-            f"{pior.get('watch_s')} — bem antes de entregar a mensagem."
-        )
-    padrao = (
-        f"Os reels que mais seguram passam de {best[0].get('watch_s')}s de média; "
-        "replicar o ritmo/abertura deles é o caminho de 'parar o scroll'."
-        if best else "Sem reels suficientes para isolar o padrão vencedor nesta janela."
-    )
+    if medp is not None:
+        fracos = [r for r in weakest if r.get("pct_watched") is not None and r["pct_watched"] < medp]
+        if fracos:
+            por_que.append(
+                f"{len(fracos)} reels ficaram abaixo da mediana de % assistido da conta ({medp}%) — "
+                "largam cedo (provável gancho fraco nos primeiros segundos)."
+            )
+        if weakest and weakest[0].get("pct_watched") is not None:
+            p = weakest[0]
+            por_que.append(
+                f"O que menos reteve ({p.get('date_label')}) só foi assistido {p.get('pct_watched')}% "
+                f"({p.get('watch_s')}s de {p.get('duration_s')}s) — vídeo longo demais derruba a retenção."
+            )
+    elif med is not None:
+        fracos = [r for r in weakest if (r.get("watch_s") or 0) < med]
+        if fracos:
+            por_que.append(
+                f"{len(fracos)} reels seguraram abaixo da mediana da conta ({med}s) — "
+                "largam cedo (provável gancho fraco nos primeiros segundos)."
+            )
+    if best and best[0].get("pct_watched") is not None:
+        padrao = (f"Os reels que mais retêm chegam a {best[0].get('pct_watched')}% assistido; "
+                  "tendem a ser mais curtos e com abertura forte — replicar isso é 'parar o scroll'.")
+    elif best:
+        padrao = (f"Os reels que mais seguram passam de {best[0].get('watch_s')}s de média; "
+                  "replicar o ritmo/abertura deles é o caminho de 'parar o scroll'.")
+    else:
+        padrao = "Sem reels suficientes para isolar o padrão vencedor nesta janela."
     return {
         "por_que_pulam": por_que or ["Dados de tempo médio coletados; análise textual via IA indisponível."],
         "padrao_vencedor": padrao,

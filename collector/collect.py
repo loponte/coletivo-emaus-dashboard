@@ -14,6 +14,7 @@ Uso:  uv run collect.py            (coleta normal)
 from __future__ import annotations
 import argparse
 import json
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -115,6 +116,43 @@ def snapshot_stories() -> list[dict]:
     return st
 
 
+def _probe_duration(url: str) -> float | None:
+    """Duração do vídeo (s) via ffprobe lendo o media_url (streaming, não baixa o arquivo
+    inteiro). Tolerante: erro/timeout/sem ffmpeg → None (o % assistido fica indisponível)."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", url],
+            capture_output=True, text=True, timeout=90,
+        )
+        s = out.stdout.strip()
+        return round(float(s), 1) if s else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _enrich_durations(media: list[dict]) -> None:
+    """Mede a duração (ffprobe no media_url) dos REELS que ainda não têm, em paralelo.
+    Tolerante: cada falha vira None (cai no ranking por tempo absoluto). Duração nunca
+    muda, então reels já medidos (via cache) são pulados — no CI o cache não persiste,
+    então mede todos uma vez por run, mas em paralelo (rápido)."""
+    from concurrent.futures import ThreadPoolExecutor
+    todo = [m for m in media if m.get("media_product_type") == "REELS"
+            and m.get("media_url") and m.get("duration_s") is None]
+    if not todo:
+        return
+
+    def fill(m):
+        d = _probe_duration(m["media_url"])
+        if d is not None:
+            m["duration_s"] = d
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(fill, todo))
+    got = sum(1 for m in todo if m.get("duration_s") is not None)
+    print(f"  durações de vídeo: {got}/{len(todo)} medidas (ffprobe)")
+
+
 def collect_media() -> list[dict]:
     """Lista mídia da janela e busca insights com cache incremental."""
     print(f"· mídia (últimos {WINDOW_DAYS} dias)...")
@@ -154,9 +192,14 @@ def collect_media() -> list[dict]:
             fetched += 1
         else:
             item["insights"] = cached["insights"]
+        # duração do vídeo (para % assistido): reusa a do cache se já medida (nunca muda);
+        # as que faltam são medidas em paralelo logo abaixo.
+        if item.get("media_product_type") == "REELS" and (cached or {}).get("duration_s") is not None:
+            item["duration_s"] = cached["duration_s"]
         cache[mid] = item
         media.append(item)
 
+    _enrich_durations(media)            # ffprobe paralelo nos reels ainda sem duração
     CACHE.mkdir(parents=True, exist_ok=True)
     MEDIA_CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
     print(f"  {len(media)} posts na janela · {fetched} insights buscados (resto do cache)")

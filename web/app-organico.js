@@ -354,14 +354,23 @@ function renderLow(win) {
 }
 
 // ---------- retenção de vídeo (seção 6) ----------
-function retentionCard(p, medianS, scaleMax) {
-  const ws = p.watch_s;
-  const col = (medianS && ws < medianS) ? C.red : (medianS && ws < medianS * 1.5) ? C.amber : C.green;
-  const pct = Math.max(4, Math.min(100, Math.round((ws / (scaleMax || 1)) * 100)));
+function retentionCard(p, medianPct, medianWatch, scaleMaxWatch) {
+  const hasPct = p.pct_watched != null;
+  const val = hasPct ? p.pct_watched : p.watch_s;
+  const med = hasPct ? medianPct : medianWatch;
+  const col = (med != null && val < med) ? C.red : (med != null && val < med * 1.5) ? C.amber : C.green;
+  const barPct = hasPct
+    ? Math.max(3, Math.min(100, Math.round(p.pct_watched)))
+    : Math.max(4, Math.min(100, Math.round((p.watch_s / (scaleMaxWatch || 1)) * 100)));
   const fmtCol = FMT_COLOR[p.format] || C.blue;
   const thumb = p.thumbnail
     ? `<img src="${p.thumbnail}" alt="Reel de ${p.date_label || ''}" class="w-14 h-14 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
     : `<div class="w-14 h-14 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
+  const metricLabel = hasPct ? 'assistido em média' : 'pararam em média no seg.';
+  const metricVal = hasPct ? p.pct_watched + '%' : p.watch_s + 's';
+  const sub = hasPct
+    ? `${p.watch_s}s de ${p.duration_s}s · mediana da conta ${medianPct != null ? medianPct + '%' : '—'}`
+    : `mediana da conta ${medianWatch != null ? medianWatch + 's' : '—'}`;
   const a = el('a', 'card rounded-xl p-3 space-y-2 block hover:border-brand-blue/40 transition-colors cursor-pointer');
   if (p.permalink) { a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener'; }
   a.innerHTML = `
@@ -377,11 +386,11 @@ function retentionCard(p, medianS, scaleMax) {
     </div>
     <div>
       <div class="flex items-center justify-between text-xs mb-1">
-        <span class="text-slate-400">pararam em média no seg.</span>
-        <span class="font-display font-bold tnum" style="color:${col}">${ws}s</span>
+        <span class="text-slate-400">${metricLabel}</span>
+        <span class="font-display font-bold tnum" style="color:${col}">${metricVal}</span>
       </div>
-      <div class="h-2 rounded-full bg-ink-600 overflow-hidden"><div class="h-full rounded-full" style="width:${pct}%;background:${col}"></div></div>
-      <p class="text-[11px] text-slate-500 mt-1">média da conta: ${medianS != null ? medianS + 's' : '—'}</p>
+      <div class="h-2 rounded-full bg-ink-600 overflow-hidden"><div class="h-full rounded-full" style="width:${barPct}%;background:${col}"></div></div>
+      <p class="text-[11px] text-slate-500 mt-1">${sub}</p>
     </div>`;
   return a;
 }
@@ -396,13 +405,14 @@ function renderRetention(win) {
     wrap.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Sem Reels com tempo médio de exibição no período.</p>';
     return;
   }
-  const medianS = vr.median_watch_s;
-  const scaleMax = Math.max(
-    medianS || 0,
+  const medianPct = vr.median_pct;
+  const medianWatch = vr.median_watch_s;
+  const scaleMaxWatch = Math.max(
+    medianWatch || 0,
     ...items.map((p) => p.watch_s || 0),
     ...((vr.best || []).map((p) => p.watch_s || 0)),
   ) || 1;
-  items.forEach((p) => wrap.appendChild(retentionCard(p, medianS, scaleMax)));
+  items.forEach((p) => wrap.appendChild(retentionCard(p, medianPct, medianWatch, scaleMaxWatch)));
 }
 
 function renderTiming(win) {

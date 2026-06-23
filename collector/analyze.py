@@ -95,8 +95,19 @@ def _media_card(media: dict) -> dict:
         "saved": int(ins.get("saved", 0) or 0),
         "shares": int(ins.get("shares", 0) or 0),
         "avg_watch_time": ins.get("ig_reels_avg_watch_time"),
+        "duration_s": media.get("duration_s"),
+        "pct_watched": _pct_watched(media),
         "hypothesis": _hypothesis(media),
     }
+
+
+def _pct_watched(media: dict) -> float | None:
+    """% médio assistido = tempo médio (ms→s) / duração do vídeo. None se faltar dado."""
+    awt = media.get("insights", {}).get("ig_reels_avg_watch_time")
+    dur = media.get("duration_s")
+    if awt and dur:
+        return round((awt / 1000) / dur * 100, 1)
+    return None
 
 
 def _window_slice(media_list, days, now):
@@ -249,21 +260,45 @@ def _video_retention(media: list[dict]) -> dict:
     watch = lambda m: int(m.get("insights", {}).get("ig_reels_avg_watch_time") or 0)
     reels = [m for m in media if _fmt_label(m) == "Reels" and watch(m) > 0]
     if not reels:
-        return {"reels_count": 0, "median_watch_s": None, "weakest": [], "best": []}
-    times = sorted(watch(m) for m in reels)
-    n = len(times)
-    median_ms = times[n // 2] if n % 2 else (times[n // 2 - 1] + times[n // 2]) / 2
+        return {"reels_count": 0, "median_watch_s": None, "median_pct": None,
+                "weakest": [], "best": []}
 
     def card(m):
         c = _media_card(m)
         c["watch_s"] = round(watch(m) / 1000, 1)
         return c
 
+    cards = [card(m) for m in reels]
+    n = len(cards)
+
+    def _median(vals):
+        v = sorted(vals)
+        if not v:
+            return None
+        k = len(v)
+        return v[k // 2] if k % 2 else round((v[k // 2 - 1] + v[k // 2]) / 2, 1)
+
+    median_watch_s = _median([c["watch_s"] for c in cards])
+    median_pct = _median([c["pct_watched"] for c in cards if c.get("pct_watched") is not None])
+
+    # Ranqueia por % ASSISTIDO quando há duração (mais justo que segundos absolutos —
+    # um reel curto que segura 5s retém mais que um longo que segura 7s). Sem %, cai
+    # pro tempo absoluto. Reels sem % vão para o fim do "pior".
+    if median_pct is not None:
+        weakest = sorted(cards, key=lambda c: (c.get("pct_watched") is None,
+                                               c.get("pct_watched") if c.get("pct_watched") is not None else 0))[:8]
+        best = sorted(cards, key=lambda c: (c.get("pct_watched") if c.get("pct_watched") is not None else -1),
+                      reverse=True)[:3]
+    else:
+        weakest = sorted(cards, key=lambda c: c["watch_s"])[:8]
+        best = sorted(cards, key=lambda c: c["watch_s"], reverse=True)[:3]
+
     return {
         "reels_count": n,
-        "median_watch_s": round(median_ms / 1000, 1),
-        "weakest": [card(m) for m in sorted(reels, key=watch)[:8]],
-        "best": [card(m) for m in sorted(reels, key=watch, reverse=True)[:3]],
+        "median_watch_s": median_watch_s,
+        "median_pct": median_pct,
+        "weakest": weakest,
+        "best": best,
     }
 
 
