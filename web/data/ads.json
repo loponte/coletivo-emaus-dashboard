@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-23T01:53:24-03:00",
+  "generated_at": "2026-06-23T01:58:08-03:00",
   "status": "ok",
   "reason": null,
   "currency": "BRL",
@@ -8,8 +8,8 @@
     "ad_account_id": "911844302202037"
   },
   "overview": {
-    "spend": 6546.08,
-    "impressions": 905887,
+    "spend": 6546.1,
+    "impressions": 905889,
     "clicks": 23298,
     "ctr": 2.57,
     "cpc": 0.28,
@@ -24,8 +24,8 @@
     {
       "nome": "[04] [FRIO] Meta (vídeo)",
       "status": "ACTIVE",
-      "spend": 3697.28,
-      "impressions": 454326,
+      "spend": 3697.3,
+      "impressions": 454328,
       "ctr": 3.32,
       "cpc": 0.25,
       "cpm": 8.14,
@@ -218,7 +218,7 @@
     },
     {
       "date": "2026-06-22",
-      "spend": 177.25,
+      "spend": 177.27,
       "ctr": 2.42
     }
   ],
@@ -245,41 +245,52 @@
     }
   },
   "ai": {
-    "_source": "fallback",
-    "_reason": "GEMINI_API_KEY ausente no ambiente",
     "diagnostico": {
       "funcionando": [
-        "Campanha '[03] [FRIO] Meta (foto)' com ROAS 9.69× lidera o retorno.",
-        "CTR médio da conta: 2.57%."
+        "A campanha \"[03] [FRIO] Meta (foto)\" apresenta o maior ROAS (9.69) e uma frequência de 3.28, indicando excelente performance e potencial de escala.",
+        "A campanha \"[04] [FRIO] Meta (vídeo)\" tem o maior CTR (3.32%) e um ROAS robusto (8.72), mostrando a eficácia do formato vídeo.",
+        "O ROAS geral de 7.87 para o período é positivo, indicando lucratividade nas campanhas ativas."
       ],
       "travando": [
-        "'[07] [BCR$30] Adv+ [AUTO]' com ROAS 5.78× — candidata a pausar/renovar.",
-        "Frequência 6.31× sugere fadiga de criativo."
+        "A frequência média da conta (6.31) é alta, indicando fadiga de criativos e a necessidade urgente de renovação para evitar a saturação do público.",
+        "A campanha \"[07] [BCR$30] Adv+ [AUTO]\" tem o menor ROAS (5.78) e o menor CTR (1.61%) entre as campanhas com dados de ROAS, com frequência (4.65) se aproximando da fadiga.",
+        "A campanha \"SDR - Emaús\" apresenta ROAS nulo (dado faltante), CTR muito baixo (1.14%) e CPC alto (0.50), sugerindo ineficiência ou problema de rastreamento."
       ],
-      "maior_gap": "Escalar a campanha de melhor ROAS ('[03] [FRIO] Meta (foto)') com mais verba e públicos semelhantes."
+      "maior_gap": "O maior gap é a fadiga generalizada dos criativos, evidenciada pela frequência média de 6.31, e a disparidade de performance entre campanhas, especialmente a falta de dados de ROAS e o baixo desempenho de CTR/CPC da campanha \"SDR - Emaús\"."
     },
     "recomendacoes": [
       {
-        "acao": "Escalar '[03] [FRIO] Meta (foto)' (melhor ROAS)",
-        "justificativa": "Mais retorno por real investido; aumentar orçamento com cautela.",
+        "acao": "Renovar criativos em todas as campanhas, priorizando aquelas com frequência acima de 4.5 e ROAS abaixo da média.",
+        "justificativa": "A frequência média de 6.31 indica que o público está vendo os mesmos anúncios repetidamente, causando fadiga e diminuindo a eficácia. Novos criativos podem reengajar a audiência.",
         "impacto": "alto"
       },
       {
-        "acao": "Pausar/renovar '[07] [BCR$30] Adv+ [AUTO]'",
-        "justificativa": "ROAS baixo e/ou frequência alta indicam desperdício.",
+        "acao": "Escalar o orçamento da campanha \"[03] [FRIO] Meta (foto)\".",
+        "justificativa": "É a campanha com o maior ROAS (9.69) e frequência saudável (3.28), mostrando grande potencial de retorno e espaço para investimento adicional.",
         "impacto": "alto"
       },
       {
-        "acao": "Subir criativos novos no ângulo de maior CTR",
-        "justificativa": "Variações reduzem a fadiga e sustentam o CTR.",
+        "acao": "Pausar ou otimizar profundamente a campanha \"[07] [BCR$30] Adv+ [AUTO]\", focando em novos criativos e segmentação.",
+        "justificativa": "Com o menor ROAS (5.78) e CTR (1.61%) entre as campanhas performando, esta campanha está desperdiçando verba e precisa de uma revisão completa ou desativação.",
+        "impacto": "alto"
+      },
+      {
+        "acao": "Investigar a fundo a campanha \"SDR - Emaús\" para identificar por que o ROAS está nulo e melhorar seu CTR e CPC.",
+        "justificativa": "A ausência de dados de ROAS impede a análise de lucratividade, e o baixo CTR (1.14%) com alto CPC (0.50) indica que os anúncios não estão ressoando com o público ou há um problema de rastreamento.",
+        "impacto": "médio"
+      },
+      {
+        "acao": "Testar novos formatos de criativos em vídeo, explorando a linha de mensagem orgânica do Coletivo Emaús.",
+        "justificativa": "A campanha de vídeo \"[04] [FRIO] Meta (vídeo)\" tem o maior CTR (3.32%) e um bom ROAS, indicando que vídeos são eficazes. A linha orgânica de fé pode trazer autenticidade e conexão.",
         "impacto": "médio"
       }
     ],
     "sugestao_anuncio": {
-      "publico_alvo": "Lookalike dos compradores + remarketing recente (defina ao conectar a conta).",
-      "angulo_criativo": "Reel testemunho na voz de mensagem (maior CTR orgânico).",
-      "produto_a_empurrar": "Produto campeão de receita da loja (repor antes de anunciar).",
-      "baseado_em": "Melhor campanha por ROAS × ângulo de maior CTR."
-    }
+      "publico_alvo": "Jovens adultos (18-34 anos), predominantemente homens, interessados em moda streetwear com propósito e mensagens de fé autênticas.",
+      "angulo_criativo": "Utilizar a narrativa de 'time de Jesus' ou 'gente comum, gente simples' para criar um vídeo ou carrossel que mostre a comunidade Emaús e a identidade cristã através do streetwear. Focar na autenticidade, na conexão com a fé no dia a dia e na representatividade, com um visual moderno e inspirador.",
+      "produto_a_empurrar": "Falta o dado do produto campeão da loja.",
+      "baseado_em": "Melhor conteúdo orgânico (carrossel 'time de Jesus'), alta performance da campanha '[03] [FRIO] Meta (foto)' e '[04] [FRIO] Meta (vídeo)' (ROAS e CTR), e dados demográficos do público (18-34, masculino)."
+    },
+    "_source": "gemini:gemini-2.5-flash"
   }
 }
