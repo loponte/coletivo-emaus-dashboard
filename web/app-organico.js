@@ -9,6 +9,7 @@ const NAV = [
   ['sec-engagement', 'Engajamento', 'heart-handshake'],
   ['sec-top', 'Top conteúdos', 'trophy'],
   ['sec-low', 'Baixo desempenho', 'trending-down'],
+  ['sec-retention', 'Retenção de vídeo', 'video'],
   ['sec-timing', 'Formatos & horários', 'calendar-clock'],
   ['sec-diagnosis', 'Diagnóstico', 'stethoscope'],
   ['sec-recs', 'Recomendações', 'list-checks'],
@@ -227,6 +228,13 @@ function renderAI() {
         <p class="text-sm text-slate-200">${r.legenda}</p></div>` : ''}`;
     $('scripts').appendChild(c);
   });
+
+  // --- RETENÇÃO DE VÍDEO (seção 6, parte de IA — 30d) ---
+  const rv = ai.retencao_video || {};
+  if ($('ret-ai-badge')) $('ret-ai-badge').textContent = (ai._source && ai._source.startsWith('gemini')) ? 'IA · Gemini · 30d' : 'IA · fallback · 30d';
+  if ($('ret-why')) $('ret-why').innerHTML = (rv.por_que_pulam || []).map(li).join('') || '<li class="text-slate-500">—</li>';
+  if ($('ret-tips')) $('ret-tips').innerHTML = (rv.como_prender || []).map(li).join('') || '<li class="text-slate-500">—</li>';
+  if ($('ret-winner')) $('ret-winner').textContent = rv.padrao_vencedor || '—';
 }
 
 // ---------- janelado (muda com 7/30/90d) ----------
@@ -244,6 +252,7 @@ function setWindow(w) {
   renderEngagement(win);
   renderTop(win);
   renderLow(win);
+  renderRetention(win);
   renderTiming(win);
   lucide.createIcons();
 }
@@ -342,6 +351,58 @@ function renderLow(win) {
   const wrap = $('low-items'); wrap.innerHTML = '';
   (lp.items || []).forEach((p) => wrap.appendChild(postCard(p, 'reach')));
   if (!(lp.items || []).length) wrap.innerHTML = '<p class="text-sm text-slate-500">Sem posts abaixo de 60% da média no período.</p>';
+}
+
+// ---------- retenção de vídeo (seção 6) ----------
+function retentionCard(p, medianS, scaleMax) {
+  const ws = p.watch_s;
+  const col = (medianS && ws < medianS) ? C.red : (medianS && ws < medianS * 1.5) ? C.amber : C.green;
+  const pct = Math.max(4, Math.min(100, Math.round((ws / (scaleMax || 1)) * 100)));
+  const fmtCol = FMT_COLOR[p.format] || C.blue;
+  const thumb = p.thumbnail
+    ? `<img src="${p.thumbnail}" alt="Reel de ${p.date_label || ''}" class="w-14 h-14 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+    : `<div class="w-14 h-14 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
+  const a = el('a', 'card rounded-xl p-3 space-y-2 block hover:border-brand-blue/40 transition-colors cursor-pointer');
+  if (p.permalink) { a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener'; }
+  a.innerHTML = `
+    <div class="flex gap-3 items-center">
+      ${thumb}
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${fmtCol}22;color:${fmtCol}">${p.format}</span>
+          <span class="text-xs text-slate-500">${p.date_label || ''}</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">${compact(p.views)} views · ${nf(p.engagement)} interações</p>
+      </div>
+    </div>
+    <div>
+      <div class="flex items-center justify-between text-xs mb-1">
+        <span class="text-slate-400">pararam em média no seg.</span>
+        <span class="font-display font-bold tnum" style="color:${col}">${ws}s</span>
+      </div>
+      <div class="h-2 rounded-full bg-ink-600 overflow-hidden"><div class="h-full rounded-full" style="width:${pct}%;background:${col}"></div></div>
+      <p class="text-[11px] text-slate-500 mt-1">média da conta: ${medianS != null ? medianS + 's' : '—'}</p>
+    </div>`;
+  return a;
+}
+
+function renderRetention(win) {
+  const vr = win.video_retention || {};
+  const items = vr.weakest || [];
+  const wrap = $('ret-items');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  if (!items.length) {
+    wrap.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Sem Reels com tempo médio de exibição no período.</p>';
+    return;
+  }
+  const medianS = vr.median_watch_s;
+  const scaleMax = Math.max(
+    medianS || 0,
+    ...items.map((p) => p.watch_s || 0),
+    ...((vr.best || []).map((p) => p.watch_s || 0)),
+  ) || 1;
+  items.forEach((p) => wrap.appendChild(retentionCard(p, medianS, scaleMax)));
 }
 
 function renderTiming(win) {

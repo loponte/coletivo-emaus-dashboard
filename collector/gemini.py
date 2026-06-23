@@ -103,8 +103,17 @@ _SCHEMA = {
                              "desenvolvimento", "virada", "cta", "cena_a_cena", "legenda"],
             },
         },
+        "retencao_video": {
+            "type": "object",
+            "properties": {
+                "por_que_pulam": {"type": "array", "items": {"type": "string"}},
+                "padrao_vencedor": {"type": "string"},
+                "como_prender": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["por_que_pulam", "padrao_vencedor", "como_prender"],
+        },
     },
-    "required": ["diagnostico", "recomendacoes", "roteiros"],
+    "required": ["diagnostico", "recomendacoes", "roteiros", "retencao_video"],
 }
 
 _SYSTEM = (
@@ -183,9 +192,26 @@ def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
         ],
         "baixo_desempenho": w.get("low_performers", {}).get("patterns"),
         "top_3_reels_para_roteiro": top_reels,
+        "retencao_video": _retencao_ctx(w.get("video_retention", {})),
         "demografia": demographics,
     }
     return json.dumps(ctx, ensure_ascii=False, indent=1)
+
+
+def _retencao_ctx(vr: dict) -> dict:
+    """Contexto de retenção para a IA: contrasta reels que SEGURAM x que LARGAM.
+    NOTA p/ a IA: 'tempo_medio_s' é o ÚNICO dado real (não há curva por segundo no
+    orgânico); o porquê é INFERÊNCIA a partir dos padrões dos reels."""
+    def slim(r):
+        return {"data": r.get("date_label"), "tempo_medio_s": r.get("watch_s"),
+                "views": r.get("views"), "engajamento": r.get("engagement"),
+                "eng_rate": r.get("eng_rate"), "saves": r.get("saved"),
+                "shares": r.get("shares"), "legenda": r.get("caption")}
+    return {
+        "mediana_tempo_medio_s_da_conta": vr.get("median_watch_s"),
+        "reels_que_menos_seguram": [slim(r) for r in vr.get("weakest", [])],
+        "reels_que_mais_seguram": [slim(r) for r in vr.get("best", [])],
+    }
 
 
 def _call_gemini(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict | None, str]:
@@ -245,14 +271,22 @@ def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
         + "\n\nDADOS (JSON):\n" + _payload(analysis_30d, profile, demographics)
         + "\n\n" + _TOM_GUIA
         + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava, maior gap), "
-          "(2) 3 a 5 recomendações ordenadas por impacto, e (3) 3 ROTEIROS COMPLETOS "
+          "(2) 3 a 5 recomendações ordenadas por impacto, (3) 3 ROTEIROS COMPLETOS "
           "— um para cada um dos 3 reels de maior engajamento acima. Cada roteiro deve "
           "REPLICAR O PADRÃO VENCEDOR daquele reel (o formato/lógica que deu certo), com "
           "TEMA ORIGINAL E NOVO (não copie o conteúdo do reel), 100% na voz do Tom e na "
           "estrutura completa (titulo, tema, objetivo, duracao, gancho, setup, "
           "desenvolvimento em beats, virada, cta, cena_a_cena, legenda). Em 'baseado_em' "
           "diga qual reel serviu de base e em 'por_que_esse_padrao' por que aquele padrão "
-          "foi escolhido (ancorado nas métricas)."
+          "foi escolhido (ancorado nas métricas); e (4) RETENÇÃO DE VÍDEO em 'retencao_video': "
+          "use o bloco 'retencao_video' dos dados — 'tempo_medio_s' é o ÚNICO número real "
+          "(o segundo médio em que largam); NÃO existe curva por segundo no orgânico, então o "
+          "porquê é INFERÊNCIA. Contraste os 'reels_que_menos_seguram' com os 'reels_que_mais_seguram' "
+          "e entregue: 'por_que_pulam' (3-5 hipóteses de por que largam cedo — começo lento, sem "
+          "gancho nos 3s, ritmo, etc., ancoradas nos reels de menor tempo), 'padrao_vencedor' "
+          "(o que os reels de MAIOR tempo médio têm em comum — a fórmula de 'parar o scroll' "
+          "tirada dos NOSSOS vídeos) e 'como_prender' (3-5 ações concretas pro próximo vídeo: "
+          "gancho nos 3s, ritmo de cortes, texto na tela, loop, etc.)."
     )
     parsed, reason = _call_gemini(prompt, _SCHEMA, 0.7)
     return parsed if parsed is not None else _fallback(analysis_30d, reason)
@@ -319,6 +353,43 @@ def _fallback(w: dict, reason: str) -> dict:
                 "virada": "—", "cta": "—", "cena_a_cena": ["—"], "legenda": "—",
             }
             for r in w.get("top_reels", [])
+        ],
+        "retencao_video": _retencao_fallback(w),
+    }
+
+
+def _retencao_fallback(w: dict) -> dict:
+    """Retenção 100% factual quando a IA cai: usa só os números reais (tempo médio)."""
+    vr = w.get("video_retention", {}) or {}
+    med = vr.get("median_watch_s")
+    weakest = vr.get("weakest", [])
+    best = vr.get("best", [])
+    por_que = []
+    fracos = [r for r in weakest if med is not None and (r.get("watch_s") or 0) < med]
+    if fracos:
+        por_que.append(
+            f"{len(fracos)} reels seguraram abaixo da mediana da conta ({med}s) — "
+            "largam cedo (provável gancho fraco nos primeiros segundos)."
+        )
+    if weakest:
+        pior = weakest[0]
+        por_que.append(
+            f"O que menos segurou ({pior.get('date_label')}) parou em média no segundo "
+            f"{pior.get('watch_s')} — bem antes de entregar a mensagem."
+        )
+    padrao = (
+        f"Os reels que mais seguram passam de {best[0].get('watch_s')}s de média; "
+        "replicar o ritmo/abertura deles é o caminho de 'parar o scroll'."
+        if best else "Sem reels suficientes para isolar o padrão vencedor nesta janela."
+    )
+    return {
+        "por_que_pulam": por_que or ["Dados de tempo médio coletados; análise textual via IA indisponível."],
+        "padrao_vencedor": padrao,
+        "como_prender": [
+            "Gancho nos 3 primeiros segundos (corte + som + a ideia central já na cara).",
+            "Cortar o setup longo: ir direto ao ponto antes do 5º segundo.",
+            "Variar plano/corte a cada poucos segundos para sustentar a atenção.",
+            "Fechar em loop (a última cena conversa com a primeira) para puxar replay.",
         ],
     }
 

@@ -241,6 +241,32 @@ def _low_performers(media, agg):
     }
 
 
+def _video_retention(media: list[dict]) -> dict:
+    """Retenção de vídeo (Reels) com dado REAL: tempo médio assistido.
+    A Graph API do IG NÃO expõe curva por segundo/drop-off nem duração no orgânico —
+    usamos `ig_reels_avg_watch_time` (ms) como 'segundo médio em que as pessoas largam',
+    comparado à mediana da conta. O 'porquê' e as sugestões ficam para a IA (inferência)."""
+    watch = lambda m: int(m.get("insights", {}).get("ig_reels_avg_watch_time") or 0)
+    reels = [m for m in media if _fmt_label(m) == "Reels" and watch(m) > 0]
+    if not reels:
+        return {"reels_count": 0, "median_watch_s": None, "weakest": [], "best": []}
+    times = sorted(watch(m) for m in reels)
+    n = len(times)
+    median_ms = times[n // 2] if n % 2 else (times[n // 2 - 1] + times[n // 2]) / 2
+
+    def card(m):
+        c = _media_card(m)
+        c["watch_s"] = round(watch(m) / 1000, 1)
+        return c
+
+    return {
+        "reels_count": n,
+        "median_watch_s": round(median_ms / 1000, 1),
+        "weakest": [card(m) for m in sorted(reels, key=watch)[:8]],
+        "best": [card(m) for m in sorted(reels, key=watch, reverse=True)[:3]],
+    }
+
+
 def analyze(media_list: list[dict], now: datetime | None = None) -> dict:
     """Gera o bloco de análise consolidado para todas as janelas."""
     now = now or datetime.now(_TZ)
@@ -281,5 +307,6 @@ def analyze(media_list: list[dict], now: datetime | None = None) -> dict:
             "top_engagement": [_media_card(m) for m in top_eng],
             "top_reels": [_media_card(m) for m in top_reels],
             "low_performers": _low_performers(cur, agg_cur),
+            "video_retention": _video_retention(cur),
         }
     return result
