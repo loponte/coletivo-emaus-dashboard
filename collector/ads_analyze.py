@@ -213,8 +213,10 @@ def analyze(raw: dict) -> dict:
         key=lambda a: (a["impressions"] >= MIN_IMPR, a["roas"] if a["roas"] is not None else -1),
         reverse=True,
     )
-    videos = [v for v in (_video(r, thumbs.get(r.get("ad_id"))) for r in ad_rows)
-              if v["plays_3s"] or v["thruplay"] or v["p25"]]
+    all_videos = [v for v in (_video(r, thumbs.get(r.get("ad_id"))) for r in ad_rows)
+                  if v["plays_3s"] or v["thruplay"] or v["p25"]]
+    # filtra ruído: só vídeos com volume mínimo (senão hook/funil viram estatística de poucos plays)
+    videos = [v for v in all_videos if v["impressions"] >= MIN_IMPR] or all_videos
     videos.sort(key=lambda v: v["hook_rate"], reverse=True)
     tot_impr = sum(v["impressions"] for v in videos)
     tot_thru = sum(v["thruplay"] or v["plays_3s"] for v in videos)
