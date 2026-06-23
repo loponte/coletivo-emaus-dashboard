@@ -136,12 +136,7 @@ function scaffold() {
         <h2 class="font-display text-lg font-semibold text-white">9 · Roteiro de anúncio</h2></div>
       <div class="card rounded-2xl p-6 bg-gradient-to-br from-brand-amber/10 to-transparent border-brand-amber/20" id="ads-suggestion"></div>
       <div class="space-y-4" id="ads-scripts"></div>
-    </section>
-
-    <footer class="pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line">
-      <p class="max-w-3xl mx-auto leading-relaxed" id="ads-foot"></p>
-      <p class="mt-3">Dados via Meta Marketing API · somente leitura · atualização diária automática</p>
-    </footer>`;
+    </section>`;
 }
 
 function render() {
