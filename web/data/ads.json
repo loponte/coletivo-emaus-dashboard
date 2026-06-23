@@ -1,5 +1,286 @@
 {
-  "generated_at": "2026-06-22T20:21:08-03:00",
-  "status": "awaiting_credentials",
-  "reason": "Falta ADS_ACCESS_TOKEN (escopo ads_read) e/ou ADS_ACCOUNT_ID (act_…)."
+  "generated_at": "2026-06-22T21:36:41-03:00",
+  "status": "ok",
+  "reason": null,
+  "note": "Dados reais via Meta Marketing API · conta Coletivo Emaús Campanha · somente leitura.",
+  "currency": "BRL",
+  "period": "últimos 30 dias (23 mai – 21 jun)",
+  "account": {
+    "name": "Coletivo Emaús Campanha",
+    "ad_account_id": "911844302202037"
+  },
+  "overview": {
+    "spend": 6475.4,
+    "impressions": 900956,
+    "clicks": 23217,
+    "ctr": 2.58,
+    "cpc": 0.28,
+    "cpm": 7.19,
+    "reach": 178934,
+    "frequency": 5.04,
+    "roas": 7.9,
+    "results": null,
+    "cpr": null
+  },
+  "by_campaign": [
+    {
+      "nome": "[04] [FRIO] Meta (vídeo)",
+      "status": "ACTIVE",
+      "spend": 3638.53,
+      "impressions": 450437,
+      "ctr": 3.33,
+      "cpc": 0.24,
+      "cpm": 8.08,
+      "reach": 91634,
+      "frequency": 4.92,
+      "roas": 8.86
+    },
+    {
+      "nome": "[07] [BCR$30] Adv+ [AUTO]",
+      "status": "ACTIVE",
+      "spend": 1304.88,
+      "impressions": 258290,
+      "ctr": 1.61,
+      "cpc": 0.31,
+      "cpm": 5.05,
+      "reach": 55560,
+      "frequency": 4.65,
+      "roas": 5.79
+    },
+    {
+      "nome": "[03] [FRIO] Meta (foto)",
+      "status": "ACTIVE",
+      "spend": 1218.59,
+      "impressions": 135874,
+      "ctr": 2.51,
+      "cpc": 0.36,
+      "cpm": 8.97,
+      "reach": 40861,
+      "frequency": 3.33,
+      "roas": 9.35
+    },
+    {
+      "nome": "SDR - Emaús",
+      "status": "ACTIVE",
+      "spend": 313.4,
+      "impressions": 56355,
+      "ctr": 1.12,
+      "cpc": 0.5,
+      "cpm": 5.56,
+      "reach": 51330,
+      "frequency": 1.1,
+      "roas": null
+    }
+  ],
+  "trend": [
+    {
+      "date": "2026-05-23",
+      "spend": 106.57,
+      "ctr": 2.65
+    },
+    {
+      "date": "2026-05-24",
+      "spend": 135.59,
+      "ctr": 3.11
+    },
+    {
+      "date": "2026-05-25",
+      "spend": 122.95,
+      "ctr": 3.06
+    },
+    {
+      "date": "2026-05-26",
+      "spend": 127.33,
+      "ctr": 3.02
+    },
+    {
+      "date": "2026-05-27",
+      "spend": 125.46,
+      "ctr": 3.28
+    },
+    {
+      "date": "2026-05-28",
+      "spend": 177.88,
+      "ctr": 2.9
+    },
+    {
+      "date": "2026-05-29",
+      "spend": 184.5,
+      "ctr": 2.54
+    },
+    {
+      "date": "2026-05-30",
+      "spend": 206.44,
+      "ctr": 2.81
+    },
+    {
+      "date": "2026-05-31",
+      "spend": 230.26,
+      "ctr": 2.75
+    },
+    {
+      "date": "2026-06-01",
+      "spend": 243.5,
+      "ctr": 2.75
+    },
+    {
+      "date": "2026-06-02",
+      "spend": 221.34,
+      "ctr": 2.8
+    },
+    {
+      "date": "2026-06-03",
+      "spend": 210.93,
+      "ctr": 2.87
+    },
+    {
+      "date": "2026-06-04",
+      "spend": 218.58,
+      "ctr": 2.73
+    },
+    {
+      "date": "2026-06-05",
+      "spend": 207.53,
+      "ctr": 2.51
+    },
+    {
+      "date": "2026-06-06",
+      "spend": 220.42,
+      "ctr": 2.69
+    },
+    {
+      "date": "2026-06-07",
+      "spend": 293.76,
+      "ctr": 2.83
+    },
+    {
+      "date": "2026-06-08",
+      "spend": 313.13,
+      "ctr": 2.39
+    },
+    {
+      "date": "2026-06-09",
+      "spend": 320.95,
+      "ctr": 2.37
+    },
+    {
+      "date": "2026-06-10",
+      "spend": 309.93,
+      "ctr": 1.95
+    },
+    {
+      "date": "2026-06-11",
+      "spend": 318.45,
+      "ctr": 2.34
+    },
+    {
+      "date": "2026-06-12",
+      "spend": 282.1,
+      "ctr": 1.96
+    },
+    {
+      "date": "2026-06-13",
+      "spend": 245.82,
+      "ctr": 2.61
+    },
+    {
+      "date": "2026-06-14",
+      "spend": 299.48,
+      "ctr": 2.71
+    },
+    {
+      "date": "2026-06-15",
+      "spend": 252.43,
+      "ctr": 2.49
+    },
+    {
+      "date": "2026-06-16",
+      "spend": 209.56,
+      "ctr": 2.11
+    },
+    {
+      "date": "2026-06-17",
+      "spend": 174.02,
+      "ctr": 2.61
+    },
+    {
+      "date": "2026-06-18",
+      "spend": 186.07,
+      "ctr": 2.62
+    },
+    {
+      "date": "2026-06-19",
+      "spend": 183.64,
+      "ctr": 2.61
+    },
+    {
+      "date": "2026-06-20",
+      "spend": 154.31,
+      "ctr": 2.75
+    },
+    {
+      "date": "2026-06-21",
+      "spend": 192.47,
+      "ctr": 2.58
+    }
+  ],
+  "audiencia": {
+    "age": {
+      "18-24": 32,
+      "25-34": 42,
+      "35-44": 18,
+      "45-54": 4,
+      "55-64": 1,
+      "65+": 0
+    },
+    "gender": {
+      "F": 43,
+      "M": 53,
+      "U": 4
+    },
+    "placement": {
+      "Stories": 48,
+      "Feed": 29,
+      "Reels": 17,
+      "Explore": 1,
+      "Outros": 5
+    }
+  },
+  "ai": {
+    "_source": "curadoria",
+    "diagnostico": {
+      "funcionando": [
+        "ROAS geral de 7,9× — cada R$1 investido retornou ~R$7,90; operação muito saudável.",
+        "Criativos FRIO (foto 9,35× e vídeo 8,86×) concentram o gasto e puxam o melhor retorno."
+      ],
+      "travando": [
+        "Frequência média 5,04× (4,9× no maior criativo) — sinal de fadiga: a mesma audiência vê o anúncio demais.",
+        "Campanha SDR (R$313, CTR 1,12%) sem ROAS de compra — objetivo diferente; avaliar se vale a verba."
+      ],
+      "maior_gap": "Os criativos FRIO estão em frequência ~5×. Renovar criativo e ampliar público AGORA, antes que o ROAS de 9× caia por saturação, é a maior alavanca."
+    },
+    "recomendacoes": [
+      {
+        "acao": "Renovar os criativos FRIO (vídeo e foto) e ampliar o público",
+        "justificativa": "Frequência ~5× indica fadiga; criativos novos no mesmo ângulo sustentam o ROAS de 9×.",
+        "impacto": "alto"
+      },
+      {
+        "acao": "Escalar a Advantage+ (Adv+ AUTO, ROAS 5,79×) com mais orçamento",
+        "justificativa": "Menor CPM (R$5,05) e escala automática — espaço para crescer com eficiência.",
+        "impacto": "alto"
+      },
+      {
+        "acao": "Revisar a campanha SDR (sem ROAS de compra)",
+        "justificativa": "CTR 1,12% e sem retorno de compra; redirecionar verba para os criativos que convertem.",
+        "impacto": "médio"
+      }
+    ],
+    "sugestao_anuncio": {
+      "publico_alvo": "18–34 (núcleo das compras), lookalike dos compradores + exclusão de quem já viu 5×+ (combate à fadiga).",
+      "angulo_criativo": "Novo Reel testemunho na linha mensagem (YHWH/Ezequiel) — ângulo de maior CTR no orgânico — em formato FRIO foto/vídeo (os de melhor ROAS).",
+      "produto_a_empurrar": "Camiseta da linha mensagem campeã (definir pela Loja quando a chave_aplicacao entrar).",
+      "baseado_em": "FRIO foto (9,35×) + FRIO vídeo (8,86×) × ângulo de mensagem do orgânico × frequência ~5× pedindo criativo novo."
+    }
+  }
 }
