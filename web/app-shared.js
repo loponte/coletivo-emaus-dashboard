@@ -91,6 +91,23 @@ async function loadIdentity() {
   } catch (_) { /* rodando local, fora do Access — botão segue como link simples */ }
 }
 
+// ---------- identidade do header (logo + nome + subtítulo) ----------
+// Roda em TODAS as páginas, inclusive no estado "aguardando credencial".
+// Logo default = ícone Emaús LOCAL (não depende de URL externa do Instagram, que expira).
+function setIdentity(opts) {
+  const o = opts || {};
+  const pic = $('acc-pic');
+  if (pic) {
+    pic.classList.remove('object-cover');
+    pic.classList.add('object-contain', 'p-1');
+    pic.style.display = '';
+    pic.onerror = () => { pic.style.display = 'none'; };
+    pic.src = o.pic || 'assets/emaus-icon-white.png';
+  }
+  if (o.name != null && $('acc-name')) $('acc-name').textContent = o.name;
+  if (o.sub != null && $('acc-followers')) $('acc-followers').textContent = o.sub;
+}
+
 // ---------- MENU entre páginas ----------
 // Injeta os links de página (Orgânico/Anúncios/Loja) na sidebar e no drawer.
 // `active` = chave da página atual ('organico' | 'anuncios' | 'loja').

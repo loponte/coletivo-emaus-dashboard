@@ -19,39 +19,86 @@
     { "date": "2026-06-21", "spend": 1150.0, "ctr": 1.7 }
   ],
   "by_campaign": [
-    { "nome": "Reel YHWH — alcance", "status": "ACTIVE", "spend": 1980.0, "impressions": 268000, "ctr": 1.8, "cpc": 0.41, "cpm": 7.39, "reach": 92000, "frequency": 2.91, "roas": 3.1 },
-    { "nome": "Conversão site — camisetas mensagem", "status": "ACTIVE", "spend": 1640.0, "impressions": 198000, "ctr": 1.6, "cpc": 0.52, "cpm": 8.28, "reach": 61000, "frequency": 3.25, "roas": 2.6 },
-    { "nome": "Found by Jesus — engajamento", "status": "PAUSED", "spend": 720.0, "impressions": 96000, "ctr": 1.1, "cpc": 0.68, "cpm": 7.5, "reach": 28000, "frequency": 3.43, "roas": 1.2 },
-    { "nome": "Remarketing 7d — carrinho", "status": "ACTIVE", "spend": 480.0, "impressions": 50000, "ctr": 1.4, "cpc": 0.69, "cpm": 9.6, "reach": 11000, "frequency": 4.55, "roas": 4.8 }
+    { "nome": "Reel YHWH — alcance", "status": "ACTIVE", "spend": 1980.0, "impressions": 268000, "ctr": 1.8, "cpc": 0.41, "cpm": 7.39, "reach": 92000, "frequency": 2.91, "roas": 3.1, "results": 142, "cpr": 13.94 },
+    { "nome": "Conversão site — camisetas mensagem", "status": "ACTIVE", "spend": 1640.0, "impressions": 198000, "ctr": 1.6, "cpc": 0.52, "cpm": 8.28, "reach": 61000, "frequency": 3.25, "roas": 2.6, "results": 108, "cpr": 15.19 },
+    { "nome": "Found by Jesus — engajamento", "status": "PAUSED", "spend": 720.0, "impressions": 96000, "ctr": 1.1, "cpc": 0.68, "cpm": 7.5, "reach": 28000, "frequency": 3.43, "roas": 1.2, "results": 18, "cpr": 40.0 },
+    { "nome": "Remarketing 7d — carrinho", "status": "ACTIVE", "spend": 480.0, "impressions": 50000, "ctr": 1.4, "cpc": 0.69, "cpm": 9.6, "reach": 11000, "frequency": 4.55, "roas": 4.8, "results": 44, "cpr": 10.91 }
   ],
-  "audiencia": {
-    "age": { "18-24": 41, "25-34": 33, "35-44": 16, "45-54": 7, "55+": 3 },
-    "gender": { "F": 58, "M": 41, "U": 1 },
-    "placement": { "Reels": 47, "Feed": 28, "Stories": 19, "Explore": 6 }
-  },
+  "by_ad": [
+    { "ad_id": "ad1", "nome": "Reel YHWH testemunho", "campanha": "Reel YHWH — alcance", "adset": "Frio LAL 1%", "thumbnail": "assets/emaus-icon-white.png", "spend": 980.0, "impressions": 120000, "ctr": 2.1, "cpc": 0.39, "cpm": 8.17, "reach": 56000, "frequency": 2.4, "roas": 5.2, "results": 120, "cpr": 8.17, "quality_ranking": "ABOVE_AVERAGE", "engagement_rate_ranking": "ABOVE_AVERAGE", "conversion_rate_ranking": "AVERAGE", "is_video": true, "saturado": false },
+    { "ad_id": "ad2", "nome": "Carrossel camiseta mensagem", "campanha": "Conversão site — camisetas mensagem", "adset": "Conversão site", "thumbnail": null, "spend": 640.0, "impressions": 80000, "ctr": 1.7, "cpc": 0.47, "cpm": 8.0, "reach": 31000, "frequency": 2.0, "roas": 3.4, "results": 70, "cpr": 9.14, "quality_ranking": "AVERAGE", "engagement_rate_ranking": "AVERAGE", "conversion_rate_ranking": "AVERAGE", "is_video": false, "saturado": false },
+    { "ad_id": "ad3", "nome": "Foto camiseta preta", "campanha": "Conversão site — camisetas mensagem", "adset": "Conversão site", "thumbnail": null, "spend": 520.0, "impressions": 45000, "ctr": 1.5, "cpc": 0.55, "cpm": 8.4, "reach": 16000, "frequency": 3.1, "roas": 2.6, "results": 40, "cpr": 13.0, "quality_ranking": null, "engagement_rate_ranking": null, "conversion_rate_ranking": null, "is_video": false, "saturado": false },
+    { "ad_id": "ad4", "nome": "Found by Jesus v1", "campanha": "Found by Jesus — engajamento", "adset": "Frio interesses", "thumbnail": null, "spend": 700.0, "impressions": 60000, "ctr": 0.9, "cpc": 0.74, "cpm": 7.5, "reach": 13000, "frequency": 4.6, "roas": 1.1, "results": 12, "cpr": 58.33, "quality_ranking": "BELOW_AVERAGE_20", "engagement_rate_ranking": "BELOW_AVERAGE_35", "conversion_rate_ranking": "BELOW_AVERAGE_20", "is_video": true, "saturado": true }
+  ],
+  "video": [
+    { "ad_id": "ad1", "nome": "Reel YHWH testemunho", "thumbnail": "assets/emaus-icon-white.png", "impressions": 120000, "plays_3s": 90000, "thruplay": 32000, "hook_rate": 26.7, "p25": 75000, "p50": 48000, "p75": 28000, "p100": 18000, "p25_pct": 83, "p50_pct": 53, "p75_pct": 31, "p100_pct": 20, "avg_watch_s": 9.2 },
+    { "ad_id": "ad4", "nome": "Found by Jesus v1", "thumbnail": null, "impressions": 60000, "plays_3s": 30000, "thruplay": 7000, "hook_rate": 11.7, "p25": 22000, "p50": 11000, "p75": 5000, "p100": 2500, "p25_pct": 73, "p50_pct": 37, "p75_pct": 17, "p100_pct": 8, "avg_watch_s": 4.1 }
+  ],
+  "video_overview": { "hook_rate": 21.7, "p100_pct": 17, "avg_watch_s": 6.7, "video_ads": 2 },
+  "candidatos_anuncio": [
+    { "id": "p1", "permalink": "https://www.instagram.com/p/exemplo1/", "thumbnail": "assets/emaus-icon-white.png", "format": "Reels", "date_label": "27/05/2026", "caption": "E se Jesus montasse um time? Mas não um time dos mais fortes…", "reach": 39818, "engagement": 4799, "eng_rate": 12.05, "saved": 236, "shares": 549, "avg_watch_time": 12500, "score": 95, "motivo": "Reel forte organicamente: 549 compart., 236 salvos, 12.05% eng., 12.5s assistidos.", "hypothesis": "Reel forte organicamente: 549 compart., 236 salvos, 12.05% eng., 12.5s assistidos." },
+    { "id": "p2", "permalink": "https://www.instagram.com/p/exemplo2/", "thumbnail": null, "format": "Carrossel", "date_label": "12/06/2026", "caption": "3 versículos pra começar a semana firmado.", "reach": 28110, "engagement": 2980, "eng_rate": 10.6, "saved": 410, "shares": 190, "avg_watch_time": null, "score": 78, "motivo": "Carrossel forte organicamente: 190 compart., 410 salvos, 10.6% eng.", "hypothesis": "Carrossel forte organicamente: 190 compart., 410 salvos, 10.6% eng." },
+    { "id": "p3", "permalink": "https://www.instagram.com/p/exemplo3/", "thumbnail": null, "format": "Reels", "date_label": "03/06/2026", "caption": "A Vila Nazaré entra em campo mais uma vez!", "reach": 34503, "engagement": 2928, "eng_rate": 8.5, "saved": 120, "shares": 240, "avg_watch_time": 9800, "score": 64, "motivo": "Reel forte organicamente: 240 compart., 120 salvos, 8.5% eng., 9.8s assistidos.", "hypothesis": "Reel forte organicamente: 240 compart., 120 salvos, 8.5% eng., 9.8s assistidos." }
+  ],
   "ai": {
     "_source": "exemplo",
     "diagnostico": {
       "funcionando": [
         "Remarketing de carrinho com ROAS 4.8× — escala segura.",
-        "Criativo do Reel YHWH puxa CTR 1.8% (acima da média da conta)."
+        "Criativo 'Reel YHWH testemunho' lidera (ROAS 5.2×, hook rate 26.7%)."
       ],
       "travando": [
-        "Campanha 'Found by Jesus' com ROAS 1.2 e frequência 3.4× — fadiga de criativo.",
+        "Criativo 'Found by Jesus v1' saturado (ROAS 1.1, freq 4.6×, hook 11.7%).",
         "Frequência geral 3.3× indica audiência saturando; faltam criativos novos."
       ],
       "maior_gap": "O remarketing converte (4.8×) mas é pequeno (R$480). Há espaço para escalar o público quente antes de gastar mais em frio."
     },
     "recomendacoes": [
       { "acao": "Escalar o remarketing de 7d (ROAS 4.8×) e ampliar a janela para 14d", "justificativa": "Melhor ROAS da conta com gasto baixo — dinheiro na mesa.", "impacto": "alto" },
-      { "acao": "Pausar/renovar o criativo de 'Found by Jesus' (ROAS 1.2, freq 3.4×)", "justificativa": "Frequência alta + ROAS baixo = fadiga; está queimando verba.", "impacto": "alto" },
-      { "acao": "Subir 2–3 criativos novos no padrão do Reel YHWH", "justificativa": "É o ângulo de maior CTR; variações reduzem a fadiga geral.", "impacto": "médio" }
+      { "acao": "Pausar/renovar o criativo 'Found by Jesus v1' (ROAS 1.1, freq 4.6×)", "justificativa": "Frequência alta + ROAS baixo + hook fraco = fadiga; está queimando verba.", "impacto": "alto", "economia_projetada": "Pausar realoca ~R$ 700/período do criativo saturado para o de melhor retorno." },
+      { "acao": "Subir 2–3 criativos novos no padrão do Reel YHWH", "justificativa": "É o ângulo de maior CTR e retenção; variações reduzem a fadiga geral.", "impacto": "médio" }
     ],
     "sugestao_anuncio": {
       "publico_alvo": "Mulheres 18–34, fãs de conteúdo cristão/streetwear, lookalike 1% dos compradores + remarketing 14d.",
       "angulo_criativo": "Reel testemunho na voz de mensagem (YHWH/Ezequiel) — clímax emocional e CTA seco pro site.",
       "produto_a_empurrar": "Camiseta Oversized YHWH Preta (campeã de receita na Loja) — repor antes de subir o anúncio.",
       "baseado_em": "Melhor reel orgânico (YHWH) × campanha de maior CTR × produto nº1 em receita."
-    }
+    },
+    "roteiro_anuncio": [
+      {
+        "conceito": "Escalar como anúncio o Reel YHWH que viralizou no orgânico",
+        "baseado_em": "Reels (score 95) — 549 compart., 12.05% eng., 12.5s assistidos.",
+        "objetivo": "conversão",
+        "publico_alvo": "Lookalike 1% dos compradores + remarketing 7–14 dias.",
+        "gancho_3s": "Abrir com a pergunta de impacto que prendeu no orgânico: 'E se Jesus montasse um time?'.",
+        "estrutura": [
+          "Gancho do reel que reteve (pergunta de impacto)",
+          "Peça real no corpo, em cena de quebrada",
+          "Clímax na voz de mensagem (YHWH)",
+          "Oferta + CTA seco pro site"
+        ],
+        "prova_social": "549 compartilhamentos no post orgânico original.",
+        "oferta": "Frete grátis na primeira compra desta semana.",
+        "cta": "Compre no site — link no anúncio.",
+        "produto": "Camiseta Oversized YHWH Preta (campeã de receita)."
+      },
+      {
+        "conceito": "Renovar o ângulo de 'Found by Jesus' que saturou",
+        "baseado_em": "Criativo saturado (freq 4.6×, ROAS 1.1) — trocar o gancho.",
+        "objetivo": "conversão",
+        "publico_alvo": "Frio por interesses cristãos + retargeting de engajadores 30d.",
+        "gancho_3s": "Trocar a abertura lenta por um corte de reação real nos 2 primeiros segundos.",
+        "estrutura": [
+          "Corte de reação nos 2s iniciais",
+          "Peça real em close",
+          "Depoimento curto",
+          "CTA + oferta"
+        ],
+        "prova_social": "Comentários reais do público engajado.",
+        "oferta": "Cupom de 10% por tempo limitado.",
+        "cta": "Garanta a sua — link no anúncio.",
+        "produto": "Linha Found by Jesus."
+      }
+    ]
   }
 }

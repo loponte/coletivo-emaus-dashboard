@@ -479,6 +479,7 @@ _ADS_SCHEMA = {
                     "acao": {"type": "string"},
                     "justificativa": {"type": "string"},
                     "impacto": {"type": "string", "enum": ["alto", "médio", "baixo"]},
+                    "economia_projetada": {"type": "string"},
                 },
                 "required": ["acao", "justificativa", "impacto"],
             },
@@ -493,42 +494,84 @@ _ADS_SCHEMA = {
             },
             "required": ["publico_alvo", "angulo_criativo", "produto_a_empurrar", "baseado_em"],
         },
+        "roteiro_anuncio": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "conceito": {"type": "string"},
+                    "baseado_em": {"type": "string"},
+                    "objetivo": {"type": "string"},
+                    "publico_alvo": {"type": "string"},
+                    "gancho_3s": {"type": "string"},
+                    "estrutura": {"type": "array", "items": {"type": "string"}},
+                    "prova_social": {"type": "string"},
+                    "oferta": {"type": "string"},
+                    "cta": {"type": "string"},
+                    "produto": {"type": "string"},
+                },
+                "required": ["conceito", "gancho_3s", "estrutura", "cta"],
+            },
+        },
     },
-    "required": ["diagnostico", "recomendacoes", "sugestao_anuncio"],
+    "required": ["diagnostico", "recomendacoes", "sugestao_anuncio", "roteiro_anuncio"],
 }
 
 _ADS_SYSTEM = (
     "Você é gestor de tráfego pago do Coletivo Emaús (streetwear cristão, ~270k no "
     "Instagram, loja própria). Analise SOMENTE os dados de anúncios fornecidos; onde "
     "faltar dado, diga que falta — nunca invente número. Foque em ROAS, CTR, CPC, CPM e "
-    "FREQUÊNCIA (fadiga de criativo). PT-BR, objetivo e acionável. Na 'sugestao_anuncio', "
-    "CRUZE o melhor conteúdo orgânico, a campanha que mais performa e o produto campeão da "
-    "loja para propor o próximo anúncio (público, ângulo de criativo, produto, base)."
+    "FREQUÊNCIA (fadiga de criativo), na performance POR CRIATIVO e na RETENÇÃO DE VÍDEO "
+    "(hook rate, % que assiste até o fim). Objetivo central: GASTAR MENOS e CONVERTER MAIS. "
+    "PT-BR, objetivo e acionável. REGRA DE MARCA INEGOCIÁVEL: a peça no corpo é sempre real, "
+    "nunca gerada por IA — a IA só cria cenário/atmosfera, jamais o produto vestido."
 )
 
 
 def _ads_payload(ads_body: dict, organico_context: dict | None) -> str:
+    by_ad = ads_body.get("by_ad") or []
+    vids = ads_body.get("video") or []
     ctx = {
         "periodo": ads_body.get("period"),
         "visao_geral": ads_body.get("overview"),
         "por_campanha": ads_body.get("by_campaign"),
+        "top_criativos": [
+            {"nome": a.get("nome"), "roas": a.get("roas"), "ctr": a.get("ctr"),
+             "frequencia": a.get("frequency"), "spend": a.get("spend"),
+             "is_video": a.get("is_video"), "saturado": a.get("saturado")}
+            for a in by_ad[:5]
+        ],
+        "retencao_video": {
+            "agregado": ads_body.get("video_overview"),
+            "top": [{"nome": v.get("nome"), "hook_rate": v.get("hook_rate"),
+                     "p100_pct": v.get("p100_pct"), "avg_watch_s": v.get("avg_watch_s")}
+                    for v in vids[:3]],
+        },
         "publico": ads_body.get("audiencia"),
-        "contexto_organico": organico_context or "indisponível",
+        "contexto_organico_e_loja": organico_context or "indisponível",
     }
     return json.dumps(ctx, ensure_ascii=False, indent=1)
 
 
 def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
-    """Diagnóstico + recomendações + sugestão de anúncio para a página de Anúncios.
+    """Diagnóstico + recomendações + sugestão + ROTEIRO de anúncio para a página de Anúncios.
     `ads_body` = saída de ads_analyze.analyze(). Fallback factual se a IA falhar."""
     prompt = (
         _ADS_SYSTEM
         + "\n\nDADOS (JSON):\n" + _ads_payload(ads_body, organico_context)
-        + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava/desperdiça verba — "
-          "olhe fadiga por frequência e ROAS baixo, maior gap), (2) 3 a 5 recomendações por "
-          "impacto (escalar o que tem ROAS alto, pausar/renovar criativo fatigado, testar "
-          "novos ângulos), e (3) UMA sugestao_anuncio cruzando o melhor conteúdo orgânico × "
-          "a campanha de melhor performance × o produto campeão da loja."
+        + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava/desperdiça verba — olhe "
+          "fadiga por frequência, ROAS baixo e criativos saturados, e o maior gap); "
+          "(2) 3 a 5 recomendações por impacto (escalar o criativo de melhor ROAS, "
+          "pausar/renovar o fatigado, testar novos ângulos) — quando der para estimar a "
+          "verba realocada/economizada A PARTIR DOS NÚMEROS dados, preencha 'economia_projetada' "
+          "(ex.: 'realoca ~R$X/período do criativo saturado'); senão omita o campo, nunca invente; "
+          "(3) UMA sugestao_anuncio cruzando melhor conteúdo orgânico × campanha de melhor "
+          "performance × produto campeão da loja; e (4) 1 a 2 itens em 'roteiro_anuncio' — "
+          "conceitos de criativo PAGO focados em conversão: um escalando o que já funciona "
+          "(melhor criativo/campanha), e, se houver candidato orgânico forte, outro transformando "
+          "um reel que viralizou em anúncio. Cada roteiro: conceito, baseado_em, objetivo, "
+          "publico_alvo, gancho_3s (o que prende nos 3 primeiros segundos), estrutura (beats), "
+          "prova_social, oferta, cta (com chamada pro site) e produto. Lembre: a peça vestida é real."
     )
     parsed, reason = _call_gemini(prompt, _ADS_SCHEMA, 0.6)
     return parsed if parsed is not None else _ads_fallback(ads_body, reason)
@@ -537,8 +580,11 @@ def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
 def _ads_fallback(ads_body: dict, reason: str) -> dict:
     ov = ads_body.get("overview", {})
     camps = ads_body.get("by_campaign") or []
+    ads = ads_body.get("by_ad") or []
+    cands = ads_body.get("candidatos_anuncio") or []
     best = max(camps, key=lambda c: (c.get("roas") or 0), default=None)
     worst = min(camps, key=lambda c: (c.get("roas") if c.get("roas") is not None else 9e9), default=None)
+    sat = next((a for a in ads if a.get("saturado")), None)
 
     funcionando, travando = [], []
     if best and best.get("roas"):
@@ -547,6 +593,8 @@ def _ads_fallback(ads_body: dict, reason: str) -> dict:
         funcionando.append(f"CTR médio da conta: {ov.get('ctr')}%.")
     if worst and (worst.get("roas") is not None) and worst is not best:
         travando.append(f"'{worst.get('nome')}' com ROAS {worst.get('roas')}× — candidata a pausar/renovar.")
+    if sat:
+        travando.append(f"Criativo '{sat.get('nome')}' saturado (frequência {sat.get('frequency')}×).")
     if (ov.get("frequency") or 0) >= 3:
         travando.append(f"Frequência {ov.get('frequency')}× sugere fadiga de criativo.")
 
@@ -560,12 +608,49 @@ def _ads_fallback(ads_body: dict, reason: str) -> dict:
                      "justificativa": "Mais retorno por real investido; aumentar orçamento com cautela.",
                      "impacto": "alto"})
     if worst and worst is not best:
-        recs.append({"acao": f"Pausar/renovar '{worst.get('nome')}'",
-                     "justificativa": "ROAS baixo e/ou frequência alta indicam desperdício.",
-                     "impacto": "alto"})
-    recs.append({"acao": "Subir criativos novos no ângulo de maior CTR",
+        rec = {"acao": f"Pausar/renovar '{worst.get('nome')}'",
+               "justificativa": "ROAS baixo e/ou frequência alta indicam desperdício.",
+               "impacto": "alto"}
+        if worst.get("spend"):
+            rec["economia_projetada"] = (
+                f"Realoca ~R$ {worst['spend']:.2f} do período da campanha de pior ROAS "
+                f"para a de melhor retorno.")
+        recs.append(rec)
+    recs.append({"acao": "Subir criativos novos no ângulo de maior CTR/retenção",
                  "justificativa": "Variações reduzem a fadiga e sustentam o CTR.",
                  "impacto": "médio"})
+
+    # roteiro de anúncio factual: prioriza um candidato orgânico forte; senão a melhor campanha
+    roteiro = []
+    if cands:
+        c0 = cands[0]
+        prova = f"{int(c0.get('shares'))} compart. no orgânico" if c0.get("shares") else "Reações reais do público."
+        roteiro.append({
+            "conceito": "Escalar como anúncio o conteúdo que já viralizou no orgânico",
+            "baseado_em": f"{c0.get('format')} (score {c0.get('score')}) — {c0.get('motivo')}",
+            "objetivo": "conversão",
+            "publico_alvo": "Lookalike dos compradores + remarketing 7–14 dias.",
+            "gancho_3s": "Abrir com o trecho de maior retenção do conteúdo orgânico.",
+            "estrutura": ["Gancho do reel que reteve", "Peça real no corpo em cena",
+                          "Prova/reação do público", "Oferta + CTA pro site"],
+            "prova_social": prova,
+            "oferta": "(definir a oferta da semana)",
+            "cta": "Compre no site — link no anúncio.",
+            "produto": "Produto campeão de receita da loja (repor antes de anunciar).",
+        })
+    elif best:
+        roteiro.append({
+            "conceito": f"Escalar o ângulo da campanha de melhor ROAS ('{best.get('nome')}')",
+            "baseado_em": f"Melhor ROAS ({best.get('roas')}×) no período.",
+            "objetivo": "conversão",
+            "publico_alvo": "Lookalike dos compradores + remarketing recente.",
+            "gancho_3s": "Repetir o gancho do criativo de maior CTR.",
+            "estrutura": ["Gancho de maior CTR", "Peça real no corpo", "Benefício/mensagem", "Oferta + CTA"],
+            "prova_social": "Depoimentos/reações reais.",
+            "oferta": "(definir a oferta da semana)",
+            "cta": "Compre no site — link no anúncio.",
+            "produto": "Produto campeão de receita da loja.",
+        })
 
     return {
         "_source": "fallback",
@@ -579,11 +664,8 @@ def _ads_fallback(ads_body: dict, reason: str) -> dict:
         "sugestao_anuncio": {
             "publico_alvo": "Lookalike dos compradores + remarketing recente (defina ao conectar a conta).",
             "angulo_criativo": "Reel testemunho na voz de mensagem (maior CTR orgânico).",
-            "produto_a_empurrar": (organico_or_loja_hint(ads_body)),
+            "produto_a_empurrar": "Produto campeão de receita da loja (repor antes de anunciar).",
             "baseado_em": "Melhor campanha por ROAS × ângulo de maior CTR.",
         },
+        "roteiro_anuncio": roteiro,
     }
-
-
-def organico_or_loja_hint(ads_body: dict) -> str:
-    return "Produto campeão de receita da loja (repor antes de anunciar)."

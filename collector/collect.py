@@ -287,6 +287,63 @@ def run_loja(no_ai: bool = False) -> None:
             _write_status(LOJA_JSON, "error", str(exc))
 
 
+def _numf(x) -> float:
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _motivo_candidato(p: dict) -> str:
+    """Texto factual de por que um conteúdo orgânico merece virar anúncio (sem IA)."""
+    bits = []
+    if _numf(p.get("shares")):
+        bits.append(f"{int(_numf(p.get('shares')))} compart.")
+    if _numf(p.get("saved")):
+        bits.append(f"{int(_numf(p.get('saved')))} salvos")
+    if p.get("eng_rate") is not None:
+        bits.append(f"{p.get('eng_rate')}% eng.")
+    if p.get("format") == "Reels" and _numf(p.get("avg_watch_time")):
+        bits.append(f"{round(_numf(p.get('avg_watch_time')) / 1000, 1)}s assistidos")
+    head = "Reel" if p.get("format") == "Reels" else (p.get("format") or "Conteúdo")
+    return (f"{head} forte organicamente: " + ", ".join(bits) + ".") if bits \
+        else f"{head} de bom desempenho orgânico."
+
+
+def _candidatos_anuncio(dash: dict, limit: int = 6) -> list[dict]:
+    """Ranqueia conteúdos orgânicos (30d) por 'merece virar anúncio'. Score 100% factual:
+    propagação (shares) + intenção (saved) + engajamento + retenção, bônus p/ Reels (vídeo)."""
+    w = (dash.get("analysis", {}).get("windows", {}) or {}).get("30d", {}) or {}
+    pool = {}
+    for key in ("top_engagement", "top_reach", "top_reels"):
+        for p in (w.get(key) or []):
+            if p.get("id"):
+                pool.setdefault(p["id"], p)
+    items = list(pool.values())
+    if not items:
+        return []
+    mx = lambda f: (max((_numf(p.get(f)) for p in items), default=0.0) or 1.0)
+    m_sh, m_sv, m_eng, m_wt = mx("shares"), mx("saved"), mx("eng_rate"), mx("avg_watch_time")
+    out = []
+    for p in items:
+        score = 100 * (0.30 * _numf(p.get("shares")) / m_sh
+                       + 0.25 * _numf(p.get("saved")) / m_sv
+                       + 0.25 * _numf(p.get("eng_rate")) / m_eng
+                       + 0.20 * _numf(p.get("avg_watch_time")) / m_wt)
+        if (p.get("format") or "") == "Reels":
+            score = min(100.0, score * 1.1)
+        out.append({
+            "id": p.get("id"), "permalink": p.get("permalink"), "thumbnail": p.get("thumbnail"),
+            "format": p.get("format"), "date_label": p.get("date_label"),
+            "caption": (p.get("caption") or "")[:160],
+            "reach": p.get("reach"), "engagement": p.get("engagement"), "eng_rate": p.get("eng_rate"),
+            "saved": p.get("saved"), "shares": p.get("shares"), "avg_watch_time": p.get("avg_watch_time"),
+            "score": round(score), "motivo": _motivo_candidato(p), "hypothesis": _motivo_candidato(p),
+        })
+    out.sort(key=lambda c: c["score"], reverse=True)
+    return out[:limit]
+
+
 def run_ads(no_ai: bool = False) -> None:
     """Coleta de Anúncios (Meta Ads), tolerante a falha. Escreve ads.json.
     Sem ADS_ACCESS_TOKEN/ADS_ACCOUNT_ID → status awaiting (o ads.json semente do MCP,
@@ -316,18 +373,50 @@ def run_ads(no_ai: bool = False) -> None:
             _write_status(ADS_JSON, raw.get("status", "error"), raw.get("reason"))
             return
         body = ads_analyze.analyze(raw)
+        # ponte ORGÂNICO→ANÚNCIO: ranqueia conteúdos orgânicos que merecem virar anúncio
+        try:
+            if DASHBOARD_JSON.exists():
+                dash = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8"))
+                cands = _candidatos_anuncio(dash)
+                if cands:
+                    body["candidatos_anuncio"] = cands
+        except (json.JSONDecodeError, OSError):
+            dash = {}
         ai = None
         if not no_ai:
             import gemini
-            # contexto orgânico (do dashboard.json) para o cruzamento na sugestão de anúncio
+            # contexto orgânico + loja para o cruzamento (sugestão e roteiro de anúncio)
             org_ctx = {"tom": "linha mensagem (YHWH/Ezequiel/Found by Jesus)"}
             try:
-                if DASHBOARD_JSON.exists():
-                    dash = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8"))
-                    te = (dash.get("analysis", {}).get("windows", {}).get("30d", {}).get("top_engagement") or [])
-                    if te:
-                        org_ctx["melhor_conteudo"] = {"formato": te[0].get("format"),
-                                                      "legenda": (te[0].get("caption") or "")[:160]}
+                w30 = (dash.get("analysis", {}).get("windows", {}) or {}).get("30d", {}) or {}
+                te = w30.get("top_engagement") or []
+                if te:
+                    org_ctx["melhor_conteudo"] = {"formato": te[0].get("format"),
+                                                  "legenda": (te[0].get("caption") or "")[:160]}
+                org_ctx["top_reels"] = [
+                    {"formato": r.get("format"), "legenda": (r.get("caption") or "")[:120],
+                     "views": r.get("views"), "eng_rate": r.get("eng_rate"),
+                     "shares": r.get("shares"), "saved": r.get("saved"),
+                     "tempo_medio_s": round(_numf(r.get("avg_watch_time")) / 1000, 1) if r.get("avg_watch_time") else None}
+                    for r in (w30.get("top_reels") or [])[:3]
+                ]
+            except (AttributeError, TypeError):
+                pass
+            cands = body.get("candidatos_anuncio") or []
+            if cands:
+                org_ctx["candidatos_anuncio"] = [
+                    {"formato": c["format"], "score": c["score"], "motivo": c["motivo"],
+                     "legenda": c["caption"], "eng_rate": c["eng_rate"], "shares": c["shares"]}
+                    for c in cands[:5]
+                ]
+            # best-sellers da Loja (só se a loja já estiver autenticada — tolerante)
+            try:
+                if LOJA_JSON.exists():
+                    lj = json.loads(LOJA_JSON.read_text(encoding="utf-8"))
+                    if lj.get("status") == "ok":
+                        bs = ((lj.get("windows") or {}).get("30d") or {}).get("mais_vendidos") or []
+                        if bs:
+                            org_ctx["best_sellers_loja"] = bs[:3]
             except (json.JSONDecodeError, OSError):
                 pass
             ai = gemini.generate_ads(body, org_ctx)

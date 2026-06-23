@@ -24,6 +24,7 @@ async function boot() {
   buildNav();                          // nav de seções + período (organico)
   bindShellControls();                 // hambúrguer/drawer/tema (shared)
   applyTheme(currentTheme(), false);   // aplica tema salvo antes de renderizar
+  setIdentity({});                     // logo Emaús local (nome/sub vêm do renderStatic)
   window.__rerender = () => { if (DATA) { renderStatic(); setWindow(WINDOW); } };
   try {
     const res = await fetch('data/dashboard.json', { cache: 'no-store' });
@@ -64,8 +65,7 @@ function renderStatic() {
   const a = DATA.account || {};
   $('acc-name').textContent = '@' + (a.username || 'coletivo_emaus');
   $('acc-followers').textContent = nf(a.followers) + ' seguidores';
-  if (a.profile_picture_url) $('acc-pic').src = a.profile_picture_url;
-  $('acc-pic').onerror = () => { $('acc-pic').style.display = 'none'; };
+  // logo é o ícone Emaús local (setIdentity no boot) — não usamos mais a URL do IG (expira)
   const upTxt = 'Atualizado em ' + new Date(DATA.generated_at).toLocaleString('pt-BR');
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;

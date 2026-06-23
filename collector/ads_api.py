@@ -32,6 +32,17 @@ _TIMEOUT = 60
 _INSIGHT_FIELDS = ("spend,impressions,clicks,ctr,cpc,cpm,reach,frequency,"
                    "actions,action_values,purchase_roas")
 
+# Nível de ANÚNCIO (criativo individual): performance + retenção de vídeo + rankings de
+# qualidade. Vídeo só vem para criativos de vídeo; rankings vêm "UNKNOWN" com baixo volume.
+_AD_FIELDS = ("ad_id,ad_name,adset_id,adset_name,campaign_name,"
+              "spend,impressions,clicks,ctr,cpc,cpm,reach,frequency,"
+              "actions,action_values,purchase_roas,"
+              "quality_ranking,engagement_rate_ranking,conversion_rate_ranking,"
+              "video_p25_watched_actions,video_p50_watched_actions,"
+              "video_p75_watched_actions,video_p100_watched_actions,"
+              "video_avg_time_watched_actions,video_play_actions,"
+              "video_thruplay_watched_actions")
+
 
 def has_creds() -> bool:
     return bool(TOKEN and _ACCT)
@@ -84,6 +95,34 @@ def _insights(extra: dict) -> list[dict]:
     return out
 
 
+def _creatives() -> dict:
+    """Mapa ad_id -> thumbnail (chamada de OBJETO, não-insights). Tolerante:
+    se falhar, devolve {} e os criativos aparecem com placeholder no front."""
+    out: dict[str, str] = {}
+    data = _get(f"act_{_ACCT}/ads",
+                {"fields": "id,name,creative{thumbnail_url,image_url,video_id}", "limit": 200})
+    if data.get("error"):
+        print(f"  [ads] criativos indisponíveis: {data['error'].get('message')}", file=sys.stderr)
+        return out
+    rows = list(data.get("data", []))
+    nxt = (data.get("paging") or {}).get("next")
+    guard = 0
+    while nxt and guard < 20:
+        try:
+            r = requests.get(nxt, timeout=_TIMEOUT).json()
+        except Exception:
+            break
+        rows.extend(r.get("data", []))
+        nxt = (r.get("paging") or {}).get("next")
+        guard += 1
+    for ad in rows:
+        cr = ad.get("creative") or {}
+        thumb = cr.get("thumbnail_url") or cr.get("image_url")
+        if ad.get("id") and thumb:
+            out[ad["id"]] = thumb
+    return out
+
+
 def collect_all(date_preset: str = "last_30d") -> dict:
     """Coleta insights da conta para a página de Anúncios. Tolerante: devolve
     status awaiting/error em vez de levantar quando faltar credencial."""
@@ -115,6 +154,12 @@ def collect_all(date_preset: str = "last_30d") -> dict:
     placement = _safe({"date_preset": date_preset, "level": "account",
                        "breakdowns": "publisher_platform,platform_position", "fields": "impressions"})
 
+    # Nível de ANÚNCIO (criativo) + retenção de vídeo + rankings — tolerante.
+    ads_rows = _safe({"date_preset": date_preset, "level": "ad",
+                      "fields": _AD_FIELDS, "limit": 200})
+    # Thumbnails dos criativos (chamada de objeto separada, tolerante).
+    thumbs = _creatives()
+
     ov = overview[0] if overview else {}
     ds, de = ov.get("date_start"), ov.get("date_stop")
     period = f"últimos 30 dias ({ds} – {de})" if ds and de else "últimos 30 dias"
@@ -129,6 +174,8 @@ def collect_all(date_preset: str = "last_30d") -> dict:
         "raw_age": age,
         "raw_gender": gender,
         "raw_placement": placement,
+        "raw_ads": ads_rows,
+        "thumb_by_ad_id": thumbs,
     }
 
 

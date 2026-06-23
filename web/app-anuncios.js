@@ -1,22 +1,30 @@
 /* app-anuncios.js — página Anúncios (Meta Ads).
    Depende de app-shared.js. Lê data/ads.json.
-   Seções: (1) visão geral · (2) performance por campanha · (3) público-alvo ·
-   (4) sugestão de anúncio (IA, cruzando orgânico + produto da Loja). */
+   9 seções (espelhando o Orgânico): (1) visão geral · (2) performance por campanha ·
+   (3) criativos · (4) retenção de vídeo · (5) público-alvo · (6) orgânico→anúncio ·
+   (7) diagnóstico · (8) recomendações · (9) roteiro de anúncio. */
 
 const ADS_NAV = [
   ['sec-ads-overview', 'Visão geral', 'layout-dashboard'],
   ['sec-ads-perf', 'Performance', 'bar-chart-3'],
+  ['sec-ads-creatives', 'Criativos', 'images'],
+  ['sec-ads-video', 'Retenção de vídeo', 'clapperboard'],
   ['sec-ads-audience', 'Público-alvo', 'users'],
-  ['sec-ads-suggestion', 'Sugestão de anúncio', 'sparkles'],
+  ['sec-ads-bridge', 'Orgânico → Anúncio', 'git-compare-arrows'],
+  ['sec-ads-diagnosis', 'Diagnóstico', 'stethoscope'],
+  ['sec-ads-recs', 'Recomendações', 'list-checks'],
+  ['sec-ads-script', 'Roteiro de anúncio', 'megaphone'],
 ];
 
 const ADS_IMP = { alto: C.red, 'médio': C.amber, baixo: C.slate };
+const ADS_FMT_COLOR = { Reels: C.pink, Carrossel: C.violet, Imagem: C.amber };
 let ADS = null;
 
 async function boot() {
   buildTopNav('anuncios');
   bindShellControls();
   applyTheme(currentTheme(), false);
+  setIdentity({ name: 'Coletivo Emaús', sub: 'Meta Business' });
   window.__rerender = () => { if (ADS && ADS.status === 'ok') render(); };
   loadIdentity();
   try {
@@ -40,7 +48,7 @@ function renderAwaiting() {
   $('content').innerHTML = awaitingCard({
     icon: 'megaphone',
     title: 'Anúncios — aguardando a conta de anúncios do Emaús',
-    message: 'Para ver gasto, ROAS, CTR, público-alvo e gerar sugestões de anúncio com IA, '
+    message: 'Para ver gasto, ROAS, CTR, público-alvo, criativos e gerar sugestões de anúncio com IA, '
       + 'preciso de acesso à <b>conta de anúncios do @coletivo_emaus</b> (Ad Account <code>act_…</code>). '
       + 'As contas hoje conectadas não têm campanhas. O token do Instagram orgânico não serve aqui.',
     hint: reason ? ('Detalhe técnico: ' + reason)
@@ -49,6 +57,7 @@ function renderAwaiting() {
   if ($('updated-at')) $('updated-at').textContent = 'Aguardando conta de anúncios';
 }
 
+// ---------- scaffolding das 9 seções ----------
 function scaffold() {
   const period = ADS.period ? ` · ${ADS.period}` : '';
   $('content').innerHTML = `
@@ -70,9 +79,25 @@ function scaffold() {
       <div class="card rounded-2xl p-5 overflow-x-auto"><div id="ads-campaigns"></div></div>
     </section>
 
+    <section id="sec-ads-creatives" class="scroll-mt-24 space-y-4">
+      <div class="flex items-center gap-2"><i data-lucide="images" class="w-5 h-5 text-brand-pink"></i>
+        <h2 class="font-display text-lg font-semibold text-white">3 · Criativos — o que escalar e o que pausar</h2></div>
+      <h3 class="text-sm font-medium text-brand-green flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4"></i> Top criativos (por ROAS)</h3>
+      <div class="grid grid-cols-2 lg:grid-cols-3 gap-4" id="ads-creatives-top"></div>
+      <h3 class="text-sm font-medium text-brand-red flex items-center gap-2 pt-2"><i data-lucide="flame" class="w-4 h-4"></i> Saturados — candidatos a pausar/renovar</h3>
+      <div class="grid grid-cols-2 lg:grid-cols-3 gap-4" id="ads-creatives-sat"></div>
+    </section>
+
+    <section id="sec-ads-video" class="scroll-mt-24 space-y-4">
+      <div class="flex items-center gap-2"><i data-lucide="clapperboard" class="w-5 h-5 text-brand-cyan"></i>
+        <h2 class="font-display text-lg font-semibold text-white">4 · Retenção de vídeo</h2></div>
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="ads-video-kpis"></div>
+      <div class="grid lg:grid-cols-2 gap-4" id="ads-video-list"></div>
+    </section>
+
     <section id="sec-ads-audience" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="users" class="w-5 h-5 text-brand-cyan"></i>
-        <h2 class="font-display text-lg font-semibold text-white">3 · Público-alvo</h2></div>
+        <h2 class="font-display text-lg font-semibold text-white">5 · Público-alvo</h2></div>
       <div class="grid lg:grid-cols-3 gap-4">
         <div class="card rounded-2xl p-5"><h3 class="font-medium text-white mb-4">Faixa etária</h3><div class="h-56"><canvas id="chart-ads-age"></canvas></div></div>
         <div class="card rounded-2xl p-5"><h3 class="font-medium text-white mb-4">Gênero</h3><div class="h-56"><canvas id="chart-ads-gender"></canvas></div></div>
@@ -80,16 +105,37 @@ function scaffold() {
       </div>
     </section>
 
-    <section id="sec-ads-suggestion" class="scroll-mt-24 space-y-4">
-      <div class="flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-brand-amber"></i>
-        <h2 class="font-display text-lg font-semibold text-white">4 · O que melhorar + sugestão de anúncio</h2>
+    <section id="sec-ads-bridge" class="scroll-mt-24 space-y-4">
+      <div class="flex items-center gap-2"><i data-lucide="git-compare-arrows" class="w-5 h-5 text-brand-amber"></i>
+        <h2 class="font-display text-lg font-semibold text-white">6 · Orgânico → Anúncio</h2></div>
+      <p class="text-sm text-slate-400 max-w-3xl">Conteúdos que já bombaram no feed e <b>merecem virar anúncio</b> — ranqueados por propagação (compart.), intenção (salvos), engajamento e retenção. O melhor criativo pago muitas vezes já existe no orgânico.</p>
+      <div class="grid lg:grid-cols-2 gap-3" id="ads-bridge"></div>
+    </section>
+
+    <section id="sec-ads-diagnosis" class="scroll-mt-24 space-y-4">
+      <div class="flex items-center gap-2"><i data-lucide="stethoscope" class="w-5 h-5 text-brand-blue"></i>
+        <h2 class="font-display text-lg font-semibold text-white">7 · Diagnóstico</h2>
         <span class="ml-2 text-[11px] px-2 py-0.5 rounded-full bg-ink-600 text-slate-400" id="ads-ai-badge">IA</span></div>
       <div class="grid lg:grid-cols-2 gap-4">
         <div class="card rounded-2xl p-5 border-brand-green/20"><h3 class="font-medium text-brand-green mb-3 flex items-center gap-2"><i data-lucide="circle-check" class="w-4 h-4"></i> Funcionando</h3><ul class="space-y-2 text-sm text-slate-300" id="ads-diag-ok"></ul></div>
         <div class="card rounded-2xl p-5 border-brand-red/20"><h3 class="font-medium text-brand-red mb-3 flex items-center gap-2"><i data-lucide="circle-alert" class="w-4 h-4"></i> Travando / desperdício</h3><ul class="space-y-2 text-sm text-slate-300" id="ads-diag-bad"></ul></div>
       </div>
+      <div class="card rounded-2xl p-5 bg-gradient-to-r from-brand-blue/10 to-transparent border-brand-blue/20">
+        <h3 class="text-sm font-semibold text-brand-blue mb-1">Maior gap / oportunidade agora</h3>
+        <p class="text-slate-200" id="ads-diag-gap"></p></div>
+    </section>
+
+    <section id="sec-ads-recs" class="scroll-mt-24 space-y-4">
+      <div class="flex items-center gap-2"><i data-lucide="list-checks" class="w-5 h-5 text-brand-green"></i>
+        <h2 class="font-display text-lg font-semibold text-white">8 · Recomendações — gastar menos, converter mais</h2></div>
       <div class="space-y-3" id="ads-recs"></div>
+    </section>
+
+    <section id="sec-ads-script" class="scroll-mt-24 space-y-4">
+      <div class="flex items-center gap-2"><i data-lucide="megaphone" class="w-5 h-5 text-brand-amber"></i>
+        <h2 class="font-display text-lg font-semibold text-white">9 · Roteiro de anúncio</h2></div>
       <div class="card rounded-2xl p-6 bg-gradient-to-br from-brand-amber/10 to-transparent border-brand-amber/20" id="ads-suggestion"></div>
+      <div class="space-y-4" id="ads-scripts"></div>
     </section>
 
     <footer class="pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line">
@@ -99,24 +145,28 @@ function scaffold() {
 }
 
 function render() {
-  const a = ADS.account || {};
-  if ($('acc-name')) $('acc-name').textContent = a.name || 'Coletivo Emaús';
-  if ($('acc-followers')) $('acc-followers').textContent = a.ad_account_id ? ('act_' + a.ad_account_id) : 'Meta Ads';
   const upTxt = 'Atualizado em ' + new Date(ADS.generated_at).toLocaleString('pt-BR');
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;
   renderKPIs();
   renderTrend();
   renderCampaigns();
+  renderCreatives();
+  renderVideo();
   renderAudience();
-  renderAI();
+  renderBridge();
+  renderDiagnosis();
+  renderRecs();
+  renderScript();
   if ($('ads-foot')) $('ads-foot').textContent = ADS.note || '';
   lucide.createIcons();
 }
 
+// ---------- 1 · visão geral ----------
 function renderKPIs() {
   const o = ADS.overview || {};
   const hasRoas = o.roas != null;
+  const fCol = o.frequency != null && o.frequency >= 3.5 ? C.red : C.slate;
   const cards = [
     ['Investimento', brl(o.spend), 'banknote', C.green],
     hasRoas ? ['ROAS', (o.roas != null ? o.roas.toFixed(2) + '×' : '—'), 'trending-up', C.violet]
@@ -125,7 +175,7 @@ function renderKPIs() {
     ['CPC', brl(o.cpc), 'coins', C.amber],
     ['CPM', brl(o.cpm), 'eye', C.cyan],
     ['Alcance', compact(o.reach), 'radar', C.pink],
-    ['Frequência', o.frequency != null ? o.frequency.toFixed(1) + '×' : '—', 'repeat', C.slate],
+    ['Frequência', o.frequency != null ? o.frequency.toFixed(1) + '×' : '—', 'repeat', fCol],
     ['Cliques', nf(o.clicks), 'pointer', C.blue],
   ];
   const wrap = $('ads-kpis'); wrap.innerHTML = '';
@@ -152,6 +202,9 @@ function renderTrend() {
   } });
 }
 
+// ---------- 2 · performance por campanha ----------
+function _freqCol(f) { return f == null ? C.slate : (f >= 3.5 ? C.red : f >= 2.5 ? C.amber : C.slate); }
+
 function renderCampaigns() {
   const arr = ADS.by_campaign || [];
   if (!arr.length) { $('ads-campaigns').innerHTML = '<p class="text-sm text-slate-500">Sem campanhas no período.</p>'; return; }
@@ -159,18 +212,119 @@ function renderCampaigns() {
     <td class="py-2 pr-4 text-white">${c.nome || '—'}</td>
     <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full ${c.status === 'ACTIVE' ? 'bg-brand-green/15 text-brand-green' : 'bg-slate-500/15 text-slate-400'}">${c.status || '—'}</span></td>
     <td class="py-2 pr-4 text-slate-300 tnum">${brl(c.spend)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${c.results != null ? nf(c.results) : '—'}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${c.ctr != null ? c.ctr.toFixed(2) + '%' : '—'}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${brl(c.cpc)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${c.roas != null ? c.roas.toFixed(2) + '×' : '—'}</td>
+    <td class="py-2 pr-4 tnum" style="color:${_freqCol(c.frequency)}">${c.frequency != null ? c.frequency.toFixed(1) + '×' : '—'}</td>
     <td class="py-2 text-slate-300 tnum">${compact(c.reach)}</td></tr>`).join('');
-  $('ads-campaigns').innerHTML = `<table class="w-full text-sm min-w-[640px]">
+  $('ads-campaigns').innerHTML = `<table class="w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Campanha</th><th class="pb-2 pr-4 font-medium">Status</th>
-      <th class="pb-2 pr-4 font-medium">Gasto</th><th class="pb-2 pr-4 font-medium">CTR</th>
-      <th class="pb-2 pr-4 font-medium">CPC</th><th class="pb-2 pr-4 font-medium">ROAS</th>
+      <th class="pb-2 pr-4 font-medium">Gasto</th><th class="pb-2 pr-4 font-medium">Result.</th>
+      <th class="pb-2 pr-4 font-medium">CTR</th><th class="pb-2 pr-4 font-medium">CPC</th>
+      <th class="pb-2 pr-4 font-medium">ROAS</th><th class="pb-2 pr-4 font-medium">Freq.</th>
       <th class="pb-2 font-medium">Alcance</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+// ---------- 3 · criativos ----------
+function _rankChip(r) {
+  if (!r) return '';
+  const up = /ABOVE/i.test(r), down = /BELOW/i.test(r);
+  const col = up ? C.green : down ? C.red : C.slate;
+  const lbl = up ? 'qualidade acima' : down ? 'qualidade abaixo' : 'qualidade média';
+  return `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${col}22;color:${col}">${lbl}</span>`;
+}
+
+function adCard(ad) {
+  const thumb = ad.thumbnail
+    ? `<img src="${ad.thumbnail}" alt="Criativo ${(ad.nome || '').replace(/"/g, '')}" class="w-full h-32 rounded-lg object-cover bg-ink-500" onerror="this.style.opacity=0.2;this.onerror=null">`
+    : `<div class="w-full h-32 rounded-lg bg-ink-500 grid place-items-center"><i data-lucide="image-off" class="w-6 h-6 text-slate-500"></i></div>`;
+  const fCol = _freqCol(ad.frequency);
+  const roas = ad.roas != null ? ad.roas.toFixed(2) + '×' : '—';
+  const c = el('div', 'card rounded-2xl p-3 space-y-2');
+  c.innerHTML = `${thumb}
+    <div class="flex items-center gap-1.5 flex-wrap">
+      ${ad.is_video ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.pink}22;color:${C.pink}">vídeo</span>` : ''}
+      ${ad.saturado ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.red}22;color:${C.red}">saturado</span>` : ''}
+      ${_rankChip(ad.quality_ranking)}
+    </div>
+    <p class="text-sm font-medium text-white truncate" title="${(ad.nome || '').replace(/"/g, '')}">${ad.nome || '(anúncio)'}</p>
+    <p class="text-[11px] text-slate-500 truncate">${ad.campanha || ''}</p>
+    <div class="grid grid-cols-3 gap-1 pt-1">
+      <div><p class="text-[10px] text-slate-500">ROAS</p><p class="font-display font-bold text-white tnum text-sm">${roas}</p></div>
+      <div><p class="text-[10px] text-slate-500">CTR</p><p class="font-display font-bold text-white tnum text-sm">${ad.ctr != null ? ad.ctr.toFixed(2) + '%' : '—'}</p></div>
+      <div><p class="text-[10px] text-slate-500">Freq.</p><p class="font-display font-bold tnum text-sm" style="color:${fCol}">${ad.frequency != null ? ad.frequency.toFixed(1) + '×' : '—'}</p></div>
+    </div>
+    <p class="text-[11px] text-slate-500">${brl(ad.spend)} gastos${ad.results ? ` · ${nf(ad.results)} result.` : ''}</p>`;
+  return c;
+}
+
+function renderCreatives() {
+  const arr = ADS.by_ad || [];
+  const top = $('ads-creatives-top'), sat = $('ads-creatives-sat');
+  if (top) top.innerHTML = '';
+  if (sat) sat.innerHTML = '';
+  if (!arr.length) {
+    if (top) top.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Sem dados por criativo no período (a Meta libera o nível de anúncio quando há volume suficiente).</p>';
+    if (sat) sat.innerHTML = '';
+    return;
+  }
+  const ranked = arr.filter((a) => a.impressions >= 1000);
+  const topList = (ranked.length ? ranked : arr).slice(0, 6);
+  const satList = arr.filter((a) => a.saturado).slice(0, 6);
+  topList.forEach((a) => top && top.appendChild(adCard(a)));
+  if (sat) {
+    if (satList.length) satList.forEach((a) => sat.appendChild(adCard(a)));
+    else sat.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Nenhum criativo saturado no período. 👏</p>';
+  }
+}
+
+// ---------- 4 · retenção de vídeo ----------
+function renderVideo() {
+  const ov = ADS.video_overview || {};
+  const k = $('ads-video-kpis');
+  if (k) {
+    const cards = [
+      ['Hook rate', ov.hook_rate != null ? ov.hook_rate + '%' : '—', 'zap', C.amber],
+      ['Assistem até o fim', ov.p100_pct != null ? ov.p100_pct + '%' : '—', 'flag', C.green],
+      ['Tempo médio', ov.avg_watch_s != null ? ov.avg_watch_s + 's' : '—', 'timer', C.cyan],
+      ['Criativos de vídeo', nf(ov.video_ads), 'clapperboard', C.violet],
+    ];
+    k.innerHTML = '';
+    cards.forEach(([t, v, ico, col]) => {
+      const c = el('div', 'card rounded-2xl p-5');
+      c.innerHTML = `<div class="flex items-center justify-between"><p class="text-sm text-slate-400">${t}</p>
+          <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}1f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
+        <p class="font-display text-2xl sm:text-3xl font-bold text-white tnum mt-3">${v}</p>`;
+      k.appendChild(c);
+    });
+  }
+  const list = $('ads-video-list');
+  if (!list) return;
+  const arr = ADS.video || [];
+  list.innerHTML = '';
+  if (!arr.length) { list.innerHTML = '<p class="text-sm text-slate-500">Sem criativos de vídeo com dados de retenção no período.</p>'; return; }
+  const fr = (pct, label, col) => `<div class="flex items-center gap-2 text-xs">
+      <span class="w-9 text-slate-500 tnum">${label}</span>
+      <div class="flex-1 h-2 rounded-full bg-ink-600 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></div></div>
+      <span class="w-9 text-right text-slate-300 tnum">${pct}%</span></div>`;
+  arr.slice(0, 8).forEach((v) => {
+    const thumb = v.thumbnail
+      ? `<img src="${v.thumbnail}" alt="Criativo ${(v.nome || '').replace(/"/g, '')}" class="w-12 h-12 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+      : `<div class="w-12 h-12 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="video" class="w-5 h-5 text-slate-500"></i></div>`;
+    const c = el('div', 'card rounded-2xl p-4');
+    c.innerHTML = `<div class="flex items-center gap-3 mb-3">${thumb}
+        <div class="min-w-0 flex-1"><p class="text-sm font-medium text-white truncate">${v.nome || '(vídeo)'}</p>
+          <p class="text-[11px] text-slate-500">hook ${v.hook_rate}% · ${nf(v.impressions)} impressões · ${v.avg_watch_s}s médios</p></div></div>
+      <div class="space-y-1.5">
+        ${fr(v.p25_pct, '25%', C.cyan)}${fr(v.p50_pct, '50%', C.blue)}${fr(v.p75_pct, '75%', C.violet)}${fr(v.p100_pct, '100%', C.green)}
+      </div>`;
+    list.appendChild(c);
+  });
+}
+
+// ---------- 5 · público-alvo ----------
 function renderAudience() {
   const au = ADS.audiencia || {};
   if (au.age) {
@@ -191,42 +345,112 @@ function renderAudience() {
   }
 }
 
-function renderAI() {
+// ---------- 6 · orgânico → anúncio ----------
+function bridgeCard(p) {
+  const col = ADS_FMT_COLOR[p.format] || C.blue;
+  const thumb = p.thumbnail
+    ? `<img src="${p.thumbnail}" alt="Conteúdo de ${p.date_label || ''}" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+    : `<div class="w-16 h-16 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
+  const a = el('a', 'card rounded-xl p-3 flex gap-3 items-center hover:border-brand-blue/40 transition-colors cursor-pointer');
+  if (p.permalink) { a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener'; }
+  a.innerHTML = `${thumb}
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${col}22;color:${col}">${p.format || '—'}</span>
+        <span class="text-xs text-slate-500">${p.date_label || ''}</span>
+        <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold" style="background:${C.green}22;color:${C.green}">score ${p.score != null ? p.score : '—'}</span>
+      </div>
+      <p class="text-sm text-slate-300 truncate mt-1">${p.caption || ''}</p>
+      <p class="text-xs text-slate-500 mt-0.5">${p.motivo || ''}</p>
+    </div>`;
+  return a;
+}
+
+function renderBridge() {
+  const arr = ADS.candidatos_anuncio || [];
+  const wrap = $('ads-bridge'); if (!wrap) return;
+  wrap.innerHTML = '';
+  if (!arr.length) { wrap.innerHTML = '<p class="text-sm text-slate-500">Sem candidatos do orgânico no período (depende do dashboard.json do Orgânico).</p>'; return; }
+  arr.forEach((p) => wrap.appendChild(bridgeCard(p)));
+}
+
+// ---------- 7 · diagnóstico ----------
+function renderDiagnosis() {
   const ai = ADS.ai || {};
   const badge = $('ads-ai-badge');
   if (badge) badge.textContent = ai._source && String(ai._source).startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback';
   const diag = ai.diagnostico || {};
-  $('ads-diag-ok').innerHTML = (diag.funcionando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
-  $('ads-diag-bad').innerHTML = (diag.travando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
+  if ($('ads-diag-ok')) $('ads-diag-ok').innerHTML = (diag.funcionando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
+  if ($('ads-diag-bad')) $('ads-diag-bad').innerHTML = (diag.travando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
+  if ($('ads-diag-gap')) $('ads-diag-gap').textContent = diag.maior_gap || '—';
+}
 
-  const wrap = $('ads-recs'); wrap.innerHTML = '';
-  (ai.recomendacoes || []).forEach((r, i) => {
+// ---------- 8 · recomendações ----------
+function renderRecs() {
+  const ai = ADS.ai || {};
+  const wrap = $('ads-recs'); if (!wrap) return;
+  wrap.innerHTML = '';
+  const recs = ai.recomendacoes || [];
+  if (!recs.length) { wrap.innerHTML = '<p class="text-sm text-slate-500">Recomendações serão geradas quando houver dados de campanha.</p>'; return; }
+  recs.forEach((r, i) => {
     const col = ADS_IMP[r.impacto] || C.slate;
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.blue}">${i + 1}</div>
       <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${r.acao}</p>
         <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${r.impacto || '—'}</span></div>
-        <p class="text-sm text-slate-400 mt-1">${r.justificativa || ''}</p></div>`;
+        <p class="text-sm text-slate-400 mt-1">${r.justificativa || ''}</p>
+        ${r.economia_projetada ? `<p class="text-xs mt-1.5 inline-flex items-center gap-1.5" style="color:${C.green}"><i data-lucide="piggy-bank" class="w-3.5 h-3.5"></i>${r.economia_projetada}</p>` : ''}</div>`;
     wrap.appendChild(c);
   });
-
-  const s = ai.sugestao_anuncio;
-  const box = $('ads-suggestion');
-  if (s && box) {
-    box.innerHTML = `
-      <div class="flex items-center gap-2 mb-3"><i data-lucide="lightbulb" class="w-5 h-5 text-brand-amber"></i>
-        <h3 class="font-display font-bold text-white text-lg">Próximo anúncio sugerido</h3></div>
-      <div class="grid sm:grid-cols-2 gap-4 text-sm">
-        <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-amber mb-1">Público-alvo</p><p class="text-slate-200">${s.publico_alvo || '—'}</p></div>
-        <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-cyan mb-1">Ângulo de criativo</p><p class="text-slate-200">${s.angulo_criativo || '—'}</p></div>
-        <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-green mb-1">Produto a empurrar</p><p class="text-slate-200">${s.produto_a_empurrar || '—'}</p></div>
-        <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-violet mb-1">Baseado em</p><p class="text-slate-200">${s.baseado_em || '—'}</p></div>
-      </div>`;
-  } else if (box) {
-    box.innerHTML = '<p class="text-sm text-slate-500">Sugestão de anúncio será gerada quando houver dados de campanha.</p>';
-  }
 }
 
+// ---------- 9 · roteiro de anúncio ----------
+function renderScript() {
+  const ai = ADS.ai || {};
+  const s = ai.sugestao_anuncio, box = $('ads-suggestion');
+  if (box) {
+    if (s) {
+      box.innerHTML = `
+        <div class="flex items-center gap-2 mb-3"><i data-lucide="lightbulb" class="w-5 h-5 text-brand-amber"></i>
+          <h3 class="font-display font-bold text-white text-lg">Próximo anúncio sugerido</h3></div>
+        <div class="grid sm:grid-cols-2 gap-4 text-sm">
+          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-amber mb-1">Público-alvo</p><p class="text-slate-200">${s.publico_alvo || '—'}</p></div>
+          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-cyan mb-1">Ângulo de criativo</p><p class="text-slate-200">${s.angulo_criativo || '—'}</p></div>
+          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-green mb-1">Produto a empurrar</p><p class="text-slate-200">${s.produto_a_empurrar || '—'}</p></div>
+          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-violet mb-1">Baseado em</p><p class="text-slate-200">${s.baseado_em || '—'}</p></div>
+        </div>`;
+    } else {
+      box.innerHTML = '<p class="text-sm text-slate-500">Sugestão de anúncio será gerada quando houver dados de campanha.</p>';
+    }
+  }
+  const wrap = $('ads-scripts'); if (!wrap) return;
+  wrap.innerHTML = '';
+  const arr = ai.roteiro_anuncio || [];
+  if (!arr.length) { wrap.innerHTML = '<p class="text-sm text-slate-500">Roteiros de anúncio serão gerados pela IA quando houver dados de campanha.</p>'; return; }
+  const beats = (a) => `<ol class="text-sm text-slate-300 space-y-1.5 list-decimal list-inside marker:text-slate-500">${(a || []).map((x) => `<li>${x}</li>`).join('')}</ol>`;
+  const chip = (t) => t ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/12 text-slate-300 border border-slate-500/20">${t}</span>` : '';
+  const sec = (label, color, html) => html ? `<div><p class="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style="color:${color}">${label}</p>${html}</div>` : '';
+  arr.forEach((r, i) => {
+    const c = el('div', 'card rounded-2xl p-5 sm:p-6 space-y-4');
+    c.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-brand-amber/15 text-brand-amber font-semibold">Conceito ${i + 1}</span>
+        <span class="text-[11px] text-slate-500">${r.baseado_em || ''}</span>
+      </div>
+      <h3 class="font-display font-bold text-white text-xl">${r.conceito || ''}</h3>
+      <div class="flex flex-wrap gap-2">${chip(r.objetivo)}${chip(r.publico_alvo)}${chip(r.produto)}</div>
+      ${sec('Gancho (3s)', C.amber, `<p class="text-sm text-slate-200">${r.gancho_3s || ''}</p>`)}
+      ${sec('Estrutura', C.blue, beats(r.estrutura))}
+      <div class="grid sm:grid-cols-2 gap-4">
+        ${sec('Prova social', C.violet, `<p class="text-sm text-slate-200">${r.prova_social || ''}</p>`)}
+        ${sec('Oferta', C.cyan, `<p class="text-sm text-slate-200">${r.oferta || ''}</p>`)}
+      </div>
+      ${sec('CTA', C.green, `<p class="text-sm text-slate-200 font-medium">${r.cta || ''}</p>`)}`;
+    wrap.appendChild(c);
+  });
+}
+
+// ---------- nav / spy ----------
 function buildSectionNav(items) {
   [['nav', false], ['nav-mobile', true]].forEach(([cid, isMobile]) => {
     const nav = $(cid);

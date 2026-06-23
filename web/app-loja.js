@@ -21,6 +21,7 @@ async function boot() {
   buildTopNav('loja');
   bindShellControls();
   applyTheme(currentTheme(), false);
+  setIdentity({ name: 'Coletivo Emaús', sub: 'Loja Integrada' });
   window.__rerender = () => { if (LOJA && LOJA.status === 'ok') renderWindow(); };
   loadIdentity();
   try {
@@ -127,10 +128,7 @@ function scaffold() {
 }
 
 function renderStaticLoja() {
-  const a = (LOJA.account) || {};
-  if ($('acc-name')) $('acc-name').textContent = a.username || 'Coletivo Emaús';
-  if ($('acc-followers')) $('acc-followers').textContent = a.loja || 'lojaintegrada';
-  if (LOJA.account && LOJA.account.profile_picture_url) $('acc-pic').src = LOJA.account.profile_picture_url;
+  // identidade do header (logo Emaús + "Loja Integrada") é fixada por setIdentity no boot
   const upTxt = 'Atualizado em ' + new Date(LOJA.generated_at).toLocaleString('pt-BR');
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;
