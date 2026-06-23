@@ -15,7 +15,7 @@ const charts = {};
 
 // Páginas do app (menu entre páginas). [href, rótulo, ícone, chave-ativa]
 const PAGES = [
-  ['index.html',    'Orgânico',       'instagram',     'organico'],
+  ['index.html',    'Orgânico',       'gauge',         'organico'],
   ['anuncios.html', 'Anúncios',       'megaphone',     'anuncios'],
   ['loja.html',     'Loja Integrada', 'shopping-bag',  'loja'],
 ];
