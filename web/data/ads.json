@@ -1,83 +1,76 @@
 {
-  "generated_at": "2026-06-22T21:36:41-03:00",
+  "generated_at": "2026-06-23T01:53:24-03:00",
   "status": "ok",
   "reason": null,
-  "note": "Dados reais via Meta Marketing API · conta Coletivo Emaús Campanha · somente leitura.",
   "currency": "BRL",
-  "period": "últimos 30 dias (23 mai – 21 jun)",
+  "period": "últimos 30 dias (2026-05-24 – 2026-06-22)",
   "account": {
-    "name": "Coletivo Emaús Campanha",
     "ad_account_id": "911844302202037"
   },
   "overview": {
-    "spend": 6475.4,
-    "impressions": 900956,
-    "clicks": 23217,
-    "ctr": 2.58,
+    "spend": 6546.08,
+    "impressions": 905887,
+    "clicks": 23298,
+    "ctr": 2.57,
     "cpc": 0.28,
-    "cpm": 7.19,
-    "reach": 178934,
-    "frequency": 5.04,
-    "roas": 7.9,
-    "results": null,
-    "cpr": null
+    "cpm": 7.23,
+    "reach": 143658,
+    "frequency": 6.31,
+    "roas": 7.87,
+    "results": 204,
+    "cpr": 32.09
   },
   "by_campaign": [
     {
       "nome": "[04] [FRIO] Meta (vídeo)",
       "status": "ACTIVE",
-      "spend": 3638.53,
-      "impressions": 450437,
-      "ctr": 3.33,
-      "cpc": 0.24,
-      "cpm": 8.08,
-      "reach": 91634,
-      "frequency": 4.92,
-      "roas": 8.86
+      "spend": 3697.28,
+      "impressions": 454326,
+      "ctr": 3.32,
+      "cpc": 0.25,
+      "cpm": 8.14,
+      "reach": 92524,
+      "frequency": 4.91,
+      "roas": 8.72
     },
     {
       "nome": "[07] [BCR$30] Adv+ [AUTO]",
       "status": "ACTIVE",
-      "spend": 1304.88,
-      "impressions": 258290,
+      "spend": 1306.24,
+      "impressions": 258589,
       "ctr": 1.61,
       "cpc": 0.31,
       "cpm": 5.05,
-      "reach": 55560,
+      "reach": 55624,
       "frequency": 4.65,
-      "roas": 5.79
+      "roas": 5.78
     },
     {
       "nome": "[03] [FRIO] Meta (foto)",
       "status": "ACTIVE",
-      "spend": 1218.59,
-      "impressions": 135874,
+      "spend": 1208.65,
+      "impressions": 134311,
       "ctr": 2.51,
       "cpc": 0.36,
-      "cpm": 8.97,
-      "reach": 40861,
-      "frequency": 3.33,
-      "roas": 9.35
+      "cpm": 9.0,
+      "reach": 40895,
+      "frequency": 3.28,
+      "roas": 9.69
     },
     {
       "nome": "SDR - Emaús",
       "status": "ACTIVE",
-      "spend": 313.4,
-      "impressions": 56355,
-      "ctr": 1.12,
+      "spend": 333.91,
+      "impressions": 58661,
+      "ctr": 1.14,
       "cpc": 0.5,
-      "cpm": 5.56,
-      "reach": 51330,
-      "frequency": 1.1,
+      "cpm": 5.69,
+      "reach": 15651,
+      "frequency": 3.75,
       "roas": null
     }
   ],
   "trend": [
-    {
-      "date": "2026-05-23",
-      "spend": 106.57,
-      "ctr": 2.65
-    },
     {
       "date": "2026-05-24",
       "spend": 135.59,
@@ -222,6 +215,11 @@
       "date": "2026-06-21",
       "spend": 192.47,
       "ctr": 2.58
+    },
+    {
+      "date": "2026-06-22",
+      "spend": 177.25,
+      "ctr": 2.42
     }
   ],
   "audiencia": {
@@ -239,48 +237,49 @@
       "U": 4
     },
     "placement": {
-      "Stories": 48,
+      "Stories": 47,
       "Feed": 29,
-      "Reels": 17,
-      "Explore": 1,
-      "Outros": 5
+      "Reels": 18,
+      "Outros": 5,
+      "Explore": 1
     }
   },
   "ai": {
-    "_source": "curadoria",
+    "_source": "fallback",
+    "_reason": "GEMINI_API_KEY ausente no ambiente",
     "diagnostico": {
       "funcionando": [
-        "ROAS geral de 7,9× — cada R$1 investido retornou ~R$7,90; operação muito saudável.",
-        "Criativos FRIO (foto 9,35× e vídeo 8,86×) concentram o gasto e puxam o melhor retorno."
+        "Campanha '[03] [FRIO] Meta (foto)' com ROAS 9.69× lidera o retorno.",
+        "CTR médio da conta: 2.57%."
       ],
       "travando": [
-        "Frequência média 5,04× (4,9× no maior criativo) — sinal de fadiga: a mesma audiência vê o anúncio demais.",
-        "Campanha SDR (R$313, CTR 1,12%) sem ROAS de compra — objetivo diferente; avaliar se vale a verba."
+        "'[07] [BCR$30] Adv+ [AUTO]' com ROAS 5.78× — candidata a pausar/renovar.",
+        "Frequência 6.31× sugere fadiga de criativo."
       ],
-      "maior_gap": "Os criativos FRIO estão em frequência ~5×. Renovar criativo e ampliar público AGORA, antes que o ROAS de 9× caia por saturação, é a maior alavanca."
+      "maior_gap": "Escalar a campanha de melhor ROAS ('[03] [FRIO] Meta (foto)') com mais verba e públicos semelhantes."
     },
     "recomendacoes": [
       {
-        "acao": "Renovar os criativos FRIO (vídeo e foto) e ampliar o público",
-        "justificativa": "Frequência ~5× indica fadiga; criativos novos no mesmo ângulo sustentam o ROAS de 9×.",
+        "acao": "Escalar '[03] [FRIO] Meta (foto)' (melhor ROAS)",
+        "justificativa": "Mais retorno por real investido; aumentar orçamento com cautela.",
         "impacto": "alto"
       },
       {
-        "acao": "Escalar a Advantage+ (Adv+ AUTO, ROAS 5,79×) com mais orçamento",
-        "justificativa": "Menor CPM (R$5,05) e escala automática — espaço para crescer com eficiência.",
+        "acao": "Pausar/renovar '[07] [BCR$30] Adv+ [AUTO]'",
+        "justificativa": "ROAS baixo e/ou frequência alta indicam desperdício.",
         "impacto": "alto"
       },
       {
-        "acao": "Revisar a campanha SDR (sem ROAS de compra)",
-        "justificativa": "CTR 1,12% e sem retorno de compra; redirecionar verba para os criativos que convertem.",
+        "acao": "Subir criativos novos no ângulo de maior CTR",
+        "justificativa": "Variações reduzem a fadiga e sustentam o CTR.",
         "impacto": "médio"
       }
     ],
     "sugestao_anuncio": {
-      "publico_alvo": "18–34 (núcleo das compras), lookalike dos compradores + exclusão de quem já viu 5×+ (combate à fadiga).",
-      "angulo_criativo": "Novo Reel testemunho na linha mensagem (YHWH/Ezequiel) — ângulo de maior CTR no orgânico — em formato FRIO foto/vídeo (os de melhor ROAS).",
-      "produto_a_empurrar": "Camiseta da linha mensagem campeã (definir pela Loja quando a chave_aplicacao entrar).",
-      "baseado_em": "FRIO foto (9,35×) + FRIO vídeo (8,86×) × ângulo de mensagem do orgânico × frequência ~5× pedindo criativo novo."
+      "publico_alvo": "Lookalike dos compradores + remarketing recente (defina ao conectar a conta).",
+      "angulo_criativo": "Reel testemunho na voz de mensagem (maior CTR orgânico).",
+      "produto_a_empurrar": "Produto campeão de receita da loja (repor antes de anunciar).",
+      "baseado_em": "Melhor campanha por ROAS × ângulo de maior CTR."
     }
   }
 }

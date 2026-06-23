@@ -319,7 +319,18 @@ def run_ads(no_ai: bool = False) -> None:
         ai = None
         if not no_ai:
             import gemini
-            ai = gemini.generate_ads(body, raw.get("organico_context"))
+            # contexto orgânico (do dashboard.json) para o cruzamento na sugestão de anúncio
+            org_ctx = {"tom": "linha mensagem (YHWH/Ezequiel/Found by Jesus)"}
+            try:
+                if DASHBOARD_JSON.exists():
+                    dash = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8"))
+                    te = (dash.get("analysis", {}).get("windows", {}).get("30d", {}).get("top_engagement") or [])
+                    if te:
+                        org_ctx["melhor_conteudo"] = {"formato": te[0].get("format"),
+                                                      "legenda": (te[0].get("caption") or "")[:160]}
+            except (json.JSONDecodeError, OSError):
+                pass
+            ai = gemini.generate_ads(body, org_ctx)
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
             "status": "ok", "reason": None, **body, "ai": ai,

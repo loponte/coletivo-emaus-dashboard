@@ -5,12 +5,20 @@ web/anuncios.html (sem rede). Calcula ROAS, resultados, e o público em percentu
 from __future__ import annotations
 
 _AGE_ORDER = ["13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65+"]
-_PLACEMENT_LABEL = {
-    "feed": "Feed", "facebook_reels": "Reels", "instagram_reels": "Reels",
-    "instagram_stories": "Stories", "story": "Stories", "instagram_explore": "Explore",
-    "instream_video": "Vídeo", "right_hand_column": "Coluna", "marketplace": "Marketplace",
-    "search": "Busca",
-}
+
+
+def _bucket_placement(pp: str) -> str:
+    """Agrupa platform_position em poucos baldes limpos."""
+    pp = (pp or "").lower()
+    if "stories" in pp or pp == "story":
+        return "Stories"
+    if "reels" in pp:
+        return "Reels"
+    if "explore" in pp:
+        return "Explore"
+    if "feed" in pp:
+        return "Feed"
+    return "Outros"
 
 
 def _num(x, default=0.0):
@@ -103,11 +111,15 @@ def analyze(raw: dict) -> dict:
     gender_raw = _pct_by(raw.get("raw_gender", []), "gender")
     gender = {("F" if k == "female" else "M" if k == "male" else "U"): v
               for k, v in gender_raw.items()}
-    plc_raw = _pct_by(raw.get("raw_placement", []), "platform_position")
-    placement = {}
-    for k, v in plc_raw.items():
-        lbl = _PLACEMENT_LABEL.get(k, k.replace("_", " ").title())
-        placement[lbl] = placement.get(lbl, 0) + v
+    # placement: agrega impressões por balde, converte em % e ordena (sem 0%)
+    plc_imps = {}
+    for r in raw.get("raw_placement", []):
+        b = _bucket_placement(r.get("platform_position"))
+        plc_imps[b] = plc_imps.get(b, 0) + _num(r.get("impressions"))
+    plc_tot = sum(plc_imps.values()) or 1
+    placement = {k: round(v / plc_tot * 100)
+                 for k, v in sorted(plc_imps.items(), key=lambda x: x[1], reverse=True)
+                 if round(v / plc_tot * 100) > 0}
 
     return {
         "currency": "BRL",

@@ -90,35 +90,46 @@ def collect_all(date_preset: str = "last_30d") -> dict:
     if not has_creds():
         return {"status": "awaiting_credentials",
                 "reason": "Falta ADS_ACCESS_TOKEN (ads_read) e/ou ADS_ACCOUNT_ID."}
+    # Essenciais: se falharem, devolve erro (o pipeline preserva o último bom).
     try:
         overview = (_insights({"date_preset": date_preset, "level": "account"}) or [{}])
         campaigns = _insights({"date_preset": date_preset, "level": "campaign",
                                "fields": _INSIGHT_FIELDS + ",campaign_id,campaign_name"})
         trend = _insights({"date_preset": date_preset, "level": "account",
                            "time_increment": "1", "fields": "spend,ctr"})
-        age = _insights({"date_preset": date_preset, "level": "account",
-                         "breakdowns": "age", "fields": "impressions"})
-        gender = _insights({"date_preset": date_preset, "level": "account",
-                            "breakdowns": "gender", "fields": "impressions"})
-        placement = _insights({"date_preset": date_preset, "level": "account",
-                               "breakdowns": "platform_position", "fields": "impressions"})
-        # status das campanhas
         st = _get(f"act_{_ACCT}/campaigns", {"fields": "id,name,effective_status", "limit": 200})
         status_by_id = {c["id"]: c.get("effective_status") for c in st.get("data", [])}
-        return {
-            "status": "ok",
-            "account": {"ad_account_id": _ACCT},
-            "period": "últimos 30 dias",
-            "raw_overview": overview[0] if overview else {},
-            "raw_campaigns": campaigns,
-            "campaign_status": status_by_id,
-            "raw_trend": trend,
-            "raw_age": age,
-            "raw_gender": gender,
-            "raw_placement": placement,
-        }
     except RuntimeError as exc:
         return {"status": "error", "reason": str(exc)}
+
+    # Opcionais (público): tolerantes — um breakdown falhar NÃO derruba o pull.
+    def _safe(extra):
+        try:
+            return _insights(extra)
+        except RuntimeError as exc:
+            print(f"  [ads] breakdown indisponível: {exc}", file=sys.stderr)
+            return []
+    age = _safe({"date_preset": date_preset, "level": "account", "breakdowns": "age", "fields": "impressions"})
+    gender = _safe({"date_preset": date_preset, "level": "account", "breakdowns": "gender", "fields": "impressions"})
+    # platform_position SÓ é válido junto com publisher_platform na Graph API.
+    placement = _safe({"date_preset": date_preset, "level": "account",
+                       "breakdowns": "publisher_platform,platform_position", "fields": "impressions"})
+
+    ov = overview[0] if overview else {}
+    ds, de = ov.get("date_start"), ov.get("date_stop")
+    period = f"últimos 30 dias ({ds} – {de})" if ds and de else "últimos 30 dias"
+    return {
+        "status": "ok",
+        "account": {"ad_account_id": _ACCT},
+        "period": period,
+        "raw_overview": ov,
+        "raw_campaigns": campaigns,
+        "campaign_status": status_by_id,
+        "raw_trend": trend,
+        "raw_age": age,
+        "raw_gender": gender,
+        "raw_placement": placement,
+    }
 
 
 if __name__ == "__main__":
