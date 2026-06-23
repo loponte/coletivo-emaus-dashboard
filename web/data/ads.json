@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-23T01:58:08-03:00",
+  "generated_at": "2026-06-23T07:44:24-03:00",
   "status": "ok",
   "reason": null,
   "currency": "BRL",
@@ -8,9 +8,9 @@
     "ad_account_id": "911844302202037"
   },
   "overview": {
-    "spend": 6546.1,
-    "impressions": 905889,
-    "clicks": 23298,
+    "spend": 6546.18,
+    "impressions": 905902,
+    "clicks": 23299,
     "ctr": 2.57,
     "cpc": 0.28,
     "cpm": 7.23,
@@ -25,9 +25,9 @@
       "nome": "[04] [FRIO] Meta (vídeo)",
       "status": "ACTIVE",
       "spend": 3697.3,
-      "impressions": 454328,
+      "impressions": 454333,
       "ctr": 3.32,
-      "cpc": 0.25,
+      "cpc": 0.24,
       "cpm": 8.14,
       "reach": 92524,
       "frequency": 4.91,
@@ -48,8 +48,8 @@
     {
       "nome": "[03] [FRIO] Meta (foto)",
       "status": "ACTIVE",
-      "spend": 1208.65,
-      "impressions": 134311,
+      "spend": 1208.67,
+      "impressions": 134316,
       "ctr": 2.51,
       "cpc": 0.36,
       "cpm": 9.0,
@@ -60,8 +60,8 @@
     {
       "nome": "SDR - Emaús",
       "status": "ACTIVE",
-      "spend": 333.91,
-      "impressions": 58661,
+      "spend": 333.97,
+      "impressions": 58664,
       "ctr": 1.14,
       "cpc": 0.5,
       "cpm": 5.69,
@@ -218,7 +218,7 @@
     },
     {
       "date": "2026-06-22",
-      "spend": 177.27,
+      "spend": 177.35,
       "ctr": 2.42
     }
   ],
@@ -247,49 +247,48 @@
   "ai": {
     "diagnostico": {
       "funcionando": [
-        "A campanha \"[03] [FRIO] Meta (foto)\" apresenta o maior ROAS (9.69) e uma frequência de 3.28, indicando excelente performance e potencial de escala.",
-        "A campanha \"[04] [FRIO] Meta (vídeo)\" tem o maior CTR (3.32%) e um ROAS robusto (8.72), mostrando a eficácia do formato vídeo.",
-        "O ROAS geral de 7.87 para o período é positivo, indicando lucratividade nas campanhas ativas."
+        "A campanha \"[03] [FRIO] Meta (foto)\" apresenta o melhor ROAS (9.69), indicando alta lucratividade por investimento.",
+        "A campanha \"[04] [FRIO] Meta (vídeo)\" também demonstra excelente ROAS (8.72) e o maior CTR (3.32%), com um CPC baixo (0.24), mostrando eficiência e engajamento do criativo em vídeo."
       ],
       "travando": [
-        "A frequência média da conta (6.31) é alta, indicando fadiga de criativos e a necessidade urgente de renovação para evitar a saturação do público.",
-        "A campanha \"[07] [BCR$30] Adv+ [AUTO]\" tem o menor ROAS (5.78) e o menor CTR (1.61%) entre as campanhas com dados de ROAS, com frequência (4.65) se aproximando da fadiga.",
-        "A campanha \"SDR - Emaús\" apresenta ROAS nulo (dado faltante), CTR muito baixo (1.14%) e CPC alto (0.50), sugerindo ineficiência ou problema de rastreamento."
+        "A frequência geral da conta (6.31) é muito alta, indicando fadiga generalizada dos criativos. Campanhas como \"[04] [FRIO] Meta (vídeo)\" (4.91) e \"[07] [BCR$30] Adv+ [AUTO]\" (4.65) estão com frequência elevada.",
+        "A campanha \"[07] [BCR$30] Adv+ [AUTO]\" tem o ROAS mais baixo entre as campanhas com dados completos (5.78) e um CTR baixo (1.61%), sugerindo ineficiência no gasto.",
+        "A campanha \"SDR - Emaús\" tem ROAS nulo (dado faltante), mas seu CTR (1.14%) e CPC (0.50) são os piores, indicando baixa performance e potencial desperdício de verba."
       ],
-      "maior_gap": "O maior gap é a fadiga generalizada dos criativos, evidenciada pela frequência média de 6.31, e a disparidade de performance entre campanhas, especialmente a falta de dados de ROAS e o baixo desempenho de CTR/CPC da campanha \"SDR - Emaús\"."
+      "maior_gap": "A alta frequência geral (6.31) e a falta de dados de ROAS para a campanha \"SDR - Emaús\" representam os maiores gaps, impedindo uma análise completa e exigindo ação imediata para renovação de criativos e acompanhamento de métricas."
     },
     "recomendacoes": [
       {
-        "acao": "Renovar criativos em todas as campanhas, priorizando aquelas com frequência acima de 4.5 e ROAS abaixo da média.",
-        "justificativa": "A frequência média de 6.31 indica que o público está vendo os mesmos anúncios repetidamente, causando fadiga e diminuindo a eficácia. Novos criativos podem reengajar a audiência.",
+        "acao": "Aumentar o budget das campanhas \"[03] [FRIO] Meta (foto)\" e \"[04] [FRIO] Meta (vídeo)\".",
+        "justificativa": "Ambas apresentam os melhores ROAS (9.69 e 8.72, respectivamente), indicando alta lucratividade. Escalar o que já funciona bem tende a trazer retornos positivos.",
         "impacto": "alto"
       },
       {
-        "acao": "Escalar o orçamento da campanha \"[03] [FRIO] Meta (foto)\".",
-        "justificativa": "É a campanha com o maior ROAS (9.69) e frequência saudável (3.28), mostrando grande potencial de retorno e espaço para investimento adicional.",
+        "acao": "Renovar os criativos para todas as campanhas, priorizando aquelas com frequência mais alta como \"[04] [FRIO] Meta (vídeo)\" e \"[07] [BCR$30] Adv+ [AUTO]\".",
+        "justificativa": "A frequência geral de 6.31 e as frequências elevadas em campanhas específicas indicam fadiga de criativos, o que leva a queda de CTR e aumento de CPC/CPM. Novos criativos podem reverter essa tendência.",
         "impacto": "alto"
       },
       {
-        "acao": "Pausar ou otimizar profundamente a campanha \"[07] [BCR$30] Adv+ [AUTO]\", focando em novos criativos e segmentação.",
-        "justificativa": "Com o menor ROAS (5.78) e CTR (1.61%) entre as campanhas performando, esta campanha está desperdiçando verba e precisa de uma revisão completa ou desativação.",
-        "impacto": "alto"
-      },
-      {
-        "acao": "Investigar a fundo a campanha \"SDR - Emaús\" para identificar por que o ROAS está nulo e melhorar seu CTR e CPC.",
-        "justificativa": "A ausência de dados de ROAS impede a análise de lucratividade, e o baixo CTR (1.14%) com alto CPC (0.50) indica que os anúncios não estão ressoando com o público ou há um problema de rastreamento.",
+        "acao": "Otimizar ou pausar a campanha \"[07] [BCR$30] Adv+ [AUTO]\".",
+        "justificativa": "Com o ROAS mais baixo (5.78) e CTR baixo (1.61%), esta campanha está com baixo desempenho. É necessário revisar público, criativo e oferta ou pausá-la para redirecionar o investimento.",
         "impacto": "médio"
       },
       {
-        "acao": "Testar novos formatos de criativos em vídeo, explorando a linha de mensagem orgânica do Coletivo Emaús.",
-        "justificativa": "A campanha de vídeo \"[04] [FRIO] Meta (vídeo)\" tem o maior CTR (3.32%) e um bom ROAS, indicando que vídeos são eficazes. A linha orgânica de fé pode trazer autenticidade e conexão.",
+        "acao": "Pausar a campanha \"SDR - Emaús\" e reavaliar sua estratégia ou testar novos criativos e públicos com um orçamento menor.",
+        "justificativa": "A falta de dados de ROAS e os piores CTR (1.14%) e CPC (0.50) indicam que esta campanha é ineficiente e pode estar desperdiçando verba. É crucial entender o motivo da baixa performance antes de qualquer nova tentativa.",
+        "impacto": "médio"
+      },
+      {
+        "acao": "Testar novos ângulos criativos e mensagens baseados no tom e sucesso do conteúdo orgânico, especialmente o carrossel \"E se Jesus montasse um time?\".",
+        "justificativa": "O conteúdo orgânico de sucesso demonstra ressonância com o público. Adaptar esses insights para anúncios pagos pode gerar novos criativos de alta performance e engajamento, aproveitando o que já funciona.",
         "impacto": "médio"
       }
     ],
     "sugestao_anuncio": {
-      "publico_alvo": "Jovens adultos (18-34 anos), predominantemente homens, interessados em moda streetwear com propósito e mensagens de fé autênticas.",
-      "angulo_criativo": "Utilizar a narrativa de 'time de Jesus' ou 'gente comum, gente simples' para criar um vídeo ou carrossel que mostre a comunidade Emaús e a identidade cristã através do streetwear. Focar na autenticidade, na conexão com a fé no dia a dia e na representatividade, com um visual moderno e inspirador.",
-      "produto_a_empurrar": "Falta o dado do produto campeão da loja.",
-      "baseado_em": "Melhor conteúdo orgânico (carrossel 'time de Jesus'), alta performance da campanha '[03] [FRIO] Meta (foto)' e '[04] [FRIO] Meta (vídeo)' (ROAS e CTR), e dados demográficos do público (18-34, masculino)."
+      "publico_alvo": "Homens (53%) e mulheres (43%) predominantemente na faixa etária de 18-34 anos (74% do público total, com pico em 25-34 anos).",
+      "angulo_criativo": "Utilizar a narrativa de 'Jesus montando um time de gente comum', enfatizando a inclusão, a autenticidade e a mensagem cristã acessível. O criativo deve evocar um senso de comunidade e pertencimento, com um tom inspirador e pessoal, similar ao carrossel orgânico. O formato pode ser uma imagem estática ou carrossel, buscando a simplicidade e o impacto direto.",
+      "produto_a_empurrar": "Falta informação sobre o produto campeão da loja. Sugere-se empurrar um produto que represente bem a identidade do 'Coletivo Emaús' e a mensagem de 'gente comum', como uma camiseta básica com design minimalista e mensagem impactante, ou uma peça versátil que simbolize união e fé no dia a dia.",
+      "baseado_em": "Conteúdo orgânico de maior engajamento (Carrossel: 'E se Jesus montasse um time?'), a campanha com melhor ROAS ('[03] [FRIO] Meta (foto)') e o perfil demográfico principal (18-34 anos)."
     },
     "_source": "gemini:gemini-2.5-flash"
   }
