@@ -58,29 +58,6 @@ jobs:
             git push
           fi
 
-      # Refresh do token IG é best-effort: continue-on-error garante que uma falha
-      # aqui (ex.: GH_PAT vencido) NÃO derruba o job nem bloqueia o commit acima.
-      - name: Renovar token do Instagram e regravar no secret (se houver GH_PAT)
-        continue-on-error: true
-        env:
-          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::GH_PAT ausente — pulando refresh (token IG dura ~60 dias; configure GH_PAT para renovar sozinho)."
-            exit 0
-          fi
-          NEW=$(uv run --with requests python - <<'PY'
-          import os, requests
-          tok = os.environ["INSTAGRAM_ACCESS_TOKEN"]
-          r = requests.get("https://graph.instagram.com/refresh_access_token",
-                           params={"grant_type": "ig_refresh_token", "access_token": tok}, timeout=30)
-          print(r.json().get("access_token", ""))
-          PY
-          )
-          if [ -n "$NEW" ]; then
-            echo "$NEW" | gh secret set INSTAGRAM_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY"
-            echo "Token renovado e regravado no secret."
-          else
-            echo "::warning::Refresh não retornou token novo — mantendo o atual (verifique o GH_PAT)."
-          fi
+      # O token do Instagram agora é um token System User DURÁVEL (graph.facebook.com),
+      # que NÃO expira nem morre com troca de senha — o step de refresh foi removido
+      # (era necessário só para o token Instagram Login de ~60 dias).

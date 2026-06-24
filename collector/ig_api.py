@@ -30,7 +30,11 @@ for _cand in _ENV_CANDIDATES:
 IG_ID = os.getenv("INSTAGRAM_BUSINESS_ID")
 TOKEN = os.getenv("INSTAGRAM_ACCESS_TOKEN")
 API_VER = os.getenv("META_API_VERSION", "v23.0")
-BASE_URL = f"https://graph.instagram.com/{API_VER}"
+# Instagram Graph API via Facebook Login (graph.facebook.com) — usa um token
+# System User DURÁVEL (não expira nem morre com troca de senha), igual aos Anúncios.
+# O nó é o mesmo IG Business id (INSTAGRAM_BUSINESS_ID); os endpoints/métricas são
+# idênticos aos do graph.instagram.com (validado endpoint a endpoint).
+BASE_URL = f"https://graph.facebook.com/{API_VER}"
 
 # Limite acima do qual pausamos para não estourar o rate-limit da Meta.
 _APP_USAGE_THRESHOLD = 85.0
