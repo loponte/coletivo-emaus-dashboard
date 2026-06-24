@@ -1,5 +1,1414 @@
 {
-  "generated_at": "2026-06-23T18:21:20-03:00",
-  "status": "awaiting_credentials",
-  "reason": "Nenhuma variante autenticou (status vistos: [401]). Provável necessidade da chave_aplicacao (LOJA_APP_KEY)."
+  "generated_at": "2026-06-24T18:45:44-03:00",
+  "status": "ok",
+  "reason": null,
+  "account": {
+    "username": "Coletivo Emaús",
+    "loja": "coletivoemaus.com"
+  },
+  "note": "Dados da Loja Integrada (somente leitura).",
+  "currency": "BRL",
+  "windows": {
+    "7d": {
+      "overview": {
+        "pedidos": 60,
+        "receita": 15919.73,
+        "ticket_medio": 265.33,
+        "recompra_pct": 0,
+        "itens_vendidos": 85
+      },
+      "mais_vendidos": [
+        {
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-p",
+          "qty": 5,
+          "receita": 1490.0
+        },
+        {
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-g",
+          "qty": 4,
+          "receita": 1192.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-m",
+          "qty": 3,
+          "receita": 894.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-gg",
+          "qty": 3,
+          "receita": 534.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-p",
+          "qty": 3,
+          "receita": 564.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-g",
+          "qty": 3,
+          "receita": 894.0
+        },
+        {
+          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
+          "sku": "GNM6KRERY-g",
+          "qty": 2,
+          "receita": 796.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED METANOIA",
+          "sku": "QX39R6DVP-g",
+          "qty": 2,
+          "receita": 338.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-g",
+          "qty": 2,
+          "receita": 376.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED FOUND BY JESUS",
+          "sku": "HWX72X8KE-g",
+          "qty": 2,
+          "receita": 284.0
+        },
+        {
+          "nome": "CAMISETA STREET GOOD NEWS (CARAMELO)",
+          "sku": "7HPRT3PB5-g",
+          "qty": 2,
+          "receita": 156.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED NEW HEART CUSTOM",
+          "sku": "J95JPLFKL-p",
+          "qty": 2,
+          "receita": 396.0
+        }
+      ],
+      "ranking_receita": [
+        {
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-p",
+          "qty": 5,
+          "receita": 1490.0
+        },
+        {
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-g",
+          "qty": 4,
+          "receita": 1192.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-m",
+          "qty": 3,
+          "receita": 894.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-g",
+          "qty": 3,
+          "receita": 894.0
+        },
+        {
+          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
+          "sku": "GNM6KRERY-g",
+          "qty": 2,
+          "receita": 796.0
+        },
+        {
+          "nome": "MOLETOM OVERSIZED REVIVAL",
+          "sku": "GNKNQHJ5T-gg",
+          "qty": 2,
+          "receita": 596.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-p",
+          "qty": 3,
+          "receita": 564.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-gg",
+          "qty": 3,
+          "receita": 534.0
+        },
+        {
+          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
+          "sku": "GNM6KRERY-m",
+          "qty": 1,
+          "receita": 398.0
+        },
+        {
+          "nome": "JAQUETA BOMBER HOLY TRINITY",
+          "sku": "TCUH75ULN-g",
+          "qty": 1,
+          "receita": 398.0
+        },
+        {
+          "nome": "JAQUETA BOMBER STATUS ESSENCE",
+          "sku": "HHQJV5DJP-gg",
+          "qty": 1,
+          "receita": 398.0
+        },
+        {
+          "nome": "JAQUETA BOMBER HALLELUJAH (BRANCA)",
+          "sku": "6NN2MVPHY-p",
+          "qty": 1,
+          "receita": 398.0
+        }
+      ]
+    },
+    "30d": {
+      "overview": {
+        "pedidos": 426,
+        "receita": 109799.7,
+        "ticket_medio": 257.75,
+        "recompra_pct": 5,
+        "itens_vendidos": 651
+      },
+      "mais_vendidos": [
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-m",
+          "qty": 24,
+          "receita": 4272.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-m",
+          "qty": 22,
+          "receita": 4356.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-g",
+          "qty": 21,
+          "receita": 3798.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-g",
+          "qty": 18,
+          "receita": 3564.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-gg",
+          "qty": 13,
+          "receita": 2314.0
+        },
+        {
+          "nome": "SACOLA EMAÚS",
+          "sku": "6ADTL2PS6",
+          "qty": 11,
+          "receita": 132.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-m",
+          "qty": 9,
+          "receita": 2682.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-p",
+          "qty": 9,
+          "receita": 1602.0
+        },
+        {
+          "nome": "GORRO MARINHEIRO MARINHO",
+          "sku": "PT7PSEYKM",
+          "qty": 8,
+          "receita": 624.0
+        },
+        {
+          "nome": "BONÉ JESUS COPY STICKERS",
+          "sku": "FWEHFV9UD",
+          "qty": 8,
+          "receita": 624.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-g",
+          "qty": 7,
+          "receita": 1316.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-gg",
+          "qty": 7,
+          "receita": 1386.0
+        }
+      ],
+      "ranking_receita": [
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-m",
+          "qty": 22,
+          "receita": 4356.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-m",
+          "qty": 24,
+          "receita": 4272.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-g",
+          "qty": 21,
+          "receita": 3798.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-g",
+          "qty": 18,
+          "receita": 3564.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-m",
+          "qty": 9,
+          "receita": 2682.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-gg",
+          "qty": 13,
+          "receita": 2314.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-g",
+          "qty": 6,
+          "receita": 1788.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-p",
+          "qty": 9,
+          "receita": 1602.0
+        },
+        {
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-p",
+          "qty": 5,
+          "receita": 1490.0
+        },
+        {
+          "nome": "MOLETOM OVERSIZED REVIVAL",
+          "sku": "GNKNQHJ5T-m",
+          "qty": 5,
+          "receita": 1490.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-gg",
+          "qty": 7,
+          "receita": 1386.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-g",
+          "qty": 7,
+          "receita": 1316.0
+        }
+      ]
+    },
+    "90d": {
+      "overview": {
+        "pedidos": 1221,
+        "receita": 271180.41,
+        "ticket_medio": 222.1,
+        "recompra_pct": 9,
+        "itens_vendidos": 1820
+      },
+      "mais_vendidos": [
+        {
+          "nome": "3 CAMISETAS SURPRESA",
+          "sku": "7XKSDA6T2-m",
+          "qty": 41,
+          "receita": 4059.0
+        },
+        {
+          "nome": "2 CAMISETAS SURPRESA",
+          "sku": "JDH26KUEB-g",
+          "qty": 40,
+          "receita": 2720.0
+        },
+        {
+          "nome": "3 CAMISETAS SURPRESA",
+          "sku": "7XKSDA6T2-g",
+          "qty": 40,
+          "receita": 3960.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-g",
+          "qty": 36,
+          "receita": 7128.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-m",
+          "qty": 35,
+          "receita": 6930.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-m",
+          "qty": 33,
+          "receita": 6054.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-g",
+          "qty": 32,
+          "receita": 5976.0
+        },
+        {
+          "nome": "SACOLA EMAÚS",
+          "sku": "6ADTL2PS6",
+          "qty": 20,
+          "receita": 240.0
+        },
+        {
+          "nome": "2 CAMISETAS SURPRESA",
+          "sku": "JDH26KUEB-m",
+          "qty": 20,
+          "receita": 1360.0
+        },
+        {
+          "nome": "3 CAMISETAS SURPRESA",
+          "sku": "7XKSDA6T2-p",
+          "qty": 20,
+          "receita": 1980.0
+        },
+        {
+          "nome": "3 CAMISETAS SURPRESA",
+          "sku": "7XKSDA6T2-gg",
+          "qty": 20,
+          "receita": 1980.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-g",
+          "qty": 18,
+          "receita": 3384.0
+        }
+      ],
+      "ranking_receita": [
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-g",
+          "qty": 36,
+          "receita": 7128.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-m",
+          "qty": 35,
+          "receita": 6930.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-m",
+          "qty": 33,
+          "receita": 6054.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-g",
+          "qty": 32,
+          "receita": 5976.0
+        },
+        {
+          "nome": "3 CAMISETAS SURPRESA",
+          "sku": "7XKSDA6T2-m",
+          "qty": 41,
+          "receita": 4059.0
+        },
+        {
+          "nome": "3 CAMISETAS SURPRESA",
+          "sku": "7XKSDA6T2-g",
+          "qty": 40,
+          "receita": 3960.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-g",
+          "qty": 18,
+          "receita": 3384.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+          "sku": "7DKASEKNT-gg",
+          "qty": 18,
+          "receita": 3304.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-m",
+          "qty": 17,
+          "receita": 3196.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-m",
+          "qty": 10,
+          "receita": 2980.0
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-g",
+          "qty": 10,
+          "receita": 2980.0
+        },
+        {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-gg",
+          "qty": 14,
+          "receita": 2772.0
+        }
+      ]
+    }
+  },
+  "estoque": {
+    "zerado": [
+      {
+        "nome": "3 CAMISETAS SURPRESA",
+        "sku": "7XKSDA6T2-m",
+        "estoque": 0
+      },
+      {
+        "nome": "3 CAMISETAS SURPRESA",
+        "sku": "7XKSDA6T2-g",
+        "estoque": 0
+      },
+      {
+        "nome": "2 CAMISETAS SURPRESA",
+        "sku": "JDH26KUEB-g",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+        "sku": "XFD5ABLPZ-m",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+        "sku": "7DKASEKNT-m",
+        "estoque": 0
+      },
+      {
+        "nome": "3 CAMISETAS SURPRESA",
+        "sku": "7XKSDA6T2-p",
+        "estoque": 0
+      },
+      {
+        "nome": "2 CAMISETAS SURPRESA",
+        "sku": "JDH26KUEB-m",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA OVERSIZED TETELESTAI",
+        "sku": "MCS73PJ7S-g",
+        "estoque": -1
+      },
+      {
+        "nome": "CAMISETA OVERSIZED TETELESTAI",
+        "sku": "MCS73PJ7S-m",
+        "estoque": 0
+      },
+      {
+        "nome": "2 CAMISETAS SURPRESA",
+        "sku": "JDH26KUEB-p",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+        "sku": "7DKASEKNT-p",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA SURPRESA",
+        "sku": "GPZLJ3NNU-g",
+        "estoque": 0
+      },
+      {
+        "nome": "JAQUETA BOMBER BLACK",
+        "sku": "VN97SP72L-g",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA METANOIA OFF WHITE",
+        "sku": "QQGZTG6Y9-g",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA FOUND BY JESUS",
+        "sku": "G2MM2YKUP-p",
+        "estoque": 0
+      },
+      {
+        "nome": "MOLETOM OVERSIZED REVIVAL",
+        "sku": "GNKNQHJ5T-gg",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA SURPRESA",
+        "sku": "GPZLJ3NNU-m",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA STREET HOLY FOREVER (BROWN)",
+        "sku": "9ADTPCD6G-m",
+        "estoque": 0
+      },
+      {
+        "nome": "JAQUETA BOMBER BLACK",
+        "sku": "VN97SP72L-gg",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA GOOD NEWS VANILLA",
+        "sku": "FWUHP5CUD-g",
+        "estoque": 0
+      }
+    ],
+    "baixo": [
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+        "sku": "7DKASEKNT-g",
+        "estoque": 5,
+        "vendas_30d": 21
+      },
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+        "sku": "XFD5ABLPZ-g",
+        "estoque": 4,
+        "vendas_30d": 18
+      },
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
+        "sku": "7DKASEKNT-gg",
+        "estoque": 1,
+        "vendas_30d": 13
+      },
+      {
+        "nome": "GORRO MARINHEIRO MARINHO",
+        "sku": "PT7PSEYKM",
+        "estoque": 1,
+        "vendas_30d": 8
+      },
+      {
+        "nome": "BONÉ JESUS COPY STICKERS",
+        "sku": "FWEHFV9UD",
+        "estoque": 4,
+        "vendas_30d": 8
+      },
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+        "sku": "XFD5ABLPZ-gg",
+        "estoque": 1,
+        "vendas_30d": 7
+      },
+      {
+        "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
+        "sku": "4E72NGRBX-m",
+        "estoque": 3,
+        "vendas_30d": 7
+      },
+      {
+        "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
+        "sku": "4E72NGRBX-gg",
+        "estoque": 1,
+        "vendas_30d": 6
+      },
+      {
+        "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
+        "sku": "4E72NGRBX-g",
+        "estoque": 2,
+        "vendas_30d": 5
+      },
+      {
+        "nome": "CAMISETA OVERSIZED TETELESTAI (MARMORIZADA)",
+        "sku": "ZE4JFRNGY-m",
+        "estoque": 3,
+        "vendas_30d": 5
+      },
+      {
+        "nome": "CAMISETA BOXY SIZED BRASIL (AZUL-OFF)",
+        "sku": "K57582BXB-g",
+        "estoque": 1,
+        "vendas_30d": 5
+      },
+      {
+        "nome": "CAMISETA STREET BLESSED",
+        "sku": "R5UBNEAFY-g",
+        "estoque": 3,
+        "vendas_30d": 4
+      },
+      {
+        "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
+        "sku": "US2AEG63Y-g",
+        "estoque": 2,
+        "vendas_30d": 4
+      },
+      {
+        "nome": "CAMISETA VILA NAZARÉ (DTF)",
+        "sku": "PS54FB8LW-m",
+        "estoque": 1,
+        "vendas_30d": 4
+      },
+      {
+        "nome": "CAMISETA JESUS IS KING (MARINHO)",
+        "sku": "BJQ6VAQ3W-pp",
+        "estoque": 5,
+        "vendas_30d": 4
+      },
+      {
+        "nome": "MOLETOM OVERSIZED REVIVAL",
+        "sku": "GNKNQHJ5T-g",
+        "estoque": 1,
+        "vendas_30d": 4
+      },
+      {
+        "nome": "MOLETOM OVERSIZED METANOIA",
+        "sku": "REZ5WURXM-g",
+        "estoque": 3,
+        "vendas_30d": 4
+      },
+      {
+        "nome": "CAMISETA STREET HOLY FOREVER (BROWN)",
+        "sku": "9ADTPCD6G-g",
+        "estoque": 2,
+        "vendas_30d": 3
+      },
+      {
+        "nome": "CAMISETA OVERSIZED TETELESTAI",
+        "sku": "MCS73PJ7S-p",
+        "estoque": 2,
+        "vendas_30d": 3
+      },
+      {
+        "nome": "CAMISETA STREET BLESSED",
+        "sku": "R5UBNEAFY-m",
+        "estoque": 5,
+        "vendas_30d": 3
+      }
+    ],
+    "parado": [
+      {
+        "nome": "CAMISETA JESUS SAVES Tamanho:P",
+        "sku": "NX4LR66YP-p",
+        "estoque": 100
+      },
+      {
+        "nome": "CAMISETA JESUS SAVES Tamanho:M",
+        "sku": "NX4LR66YP-m",
+        "estoque": 98
+      },
+      {
+        "nome": "CAMISETA JESUS SAVES Tamanho:GG",
+        "sku": "NX4LR66YP-gg",
+        "estoque": 98
+      },
+      {
+        "nome": "CAMISETA JESUS WON (DTG)",
+        "sku": "GEGX9KRYC-g",
+        "estoque": 98
+      },
+      {
+        "nome": "CAMISETA JESUS SAVES Tamanho:G",
+        "sku": "NX4LR66YP-g",
+        "estoque": 97
+      },
+      {
+        "nome": "VALE PRESENTE 498 REAIS",
+        "sku": "EWDVPQYTB",
+        "estoque": 95
+      },
+      {
+        "nome": "VALE PRESENTE 298 REAIS",
+        "sku": "AXSJVJ6YL",
+        "estoque": 92
+      },
+      {
+        "nome": "VALE PRESENTE 98 REAIS",
+        "sku": "YBWH9RSMP",
+        "estoque": 72
+      },
+      {
+        "nome": "LIVRO RECONCILIADOS",
+        "sku": "FPP5VPGUZ",
+        "estoque": 65
+      },
+      {
+        "nome": "VALE PRESENTE 128 REAIS",
+        "sku": "HCUSR9DRJ",
+        "estoque": 63
+      },
+      {
+        "nome": "CAMISETA OVERSIZED SIGA O RIO",
+        "sku": "Q9355L966-M",
+        "estoque": 46
+      },
+      {
+        "nome": "CAMISETA JONAS",
+        "sku": "NT86WS67B-g",
+        "estoque": 20
+      },
+      {
+        "nome": "CAMISETA STREET IRMÃS DO COQUE",
+        "sku": "P42F4SVLV-pp",
+        "estoque": 11
+      },
+      {
+        "nome": "Camiseta Teste",
+        "sku": "VM782PVUR",
+        "estoque": 10
+      },
+      {
+        "nome": "CAMISETA OVERSIZED FOUND BY JESUS",
+        "sku": "HWX72X8KE-p",
+        "estoque": 10
+      },
+      {
+        "nome": "CAMISETA COLISEU VANILLA",
+        "sku": "2TB2Y8PQ4-g",
+        "estoque": 9
+      },
+      {
+        "nome": "CAMISETA OVERSIZED ENTREGA",
+        "sku": "63WQCDJ5L-m",
+        "estoque": 7
+      },
+      {
+        "nome": "CAMISETA FADINHA VANILLA",
+        "sku": "JTDEFB88G-p",
+        "estoque": 7
+      },
+      {
+        "nome": "CAMISETA OVERSIZED ENCONTRADO",
+        "sku": "3XL45DYH7-m",
+        "estoque": 6
+      },
+      {
+        "nome": "CAMISETA INFANTIL SAL DA TERRA",
+        "sku": "PRCZ5B4SF-4",
+        "estoque": 6
+      }
+    ]
+  },
+  "acoes_pendentes": [
+    {
+      "tipo": "reposicao",
+      "titulo": "Repor CAMISETA BOXY SIZED BRASIL (VERDE) — 5 em estoque",
+      "detalhe": "Vendeu 21 un. em 30d e está acabando.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "reposicao",
+      "titulo": "Repor CAMISETA BOXY SIZED BRASIL (AMARELO) — 4 em estoque",
+      "detalhe": "Vendeu 18 un. em 30d e está acabando.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "reposicao",
+      "titulo": "Repor CAMISETA BOXY SIZED BRASIL (VERDE) — 1 em estoque",
+      "detalhe": "Vendeu 13 un. em 30d e está acabando.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "reposicao",
+      "titulo": "Repor GORRO MARINHEIRO MARINHO — 1 em estoque",
+      "detalhe": "Vendeu 8 un. em 30d e está acabando.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "reposicao",
+      "titulo": "Repor BONÉ JESUS COPY STICKERS — 4 em estoque",
+      "detalhe": "Vendeu 8 un. em 30d e está acabando.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "reposicao",
+      "titulo": "URGENTE — esgotado: 3 CAMISETAS SURPRESA",
+      "detalhe": "Produto que vende está zerado — perdendo vendas.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "reposicao",
+      "titulo": "URGENTE — esgotado: 3 CAMISETAS SURPRESA",
+      "detalhe": "Produto que vende está zerado — perdendo vendas.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "reposicao",
+      "titulo": "URGENTE — esgotado: 2 CAMISETAS SURPRESA",
+      "detalhe": "Produto que vende está zerado — perdendo vendas.",
+      "prioridade": "alta"
+    },
+    {
+      "tipo": "preco",
+      "titulo": "Girar estoque parado (65 produtos ativos sem venda há +90d)",
+      "detalhe": "Capital parado. Kit, combo ou desconto para liberar caixa.",
+      "prioridade": "baixa"
+    }
+  ],
+  "clientes_inativos": [
+    {
+      "nome_completo": "Reinaldo Cassiano Da Silva",
+      "dias_sem_comprar": 64,
+      "ultima_compra": "2026-04-20",
+      "total_pedidos": 2,
+      "total_gasto": 2393.95
+    },
+    {
+      "nome_completo": "Melquizedeque Ribeiro",
+      "dias_sem_comprar": 62,
+      "ultima_compra": "2026-04-23",
+      "total_pedidos": 1,
+      "total_gasto": 912.9
+    },
+    {
+      "nome_completo": "Bianka Dos Santos",
+      "dias_sem_comprar": 76,
+      "ultima_compra": "2026-04-09",
+      "total_pedidos": 1,
+      "total_gasto": 858.33
+    },
+    {
+      "nome_completo": "Italo Andrew dos Santos ",
+      "dias_sem_comprar": 86,
+      "ultima_compra": "2026-03-30",
+      "total_pedidos": 1,
+      "total_gasto": 840.0
+    },
+    {
+      "nome_completo": "Laudimar Borges de Miranda ",
+      "dias_sem_comprar": 67,
+      "ultima_compra": "2026-04-18",
+      "total_pedidos": 1,
+      "total_gasto": 817.95
+    },
+    {
+      "nome_completo": "Caio Barros ",
+      "dias_sem_comprar": 77,
+      "ultima_compra": "2026-04-08",
+      "total_pedidos": 2,
+      "total_gasto": 785.88
+    },
+    {
+      "nome_completo": "Julio Cesar Deonato",
+      "dias_sem_comprar": 74,
+      "ultima_compra": "2026-04-11",
+      "total_pedidos": 2,
+      "total_gasto": 668.64
+    },
+    {
+      "nome_completo": "Tiago Nogueira dos Santos",
+      "dias_sem_comprar": 70,
+      "ultima_compra": "2026-04-14",
+      "total_pedidos": 1,
+      "total_gasto": 594.0
+    },
+    {
+      "nome_completo": "Eliana Yoko",
+      "dias_sem_comprar": 92,
+      "ultima_compra": "2026-03-23",
+      "total_pedidos": 1,
+      "total_gasto": 590.82
+    },
+    {
+      "nome_completo": "Matheus Henrique Albuquerque Batista",
+      "dias_sem_comprar": 77,
+      "ultima_compra": "2026-04-08",
+      "total_pedidos": 2,
+      "total_gasto": 590.39
+    },
+    {
+      "nome_completo": "Rafael Xavier Soares",
+      "dias_sem_comprar": 77,
+      "ultima_compra": "2026-04-08",
+      "total_pedidos": 1,
+      "total_gasto": 586.5
+    },
+    {
+      "nome_completo": "Dama Wessling",
+      "dias_sem_comprar": 73,
+      "ultima_compra": "2026-04-12",
+      "total_pedidos": 2,
+      "total_gasto": 583.3
+    },
+    {
+      "nome_completo": "Gabriel S Ribeiro",
+      "dias_sem_comprar": 78,
+      "ultima_compra": "2026-04-06",
+      "total_pedidos": 1,
+      "total_gasto": 582.45
+    },
+    {
+      "nome_completo": "Alex Felipe Silva",
+      "dias_sem_comprar": 78,
+      "ultima_compra": "2026-04-07",
+      "total_pedidos": 2,
+      "total_gasto": 578.96
+    },
+    {
+      "nome_completo": "Lennon Santos",
+      "dias_sem_comprar": 69,
+      "ultima_compra": "2026-04-16",
+      "total_pedidos": 2,
+      "total_gasto": 568.93
+    },
+    {
+      "nome_completo": "Ednei Costa",
+      "dias_sem_comprar": 94,
+      "ultima_compra": "2026-03-22",
+      "total_pedidos": 1,
+      "total_gasto": 547.79
+    },
+    {
+      "nome_completo": "Gabriel Pereira da Silva Turque ",
+      "dias_sem_comprar": 89,
+      "ultima_compra": "2026-03-26",
+      "total_pedidos": 1,
+      "total_gasto": 547.09
+    },
+    {
+      "nome_completo": "Diogo Fraga Santos ",
+      "dias_sem_comprar": 93,
+      "ultima_compra": "2026-03-23",
+      "total_pedidos": 1,
+      "total_gasto": 513.4
+    },
+    {
+      "nome_completo": "VITOR AUGUSTO DE ALMEIDA",
+      "dias_sem_comprar": 61,
+      "ultima_compra": "2026-04-23",
+      "total_pedidos": 1,
+      "total_gasto": 469.8
+    },
+    {
+      "nome_completo": "CARLOS ANTONIO SANTOS GUIMARAES",
+      "dias_sem_comprar": 66,
+      "ultima_compra": "2026-04-19",
+      "total_pedidos": 1,
+      "total_gasto": 462.6
+    },
+    {
+      "nome_completo": "Moser de Souza Caldeira ",
+      "dias_sem_comprar": 75,
+      "ultima_compra": "2026-04-10",
+      "total_pedidos": 1,
+      "total_gasto": 459.8
+    },
+    {
+      "nome_completo": "Adriano sergio freire meira ",
+      "dias_sem_comprar": 90,
+      "ultima_compra": "2026-03-25",
+      "total_pedidos": 1,
+      "total_gasto": 459.8
+    },
+    {
+      "nome_completo": "Gérson Tomaz de Carvalho Júnior",
+      "dias_sem_comprar": 80,
+      "ultima_compra": "2026-04-05",
+      "total_pedidos": 1,
+      "total_gasto": 428.98
+    },
+    {
+      "nome_completo": "DANIEL DA SILVA SOUZA",
+      "dias_sem_comprar": 77,
+      "ultima_compra": "2026-04-08",
+      "total_pedidos": 3,
+      "total_gasto": 427.91
+    },
+    {
+      "nome_completo": "Luis Gustavo da Silva Santos",
+      "dias_sem_comprar": 69,
+      "ultima_compra": "2026-04-16",
+      "total_pedidos": 2,
+      "total_gasto": 415.08
+    },
+    {
+      "nome_completo": "Luis fernando rocha silva",
+      "dias_sem_comprar": 82,
+      "ultima_compra": "2026-04-02",
+      "total_pedidos": 2,
+      "total_gasto": 414.54
+    },
+    {
+      "nome_completo": "Ana Paula Salum de Castro Ferreira",
+      "dias_sem_comprar": 70,
+      "ultima_compra": "2026-04-15",
+      "total_pedidos": 1,
+      "total_gasto": 408.94
+    },
+    {
+      "nome_completo": "Gabriel Jordan Ataide Passos",
+      "dias_sem_comprar": 68,
+      "ultima_compra": "2026-04-17",
+      "total_pedidos": 1,
+      "total_gasto": 402.9
+    },
+    {
+      "nome_completo": "Anderson Victorino Da Silva ",
+      "dias_sem_comprar": 93,
+      "ultima_compra": "2026-03-23",
+      "total_pedidos": 1,
+      "total_gasto": 402.9
+    },
+    {
+      "nome_completo": "Adriane de cassia lobato martins ",
+      "dias_sem_comprar": 66,
+      "ultima_compra": "2026-04-19",
+      "total_pedidos": 1,
+      "total_gasto": 397.6
+    }
+  ],
+  "tabela_precos": [
+    {
+      "nome": "3 CAMISETAS SURPRESA",
+      "sku": "7XKSDA6T2-m",
+      "preco": 99.0,
+      "promo": null
+    },
+    {
+      "nome": "2 CAMISETAS SURPRESA",
+      "sku": "JDH26KUEB-g",
+      "preco": 68.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+      "sku": "XFD5ABLPZ-g",
+      "preco": 198.0,
+      "promo": null
+    },
+    {
+      "nome": "SACOLA EMAÚS",
+      "sku": "6ADTL2PS6",
+      "preco": 12.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED TETELESTAI",
+      "sku": "MCS73PJ7S-g",
+      "preco": 188.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
+      "sku": "US2AEG63Y-g",
+      "preco": 188.0,
+      "promo": null
+    },
+    {
+      "nome": "BONÉ JESUS COPY STICKERS",
+      "sku": "FWEHFV9UD",
+      "preco": 98.0,
+      "promo": 78.0
+    },
+    {
+      "nome": "CAMISETA SURPRESA",
+      "sku": "GPZLJ3NNU-g",
+      "preco": 38.0,
+      "promo": null
+    },
+    {
+      "nome": "GORRO MARINHEIRO MARINHO",
+      "sku": "PT7PSEYKM",
+      "preco": 78.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED METANOIA",
+      "sku": "QX39R6DVP-m",
+      "preco": 188.0,
+      "promo": 150.0
+    },
+    {
+      "nome": "CAMISETA BOXY ONE",
+      "sku": "7CLELQYNZ-g",
+      "preco": 198.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA TETELESTAI",
+      "sku": "27JB7NY2N-gg",
+      "preco": 118.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED ÁGUA EM VINHO",
+      "sku": "7RHZUFH2H-m",
+      "preco": 188.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA TRINITY (DTG)",
+      "sku": "4J4W2RXU5-g",
+      "preco": 98.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED HOLY LAMB",
+      "sku": "X2D65E6QC-g",
+      "preco": 198.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
+      "sku": "4E72NGRBX-m",
+      "preco": 188.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED MARANATA (MARMORIZADA)",
+      "sku": "WQW23VN4N-m",
+      "preco": 198.0,
+      "promo": 88.0
+    },
+    {
+      "nome": "CAMISETA HOLY LAMB CUSTOM",
+      "sku": "DXAUURKVH-m",
+      "preco": 138.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA STREET SANTOS",
+      "sku": "V383C6GG8-m",
+      "preco": 128.0,
+      "promo": null
+    },
+    {
+      "nome": "GORRO CANELADO PRETO",
+      "sku": "R2K6WBZQX",
+      "preco": 78.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA BOXY SIZED BRASIL (AZUL-OFF)",
+      "sku": "K57582BXB-m",
+      "preco": 198.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED EZEQUIEL 37",
+      "sku": "VT7EZEBTB-m",
+      "preco": 188.0,
+      "promo": 158.0
+    },
+    {
+      "nome": "CAMISETA LIBERTARÁ (VANILLA)",
+      "sku": "6BDDK7L5H-m",
+      "preco": 98.0,
+      "promo": null
+    },
+    {
+      "nome": "MOLETOM OVERSIZED METANOIA",
+      "sku": "REZ5WURXM-p",
+      "preco": 298.0,
+      "promo": null
+    },
+    {
+      "nome": "JAQUETA BOMBER COLISEU",
+      "sku": "SSAMSWGWA-g",
+      "preco": 398.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED HERE I AM",
+      "sku": "WKMW7354L-p",
+      "preco": 198.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA BOXY SIZED BRASIL (OFF-AZUL)",
+      "sku": "MKV77M5DA-m",
+      "preco": 198.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA JESUS IS KING (MARINHO)",
+      "sku": "BJQ6VAQ3W-pp",
+      "preco": 98.0,
+      "promo": 78.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED ESSENCE (ESTONADA)",
+      "sku": "SE48NJZEP-pp",
+      "preco": 138.0,
+      "promo": 98.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED JESUS IS KING (BLACK)",
+      "sku": "BJ6Z8N2DE-g",
+      "preco": 188.0,
+      "promo": 158.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED JUDAH (MARMORIZADA)",
+      "sku": "RHGYBPB7G-gg",
+      "preco": 198.0,
+      "promo": 88.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED JESUS VENCEU",
+      "sku": "56NUH4972-g",
+      "preco": 188.0,
+      "promo": null
+    },
+    {
+      "nome": "BONÉ STICKERS",
+      "sku": "FNC9JMVWZ",
+      "preco": 98.0,
+      "promo": 68.0
+    },
+    {
+      "nome": "CAMISETA VILA NAZARÉ (DTF)",
+      "sku": "PS54FB8LW-m",
+      "preco": 128.0,
+      "promo": null
+    },
+    {
+      "nome": "MOLETOM OVERSIZED GOOD NEWS",
+      "sku": "Q3C89KDHB-m",
+      "preco": 298.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED HOLY FOREVER (BLACK)",
+      "sku": "2SQ3VQM4Q-m",
+      "preco": 198.0,
+      "promo": 168.0
+    },
+    {
+      "nome": "CAMISETA SALVATION IS HERE",
+      "sku": "JYUAP5N3A-m",
+      "preco": 98.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA BRASIL",
+      "sku": "W3HBLHHC2-g",
+      "preco": 98.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA STREET BLESSED",
+      "sku": "R5UBNEAFY-g",
+      "preco": 128.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED KINTSUGI",
+      "sku": "744KQ3R8R-g",
+      "preco": 188.0,
+      "promo": 168.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED HOLY FOREVER (VANILLA)",
+      "sku": "YS7EEUDMZ-m",
+      "preco": 188.0,
+      "promo": 148.0
+    },
+    {
+      "nome": "CAMISETA DAVI (OFF WHITE)",
+      "sku": "4S4Z3QA43-gg",
+      "preco": 98.0,
+      "promo": null
+    },
+    {
+      "nome": "2 CAMISETAS OVERSIZED SURPRESA",
+      "sku": "R5MJHHWT8-p",
+      "preco": 116.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED FOUND BY JESUS",
+      "sku": "HWX72X8KE-gg",
+      "preco": 178.0,
+      "promo": 142.0
+    },
+    {
+      "nome": "CAMISETA STREET 5 SOLAS",
+      "sku": "92NZKC8HN-m",
+      "preco": 98.0,
+      "promo": 68.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED IRMÃS DO COQUE (MARMORIZADA)",
+      "sku": "KDDDH6B6K-m",
+      "preco": 198.0,
+      "promo": 88.0
+    },
+    {
+      "nome": "Gorro Marinheiro Cinza",
+      "sku": "RS4YJFFVL",
+      "preco": 78.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA JESUS CURA",
+      "sku": "EUQZGB2Z2-gg",
+      "preco": 98.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED JESUS COPY (AZUL)",
+      "sku": "AW4FR4N8A-g",
+      "preco": 168.0,
+      "promo": 98.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED ENCONTRADO",
+      "sku": "3XL45DYH7-g",
+      "preco": 198.0,
+      "promo": null
+    }
+  ],
+  "ai": {
+    "_source": "fallback",
+    "_reason": "GEMINI_API_KEY ausente no ambiente",
+    "diagnostico": {
+      "funcionando": [
+        "Campeão de vendas em 30d: CAMISETA BOXY SIZED BRASIL (VERDE) (24 un.).",
+        "Taxa de recompra em 30d: 5%."
+      ],
+      "travando": [
+        "20 produto(s) zerado(s) — incluindo itens com saída.",
+        "20 produto(s) com estoque parado (sem venda recente)."
+      ],
+      "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (21 un./30d) e está com 5 em estoque — repor evita perder a venda do carro-chefe."
+    },
+    "recomendacoes": [
+      {
+        "acao": "Repor os campeões que estão acabando/esgotados",
+        "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+        "impacto": "alto"
+      },
+      {
+        "acao": "Montar kit/queima dos itens de estoque parado",
+        "justificativa": "20 produto(s) sem giro imobilizam capital.",
+        "impacto": "médio"
+      },
+      {
+        "acao": "Reativar os 10 clientes inativos de maior ticket",
+        "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+        "impacto": "médio"
+      }
+    ]
+  }
 }

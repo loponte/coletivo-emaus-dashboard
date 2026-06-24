@@ -11,13 +11,22 @@ Credenciais via env (collector/.env local ou Secrets no GitHub Actions):
   LOJA_APP_KEY   (opcional)    — a chave_aplicacao, se a API exigir
 """
 from __future__ import annotations
+import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
+
+try:
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("America/Sao_Paulo")
+except Exception:
+    TZ = timezone(timedelta(hours=-3))
 
 _HERE = Path(__file__).resolve()
 _ESTRUTURA = _HERE.parents[2]
@@ -33,6 +42,15 @@ BASE_URL = "https://api.awsli.com.br/v1"
 _TIMEOUT = 30
 _MIN_INTERVAL = 0.7   # ~85 req/min, abaixo do limite documentado (~100/min)
 _last_call = [0.0]
+
+# Cache COMMITADO (fora de data/cache/, que é gitignored). Guarda os itens de
+# pedido (imutáveis → busca incremental: só pedidos novos) e o catálogo
+# nomes+preços de ~15k produtos (estável → recarrega no máx. 1x/semana).
+CACHE_PATH = _HERE.parent / "data" / "loja_cache.json"
+RECENT_DAYS = 95          # janela de pedidos coberta (cobre 90d com folga)
+CATALOG_TTL_DAYS = 7      # catálogo recarrega no máximo 1x por semana
+_ITEMS_KEEP = 4000        # poda do cache de itens: mantém os N pedidos mais recentes
+_SESSION = requests.Session()   # reuso de conexão p/ as buscas paralelas
 
 
 class LojaError(RuntimeError):
@@ -204,35 +222,221 @@ def fetch_all(path: str, params: dict | None = None, *, max_items: int = 5000) -
     return list(paginate(path, params, max_items=max_items))
 
 
-# Endpoints de alto nível (somente leitura). Os caminhos seguem a doc pública da
-# Loja Integrada; ajustáveis após o 1º run real (ver discover()).
-def pedidos(since_iso: str | None = None, max_items: int = 5000) -> list:
-    params = {}
-    if since_iso:
-        params["since_criado"] = since_iso
-    return fetch_all("pedido/", params, max_items=max_items)
+# ---- Helpers de tempo / parsing ----------------------------------------------
+def _num(x) -> float:
+    try:
+        return float(str(x).replace(",", "."))
+    except (TypeError, ValueError):
+        return 0.0
 
 
-def produtos(max_items: int = 5000) -> list:
-    return fetch_all("produto/", max_items=max_items)
+def _parse_iso(s):
+    if not s:
+        return None
+    try:
+        return datetime.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=TZ)
+    except ValueError:
+        return None
 
 
-def produto_estoques(max_items: int = 5000) -> list:
-    return fetch_all("produto_estoque/", max_items=max_items)
+def _last_seg(uri):
+    """'/api/v1/produto/103046370' -> '103046370'."""
+    if not uri:
+        return None
+    return str(uri).rstrip("/").split("/")[-1]
 
 
-def produto_precos(max_items: int = 5000) -> list:
-    return fetch_all("produto_preco/", max_items=max_items)
+def _age_days(iso) -> int | None:
+    dt = _parse_iso(iso)
+    return (datetime.now(TZ) - dt).days if dt else None
 
 
-def clientes(max_items: int = 5000) -> list:
-    return fetch_all("cliente/", max_items=max_items)
+# ---- GET tolerante via Session (para buscas paralelas) -----------------------
+def _get_json(path_or_url, params: dict | None = None, *, tries: int = 3):
+    """GET tolerante. Aceita caminho ('pedido/..') ou URL absoluta (resource_uri).
+    Devolve dict/list em 200, ou None. Seguro para uso concorrente."""
+    auth = _ensure_auth()
+    url = (path_or_url if str(path_or_url).startswith("http")
+           else f"{BASE_URL}/{str(path_or_url).lstrip('/')}")
+    p = dict(auth.get("params") or {}); p.update(params or {})
+    h = auth.get("headers") or {}
+    backoff = 2.0
+    for _ in range(tries):
+        try:
+            r = _SESSION.get(url, params=p, headers=h, timeout=_TIMEOUT)
+        except requests.RequestException:
+            time.sleep(backoff); backoff *= 2; continue
+        if r.status_code == 200:
+            try:
+                return r.json()
+            except ValueError:
+                return None
+        if r.status_code in (429, 500, 502, 503, 504):
+            time.sleep(backoff); backoff *= 2; continue
+        return None
+    return None
+
+
+def _fetch_all_parallel(path: str, *, page: int = 50, workers: int = 8) -> list:
+    """Busca TODOS os objetos de um endpoint paginado (estilo Tastypie) em paralelo
+    por offset — usado para o catálogo/estoque de ~15k produtos."""
+    first = _get_json(path, {"limit": page, "offset": 0})
+    if not isinstance(first, dict):
+        return []
+    total = int((first.get("meta") or {}).get("total_count") or 0)
+    objs = list(first.get("objects") or [])
+    offsets = list(range(page, total, page))
+    if offsets:
+        def work(off):
+            d = _get_json(path, {"limit": page, "offset": off})
+            return (d or {}).get("objects") or []
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for chunk in ex.map(work, offsets):
+                objs.extend(chunk)
+    return objs
+
+
+# ---- Pedidos (nível-pedido) + itens (detalhe, cache incremental) -------------
+def recent_orders(days: int = RECENT_DAYS, max_pages: int = 240) -> list:
+    """Pedidos do mais recente para trás até `days`. A LISTA não traz itens (só o
+    detalhe traz) — aqui ficamos no nível-pedido (barato e sempre fresco)."""
+    cutoff = datetime.now(TZ) - timedelta(days=days)
+    out, offset = [], 0
+    for _ in range(max_pages):
+        data = _get_json("pedido/", {"limit": 50, "offset": offset, "order_by": "-data_criacao"})
+        objs = (data or {}).get("objects") or []
+        if not objs:
+            break
+        stop = False
+        for o in objs:
+            dt = _parse_iso(o.get("data_criacao"))
+            if dt and dt < cutoff:
+                stop = True; break
+            sit = o.get("situacao") or {}
+            out.append({
+                "numero": o.get("numero"),
+                "resource_uri": o.get("resource_uri"),
+                "data": o.get("data_criacao"),
+                "total": _num(o.get("valor_total")),
+                "subtotal": _num(o.get("valor_subtotal")),
+                "desconto": _num(o.get("valor_desconto")),
+                "cliente": o.get("cliente"),
+                "situacao": sit.get("nome"),
+                "cancelado": bool(sit.get("cancelado")),
+                "final": bool(sit.get("final")),
+            })
+        if stop or len(objs) < 50:
+            break
+        offset += 50
+    return out
+
+
+def _order_items(resource_uri):
+    """Detalhe do pedido (via resource_uri, que usa o NÚMERO, não o id) → itens slim.
+    Item de pedido é imutável, então isto é cacheado uma vez por pedido."""
+    url = (f"https://api.awsli.com.br{resource_uri}"
+           if str(resource_uri).startswith("/api/") else resource_uri)
+    d = _get_json(url)
+    if not isinstance(d, dict):
+        return None
+    cli = d.get("cliente") or {}
+    itens = [{
+        "produto": _last_seg(it.get("produto")),
+        "nome": it.get("nome"),
+        "sku": it.get("sku"),
+        "qtd": _num(it.get("quantidade")) or 1.0,
+        "subtotal": _num(it.get("preco_subtotal") or it.get("preco_venda")),
+    } for it in (d.get("itens") or [])]
+    return {
+        "cliente_id": _last_seg(cli.get("resource_uri")) or cli.get("cpf") or cli.get("email"),
+        "cliente_nome": cli.get("nome"),
+        "itens": itens,
+    }
+
+
+def enrich_items(orders, cache, *, workers: int = 6, max_new=None, log=print) -> int:
+    """Busca o detalhe (itens) só dos pedidos AINDA não cacheados. Paralelo e tolerante."""
+    items = cache.setdefault("items", {})
+    todo = [o for o in orders if str(o.get("numero")) not in items and o.get("resource_uri")]
+    if max_new is not None:
+        todo = todo[:max_new]
+    if not todo:
+        return 0
+    log(f"  loja: buscando itens de {len(todo)} pedidos novos (paralelo x{workers})...")
+
+    def work(o):
+        return str(o["numero"]), _order_items(o["resource_uri"])
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for num, slim in ex.map(work, todo):
+            if slim is not None:
+                items[num] = slim; done += 1
+    log(f"  loja: {done} pedidos com itens cacheados (total no cache: {len(items)})")
+    return done
+
+
+def _prune_items(cache, keep: int = _ITEMS_KEEP) -> None:
+    """Mantém só os N pedidos mais recentes no cache (números são crescentes)."""
+    items = cache.get("items", {})
+    if len(items) <= keep:
+        return
+    nums = sorted(items.keys(), key=lambda x: int(x) if str(x).isdigit() else 0)
+    for n in nums[:-keep]:
+        items.pop(n, None)
+
+
+# ---- Catálogo (nomes+preços) e estoque dos ~15k produtos ---------------------
+def fetch_catalog() -> dict:
+    """{produto_id: {nome, sku, cheio, promocional, ativo}} — estável, cacheado."""
+    prods = _fetch_all_parallel("produto/")
+    precos = _fetch_all_parallel("produto_preco/")
+    price_by_pid = {}
+    for pr in precos:
+        pid = _last_seg(pr.get("produto"))
+        if pid:
+            price_by_pid[pid] = {"cheio": _num(pr.get("cheio")),
+                                 "promocional": _num(pr.get("promocional"))}
+    cat = {}
+    for p in prods:
+        pid = str(p.get("id"))
+        pr = price_by_pid.get(pid, {})
+        cat[pid] = {"nome": p.get("nome") or "(sem nome)", "sku": p.get("sku") or "",
+                    "cheio": pr.get("cheio", 0.0), "promocional": pr.get("promocional", 0.0),
+                    "ativo": bool(p.get("ativo"))}
+    return cat
+
+
+def fetch_stock() -> dict:
+    """{produto_id: quantidade_disponivel} — muda todo dia, buscado fresco a cada run."""
+    rows = _fetch_all_parallel("produto_estoque/")
+    stock = {}
+    for e in rows:
+        pid = _last_seg(e.get("produto"))
+        if pid is None:
+            continue
+        q = e.get("quantidade_disponivel")
+        if q is None:
+            q = e.get("quantidade")
+        stock[pid] = _num(q)
+    return stock
+
+
+# ---- Cache committado --------------------------------------------------------
+def _load_cache() -> dict:
+    try:
+        return json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_cache(cache) -> None:
+    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
 
 
 def discover() -> dict:
-    """1º run real: coleta 1 registro de cada recurso e devolve as CHAVES de cada
-    um — serve para finalizar o mapeamento de campos em loja_analyze.py sem adivinhar.
-    """
+    """1º run real: chaves de 1 registro de cada recurso (apoio ao mapeamento)."""
     out = {}
     for name, path in (("pedido", "pedido/"), ("produto", "produto/"),
                        ("produto_estoque", "produto_estoque/"), ("produto_preco", "produto_preco/"),
@@ -242,22 +446,34 @@ def discover() -> dict:
     return out
 
 
-def collect_all(since_iso: str | None = None) -> dict:
-    """Coleta tudo da Loja (somente leitura). Tolerante a falha: se a auth não
-    passa (falta chave_aplicacao), devolve status 'awaiting_credentials'.
-    Retorna RAW (pedidos/produtos/estoque/precos/clientes) para loja_analyze.py.
-    """
+def collect_all(days: int = RECENT_DAYS, *, max_new_items=None, log=print) -> dict:
+    """Coleta tudo da Loja (somente leitura, com cache incremental). Tolerante:
+    sem auth → 'awaiting_credentials'. Devolve {orders, items, catalog, stock}."""
     probe = probe_auth(verbose=False)
     if not probe.get("ok"):
         return {"status": "awaiting_credentials", "reason": probe.get("detail")}
     try:
+        cache = _load_cache()
+        orders = recent_orders(days)
+        log(f"  loja: {len(orders)} pedidos nos últimos {days}d")
+        enrich_items(orders, cache, max_new=max_new_items, log=log)
+        _prune_items(cache)
+        cat_age = _age_days(cache.get("catalog_synced"))
+        if not cache.get("catalog") or cat_age is None or cat_age >= CATALOG_TTL_DAYS:
+            log("  loja: sincronizando catálogo (nomes+preços de ~15k produtos)...")
+            cache["catalog"] = fetch_catalog()
+            cache["catalog_synced"] = datetime.now(TZ).isoformat(timespec="seconds")
+        _save_cache(cache)
+        log("  loja: sincronizando estoque...")
+        stock = fetch_stock()
         return {
             "status": "ok",
-            "pedidos": pedidos(since_iso),
-            "produtos": produtos(),
-            "estoques": produto_estoques(),
-            "precos": produto_precos(),
-            "clientes": clientes(),
+            "orders": orders,
+            "items": cache.get("items", {}),
+            "catalog": cache.get("catalog", {}),
+            "stock": stock,
+            "counts": {"orders": len(orders), "produtos": len(cache.get("catalog", {})),
+                       "estoque": len(stock), "itens_cache": len(cache.get("items", {}))},
         }
     except LojaError as exc:
         return {"status": "error", "reason": str(exc)}

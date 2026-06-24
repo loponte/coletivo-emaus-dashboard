@@ -1,18 +1,21 @@
 """
 loja_analyze.py — Agregações de vendas/estoque/clientes da Loja Integrada (sem rede).
-Recebe o RAW de loja_api.collect_all() e devolve o esquema consumido por web/loja.html.
 
-NOTA: os nomes de campo da API pública da Loja Integrada não são totalmente
-documentados publicamente. Este módulo é DEFENSIVO (tenta vários candidatos por
-campo). Rode `uv run loja_api.py --discover` no 1º acesso autenticado para listar
-as chaves reais e ajustar os candidatos em _F.* se necessário.
+Recebe o RAW de loja_api.collect_all() — já com a forma real da API:
+  orders   : pedidos nível-pedido (recentes), com situacao/total/cliente/data
+  items    : {numero -> {cliente_id, cliente_nome, itens:[{produto,nome,sku,qtd,subtotal}]}}
+             (detalhe imutável, cache incremental do loja_api)
+  catalog  : {produto_id -> {nome, sku, cheio, promocional, ativo}}  (estável, cacheado)
+  stock    : {produto_id -> quantidade_disponivel}                   (fresco a cada run)
+
+Devolve o esquema consumido por web/loja.html (windows/estoque/clientes/precos/ações).
+Pedidos CANCELADOS são excluídos de receita, contagem e mais-vendidos.
 """
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
-LOW_STOCK = 5            # estoque <= isto (e com saída) = repor
+LOW_STOCK = 5            # estoque <= isto (e que vende) = repor
 INACTIVE_DAYS = 60       # cliente sem comprar há mais que isto = inativo
-DEAD_DAYS = 60           # produto com estoque e sem venda há mais que isto = parado
 TOP_N = 12
 
 try:
@@ -22,204 +25,177 @@ except Exception:
     TZ = timezone(timedelta(hours=-3))
 
 
-# Candidatos de nome de campo (provisórios; ver discover()).
-class _F:
-    ped_data = ("data_criacao", "criado", "data", "data_pedido", "since_criado")
-    ped_total = ("valor_total", "total", "valor", "valor_subtotal")
-    ped_cliente = ("cliente", "cliente_id", "id_cliente", "email")
-    ped_itens = ("itens", "items", "produtos")
-    ped_situacao = ("situacao", "status", "situacao_id")
-    it_qtd = ("quantidade", "qtd", "qty", "quantidade_itens")
-    it_preco = ("preco", "valor", "preco_venda", "preco_unitario")
-    it_prod = ("produto", "produto_id", "id_produto", "sku")
-    it_sku = ("sku", "codigo", "referencia")
-    it_nome = ("nome", "produto_nome", "nome_produto", "descricao")
-    prod_id = ("id", "produto_id", "pk", "sku")
-    prod_nome = ("nome", "descricao", "titulo")
-    prod_sku = ("sku", "codigo", "referencia")
-    prod_preco = ("preco_cheio", "preco", "preco_venda", "cheio")
-    est_prod = ("produto", "produto_id", "sku", "id")
-    est_qtd = ("quantidade", "estoque", "qtd", "saldo")
-    cli_id = ("id", "cliente_id", "pk", "email")
-    cli_nome = ("nome", "nome_completo", "razao_social")
-    cli_email = ("email", "e_mail")
-
-
-def _g(d, names, default=None):
-    if not isinstance(d, dict):
-        return default
-    for n in names:
-        if n in d and d[n] not in (None, ""):
-            return d[n]
-    return default
-
-
-def _num(x, default=0.0):
-    try:
-        if isinstance(x, str):
-            x = x.replace("R$", "").replace(".", "").replace(",", ".").strip()
-        return float(x)
-    except (TypeError, ValueError):
-        return default
-
-
-def _ref(v):
-    """Normaliza referência a produto/cliente: dict->id/sku, ou valor cru."""
-    if isinstance(v, dict):
-        return str(_g(v, ("id", "pk", "sku", "produto_id", "email", "resource_uri"), v))
-    return str(v) if v is not None else None
-
-
 def _parse_dt(s):
     if not s:
         return None
-    s = str(s)
-    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
-        try:
-            dt = datetime.strptime(s[:19] if "T" in s or " " in s else s[:10], fmt)
-            return dt if dt.tzinfo else dt.replace(tzinfo=TZ)
-        except ValueError:
-            continue
-    return None
+    try:
+        return datetime.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=TZ)
+    except ValueError:
+        return None
 
 
-def _product_index(produtos):
-    """id/sku -> {nome, sku, preco}."""
-    idx = {}
-    for p in produtos:
-        pid = _ref(_g(p, _F.prod_id))
-        entry = {
-            "nome": _g(p, _F.prod_nome, default="(sem nome)"),
-            "sku": _g(p, _F.prod_sku, default=""),
-            "preco": _num(_g(p, _F.prod_preco)),
-        }
-        if pid:
-            idx[pid] = entry
-        sku = entry["sku"]
-        if sku:
-            idx.setdefault(str(sku), entry)
-    return idx
+def _seg(uri):
+    if not uri:
+        return None
+    return str(uri).rstrip("/").split("/")[-1]
 
 
-def _line_items(pedido):
-    return _g(pedido, _F.ped_itens, default=[]) or []
+def _cli_key(o):
+    """Identificador do cliente a partir do pedido (uri, dict ou e-mail)."""
+    c = o.get("cliente")
+    if isinstance(c, dict):
+        return _seg(c.get("resource_uri")) or c.get("cpf") or c.get("email")
+    return _seg(c) if c else None
 
 
-def _window_stats(pedidos, pidx, days, now):
+def _window(orders, items, now, days):
+    """Métricas de uma janela. KPIs vêm do nível-pedido (sempre fresco); mais-vendidos
+    vêm dos itens cacheados. Cancelados são ignorados. Retorna (dict, sold_qty_por_pid)."""
     cutoff = now - timedelta(days=days)
-    n_ped = 0
+    n = 0
     receita = 0.0
     itens_vendidos = 0
-    by_prod_qty = {}
-    by_prod_rev = {}
-    clientes_ped = {}
-    for ped in pedidos:
-        dt = _parse_dt(_g(ped, _F.ped_data))
+    by_prod = {}            # pid -> {nome, sku, qty, receita}
+    clientes = {}
+    sold_qty = {}           # pid -> qty vendida na janela
+    for o in orders:
+        if o.get("cancelado"):
+            continue
+        dt = _parse_dt(o.get("data"))
         if dt and dt < cutoff:
             continue
-        n_ped += 1
-        receita += _num(_g(ped, _F.ped_total))
-        cid = _ref(_g(ped, _F.ped_cliente))
+        n += 1
+        receita += float(o.get("total") or 0.0)
+        cid = _cli_key(o)
         if cid:
-            clientes_ped[cid] = clientes_ped.get(cid, 0) + 1
-        for it in _line_items(ped):
-            qtd = _num(_g(it, _F.it_qtd, default=1)) or 1
-            preco = _num(_g(it, _F.it_preco))
-            ref = _ref(_g(it, _F.it_prod)) or _g(it, _F.it_sku)
-            meta = pidx.get(str(ref), {})
-            nome = meta.get("nome") or _g(it, _F.it_nome, default="(produto)")
-            sku = meta.get("sku") or _g(it, _F.it_sku, default="")
-            key = str(ref) or nome
-            itens_vendidos += int(qtd)
-            b = by_prod_qty.setdefault(key, {"nome": nome, "sku": sku, "qty": 0, "receita": 0.0})
-            b["qty"] += int(qtd)
-            b["receita"] += preco * qtd
-            by_prod_rev[key] = b
+            clientes[cid] = clientes.get(cid, 0) + 1
+        slim = items.get(str(o.get("numero")))
+        if slim:
+            for it in slim.get("itens", []):
+                pid = str(it.get("produto") or it.get("sku") or it.get("nome"))
+                qty = float(it.get("qtd") or 1.0)
+                rev = float(it.get("subtotal") or 0.0)
+                b = by_prod.setdefault(pid, {"nome": it.get("nome") or "(produto)",
+                                             "sku": it.get("sku") or "", "qty": 0.0, "receita": 0.0})
+                b["qty"] += qty
+                b["receita"] += rev
+                itens_vendidos += int(qty)
+                sold_qty[pid] = sold_qty.get(pid, 0.0) + qty
 
-    ticket = round(receita / n_ped, 2) if n_ped else 0.0
-    recompra = round(sum(1 for c in clientes_ped.values() if c >= 2) / len(clientes_ped) * 100) if clientes_ped else 0
-    mais_vendidos = sorted(by_prod_qty.values(), key=lambda x: x["qty"], reverse=True)[:TOP_N]
-    ranking_receita = sorted(by_prod_rev.values(), key=lambda x: x["receita"], reverse=True)[:TOP_N]
-    rnd = lambda lst: [{**x, "receita": round(x["receita"], 2)} for x in lst]
-    return {
-        "overview": {"pedidos": n_ped, "receita": round(receita, 2), "ticket_medio": ticket,
+    ticket = round(receita / n, 2) if n else 0.0
+    recompra = (round(sum(1 for c in clientes.values() if c >= 2) / len(clientes) * 100)
+                if clientes else 0)
+    mv = sorted(by_prod.values(), key=lambda x: x["qty"], reverse=True)[:TOP_N]
+    rr = sorted(by_prod.values(), key=lambda x: x["receita"], reverse=True)[:TOP_N]
+    fmt = lambda L: [{"nome": x["nome"], "sku": x["sku"], "qty": int(x["qty"]),
+                      "receita": round(x["receita"], 2)} for x in L]
+    win = {
+        "overview": {"pedidos": n, "receita": round(receita, 2), "ticket_medio": ticket,
                      "recompra_pct": recompra, "itens_vendidos": itens_vendidos},
-        "mais_vendidos": rnd(mais_vendidos),
-        "ranking_receita": rnd(ranking_receita),
+        "mais_vendidos": fmt(mv),
+        "ranking_receita": fmt(rr),
     }
+    return win, sold_qty
 
 
 def analyze(raw: dict) -> dict:
     """raw = saída de loja_api.collect_all(). Devolve o corpo do loja.json (sem 'ai')."""
     now = datetime.now(TZ)
-    pedidos = raw.get("pedidos", []) or []
-    produtos = raw.get("produtos", []) or []
-    estoques = raw.get("estoques", []) or []
-    clientes = raw.get("clientes", []) or []
-    pidx = _product_index(produtos)
+    orders = raw.get("orders", []) or []
+    items = raw.get("items", {}) or {}
+    catalog = raw.get("catalog", {}) or {}
+    stock = raw.get("stock", {}) or {}
 
-    windows = {w: _window_stats(pedidos, pidx, d, now) for w, d in (("7d", 7), ("30d", 30), ("90d", 90))}
+    windows = {}
+    sold = {}
+    for label, d in (("7d", 7), ("30d", 30), ("90d", 90)):
+        windows[label], sold[label] = _window(orders, items, now, d)
+    sold90, sold30 = sold["90d"], sold["30d"]
 
-    # vendas por produto em 90d (para detectar estoque parado e priorizar reposição)
-    sold_90 = {p["sku"] or p["nome"]: p["qty"] for p in windows["90d"]["mais_vendidos"]}
-    sold_30_by_name = {p["nome"]: p["qty"] for p in windows["30d"]["mais_vendidos"]}
+    # NOMES reais por produto a partir dos ITENS: o catálogo deixa a variação-filha
+    # sem nome (o nome fica no pai), mas o item de pedido carrega o nome completo.
+    # Cobre tudo que vende; o que não tem nome resolvível é variação órfã (ruído) e some.
+    names = {}
+    for slim in items.values():
+        for it in slim.get("itens", []):
+            pid = str(it.get("produto") or "")
+            if pid and it.get("nome"):
+                names.setdefault(pid, it["nome"])
 
-    # estoque
+    def _nome(pid, meta):
+        n = (names.get(pid) or (meta.get("nome") if meta else "") or "").strip()
+        return n if n and n != "(sem nome)" else None
+
+    # ESTOQUE — foco no que VENDE (evita o ruído de 15k variações inativas):
+    #  zerado/baixo só para produtos vendidos em 90d; parado = ativo, com estoque e
+    #  sem venda em 90d (ranqueado por quantidade = capital parado).
     zerado, baixo, parado = [], [], []
-    for e in estoques:
-        ref = _ref(_g(e, _F.est_prod))
-        qtd = _num(_g(e, _F.est_qtd))
-        meta = pidx.get(str(ref), {})
-        nome = meta.get("nome", "(produto)")
-        sku = meta.get("sku", "")
-        vendas30 = sold_30_by_name.get(nome, 0)
-        row = {"nome": nome, "sku": sku, "estoque": int(qtd)}
-        if qtd <= 0:
-            zerado.append(row)
-        elif qtd <= LOW_STOCK and vendas30 > 0:
-            baixo.append({**row, "vendas_30d": vendas30})
-        elif qtd > 0 and (sku or nome) not in sold_90 and nome not in sold_30_by_name:
-            parado.append({**row, "dias_sem_vender": ">" + str(DEAD_DAYS)})
-    baixo.sort(key=lambda r: r.get("vendas_30d", 0), reverse=True)
-    parado.sort(key=lambda r: r["estoque"], reverse=True)
+    for pid, q in stock.items():
+        meta = catalog.get(pid)
+        if not meta or not meta.get("ativo"):
+            continue
+        nome = _nome(pid, meta)
+        if not nome:
+            continue
+        base = {"nome": nome, "sku": meta["sku"], "estoque": int(q)}
+        if pid in sold90:
+            if q <= 0:
+                zerado.append({**base, "_v": sold90.get(pid, 0)})
+            elif q <= LOW_STOCK:
+                baixo.append({**base, "vendas_30d": int(sold30.get(pid, 0)), "_v": sold30.get(pid, 0)})
+        elif q > 0:
+            parado.append({**base, "_v": q})
+    _strip = lambda L: [{k: v for k, v in r.items() if k != "_v"} for r in L]
+    zerado = _strip(sorted(zerado, key=lambda r: r["_v"], reverse=True))
+    baixo = _strip(sorted(baixo, key=lambda r: r["_v"], reverse=True))
+    parado = _strip(sorted(parado, key=lambda r: r["_v"], reverse=True))
 
-    # clientes inativos (última compra por cliente)
-    last_by_client = {}
-    spend_by_client = {}
-    count_by_client = {}
-    name_by_client = {}
-    cli_idx = {}
-    for c in clientes:
-        cid = _ref(_g(c, _F.cli_id))
-        if cid:
-            cli_idx[cid] = _g(c, _F.cli_nome, default=_g(c, _F.cli_email, default="(cliente)"))
-    for ped in pedidos:
-        cid = _ref(_g(ped, _F.ped_cliente))
+    # TABELA DE PREÇOS — os produtos que vendem, com preço cheio/promocional do catálogo.
+    precos, seen = [], set()
+    for pid in sorted(sold90, key=lambda p: sold90[p], reverse=True):
+        meta = catalog.get(pid)
+        nome = _nome(pid, meta)
+        if not nome or nome in seen:
+            continue
+        seen.add(nome)
+        cheio = (meta.get("cheio") if meta else 0.0) or 0.0
+        if cheio:
+            promo = meta.get("promocional") or 0.0
+            precos.append({"nome": nome, "sku": meta["sku"], "preco": round(cheio, 2),
+                           "promo": round(promo, 2) if promo else None})
+        if len(precos) >= 50:
+            break
+
+    # CLIENTES INATIVOS — última compra há >= INACTIVE_DAYS (dentro da janela coletada).
+    last, spend, cnt, name = {}, {}, {}, {}
+    for o in orders:
+        if o.get("cancelado"):
+            continue
+        slim = items.get(str(o.get("numero"))) or {}
+        cid = _cli_key(o) or slim.get("cliente_id")
         if not cid:
             continue
-        dt = _parse_dt(_g(ped, _F.ped_data))
-        if dt and (cid not in last_by_client or dt > last_by_client[cid]):
-            last_by_client[cid] = dt
-        spend_by_client[cid] = spend_by_client.get(cid, 0.0) + _num(_g(ped, _F.ped_total))
-        count_by_client[cid] = count_by_client.get(cid, 0) + 1
-        cli = _g(ped, _F.ped_cliente)
-        if isinstance(cli, dict):
-            name_by_client[cid] = _g(cli, _F.cli_nome, default=name_by_client.get(cid))
-
+        dt = _parse_dt(o.get("data"))
+        if dt and (cid not in last or dt > last[cid]):
+            last[cid] = dt
+        spend[cid] = spend.get(cid, 0.0) + float(o.get("total") or 0.0)
+        cnt[cid] = cnt.get(cid, 0) + 1
+        if slim.get("cliente_nome"):
+            name[cid] = slim["cliente_nome"]
     inativos = []
-    for cid, last in last_by_client.items():
-        dias = (now - last).days
+    for cid, l in last.items():
+        dias = (now - l).days
         if dias >= INACTIVE_DAYS:
             inativos.append({
-                "nome_completo": cli_idx.get(cid) or name_by_client.get(cid) or "(cliente)",
+                "nome_completo": name.get(cid, "(cliente)"),
                 "dias_sem_comprar": dias,
-                "ultima_compra": last.strftime("%Y-%m-%d"),
-                "total_pedidos": count_by_client.get(cid, 1),
-                "total_gasto": round(spend_by_client.get(cid, 0.0), 2),
+                "ultima_compra": l.strftime("%Y-%m-%d"),
+                "total_pedidos": cnt.get(cid, 1),
+                "total_gasto": round(spend.get(cid, 0.0), 2),
             })
     inativos.sort(key=lambda r: r["total_gasto"], reverse=True)
 
-    # ações pendentes (derivadas)
+    # AÇÕES PENDENTES (derivadas do estoque).
     acoes = []
     for r in (baixo[:5] + zerado[:3]):
         esgotado = r["estoque"] <= 0
@@ -228,20 +204,16 @@ def analyze(raw: dict) -> dict:
             "titulo": ("Repor " if not esgotado else "URGENTE — esgotado: ") + r["nome"]
                       + (f" — {r['estoque']} em estoque" if not esgotado else ""),
             "detalhe": (f"Vendeu {r.get('vendas_30d', 0)} un. em 30d e está acabando."
-                        if not esgotado else "Produto com saída está zerado — perdendo vendas."),
+                        if not esgotado else "Produto que vende está zerado — perdendo vendas."),
             "prioridade": "alta",
         })
     if parado:
         acoes.append({
             "tipo": "preco",
-            "titulo": f"Girar estoque parado ({len(parado)} produtos sem venda há +{DEAD_DAYS}d)",
-            "detalhe": "Capital parado. Sugerir kit, combo ou desconto para liberar espaço.",
+            "titulo": f"Girar estoque parado ({len(parado)} produtos ativos sem venda há +90d)",
+            "detalhe": "Capital parado. Kit, combo ou desconto para liberar caixa.",
             "prioridade": "baixa",
         })
-
-    # tabela de preços
-    precos = [{"nome": e["nome"], "sku": e["sku"], "preco": e["preco"], "promo": None}
-              for e in list(pidx.values())[:50] if e.get("preco")]
 
     return {
         "currency": "BRL",

@@ -322,8 +322,9 @@ def run_loja(no_ai: bool = False) -> None:
             **body, "ai": ai,
         }
         _write_json(LOJA_JSON, out)
-        print(f"  OK -> {LOJA_JSON} ({len(raw.get('pedidos', []))} pedidos · "
-              f"{len(raw.get('produtos', []))} produtos)")
+        c = raw.get("counts", {})
+        print(f"  OK -> {LOJA_JSON} ({c.get('orders', 0)} pedidos · "
+              f"{c.get('produtos', 0)} produtos · {c.get('itens_cache', 0)} no cache de itens)")
     except Exception as exc:  # blindagem total: Loja nunca derruba o pipeline
         print(f"  [loja] pulada: {exc}", file=sys.stderr)
         if not LOJA_JSON.exists():
