@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-24T19:39:30-03:00",
+  "generated_at": "2026-06-24T19:46:08-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -1382,38 +1382,42 @@
   "ai": {
     "diagnostico": {
       "funcionando": [
-        "As 'CAMISETA BOXY SIZED BRASIL' (Verde e Amarelo) são os carros-chefe, gerando a maior parte da receita e volume de vendas, com destaque para os SKUs 7DKASEKNT-m e XFD5ABLPZ-m.",
-        "O ticket médio de R$ 257,60 é saudável, indicando que os clientes estão dispostos a investir em produtos de maior valor.",
-        "A receita total de R$ 109.736,38 em 30 dias demonstra um bom volume de vendas."
+        "Alta receita nos últimos 30 dias (R$ 109.736,38).",
+        "Ticket médio saudável (R$ 257,60).",
+        "Linha \"CAMISETA BOXY SIZED BRASIL\" (Verde e Amarelo) e \"CAMISETAS SURPRESA\" são campeãs de vendas e geram alta demanda."
       ],
       "travando": [
-        "Grande parte dos produtos mais vendidos e de maior receita estão zerados ou com estoque criticamente baixo (ex: 'CAMISETA BOXY SIZED BRASIL' nas variantes M e P, e '3 CAMISETAS SURPRESA'), resultando em perda de vendas e frustração do cliente.",
-        "A taxa de recompra de 5% é baixa, indicando um potencial não explorado na fidelização e reativação de clientes.",
-        "Há um volume significativo de estoque parado (65 produtos ativos sem venda há +90d), amarrando capital e espaço, como as 'CAMISETA JESUS SAVES' com quase 100 unidades em estoque.",
-        "Falta de dados sobre a origem do tráfego, custo por aquisição de cliente (CAC) e taxa de conversão para uma análise mais profunda do funil de vendas."
+        "Falta de estoque crítico ou zerado dos produtos mais vendidos, como diversas variantes da \"CAMISETA BOXY SIZED BRASIL\" e \"CAMISETAS SURPRESA\", resultando em perda de vendas imediatas.",
+        "Baixa taxa de recompra (5%), indicando oportunidade de melhoria na fidelização e reativação de clientes.",
+        "Estoque parado significativo (65 produtos sem venda há +90 dias), amarrando capital e ocupando espaço."
       ],
-      "maior_gap": "A falta de estoque dos produtos mais vendidos e de maior receita é o maior gargalo imediato, impedindo o aproveitamento total da demanda e o crescimento da receita. A baixa taxa de recompra é o segundo maior gap para o faturamento a médio prazo."
+      "maior_gap": "A falta de estoque dos produtos campeões de venda (CAMISETA BOXY SIZED BRASIL e CAMISETAS SURPRESA) representa a maior perda de receita imediata e o principal gargalo para o crescimento."
     },
     "recomendacoes": [
       {
-        "acao": "Priorizar a reposição imediata dos SKUs mais vendidos e zerados/com estoque baixo.",
-        "justificativa": "SKUs como 'CAMISETA BOXY SIZED BRASIL (VERDE) - M' (vendidas 24, estoque 0), 'CAMISETA BOXY SIZED BRASIL (AMARELO) - M' (vendidas 21, estoque 0) e 'CAMISETA OVERSIZED TETELESTAI - G' (vendidas 7, estoque -1) estão esgotados ou criticamente baixos, o que significa perda de vendas diretas dos produtos que comprovadamente têm alta demanda.",
+        "acao": "Repor URGENTEMENTE todas as variantes zeradas e com estoque baixo das \"CAMISETAS BOXY SIZED BRASIL\" e \"CAMISETAS SURPRESA\".",
+        "justificativa": "Estes produtos são os de maior giro e receita. A falta de estoque está resultando em perda direta de vendas e insatisfação do cliente. A SKU 'CAMISETA OVERSIZED TETELESTAI' (MCS73PJ7S-g) está com estoque -1, indicando uma perda de venda já concretizada.",
         "impacto": "alto"
       },
       {
-        "acao": "Criar uma campanha segmentada de reativação para os clientes inativos de maior ticket.",
-        "justificativa": "Com uma taxa de recompra de 5% e 30 clientes inativos, há uma oportunidade clara de faturamento. Focar nos 5 clientes com maior gasto total (ex: Reinaldo Cassiano Da Silva, R$ 2.393,95) oferece o maior retorno potencial para o esforço de reativação.",
+        "acao": "Criar e executar uma campanha segmentada (e-mail/WhatsApp) para os 5 clientes inativos de maior ticket, oferecendo um incentivo personalizado para recompra.",
+        "justificativa": "Com uma taxa de recompra de 5%, focar em clientes de alto valor que estão inativos há pouco tempo (60-90 dias) tem grande potencial para aumentar o Lifetime Value e a receita recorrente, como Reinaldo Cassiano Da Silva (R$2393.95, inativo há 64 dias).",
         "impacto": "alto"
       },
       {
-        "acao": "Desenvolver e lançar kits ou combos promocionais com os produtos de estoque parado.",
-        "justificativa": "Existem 65 produtos ativos sem venda há mais de 90 dias com estoque significativo (ex: 'CAMISETA JESUS SAVES' com ~100 unidades cada SKU). Vender esses produtos, mesmo com margem reduzida, libera capital e espaço para itens de maior giro.",
+        "acao": "Implementar estratégias de cross-sell e up-sell na loja virtual, como sugestões de \"compre junto\" para produtos complementares aos mais vendidos (ex: bonés, gorros, sacolas) e/ou oferecer frete grátis para compras com valor ligeiramente acima do ticket médio atual (R$257,60).",
+        "justificativa": "O ticket médio é de R$257,60. Incentivar a adição de itens ao carrinho ou um valor mínimo para frete grátis pode aumentar o valor por pedido sem custo adicional de aquisição de cliente.",
         "impacto": "médio"
       },
       {
-        "acao": "Implementar uma revisão semanal de estoque e vendas para os 20 produtos mais vendidos e os 20 com estoque baixo/zerado.",
-        "justificativa": "A recorrência de estoque zerado em best-sellers e estoque negativo indica a necessidade de um processo mais robusto de monitoramento para evitar perdas de vendas futuras e otimizar o giro de estoque.",
+        "acao": "Lançar uma campanha de liquidação ou combo para os produtos com estoque parado (ex: \"CAMISETA JESUS SAVES\", \"LIVRO RECONCILIADOS\"), transformando capital parado em caixa.",
+        "justificativa": "Existem 65 produtos com estoque parado há mais de 90 dias, amarrando capital e espaço. A liquidação libera recursos que podem ser reinvestidos em produtos de alta demanda.",
         "impacto": "médio"
+      },
+      {
+        "acao": "Otimizar a exposição e venda de acessórios de alto giro e baixo estoque, como \"GORRO MARINHEIRO MARINHO\" (1 em estoque, 8 vendas em 30d) e \"BONÉ JESUS COPY STICKERS\" (4 em estoque, 8 vendas em 30d), antes que zerem.",
+        "justificativa": "Estes itens, embora de menor valor, têm boa demanda e podem contribuir para o aumento do ticket médio. Quando esgotados, representam uma perda de oportunidade de venda fácil.",
+        "impacto": "baixo"
       }
     ],
     "_source": "gemini:gemini-2.5-flash"
