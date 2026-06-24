@@ -1,0 +1,37 @@
+name: Deploy do site para a HostGator
+
+# Sobe a pasta web/ (front-end estático + JSON de dados) para a HostGator por FTPS
+# sempre que algo em web/ mudar no main, ou manualmente. A coleta diária tem seu
+# próprio passo de deploy no daily.yml; este aqui cobre mudanças de front-end.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**"]
+  workflow_dispatch:
+
+jobs:
+  ftp:
+    runs-on: ubuntu-latest
+    env:
+      # Guard: enquanto o secret FTP_SERVER não existir, o deploy é pulado
+      # (o workflow roda verde sem fazer nada). Plugue a HostGator quando estiver pronta.
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Subir web/ por FTPS
+        if: ${{ env.FTP_SERVER != '' }}
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./web/
+          server-dir: ${{ secrets.FTP_DIR }}
+
+      - name: Aviso (FTP ainda não configurado)
+        if: ${{ env.FTP_SERVER == '' }}
+        run: echo "::notice::Secrets FTP ausentes — deploy pulado. Configure FTP_SERVER/FTP_USERNAME/FTP_PASSWORD/FTP_DIR para publicar na HostGator."
