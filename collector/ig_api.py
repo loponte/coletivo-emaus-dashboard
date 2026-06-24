@@ -102,6 +102,13 @@ def get(path: str, params: dict | None = None, *, retries: int = 4) -> dict:
                 backoff *= 2
                 last_err = err
                 continue
+            if code == 190:
+                # Token inválido/expirado (sessão invalidada, troca de senha, revogação).
+                # Não é transitório: não adianta retry — precisa de token novo.
+                raise IGError(
+                    f"Token do Instagram inválido/expirado (190): {err.get('message')} "
+                    f"— gere um novo token e atualize o secret INSTAGRAM_ACCESS_TOKEN."
+                )
             raise IGError(f"Erro Graph API ({code}): {err.get('message')}")
         return data
 

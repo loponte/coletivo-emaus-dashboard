@@ -509,7 +509,19 @@ def main() -> int:
         stories = snapshot_stories()
         media = collect_media()
     except ig_api.IGError as exc:
-        print(f"ERRO de API: {exc}", file=sys.stderr)
+        # Orgânico quebrado (ex.: token IG inválido/190) NÃO derruba Anúncios/Loja,
+        # que têm credenciais próprias (Ads = System User durável). O dashboard.json
+        # não é sobrescrito → mantém o último válido. O run sai 1 (alerta visível),
+        # mas o commit do daily.yml roda com if:always() e publica o que Anúncios/Loja
+        # tiverem atualizado.
+        print(f"::error::ORGÂNICO falhou — {exc}", file=sys.stderr)
+        print("  Token do Instagram inválido/expirado: gere um novo e atualize o "
+              "secret INSTAGRAM_ACCESS_TOKEN (dashboard.json mantido; Anúncios/Loja seguem).",
+              file=sys.stderr)
+        if not args.no_loja:
+            run_loja(no_ai=args.no_ai)
+        if not args.no_ads:
+            run_ads(no_ai=args.no_ai)
         return 1
 
     print("· evolução de seguidores + alcance (séries temporais)...")
