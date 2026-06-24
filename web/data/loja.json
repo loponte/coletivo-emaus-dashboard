@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-24T18:45:44-03:00",
+  "generated_at": "2026-06-24T18:50:03-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -1380,35 +1380,37 @@
     }
   ],
   "ai": {
-    "_source": "fallback",
-    "_reason": "GEMINI_API_KEY ausente no ambiente",
     "diagnostico": {
       "funcionando": [
-        "Campeão de vendas em 30d: CAMISETA BOXY SIZED BRASIL (VERDE) (24 un.).",
-        "Taxa de recompra em 30d: 5%."
+        "A linha de produtos \"CAMISETA BOXY SIZED BRASIL\" (Verde e Amarelo) demonstra alta demanda e é o principal motor de receita e volume de vendas.",
+        "O ticket médio de R$ 257,75 é saudável, indicando que os clientes compram produtos de valor ou múltiplos itens por pedido.",
+        "A receita total de R$ 109.799,70 em 30 dias mostra um bom volume de vendas geral."
       ],
       "travando": [
-        "20 produto(s) zerado(s) — incluindo itens com saída.",
-        "20 produto(s) com estoque parado (sem venda recente)."
+        "Perda de vendas diretas devido à falta de estoque de produtos altamente demandados, como a \"CAMISETA BOXY SIZED BRASIL\" (SKUs M de ambas as cores) e \"3 CAMISETAS SURPRESA\", que estão zerados.",
+        "Estoque baixo em itens de giro rápido (ex: \"CAMISETA BOXY SIZED BRASIL\" em tamanhos G e GG, \"GORRO MARINHEIRO MARINHO\"), o que levará a novas perdas de venda em breve.",
+        "Capital parado significativo em produtos sem giro (65 itens ativos sem vendas há +90 dias), como a \"CAMISETA JESUS SAVES\" (quase 400 unidades), impedindo o investimento em itens de alta demanda.",
+        "Baixa taxa de recompra (5%), indicando que a reativação e fidelização de clientes são pontos fracos na estratégia atual."
       ],
-      "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (21 un./30d) e está com 5 em estoque — repor evita perder a venda do carro-chefe."
+      "maior_gap": "O maior gap é a ineficiência na gestão de estoque, com produtos de alta demanda zerados ou em falta, enquanto um grande volume de capital está parado em itens sem giro. Isso resulta em perda direta de receita e impede o crescimento."
     },
     "recomendacoes": [
       {
-        "acao": "Repor os campeões que estão acabando/esgotados",
-        "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+        "acao": "Priorizar a reposição imediata de todos os SKUs da \"CAMISETA BOXY SIZED BRASIL\" (Verde e Amarelo), \"3 CAMISETAS SURPRESA\", \"JAQUETA BOMBER BLACK - g\" e \"CAMISETA OVERSIZED TETELESTAI - g/m\" que estão zerados ou com estoque crítico.",
+        "justificativa": "Esses produtos são os maiores geradores de receita e volume de vendas nos últimos 30 dias. Estar sem estoque significa perda direta e imediata de vendas, frustração do cliente e desaproveitamento da demanda existente, conforme as listas de 'mais_vendidos' e 'estoque_zerado'.",
         "impacto": "alto"
       },
       {
-        "acao": "Montar kit/queima dos itens de estoque parado",
-        "justificativa": "20 produto(s) sem giro imobilizam capital.",
-        "impacto": "médio"
+        "acao": "Criar e promover ativamente combos, kits promocionais ou ofertas de desconto agressivas para os produtos com estoque parado, como a \"CAMISETA JESUS SAVES\" (com quase 400 unidades paradas) e o \"LIVRO RECONCILIADOS\", utilizando o Instagram e a loja online.",
+        "justificativa": "Há 65 produtos ativos sem venda há mais de 90 dias, amarrando capital que poderia ser utilizado na reposição de itens de alta demanda. A liberação desse capital melhora o fluxo de caixa e a saúde financeira da operação.",
+        "impacto": "alto"
       },
       {
-        "acao": "Reativar os 10 clientes inativos de maior ticket",
-        "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+        "acao": "Desenvolver uma campanha personalizada de reativação via e-mail marketing ou WhatsApp para os 5 principais clientes inativos, especialmente Reinaldo Cassiano Da Silva (R$ 2393.95 gastos), oferecendo um incentivo exclusivo para a próxima compra.",
+        "justificativa": "A taxa de recompra de 5% é baixa. Reativar clientes de alto valor que já demonstraram interesse na marca é mais custo-efetivo do que adquirir novos, aproveitando o histórico de compras e o potencial de retorno.",
         "impacto": "médio"
       }
-    ]
+    ],
+    "_source": "gemini:gemini-2.5-flash"
   }
 }
