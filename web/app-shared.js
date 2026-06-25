@@ -193,7 +193,15 @@ function axisX() { return { grid: { color: C.grid }, border: { display: false },
 function axisXcat() { return { grid: { display: false }, border: { display: false }, ticks: { color: C.slate, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } }; }
 function axisYcat() { return { grid: { display: false }, border: { display: false }, ticks: { color: C.text } }; }
 function legendLabels() { return { color: C.text, usePointStyle: true, pointStyle: 'circle', padding: 14, font: { size: 11 } }; }
-function pctTip(label, plain) { return { callbacks: { label: (ctx) => ` ${label}: ${plain ? nf(ctx.parsed.y) : ctx.parsed.y + '%'}` } }; }
+// Tooltip de valor. Ciente da orientação: em barra horizontal (indexAxis:'y') o
+// valor está em ctx.parsed.x; em barra vertical, em ctx.parsed.y. Ler sempre .y
+// fazia a barra horizontal mostrar o ÍNDICE da categoria (0,1,2…) em vez do valor.
+function pctTip(label, plain) {
+  return { callbacks: { label: (ctx) => {
+    const v = ctx.chart.options.indexAxis === 'y' ? ctx.parsed.x : ctx.parsed.y;
+    return ` ${label}: ${plain ? nf(v) : v + '%'}`;
+  } } };
+}
 
 function mkChart(id, type, data, opts = {}) {
   const cv = $(id);
