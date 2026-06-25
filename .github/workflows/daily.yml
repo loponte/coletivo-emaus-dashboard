@@ -81,6 +81,6 @@ jobs:
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           set net:timeout 20
-          mirror -R --verbose --no-perms --exclude-glob .git* ./web/ ${FTP_DIR:-/}
+          mirror -R --verbose --no-perms --ignore-time --exclude-glob .git* ./web/ ${FTP_DIR:-/}
           bye
           LFTP
