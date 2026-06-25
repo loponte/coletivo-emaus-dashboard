@@ -13,7 +13,10 @@ if (!$res || !role_can($u['role'], $res)) {
   http_response_code(403); header('Content-Type: application/json'); exit('{"error":"forbidden"}');
 }
 
-$path = rtrim($GLOBALS['CFG']['DATA_DIR'], '/') . '/' . $f . '.json';
+// DATA_DIR do config; se não existir (ex.: docroot de domínio adicional), cai no <docroot>/data.
+$base = $GLOBALS['CFG']['DATA_DIR'] ?? '';
+if ($base === '' || !is_dir($base)) $base = dirname(__DIR__) . '/data';
+$path = rtrim($base, '/') . '/' . $f . '.json';
 if (!is_file($path)) { http_response_code(404); header('Content-Type: application/json'); exit('{"error":"missing"}'); }
 
 header('Content-Type: application/json; charset=utf-8');
