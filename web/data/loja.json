@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-24T19:46:08-03:00",
+  "generated_at": "2026-06-25T07:30:26-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -12,10 +12,10 @@
     "7d": {
       "overview": {
         "pedidos": 61,
-        "receita": 16065.67,
-        "ticket_medio": 263.37,
+        "receita": 16526.37,
+        "ticket_medio": 270.92,
         "recompra_pct": 0,
-        "itens_vendidos": 86
+        "itens_vendidos": 87
       },
       "mais_vendidos": [
         {
@@ -23,6 +23,12 @@
           "sku": "REZ5WURXM-p",
           "qty": 5,
           "receita": 1490.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-p",
+          "qty": 4,
+          "receita": 752.0
         },
         {
           "nome": "MOLETOM OVERSIZED METANOIA",
@@ -49,16 +55,22 @@
           "receita": 534.0
         },
         {
-          "nome": "CAMISETA OVERSIZED TETELESTAI",
-          "sku": "MCS73PJ7S-p",
-          "qty": 3,
-          "receita": 564.0
-        },
-        {
           "nome": "JAQUETA BOMBER BLACK",
           "sku": "VN97SP72L-g",
           "qty": 3,
           "receita": 894.0
+        },
+        {
+          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
+          "sku": "GNM6KRERY-m",
+          "qty": 2,
+          "receita": 796.0
+        },
+        {
+          "nome": "CAMISETA STREET GOOD NEWS (CARAMELO)",
+          "sku": "7HPRT3PB5-p",
+          "qty": 2,
+          "receita": 136.0
         },
         {
           "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
@@ -77,18 +89,6 @@
           "sku": "HWX72X8KE-g",
           "qty": 2,
           "receita": 284.0
-        },
-        {
-          "nome": "CAMISETA STREET GOOD NEWS (CARAMELO)",
-          "sku": "7HPRT3PB5-g",
-          "qty": 2,
-          "receita": 156.0
-        },
-        {
-          "nome": "CAMISETA OVERSIZED NEW HEART CUSTOM",
-          "sku": "J95JPLFKL-p",
-          "qty": 2,
-          "receita": 396.0
         }
       ],
       "ranking_receita": [
@@ -118,21 +118,27 @@
         },
         {
           "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
+          "sku": "GNM6KRERY-m",
+          "qty": 2,
+          "receita": 796.0
+        },
+        {
+          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
           "sku": "GNM6KRERY-g",
           "qty": 2,
           "receita": 796.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-p",
+          "qty": 4,
+          "receita": 752.0
         },
         {
           "nome": "MOLETOM OVERSIZED REVIVAL",
           "sku": "GNKNQHJ5T-gg",
           "qty": 2,
           "receita": 596.0
-        },
-        {
-          "nome": "CAMISETA OVERSIZED TETELESTAI",
-          "sku": "MCS73PJ7S-p",
-          "qty": 3,
-          "receita": 564.0
         },
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
@@ -145,12 +151,6 @@
           "sku": "QX39R6DVP-g",
           "qty": 3,
           "receita": 488.0
-        },
-        {
-          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
-          "sku": "GNM6KRERY-m",
-          "qty": 1,
-          "receita": 398.0
         },
         {
           "nome": "JAQUETA BOMBER HOLY TRINITY",
@@ -168,11 +168,11 @@
     },
     "30d": {
       "overview": {
-        "pedidos": 426,
-        "receita": 109736.38,
-        "ticket_medio": 257.6,
+        "pedidos": 422,
+        "receita": 109389.73,
+        "ticket_medio": 259.22,
         "recompra_pct": 5,
-        "itens_vendidos": 651
+        "itens_vendidos": 646
       },
       "mais_vendidos": [
         {
@@ -196,8 +196,8 @@
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-g",
-          "qty": 18,
-          "receita": 3564.0
+          "qty": 17,
+          "receita": 3366.0
         },
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
@@ -242,10 +242,10 @@
           "receita": 1240.0
         },
         {
-          "nome": "CAMISETA OVERSIZED TETELESTAI",
-          "sku": "MCS73PJ7S-g",
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-gg",
           "qty": 7,
-          "receita": 1316.0
+          "receita": 1386.0
         }
       ],
       "ranking_receita": [
@@ -270,8 +270,8 @@
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-g",
-          "qty": 18,
-          "receita": 3564.0
+          "qty": 17,
+          "receita": 3366.0
         },
         {
           "nome": "JAQUETA BOMBER BLACK",
@@ -316,8 +316,8 @@
           "receita": 1386.0
         },
         {
-          "nome": "CAMISETA OVERSIZED TETELESTAI",
-          "sku": "MCS73PJ7S-g",
+          "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
+          "sku": "4E72NGRBX-m",
           "qty": 7,
           "receita": 1316.0
         }
@@ -325,11 +325,11 @@
     },
     "90d": {
       "overview": {
-        "pedidos": 1222,
-        "receita": 271326.35,
-        "ticket_medio": 222.03,
+        "pedidos": 1225,
+        "receita": 271874.24,
+        "ticket_medio": 221.94,
         "recompra_pct": 9,
-        "itens_vendidos": 1821
+        "itens_vendidos": 1824
       },
       "mais_vendidos": [
         {
@@ -595,7 +595,7 @@
         "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
         "sku": "XFD5ABLPZ-g",
         "estoque": 4,
-        "vendas_30d": 18
+        "vendas_30d": 17
       },
       {
         "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
@@ -664,6 +664,12 @@
         "vendas_30d": 4
       },
       {
+        "nome": "CAMISETA OVERSIZED TETELESTAI",
+        "sku": "MCS73PJ7S-p",
+        "estoque": 1,
+        "vendas_30d": 4
+      },
+      {
         "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
         "sku": "US2AEG63Y-g",
         "estoque": 2,
@@ -672,6 +678,12 @@
       {
         "nome": "CAMISETA VILA NAZARÉ (DTF)",
         "sku": "PS54FB8LW-m",
+        "estoque": 1,
+        "vendas_30d": 4
+      },
+      {
+        "nome": "CAMISETA STREET GOOD NEWS (CARAMELO)",
+        "sku": "7HPRT3PB5-m",
         "estoque": 1,
         "vendas_30d": 4
       },
@@ -692,18 +704,6 @@
         "sku": "REZ5WURXM-g",
         "estoque": 3,
         "vendas_30d": 4
-      },
-      {
-        "nome": "CAMISETA STREET HOLY FOREVER (BROWN)",
-        "sku": "9ADTPCD6G-g",
-        "estoque": 2,
-        "vendas_30d": 3
-      },
-      {
-        "nome": "CAMISETA OVERSIZED TETELESTAI",
-        "sku": "MCS73PJ7S-p",
-        "estoque": 2,
-        "vendas_30d": 3
       }
     ],
     "parado": [
@@ -819,7 +819,7 @@
     {
       "tipo": "reposicao",
       "titulo": "Repor CAMISETA BOXY SIZED BRASIL (AMARELO) — 4 em estoque",
-      "detalhe": "Vendeu 18 un. em 30d e está acabando.",
+      "detalhe": "Vendeu 17 un. em 30d e está acabando.",
       "prioridade": "alta"
     },
     {
@@ -860,7 +860,7 @@
     },
     {
       "tipo": "preco",
-      "titulo": "Girar estoque parado (65 produtos ativos sem venda há +90d)",
+      "titulo": "Girar estoque parado (66 produtos ativos sem venda há +90d)",
       "detalhe": "Capital parado. Kit, combo ou desconto para liberar caixa.",
       "prioridade": "baixa"
     }
@@ -868,7 +868,7 @@
   "clientes_inativos": [
     {
       "nome_completo": "Reinaldo Cassiano Da Silva",
-      "dias_sem_comprar": 64,
+      "dias_sem_comprar": 65,
       "ultima_compra": "2026-04-20",
       "total_pedidos": 2,
       "total_gasto": 2393.95
@@ -917,14 +917,14 @@
     },
     {
       "nome_completo": "Tiago Nogueira dos Santos",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "ultima_compra": "2026-04-14",
       "total_pedidos": 1,
       "total_gasto": 594.0
     },
     {
       "nome_completo": "Eliana Yoko",
-      "dias_sem_comprar": 92,
+      "dias_sem_comprar": 93,
       "ultima_compra": "2026-03-23",
       "total_pedidos": 1,
       "total_gasto": 590.82
@@ -952,7 +952,7 @@
     },
     {
       "nome_completo": "Gabriel S Ribeiro",
-      "dias_sem_comprar": 78,
+      "dias_sem_comprar": 79,
       "ultima_compra": "2026-04-06",
       "total_pedidos": 1,
       "total_gasto": 582.45
@@ -980,7 +980,7 @@
     },
     {
       "nome_completo": "Gabriel Pereira da Silva Turque ",
-      "dias_sem_comprar": 89,
+      "dias_sem_comprar": 90,
       "ultima_compra": "2026-03-26",
       "total_pedidos": 1,
       "total_gasto": 547.09
@@ -994,7 +994,7 @@
     },
     {
       "nome_completo": "VITOR AUGUSTO DE ALMEIDA",
-      "dias_sem_comprar": 61,
+      "dias_sem_comprar": 62,
       "ultima_compra": "2026-04-23",
       "total_pedidos": 1,
       "total_gasto": 469.8
@@ -1015,7 +1015,7 @@
     },
     {
       "nome_completo": "Adriano sergio freire meira ",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "ultima_compra": "2026-03-25",
       "total_pedidos": 1,
       "total_gasto": 459.8
@@ -1036,7 +1036,7 @@
     },
     {
       "nome_completo": "Luis Gustavo da Silva Santos",
-      "dias_sem_comprar": 69,
+      "dias_sem_comprar": 70,
       "ultima_compra": "2026-04-16",
       "total_pedidos": 2,
       "total_gasto": 415.08
@@ -1382,41 +1382,42 @@
   "ai": {
     "diagnostico": {
       "funcionando": [
-        "Alta receita nos últimos 30 dias (R$ 109.736,38).",
-        "Ticket médio saudável (R$ 257,60).",
-        "Linha \"CAMISETA BOXY SIZED BRASIL\" (Verde e Amarelo) e \"CAMISETAS SURPRESA\" são campeãs de vendas e geram alta demanda."
+        "A marca demonstra um bom volume de vendas e receita, com 422 pedidos e R$109.389,73 em 30 dias, indicando forte demanda pelo produto.",
+        "O ticket médio de R$259,22 é saudável, mostrando que os clientes estão dispostos a investir em itens de valor mais alto.",
+        "As 'CAMISETAS BOXY SIZED BRASIL' (verde e amarelo) e a 'JAQUETA BOMBER BLACK' são os principais motores de vendas e receita, com alta aceitação do público.",
+        "Produtos como 'SACOLA EMAÚS', 'GORRO MARINHEIRO MARINHO' e 'BONÉ JESUS COPY STICKERS' têm alto giro em quantidade, sendo potenciais para estratégias de cross-sell."
       ],
       "travando": [
-        "Falta de estoque crítico ou zerado dos produtos mais vendidos, como diversas variantes da \"CAMISETA BOXY SIZED BRASIL\" e \"CAMISETAS SURPRESA\", resultando em perda de vendas imediatas.",
-        "Baixa taxa de recompra (5%), indicando oportunidade de melhoria na fidelização e reativação de clientes.",
-        "Estoque parado significativo (65 produtos sem venda há +90 dias), amarrando capital e ocupando espaço."
+        "Perda imediata de vendas devido à falta de estoque de best-sellers ('CAMISETA BOXY SIZED BRASIL' em várias cores/tamanhos, '3 CAMISETAS SURPRESA', 'JAQUETA BOMBER BLACK') que estão zerados ou com estoque criticamente baixo, impossibilitando a conversão de demanda existente.",
+        "Capital parado significativo em estoque de produtos que não tiveram vendas nos últimos 30 dias (ex: 'CAMISETA JESUS SAVES' com 90+ unidades, 'VALE PRESENTE', 'LIVRO RECONCILIADOS'), limitando o fluxo de caixa para reposição de itens de alta demanda.",
+        "A baixa taxa de recompra de 5% sugere que há uma oportunidade não explorada na fidelização e reengajamento de clientes existentes, especialmente os de alto valor."
       ],
-      "maior_gap": "A falta de estoque dos produtos campeões de venda (CAMISETA BOXY SIZED BRASIL e CAMISETAS SURPRESA) representa a maior perda de receita imediata e o principal gargalo para o crescimento."
+      "maior_gap": "A maior oportunidade e o gap mais crítico no momento é a reposição urgente e estratégica dos produtos best-sellers que estão com estoque zerado ou baixo. A incapacidade de atender essa demanda já existente está resultando em perdas diretas de vendas e receita significativas."
     },
     "recomendacoes": [
       {
-        "acao": "Repor URGENTEMENTE todas as variantes zeradas e com estoque baixo das \"CAMISETAS BOXY SIZED BRASIL\" e \"CAMISETAS SURPRESA\".",
-        "justificativa": "Estes produtos são os de maior giro e receita. A falta de estoque está resultando em perda direta de vendas e insatisfação do cliente. A SKU 'CAMISETA OVERSIZED TETELESTAI' (MCS73PJ7S-g) está com estoque -1, indicando uma perda de venda já concretizada.",
+        "acao": "Priorizar a reposição imediata das 'CAMISETAS BOXY SIZED BRASIL' (verde e amarelo), '3 CAMISETAS SURPRESA' e 'JAQUETA BOMBER BLACK' em todos os SKUs que estão zerados ou com estoque baixo.",
+        "justificativa": "Estes são os produtos que mais vendem e geram receita. A falta de estoque desses itens está causando perda direta de vendas (ex: 'CAMISETA BOXY SIZED BRASIL (VERDE) - m' e 'AMARELO - m' zeradas, mas entre os maiores geradores de receita). Repor rapidamente garantirá que a demanda existente seja atendida e as vendas perdidas sejam recuperadas.",
         "impacto": "alto"
       },
       {
-        "acao": "Criar e executar uma campanha segmentada (e-mail/WhatsApp) para os 5 clientes inativos de maior ticket, oferecendo um incentivo personalizado para recompra.",
-        "justificativa": "Com uma taxa de recompra de 5%, focar em clientes de alto valor que estão inativos há pouco tempo (60-90 dias) tem grande potencial para aumentar o Lifetime Value e a receita recorrente, como Reinaldo Cassiano Da Silva (R$2393.95, inativo há 64 dias).",
+        "acao": "Desenvolver e executar uma campanha de reativação focada nos clientes inativos de maior ticket médio, como 'Reinaldo Cassiano Da Silva' (R$2393.95) e 'Melquizedeque Ribeiro' (R$912.9).",
+        "justificativa": "Com 30 clientes inativos, incluindo 5 com alto valor de compra nos últimos 60-90 dias, há um potencial de recompra significativo. Uma abordagem personalizada (e-mail, WhatsApp) com ofertas exclusivas ou acesso antecipado a novos produtos pode reengajar esses clientes, aumentando a taxa de recompra (atualmente 5%) e a receita sem custo de aquisição de novos clientes.",
         "impacto": "alto"
       },
       {
-        "acao": "Implementar estratégias de cross-sell e up-sell na loja virtual, como sugestões de \"compre junto\" para produtos complementares aos mais vendidos (ex: bonés, gorros, sacolas) e/ou oferecer frete grátis para compras com valor ligeiramente acima do ticket médio atual (R$257,60).",
-        "justificativa": "O ticket médio é de R$257,60. Incentivar a adição de itens ao carrinho ou um valor mínimo para frete grátis pode aumentar o valor por pedido sem custo adicional de aquisição de cliente.",
+        "acao": "Criar kits, combos promocionais e/ou aplicar descontos agressivos nos produtos com estoque parado, como as 'CAMISETAS JESUS SAVES', 'VALE PRESENTE' e 'LIVRO RECONCILIADOS'.",
+        "justificativa": "Há 66 produtos ativos sem venda há mais de 90 dias (conforme 'ações_pendentes_detectadas') e exemplos como 'CAMISETA JESUS SAVES' com estoque acima de 90 unidades. Este capital está parado e não há dados de vendas para esses itens nos últimos 30 dias. Ações de preço e empacotamento são essenciais para girar esses itens e liberar recursos para a reposição dos best-sellers.",
         "impacto": "médio"
       },
       {
-        "acao": "Lançar uma campanha de liquidação ou combo para os produtos com estoque parado (ex: \"CAMISETA JESUS SAVES\", \"LIVRO RECONCILIADOS\"), transformando capital parado em caixa.",
-        "justificativa": "Existem 65 produtos com estoque parado há mais de 90 dias, amarrando capital e espaço. A liquidação libera recursos que podem ser reinvestidos em produtos de alta demanda.",
+        "acao": "Implementar estratégias de cross-sell no checkout da Loja Integrada, sugerindo itens de baixo custo e alto giro (ex: 'SACOLA EMAÚS', 'GORRO MARINHEIRO MARINHO', 'BONÉ JESUS COPY STICKERS') para complementar a compra de best-sellers.",
+        "justificativa": "Produtos como a 'SACOLA EMAÚS' (11 unidades vendidas) e 'GORRO MARINHEIRO MARINHO' (8 unidades vendidas) demonstram popularidade. Oferecê-los como complementos pode aumentar o ticket médio atual de R$259,22 e maximizar o valor de cada pedido de forma eficiente.",
         "impacto": "médio"
       },
       {
-        "acao": "Otimizar a exposição e venda de acessórios de alto giro e baixo estoque, como \"GORRO MARINHEIRO MARINHO\" (1 em estoque, 8 vendas em 30d) e \"BONÉ JESUS COPY STICKERS\" (4 em estoque, 8 vendas em 30d), antes que zerem.",
-        "justificativa": "Estes itens, embora de menor valor, têm boa demanda e podem contribuir para o aumento do ticket médio. Quando esgotados, representam uma perda de oportunidade de venda fácil.",
+        "acao": "Realizar uma análise aprofundada do histórico de vendas e sazonalidade para otimizar o planejamento de compras e produção, visando evitar futuras rupturas de estoque de best-sellers e o acúmulo de estoque parado.",
+        "justificativa": "A recorrência de estoque zerado em itens de alta demanda e o volume de estoque parado indicam uma necessidade de otimização na gestão de inventário. Uma análise preditiva ajudará a equilibrar o estoque, melhorar o giro e garantir a disponibilidade dos produtos certos na hora certa.",
         "impacto": "baixo"
       }
     ],
