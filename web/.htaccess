@@ -1,46 +1,29 @@
 # ============================================================================
-# Lockdown de origem — o site só aceita tráfego vindo da Cloudflare.
-# ----------------------------------------------------------------------------
-# A autenticação (login OTP) é feita pelo Cloudflare Access, na BORDA. Como a
-# origem (este servidor HostGator) é pública, sem este bloqueio alguém poderia
-# acessar o IP/host cru do HostGator e LER os dados (vendas, nomes de clientes)
-# contornando o Access. Aqui só permitimos os IPs oficiais da Cloudflare
-# (https://www.cloudflare.com/ips/) — qualquer acesso direto à origem leva 403.
-# Se a Cloudflare publicar novos ranges no futuro, basta acrescentá-los abaixo.
+# Painel Coletivo Emaús — servido pela HostGator, protegido por senha.
 # ============================================================================
-<RequireAny>
-  # IPv4 da Cloudflare
-  Require ip 173.245.48.0/20
-  Require ip 103.21.244.0/22
-  Require ip 103.22.200.0/22
-  Require ip 103.31.4.0/22
-  Require ip 141.101.64.0/18
-  Require ip 108.162.192.0/18
-  Require ip 190.93.240.0/20
-  Require ip 188.114.96.0/20
-  Require ip 197.234.240.0/22
-  Require ip 198.41.128.0/17
-  Require ip 162.158.0.0/15
-  Require ip 104.16.0.0/13
-  Require ip 104.24.0.0/14
-  Require ip 172.64.0.0/13
-  Require ip 131.0.72.0/22
-  # IPv6 da Cloudflare
-  Require ip 2400:cb00::/32
-  Require ip 2606:4700::/32
-  Require ip 2803:f800::/32
-  Require ip 2405:b500::/32
-  Require ip 2405:8100::/32
-  Require ip 2a06:98c0::/29
-  Require ip 2c0f:f248::/32
-</RequireAny>
 
-# Os JSON de dados nunca devem ser cacheados (sempre frescos no painel).
+# Força HTTPS (só redireciona quando vier por HTTP — evita loop).
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Login por senha (Basic Auth sobre HTTPS). O .htpasswd sobe junto no deploy.
+AuthType Basic
+AuthName "Painel Coletivo Emaus"
+AuthUserFile "/home3/anto0449/public_html/.htpasswd"
+Require valid-user
+
+# Página inicial do painel.
+DirectoryIndex index.html
+
+# Os JSON de dados nunca devem ser cacheados (sempre frescos).
 <IfModule mod_headers.c>
   <FilesMatch "\.json$">
     Header set Cache-Control "no-store, max-age=0"
   </FilesMatch>
 </IfModule>
 
-# Página inicial do painel.
-DirectoryIndex index.html
+# Nunca servir os arquivos sensíveis de auth/config.
+<FilesMatch "^\.(htaccess|htpasswd|ftpquota)$">
+  Require all denied
+</FilesMatch>
