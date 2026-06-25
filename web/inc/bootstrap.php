@@ -14,6 +14,7 @@ date_default_timezone_set('America/Sao_Paulo');
 $__docroot = $_SERVER['DOCUMENT_ROOT'] ?? '';
 $__candidates = [
   getenv('PAINEL_CONFIG') ?: '',
+  __DIR__ . '/painel-config.php',                                               // inc/painel-config.php (HTTP-bloqueado, 100% findável)
   dirname(__DIR__, 2) . '/painel-config.php',                                   // home: /home3/anto0449/painel-config.php
   dirname(__DIR__, 3) . '/painel-config.php',                                   // um nível acima (layouts alternativos)
   $__docroot !== '' ? dirname($__docroot) . '/painel-config.php' : '',          // via DOCUMENT_ROOT
