@@ -1,0 +1,280 @@
+<?php require __DIR__ . "/inc/guard.php"; $me = require_role("ficha"); ?>
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emaús · Ficha de Produção (Walk)</title>
+  <link rel="icon" type="image/png" href="assets/emaus-icon-white.png" />
+  <link rel="apple-touch-icon" href="assets/emaus-icon-white.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="tailwind-config.js"></script>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    /* fonte da marca: Helvetica Neue Bold (mesma da ficha), tracking -80 = -0.08em */
+    @font-face{
+      font-family:'HelveticaNeueBold';
+      src:url('assets/fonts/HelveticaNeueBold.otf') format('opentype');
+      font-weight:700; font-style:normal; font-display:swap;
+    }
+    /* ====== FICHA (folha A4 + overlay) ====== */
+    /* A folha usa a PLACA (arte fixa do PSD) como fundo; os campos vivos entram por cima,
+       posicionados em % do canvas original 2469×3503. Unidades cqh/cqw escalam tudo junto
+       (tela e impressão), então o texto acompanha o tamanho da folha. */
+    .ficha-sheet{
+      position:relative; container-type:size; background:#fff;
+      width:100%; aspect-ratio:2469/3503;
+      border-radius:6px; overflow:hidden;
+      box-shadow:0 24px 60px -20px rgba(0,0,0,.6);
+    }
+    /* placa = arte fixa do PSD como <img> (sempre imprime, ao contrário de background-image) */
+    .plate{ position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; }
+    .ov{ position:absolute; color:#111;
+         font-family:'HelveticaNeueBold','Helvetica Neue',Helvetica,Arial,sans-serif;
+         font-weight:700; letter-spacing:-0.08em; line-height:1;
+         display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
+    .ov.center{ justify-content:center; }
+    .ov.num{ justify-content:center; }
+    .ov-x{ position:absolute; display:none; align-items:center; justify-content:center;
+           color:#111; font-weight:700; letter-spacing:0;
+           font-family:'HelveticaNeueBold','Helvetica Neue',Helvetica,Arial,sans-serif; }
+    .ov-x.on{ display:flex; }
+    /* caixas de imagem (frente/costas) na área branca */
+    .ov-img{ position:absolute; background:#fff center/contain no-repeat; cursor:pointer; }
+    .ov-img .ph{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+                 gap:4px; color:#9aa3b2; font-family:Inter,sans-serif; font-size:2.6cqh; font-weight:600;
+                 border:2px dashed #c9d0db; border-radius:8px; }
+    .ov-img.filled .ph{ display:none; }
+
+    /* ====== controles do formulário (tema escuro/claro) ====== */
+    .lbl{ display:block; font-size:11px; font-weight:600; color:#94a3b8; margin-bottom:4px; letter-spacing:.01em; }
+    .inp{ width:100%; background:rgba(255,255,255,.04); border:1px solid var(--line,rgba(255,255,255,.10));
+          border-radius:10px; padding:8px 10px; font-size:14px; color:#e2e8f0; outline:none; transition:border-color .15s,background .15s; }
+    .inp:focus{ border-color:#3b82f6; background:rgba(59,130,246,.06); }
+    html.light .inp{ background:#fff; color:#0b1220; border-color:rgba(15,23,42,.14); }
+    html.light .lbl{ color:#475569; }
+    .chk{ display:inline-flex; align-items:center; gap:7px; font-size:13px; color:#cbd5e1; cursor:pointer; user-select:none; }
+    html.light .chk{ color:#0b1220; }
+    .chk input{ width:16px; height:16px; accent-color:#3b82f6; cursor:pointer; }
+    #grade-form input{ width:46px; background:rgba(255,255,255,.04); border:1px solid var(--line,rgba(255,255,255,.10));
+          border-radius:8px; padding:5px 2px; font-size:13px; color:#e2e8f0; text-align:center; outline:none; }
+    #grade-form input:focus{ border-color:#10b981; }
+    html.light #grade-form input{ background:#fff; color:#0b1220; border-color:rgba(15,23,42,.14); }
+    #grade-form td.total{ font-weight:700; color:#10b981; }
+    .saved-item{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; cursor:pointer; color:#cbd5e1; }
+    .saved-item:hover{ background:rgba(255,255,255,.05); color:#fff; }
+    .saved-item.active{ background:rgba(59,130,246,.14); color:#fff; }
+
+    /* esconder a folha do fluxo em telas pequenas? não — empilha. */
+    @media print{
+      @page{ size:A4 portrait; margin:0; }
+      html,body{ background:#fff !important; }
+      *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+      body *{ visibility:hidden !important; }
+      #print-root, #print-root *{ visibility:visible !important; }
+      #print-root{ position:absolute; left:0; top:0; margin:0; padding:0; width:210mm; max-width:none !important; }
+      .ficha-sheet{ width:210mm; height:297mm; aspect-ratio:auto; border-radius:0; box-shadow:none; }
+      .ov-img .ph{ display:none !important; }     /* sem moldura tracejada no PDF */
+      .no-print{ display:none !important; }
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-200 antialiased">
+  <div id="aurora" aria-hidden="true"><span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span></div>
+  <div id="stars" aria-hidden="true"></div>
+
+  <div class="flex min-h-screen">
+    <!-- ===== SIDEBAR ===== -->
+    <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen no-print">
+      <div class="flex items-center gap-3 px-6 h-20">
+        <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
+          <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
+        </div>
+        <div><p class="font-display font-bold text-white leading-tight">Emaús</p><p class="text-xs text-slate-400 leading-tight">Painel</p></div>
+      </div>
+      <div class="px-3 pt-4 pb-2">
+        <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
+        <nav class="space-y-1 text-sm" id="topnav"></nav>
+      </div>
+      <div class="mx-5 my-1 border-t border-line"></div>
+      <p class="px-6 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Ações</p>
+      <div class="px-3 space-y-2">
+        <button id="btn-new" class="w-full glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white flex items-center gap-2"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Nova ficha</button>
+        <button id="btn-save" class="w-full rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i> Salvar ficha</button>
+        <button id="btn-pdf" class="w-full rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i> Exportar PDF</button>
+      </div>
+      <p class="px-6 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
+      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1 text-sm" id="saved-list"></nav>
+    </aside>
+
+    <!-- ===== MAIN ===== -->
+    <main class="flex-1 min-w-0">
+      <header class="sticky top-0 z-30 lg-strong no-print">
+        <div class="px-4 sm:px-8">
+          <div class="flex items-center gap-2 sm:gap-3 h-16 lg:h-20">
+            <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0" aria-label="Abrir menu"><i data-lucide="menu" class="w-5 h-5"></i></button>
+            <div class="min-w-0">
+              <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate">Ficha de Produção <span class="text-slate-400 font-medium">· Walk</span></h1>
+              <p class="text-xs text-slate-400 truncate" id="ficha-status">Nova ficha</p>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
+              <!-- ações compactas (mobile/topbar) -->
+              <button id="btn-pdf-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Exportar PDF"><i data-lucide="printer" class="w-5 h-5"></i></button>
+              <button id="btn-save-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Salvar"><i data-lucide="save" class="w-5 h-5"></i></button>
+              <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white shrink-0" title="Tema claro/escuro"><span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span></button>
+              <a href="index.php" id="logout-btn" class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0" title="Voltar ao painel"><i data-lucide="arrow-left" class="w-4 h-4"></i><span class="hidden md:inline">Painel</span></a>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="px-4 sm:px-8 py-6 grid grid-cols-1 xl:grid-cols-[minmax(360px,440px)_1fr] gap-6 max-w-[1600px] mx-auto items-start">
+
+        <!-- ===== FORMULÁRIO ===== -->
+        <div class="space-y-4 no-print" id="form-pane">
+          <!-- Cabeçalho -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i> Cabeçalho</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block col-span-2"><span class="lbl">Referência</span><input data-bind="ref" class="inp" placeholder="ex.: WK-0427" /></label>
+              <label class="block col-span-2"><span class="lbl">Cliente</span><input data-bind="cliente" class="inp" /></label>
+              <label class="block"><span class="lbl">Nome da camiseta</span><input data-bind="nome" class="inp" /></label>
+              <label class="block"><span class="lbl">Data</span><input data-bind="data" type="date" class="inp" /></label>
+            </div>
+          </div>
+
+          <!-- Produto -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="shirt" class="w-4 h-4 text-brand-cyan"></i> Produto</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block"><span class="lbl">Modelagem</span><input data-bind="modelagem" class="inp" /></label>
+              <label class="block"><span class="lbl">Cor do tecido</span><input data-bind="cor_tecido" class="inp" /></label>
+              <label class="block"><span class="lbl">Tipo de malha</span><input data-bind="tipo_malha" class="inp" /></label>
+              <label class="block"><span class="lbl">Largura</span><input data-bind="largura" class="inp" /></label>
+            </div>
+          </div>
+
+          <!-- Tipo de etiqueta -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4 text-brand-amber"></i> Tipo de etiqueta</h3>
+            <div class="grid grid-cols-3 gap-2" id="etq-group">
+              <label class="chk"><input type="checkbox" data-check="morder"><span>morder</span></label>
+              <label class="chk"><input type="checkbox" data-check="tripinha"><span>tripinha</span></label>
+              <label class="chk"><input type="checkbox" data-check="quadrada"><span>quadrada</span></label>
+              <label class="chk"><input type="checkbox" data-check="branco"><span>branco</span></label>
+              <label class="chk"><input type="checkbox" data-check="preto"><span>preto</span></label>
+              <label class="chk"><input type="checkbox" data-check="cliente_etq"><span>cliente</span></label>
+            </div>
+          </div>
+
+          <!-- Cores -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="palette" class="w-4 h-4 text-brand-pink"></i> Cores</h3>
+            <div class="space-y-2">
+              <div class="flex items-center gap-2"><label class="chk shrink-0 w-20"><input type="checkbox" data-check="cor1"><span>cor 1</span></label><input data-bind="cor1_name" class="inp flex-1" placeholder="nome da cor" /></div>
+              <div class="flex items-center gap-2"><label class="chk shrink-0 w-20"><input type="checkbox" data-check="cor2"><span>cor 2</span></label><input data-bind="cor2_name" class="inp flex-1" placeholder="nome da cor" /></div>
+              <div class="flex items-center gap-2"><label class="chk shrink-0 w-20"><input type="checkbox" data-check="cor3"><span>cor 3</span></label><input data-bind="cor3_name" class="inp flex-1" placeholder="nome da cor" /></div>
+            </div>
+          </div>
+
+          <!-- Grade de tamanhos -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="grid-3x3" class="w-4 h-4 text-brand-green"></i> Grade de tamanhos</h3>
+            <p class="text-xs text-slate-400">Quantidade por tamanho. O total de cada linha é somado automaticamente.</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-center text-sm" id="grade-form">
+                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th>PP</th><th>P</th><th>M</th><th>G</th><th>GG</th><th>XG</th><th>XG2</th><th class="text-brand-green">total</th></tr></thead>
+                <tbody>
+                  <tr data-row="0"><td class="text-left pl-1 text-slate-400">1</td></tr>
+                  <tr data-row="1"><td class="text-left pl-1 text-slate-400">2</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Produção / acabamento -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="scissors" class="w-4 h-4 text-brand-violet"></i> Produção</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block col-span-2"><span class="lbl">Retiradas</span><input data-bind="retiradas" class="inp" /></label>
+              <label class="block"><span class="lbl">Corte</span><input data-bind="corte" class="inp" /></label>
+              <label class="block"><span class="lbl">Costura</span><input data-bind="costura" class="inp" /></label>
+              <label class="block"><span class="lbl">Estamparia</span><input data-bind="estamparia" class="inp" /></label>
+              <label class="block"><span class="lbl">Arremate</span><input data-bind="arremate" class="inp" /></label>
+              <label class="block col-span-2"><span class="lbl">Data de entrega</span><input data-bind="data_entrega" type="date" class="inp" /></label>
+            </div>
+            <div class="flex gap-4 pt-1" id="proc-group">
+              <label class="chk"><input type="checkbox" data-check="dtf"><span>dtf</span></label>
+              <label class="chk"><input type="checkbox" data-check="fotolito"><span>fotolito</span></label>
+            </div>
+          </div>
+
+          <!-- Imagens -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-brand-blue"></i> Imagens (still frente / costas)</h3>
+            <p class="text-xs text-slate-400">As duas imagens ficam do mesmo tamanho e só dentro do espaço branco da ficha.</p>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <button type="button" class="img-pick w-full glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white flex items-center justify-center gap-2" data-pick="frente"><i data-lucide="upload" class="w-4 h-4"></i> Frente</button>
+                <input type="file" accept="image/*" class="hidden" data-img="frente">
+                <button type="button" class="hidden mt-1 text-xs text-brand-red hover:underline" data-clear="frente">remover frente</button>
+              </div>
+              <div>
+                <button type="button" class="img-pick w-full glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white flex items-center justify-center gap-2" data-pick="costas"><i data-lucide="upload" class="w-4 h-4"></i> Costas</button>
+                <input type="file" accept="image/*" class="hidden" data-img="costas">
+                <button type="button" class="hidden mt-1 text-xs text-brand-red hover:underline" data-clear="costas">remover costas</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== PREVIEW A4 ===== -->
+        <div class="min-w-0">
+          <div class="xl:sticky xl:top-24">
+            <div class="flex items-center justify-between mb-3 no-print">
+              <h3 class="font-display font-semibold text-white flex items-center gap-2"><i data-lucide="eye" class="w-4 h-4 text-brand-violet"></i> Pré-visualização</h3>
+              <span class="text-[11px] px-2.5 py-1 rounded-full bg-ink-600/80 text-slate-300 inline-flex items-center gap-1.5 border border-line"><i data-lucide="file" class="w-3 h-3"></i> A4 · 210 × 297 mm</span>
+            </div>
+            <div class="lg rounded-2xl p-3 sm:p-4">
+              <div id="print-root" class="mx-auto" style="max-width:760px">
+                <div class="ficha-sheet" id="sheet">
+                  <img class="plate" src="assets/ficha-plate.png" alt="Ficha de produção Walk" />
+                  <!-- overlay (valores, X, imagens) é injetado por app-ficha.js -->
+                </div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2 text-center no-print">Tudo que você preenche aparece aqui na hora · "Exportar PDF" gera a folha A4 idêntica.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- drawer mobile -->
+  <div id="drawer" class="fixed inset-0 z-50 hidden lg:hidden no-print" role="dialog" aria-modal="true">
+    <div id="drawer-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+    <aside id="drawer-panel" class="lg-strong absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0"><img src="assets/emaus-icon-white.png" class="brand-logo w-full h-full object-contain" /></div>
+        <div class="leading-tight"><p class="font-display font-bold text-white">Emaús</p><p class="text-xs text-slate-400">Painel</p></div>
+        <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
+      <nav id="topnav-mobile" class="space-y-1 text-sm pr-1"></nav>
+      <div class="my-2 border-t border-line"></div>
+      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
+      <nav id="saved-list-m" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
+    </aside>
+  </div>
+
+  <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4 no-print"></div>
+
+  <?php nav_script($me); ?>
+  <script src="app-shared.js"></script>
+  <script src="app-ficha.js"></script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+<?php require __DIR__ . "/inc/guard.php"; $me = require_role("organico"); ?>
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
 <head>
@@ -88,7 +89,7 @@
                 <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
               </button>
               <!-- logout -->
-              <a href="#" id="logout-btn"
+              <a href="api/logout.php" id="logout-btn"
                  class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
                  title="Encerrar sessão">
                 <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -335,6 +336,7 @@
 
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4"></div>
 
+  <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
   <script src="app-organico.js"></script>
 </body>

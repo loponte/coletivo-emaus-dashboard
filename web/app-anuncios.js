@@ -28,7 +28,7 @@ async function boot() {
   window.__rerender = () => { if (ADS && ADS.status === 'ok') render(); };
   loadIdentity();
   try {
-    const res = await fetch('data/ads.json', { cache: 'no-store' });
+    const res = await fetch('api/data.php?f=ads', { cache: 'no-store' });
     if (res.ok) ADS = await res.json();
   } catch (_) { /* sem arquivo ainda */ }
 

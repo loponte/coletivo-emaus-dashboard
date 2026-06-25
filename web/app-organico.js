@@ -28,7 +28,7 @@ async function boot() {
   setIdentity({});                     // logo Emaús local (nome/sub vêm do renderStatic)
   window.__rerender = () => { if (DATA) { renderStatic(); setWindow(WINDOW); } };
   try {
-    const res = await fetch('data/dashboard.json', { cache: 'no-store' });
+    const res = await fetch('api/data.php?f=dashboard', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     DATA = await res.json();
   } catch (e) {

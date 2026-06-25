@@ -25,7 +25,7 @@ async function boot() {
   window.__rerender = () => { if (LOJA && LOJA.status === 'ok') renderWindow(); };
   loadIdentity();
   try {
-    const res = await fetch('data/loja.json', { cache: 'no-store' });
+    const res = await fetch('api/data.php?f=loja', { cache: 'no-store' });
     if (res.ok) LOJA = await res.json();
   } catch (_) { /* sem arquivo ainda */ }
 

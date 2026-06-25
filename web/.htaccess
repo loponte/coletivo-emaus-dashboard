@@ -1,37 +1,37 @@
 # ============================================================================
-# Painel Coletivo Emaús — servido pela HostGator, protegido por senha.
+# Painel Coletivo Emaús — autenticação por SESSÃO PHP (login.php).
+# Substitui o antigo Basic Auth. Cada página .php é protegida por inc/guard.php.
 # ============================================================================
 
-# Força HTTPS (só redireciona quando vier por HTTP — evita loop).
 RewriteEngine On
+
+# Força HTTPS (a senha/cookie nunca trafega em claro).
 RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-# Login por senha — aplicado SÓ em HTTPS, para que o request por HTTP seja
-# redirecionado para HTTPS ANTES de pedir a senha (a senha nunca trafega em claro).
-<If "%{HTTPS} == 'on'">
-  AuthType Basic
-  AuthName "Painel Coletivo Emaus"
-  AuthUserFile "/home3/anto0449/public_html/.htpasswd"
-  Require valid-user
-</If>
+# Páginas antigas .html → .php (fecha qualquer brecha pós-cutover).
+RewriteRule ^(index|anuncios|loja|ficha)\.html$ /$1.php [R=301,L]
 
-# Segurança extra: depois da 1ª visita https, o navegador força https sozinho.
+# Bloqueia acesso HTTP direto às pastas internas (os JSON são servidos por api/data.php
+# com checagem de papel; o PHP lê do disco, não por HTTP).
+RewriteRule ^(inc|data)/ - [F,L]
+
+# Página inicial = painel (protegido). index.html antigo cai no redirect acima.
+DirectoryIndex index.php index.html
+
 <IfModule mod_headers.c>
   Header always set Strict-Transport-Security "max-age=15552000"
-</IfModule>
-
-# Página inicial do painel.
-DirectoryIndex index.html
-
-# Os JSON de dados nunca devem ser cacheados (sempre frescos).
-<IfModule mod_headers.c>
+  # JSON nunca cacheado.
   <FilesMatch "\.json$">
     Header set Cache-Control "no-store, max-age=0"
   </FilesMatch>
 </IfModule>
 
-# Nunca servir os arquivos sensíveis de auth/config.
+# Nunca servir arquivos sensíveis.
 <FilesMatch "^\.(htaccess|htpasswd|ftpquota)$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "\.(sqlite|sqlite-wal|sqlite-shm|sample\.php)$">
   Require all denied
 </FilesMatch>

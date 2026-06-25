@@ -3,6 +3,12 @@
 *.env
 **/.env
 
+# Auth do painel — segredos e banco (ficam fora do docroot em produção)
+.painel-config*.php
+.painel-data/
+*.sqlite
+*.sqlite-*
+
 # Ambiente Python do coletor
 collector/.venv/
 **/__pycache__/

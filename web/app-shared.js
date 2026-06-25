@@ -14,10 +14,12 @@ const THEME_KEY = 'emaus-theme';
 const charts = {};
 
 // Páginas do app (menu entre páginas). [href, rótulo, ícone, chave-ativa]
+// Fallback estático. Em produção, cada página injeta window.__NAV (já filtrado por papel via PHP).
 const PAGES = [
-  ['index.html',    'Orgânico',       'gauge',         'organico'],
-  ['anuncios.html', 'Anúncios',       'megaphone',     'anuncios'],
-  ['loja.html',     'Loja Integrada', 'shopping-bag',  'loja'],
+  ['index.php',    'Orgânico',       'gauge',         'organico'],
+  ['anuncios.php', 'Anúncios',       'megaphone',     'anuncios'],
+  ['loja.php',     'Loja Integrada', 'shopping-bag',  'loja'],
+  ['ficha.php',    'Ficha Técnica',  'clipboard-list','ficha'],
 ];
 
 // ---------- helpers ----------
@@ -74,29 +76,12 @@ function applyTheme(theme, rerender) {
 function openDrawer() { const d = $('drawer'); if (d) { d.classList.remove('hidden'); lucide.createIcons(); } }
 function closeDrawer() { const d = $('drawer'); if (d) d.classList.add('hidden'); }
 
-// Logout para Basic Auth (.htpasswd na HostGator). O Basic Auth não tem um logout
-// "oficial": forçamos a re-autenticação sobrescrevendo a credencial em cache do
-// navegador com uma inválida (truque XHR), e voltamos pra home — o navegador então
-// pede o login de novo. Funciona em Chrome/Firefox/Edge.
+// Logout via sessão PHP (api/logout.php destrói a sessão e volta pro login).
 function loadIdentity() {
   const btn = $('logout-btn');
   if (!btn) return;
-  btn.setAttribute('href', '#');
+  btn.setAttribute('href', 'api/logout.php');
   btn.title = 'Sair do painel';
-  btn.addEventListener('click', (e) => {
-    e.preventDefault();
-    if (!confirm('Sair do painel?')) return;
-    try {
-      const x = new XMLHttpRequest();
-      // credencial inválida de propósito → invalida a sessão Basic em cache
-      x.open('GET', '/?logout=' + Date.now(), true, 'logout', 'sair' + Date.now());
-      x.onloadend = () => location.replace('/?_=' + Date.now());
-      x.onerror = () => location.replace('/?_=' + Date.now());
-      x.send();
-    } catch (_) {
-      location.replace('/?_=' + Date.now());
-    }
-  });
 }
 
 // ---------- identidade do header (logo + nome + subtítulo) ----------
@@ -120,11 +105,12 @@ function setIdentity(opts) {
 // Injeta os links de página (Orgânico/Anúncios/Loja) na sidebar e no drawer.
 // `active` = chave da página atual ('organico' | 'anuncios' | 'loja').
 function buildTopNav(active) {
+  const pages = (window.__NAV && window.__NAV.length) ? window.__NAV : PAGES;
   ['topnav', 'topnav-mobile'].forEach((cid) => {
     const nav = $(cid);
     if (!nav) return;
     nav.innerHTML = '';
-    PAGES.forEach(([href, label, ico, key]) => {
+    pages.forEach(([href, label, ico, key]) => {
       const on = key === active;
       const a = el('a', 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer '
         + (on ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60'));

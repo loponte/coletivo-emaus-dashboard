@@ -1,0 +1,73 @@
+<?php
+/* inc/auth.php — sessão endurecida, login/logout, usuário atual e CSRF. */
+
+function boot_session(): void {
+  if (session_status() === PHP_SESSION_ACTIVE) return;
+  $cfg = $GLOBALS['CFG'];
+  $https = (($_SERVER['HTTPS'] ?? '') === 'on')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+  session_name($cfg['SESSION_NAME'] ?? 'PAINELSID');
+  session_set_cookie_params([
+    'lifetime' => 0, 'path' => '/', 'domain' => '',
+    'secure' => $https, 'httponly' => true, 'samesite' => 'Lax',
+  ]);
+  session_start();
+}
+
+function login_user(array $user): void {
+  boot_session();
+  session_regenerate_id(true);              // evita fixation
+  $_SESSION['uid']      = (int)$user['id'];
+  $_SESSION['email']    = $user['email'];
+  $_SESSION['role']     = $user['role'];
+  $_SESSION['name']     = $user['name'];
+  $_SESSION['login_at'] = time();
+  $_SESSION['seen_at']  = time();
+  db()->prepare("UPDATE users SET last_login = datetime('now') WHERE id=?")->execute([$user['id']]);
+}
+
+/** retorna o registro do usuário (revalidado no banco) ou null */
+function current_user(): ?array {
+  boot_session();
+  if (empty($_SESSION['uid'])) return null;
+
+  $cfg  = $GLOBALS['CFG'];
+  $idle = (int)($cfg['SESSION_IDLE'] ?? 8 * 3600);
+  $abs  = (int)($cfg['SESSION_ABSOLUTE'] ?? 12 * 3600);
+  $now  = time();
+  if ($now - (int)($_SESSION['login_at'] ?? 0) > $abs ||
+      $now - (int)($_SESSION['seen_at']  ?? 0) > $idle) {
+    logout_user();
+    return null;
+  }
+  $_SESSION['seen_at'] = $now;
+
+  // revalida: papel pode ter mudado ou usuário ter sido desativado
+  $st = db()->prepare('SELECT * FROM users WHERE id=? AND active=1');
+  $st->execute([$_SESSION['uid']]);
+  $u = $st->fetch();
+  if (!$u) { logout_user(); return null; }
+  $_SESSION['role'] = $u['role'];
+  $_SESSION['name'] = $u['name'];
+  return $u;
+}
+
+function logout_user(): void {
+  boot_session();
+  $_SESSION = [];
+  if (ini_get('session.use_cookies')) {
+    $p = session_get_cookie_params();
+    setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+  }
+  session_destroy();
+}
+
+function csrf_token(): string {
+  boot_session();
+  if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+  return $_SESSION['csrf'];
+}
+function csrf_check($t): bool {
+  boot_session();
+  return !empty($_SESSION['csrf']) && is_string($t) && hash_equals($_SESSION['csrf'], $t);
+}
