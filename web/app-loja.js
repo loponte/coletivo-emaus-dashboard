@@ -119,12 +119,7 @@ function scaffold() {
         <h3 class="text-sm font-semibold text-brand-violet mb-1">Maior oportunidade agora</h3>
         <p class="text-slate-200" id="loja-gap"></p></div>
       <div class="space-y-3" id="loja-recs"></div>
-    </section>
-
-    <footer class="pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line">
-      <p class="max-w-3xl mx-auto leading-relaxed" id="loja-foot"></p>
-      <p class="mt-3">Dados via Loja Integrada · uso somente-leitura · atualização diária automática</p>
-    </footer>`;
+    </section>`;
 }
 
 function renderStaticLoja() {

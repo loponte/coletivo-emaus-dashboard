@@ -74,21 +74,29 @@ function applyTheme(theme, rerender) {
 function openDrawer() { const d = $('drawer'); if (d) { d.classList.remove('hidden'); lucide.createIcons(); } }
 function closeDrawer() { const d = $('drawer'); if (d) d.classList.add('hidden'); }
 
-// Mostra quem está logado (Cloudflare Access) no botão Sair. Silencioso fora do Access.
-async function loadIdentity() {
+// Logout para Basic Auth (.htpasswd na HostGator). O Basic Auth não tem um logout
+// "oficial": forçamos a re-autenticação sobrescrevendo a credencial em cache do
+// navegador com uma inválida (truque XHR), e voltamos pra home — o navegador então
+// pede o login de novo. Funciona em Chrome/Firefox/Edge.
+function loadIdentity() {
   const btn = $('logout-btn');
   if (!btn) return;
-  try {
-    const r = await fetch('/cdn-cgi/access/get-identity', { cache: 'no-store' });
-    if (!r.ok) return;
-    const id = await r.json();
-    const email = id.email || (id.identity && id.identity.email);
-    if (email) {
-      btn.title = 'Sair — ' + email;
-      const lbl = btn.querySelector('span');
-      if (lbl) lbl.textContent = 'Sair';
+  btn.setAttribute('href', '#');
+  btn.title = 'Sair do painel';
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!confirm('Sair do painel?')) return;
+    try {
+      const x = new XMLHttpRequest();
+      // credencial inválida de propósito → invalida a sessão Basic em cache
+      x.open('GET', '/?logout=' + Date.now(), true, 'logout', 'sair' + Date.now());
+      x.onloadend = () => location.replace('/?_=' + Date.now());
+      x.onerror = () => location.replace('/?_=' + Date.now());
+      x.send();
+    } catch (_) {
+      location.replace('/?_=' + Date.now());
     }
-  } catch (_) { /* rodando local, fora do Access — botão segue como link simples */ }
+  });
 }
 
 // ---------- identidade do header (logo + nome + subtítulo) ----------
