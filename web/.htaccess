@@ -7,11 +7,19 @@ RewriteEngine On
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-# Login por senha (Basic Auth sobre HTTPS). O .htpasswd sobe junto no deploy.
-AuthType Basic
-AuthName "Painel Coletivo Emaus"
-AuthUserFile "/home3/anto0449/public_html/.htpasswd"
-Require valid-user
+# Login por senha — aplicado SÓ em HTTPS, para que o request por HTTP seja
+# redirecionado para HTTPS ANTES de pedir a senha (a senha nunca trafega em claro).
+<If "%{HTTPS} == 'on'">
+  AuthType Basic
+  AuthName "Painel Coletivo Emaus"
+  AuthUserFile "/home3/anto0449/public_html/.htpasswd"
+  Require valid-user
+</If>
+
+# Segurança extra: depois da 1ª visita https, o navegador força https sozinho.
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=15552000"
+</IfModule>
 
 # Página inicial do painel.
 DirectoryIndex index.html
