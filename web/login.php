@@ -3,7 +3,9 @@ require_once __DIR__ . '/inc/bootstrap.php';
 // já logado? vai direto pro painel.
 $me = current_user();
 if ($me) { header('Location: ' . default_page_for($me['role'])); exit; }
-$googleId = $GLOBALS['CFG']['GOOGLE_CLIENT_ID'] ?? '';   // vazio = botão Google oculto (entra na fase 2)
+// Login com Google DESATIVADO: o app OAuth está como "Interno" (org_internal) e bloqueia Gmail comum.
+// Para reativar: deixe o consent screen como "Externo" no Google Cloud e troque '' por $GLOBALS['CFG']['GOOGLE_CLIENT_ID'].
+$googleId = '';   // '' = só login por e-mail (botão Google + script GIS não são renderizados)
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
