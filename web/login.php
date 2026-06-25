@@ -88,6 +88,7 @@ $googleId = '';   // '' = só login por e-mail (botão Google + script GIS não 
     const $ = (id) => document.getElementById(id);
     const msg = (t, kind) => { const m = $('msg'); m.textContent = t; m.className = 'msg ' + kind; };
     let EMAIL = '';
+    if (new URLSearchParams(location.search).has('out')) msg('Você saiu com segurança. Entre de novo quando quiser.', 'ok');
 
     async function post(url, body) {
       const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });

@@ -7,5 +7,6 @@ if ($me) audit('logout', $me['email']);
 logout_user();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') json_out(['ok' => true]);
-header('Location: login.php');
+// caminho ABSOLUTO: a partir de /api/, um 'login.php' relativo viraria /api/login.php (404).
+header('Location: /login.php?out=1');
 exit;

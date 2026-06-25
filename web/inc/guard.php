@@ -8,7 +8,7 @@ require_once __DIR__ . '/bootstrap.php';
 
 function require_login(): array {
   $u = current_user();
-  if (!$u) { header('Location: login.php'); exit; }
+  if (!$u) { header('Location: /login.php'); exit; }
   return $u;
 }
 
