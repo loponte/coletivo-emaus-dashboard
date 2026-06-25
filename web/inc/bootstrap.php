@@ -9,11 +9,15 @@ ini_set('display_errors', '0');           // nunca vazar stack trace pro usuári
 date_default_timezone_set('America/Sao_Paulo');
 
 // ---- localiza o arquivo de segredos (1º que existir vence) ----
-$__docroot = $_SERVER['DOCUMENT_ROOT'] ?? dirname(__DIR__);
+// Ancoramos no LOCAL real deste arquivo (__DIR__ = .../public_html/inc), que é confiável,
+// e só depois tentamos o DOCUMENT_ROOT (que alguns hosts reportam errado).
+$__docroot = $_SERVER['DOCUMENT_ROOT'] ?? '';
 $__candidates = [
   getenv('PAINEL_CONFIG') ?: '',
-  dirname($__docroot) . '/painel-config.php',      // HostGator: /home3/anto0449/painel-config.php
-  dirname(__DIR__, 2) . '/.painel-config.php',     // dev: dashboard/.painel-config.php (gitignored)
+  dirname(__DIR__, 2) . '/painel-config.php',                                   // home: /home3/anto0449/painel-config.php
+  dirname(__DIR__, 3) . '/painel-config.php',                                   // um nível acima (layouts alternativos)
+  $__docroot !== '' ? dirname($__docroot) . '/painel-config.php' : '',          // via DOCUMENT_ROOT
+  dirname(__DIR__, 2) . '/.painel-config.php',                                  // dev: dashboard/.painel-config.php (gitignored)
 ];
 $CFG = null;
 foreach ($__candidates as $__p) {
