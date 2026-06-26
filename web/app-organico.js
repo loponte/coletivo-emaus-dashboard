@@ -82,7 +82,7 @@ function renderStatic() {
 function renderGrowth() {
   const gr = DATA.growth || {};
   const pts = gr.series || [];
-  $('growth-since').textContent = pts.length ? `${pts[0].date} → hoje · ${pts.length} dias` : '';
+  $('growth-since').textContent = pts.length ? `${dmy(pts[0].date)} → hoje · ${pts.length} dias` : '';
   $('growth-note').innerHTML = gr.note
     ? `<i data-lucide="info" class="w-3.5 h-3.5"></i> ${gr.note}`
     : '';
@@ -113,7 +113,7 @@ function renderGrowth() {
   const netByDate = {};
   (gr.daily_net || []).forEach((g) => { netByDate[g.date] = g.gain; });
   mkChart('chart-growth', 'bar', {
-    labels: pts.map((p) => p.date.slice(5)),
+    labels: pts.map((p) => dmd(p.date)),
     datasets: [
       {
         type: 'line', label: 'Seguidores', yAxisID: 'y',
@@ -176,30 +176,11 @@ function gap(canvasId) {
 // ---------- AI (seções 7-9, baseadas em 30d) ----------
 function renderAI() {
   const ai = DATA.ai;
-  $('ai-badge').textContent = ai && ai._source && ai._source.startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback';
+  $('ai-badge').textContent = ai ? aiLabel(ai._source) : 'IA · fallback';
   if (!ai) { ['diag-working', 'diag-blocking'].forEach((id) => $(id).innerHTML = '<li>Seção de IA indisponível.</li>'); return; }
 
-  const diag = ai.diagnostico || {};
-  $('diag-working').innerHTML = (diag.funcionando || []).map(li).join('');
-  $('diag-blocking').innerHTML = (diag.travando || []).map(li).join('');
-  $('diag-gap').textContent = diag.maior_gap || '—';
-
-  const impColor = { alto: C.red, 'médio': C.amber, baixo: C.slate };
-  $('recs').innerHTML = '';
-  (ai.recomendacoes || []).forEach((r, i) => {
-    const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
-    const col = impColor[r.impacto] || C.slate;
-    c.innerHTML = `
-      <div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.blue}">${i + 1}</div>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2 flex-wrap">
-          <p class="font-semibold text-white">${r.acao}</p>
-          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${r.impacto}</span>
-        </div>
-        <p class="text-sm text-slate-400 mt-1">${r.justificativa}</p>
-      </div>`;
-    $('recs').appendChild(c);
-  });
+  // Diagnóstico + recomendações são por janela (Plan 004) — ver renderDiagRecs(win),
+  // chamado por setWindow. Aqui ficam só roteiros e retenção (baseados em 30d).
 
   $('scripts').innerHTML = '';
   const sec = (label, color, html) => html ? `<div><p class="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style="color:${color}">${label}</p>${html}</div>` : '';
@@ -231,15 +212,45 @@ function renderAI() {
 
   // --- RETENÇÃO DE VÍDEO (seção 6, parte de IA — 30d) ---
   const rv = ai.retencao_video || {};
-  if ($('ret-ai-badge')) $('ret-ai-badge').textContent = (ai._source && ai._source.startsWith('gemini')) ? 'IA · Gemini · 30d' : 'IA · fallback · 30d';
+  if ($('ret-ai-badge')) $('ret-ai-badge').textContent = aiLabel(ai._source) + ' · 30d';
   if ($('ret-why')) $('ret-why').innerHTML = (rv.por_que_pulam || []).map(li).join('') || '<li class="text-slate-500">—</li>';
   if ($('ret-tips')) $('ret-tips').innerHTML = (rv.como_prender || []).map(li).join('') || '<li class="text-slate-500">—</li>';
   if ($('ret-winner')) $('ret-winner').textContent = rv.padrao_vencedor || '—';
 }
 
+// Diagnóstico + recomendações da janela selecionada (Plan 004). Lê DATA.ai.por_janela[win]
+// com fallback ao formato antigo (DATA.ai.diagnostico/recomendacoes).
+function renderDiagRecs(win) {
+  const ai = DATA.ai || {};
+  const block = (ai.por_janela && ai.por_janela[win]) ? ai.por_janela[win] : ai;
+  const diag = block.diagnostico || {};
+  if ($('diag-working')) $('diag-working').innerHTML = (diag.funcionando || []).map(li).join('');
+  if ($('diag-blocking')) $('diag-blocking').innerHTML = (diag.travando || []).map(li).join('');
+  if ($('diag-gap')) $('diag-gap').textContent = diag.maior_gap || '—';
+  const impColor = { alto: C.red, 'médio': C.amber, baixo: C.slate };
+  const wrap = $('recs'); if (!wrap) return;
+  wrap.innerHTML = '';
+  (block.recomendacoes || []).forEach((r, i) => {
+    const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
+    const col = impColor[r.impacto] || C.slate;
+    c.innerHTML = `
+      <div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.blue}">${i + 1}</div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <p class="font-semibold text-white">${r.acao}</p>
+          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${r.impacto}</span>
+        </div>
+        <p class="text-sm text-slate-400 mt-1">${r.justificativa}</p>
+      </div>`;
+    wrap.appendChild(c);
+  });
+  lucide.createIcons();
+}
+
 // ---------- janelado (muda com 7/30/90d) ----------
 function setWindow(w) {
   WINDOW = w;
+  renderDiagRecs(w);
   document.querySelectorAll('.period-btn').forEach((b) => {
     const on = b.dataset.window === w;
     b.classList.toggle('bg-brand-blue', on);
@@ -283,7 +294,7 @@ function renderKPIs(win) {
 function renderOverviewChart(win) {
   const daily = win.daily || [];
   mkChart('chart-overview', 'bar', {
-    labels: daily.map((d) => d.date.slice(5)),
+    labels: daily.map((d) => dmd(d.date)),
     datasets: [
       { type: 'bar', label: 'Alcance', data: daily.map((d) => d.reach), backgroundColor: barFill('rgba(139,92,246,0.55)'), borderRadius: 5, order: 2 },
       { type: 'line', label: 'Views', data: daily.map((d) => d.views), borderColor: C.amber, backgroundColor: 'transparent', tension: 0.35, pointRadius: 0, borderWidth: 2, order: 1 },
@@ -303,7 +314,7 @@ function renderEngagement(win) {
   const avg = win.overview.eng_rate;
   $('eng-bench').textContent = 'média da conta no período: ' + avg + '%';
   mkChart('chart-eng-trend', 'bar', {
-    labels: daily.map((d) => d.date.slice(5)),
+    labels: daily.map((d) => dmd(d.date)),
     datasets: [
       { type: 'bar', label: 'Interações', yAxisID: 'y', data: daily.map((d) => d.engagement), backgroundColor: barFill('rgba(236,72,153,0.45)'), borderRadius: 4, order: 3 },
       { type: 'line', label: 'Taxa eng. (%)', yAxisID: 'y1', data: daily.map((d) => d.eng_rate), borderColor: C.cyan, backgroundColor: 'transparent', tension: 0.35, pointRadius: 0, borderWidth: 2, order: 1 },

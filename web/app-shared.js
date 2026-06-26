@@ -29,6 +29,12 @@ const nf = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR').format(Mat
 const compact = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
 const brl = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n));
 const li = (t) => `<li class="flex gap-2"><span class="text-slate-500 mt-1">•</span><span>${t}</span></li>`;
+// Selinho da IA: reconhece o provedor (claude | gemini | fallback).
+const aiLabel = (src) => { src = String(src || ''); return src.startsWith('claude') ? 'IA · Claude' : src.startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback'; };
+// Datas: o back grava ISO (YYYY-MM-DD); o front exibe pt-BR. Parse manual (sem
+// new Date('YYYY-MM-DD'), que interpreta como UTC e pode voltar 1 dia no fuso BR).
+const dmy = (iso) => { if (!iso) return '—'; const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; };
+const dmd = (iso) => { if (!iso) return ''; const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}` : iso; };
 
 function deltaBadge(v) {
   if (v == null) return '<span class="text-slate-500 text-xs">— sem base anterior</span>';

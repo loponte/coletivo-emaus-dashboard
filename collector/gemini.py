@@ -25,6 +25,16 @@ for _cand in (
         load_dotenv(_cand, override=False)
 
 _KEY = os.getenv("GEMINI_API_KEY")
+
+# IA: provedor primário (claude) com fallback (gemini). AI_PROVIDER_ORDER pode
+# inverter a ordem para testes (ex.: "gemini,claude"). CLAUDE_MODEL sobrescreve o
+# modelo (ids válidos: claude-opus-4-8, claude-sonnet-4-6, claude-haiku-4-5-20251001).
+_ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY")
+_PROVIDER_ORDER = [p.strip() for p in
+                   os.getenv("AI_PROVIDER_ORDER", "claude,gemini").split(",") if p.strip()]
+_CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-4-8")
+_ANTHROPIC_API = "https://api.anthropic.com/v1/messages"
+
 # Cadeia de modelos: tenta em ordem. Se um estiver sobrecarregado (503/overloaded),
 # cai pro próximo. GEMINI_TEXT_MODEL (se definido) entra como primeiro da fila.
 _MODELS = [
@@ -116,6 +126,31 @@ _SCHEMA = {
     "required": ["diagnostico", "recomendacoes", "roteiros", "retencao_video"],
 }
 
+# --- Plan 004: diagnóstico+recomendações POR JANELA (7/30/90) numa só resposta ---
+_DIAG_RECS = {
+    "type": "object",
+    "properties": {
+        "diagnostico": _SCHEMA["properties"]["diagnostico"],
+        "recomendacoes": _SCHEMA["properties"]["recomendacoes"],
+    },
+    "required": ["diagnostico", "recomendacoes"],
+}
+_POR_JANELA = {
+    "type": "object",
+    "properties": {"7d": _DIAG_RECS, "30d": _DIAG_RECS, "90d": _DIAG_RECS},
+    "required": ["7d", "30d", "90d"],
+}
+# Orgânico: diag+recs por janela; roteiros e retenção continuam de 30d.
+_SCHEMA_V2 = {
+    "type": "object",
+    "properties": {
+        "por_janela": _POR_JANELA,
+        "roteiros": _SCHEMA["properties"]["roteiros"],
+        "retencao_video": _SCHEMA["properties"]["retencao_video"],
+    },
+    "required": ["por_janela", "roteiros", "retencao_video"],
+}
+
 _SYSTEM = (
     "Você é analista de social media do Coletivo Emaús (marca streetwear/lifestyle "
     "popular, tom de quebrada, carregado de amor). Analise SOMENTE com base nos "
@@ -161,6 +196,18 @@ EXEMPLO REAL (YHWH — narração verbatim) — referência de VOZ/CADÊNCIA (N�
 "A sarça, mas não era consumida; o candelabro permanecia aceso, lembrando que aquela chama jamais deveria se apagar. O espírito veio do alto em forma de uma pomba — não para visitar um lugar, mas para habitar em pessoas. O que começou diante de Moisés no deserto, brilhou no tabernáculo e desceu sobre a igreja, continua revelando a mesma realidade. Iavé, Iavé, Iavé, o Deus presente. A chama não se apaga, a luz permanece viva, e o espírito que repousa aponta para um único nome. Iavé, a presença que transforma sem destruir. Quanto mais você se aproxima da luz, mais você revela quem você é diante dele."
 (Ezequiel fecha assim: "...o meu coração disparou, as minhas pernas ficaram fracas, eu só conseguia contemplar, porque eu vi algo que nenhum homem conseguiu explicar. Camiseta Oversize, Ezequiel 1, tá no nosso site, coletivoemaus.com, não pensa, só vai.")
 """
+
+
+def _load_narracoes() -> str:
+    """Narrações recentes (curadas pelo humano) — referência de VOZ para os roteiros (Plan 008)."""
+    p = _HERE.parent / "narracoes_recentes.md"
+    try:
+        return p.read_text(encoding="utf-8") if p.exists() else ""
+    except OSError:
+        return ""
+
+
+_NARRACOES = _load_narracoes()
 
 
 def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
@@ -265,35 +312,134 @@ def _call_gemini(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[d
     return None, last_reason
 
 
-def generate(analysis_30d: dict, profile: dict, demographics: dict) -> dict:
-    """Retorna {diagnostico, recomendacoes, roteiros}. Tenta uma cadeia de modelos
-    com retry/backoff em sobrecarga; só cai no fallback factual se todos falharem."""
+def _call_claude(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict | None, str]:
+    """Chama o Claude (Anthropic Messages API) forçando saída JSON que casa com `schema`.
+    Em sucesso devolve (parsed_com__source, 'claude:<model>'); senão (None, motivo)."""
+    if not _ANTHROPIC_KEY:
+        return None, "ANTHROPIC_API_KEY ausente no ambiente"
+    sys_json = ("Responda SOMENTE com um objeto JSON válido que obedeça EXATAMENTE a este "
+                "JSON Schema (sem markdown, sem ```), em português do Brasil:\n"
+                + json.dumps(schema, ensure_ascii=False))
+    # NOTA: alguns modelos novos (ex.: opus-4-8) descontinuaram `temperature` —
+    # por isso não o enviamos (o default do modelo serve bem para esta tarefa).
+    body = {
+        "model": _CLAUDE_MODEL,
+        "max_tokens": 16000,   # diag+recs por janela (até 15 recs × 3) + roteiros não cabem em 8k
+        "system": sys_json,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    headers = {
+        "x-api-key": _ANTHROPIC_KEY,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+    }
+    last_reason = "sem resposta do Claude"
+    for wait in (0, *_RETRY_WAITS):           # 1ª tentativa imediata + retries com backoff
+        if wait:
+            time.sleep(wait)
+        try:
+            resp = requests.post(_ANTHROPIC_API, headers=headers, json=body, timeout=120)
+        except requests.RequestException as exc:
+            last_reason = f"Falha de rede (claude): {exc}"
+            continue
+        if resp.status_code in (429, 500, 503, 529):
+            last_reason = f"claude HTTP {resp.status_code} (transitório)"
+            continue
+        try:
+            data = resp.json()
+        except ValueError:
+            return None, f"Resposta não-JSON (claude HTTP {resp.status_code})"
+        if data.get("type") == "error" or data.get("error"):
+            return None, f"claude: {(data.get('error') or {}).get('message', data)}"
+        try:
+            text = data["content"][0]["text"].strip()
+            text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+            parsed = json.loads(text)
+        except (KeyError, IndexError, ValueError) as exc:
+            return None, f"Resposta inesperada (claude): {exc}"
+        parsed["_source"] = f"claude:{_CLAUDE_MODEL}"
+        return parsed, f"claude:{_CLAUDE_MODEL}"
+    return None, last_reason
+
+
+def _call_ai(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict | None, str]:
+    """Roteia pela ordem de provedores (_PROVIDER_ORDER). Claude primário por padrão;
+    cai pro Gemini se o Claude falhar. Devolve o 1º que vier com resultado válido."""
+    reasons = []
+    for prov in _PROVIDER_ORDER:
+        if prov == "claude":
+            parsed, why = _call_claude(prompt, schema, temperature)
+        elif prov == "gemini":
+            parsed, why = _call_gemini(prompt, schema, temperature)
+        else:
+            continue
+        if parsed is not None:
+            return parsed, why
+        reasons.append(why)
+    return None, " | ".join(reasons) or "nenhum provedor de IA disponível"
+
+
+def _ai_health() -> dict:
+    return {"order": _PROVIDER_ORDER, "claude_key": bool(_ANTHROPIC_KEY),
+            "gemini_key": bool(_KEY), "claude_model": _CLAUDE_MODEL}
+
+
+def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
+    """Retorna {por_janela:{7d,30d,90d:{diagnostico,recomendacoes}}, roteiros, retencao_video}.
+    `analysis_windows` = analysis['windows'] (tem 7d/30d/90d). Diag+recs são feitos por
+    janela (Plan 004); roteiros e retenção usam a janela de 30d. Fallback factual se a IA falhar."""
+    w30 = analysis_windows.get("30d", {}) or {}
+    dados = "\n".join(
+        f"== Janela {k} ==\n{_payload(analysis_windows.get(k, {}) or {}, profile, demographics)}"
+        for k in ("7d", "30d", "90d")
+    )
     prompt = (
         _SYSTEM
-        + "\n\nDADOS (JSON):\n" + _payload(analysis_30d, profile, demographics)
+        + "\n\nDADOS POR JANELA (JSON):\n" + dados
         + "\n\n" + _TOM_GUIA
-        + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava, maior gap), "
-          "(2) 3 a 5 recomendações ordenadas por impacto, (3) 3 ROTEIROS COMPLETOS "
-          "— um para cada um dos 3 reels de maior engajamento acima. Cada roteiro deve "
-          "REPLICAR O PADRÃO VENCEDOR daquele reel (o formato/lógica que deu certo), com "
-          "TEMA ORIGINAL E NOVO (não copie o conteúdo do reel), 100% na voz do Tom e na "
-          "estrutura completa (titulo, tema, objetivo, duracao, gancho, setup, "
-          "desenvolvimento em beats, virada, cta, cena_a_cena, legenda). Em 'baseado_em' "
-          "diga qual reel serviu de base e em 'por_que_esse_padrao' por que aquele padrão "
-          "foi escolhido (ancorado nas métricas); e (4) RETENÇÃO DE VÍDEO em 'retencao_video': "
-          "use o bloco 'retencao_video' dos dados — 'tempo_medio_s' (segundo médio em que largam) "
-          "e 'pct_assistido' (= tempo médio ÷ duração) são os números reais; priorize o "
-          "'pct_assistido' por ser mais justo (vídeo longo derruba o %; vídeo curto que segura "
-          "pouco em segundos pode reter bem em %). NÃO existe curva por segundo no orgânico, então o "
-          "porquê é INFERÊNCIA. Contraste os 'reels_que_menos_seguram' com os 'reels_que_mais_seguram' "
-          "e entregue: 'por_que_pulam' (3-5 hipóteses de por que largam cedo — começo lento, sem "
-          "gancho nos 3s, ritmo, etc., ancoradas nos reels de menor tempo), 'padrao_vencedor' "
-          "(o que os reels de MAIOR tempo médio têm em comum — a fórmula de 'parar o scroll' "
-          "tirada dos NOSSOS vídeos) e 'como_prender' (3-5 ações concretas pro próximo vídeo: "
-          "gancho nos 3s, ritmo de cortes, texto na tela, loop, etc.)."
+        + ("\n\nNARRAÇÕES RECENTES (referência de VOZ e CADÊNCIA — NÃO copie o tema):\n"
+           + _NARRACOES if _NARRACOES else "")
+        + "\n\nTÉCNICA DE GANCHO E DURAÇÃO (roteiros): cada roteiro deve PRENDER nos 3 primeiros "
+          "segundos (gancho visual + frase de impacto já na cara, sem introdução lenta) e ser "
+          "CURTO e direto — duração-alvo 0:20–0:45 (no máximo 0:50). Corte tudo que não serve ao "
+          "gancho; em 'duracao' use esse alvo curto."
+        + "\n\nProduza UM objeto JSON com três chaves:\n"
+          "(A) 'por_janela': para CADA janela ('7d','30d','90d'), um 'diagnostico' "
+          "(funcionando, travando, maior_gap) e de 10 a 15 'recomendacoes' acionáveis, "
+          "ORDENADAS por impacto (as de impacto 'alto' primeiro e em maior número; só inclua "
+          "'médio'/'baixo' depois de esgotar as de alto valor). Cada recomendação distinta e "
+          "executável, ancorada nos NÚMEROS DAQUELA janela (cada janela tem conclusões próprias).\n"
+          "(B) 'roteiros': 3 ROTEIROS COMPLETOS baseados na JANELA DE 30 DIAS — um para cada "
+          "um dos 3 reels de maior engajamento de 30d. Cada roteiro deve REPLICAR O PADRÃO "
+          "VENCEDOR daquele reel (formato/lógica que deu certo), com TEMA ORIGINAL E NOVO "
+          "(não copie o conteúdo do reel), 100% na voz do Tom e na estrutura completa (titulo, "
+          "tema, objetivo, duracao, gancho, setup, desenvolvimento em beats, virada, cta, "
+          "cena_a_cena, legenda). Em 'baseado_em' diga qual reel serviu de base e em "
+          "'por_que_esse_padrao' por que aquele padrão (ancorado nas métricas).\n"
+          "(C) 'retencao_video' (JANELA DE 30d): use o bloco 'retencao_video' dos dados de 30d — "
+          "'tempo_medio_s' (segundo médio em que largam) e 'pct_assistido' (= tempo médio ÷ duração) "
+          "são os números reais; priorize o 'pct_assistido' por ser mais justo. NÃO existe curva por "
+          "segundo no orgânico, então o porquê é INFERÊNCIA. Contraste 'reels_que_menos_seguram' com "
+          "'reels_que_mais_seguram' e entregue 'por_que_pulam' (3-5 hipóteses), 'padrao_vencedor' "
+          "(o que os reels de MAIOR tempo médio têm em comum) e 'como_prender' (3-5 ações concretas)."
     )
-    parsed, reason = _call_gemini(prompt, _SCHEMA, 0.7)
-    return parsed if parsed is not None else _fallback(analysis_30d, reason)
+    parsed, reason = _call_ai(prompt, _SCHEMA_V2, 0.7)
+    return parsed if parsed is not None else _fallback_v2(analysis_windows, reason)
+
+
+def _fallback_v2(analysis_windows: dict, reason: str) -> dict:
+    """Fallback factual no formato Plan 004: diag+recs por janela + roteiros/retenção de 30d."""
+    por_janela = {}
+    for k in ("7d", "30d", "90d"):
+        fb = _fallback(analysis_windows.get(k, {}) or {}, reason)
+        por_janela[k] = {"diagnostico": fb["diagnostico"], "recomendacoes": fb["recomendacoes"]}
+    base30 = _fallback(analysis_windows.get("30d", {}) or {}, reason)
+    return {
+        "_source": "fallback", "_reason": reason,
+        "por_janela": por_janela,
+        "roteiros": base30["roteiros"],
+        "retencao_video": base30["retencao_video"],
+    }
 
 
 def _fallback(w: dict, reason: str) -> dict:
@@ -442,6 +588,13 @@ _LOJA_SCHEMA = {
     "required": ["diagnostico", "recomendacoes"],
 }
 
+# Plan 004: loja com diag+recs por janela (7/30/90) numa só resposta.
+_LOJA_SCHEMA_V2 = {
+    "type": "object",
+    "properties": {"por_janela": _POR_JANELA},
+    "required": ["por_janela"],
+}
+
 _LOJA_SYSTEM = (
     "Você é analista de e-commerce/vendas do Coletivo Emaús (streetwear cristão, "
     "loja na Loja Integrada, audiência de ~270k no Instagram). Seu foco é VENDER MAIS: "
@@ -469,20 +622,53 @@ def _loja_payload(loja_body: dict) -> str:
     return json.dumps(ctx, ensure_ascii=False, indent=1)
 
 
+def _loja_payload_win(loja_body: dict, label: str) -> str:
+    """Contexto de UMA janela da loja (KPIs/mais-vendidos da janela + estoque/clientes globais)."""
+    w = (loja_body.get("windows") or {}).get(label, {}) or {}
+    est = loja_body.get("estoque", {})
+    ctx = {
+        "janela": label,
+        "visao_geral": w.get("overview"),
+        "mais_vendidos": w.get("mais_vendidos"),
+        "maior_receita": w.get("ranking_receita"),
+        "estoque_zerado": est.get("zerado"),
+        "estoque_baixo": est.get("baixo"),
+        "estoque_parado": est.get("parado"),
+        "clientes_inativos_qtd": len(loja_body.get("clientes_inativos") or []),
+        "clientes_inativos_top": (loja_body.get("clientes_inativos") or [])[:5],
+    }
+    return json.dumps(ctx, ensure_ascii=False, indent=1)
+
+
 def generate_loja(loja_body: dict) -> dict:
-    """Diagnóstico + recomendações de vendas para a página da Loja Integrada.
-    `loja_body` = saída de loja_analyze.analyze(). Fallback factual se a IA falhar."""
+    """Diagnóstico + recomendações de vendas POR JANELA (7/30/90 — Plan 004) para a Loja
+    Integrada. `loja_body` = saída de loja_analyze.analyze(). Fallback factual se a IA falhar."""
+    dados = "\n".join(f"== Janela {k} ==\n{_loja_payload_win(loja_body, k)}"
+                      for k in ("7d", "30d", "90d"))
     prompt = (
         _LOJA_SYSTEM
-        + "\n\nDADOS (JSON):\n" + _loja_payload(loja_body)
-        + "\n\nProduza: (1) diagnóstico (o que está funcionando nas vendas, o que está "
-          "travando, e o MAIOR gap/oportunidade agora) e (2) 3 a 5 recomendações ordenadas "
-          "por impacto para vender mais nas próximas semanas — priorize repor o que vende e "
-          "está acabando, girar estoque parado e reativar clientes inativos de maior ticket. "
-          "Cada recomendação: acao, justificativa (ancorada nos números), impacto."
+        + "\n\nDADOS POR JANELA (JSON):\n" + dados
+        + "\n\nProduza 'por_janela' com, para CADA janela ('7d','30d','90d'): (1) diagnóstico "
+          "(o que funciona nas vendas, o que trava, e o MAIOR gap agora) e (2) de 10 a 15 "
+          "recomendações ORDENADAS por impacto (as de impacto 'alto' primeiro e em maior número) "
+          "para vender mais — priorize repor o que vende e está acabando, girar estoque parado e "
+          "reativar clientes inativos de maior ticket. Cada recomendação distinta: acao, "
+          "justificativa (ancorada nos números DAQUELA janela), impacto."
     )
-    parsed, reason = _call_gemini(prompt, _LOJA_SCHEMA, 0.6)
-    return parsed if parsed is not None else _loja_fallback(loja_body, reason)
+    parsed, reason = _call_ai(prompt, _LOJA_SCHEMA_V2, 0.6)
+    return parsed if parsed is not None else _loja_fallback_v2(loja_body, reason)
+
+
+def _loja_fallback_v2(loja_body: dict, reason: str) -> dict:
+    """Fallback factual da loja no formato Plan 004 (diag+recs por janela)."""
+    por_janela = {}
+    for k in ("7d", "30d", "90d"):
+        body_k = dict(loja_body)
+        # _loja_fallback usa só a 30d internamente; reaponta a 30d para a janela k.
+        body_k["windows"] = {"30d": (loja_body.get("windows") or {}).get(k, {})}
+        fb = _loja_fallback(body_k, reason)
+        por_janela[k] = {"diagnostico": fb["diagnostico"], "recomendacoes": fb["recomendacoes"]}
+    return {"_source": "fallback", "_reason": reason, "por_janela": por_janela}
 
 
 def _loja_fallback(loja_body: dict, reason: str) -> dict:
@@ -648,8 +834,9 @@ def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
         + "\n\nDADOS (JSON):\n" + _ads_payload(ads_body, organico_context)
         + "\n\nProduza: (1) diagnóstico (o que funciona, o que trava/desperdiça verba — olhe "
           "fadiga por frequência, ROAS baixo e criativos saturados, e o maior gap); "
-          "(2) 3 a 5 recomendações por impacto (escalar o criativo de melhor ROAS, "
-          "pausar/renovar o fatigado, testar novos ângulos) — quando der para estimar a "
+          "(2) de 10 a 15 recomendações ORDENADAS por impacto (as de impacto 'alto' primeiro "
+          "e em maior número: escalar o criativo de melhor ROAS, pausar/renovar o fatigado, "
+          "testar novos ângulos, ajustar público/orçamento) — quando der para estimar a "
           "verba realocada/economizada A PARTIR DOS NÚMEROS dados, preencha 'economia_projetada' "
           "(ex.: 'realoca ~R$X/período do criativo saturado'); senão omita o campo, nunca invente; "
           "(3) UMA sugestao_anuncio cruzando melhor conteúdo orgânico × campanha de melhor "
@@ -658,9 +845,12 @@ def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
           "(melhor criativo/campanha), e, se houver candidato orgânico forte, outro transformando "
           "um reel que viralizou em anúncio. Cada roteiro: conceito, baseado_em, objetivo, "
           "publico_alvo, gancho_3s (o que prende nos 3 primeiros segundos), estrutura (beats), "
-          "prova_social, oferta, cta (com chamada pro site) e produto. Lembre: a peça vestida é real."
+          "prova_social, oferta, cta (com chamada pro site) e produto. O roteiro deve ter gancho "
+          "IMBATÍVEL nos 3s e ser CURTO (15–30s), feito para conversão — sem enrolação antes do "
+          "gancho. Lembre: a peça vestida é real."
+        + ("\n\nVOZ (referência de cadência, NÃO copiar tema):\n" + _NARRACOES if _NARRACOES else "")
     )
-    parsed, reason = _call_gemini(prompt, _ADS_SCHEMA, 0.6)
+    parsed, reason = _call_ai(prompt, _ADS_SCHEMA, 0.6)
     return parsed if parsed is not None else _ads_fallback(ads_body, reason)
 
 

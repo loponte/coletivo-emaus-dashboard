@@ -66,6 +66,14 @@
               <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
+              <!-- period selector (desktop) — Plan 005 -->
+              <div class="hidden lg:inline-flex glass rounded-xl p-1 shrink-0" role="tablist" aria-label="Período">
+                <button data-window="7d"  class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">7d</button>
+                <button data-window="14d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">14d</button>
+                <button data-window="30d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">30d</button>
+                <button data-window="60d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">60d</button>
+                <button data-window="90d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">90d</button>
+              </div>
               <div class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5">
                 <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
                 <div class="leading-tight">
@@ -82,6 +90,16 @@
                 <i data-lucide="log-out" class="w-4 h-4"></i>
                 <span class="hidden md:inline">Sair</span>
               </a>
+            </div>
+          </div>
+          <!-- linha 2 (mobile): seletor de período full-width — Plan 005 -->
+          <div class="lg:hidden pb-3">
+            <div class="glass grid grid-cols-5 w-full p-1 rounded-xl gap-1" role="tablist" aria-label="Período">
+              <button data-window="7d"  class="period-btn text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">7d</button>
+              <button data-window="14d" class="period-btn text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">14d</button>
+              <button data-window="30d" class="period-btn text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">30d</button>
+              <button data-window="60d" class="period-btn text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">60d</button>
+              <button data-window="90d" class="period-btn text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">90d</button>
             </div>
           </div>
         </div>

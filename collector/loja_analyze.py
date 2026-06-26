@@ -76,7 +76,8 @@ def _window(orders, items, now, days):
                 qty = float(it.get("qtd") or 1.0)
                 rev = float(it.get("subtotal") or 0.0)
                 b = by_prod.setdefault(pid, {"nome": it.get("nome") or "(produto)",
-                                             "sku": it.get("sku") or "", "qty": 0.0, "receita": 0.0})
+                                             "sku": it.get("sku") or "", "qty": 0.0, "receita": 0.0,
+                                             "produto_id": it.get("produto")})
                 b["qty"] += qty
                 b["receita"] += rev
                 itens_vendidos += int(qty)
@@ -88,7 +89,7 @@ def _window(orders, items, now, days):
     mv = sorted(by_prod.values(), key=lambda x: x["qty"], reverse=True)[:TOP_N]
     rr = sorted(by_prod.values(), key=lambda x: x["receita"], reverse=True)[:TOP_N]
     fmt = lambda L: [{"nome": x["nome"], "sku": x["sku"], "qty": int(x["qty"]),
-                      "receita": round(x["receita"], 2)} for x in L]
+                      "receita": round(x["receita"], 2), "produto_id": x.get("produto_id")} for x in L]
     win = {
         "overview": {"pedidos": n, "receita": round(receita, 2), "ticket_medio": ticket,
                      "recompra_pct": recompra, "itens_vendidos": itens_vendidos},
@@ -137,7 +138,7 @@ def analyze(raw: dict) -> dict:
         nome = _nome(pid, meta)
         if not nome:
             continue
-        base = {"nome": nome, "sku": meta["sku"], "estoque": int(q)}
+        base = {"nome": nome, "sku": meta["sku"], "estoque": int(q), "produto_id": pid}
         if pid in sold90:
             if q <= 0:
                 zerado.append({**base, "_v": sold90.get(pid, 0)})
@@ -166,8 +167,11 @@ def analyze(raw: dict) -> dict:
         if len(precos) >= 50:
             break
 
-    # CLIENTES INATIVOS — última compra há >= INACTIVE_DAYS (dentro da janela coletada).
-    last, spend, cnt, name = {}, {}, {}, {}
+    # CLIENTES (Plan 010) — agrega TODOS os clientes da janela coletada, com flags
+    # 'inativo' (>= INACTIVE_DAYS sem comprar) e 'atacado' (algum pedido via motoboy).
+    def _is_motoboy(f):
+        return bool(f) and "motoboy" in str(f).lower()
+    last, spend, cnt, name, atacado, formas = {}, {}, {}, {}, {}, {}
     for o in orders:
         if o.get("cancelado"):
             continue
@@ -182,18 +186,27 @@ def analyze(raw: dict) -> dict:
         cnt[cid] = cnt.get(cid, 0) + 1
         if slim.get("cliente_nome"):
             name[cid] = slim["cliente_nome"]
-    inativos = []
+        f = slim.get("forma_entrega")
+        if f:
+            formas.setdefault(cid, set()).add(f)
+            if _is_motoboy(f):
+                atacado[cid] = True
+    clientes = []
     for cid, l in last.items():
         dias = (now - l).days
-        if dias >= INACTIVE_DAYS:
-            inativos.append({
-                "nome_completo": name.get(cid, "(cliente)"),
-                "dias_sem_comprar": dias,
-                "ultima_compra": l.strftime("%Y-%m-%d"),
-                "total_pedidos": cnt.get(cid, 1),
-                "total_gasto": round(spend.get(cid, 0.0), 2),
-            })
-    inativos.sort(key=lambda r: r["total_gasto"], reverse=True)
+        clientes.append({
+            "cliente_id": cid,
+            "nome_completo": name.get(cid, "(cliente)"),
+            "dias_sem_comprar": dias,
+            "inativo": dias >= INACTIVE_DAYS,
+            "atacado": bool(atacado.get(cid)),
+            "formas_entrega": sorted(formas.get(cid, [])),
+            "ultima_compra": l.strftime("%Y-%m-%d"),
+            "total_pedidos": cnt.get(cid, 1),
+            "total_gasto": round(spend.get(cid, 0.0), 2),
+        })
+    clientes.sort(key=lambda r: r["total_gasto"], reverse=True)
+    inativos = [c for c in clientes if c["inativo"]]
 
     # AÇÕES PENDENTES (derivadas do estoque).
     acoes = []
@@ -220,6 +233,7 @@ def analyze(raw: dict) -> dict:
         "windows": windows,
         "estoque": {"zerado": zerado[:20], "baixo": baixo[:20], "parado": parado[:20]},
         "acoes_pendentes": acoes,
-        "clientes_inativos": inativos[:30],
+        "clientes": clientes[:2000],          # lista completa (Plan 010), ordenada por gasto
+        "clientes_inativos": inativos[:30],   # mantido p/ compat com o payload da IA
         "tabela_precos": precos,
     }

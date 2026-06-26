@@ -19,6 +19,15 @@ const ADS_NAV = [
 const ADS_IMP = { alto: C.red, 'médio': C.amber, baixo: C.slate };
 const ADS_FMT_COLOR = { Reels: C.pink, Carrossel: C.violet, Imagem: C.amber };
 let ADS = null;
+let ADS_WINDOW = '30d';   // Plan 005: janela selecionada no calendário
+let ADSW = null;          // janela ativa (ADS.windows[ADS_WINDOW]) com fallback a ADS
+
+// Links pro Meta Ads Manager (abrem o item selecionado em nova aba). Plan 006.
+const META_ACCT = () => (ADS && ADS.account && ADS.account.ad_account_id) || '';
+const adUrl = (id) => META_ACCT() && id
+  ? `https://business.facebook.com/adsmanager/manage/ads?act=${META_ACCT()}&selected_ad_ids=${id}` : null;
+const campUrl = (id) => META_ACCT() && id
+  ? `https://business.facebook.com/adsmanager/manage/campaigns?act=${META_ACCT()}&selected_campaign_ids=${id}` : null;
 
 async function boot() {
   buildTopNav('anuncios');
@@ -37,6 +46,8 @@ async function boot() {
   } else {
     buildSectionNav(ADS_NAV);
     scaffold();
+    ADS_WINDOW = ADS.default_window || '30d';
+    bindAdsPeriods();
     render();
     setupSpy();
   }
@@ -139,7 +150,21 @@ function scaffold() {
     </section>`;
 }
 
+// Plan 005: liga os botões de período (presets pré-computados no collector).
+function bindAdsPeriods() {
+  document.querySelectorAll('.period-btn').forEach((b) =>
+    b.addEventListener('click', () => { ADS_WINDOW = b.dataset.window; render(); }));
+}
+
 function render() {
+  // janela ativa: ADS.windows[sel] se existir; senão o formato antigo (raiz de ADS).
+  ADSW = (ADS.windows && ADS.windows[ADS_WINDOW]) || ADS;
+  document.querySelectorAll('.period-btn').forEach((b) => {
+    const on = b.dataset.window === ADS_WINDOW;
+    b.classList.toggle('bg-brand-blue', on);
+    b.classList.toggle('text-white', on);
+    b.classList.toggle('text-slate-400', !on);
+  });
   const upTxt = 'Atualizado em ' + new Date(ADS.generated_at).toLocaleString('pt-BR');
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;
@@ -159,7 +184,7 @@ function render() {
 
 // ---------- 1 · visão geral ----------
 function renderKPIs() {
-  const o = ADS.overview || {};
+  const o = ADSW.overview || {};
   const hasRoas = o.roas != null;
   const fCol = o.frequency != null && o.frequency >= 3.5 ? C.red : C.slate;
   const cards = [
@@ -184,9 +209,9 @@ function renderKPIs() {
 }
 
 function renderTrend() {
-  const t = ADS.trend || [];
+  const t = ADSW.trend || [];
   mkChart('chart-ads-trend', 'bar', {
-    labels: t.map((d) => (d.date || '').slice(5)),
+    labels: t.map((d) => dmd(d.date)),
     datasets: [
       { type: 'bar', label: 'Gasto (R$)', yAxisID: 'y', data: t.map((d) => d.spend), backgroundColor: barFill('rgba(16,185,129,0.5)'), borderRadius: 4, order: 2 },
       { type: 'line', label: 'CTR (%)', yAxisID: 'y1', data: t.map((d) => d.ctr), borderColor: C.blue, backgroundColor: 'transparent', tension: 0.35, pointRadius: 0, borderWidth: 2, order: 1 },
@@ -201,10 +226,12 @@ function renderTrend() {
 function _freqCol(f) { return f == null ? C.slate : (f >= 3.5 ? C.red : f >= 2.5 ? C.amber : C.slate); }
 
 function renderCampaigns() {
-  const arr = ADS.by_campaign || [];
+  const arr = ADSW.by_campaign || [];
   if (!arr.length) { $('ads-campaigns').innerHTML = '<p class="text-sm text-slate-500">Sem campanhas no período.</p>'; return; }
   const rows = arr.slice(0, 20).map((c) => `<tr class="border-t border-line">
-    <td class="py-2 pr-4 text-white">${c.nome || '—'}</td>
+    <td class="py-2 pr-4 text-white">${campUrl(c.campaign_id)
+      ? `<a href="${campUrl(c.campaign_id)}" target="_blank" rel="noopener" class="hover:text-brand-blue underline-offset-2 hover:underline">${c.nome || '—'}</a>`
+      : (c.nome || '—')}</td>
     <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full ${c.status === 'ACTIVE' ? 'bg-brand-green/15 text-brand-green' : 'bg-slate-500/15 text-slate-400'}">${c.status || '—'}</span></td>
     <td class="py-2 pr-4 text-slate-300 tnum">${brl(c.spend)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${c.results != null ? nf(c.results) : '—'}</td>
@@ -237,7 +264,10 @@ function adCard(ad) {
     : `<div class="w-full h-32 rounded-lg bg-ink-500 grid place-items-center"><i data-lucide="image-off" class="w-6 h-6 text-slate-500"></i></div>`;
   const fCol = _freqCol(ad.frequency);
   const roas = ad.roas != null ? ad.roas.toFixed(2) + '×' : '—';
-  const c = el('div', 'card rounded-2xl p-3 space-y-2');
+  const url = adUrl(ad.ad_id);
+  const c = el(url ? 'a' : 'div', 'card rounded-2xl p-3 space-y-2'
+    + (url ? ' block hover:border-brand-blue/40 transition-colors cursor-pointer' : ''));
+  if (url) { c.href = url; c.target = '_blank'; c.rel = 'noopener'; }
   c.innerHTML = `${thumb}
     <div class="flex items-center gap-1.5 flex-wrap">
       ${ad.is_video ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.pink}22;color:${C.pink}">vídeo</span>` : ''}
@@ -256,7 +286,7 @@ function adCard(ad) {
 }
 
 function renderCreatives() {
-  const arr = ADS.by_ad || [];
+  const arr = ADSW.by_ad || [];
   const top = $('ads-creatives-top'), sat = $('ads-creatives-sat');
   if (top) top.innerHTML = '';
   if (sat) sat.innerHTML = '';
@@ -277,7 +307,7 @@ function renderCreatives() {
 
 // ---------- 4 · retenção de vídeo ----------
 function renderVideo() {
-  const ov = ADS.video_overview || {};
+  const ov = ADSW.video_overview || {};
   const k = $('ads-video-kpis');
   if (k) {
     const cards = [
@@ -297,7 +327,7 @@ function renderVideo() {
   }
   const list = $('ads-video-list');
   if (!list) return;
-  const arr = ADS.video || [];
+  const arr = ADSW.video || [];
   list.innerHTML = '';
   if (!arr.length) { list.innerHTML = '<p class="text-sm text-slate-500">Sem criativos de vídeo com dados de retenção no período.</p>'; return; }
   const fr = (pct, label, col) => `<div class="flex items-center gap-2 text-xs">
@@ -321,7 +351,7 @@ function renderVideo() {
 
 // ---------- 5 · público-alvo ----------
 function renderAudience() {
-  const au = ADS.audiencia || {};
+  const au = ADSW.audiencia || {};
   if (au.age) {
     const k = Object.keys(au.age);
     mkChart('chart-ads-age', 'bar', { labels: k, datasets: [{ data: k.map((x) => au.age[x]), backgroundColor: barFill(C.blue), borderRadius: 6 }] },
@@ -373,7 +403,7 @@ function renderBridge() {
 function renderDiagnosis() {
   const ai = ADS.ai || {};
   const badge = $('ads-ai-badge');
-  if (badge) badge.textContent = ai._source && String(ai._source).startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback';
+  if (badge) badge.textContent = aiLabel(ai._source);
   const diag = ai.diagnostico || {};
   if ($('ads-diag-ok')) $('ads-diag-ok').innerHTML = (diag.funcionando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
   if ($('ads-diag-bad')) $('ads-diag-bad').innerHTML = (diag.travando || []).map(li).join('') || '<li class="text-slate-500">—</li>';

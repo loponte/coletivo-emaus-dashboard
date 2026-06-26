@@ -74,6 +74,7 @@ def _campaign(row, status_by_id) -> dict:
     spend = _num(row.get("spend"))
     results = _results(row)
     return {
+        "campaign_id": cid,
         "nome": row.get("campaign_name") or "(campanha)",
         "status": status_by_id.get(cid, "—"),
         "spend": round(spend, 2),

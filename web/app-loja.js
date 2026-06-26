@@ -14,8 +14,19 @@ const LOJA_NAV = [
 
 const PRIO = { alta: C.red, alto: C.red, 'média': C.amber, 'medio': C.amber, 'médio': C.amber, baixa: C.slate, baixo: C.slate };
 
+// Links pro painel da Loja Integrada (Plan 009). Só linka quando o id é numérico
+// (produtos com pid de sku/nome em vez de id não viram link, pra não criar link morto).
+const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
+const prodUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/catalogo/produto/${id}/editar` : null;
+const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id}/detalhar` : null;
+const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
+
 let LOJA = null;
 let LOJA_WINDOW = '30d';
+// Estado da seção Clientes (Plan 010).
+let CLI_FILTER = 'todos';
+let CLI_PER = 25;
+let CLI_PAGE = 1;
 
 async function boot() {
   buildTopNav('loja');
@@ -35,6 +46,7 @@ async function boot() {
     buildSectionNav(LOJA_NAV);
     scaffold();
     bindPeriods();
+    bindCustomerControls();
     renderStaticLoja();
     renderWindow();
     setupSpy();
@@ -103,8 +115,25 @@ function scaffold() {
 
     <section id="sec-loja-customers" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="user-round" class="w-5 h-5 text-brand-violet"></i>
-        <h2 class="font-display text-lg font-semibold text-white">5 · Clientes inativos — reative</h2></div>
+        <h2 class="font-display text-lg font-semibold text-white">5 · Clientes</h2>
+        <span class="ml-1 text-xs text-slate-400" id="cli-count"></span></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex gap-1 flex-wrap" id="cli-filters">
+          <button data-cli="todos"    class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white">Todos</button>
+          <button data-cli="varejo"   class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Varejo</button>
+          <button data-cli="atacado"  class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Atacado (motoboy)</button>
+          <button data-cli="inativos" class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Inativos</button>
+        </div>
+        <div class="flex items-center gap-2 ml-auto">
+          <label class="text-xs text-slate-400">por página
+            <select id="cli-per" class="ml-1 bg-ink-700/60 border border-line rounded-lg px-2 py-1 text-sm text-white">
+              <option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+          <button id="export-clientes" class="cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-brand-green/15 text-brand-green hover:bg-brand-green/25 inline-flex items-center gap-1.5">
+            <i data-lucide="file-down" class="w-4 h-4"></i> Exportar Excel</button>
+        </div>
+      </div>
       <div class="card rounded-2xl p-5 overflow-x-auto"><div id="customers"></div></div>
+      <div class="flex items-center justify-center gap-1 flex-wrap" id="customers-pager"></div>
     </section>
 
     <section id="sec-loja-ai" class="scroll-mt-24 space-y-4">
@@ -146,6 +175,7 @@ function renderWindow() {
   renderMaisVendidos(win);
   renderActions(win);
   renderRanking(win);
+  renderDiagRecs(LOJA_WINDOW);
   lucide.createIcons();
 }
 
@@ -179,7 +209,7 @@ function renderMaisVendidos(win) {
 function prodRow(p, metric) {
   const val = metric === 'qty' ? `${nf(p.qty)} <span class="text-xs text-slate-400 font-normal">un.</span>` : brl(p.receita);
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${p.nome || '—'}</p>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), p.nome || '—')}</p>
       <p class="text-[11px] text-slate-500">${p.sku || ''}</p></div>
     <p class="font-display font-bold text-white tnum shrink-0">${val}</p></div>`;
 }
@@ -210,7 +240,7 @@ function renderActions(win) {
 // ---------- point-in-time (estoque, clientes, IA) ----------
 function stockRow(p, extra) {
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${p.nome || '—'}</p>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), p.nome || '—')}</p>
       <p class="text-[11px] text-slate-500">${p.sku || ''}</p></div>
     <p class="text-xs text-slate-300 tnum shrink-0">${extra}</p></div>`;
 }
@@ -225,33 +255,125 @@ function renderStock() {
     || '<p class="text-sm text-slate-500">Sem estoque parado.</p>';
 }
 
+// Lista completa de clientes (fallback ao formato antigo só-inativos).
+function clientesAll() { return LOJA.clientes || LOJA.clientes_inativos || []; }
+function clientesFiltrados() {
+  const f = {
+    todos: () => true,
+    inativos: (c) => c.inativo,
+    atacado: (c) => !!c.atacado,
+    varejo: (c) => !c.atacado,
+  }[CLI_FILTER] || (() => true);
+  return clientesAll().filter(f);
+}
+
 function renderCustomers() {
-  const arr = LOJA.clientes_inativos || [];
-  if (!arr.length) { $('customers').innerHTML = '<p class="text-sm text-slate-500">Nenhum cliente inativo no recorte.</p>'; return; }
-  const rows = arr.slice(0, 30).map((c) => `<tr class="border-t border-line">
-    <td class="py-2 pr-4 text-white">${c.nome_completo || '—'}</td>
+  const all = clientesFiltrados();
+  if ($('cli-count')) $('cli-count').textContent = `· ${nf(all.length)} no filtro`;
+  const pages = Math.max(1, Math.ceil(all.length / CLI_PER));
+  if (CLI_PAGE > pages) CLI_PAGE = pages;
+  const slice = all.slice((CLI_PAGE - 1) * CLI_PER, CLI_PAGE * CLI_PER);
+  if (!slice.length) { $('customers').innerHTML = '<p class="text-sm text-slate-500">Nenhum cliente no filtro.</p>'; $('customers-pager').innerHTML = ''; return; }
+  const rows = slice.map((c) => `<tr class="border-t border-line">
+    <td class="py-2 pr-4 text-white">${liLink(cliUrl(c.cliente_id), c.nome_completo || '—')}</td>
+    <td class="py-2 pr-4">${c.atacado
+      ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}22;color:${C.amber}">Atacado</span>`
+      : `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.slate}22;color:${C.slate}">Varejo</span>`}</td>
+    <td class="py-2 pr-4">${c.inativo ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.red}22;color:${C.red}">inativo</span>` : '<span class="text-slate-500 text-xs">ativo</span>'}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.dias_sem_comprar)} dias</td>
-    <td class="py-2 pr-4 text-slate-400">${c.ultima_compra || '—'}</td>
+    <td class="py-2 pr-4 text-slate-400">${dmy(c.ultima_compra)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
     <td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td></tr>`).join('');
-  $('customers').innerHTML = `<table class="w-full text-sm min-w-[560px]">
+  $('customers').innerHTML = `<table class="w-full text-sm min-w-[680px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Sem comprar</th>
+      <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
+      <th class="pb-2 pr-4 font-medium">Situação</th><th class="pb-2 pr-4 font-medium">Sem comprar</th>
       <th class="pb-2 pr-4 font-medium">Última compra</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
       <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${rows}</tbody></table>`;
+  renderCustomersPager(pages);
+}
+
+function renderCustomersPager(pages) {
+  const wrap = $('customers-pager'); if (!wrap) return;
+  if (pages <= 1) { wrap.innerHTML = ''; return; }
+  const btn = (label, page, on, dis) =>
+    `<button class="cli-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
+  // janela de páginas em torno da atual (mostra pelo menos ~10 quando houver)
+  const span = 9;
+  let start = Math.max(1, CLI_PAGE - Math.floor(span / 2));
+  let end = Math.min(pages, start + span);
+  start = Math.max(1, end - span);
+  let html = btn('‹', CLI_PAGE - 1, false, CLI_PAGE === 1);
+  if (start > 1) html += btn('1', 1, CLI_PAGE === 1, false) + '<span class="text-slate-600 px-1">…</span>';
+  for (let p = start; p <= end; p++) html += btn(String(p), p, p === CLI_PAGE, false);
+  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, CLI_PAGE === pages, false);
+  html += btn('›', CLI_PAGE + 1, false, CLI_PAGE === pages);
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.cli-page[data-page]').forEach((b) =>
+    b.addEventListener('click', () => { CLI_PAGE = parseInt(b.dataset.page, 10); renderCustomers(); }));
+}
+
+// Liga filtros + por-página + export (chamado uma vez no boot).
+function bindCustomerControls() {
+  document.querySelectorAll('.cli-btn').forEach((b) => b.addEventListener('click', () => {
+    CLI_FILTER = b.dataset.cli; CLI_PAGE = 1;
+    document.querySelectorAll('.cli-btn').forEach((x) => {
+      const on = x.dataset.cli === CLI_FILTER;
+      x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+    });
+    renderCustomers();
+  }));
+  const per = $('cli-per');
+  if (per) per.addEventListener('change', () => { CLI_PER = parseInt(per.value, 10) || 25; CLI_PAGE = 1; renderCustomers(); });
+  const exp = $('export-clientes');
+  if (exp) exp.addEventListener('click', exportClientesExcel);
+}
+
+// Plan 011: exporta os clientes do FILTRO atual para CSV (abre direto no Excel pt-BR:
+// BOM UTF-8 + separador ';').
+function exportClientesExcel() {
+  const rows = clientesFiltrados();
+  const cols = [
+    ['Cliente', (c) => c.nome_completo || ''],
+    ['Tipo', (c) => (c.atacado ? 'Atacado' : 'Varejo')],
+    ['Situação', (c) => (c.inativo ? 'Inativo' : 'Ativo')],
+    ['Forma de entrega', (c) => (c.formas_entrega || []).join(' / ')],
+    ['Dias sem comprar', (c) => (c.dias_sem_comprar ?? '')],
+    ['Última compra', (c) => dmy(c.ultima_compra)],
+    ['Pedidos', (c) => (c.total_pedidos ?? '')],
+    ['Total gasto (R$)', (c) => (c.total_gasto ?? 0).toFixed(2).replace('.', ',')],
+  ];
+  const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const head = cols.map((c) => esc(c[0])).join(';');
+  const body = rows.map((c) => cols.map(([, f]) => esc(f(c))).join(';')).join('\r\n');
+  const csv = '﻿' + head + '\r\n' + body;       // BOM + CRLF
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `clientes-${CLI_FILTER}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function renderAI() {
+  // Só o selinho do provedor aqui; diag+recs são por janela (Plan 004) em renderDiagRecs.
   const ai = LOJA.ai || {};
   const badge = $('loja-ai-badge');
-  if (badge) badge.textContent = ai._source && String(ai._source).startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback';
-  const diag = ai.diagnostico || {};
-  $('loja-diag-ok').innerHTML = (diag.funcionando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
-  $('loja-diag-bad').innerHTML = (diag.travando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
-  $('loja-gap').textContent = diag.maior_gap || '—';
+  if (badge) badge.textContent = aiLabel(ai._source);
+}
 
-  const wrap = $('loja-recs'); wrap.innerHTML = '';
-  (ai.recomendacoes || []).forEach((r, i) => {
+// Diagnóstico + recomendações da janela selecionada (Plan 004). Lê LOJA.ai.por_janela[win]
+// com fallback ao formato antigo.
+function renderDiagRecs(win) {
+  const ai = LOJA.ai || {};
+  const block = (ai.por_janela && ai.por_janela[win]) ? ai.por_janela[win] : ai;
+  const diag = block.diagnostico || {};
+  if ($('loja-diag-ok')) $('loja-diag-ok').innerHTML = (diag.funcionando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
+  if ($('loja-diag-bad')) $('loja-diag-bad').innerHTML = (diag.travando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
+  if ($('loja-gap')) $('loja-gap').textContent = diag.maior_gap || '—';
+  const wrap = $('loja-recs'); if (!wrap) return;
+  wrap.innerHTML = '';
+  (block.recomendacoes || []).forEach((r, i) => {
     const col = PRIO[r.impacto] || C.slate;
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.green}">${i + 1}</div>
@@ -260,6 +382,7 @@ function renderAI() {
         <p class="text-sm text-slate-400 mt-1">${r.justificativa || ''}</p></div>`;
     wrap.appendChild(c);
   });
+  lucide.createIcons();
 }
 
 // ---------- nav/spy/period ----------

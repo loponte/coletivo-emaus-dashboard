@@ -2,7 +2,8 @@ name: Atualização diária do dashboard
 
 on:
   schedule:
-    - cron: "30 9 * * *"   # ~06:30 BRT (UTC-3)
+    # 3x ao dia: 06:30, 12:30 e 18:30 BRT (UTC-3) = 09:30, 15:30 e 21:30 UTC.
+    - cron: "30 9,15,21 * * *"
   workflow_dispatch:        # permite rodar manualmente pelo painel do GitHub
 
 permissions:
@@ -38,6 +39,7 @@ jobs:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           META_API_VERSION: ${{ secrets.META_API_VERSION }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # Loja Integrada e Anúncios são tolerantes: ausentes → página fica "aguardando".
           LOJA_API_KEY: ${{ secrets.LOJA_API_KEY }}
           LOJA_APP_KEY: ${{ secrets.LOJA_APP_KEY }}

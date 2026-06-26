@@ -347,9 +347,17 @@ def _order_items(resource_uri):
         "qtd": _num(it.get("quantidade")) or 1.0,
         "subtotal": _num(it.get("preco_subtotal") or it.get("preco_venda")),
     } for it in (d.get("itens") or [])]
+    # Forma de entrega (Plan 010): motoboy = sinal de compra de atacado. O detalhe traz
+    # 'envios[].forma_envio.nome' (ex.: PAC, Sedex, Motoboy).
+    envios = d.get("envios") or []
+    forma = None
+    if envios:
+        fe = (envios[0] or {}).get("forma_envio") or {}
+        forma = fe.get("nome")
     return {
         "cliente_id": _last_seg(cli.get("resource_uri")) or cli.get("cpf") or cli.get("email"),
         "cliente_nome": cli.get("nome"),
+        "forma_entrega": forma,
         "itens": itens,
     }
 
@@ -357,7 +365,11 @@ def _order_items(resource_uri):
 def enrich_items(orders, cache, *, workers: int = 6, max_new=None, log=print) -> int:
     """Busca o detalhe (itens) só dos pedidos AINDA não cacheados. Paralelo e tolerante."""
     items = cache.setdefault("items", {})
-    todo = [o for o in orders if str(o.get("numero")) not in items and o.get("resource_uri")]
+    # Plan 010: além dos pedidos novos, re-busca os cacheados que ainda não têm
+    # 'forma_entrega' (backfill único; depois de preenchido, são pulados).
+    todo = [o for o in orders if o.get("resource_uri") and
+            (str(o.get("numero")) not in items
+             or "forma_entrega" not in items[str(o.get("numero"))])]
     if max_new is not None:
         todo = todo[:max_new]
     if not todo:

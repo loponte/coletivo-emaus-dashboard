@@ -43,6 +43,10 @@ except Exception:
 WINDOW_DAYS = 90          # janela máxima de mídia analisada
 REFRESH_DAYS = 30         # posts < 30d têm insights re-buscados (métricas ainda mudam)
 
+# Plan 005: janelas pré-computadas dos Anúncios (rótulo do front -> date_preset da Meta).
+ADS_WINDOWS = {"7d": "last_7d", "14d": "last_14d", "30d": "last_30d",
+               "60d": "last_60d", "90d": "last_90d"}
+
 
 # ---- utilidades de persistência ----------------------------------------------
 
@@ -412,11 +416,20 @@ def run_ads(no_ai: bool = False) -> None:
     try:
         import ads_api
         import ads_analyze
-        raw = ads_api.collect_all()
-        if raw.get("status") != "ok":
-            _write_status(ADS_JSON, raw.get("status", "error"), raw.get("reason"))
+        # Plan 005: coleta várias janelas (presets da Meta). Tolerante: pula a que falhar.
+        windows = {}
+        first_reason = None
+        for label, preset in ADS_WINDOWS.items():
+            raw = ads_api.collect_all(date_preset=preset)
+            if raw.get("status") != "ok":
+                first_reason = first_reason or raw.get("reason")
+                continue
+            windows[label] = ads_analyze.analyze(raw)
+        if not windows:
+            _write_status(ADS_JSON, "error", first_reason or "coleta de anúncios falhou")
             return
-        body = ads_analyze.analyze(raw)
+        # 'body' = janela de 30d (referência p/ candidatos orgânicos e IA); fallback à 1ª.
+        body = windows.get("30d") or next(iter(windows.values()))
         # ponte ORGÂNICO→ANÚNCIO: ranqueia conteúdos orgânicos que merecem virar anúncio
         try:
             if DASHBOARD_JSON.exists():
@@ -466,10 +479,14 @@ def run_ads(no_ai: bool = False) -> None:
             ai = gemini.generate_ads(body, org_ctx)
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
-            "status": "ok", "reason": None, **body, "ai": ai,
+            "status": "ok", "reason": None,
+            "default_window": "30d" if "30d" in windows else next(iter(windows)),
+            "windows": windows,        # Plan 005: cada preset com overview/by_campaign/by_ad/...
+            **body,                    # 30d no nível raiz (compat com o front antigo)
+            "ai": ai,
         }
         _write_json(ADS_JSON, out)
-        print(f"  OK -> {ADS_JSON}")
+        print(f"  OK -> {ADS_JSON} ({len(windows)} janelas)")
     except Exception as exc:
         print(f"  [ads] pulada: {exc}", file=sys.stderr)
         if not ADS_JSON.exists():
@@ -536,7 +553,7 @@ def main() -> int:
     if not args.no_ai:
         print("· gerando seções de IA (Gemini)...")
         ai_sections = gemini.generate(
-            analysis["windows"]["30d"], profile, demographics
+            analysis["windows"], profile, demographics
         )
         print(f"  fonte: {ai_sections.get('_source')}")
         prev_ai = {}
@@ -553,15 +570,23 @@ def main() -> int:
             ai_sections["roteiros"] = prev_ai["roteiros"]
             ai_sections["_roteiros_author"] = "claude"
             print("  roteiros: mantidos os autorais do Claude (use --refresh-roteiros p/ regenerar)")
+        elif args.refresh_roteiros and str(ai_sections.get("_source", "")).startswith("claude"):
+            # Regenerou com o Claude: marca como autoral p/ ser preservado nos próximos runs.
+            ai_sections["_roteiros_author"] = "claude"
+            print("  roteiros: regenerados pelo Claude e marcados como autorais")
 
         # Diagnóstico/recomendações: se ESTE run caiu no fallback (Gemini sobrecarregado),
         # preserva o último texto REAL do Gemini em vez de exibir o fallback factual.
         # Mantém o selinho "IA · Gemini" (o conteúdo exibido é real).
         if (ai_sections.get("_source") == "fallback"
-                and str(prev_ai.get("_source", "")).startswith("gemini")
-                and prev_ai.get("diagnostico") and prev_ai.get("recomendacoes")):
-            ai_sections["diagnostico"] = prev_ai["diagnostico"]
-            ai_sections["recomendacoes"] = prev_ai["recomendacoes"]
+                and str(prev_ai.get("_source", "")).startswith(("gemini", "claude"))
+                and (prev_ai.get("por_janela") or (prev_ai.get("diagnostico") and prev_ai.get("recomendacoes")))):
+            # Plan 004: preserva o diag+recs por janela (ou o formato antigo) do último run real.
+            if prev_ai.get("por_janela"):
+                ai_sections["por_janela"] = prev_ai["por_janela"]
+            else:
+                ai_sections["diagnostico"] = prev_ai.get("diagnostico")
+                ai_sections["recomendacoes"] = prev_ai.get("recomendacoes")
             ai_sections["_diag_fallback_reason"] = ai_sections.get("_reason")
             ai_sections["_source"] = prev_ai["_source"]
             print(f"  diagnóstico/recomendações: Gemini indisponível agora — "

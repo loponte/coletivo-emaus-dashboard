@@ -16,7 +16,7 @@ Ele sobe um servidor local e abre o navegador.
 
 **Pelo terminal:**
 ```bash
-cd "/Users/mac/Documents/Emaús/Estrutura/dashboard"
+cd "/Users/mac/Documents/Emaus/Estrutura/dashboard"
 python3 -m http.server 8099 --directory web
 # abra http://localhost:8099/index.html
 ```
