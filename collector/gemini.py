@@ -7,6 +7,7 @@ fallback factual (sem inventar) para o dashboard nunca ficar vazio.
 from __future__ import annotations
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -338,7 +339,9 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[d
         if wait:
             time.sleep(wait)
         try:
-            resp = requests.post(_ANTHROPIC_API, headers=headers, json=body, timeout=120)
+            # timeout alto: a chamada do Orgânico (mais pesada) pode levar 60-120s; no CI,
+            # mais lento, 120s estourava e jogava pro fallback (Gemini).
+            resp = requests.post(_ANTHROPIC_API, headers=headers, json=body, timeout=300)
         except requests.RequestException as exc:
             last_reason = f"Falha de rede (claude): {exc}"
             continue
@@ -375,6 +378,7 @@ def _call_ai(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict 
             continue
         if parsed is not None:
             return parsed, why
+        print(f"  IA[{prov}] indisponível: {why}", file=sys.stderr)   # diagnóstico do fallback
         reasons.append(why)
     return None, " | ".join(reasons) or "nenhum provedor de IA disponível"
 
