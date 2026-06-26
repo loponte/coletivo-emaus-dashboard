@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-26T18:05:04-03:00",
+  "generated_at": "2026-06-26T18:16:06-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -11,11 +11,11 @@
   "windows": {
     "7d": {
       "overview": {
-        "pedidos": 63,
-        "receita": 15726.95,
-        "ticket_medio": 249.63,
+        "pedidos": 62,
+        "receita": 15558.65,
+        "ticket_medio": 250.95,
         "recompra_pct": 0,
-        "itens_vendidos": 90
+        "itens_vendidos": 89
       },
       "mais_vendidos": [
         {
@@ -2841,7 +2841,7 @@
     {
       "cliente_id": "89813191",
       "nome_completo": "CARLOS DANIEL NASCIMENTO",
-      "dias_sem_comprar": 93,
+      "dias_sem_comprar": 94,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3869,7 +3869,7 @@
     {
       "cliente_id": "91699243",
       "nome_completo": "Savana Barros",
-      "dias_sem_comprar": 23,
+      "dias_sem_comprar": 24,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4886,7 +4886,7 @@
     {
       "cliente_id": "92874268",
       "nome_completo": "Thiago Faria Portela ",
-      "dias_sem_comprar": 3,
+      "dias_sem_comprar": 4,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4977,7 +4977,7 @@
     {
       "cliente_id": "92935157",
       "nome_completo": "ANA FLAVIA DOS SANTOS SAMPAIO",
-      "dias_sem_comprar": 1,
+      "dias_sem_comprar": 2,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5589,7 +5589,7 @@
     {
       "cliente_id": "91841908",
       "nome_completo": "Lucas Moura paixão da Silva",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10478,7 +10478,7 @@
     {
       "cliente_id": "92562890",
       "nome_completo": "BRUNA LAIS PEREIRA DA SILVA",
-      "dias_sem_comprar": 14,
+      "dias_sem_comprar": 15,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10504,7 +10504,7 @@
     {
       "cliente_id": "92793797",
       "nome_completo": "Matheus Domingos Rodrigues Silva",
-      "dias_sem_comprar": 6,
+      "dias_sem_comprar": 7,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13612,7 +13612,7 @@
     {
       "cliente_id": "88221673",
       "nome_completo": "Joao Pedro Quirino da Silva",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13690,7 +13690,7 @@
     {
       "cliente_id": "3482230",
       "nome_completo": "SILVIO SILAS MAIA DE FIGUEIREDO",
-      "dias_sem_comprar": 91,
+      "dias_sem_comprar": 92,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13703,7 +13703,7 @@
     {
       "cliente_id": "92904697",
       "nome_completo": "William Telles",
-      "dias_sem_comprar": 2,
+      "dias_sem_comprar": 3,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14704,7 +14704,7 @@
     {
       "cliente_id": "90289318",
       "nome_completo": "Gustavo Grilo",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16613,77 +16613,77 @@
       "7d": {
         "diagnostico": {
           "funcionando": [
-            "63 pedidos e R$ 15.726,95 em receita com ticket médio alto de R$ 249,63",
-            "MOLETOM OVERSIZED METANOIA lidera giro e receita (somando variações G+M+P: 9 un / R$ 2.682)",
-            "JAQUETA BOMBER BLACK e HALLELUJAH AZUL puxam ticket alto (R$ 298-398/un)",
-            "CAMISETA BOXY SIZED BRASIL e CAMISETA STREET GOOD NEWS (CARAMELO) com saída consistente"
+            "62 pedidos e R$15.558,65 de receita com ticket médio forte de R$250,95",
+            "Moletom Oversized Metanoia liderando giro e receita (4un G = R$1.192) e família Metanoia puxando vendas em moletom e camiseta",
+            "Jaquetas Bomber (Black, Hallelujah, Holy Trinity) com alto ticket gerando receita relevante mesmo com poucas unidades (R$398 cada)",
+            "Linha Brasil (Boxy Verde GG) e Street Good News Caramelo com saída consistente nos 7 dias"
           ],
           "travando": [
-            "Recompra de 0% na janela — nenhum cliente recorrente em 7d",
-            "Vários campeões já zerados: BOXY BRASIL VERDE (M/GG/P), TETELESTAI (G/M), JAQUETA BOMBER BLACK (G/GG)",
-            "Estoque crítico em itens que vendem: BOXY VERDE G (4 un / 22 vendas 30d) e AMARELO G (4 un / 17 vendas 30d)"
+            "Recompra em 0% na janela — nenhum cliente comprou novamente em 7 dias",
+            "Rupturas em itens que estão vendendo agora: Boxy Brasil Verde M/P/GG zerados, Tetelestai M/G zerados, Jaqueta Bomber Black G/GG zerados",
+            "Kits 'Camisetas Surpresa' (2 e 3 peças) zerados em vários tamanhos, perdendo a alavanca de ticket/giro"
           ],
-          "maior_gap": "Ruptura de estoque nos campeões de venda (BOXY BRASIL VERDE e AMARELO, TETELESTAI, BOMBER BLACK), perdendo vendas em produtos comprovadamente quentes"
+          "maior_gap": "Ruptura dos campeões de venda (Boxy Brasil Verde, Tetelestai, Bomber Black) e dos kits surpresa zerados — está deixando de vender o que tem demanda ativa esta semana"
         },
         "recomendacoes": [
           {
-            "acao": "Repor URGENTE BOXY SIZED BRASIL VERDE G (estoque 4, vendas 30d 22) e AMARELO G (estoque 4, vendas 30d 17)",
-            "justificativa": "São os 2 SKUs de maior giro com estoque que acaba em poucos dias; cada um vendeu mais de 17 un no mês",
+            "acao": "Repor URGENTE Boxy Sized Brasil Verde nos tamanhos M, P e GG (zerados) e reforçar o G (estoque 4)",
+            "justificativa": "Verde G vendeu 3un na semana e tem só 4 em estoque; M/P/GG estão zerados — é uma das famílias mais vendidas e está em ruptura",
             "impacto": "alto"
           },
           {
-            "acao": "Reabastecer variações já ZERADAS de BOXY BRASIL VERDE (M, GG, P) e AMARELO (M)",
-            "justificativa": "VERDE GG vendeu 3 un só nos últimos 7d e está zerado; são best-sellers consolidados em ruptura",
+            "acao": "Repor Camiseta Oversized Tetelestai M e G (zerados) e o P (estoque 1)",
+            "justificativa": "Tetelestai P vendeu 4un (R$752) na semana e G vendeu 2un, mas M e G estão zerados e P com 1 unidade",
             "impacto": "alto"
           },
           {
-            "acao": "Repor CAMISETA OVERSIZED TETELESTAI tamanhos G (-1) e M (0)",
-            "justificativa": "TETELESTAI P vendeu 4 un em 7d e os tamanhos centrais G/M estão zerados/negativos, travando conversão",
+            "acao": "Repor Jaqueta Bomber Black tamanhos G e GG (zerados), mantendo o M abastecido",
+            "justificativa": "Bomber Black G vendeu 3un (R$894) e M 2un (R$596) na semana, mas G e GG estão zerados — alto ticket de R$298/un",
             "impacto": "alto"
           },
           {
-            "acao": "Reabastecer JAQUETA BOMBER BLACK G (0) e GG (0)",
-            "justificativa": "BOMBER BLACK gerou R$ 1.490 em 7d (G+M) com ticket de R$ 298; G e GG zerados perdem vendas de alto valor",
+            "acao": "Reabastecer os kits '2 e 3 Camisetas Surpresa' (vários tamanhos zerados)",
+            "justificativa": "Todos os SKUs de kit surpresa aparecem zerados; são alavanca direta de itens vendidos (89 itens em 62 pedidos) e ticket",
             "impacto": "alto"
           },
           {
-            "acao": "Repor MOLETOM OVERSIZED METANOIA G (estoque 2, vendas 30d 5) antes de zerar",
-            "justificativa": "É o líder de receita da janela (R$ 1.192 só no G) e está prestes a romper",
+            "acao": "Repor Moletom Oversized Metanoia G (estoque 2, vendeu 4 na semana) e garantir M/P",
+            "justificativa": "Metanoia G foi o líder de receita (R$1.192) com só 2 em estoque; risco de ruptura no campeão da semana",
             "impacto": "alto"
           },
           {
-            "acao": "Disparar campanha de reativação para os 5 inativos de maior ticket (Reinaldo R$ 2.393, Melquizedeque R$ 912, Bianka R$ 858)",
-            "justificativa": "Recompra está em 0% em 7d; são clientes de alto valor com 64-88 dias sem comprar",
+            "acao": "Campanha de reativação para os 5 inativos de maior ticket via WhatsApp/e-mail com cupom",
+            "justificativa": "Reinaldo (R$2.393,95), Melquizedeque (R$912,90), Bianka (R$858,33) estão 64-88 dias sem comprar; recompra 0% na janela",
             "impacto": "alto"
           },
           {
-            "acao": "Criar oferta de cross-sell GORRO CANELADO PRETO + moletom/jaqueta no checkout",
-            "justificativa": "GORRO vendeu 2 un (R$ 156) e é item de baixo preço ideal para elevar ticket médio acima de R$ 249",
+            "acao": "Subir nos Stories/feed (270k seguidores) os campeões com estoque ainda disponível: Bomber Hallelujah, Metanoia, Good News Caramelo",
+            "justificativa": "Bomber Hallelujah Azul vendeu 2un (R$796) e Good News Caramelo 6un somando tamanhos; empurrar tráfego converte rápido",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar bundle Moletom Metanoia + Camiseta Metanoia para elevar ticket",
+            "justificativa": "Ambos venderam bem na semana (moletom 10un somados, camiseta 3un) e pertencem à mesma família — incentiva peça adicional",
             "impacto": "médio"
           },
           {
-            "acao": "Impulsionar JAQUETA BOMBER HALLELUJAH AZUL nas stories do Instagram (270k seguidores)",
-            "justificativa": "Vendeu R$ 796 (M) + R$ 398 (G) em 7d com ticket de R$ 398; produto premium com boa margem",
+            "acao": "Reforçar estoque de Boné Jesus Copy Stickers (estoque 4)",
+            "justificativa": "Acessório com vendas_30d 8 e estoque baixo; bom item de complemento de carrinho",
             "impacto": "médio"
           },
           {
-            "acao": "Criar combo promocional com CAMISETA STREET GOOD NEWS CARAMELO (P/M/G)",
-            "justificativa": "Vendeu 6 un total em 7d (R$ 408) mas a R$ 68/un; agrupar eleva ticket",
+            "acao": "Oferecer Vale-Presente (estoque parado: 95un de R$498, 92un R$298) em campanha de datas",
+            "justificativa": "São itens parados que não geram custo de produção e elevam receita antecipada",
             "impacto": "médio"
           },
           {
-            "acao": "Liquidar CAMISETA JESUS SAVES (393 un paradas) com desconto agressivo divulgado no Instagram",
-            "justificativa": "4 SKUs somam ~393 un de capital parado sem giro; converter em caixa para repor campeões",
+            "acao": "Ajustar o SKU Tetelestai G com estoque -1 (erro de inventário)",
+            "justificativa": "Estoque negativo indica venda além do disponível; pode gerar cancelamento e perda de cliente",
             "impacto": "médio"
           },
           {
-            "acao": "Ativar pop-up de frete grátis acima de R$ 280 para elevar ticket médio",
-            "justificativa": "Ticket médio em R$ 249,63; pequeno empurrão converte itens adicionais por pedido",
-            "impacto": "baixo"
-          },
-          {
-            "acao": "Reativar venda de VALES PRESENTE (322 un parados) como peça de campanha sazonal",
-            "justificativa": "Vales de R$ 98 a R$ 498 totalmente parados; bom para captação de novos clientes",
+            "acao": "Liquidar com desconto progressivo a Camiseta Jesus Saves (100/98/97un parados)",
+            "justificativa": "Estoque parado altíssimo de ~393un somando tamanhos sem giro na semana — libera caixa",
             "impacto": "baixo"
           }
         ]
@@ -16691,82 +16691,82 @@
       "30d": {
         "diagnostico": {
           "funcionando": [
-            "416 pedidos e R$ 107.961,36 com ticket médio forte de R$ 259,52",
-            "Linha BOXY SIZED BRASIL domina o ranking: VERDE M (24 un/R$4.272), VERDE G (22/R$3.976), AMARELO M (20/R$3.960), AMARELO G (17/R$3.366)",
-            "JAQUETA BOMBER BLACK M consistente (9 un / R$ 2.682) sustentando alto ticket",
-            "Recompra subiu para 5% vs 0% em 7d"
+            "416 pedidos e R$107.961,36 com ticket médio sólido de R$259,52",
+            "Linha Boxy Sized Brasil (Verde e Amarelo) domina o ranking: Verde M 24un, Verde G 22un, Amarelo M 20un, Amarelo G 17un",
+            "Jaqueta Bomber Black M (9un, R$2.682) confirma demanda por alto ticket",
+            "Family Metanoia (moletom) e Vila Nazaré com saída relevante"
           ],
           "travando": [
-            "BOXY VERDE (M, GG, P) e AMARELO (M) — campeões absolutos — já estão ZERADOS",
-            "Recompra ainda baixa em 5%: base compra pouco repetidamente",
-            "BONÉ JESUS COPY STICKERS (8 vendas/mês, estoque 4) e VILA NAZARÉ (vários tamanhos com 1-3 un) em risco"
+            "Recompra ainda baixa em 5% — base de clientes compra pouco de novo",
+            "Rupturas críticas nos campeões: Boxy Brasil Verde M/P/GG e Amarelo M zerados; perda direta de vendas do top de receita",
+            "Vila Nazaré (M, G, GG) e Boxy Azul-Off com estoque baixíssimo (1-3) frente a vendas_30d de 5-7"
           ],
-          "maior_gap": "Os 4-5 SKUs que mais faturam no mês (linha BOXY BRASIL) estão zerados ou em estoque crítico — reposição imediata destrava o maior bloco de receita"
+          "maior_gap": "Os SKUs nº1 em receita de 30d (Boxy Brasil Verde e Amarelo) estão zerados ou com 1-4 unidades — ruptura na linha que mais fatura"
         },
         "recomendacoes": [
           {
-            "acao": "Repor toda a linha BOXY SIZED BRASIL VERDE (M, G, GG, P) priorizando M e G",
-            "justificativa": "VERDE M (24 un/R$4.272) e G (22/R$3.976) são os 2 maiores faturamentos do mês; M, GG e P estão zerados",
+            "acao": "Reposição imediata e em volume da linha Boxy Sized Brasil Verde (M, P, GG zerados; G com 4)",
+            "justificativa": "Verde M vendeu 24un (R$4.272) e G 22un (R$3.976) em 30d — é o top de receita e está em ruptura",
             "impacto": "alto"
           },
           {
-            "acao": "Repor toda a linha BOXY SIZED BRASIL AMARELO (M, G, GG)",
-            "justificativa": "AMARELO M (20 un/R$3.960) e G (17/R$3.366) estão no top 4 de receita; M já zerado e G/GG com estoque crítico (4 e 1)",
+            "acao": "Reposição imediata da linha Boxy Sized Brasil Amarelo (M zerado; G com 4; GG com 1)",
+            "justificativa": "Amarelo M vendeu 20un (R$3.960) e G 17un (R$3.366); M zerado e G/GG quase acabando",
             "impacto": "alto"
           },
           {
-            "acao": "Reabastecer JAQUETA BOMBER BLACK G, M e GG",
-            "justificativa": "BLACK M vendeu 9 un (R$ 2.682) e G 6 un (R$ 1.788); G e GG estão zerados, perdendo receita de alto ticket",
+            "acao": "Repor Jaqueta Bomber Black G e GG (zerados) e reforçar M",
+            "justificativa": "Bomber Black M vendeu 9un (R$2.682) e G 6un (R$1.788) em 30d; alto ticket com ruptura nos demais tamanhos",
             "impacto": "alto"
           },
           {
-            "acao": "Repor CAMISETA OVERSIZED TETELESTAI (G, M, P)",
-            "justificativa": "P vendeu 4 un/mês com estoque 1; G e M zerados em produto de saída constante",
+            "acao": "Repor Camiseta Oversized Vila Nazaré M/G/GG (estoque 1-3, vendas_30d 5-7)",
+            "justificativa": "Linha nova com tração (M 7un) mas estoque entre 1 e 3 — risco de perder a curva de lançamento",
             "impacto": "alto"
           },
           {
-            "acao": "Repor MOLETOM OVERSIZED METANOIA (G, P) — 5 un cada no mês",
-            "justificativa": "G e P faturaram R$ 1.490 cada no mês; G com estoque 2 prestes a romper",
+            "acao": "Repor Moletom Oversized Metanoia (G estoque 2, P e G entre top receita com 5un cada)",
+            "justificativa": "Metanoia G e P somaram R$1.490 cada em 30d com estoque baixo; produto de inverno/alto ticket",
             "impacto": "alto"
           },
           {
-            "acao": "Repor CAMISETA OVERSIZED VILA NAZARÉ (M, G, GG) em estoque crítico",
-            "justificativa": "M vendeu 7 un (R$1.316), tamanhos com estoque 1-3; linha nova com tração",
+            "acao": "Campanha de recompra para elevar os 5% — cupom para quem comprou há 25-40 dias",
+            "justificativa": "Recompra de apenas 5% em 416 pedidos; pequena melhora gera receita relevante sobre base grande",
             "impacto": "alto"
           },
           {
-            "acao": "Campanha de recompra para elevar os 5% atuais: e-mail/WhatsApp com cupom para quem comprou nos últimos 60 dias",
-            "justificativa": "Recompra de apenas 5% em 416 pedidos é baixa; subir 1-2 p.p. gera dezenas de pedidos extras",
+            "acao": "Reativar os inativos de maior ticket (Reinaldo R$2.393,95, Melquizedeque, Bianka) com oferta personalizada",
+            "justificativa": "30 inativos no período; os top gastaram R$800-2.400 e estão 64-88 dias sem comprar",
             "impacto": "alto"
           },
           {
-            "acao": "Reativar os 30 clientes inativos priorizando os de maior ticket (Reinaldo R$2.393, Melquizedeque R$912)",
-            "justificativa": "São clientes de alto valor com 64-88 dias sem comprar; oferta direcionada tem alto retorno",
-            "impacto": "alto"
-          },
-          {
-            "acao": "Repor BONÉ JESUS COPY STICKERS (estoque 4, vendas 8/mês)",
-            "justificativa": "Item de R$ 78 com bom giro e ótimo para cross-sell/elevar ticket; perto de romper",
+            "acao": "Reabastecer kits Surpresa (2 e 3 camisetas) zerados",
+            "justificativa": "Kits zerados removem alavanca de itens por pedido (642 itens em 416 pedidos = 1,54)",
             "impacto": "médio"
           },
           {
-            "acao": "Criar bundle 'look completo' (camiseta BOXY + boné + sacola) para subir ticket",
-            "justificativa": "Ticket de R$ 259,52 pode crescer; SACOLA EMAÚS já vende 11 un/mês como item adicional barato",
+            "acao": "Criar combo Boxy Brasil + Sacola Emaús para subir ticket",
+            "justificativa": "Sacola vendeu 11un (R$132) acompanhando os carrinhos; bundle aumenta valor médio",
             "impacto": "médio"
           },
           {
-            "acao": "Liquidar CAMISETA JESUS SAVES (393 un) e CAMISETA OVERSIZED SIGA O RIO (46 un) com campanha no Instagram",
-            "justificativa": "Capital parado significativo sem giro no mês; converter em caixa para repor campeões",
+            "acao": "Repor Camiseta Boxy Azul-Off M/G (estoque 1-2, vendas_30d 5-6)",
+            "justificativa": "Variação da linha Brasil com boa saída e estoque crítico",
             "impacto": "médio"
           },
           {
-            "acao": "Repor CAMISETA OVERSIZED REVIVAL OFF WHITE e MOLETOM REVIVAL em estoque baixo",
-            "justificativa": "Ambos com 4 vendas/mês e estoque 1-5; linha REVIVAL com saída",
+            "acao": "Promover Boné Jesus Copy Stickers (8un/30d, estoque 4) como item de checkout",
+            "justificativa": "Acessório com giro e estoque baixo; bom para reposição leve e cross-sell",
             "impacto": "médio"
           },
           {
-            "acao": "Promover VALES PRESENTE (322 un parados) como brinde acima de X reais",
-            "justificativa": "Estoque totalmente parado; usar como gatilho de ticket e captação",
+            "acao": "Ação de queima para Jesus Saves (~393un) e Oversized Siga o Rio (46un) parados",
+            "justificativa": "Capital empatado em estoque sem giro; liberar caixa para repor campeões",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Vender Vales-Presente (R$498 95un, R$298 92un parados) em campanha sazonal",
+            "justificativa": "Itens parados de receita antecipada sem custo de produção",
             "impacto": "baixo"
           }
         ]
@@ -16774,82 +16774,82 @@
       "90d": {
         "diagnostico": {
           "funcionando": [
-            "1.229 pedidos e R$ 272.972,78 com ticket médio de R$ 222,11",
-            "Kits 'CAMISETAS SURPRESA' (2 e 3 un) lideram volume — 40 un em vários SKUs, formato de alto giro",
-            "Linha BOXY SIZED BRASIL é o maior bloco de receita: AMARELO G (R$7.128), AMARELO M (R$6.930), VERDE G (R$6.154), VERDE M (R$6.054)",
-            "Recompra mais saudável em 9% (vs 5% em 30d e 0% em 7d), indicando fidelização ao longo do tempo"
+            "1.229 pedidos e R$272.972,78 com 1.828 itens vendidos",
+            "Kits Surpresa (3 e 2 camisetas) entre os mais vendidos em unidades (40un por SKU) — forte alavanca de giro",
+            "Linha Boxy Sized Brasil Amarelo e Verde lidera receita (Amarelo G R$7.128, Amarelo M R$6.930, Verde G R$6.154)",
+            "Tetelestai e Bomber Black sustentando receita de alto ticket"
           ],
           "travando": [
-            "Kits SURPRESA campeões de volume estão ZERADOS (3 CAMISETAS G/P, 2 CAMISETAS G/P)",
-            "Toda a linha BOXY BRASIL VERDE (M/GG/P) e AMARELO M zeradas — maior bloco de receita em ruptura",
-            "TETELESTAI G/M (juntos R$6.580 no trimestre) zerados"
+            "Recompra em 9% — melhor que janelas curtas, mas ainda baixa para base de 270k seguidores",
+            "Ticket médio caiu para R$222,11 (vs R$259,52 em 30d), puxado pelos kits surpresa de menor valor unitário",
+            "Campeões históricos zerados: kits 3/2 Surpresa (G/P), Boxy Verde e Amarelo, Tetelestai M/G, Bomber Black"
           ],
-          "maior_gap": "Os produtos que sustentaram R$ 272 mil no trimestre (kits SURPRESA + linha BOXY BRASIL) estão majoritariamente zerados — sem reposição, a queda de receita é estrutural"
+          "maior_gap": "Os produtos que sustentaram a receita de 90d (kits Surpresa e linha Boxy Brasil) estão zerados — necessário replanejar produção para não perder o motor de vendas"
         },
         "recomendacoes": [
           {
-            "acao": "Reabastecer kits CAMISETAS SURPRESA (3 un: G, P, GG; 2 un: G, P)",
-            "justificativa": "3 SURPRESA M/G venderam 40 un cada (R$3.960) e lideram volume do trimestre; vários SKUs zerados",
+            "acao": "Replanejar produção em escala da linha Boxy Sized Brasil (Verde e Amarelo, todos os tamanhos)",
+            "justificativa": "4 SKUs Boxy somam mais de R$26 mil em 90d e vários estão zerados (Verde M/P/GG, Amarelo M)",
             "impacto": "alto"
           },
           {
-            "acao": "Repor toda linha BOXY SIZED BRASIL AMARELO (G, M, GG)",
-            "justificativa": "AMARELO G (36 un/R$7.128) e M (35/R$6.930) são os 2 maiores faturamentos do trimestre; M zerado",
+            "acao": "Reabastecer os kits Surpresa (3 e 2 camisetas) que estão zerados em vários tamanhos",
+            "justificativa": "3 Camisetas Surpresa M/G venderam 40un cada e 2 Camisetas G 40un — top em volume e em ruptura",
             "impacto": "alto"
           },
           {
-            "acao": "Repor toda linha BOXY SIZED BRASIL VERDE (G, M, GG, P)",
-            "justificativa": "VERDE G (R$6.154) e M (R$6.054) no top 4; M, GG e P zerados travando o maior bloco de receita",
+            "acao": "Repor Camiseta Oversized Tetelestai M e G (zerados)",
+            "justificativa": "Tetelestai G 18un (R$3.384) e M 17un (R$3.196) em 90d estão zerados — receita relevante perdida",
             "impacto": "alto"
           },
           {
-            "acao": "Reabastecer CAMISETA OVERSIZED TETELESTAI (G, M)",
-            "justificativa": "G (18 un/R$3.384) e M (17/R$3.196) somam R$6.580 no trimestre e estão zerados",
+            "acao": "Repor Jaqueta Bomber Black todos os tamanhos (G/GG/M)",
+            "justificativa": "Bomber Black M e G venderam 10un cada (R$2.980 cada) em 90d com tamanhos zerados; alto ticket",
             "impacto": "alto"
           },
           {
-            "acao": "Repor JAQUETA BOMBER BLACK (G, M, GG)",
-            "justificativa": "M e G venderam 10 un cada (R$2.980 cada) no trimestre; G e GG zerados, alto ticket perdido",
+            "acao": "Programa estruturado de recompra para subir de 9% — fluxo automático pós-compra (30/60 dias)",
+            "justificativa": "Recompra de 9% em 1.229 pedidos; cada ponto percentual significa ~12 pedidos extras de clientes já adquiridos",
             "impacto": "alto"
           },
           {
-            "acao": "Estruturar programa de recompra para subir os 9% atuais (níveis/cupom progressivo)",
-            "justificativa": "Recompra cresceu de 0%→5%→9% nas janelas; consolidar essa tendência com programa formal multiplica LTV sobre 1.229 pedidos",
+            "acao": "Recuperar ticket médio (caiu para R$222,11) com bundles de maior valor e brindes por faixa de gasto",
+            "justificativa": "Ticket de 90d abaixo do de 30d (R$259,52); kits baratos puxam volume mas reduzem valor médio",
             "impacto": "alto"
           },
           {
-            "acao": "Reativar a base de 30 inativos de alto ticket com oferta personalizada",
-            "justificativa": "Clientes como Reinaldo (R$2.393) e Italo (88 dias, R$840) representam receita recuperável de alto valor",
+            "acao": "Reativar inativos de maior LTV (Reinaldo R$2.393,95 com 2 pedidos é o único recorrente)",
+            "justificativa": "30 inativos; Reinaldo é o de maior ticket e já recomprou uma vez — alta chance de conversão",
             "impacto": "alto"
           },
           {
-            "acao": "Lançar nova rodada de kits SURPRESA aproveitando o formato comprovado de maior volume",
-            "justificativa": "O formato kit domina o ranking de quantidade no trimestre; replicar com novos mixes garante giro alto",
-            "impacto": "alto"
-          },
-          {
-            "acao": "Promover SACOLA EMAÚS como item adicional (20 un vendidas no trimestre a R$12)",
-            "justificativa": "Item barato de alto giro ideal para elevar ticket médio de R$222,11 via cross-sell",
+            "acao": "Transformar compradores de kit Surpresa em clientes recorrentes com oferta de linha premium",
+            "justificativa": "Kits são porta de entrada de muito volume (40un/SKU); migrar para Boxy/Bomber sobe ticket e recompra",
             "impacto": "médio"
           },
           {
-            "acao": "Liquidar CAMISETA JESUS SAVES (393 un) com campanha de aniversário/saldão no Instagram",
-            "justificativa": "Maior bloco de capital parado do catálogo sem giro no trimestre; liberar caixa para reposição",
+            "acao": "Repor Camiseta Boxy Amarelo GG (14un/90d, estoque 1)",
+            "justificativa": "GG vendeu 14un (R$2.772) e está com 1 unidade — ruptura iminente na linha campeã",
             "impacto": "médio"
           },
           {
-            "acao": "Girar CAMISETA OVERSIZED SIGA O RIO (46 un), JONAS (20 un) e BLESSED (18 un) parados via bundles",
-            "justificativa": "Estoque parado relevante; agrupar com campeões aumenta saída sem grande desconto",
+            "acao": "Promover Sacola Emaús como add-on (20un/90d, R$240)",
+            "justificativa": "Item de baixo custo que acompanha pedidos e melhora itens por carrinho",
             "impacto": "médio"
           },
           {
-            "acao": "Repor CAMISETA OVERSIZED VILA NAZARÉ e REVIVAL em estoque crítico",
-            "justificativa": "Linhas com vendas recorrentes (4-7/mês) e estoque de 1-5 un, risco de ruptura próxima",
+            "acao": "Campanha de queima dos parados crônicos: Jesus Saves (~393un), Siga o Rio (46un), Jonas (20un)",
+            "justificativa": "Estoque parado significativo sem aparecer no ranking de vendas de 90d — capital empatado",
             "impacto": "médio"
           },
           {
-            "acao": "Ativar VALES PRESENTE (322 un parados) em campanha sazonal de presentes",
-            "justificativa": "Estoque totalmente parado no trimestre; útil para captar novos clientes via audiência de 270k",
+            "acao": "Mobilizar Vales-Presente (R$498, R$298, R$128, R$98 parados) em campanha de presentes",
+            "justificativa": "Conjunto de vales somando >300un parados; receita antecipada sem custo de produção",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Remover/corrigir SKU 'Camiseta Teste' (10un) e Tetelestai com estoque -1 do catálogo",
+            "justificativa": "Itens de teste e inventário negativo poluem catálogo e geram risco operacional",
             "impacto": "baixo"
           }
         ]
