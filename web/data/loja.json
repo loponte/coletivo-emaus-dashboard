@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-25T07:30:26-03:00",
+  "generated_at": "2026-06-26T07:36:33-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -11,30 +11,18 @@
   "windows": {
     "7d": {
       "overview": {
-        "pedidos": 61,
-        "receita": 16526.37,
-        "ticket_medio": 270.92,
+        "pedidos": 59,
+        "receita": 15212.35,
+        "ticket_medio": 257.84,
         "recompra_pct": 0,
-        "itens_vendidos": 87
+        "itens_vendidos": 85
       },
       "mais_vendidos": [
-        {
-          "nome": "MOLETOM OVERSIZED METANOIA",
-          "sku": "REZ5WURXM-p",
-          "qty": 5,
-          "receita": 1490.0
-        },
         {
           "nome": "CAMISETA OVERSIZED TETELESTAI",
           "sku": "MCS73PJ7S-p",
           "qty": 4,
           "receita": 752.0
-        },
-        {
-          "nome": "MOLETOM OVERSIZED METANOIA",
-          "sku": "REZ5WURXM-g",
-          "qty": 4,
-          "receita": 1192.0
         },
         {
           "nome": "CAMISETA OVERSIZED METANOIA",
@@ -43,22 +31,34 @@
           "receita": 488.0
         },
         {
-          "nome": "JAQUETA BOMBER BLACK",
-          "sku": "VN97SP72L-m",
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-g",
           "qty": 3,
           "receita": 894.0
-        },
-        {
-          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
-          "sku": "7DKASEKNT-gg",
-          "qty": 3,
-          "receita": 534.0
         },
         {
           "nome": "JAQUETA BOMBER BLACK",
           "sku": "VN97SP72L-g",
           "qty": 3,
           "receita": 894.0
+        },
+        {
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-p",
+          "qty": 3,
+          "receita": 894.0
+        },
+        {
+          "nome": "CAMISETA STREET GOOD NEWS (CARAMELO)",
+          "sku": "7HPRT3PB5-m",
+          "qty": 2,
+          "receita": 136.0
+        },
+        {
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-m",
+          "qty": 2,
+          "receita": 596.0
         },
         {
           "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
@@ -73,10 +73,10 @@
           "receita": 136.0
         },
         {
-          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
-          "sku": "GNM6KRERY-g",
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-m",
           "qty": 2,
-          "receita": 796.0
+          "receita": 596.0
         },
         {
           "nome": "CAMISETA OVERSIZED TETELESTAI",
@@ -94,19 +94,7 @@
       "ranking_receita": [
         {
           "nome": "MOLETOM OVERSIZED METANOIA",
-          "sku": "REZ5WURXM-p",
-          "qty": 5,
-          "receita": 1490.0
-        },
-        {
-          "nome": "MOLETOM OVERSIZED METANOIA",
           "sku": "REZ5WURXM-g",
-          "qty": 4,
-          "receita": 1192.0
-        },
-        {
-          "nome": "JAQUETA BOMBER BLACK",
-          "sku": "VN97SP72L-m",
           "qty": 3,
           "receita": 894.0
         },
@@ -117,14 +105,14 @@
           "receita": 894.0
         },
         {
-          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
-          "sku": "GNM6KRERY-m",
-          "qty": 2,
-          "receita": 796.0
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-p",
+          "qty": 3,
+          "receita": 894.0
         },
         {
           "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
-          "sku": "GNM6KRERY-g",
+          "sku": "GNM6KRERY-m",
           "qty": 2,
           "receita": 796.0
         },
@@ -135,16 +123,16 @@
           "receita": 752.0
         },
         {
-          "nome": "MOLETOM OVERSIZED REVIVAL",
-          "sku": "GNKNQHJ5T-gg",
+          "nome": "MOLETOM OVERSIZED METANOIA",
+          "sku": "REZ5WURXM-m",
           "qty": 2,
           "receita": 596.0
         },
         {
-          "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
-          "sku": "7DKASEKNT-gg",
-          "qty": 3,
-          "receita": 534.0
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-m",
+          "qty": 2,
+          "receita": 596.0
         },
         {
           "nome": "CAMISETA OVERSIZED METANOIA",
@@ -153,26 +141,38 @@
           "receita": 488.0
         },
         {
+          "nome": "JAQUETA BOMBER HALLELUJAH (AZUL)",
+          "sku": "GNM6KRERY-g",
+          "qty": 1,
+          "receita": 398.0
+        },
+        {
           "nome": "JAQUETA BOMBER HOLY TRINITY",
           "sku": "TCUH75ULN-g",
           "qty": 1,
           "receita": 398.0
         },
         {
-          "nome": "JAQUETA BOMBER STATUS ESSENCE",
-          "sku": "HHQJV5DJP-gg",
-          "qty": 1,
-          "receita": 398.0
+          "nome": "CAMISETA OVERSIZED NEW HEART CUSTOM",
+          "sku": "J95JPLFKL-p",
+          "qty": 2,
+          "receita": 396.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-g",
+          "qty": 2,
+          "receita": 376.0
         }
       ]
     },
     "30d": {
       "overview": {
-        "pedidos": 422,
-        "receita": 109389.73,
-        "ticket_medio": 259.22,
-        "recompra_pct": 5,
-        "itens_vendidos": 646
+        "pedidos": 419,
+        "receita": 108895.35,
+        "ticket_medio": 259.89,
+        "recompra_pct": 4,
+        "itens_vendidos": 644
       },
       "mais_vendidos": [
         {
@@ -190,8 +190,8 @@
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-m",
-          "qty": 21,
-          "receita": 4158.0
+          "qty": 20,
+          "receita": 3960.0
         },
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
@@ -224,28 +224,28 @@
           "receita": 1602.0
         },
         {
-          "nome": "GORRO MARINHEIRO MARINHO",
-          "sku": "PT7PSEYKM",
-          "qty": 8,
-          "receita": 624.0
-        },
-        {
           "nome": "BONÉ JESUS COPY STICKERS",
           "sku": "FWEHFV9UD",
           "qty": 8,
           "receita": 624.0
         },
         {
-          "nome": "CAMISETA OVERSIZED METANOIA",
-          "sku": "QX39R6DVP-g",
+          "nome": "GORRO MARINHEIRO MARINHO",
+          "sku": "PT7PSEYKM",
           "qty": 7,
-          "receita": 1240.0
+          "receita": 546.0
         },
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-gg",
           "qty": 7,
           "receita": 1386.0
+        },
+        {
+          "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
+          "sku": "4E72NGRBX-m",
+          "qty": 7,
+          "receita": 1316.0
         }
       ],
       "ranking_receita": [
@@ -258,8 +258,8 @@
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-m",
-          "qty": 21,
-          "receita": 4158.0
+          "qty": 20,
+          "receita": 3960.0
         },
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
@@ -304,12 +304,6 @@
           "receita": 1490.0
         },
         {
-          "nome": "MOLETOM OVERSIZED REVIVAL",
-          "sku": "GNKNQHJ5T-m",
-          "qty": 5,
-          "receita": 1490.0
-        },
-        {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-gg",
           "qty": 7,
@@ -320,14 +314,20 @@
           "sku": "4E72NGRBX-m",
           "qty": 7,
           "receita": 1316.0
+        },
+        {
+          "nome": "JAQUETA BOMBER COLISEU",
+          "sku": "SSAMSWGWA-g",
+          "qty": 3,
+          "receita": 1194.0
         }
       ]
     },
     "90d": {
       "overview": {
         "pedidos": 1225,
-        "receita": 271874.24,
-        "ticket_medio": 221.94,
+        "receita": 272365.37,
+        "ticket_medio": 222.34,
         "recompra_pct": 9,
         "itens_vendidos": 1824
       },
@@ -335,8 +335,8 @@
         {
           "nome": "3 CAMISETAS SURPRESA",
           "sku": "7XKSDA6T2-m",
-          "qty": 41,
-          "receita": 4059.0
+          "qty": 40,
+          "receita": 3960.0
         },
         {
           "nome": "2 CAMISETAS SURPRESA",
@@ -381,12 +381,6 @@
           "receita": 240.0
         },
         {
-          "nome": "2 CAMISETAS SURPRESA",
-          "sku": "JDH26KUEB-m",
-          "qty": 20,
-          "receita": 1360.0
-        },
-        {
           "nome": "3 CAMISETAS SURPRESA",
           "sku": "7XKSDA6T2-p",
           "qty": 20,
@@ -397,6 +391,12 @@
           "sku": "7XKSDA6T2-gg",
           "qty": 20,
           "receita": 1980.0
+        },
+        {
+          "nome": "2 CAMISETAS SURPRESA",
+          "sku": "JDH26KUEB-m",
+          "qty": 19,
+          "receita": 1292.0
         },
         {
           "nome": "CAMISETA OVERSIZED TETELESTAI",
@@ -433,8 +433,8 @@
         {
           "nome": "3 CAMISETAS SURPRESA",
           "sku": "7XKSDA6T2-m",
-          "qty": 41,
-          "receita": 4059.0
+          "qty": 40,
+          "receita": 3960.0
         },
         {
           "nome": "3 CAMISETAS SURPRESA",
@@ -485,11 +485,6 @@
     "zerado": [
       {
         "nome": "3 CAMISETAS SURPRESA",
-        "sku": "7XKSDA6T2-m",
-        "estoque": 0
-      },
-      {
-        "nome": "3 CAMISETAS SURPRESA",
         "sku": "7XKSDA6T2-g",
         "estoque": 0
       },
@@ -511,11 +506,6 @@
       {
         "nome": "3 CAMISETAS SURPRESA",
         "sku": "7XKSDA6T2-p",
-        "estoque": 0
-      },
-      {
-        "nome": "2 CAMISETAS SURPRESA",
-        "sku": "JDH26KUEB-m",
         "estoque": 0
       },
       {
@@ -549,8 +539,18 @@
         "estoque": 0
       },
       {
+        "nome": "GORRO MARINHEIRO MARINHO",
+        "sku": "PT7PSEYKM",
+        "estoque": 0
+      },
+      {
         "nome": "CAMISETA METANOIA OFF WHITE",
         "sku": "QQGZTG6Y9-g",
+        "estoque": 0
+      },
+      {
+        "nome": "CAMISETA STREET GOOD NEWS (CARAMELO)",
+        "sku": "7HPRT3PB5-m",
         "estoque": 0
       },
       {
@@ -604,12 +604,6 @@
         "vendas_30d": 13
       },
       {
-        "nome": "GORRO MARINHEIRO MARINHO",
-        "sku": "PT7PSEYKM",
-        "estoque": 1,
-        "vendas_30d": 8
-      },
-      {
         "nome": "BONÉ JESUS COPY STICKERS",
         "sku": "FWEHFV9UD",
         "estoque": 4,
@@ -619,12 +613,6 @@
         "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
         "sku": "XFD5ABLPZ-gg",
         "estoque": 1,
-        "vendas_30d": 7
-      },
-      {
-        "nome": "CAMISETA OVERSIZED METANOIA",
-        "sku": "QX39R6DVP-g",
-        "estoque": 5,
         "vendas_30d": 7
       },
       {
@@ -640,9 +628,21 @@
         "vendas_30d": 6
       },
       {
+        "nome": "CAMISETA BOXY SIZED BRASIL (AZUL-OFF)",
+        "sku": "K57582BXB-m",
+        "estoque": 1,
+        "vendas_30d": 6
+      },
+      {
         "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
         "sku": "4E72NGRBX-g",
         "estoque": 2,
+        "vendas_30d": 5
+      },
+      {
+        "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
+        "sku": "US2AEG63Y-g",
+        "estoque": 1,
         "vendas_30d": 5
       },
       {
@@ -670,21 +670,15 @@
         "vendas_30d": 4
       },
       {
-        "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
-        "sku": "US2AEG63Y-g",
-        "estoque": 2,
-        "vendas_30d": 4
-      },
-      {
         "nome": "CAMISETA VILA NAZARÉ (DTF)",
         "sku": "PS54FB8LW-m",
         "estoque": 1,
         "vendas_30d": 4
       },
       {
-        "nome": "CAMISETA STREET GOOD NEWS (CARAMELO)",
-        "sku": "7HPRT3PB5-m",
-        "estoque": 1,
+        "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
+        "sku": "US2AEG63Y-m",
+        "estoque": 5,
         "vendas_30d": 4
       },
       {
@@ -704,6 +698,12 @@
         "sku": "REZ5WURXM-g",
         "estoque": 3,
         "vendas_30d": 4
+      },
+      {
+        "nome": "CAMISETA STREET HOLY FOREVER (BROWN)",
+        "sku": "9ADTPCD6G-g",
+        "estoque": 2,
+        "vendas_30d": 3
       }
     ],
     "parado": [
@@ -768,6 +768,11 @@
         "estoque": 20
       },
       {
+        "nome": "CAMISETA OVERSIZED BLESSED",
+        "sku": "7B57LH49E-g",
+        "estoque": 18
+      },
+      {
         "nome": "CAMISETA STREET IRMÃS DO COQUE",
         "sku": "P42F4SVLV-pp",
         "estoque": 11
@@ -801,11 +806,6 @@
         "nome": "CAMISETA OVERSIZED ENCONTRADO",
         "sku": "3XL45DYH7-m",
         "estoque": 6
-      },
-      {
-        "nome": "CAMISETA INFANTIL SAL DA TERRA",
-        "sku": "PRCZ5B4SF-4",
-        "estoque": 6
       }
     ]
   },
@@ -830,20 +830,14 @@
     },
     {
       "tipo": "reposicao",
-      "titulo": "Repor GORRO MARINHEIRO MARINHO — 1 em estoque",
-      "detalhe": "Vendeu 8 un. em 30d e está acabando.",
-      "prioridade": "alta"
-    },
-    {
-      "tipo": "reposicao",
       "titulo": "Repor BONÉ JESUS COPY STICKERS — 4 em estoque",
       "detalhe": "Vendeu 8 un. em 30d e está acabando.",
       "prioridade": "alta"
     },
     {
       "tipo": "reposicao",
-      "titulo": "URGENTE — esgotado: 3 CAMISETAS SURPRESA",
-      "detalhe": "Produto que vende está zerado — perdendo vendas.",
+      "titulo": "Repor CAMISETA BOXY SIZED BRASIL (AMARELO) — 1 em estoque",
+      "detalhe": "Vendeu 7 un. em 30d e está acabando.",
       "prioridade": "alta"
     },
     {
@@ -859,8 +853,14 @@
       "prioridade": "alta"
     },
     {
+      "tipo": "reposicao",
+      "titulo": "URGENTE — esgotado: CAMISETA BOXY SIZED BRASIL (AMARELO)",
+      "detalhe": "Produto que vende está zerado — perdendo vendas.",
+      "prioridade": "alta"
+    },
+    {
       "tipo": "preco",
-      "titulo": "Girar estoque parado (66 produtos ativos sem venda há +90d)",
+      "titulo": "Girar estoque parado (67 produtos ativos sem venda há +90d)",
       "detalhe": "Capital parado. Kit, combo ou desconto para liberar caixa.",
       "prioridade": "baixa"
     }
@@ -868,213 +868,213 @@
   "clientes_inativos": [
     {
       "nome_completo": "Reinaldo Cassiano Da Silva",
-      "dias_sem_comprar": 65,
+      "dias_sem_comprar": 66,
       "ultima_compra": "2026-04-20",
       "total_pedidos": 2,
       "total_gasto": 2393.95
     },
     {
       "nome_completo": "Melquizedeque Ribeiro",
-      "dias_sem_comprar": 62,
+      "dias_sem_comprar": 63,
       "ultima_compra": "2026-04-23",
       "total_pedidos": 1,
       "total_gasto": 912.9
     },
     {
       "nome_completo": "Bianka Dos Santos",
-      "dias_sem_comprar": 76,
+      "dias_sem_comprar": 77,
       "ultima_compra": "2026-04-09",
       "total_pedidos": 1,
       "total_gasto": 858.33
     },
     {
       "nome_completo": "Italo Andrew dos Santos ",
-      "dias_sem_comprar": 86,
+      "dias_sem_comprar": 87,
       "ultima_compra": "2026-03-30",
       "total_pedidos": 1,
       "total_gasto": 840.0
     },
     {
       "nome_completo": "Laudimar Borges de Miranda ",
-      "dias_sem_comprar": 67,
+      "dias_sem_comprar": 68,
       "ultima_compra": "2026-04-18",
       "total_pedidos": 1,
       "total_gasto": 817.95
     },
     {
       "nome_completo": "Caio Barros ",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "ultima_compra": "2026-04-08",
       "total_pedidos": 2,
       "total_gasto": 785.88
     },
     {
       "nome_completo": "Julio Cesar Deonato",
-      "dias_sem_comprar": 74,
+      "dias_sem_comprar": 75,
       "ultima_compra": "2026-04-11",
       "total_pedidos": 2,
       "total_gasto": 668.64
     },
     {
       "nome_completo": "Tiago Nogueira dos Santos",
-      "dias_sem_comprar": 71,
+      "dias_sem_comprar": 72,
       "ultima_compra": "2026-04-14",
       "total_pedidos": 1,
       "total_gasto": 594.0
     },
     {
       "nome_completo": "Eliana Yoko",
-      "dias_sem_comprar": 93,
+      "dias_sem_comprar": 94,
       "ultima_compra": "2026-03-23",
       "total_pedidos": 1,
       "total_gasto": 590.82
     },
     {
       "nome_completo": "Matheus Henrique Albuquerque Batista",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "ultima_compra": "2026-04-08",
       "total_pedidos": 2,
       "total_gasto": 590.39
     },
     {
       "nome_completo": "Rafael Xavier Soares",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "ultima_compra": "2026-04-08",
       "total_pedidos": 1,
       "total_gasto": 586.5
     },
     {
       "nome_completo": "Dama Wessling",
-      "dias_sem_comprar": 73,
+      "dias_sem_comprar": 74,
       "ultima_compra": "2026-04-12",
       "total_pedidos": 2,
       "total_gasto": 583.3
     },
     {
       "nome_completo": "Gabriel S Ribeiro",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "ultima_compra": "2026-04-06",
       "total_pedidos": 1,
       "total_gasto": 582.45
     },
     {
       "nome_completo": "Alex Felipe Silva",
-      "dias_sem_comprar": 78,
+      "dias_sem_comprar": 79,
       "ultima_compra": "2026-04-07",
       "total_pedidos": 2,
       "total_gasto": 578.96
     },
     {
       "nome_completo": "Lennon Santos",
-      "dias_sem_comprar": 69,
+      "dias_sem_comprar": 70,
       "ultima_compra": "2026-04-16",
       "total_pedidos": 2,
       "total_gasto": 568.93
     },
     {
-      "nome_completo": "Ednei Costa",
-      "dias_sem_comprar": 94,
-      "ultima_compra": "2026-03-22",
-      "total_pedidos": 1,
-      "total_gasto": 547.79
-    },
-    {
       "nome_completo": "Gabriel Pereira da Silva Turque ",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "ultima_compra": "2026-03-26",
       "total_pedidos": 1,
       "total_gasto": 547.09
     },
     {
       "nome_completo": "Diogo Fraga Santos ",
-      "dias_sem_comprar": 93,
+      "dias_sem_comprar": 94,
       "ultima_compra": "2026-03-23",
       "total_pedidos": 1,
       "total_gasto": 513.4
     },
     {
       "nome_completo": "VITOR AUGUSTO DE ALMEIDA",
-      "dias_sem_comprar": 62,
+      "dias_sem_comprar": 63,
       "ultima_compra": "2026-04-23",
       "total_pedidos": 1,
       "total_gasto": 469.8
     },
     {
-      "nome_completo": "CARLOS ANTONIO SANTOS GUIMARAES",
-      "dias_sem_comprar": 66,
-      "ultima_compra": "2026-04-19",
-      "total_pedidos": 1,
-      "total_gasto": 462.6
-    },
-    {
       "nome_completo": "Moser de Souza Caldeira ",
-      "dias_sem_comprar": 75,
+      "dias_sem_comprar": 76,
       "ultima_compra": "2026-04-10",
       "total_pedidos": 1,
       "total_gasto": 459.8
     },
     {
       "nome_completo": "Adriano sergio freire meira ",
-      "dias_sem_comprar": 91,
+      "dias_sem_comprar": 92,
       "ultima_compra": "2026-03-25",
       "total_pedidos": 1,
       "total_gasto": 459.8
     },
     {
       "nome_completo": "Gérson Tomaz de Carvalho Júnior",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "ultima_compra": "2026-04-05",
       "total_pedidos": 1,
       "total_gasto": 428.98
     },
     {
       "nome_completo": "DANIEL DA SILVA SOUZA",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "ultima_compra": "2026-04-08",
       "total_pedidos": 3,
       "total_gasto": 427.91
     },
     {
       "nome_completo": "Luis Gustavo da Silva Santos",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "ultima_compra": "2026-04-16",
       "total_pedidos": 2,
       "total_gasto": 415.08
     },
     {
       "nome_completo": "Luis fernando rocha silva",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "ultima_compra": "2026-04-02",
       "total_pedidos": 2,
       "total_gasto": 414.54
     },
     {
       "nome_completo": "Ana Paula Salum de Castro Ferreira",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "ultima_compra": "2026-04-15",
       "total_pedidos": 1,
       "total_gasto": 408.94
     },
     {
       "nome_completo": "Gabriel Jordan Ataide Passos",
-      "dias_sem_comprar": 68,
+      "dias_sem_comprar": 69,
       "ultima_compra": "2026-04-17",
       "total_pedidos": 1,
       "total_gasto": 402.9
     },
     {
       "nome_completo": "Anderson Victorino Da Silva ",
-      "dias_sem_comprar": 93,
+      "dias_sem_comprar": 94,
       "ultima_compra": "2026-03-23",
       "total_pedidos": 1,
       "total_gasto": 402.9
     },
     {
       "nome_completo": "Adriane de cassia lobato martins ",
-      "dias_sem_comprar": 66,
+      "dias_sem_comprar": 67,
       "ultima_compra": "2026-04-19",
       "total_pedidos": 1,
       "total_gasto": 397.6
+    },
+    {
+      "nome_completo": "Letícia Silva Sbampato",
+      "dias_sem_comprar": 76,
+      "ultima_compra": "2026-04-10",
+      "total_pedidos": 1,
+      "total_gasto": 396.0
+    },
+    {
+      "nome_completo": "ISAURA CARVALHO rispoli ",
+      "dias_sem_comprar": 83,
+      "ultima_compra": "2026-04-03",
+      "total_pedidos": 1,
+      "total_gasto": 394.0
     }
   ],
   "tabela_precos": [
@@ -1145,12 +1145,6 @@
       "promo": null
     },
     {
-      "nome": "CAMISETA TETELESTAI",
-      "sku": "27JB7NY2N-gg",
-      "preco": 118.0,
-      "promo": null
-    },
-    {
       "nome": "CAMISETA OVERSIZED ÁGUA EM VINHO",
       "sku": "7RHZUFH2H-m",
       "preco": 188.0,
@@ -1160,6 +1154,12 @@
       "nome": "CAMISETA TRINITY (DTG)",
       "sku": "4J4W2RXU5-g",
       "preco": 98.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA TETELESTAI",
+      "sku": "27JB7NY2N-gg",
+      "preco": 118.0,
       "promo": null
     },
     {
@@ -1337,6 +1337,12 @@
       "promo": null
     },
     {
+      "nome": "VALE PRESENTE 198 REAIS",
+      "sku": "CRVHZAZ6X",
+      "preco": 198.0,
+      "promo": null
+    },
+    {
       "nome": "CAMISETA OVERSIZED FOUND BY JESUS",
       "sku": "HWX72X8KE-gg",
       "preco": 178.0,
@@ -1371,54 +1377,44 @@
       "sku": "AW4FR4N8A-g",
       "preco": 168.0,
       "promo": 98.0
-    },
-    {
-      "nome": "CAMISETA OVERSIZED ENCONTRADO",
-      "sku": "3XL45DYH7-g",
-      "preco": 198.0,
-      "promo": null
     }
   ],
   "ai": {
     "diagnostico": {
       "funcionando": [
-        "A marca demonstra um bom volume de vendas e receita, com 422 pedidos e R$109.389,73 em 30 dias, indicando forte demanda pelo produto.",
-        "O ticket médio de R$259,22 é saudável, mostrando que os clientes estão dispostos a investir em itens de valor mais alto.",
-        "As 'CAMISETAS BOXY SIZED BRASIL' (verde e amarelo) e a 'JAQUETA BOMBER BLACK' são os principais motores de vendas e receita, com alta aceitação do público.",
-        "Produtos como 'SACOLA EMAÚS', 'GORRO MARINHEIRO MARINHO' e 'BONÉ JESUS COPY STICKERS' têm alto giro em quantidade, sendo potenciais para estratégias de cross-sell."
+        "Alta receita total (R$ 108.895,35 em 30 dias) e bom volume de pedidos (419).",
+        "Ticket médio saudável (R$ 259,89).",
+        "Forte demanda e performance de vendas para a linha 'CAMISETA BOXY SIZED BRASIL' (verde e amarelo), que domina as listas de mais vendidos e maior receita, indicando um produto 'carro-chefe' bem aceito.",
+        "Produtos de maior valor como 'JAQUETA BOMBER BLACK' e 'MOLETOM OVERSIZED METANOIA' contribuem significativamente para a receita total."
       ],
       "travando": [
-        "Perda imediata de vendas devido à falta de estoque de best-sellers ('CAMISETA BOXY SIZED BRASIL' em várias cores/tamanhos, '3 CAMISETAS SURPRESA', 'JAQUETA BOMBER BLACK') que estão zerados ou com estoque criticamente baixo, impossibilitando a conversão de demanda existente.",
-        "Capital parado significativo em estoque de produtos que não tiveram vendas nos últimos 30 dias (ex: 'CAMISETA JESUS SAVES' com 90+ unidades, 'VALE PRESENTE', 'LIVRO RECONCILIADOS'), limitando o fluxo de caixa para reposição de itens de alta demanda.",
-        "A baixa taxa de recompra de 5% sugere que há uma oportunidade não explorada na fidelização e reengajamento de clientes existentes, especialmente os de alto valor."
+        "Baixa taxa de recompra (4%), indicando um desafio na retenção de clientes e no aproveitamento do valor de vida do cliente (LTV).",
+        "Perda de vendas imediata devido a produtos best-sellers (como 'CAMISETA BOXY SIZED BRASIL' em diversas SKUs e 'CAMISETAS SURPRESA') estarem zerados ou com estoque crítico, resultando em oportunidades de receita perdidas.",
+        "Grande volume de estoque parado (67 produtos ativos sem venda há +90 dias), amarrando capital que poderia ser reinvestido em produtos de alta demanda.",
+        "Existência de clientes inativos de alto valor que não estão sendo reengajados, representando um potencial de vendas não explorado."
       ],
-      "maior_gap": "A maior oportunidade e o gap mais crítico no momento é a reposição urgente e estratégica dos produtos best-sellers que estão com estoque zerado ou baixo. A incapacidade de atender essa demanda já existente está resultando em perdas diretas de vendas e receita significativas."
+      "maior_gap": "Perda de vendas imediatas e potencial de recompra: Produtos campeões de venda estão zerados ou com estoque crítico, resultando em perda de receita direta. Simultaneamente, a baixa taxa de recompra e a inatividade de clientes de alto valor representam um grande potencial de vendas não explorado, limitando o crescimento sustentável."
     },
     "recomendacoes": [
       {
-        "acao": "Priorizar a reposição imediata das 'CAMISETAS BOXY SIZED BRASIL' (verde e amarelo), '3 CAMISETAS SURPRESA' e 'JAQUETA BOMBER BLACK' em todos os SKUs que estão zerados ou com estoque baixo.",
-        "justificativa": "Estes são os produtos que mais vendem e geram receita. A falta de estoque desses itens está causando perda direta de vendas (ex: 'CAMISETA BOXY SIZED BRASIL (VERDE) - m' e 'AMARELO - m' zeradas, mas entre os maiores geradores de receita). Repor rapidamente garantirá que a demanda existente seja atendida e as vendas perdidas sejam recuperadas.",
+        "acao": "Priorizar a reposição urgente de todos os SKUs da 'CAMISETA BOXY SIZED BRASIL' (verde e amarelo) e 'CAMISETAS SURPRESA' que estão zerados ou com estoque baixo, além da 'JAQUETA BOMBER BLACK' tamanho G.",
+        "justificativa": "Esses itens são consistentemente os mais vendidos e geradores de receita. A falta deles resulta em perda direta e imediata de vendas e receita, conforme evidenciado pelos dados de 'mais_vendidos' e 'estoque_zerado'/'estoque_baixo'.",
         "impacto": "alto"
       },
       {
-        "acao": "Desenvolver e executar uma campanha de reativação focada nos clientes inativos de maior ticket médio, como 'Reinaldo Cassiano Da Silva' (R$2393.95) e 'Melquizedeque Ribeiro' (R$912.9).",
-        "justificativa": "Com 30 clientes inativos, incluindo 5 com alto valor de compra nos últimos 60-90 dias, há um potencial de recompra significativo. Uma abordagem personalizada (e-mail, WhatsApp) com ofertas exclusivas ou acesso antecipado a novos produtos pode reengajar esses clientes, aumentando a taxa de recompra (atualmente 5%) e a receita sem custo de aquisição de novos clientes.",
+        "acao": "Desenvolver e executar uma campanha segmentada de reativação para os clientes inativos de maior ticket, como Reinaldo Cassiano Da Silva e Melquizedeque Ribeiro, oferecendo incentivos personalizados (ex: cupom de desconto exclusivo, pré-venda de novos produtos).",
+        "justificativa": "A taxa de recompra de apenas 4% é muito baixa. Reativar clientes que já demonstraram alto valor de compra (os 5 principais inativos somam mais de R$ 5.800 em gastos) é mais eficiente e rentável do que adquirir novos, aumentando o LTV e a receita de recompra.",
         "impacto": "alto"
       },
       {
-        "acao": "Criar kits, combos promocionais e/ou aplicar descontos agressivos nos produtos com estoque parado, como as 'CAMISETAS JESUS SAVES', 'VALE PRESENTE' e 'LIVRO RECONCILIADOS'.",
-        "justificativa": "Há 66 produtos ativos sem venda há mais de 90 dias (conforme 'ações_pendentes_detectadas') e exemplos como 'CAMISETA JESUS SAVES' com estoque acima de 90 unidades. Este capital está parado e não há dados de vendas para esses itens nos últimos 30 dias. Ações de preço e empacotamento são essenciais para girar esses itens e liberar recursos para a reposição dos best-sellers.",
+        "acao": "Criar kits promocionais, combos ou ofertas com desconto agressivo para girar o estoque parado (os 67 produtos sem venda há +90 dias), especialmente itens com alto volume como as 'CAMISETAS JESUS SAVES'.",
+        "justificativa": "O capital está amarrado em produtos sem giro, gerando custos de armazenagem. Liberar esse capital permite reinvestimento em produtos de alta demanda e reduz despesas. Ações como '3 CAMISETAS SURPRESA' (esgotado) mostram que kits podem ser bem-sucedidos.",
         "impacto": "médio"
       },
       {
-        "acao": "Implementar estratégias de cross-sell no checkout da Loja Integrada, sugerindo itens de baixo custo e alto giro (ex: 'SACOLA EMAÚS', 'GORRO MARINHEIRO MARINHO', 'BONÉ JESUS COPY STICKERS') para complementar a compra de best-sellers.",
-        "justificativa": "Produtos como a 'SACOLA EMAÚS' (11 unidades vendidas) e 'GORRO MARINHEIRO MARINHO' (8 unidades vendidas) demonstram popularidade. Oferecê-los como complementos pode aumentar o ticket médio atual de R$259,22 e maximizar o valor de cada pedido de forma eficiente.",
+        "acao": "Implementar estratégias de cross-sell e upsell no carrinho de compras e na página de produto, sugerindo acessórios (como 'BONÉ JESUS COPY STICKERS' ou 'SACOLA EMAÚS') ou itens de maior valor para aumentar o ticket médio.",
+        "justificativa": "O ticket médio atual é de R$ 259,89. Oferecer produtos complementares ou de valor superior no momento da compra pode aumentar o valor total do pedido sem a necessidade de adquirir novos clientes, aproveitando a demanda existente pelos best-sellers.",
         "impacto": "médio"
-      },
-      {
-        "acao": "Realizar uma análise aprofundada do histórico de vendas e sazonalidade para otimizar o planejamento de compras e produção, visando evitar futuras rupturas de estoque de best-sellers e o acúmulo de estoque parado.",
-        "justificativa": "A recorrência de estoque zerado em itens de alta demanda e o volume de estoque parado indicam uma necessidade de otimização na gestão de inventário. Uma análise preditiva ajudará a equilibrar o estoque, melhorar o giro e garantir a disponibilidade dos produtos certos na hora certa.",
-        "impacto": "baixo"
       }
     ],
     "_source": "gemini:gemini-2.5-flash"
