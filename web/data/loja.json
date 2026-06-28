@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-28T13:04:25-03:00",
+  "generated_at": "2026-06-28T18:55:05-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -11,11 +11,11 @@
   "windows": {
     "7d": {
       "overview": {
-        "pedidos": 58,
-        "receita": 13874.58,
-        "ticket_medio": 239.22,
+        "pedidos": 57,
+        "receita": 13304.05,
+        "ticket_medio": 233.4,
         "recompra_pct": 0,
-        "itens_vendidos": 84
+        "itens_vendidos": 82
       },
       "mais_vendidos": [
         {
@@ -35,8 +35,8 @@
         {
           "nome": "CAMISETA OVERSIZED TETELESTAI",
           "sku": "MCS73PJ7S-p",
-          "qty": 4,
-          "receita": 752.0,
+          "qty": 3,
+          "receita": 564.0,
           "produto_id": "366055401"
         },
         {
@@ -126,13 +126,6 @@
           "produto_id": "401353653"
         },
         {
-          "nome": "CAMISETA OVERSIZED TETELESTAI",
-          "sku": "MCS73PJ7S-p",
-          "qty": 4,
-          "receita": 752.0,
-          "produto_id": "366055401"
-        },
-        {
           "nome": "CAMISETA OVERSIZED METANOIA",
           "sku": "QX39R6DVP-g",
           "qty": 4,
@@ -154,11 +147,11 @@
           "produto_id": "400136751"
         },
         {
-          "nome": "JAQUETA BOMBER HOLY TRINITY",
-          "sku": "TCUH75ULN-g",
-          "qty": 1,
-          "receita": 398.0,
-          "produto_id": "400166570"
+          "nome": "CAMISETA OVERSIZED TETELESTAI",
+          "sku": "MCS73PJ7S-p",
+          "qty": 3,
+          "receita": 564.0,
+          "produto_id": "366055401"
         },
         {
           "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
@@ -187,16 +180,23 @@
           "qty": 1,
           "receita": 298.0,
           "produto_id": "401594393"
+        },
+        {
+          "nome": "JAQUETA BOMBER BLACK",
+          "sku": "VN97SP72L-g",
+          "qty": 1,
+          "receita": 298.0,
+          "produto_id": "400136749"
         }
       ]
     },
     "30d": {
       "overview": {
-        "pedidos": 403,
-        "receita": 103846.68,
-        "ticket_medio": 257.68,
+        "pedidos": 399,
+        "receita": 102972.4,
+        "ticket_medio": 258.08,
         "recompra_pct": 5,
-        "itens_vendidos": 620
+        "itens_vendidos": 615
       },
       "mais_vendidos": [
         {
@@ -223,8 +223,8 @@
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-g",
-          "qty": 17,
-          "receita": 3366.0,
+          "qty": 18,
+          "receita": 3564.0,
           "produto_id": "399642409"
         },
         {
@@ -277,11 +277,11 @@
           "produto_id": "400428104"
         },
         {
-          "nome": "CAMISETA OVERSIZED TETELESTAI",
-          "sku": "MCS73PJ7S-g",
+          "nome": "CAMISETA OVERSIZED TETELESTAI (MARMORIZADA)",
+          "sku": "ZE4JFRNGY-m",
           "qty": 6,
-          "receita": 1128.0,
-          "produto_id": "366055406"
+          "receita": 618.0,
+          "produto_id": "386080632"
         }
       ],
       "ranking_receita": [
@@ -300,18 +300,18 @@
           "produto_id": "399642410"
         },
         {
+          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
+          "sku": "XFD5ABLPZ-g",
+          "qty": 18,
+          "receita": 3564.0,
+          "produto_id": "399642409"
+        },
+        {
           "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
           "sku": "7DKASEKNT-g",
           "qty": 19,
           "receita": 3382.0,
           "produto_id": "399641100"
-        },
-        {
-          "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
-          "sku": "XFD5ABLPZ-g",
-          "qty": 17,
-          "receita": 3366.0,
-          "produto_id": "399642409"
         },
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (VERDE)",
@@ -373,11 +373,11 @@
     },
     "90d": {
       "overview": {
-        "pedidos": 1223,
-        "receita": 272034.95,
-        "ticket_medio": 222.43,
+        "pedidos": 1222,
+        "receita": 271092.9,
+        "ticket_medio": 221.84,
         "recompra_pct": 9,
-        "itens_vendidos": 1820
+        "itens_vendidos": 1814
       },
       "mais_vendidos": [
         {
@@ -404,8 +404,8 @@
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-g",
-          "qty": 36,
-          "receita": 7128.0,
+          "qty": 37,
+          "receita": 7326.0,
           "produto_id": "399642409"
         },
         {
@@ -469,8 +469,8 @@
         {
           "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
           "sku": "XFD5ABLPZ-g",
-          "qty": 36,
-          "receita": 7128.0,
+          "qty": 37,
+          "receita": 7326.0,
           "produto_id": "399642409"
         },
         {
@@ -640,12 +640,6 @@
         "produto_id": "54732704"
       },
       {
-        "nome": "CAMISETA FOUND BY JESUS",
-        "sku": "G2MM2YKUP-p",
-        "estoque": 0,
-        "produto_id": "236207192"
-      },
-      {
         "nome": "MOLETOM OVERSIZED REVIVAL",
         "sku": "GNKNQHJ5T-gg",
         "estoque": 0,
@@ -670,6 +664,12 @@
         "produto_id": "400136747"
       },
       {
+        "nome": "CAMISETA FOUND BY JESUS",
+        "sku": "G2MM2YKUP-p",
+        "estoque": 0,
+        "produto_id": "236207192"
+      },
+      {
         "nome": "CAMISETA GOOD NEWS VANILLA",
         "sku": "FWUHP5CUD-g",
         "estoque": 0,
@@ -687,9 +687,9 @@
       {
         "nome": "CAMISETA BOXY SIZED BRASIL (AMARELO)",
         "sku": "XFD5ABLPZ-g",
-        "estoque": 3,
+        "estoque": 2,
         "produto_id": "399642409",
-        "vendas_30d": 17
+        "vendas_30d": 18
       },
       {
         "nome": "CAMISETA OVERSIZED METANOIA",
@@ -706,17 +706,17 @@
         "vendas_30d": 7
       },
       {
+        "nome": "CAMISETA OVERSIZED TETELESTAI (MARMORIZADA)",
+        "sku": "ZE4JFRNGY-m",
+        "estoque": 2,
+        "produto_id": "386080632",
+        "vendas_30d": 6
+      },
+      {
         "nome": "BONÉ JESUS COPY STICKERS",
         "sku": "FWEHFV9UD",
         "estoque": 4,
         "produto_id": "381743424",
-        "vendas_30d": 6
-      },
-      {
-        "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
-        "sku": "4E72NGRBX-gg",
-        "estoque": 1,
-        "produto_id": "401127320",
         "vendas_30d": 6
       },
       {
@@ -741,10 +741,10 @@
         "vendas_30d": 5
       },
       {
-        "nome": "CAMISETA OVERSIZED TETELESTAI (MARMORIZADA)",
-        "sku": "ZE4JFRNGY-m",
-        "estoque": 3,
-        "produto_id": "386080632",
+        "nome": "CAMISETA OVERSIZED VILA NAZARÉ",
+        "sku": "4E72NGRBX-gg",
+        "estoque": 1,
+        "produto_id": "401127320",
         "vendas_30d": 5
       },
       {
@@ -856,6 +856,12 @@
         "produto_id": "269478026"
       },
       {
+        "nome": "CAMISETA IMPUROS (DTG)",
+        "sku": "Z2Z686U34-g",
+        "estoque": 95,
+        "produto_id": "345201895"
+      },
+      {
         "nome": "VALE PRESENTE 298 REAIS",
         "sku": "AXSJVJ6YL",
         "estoque": 92,
@@ -932,12 +938,6 @@
         "sku": "JTDEFB88G-p",
         "estoque": 7,
         "produto_id": "289350691"
-      },
-      {
-        "nome": "CAMISETA OVERSIZED ENCONTRADO",
-        "sku": "3XL45DYH7-m",
-        "estoque": 6,
-        "produto_id": "348139919"
       }
     ]
   },
@@ -950,8 +950,8 @@
     },
     {
       "tipo": "reposicao",
-      "titulo": "Repor CAMISETA BOXY SIZED BRASIL (AMARELO) — 3 em estoque",
-      "detalhe": "Vendeu 17 un. em 30d e está acabando.",
+      "titulo": "Repor CAMISETA BOXY SIZED BRASIL (AMARELO) — 2 em estoque",
+      "detalhe": "Vendeu 18 un. em 30d e está acabando.",
       "prioridade": "alta"
     },
     {
@@ -968,7 +968,7 @@
     },
     {
       "tipo": "reposicao",
-      "titulo": "Repor BONÉ JESUS COPY STICKERS — 4 em estoque",
+      "titulo": "Repor CAMISETA OVERSIZED TETELESTAI (MARMORIZADA) — 2 em estoque",
       "detalhe": "Vendeu 6 un. em 30d e está acabando.",
       "prioridade": "alta"
     },
@@ -992,7 +992,7 @@
     },
     {
       "tipo": "preco",
-      "titulo": "Girar estoque parado (68 produtos ativos sem venda há +90d)",
+      "titulo": "Girar estoque parado (70 produtos ativos sem venda há +90d)",
       "detalhe": "Capital parado. Kit, combo ou desconto para liberar caixa.",
       "prioridade": "baixa"
     }
@@ -1001,7 +1001,7 @@
     {
       "cliente_id": "92127623",
       "nome_completo": "Isaac Borges Viana",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1041,7 +1041,7 @@
     {
       "cliente_id": "89556826",
       "nome_completo": "Josaine Gonçalves Oliveira",
-      "dias_sem_comprar": 13,
+      "dias_sem_comprar": 14,
       "inativo": false,
       "atacado": true,
       "formas_entrega": [
@@ -1081,7 +1081,7 @@
     {
       "cliente_id": "92378365",
       "nome_completo": "Letícia Thais Henrique de Oliveira ",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1107,7 +1107,7 @@
     {
       "cliente_id": "87566089",
       "nome_completo": "Taís dos SantosFagundes",
-      "dias_sem_comprar": 5,
+      "dias_sem_comprar": 6,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1214,7 +1214,7 @@
     {
       "cliente_id": "86850429",
       "nome_completo": "Luiz Renato Reina Martinelli ",
-      "dias_sem_comprar": 31,
+      "dias_sem_comprar": 32,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1227,7 +1227,7 @@
     {
       "cliente_id": "91330225",
       "nome_completo": "Italo Mendes de Matos",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1241,7 +1241,7 @@
     {
       "cliente_id": "90286870",
       "nome_completo": "Bianka Dos Santos",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -1254,7 +1254,7 @@
     {
       "cliente_id": "47785439",
       "nome_completo": "Italo Andrew dos Santos ",
-      "dias_sem_comprar": 89,
+      "dias_sem_comprar": 90,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -1267,7 +1267,7 @@
     {
       "cliente_id": "76364241",
       "nome_completo": "Fabiano Córdova Guimarães ",
-      "dias_sem_comprar": 10,
+      "dias_sem_comprar": 11,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1293,7 +1293,7 @@
     {
       "cliente_id": "64092978",
       "nome_completo": "João Victor Vieira Rodrigues",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1399,7 +1399,7 @@
     {
       "cliente_id": "74427841",
       "nome_completo": "Gustavo Henrique Lima Santos",
-      "dias_sem_comprar": 32,
+      "dias_sem_comprar": 33,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1426,7 +1426,7 @@
     {
       "cliente_id": "92248364",
       "nome_completo": "Luani Miranda Rodrigues",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1439,7 +1439,7 @@
     {
       "cliente_id": "84678998",
       "nome_completo": "Felipe  Oliveira ",
-      "dias_sem_comprar": 33,
+      "dias_sem_comprar": 34,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1465,7 +1465,7 @@
     {
       "cliente_id": "92253332",
       "nome_completo": "Ana kelly Oliveira de paiva",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1491,7 +1491,7 @@
     {
       "cliente_id": "92347035",
       "nome_completo": "Isabela Oliveira Siepierksi",
-      "dias_sem_comprar": 23,
+      "dias_sem_comprar": 24,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1504,7 +1504,7 @@
     {
       "cliente_id": "89924316",
       "nome_completo": "Julio Cesar Deonato",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -1518,7 +1518,7 @@
     {
       "cliente_id": "78982792",
       "nome_completo": "Jairo Lima de Castro",
-      "dias_sem_comprar": 3,
+      "dias_sem_comprar": 4,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1544,7 +1544,7 @@
     {
       "cliente_id": "87436105",
       "nome_completo": "Matheus Sanches",
-      "dias_sem_comprar": 61,
+      "dias_sem_comprar": 62,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -1557,7 +1557,7 @@
     {
       "cliente_id": "91058582",
       "nome_completo": "Jaqueline Ap. de O. Gamito",
-      "dias_sem_comprar": 33,
+      "dias_sem_comprar": 34,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1583,7 +1583,7 @@
     {
       "cliente_id": "59591796",
       "nome_completo": "Marcela Cabral de Queiroz",
-      "dias_sem_comprar": 16,
+      "dias_sem_comprar": 17,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1596,7 +1596,7 @@
     {
       "cliente_id": "84678786",
       "nome_completo": "grazielli thais montanhero",
-      "dias_sem_comprar": 31,
+      "dias_sem_comprar": 32,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1635,7 +1635,7 @@
     {
       "cliente_id": "91895104",
       "nome_completo": "Euripedes Filho",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1648,7 +1648,7 @@
     {
       "cliente_id": "91758727",
       "nome_completo": "Gabriel Ferreira do Prado Lopes",
-      "dias_sem_comprar": 41,
+      "dias_sem_comprar": 42,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1687,7 +1687,7 @@
     {
       "cliente_id": "43074765",
       "nome_completo": "Renan Basilio",
-      "dias_sem_comprar": 10,
+      "dias_sem_comprar": 11,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1700,7 +1700,7 @@
     {
       "cliente_id": "91832120",
       "nome_completo": "Isabelly Gomes da Silva",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1740,7 +1740,7 @@
     {
       "cliente_id": "90253783",
       "nome_completo": "Rafael Xavier Soares",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -1753,7 +1753,7 @@
     {
       "cliente_id": "87891687",
       "nome_completo": "Carlos Dinizo",
-      "dias_sem_comprar": 6,
+      "dias_sem_comprar": 7,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1766,7 +1766,7 @@
     {
       "cliente_id": "89866587",
       "nome_completo": "Dama Wessling",
-      "dias_sem_comprar": 76,
+      "dias_sem_comprar": 77,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -1806,7 +1806,7 @@
     {
       "cliente_id": "92132611",
       "nome_completo": "MATHEUS DA SILVA ARAUJO",
-      "dias_sem_comprar": 30,
+      "dias_sem_comprar": 31,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1912,7 +1912,7 @@
     {
       "cliente_id": "92496817",
       "nome_completo": "Matheus Levy Ribeiro",
-      "dias_sem_comprar": 18,
+      "dias_sem_comprar": 19,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -1977,7 +1977,7 @@
     {
       "cliente_id": "91732346",
       "nome_completo": "Maria Eduarda santos oliveira",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2071,7 +2071,7 @@
     {
       "cliente_id": "81939788",
       "nome_completo": "Sara Pereira Marcondes ",
-      "dias_sem_comprar": 23,
+      "dias_sem_comprar": 24,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2084,7 +2084,7 @@
     {
       "cliente_id": "92590469",
       "nome_completo": "Elias Kerber",
-      "dias_sem_comprar": 11,
+      "dias_sem_comprar": 12,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2110,7 +2110,7 @@
     {
       "cliente_id": "85936307",
       "nome_completo": "Virgílio Carvalho",
-      "dias_sem_comprar": 21,
+      "dias_sem_comprar": 22,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2149,7 +2149,7 @@
     {
       "cliente_id": "4981495",
       "nome_completo": "MICHAEL LOPES FERREIRA",
-      "dias_sem_comprar": 9,
+      "dias_sem_comprar": 10,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2215,7 +2215,7 @@
     {
       "cliente_id": "90312435",
       "nome_completo": "Moser de Souza Caldeira ",
-      "dias_sem_comprar": 78,
+      "dias_sem_comprar": 79,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2241,7 +2241,7 @@
     {
       "cliente_id": "55064996",
       "nome_completo": "Ailton Quilles Junior",
-      "dias_sem_comprar": 46,
+      "dias_sem_comprar": 47,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2255,7 +2255,7 @@
     {
       "cliente_id": "91598930",
       "nome_completo": "João Pedro Carvalho Senna",
-      "dias_sem_comprar": 48,
+      "dias_sem_comprar": 49,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2268,7 +2268,7 @@
     {
       "cliente_id": "91047922",
       "nome_completo": "MICHEL BARBOSA SOUSA",
-      "dias_sem_comprar": 61,
+      "dias_sem_comprar": 62,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2294,7 +2294,7 @@
     {
       "cliente_id": "29048243",
       "nome_completo": "Marcos Venicio Nobre Almeida",
-      "dias_sem_comprar": 31,
+      "dias_sem_comprar": 32,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2372,7 +2372,7 @@
     {
       "cliente_id": "83895527",
       "nome_completo": "Gérson Tomaz de Carvalho Júnior",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2385,7 +2385,7 @@
     {
       "cliente_id": "90072839",
       "nome_completo": "DANIEL DA SILVA SOUZA",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2450,7 +2450,7 @@
     {
       "cliente_id": "90246625",
       "nome_completo": "Levi Carlos Nogueira de Sena",
-      "dias_sem_comprar": 1,
+      "dias_sem_comprar": 2,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2515,7 +2515,7 @@
     {
       "cliente_id": "90471457",
       "nome_completo": "Ana Paula Salum de Castro Ferreira",
-      "dias_sem_comprar": 73,
+      "dias_sem_comprar": 74,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2620,7 +2620,7 @@
     {
       "cliente_id": "89448749",
       "nome_completo": "Adriane de cassia lobato martins ",
-      "dias_sem_comprar": 69,
+      "dias_sem_comprar": 70,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2646,7 +2646,7 @@
     {
       "cliente_id": "79764588",
       "nome_completo": "Celma Maria da Silva Santos",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2685,7 +2685,7 @@
     {
       "cliente_id": "90099576",
       "nome_completo": "ISAURA CARVALHO rispoli ",
-      "dias_sem_comprar": 85,
+      "dias_sem_comprar": 86,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2724,7 +2724,7 @@
     {
       "cliente_id": "92532135",
       "nome_completo": "Leandro Reis da Silva ",
-      "dias_sem_comprar": 17,
+      "dias_sem_comprar": 18,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2737,7 +2737,7 @@
     {
       "cliente_id": "92466813",
       "nome_completo": "Joao Alves Lopes",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2750,7 +2750,7 @@
     {
       "cliente_id": "92434955",
       "nome_completo": "GENIR DE SOUSA ANDRADE FARIA",
-      "dias_sem_comprar": 20,
+      "dias_sem_comprar": 21,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2763,7 +2763,7 @@
     {
       "cliente_id": "91609849",
       "nome_completo": "Cintia Aloise",
-      "dias_sem_comprar": 47,
+      "dias_sem_comprar": 48,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2776,7 +2776,7 @@
     {
       "cliente_id": "92902871",
       "nome_completo": "Lazaro Henrique soares ",
-      "dias_sem_comprar": 4,
+      "dias_sem_comprar": 5,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2841,7 +2841,7 @@
     {
       "cliente_id": "70533793",
       "nome_completo": "Flávio Leandro Pereira",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2919,7 +2919,7 @@
     {
       "cliente_id": "87633317",
       "nome_completo": "Guilherme da Silveira Cintra",
-      "dias_sem_comprar": 85,
+      "dias_sem_comprar": 86,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2932,7 +2932,7 @@
     {
       "cliente_id": "89871308",
       "nome_completo": "Agatha Almeida",
-      "dias_sem_comprar": 93,
+      "dias_sem_comprar": 94,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -2997,7 +2997,7 @@
     {
       "cliente_id": "89180100",
       "nome_completo": "Gabriel Fernandes Pereira Valentino",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3010,7 +3010,7 @@
     {
       "cliente_id": "88395943",
       "nome_completo": "João Carlos Araújo Fernandes",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3049,7 +3049,7 @@
     {
       "cliente_id": "86579435",
       "nome_completo": "Juliano Miranda",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3062,7 +3062,7 @@
     {
       "cliente_id": "90188348",
       "nome_completo": "Nayane Karine de Oliveira ",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3075,7 +3075,7 @@
     {
       "cliente_id": "82909286",
       "nome_completo": "Adriana Costa ",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3088,7 +3088,7 @@
     {
       "cliente_id": "91703678",
       "nome_completo": "Davi de Oliveira Balke",
-      "dias_sem_comprar": 6,
+      "dias_sem_comprar": 7,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3140,7 +3140,7 @@
     {
       "cliente_id": "90132168",
       "nome_completo": "Izabella Assis ",
-      "dias_sem_comprar": 84,
+      "dias_sem_comprar": 85,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3153,7 +3153,7 @@
     {
       "cliente_id": "90044197",
       "nome_completo": "Yuri Marlon",
-      "dias_sem_comprar": 87,
+      "dias_sem_comprar": 88,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3232,7 +3232,7 @@
     {
       "cliente_id": "92285619",
       "nome_completo": "Pedro Pinheiro",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3323,7 +3323,7 @@
     {
       "cliente_id": "67812098",
       "nome_completo": "Victor dos Santos",
-      "dias_sem_comprar": 87,
+      "dias_sem_comprar": 88,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3349,7 +3349,7 @@
     {
       "cliente_id": "91458524",
       "nome_completo": "Vanessa Cristina Araújo ",
-      "dias_sem_comprar": 52,
+      "dias_sem_comprar": 53,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3362,7 +3362,7 @@
     {
       "cliente_id": "91794329",
       "nome_completo": "Bruno Silva",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3375,7 +3375,7 @@
     {
       "cliente_id": "92376789",
       "nome_completo": "Beatriz Silva Ferraz",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3466,7 +3466,7 @@
     {
       "cliente_id": "92523921",
       "nome_completo": "Samara Lombas",
-      "dias_sem_comprar": 17,
+      "dias_sem_comprar": 18,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3492,7 +3492,7 @@
     {
       "cliente_id": "90747482",
       "nome_completo": "Axel Leonardo Vallejos",
-      "dias_sem_comprar": 67,
+      "dias_sem_comprar": 68,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3570,7 +3570,7 @@
     {
       "cliente_id": "41353055",
       "nome_completo": "Leandro Guerreiro",
-      "dias_sem_comprar": 15,
+      "dias_sem_comprar": 16,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3700,7 +3700,7 @@
     {
       "cliente_id": "90124558",
       "nome_completo": "Elisandra Oliveira ",
-      "dias_sem_comprar": 84,
+      "dias_sem_comprar": 85,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3713,7 +3713,7 @@
     {
       "cliente_id": "82063956",
       "nome_completo": "William Mesquita Maciel Júnior ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3726,7 +3726,7 @@
     {
       "cliente_id": "92586371",
       "nome_completo": "Marcelo dos Santos Costa",
-      "dias_sem_comprar": 15,
+      "dias_sem_comprar": 16,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3791,7 +3791,7 @@
     {
       "cliente_id": "92815026",
       "nome_completo": "Igor Henrique Rodrigues",
-      "dias_sem_comprar": 7,
+      "dias_sem_comprar": 8,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3830,7 +3830,7 @@
     {
       "cliente_id": "90710281",
       "nome_completo": "Giulia Caroline Claro",
-      "dias_sem_comprar": 66,
+      "dias_sem_comprar": 67,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3843,7 +3843,7 @@
     {
       "cliente_id": "91699243",
       "nome_completo": "Savana Barros",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3882,7 +3882,7 @@
     {
       "cliente_id": "89885009",
       "nome_completo": "Filipi Santos",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3895,7 +3895,7 @@
     {
       "cliente_id": "83462554",
       "nome_completo": "Tiago Martins Sales ",
-      "dias_sem_comprar": 12,
+      "dias_sem_comprar": 13,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3935,7 +3935,7 @@
     {
       "cliente_id": "92613819",
       "nome_completo": "Rebeca Pinho Farias",
-      "dias_sem_comprar": 14,
+      "dias_sem_comprar": 15,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3948,7 +3948,7 @@
     {
       "cliente_id": "92492429",
       "nome_completo": "Janderson Pereira souza",
-      "dias_sem_comprar": 18,
+      "dias_sem_comprar": 19,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3974,7 +3974,7 @@
     {
       "cliente_id": "91659068",
       "nome_completo": "Breno Genu Lemos",
-      "dias_sem_comprar": 46,
+      "dias_sem_comprar": 47,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4000,7 +4000,7 @@
     {
       "cliente_id": "89953149",
       "nome_completo": "Andresson Torres",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4040,7 +4040,7 @@
     {
       "cliente_id": "90215689",
       "nome_completo": "Caroline Alves da Silva Capra ",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4053,7 +4053,7 @@
     {
       "cliente_id": "91457616",
       "nome_completo": "Gleison Nascimento Lopes",
-      "dias_sem_comprar": 52,
+      "dias_sem_comprar": 53,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4066,7 +4066,7 @@
     {
       "cliente_id": "92726292",
       "nome_completo": "Iziquiel da Silva",
-      "dias_sem_comprar": 10,
+      "dias_sem_comprar": 11,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4105,7 +4105,7 @@
     {
       "cliente_id": "86618024",
       "nome_completo": "Jeremias Miqueias Santos Pinheiro ",
-      "dias_sem_comprar": 7,
+      "dias_sem_comprar": 8,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4131,7 +4131,7 @@
     {
       "cliente_id": "92635046",
       "nome_completo": "Gabrielle E K C Becker",
-      "dias_sem_comprar": 13,
+      "dias_sem_comprar": 14,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4157,7 +4157,7 @@
     {
       "cliente_id": "91838577",
       "nome_completo": "Fabiane Rocha",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4170,7 +4170,7 @@
     {
       "cliente_id": "92789439",
       "nome_completo": "João Wesley Fefin Braga",
-      "dias_sem_comprar": 8,
+      "dias_sem_comprar": 9,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4183,7 +4183,7 @@
     {
       "cliente_id": "91130463",
       "nome_completo": "Pedro Henrique Narbonne Siqueira",
-      "dias_sem_comprar": 44,
+      "dias_sem_comprar": 45,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4196,7 +4196,7 @@
     {
       "cliente_id": "92407564",
       "nome_completo": "Peterson da Silva Lopes",
-      "dias_sem_comprar": 21,
+      "dias_sem_comprar": 22,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4222,7 +4222,7 @@
     {
       "cliente_id": "92503240",
       "nome_completo": "Rafaela Vitória Dos Santos",
-      "dias_sem_comprar": 17,
+      "dias_sem_comprar": 18,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4248,7 +4248,7 @@
     {
       "cliente_id": "92131695",
       "nome_completo": "Lucas Fernandes da Silva",
-      "dias_sem_comprar": 30,
+      "dias_sem_comprar": 31,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4261,7 +4261,7 @@
     {
       "cliente_id": "64191192",
       "nome_completo": "Walace David amasino Silva ",
-      "dias_sem_comprar": 50,
+      "dias_sem_comprar": 51,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4274,7 +4274,7 @@
     {
       "cliente_id": "91838259",
       "nome_completo": "Gabriele Schwartz Correa",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4287,7 +4287,7 @@
     {
       "cliente_id": "92692270",
       "nome_completo": "Moysés Caetano de Melo",
-      "dias_sem_comprar": 11,
+      "dias_sem_comprar": 12,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4313,7 +4313,7 @@
     {
       "cliente_id": "90124226",
       "nome_completo": "Luisa Santos da Silva",
-      "dias_sem_comprar": 84,
+      "dias_sem_comprar": 85,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4326,7 +4326,7 @@
     {
       "cliente_id": "91874998",
       "nome_completo": "Danilo Rocha Pinho ",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4391,7 +4391,7 @@
     {
       "cliente_id": "91334559",
       "nome_completo": "Jennifer Alther",
-      "dias_sem_comprar": 55,
+      "dias_sem_comprar": 56,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4417,7 +4417,7 @@
     {
       "cliente_id": "90371563",
       "nome_completo": "Davi Glauber Ferreira da Silva",
-      "dias_sem_comprar": 76,
+      "dias_sem_comprar": 77,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4534,7 +4534,7 @@
     {
       "cliente_id": "84982959",
       "nome_completo": "João Victor Macedo de Oliveira",
-      "dias_sem_comprar": 43,
+      "dias_sem_comprar": 44,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4638,7 +4638,7 @@
     {
       "cliente_id": "69316822",
       "nome_completo": "Saint-clair Ferreira de Araújo Neto",
-      "dias_sem_comprar": 55,
+      "dias_sem_comprar": 56,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4651,7 +4651,7 @@
     {
       "cliente_id": "68653575",
       "nome_completo": "RONALDO SCARPARO",
-      "dias_sem_comprar": 74,
+      "dias_sem_comprar": 75,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4664,7 +4664,7 @@
     {
       "cliente_id": "87924908",
       "nome_completo": "Ana Victoria Zimmermann de Oliveira ",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4677,7 +4677,7 @@
     {
       "cliente_id": "91831123",
       "nome_completo": "Thayná Figueiredo",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4690,7 +4690,7 @@
     {
       "cliente_id": "92491611",
       "nome_completo": "Diego Henrique Secundo",
-      "dias_sem_comprar": 18,
+      "dias_sem_comprar": 19,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4703,7 +4703,7 @@
     {
       "cliente_id": "92315461",
       "nome_completo": "CRISTIANE RODRIGUES ALMEIDA SAGGIOMO",
-      "dias_sem_comprar": 24,
+      "dias_sem_comprar": 25,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4729,7 +4729,7 @@
     {
       "cliente_id": "89784200",
       "nome_completo": "Bruno de Souza Fernandes",
-      "dias_sem_comprar": 93,
+      "dias_sem_comprar": 94,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4794,7 +4794,7 @@
     {
       "cliente_id": "46494596",
       "nome_completo": "Diego Belizario",
-      "dias_sem_comprar": 50,
+      "dias_sem_comprar": 51,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4834,7 +4834,7 @@
     {
       "cliente_id": "91840692",
       "nome_completo": "Welton Cirino do Carmo",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4847,7 +4847,7 @@
     {
       "cliente_id": "92902514",
       "nome_completo": "Gabriel Aderne Braga",
-      "dias_sem_comprar": 4,
+      "dias_sem_comprar": 5,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4860,7 +4860,7 @@
     {
       "cliente_id": "92874268",
       "nome_completo": "Thiago Faria Portela ",
-      "dias_sem_comprar": 5,
+      "dias_sem_comprar": 6,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4899,7 +4899,7 @@
     {
       "cliente_id": "92662463",
       "nome_completo": "Débora de Lemos Villialves ",
-      "dias_sem_comprar": 12,
+      "dias_sem_comprar": 13,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4925,7 +4925,7 @@
     {
       "cliente_id": "90683887",
       "nome_completo": "José Francisco Granieri",
-      "dias_sem_comprar": 8,
+      "dias_sem_comprar": 9,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -4938,7 +4938,7 @@
     {
       "cliente_id": "72510811",
       "nome_completo": "Éder Brasil de Oliveira Mello ",
-      "dias_sem_comprar": 92,
+      "dias_sem_comprar": 93,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -4951,7 +4951,7 @@
     {
       "cliente_id": "92935157",
       "nome_completo": "ANA FLAVIA DOS SANTOS SAMPAIO",
-      "dias_sem_comprar": 3,
+      "dias_sem_comprar": 4,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5016,7 +5016,7 @@
     {
       "cliente_id": "92905249",
       "nome_completo": "Augusto Isaac Dos Santos Ferreira ",
-      "dias_sem_comprar": 4,
+      "dias_sem_comprar": 5,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5029,7 +5029,7 @@
     {
       "cliente_id": "91221851",
       "nome_completo": "Talita Correa Santana",
-      "dias_sem_comprar": 58,
+      "dias_sem_comprar": 59,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5120,7 +5120,7 @@
     {
       "cliente_id": "92282757",
       "nome_completo": "Willians Tavares Junior",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5133,7 +5133,7 @@
     {
       "cliente_id": "92282492",
       "nome_completo": "Ryan Daniel dos Santos Amaral ",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5172,7 +5172,7 @@
     {
       "cliente_id": "65842182",
       "nome_completo": "Elias Costa Silva ",
-      "dias_sem_comprar": 34,
+      "dias_sem_comprar": 35,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5185,7 +5185,7 @@
     {
       "cliente_id": "91984477",
       "nome_completo": "José Carlos",
-      "dias_sem_comprar": 35,
+      "dias_sem_comprar": 36,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5211,7 +5211,7 @@
     {
       "cliente_id": "91805564",
       "nome_completo": "Bruno DIehl Barbosa",
-      "dias_sem_comprar": 41,
+      "dias_sem_comprar": 42,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5224,7 +5224,7 @@
     {
       "cliente_id": "63213736",
       "nome_completo": "Luiz Fernando Dupre ",
-      "dias_sem_comprar": 47,
+      "dias_sem_comprar": 48,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5263,7 +5263,7 @@
     {
       "cliente_id": "92902986",
       "nome_completo": "Guilherme Diniz Lopes",
-      "dias_sem_comprar": 3,
+      "dias_sem_comprar": 4,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5302,7 +5302,7 @@
     {
       "cliente_id": "92110795",
       "nome_completo": "Natasha Santos da Costa ",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5394,7 +5394,7 @@
     {
       "cliente_id": "85856916",
       "nome_completo": "Jean Santos Silva",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5407,7 +5407,7 @@
     {
       "cliente_id": "92038280",
       "nome_completo": "Vanessa Batista Oliveira ",
-      "dias_sem_comprar": 33,
+      "dias_sem_comprar": 34,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5420,7 +5420,7 @@
     {
       "cliente_id": "91692217",
       "nome_completo": "Daniel machado goes",
-      "dias_sem_comprar": 45,
+      "dias_sem_comprar": 46,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5446,7 +5446,7 @@
     {
       "cliente_id": "92255928",
       "nome_completo": "Maressa Melo Usberti",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5472,7 +5472,7 @@
     {
       "cliente_id": "92315261",
       "nome_completo": "Caroline Morais",
-      "dias_sem_comprar": 24,
+      "dias_sem_comprar": 25,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5537,7 +5537,7 @@
     {
       "cliente_id": "91842985",
       "nome_completo": "Felipe Souza de Oliveira ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5550,7 +5550,7 @@
     {
       "cliente_id": "91841908",
       "nome_completo": "Lucas Moura paixão da Silva",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5602,7 +5602,7 @@
     {
       "cliente_id": "42026165",
       "nome_completo": "Vinicius Bertelli Inacio ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5706,7 +5706,7 @@
     {
       "cliente_id": "58348332",
       "nome_completo": "Janaina da silva",
-      "dias_sem_comprar": 41,
+      "dias_sem_comprar": 42,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5784,7 +5784,7 @@
     {
       "cliente_id": "84260706",
       "nome_completo": "Simone Constantino Soares ",
-      "dias_sem_comprar": 68,
+      "dias_sem_comprar": 69,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -5797,7 +5797,7 @@
     {
       "cliente_id": "90574260",
       "nome_completo": "Yasmim guedes",
-      "dias_sem_comprar": 71,
+      "dias_sem_comprar": 72,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -5810,7 +5810,7 @@
     {
       "cliente_id": "69451768",
       "nome_completo": "Alice Cristina Ramos ",
-      "dias_sem_comprar": 35,
+      "dias_sem_comprar": 36,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5823,7 +5823,7 @@
     {
       "cliente_id": "91335388",
       "nome_completo": "Saul Isaac Escobedo Preciado",
-      "dias_sem_comprar": 55,
+      "dias_sem_comprar": 56,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5849,7 +5849,7 @@
     {
       "cliente_id": "90151206",
       "nome_completo": "Diego Andrés Silva Lanz ",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -5862,7 +5862,7 @@
     {
       "cliente_id": "89592158",
       "nome_completo": "Mateus Alcântara Oliveira",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -5875,7 +5875,7 @@
     {
       "cliente_id": "81958719",
       "nome_completo": "Péricles Amorim Santos",
-      "dias_sem_comprar": 88,
+      "dias_sem_comprar": 89,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -5888,7 +5888,7 @@
     {
       "cliente_id": "92011499",
       "nome_completo": "Rômulo Corrêa Laviola",
-      "dias_sem_comprar": 34,
+      "dias_sem_comprar": 35,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5901,7 +5901,7 @@
     {
       "cliente_id": "90157661",
       "nome_completo": "Franciele Lagos Ribeiro dos Santos",
-      "dias_sem_comprar": 75,
+      "dias_sem_comprar": 76,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -5940,7 +5940,7 @@
     {
       "cliente_id": "92166621",
       "nome_completo": "Ully Chaves",
-      "dias_sem_comprar": 29,
+      "dias_sem_comprar": 30,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5966,7 +5966,7 @@
     {
       "cliente_id": "34214440",
       "nome_completo": "RAFHAEL CORREIA COELHO",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6057,7 +6057,7 @@
     {
       "cliente_id": "92216038",
       "nome_completo": "EDINÊ APARECIDA",
-      "dias_sem_comprar": 27,
+      "dias_sem_comprar": 28,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6083,7 +6083,7 @@
     {
       "cliente_id": "92377223",
       "nome_completo": "Rebeka sambulski ",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6096,7 +6096,7 @@
     {
       "cliente_id": "67203360",
       "nome_completo": "michelle pimentel maia pinheiro",
-      "dias_sem_comprar": 78,
+      "dias_sem_comprar": 79,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6109,7 +6109,7 @@
     {
       "cliente_id": "90282338",
       "nome_completo": "LIZANDRA MARIA POSSAGNOLO SIMONI MESQUITA",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6148,7 +6148,7 @@
     {
       "cliente_id": "91064241",
       "nome_completo": "Victor de Andrade Vidal Negreiro ",
-      "dias_sem_comprar": 61,
+      "dias_sem_comprar": 62,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6161,7 +6161,7 @@
     {
       "cliente_id": "90368118",
       "nome_completo": "Herminio Fernandes Correa",
-      "dias_sem_comprar": 76,
+      "dias_sem_comprar": 77,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6174,7 +6174,7 @@
     {
       "cliente_id": "90478040",
       "nome_completo": "Otavio Leon",
-      "dias_sem_comprar": 73,
+      "dias_sem_comprar": 74,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6213,7 +6213,7 @@
     {
       "cliente_id": "92699835",
       "nome_completo": "Vinicius de Andrade Cortes",
-      "dias_sem_comprar": 11,
+      "dias_sem_comprar": 12,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6239,7 +6239,7 @@
     {
       "cliente_id": "90892448",
       "nome_completo": "Allan Vitor Silveira Albuquerque",
-      "dias_sem_comprar": 64,
+      "dias_sem_comprar": 65,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6265,7 +6265,7 @@
     {
       "cliente_id": "92166839",
       "nome_completo": "Raphaela Cristina Alves Olímpio Machado",
-      "dias_sem_comprar": 29,
+      "dias_sem_comprar": 30,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6291,7 +6291,7 @@
     {
       "cliente_id": "90182824",
       "nome_completo": "Rian Sipione dos Santos ",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6330,7 +6330,7 @@
     {
       "cliente_id": "91690659",
       "nome_completo": "Maria Fernanda Moreira Alves ",
-      "dias_sem_comprar": 45,
+      "dias_sem_comprar": 46,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6343,7 +6343,7 @@
     {
       "cliente_id": "60853678",
       "nome_completo": "Felipe Bertem Chagas",
-      "dias_sem_comprar": 89,
+      "dias_sem_comprar": 90,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6369,7 +6369,7 @@
     {
       "cliente_id": "90187323",
       "nome_completo": "Natalia Gabrielle Alves da Silva Araujo",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6382,7 +6382,7 @@
     {
       "cliente_id": "91415487",
       "nome_completo": "Nádna Kedna Pereira de Oliveira",
-      "dias_sem_comprar": 53,
+      "dias_sem_comprar": 54,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6408,7 +6408,7 @@
     {
       "cliente_id": "91961175",
       "nome_completo": "Isadora Bergami de Melo",
-      "dias_sem_comprar": 36,
+      "dias_sem_comprar": 37,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6434,7 +6434,7 @@
     {
       "cliente_id": "91855406",
       "nome_completo": "Nayara marinho Dias ",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6486,7 +6486,7 @@
     {
       "cliente_id": "91417628",
       "nome_completo": "Ana paula Alves sousa ",
-      "dias_sem_comprar": 53,
+      "dias_sem_comprar": 54,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6499,7 +6499,7 @@
     {
       "cliente_id": "89954695",
       "nome_completo": "Ian Carlos Joseph Alaniz Manjarrez",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6577,7 +6577,7 @@
     {
       "cliente_id": "86664282",
       "nome_completo": "Kauã Marçal",
-      "dias_sem_comprar": 8,
+      "dias_sem_comprar": 9,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6603,7 +6603,7 @@
     {
       "cliente_id": "92131840",
       "nome_completo": "Patrícia Gonçalves dos Santos",
-      "dias_sem_comprar": 30,
+      "dias_sem_comprar": 31,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6707,7 +6707,7 @@
     {
       "cliente_id": "92665764",
       "nome_completo": "Gabriel Goertzen",
-      "dias_sem_comprar": 12,
+      "dias_sem_comprar": 13,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6759,7 +6759,7 @@
     {
       "cliente_id": "92068930",
       "nome_completo": "Ana Clara Araujo Coelho",
-      "dias_sem_comprar": 32,
+      "dias_sem_comprar": 33,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6785,7 +6785,7 @@
     {
       "cliente_id": "91899433",
       "nome_completo": "Bianca Nascimento Silva Machado",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6811,7 +6811,7 @@
     {
       "cliente_id": "77214065",
       "nome_completo": "Vivian Baltus Ortense Eda",
-      "dias_sem_comprar": 76,
+      "dias_sem_comprar": 77,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6876,7 +6876,7 @@
     {
       "cliente_id": "91748889",
       "nome_completo": "Rízia Nathaly Ferreira do Nascimento",
-      "dias_sem_comprar": 43,
+      "dias_sem_comprar": 44,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6889,7 +6889,7 @@
     {
       "cliente_id": "56043216",
       "nome_completo": "Ana Júlia Camargo ",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6902,7 +6902,7 @@
     {
       "cliente_id": "91801977",
       "nome_completo": "Lucca Ramiro",
-      "dias_sem_comprar": 41,
+      "dias_sem_comprar": 42,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6915,7 +6915,7 @@
     {
       "cliente_id": "92841814",
       "nome_completo": "Leonardo rodrigues schmockel",
-      "dias_sem_comprar": 6,
+      "dias_sem_comprar": 7,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6941,7 +6941,7 @@
     {
       "cliente_id": "90704623",
       "nome_completo": "Pinkflow cenografia",
-      "dias_sem_comprar": 68,
+      "dias_sem_comprar": 69,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -6980,7 +6980,7 @@
     {
       "cliente_id": "87284515",
       "nome_completo": "Anderson Ferreira Da Silva ",
-      "dias_sem_comprar": 84,
+      "dias_sem_comprar": 85,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7019,7 +7019,7 @@
     {
       "cliente_id": "90217264",
       "nome_completo": "Antonio Henrique monteiro dos santos ",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7123,7 +7123,7 @@
     {
       "cliente_id": "74404026",
       "nome_completo": "Nicolle cristiane Brunetta França",
-      "dias_sem_comprar": 20,
+      "dias_sem_comprar": 21,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7214,7 +7214,7 @@
     {
       "cliente_id": "73411358",
       "nome_completo": "Luan Maximiliano ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7318,7 +7318,7 @@
     {
       "cliente_id": "89820682",
       "nome_completo": "Alex Felipe Silva",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7344,7 +7344,7 @@
     {
       "cliente_id": "89132930",
       "nome_completo": "GISELE BONFIM QUININO",
-      "dias_sem_comprar": 86,
+      "dias_sem_comprar": 87,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7422,7 +7422,7 @@
     {
       "cliente_id": "92161691",
       "nome_completo": "Jeanderson de lima araújo",
-      "dias_sem_comprar": 29,
+      "dias_sem_comprar": 30,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7435,7 +7435,7 @@
     {
       "cliente_id": "73663653",
       "nome_completo": "Gabriel Henrique",
-      "dias_sem_comprar": 2,
+      "dias_sem_comprar": 3,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7474,7 +7474,7 @@
     {
       "cliente_id": "92461335",
       "nome_completo": "nicolas Santana",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7487,7 +7487,7 @@
     {
       "cliente_id": "92377421",
       "nome_completo": "Marylene Emanuel Oliveira Silva",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7500,7 +7500,7 @@
     {
       "cliente_id": "91774831",
       "nome_completo": "Raphael Garcia",
-      "dias_sem_comprar": 42,
+      "dias_sem_comprar": 43,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7513,7 +7513,7 @@
     {
       "cliente_id": "82518226",
       "nome_completo": "Matheus da Cunha marques",
-      "dias_sem_comprar": 54,
+      "dias_sem_comprar": 55,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7526,7 +7526,7 @@
     {
       "cliente_id": "90509771",
       "nome_completo": "Davi Ribeiro ",
-      "dias_sem_comprar": 72,
+      "dias_sem_comprar": 73,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7552,7 +7552,7 @@
     {
       "cliente_id": "92162605",
       "nome_completo": "Elias Cardoso",
-      "dias_sem_comprar": 29,
+      "dias_sem_comprar": 30,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7604,7 +7604,7 @@
     {
       "cliente_id": "90696361",
       "nome_completo": "Kevin Alves Plada",
-      "dias_sem_comprar": 68,
+      "dias_sem_comprar": 69,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7630,7 +7630,7 @@
     {
       "cliente_id": "90933983",
       "nome_completo": "Isabelle Karine Alves de Matos ",
-      "dias_sem_comprar": 63,
+      "dias_sem_comprar": 64,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7643,7 +7643,7 @@
     {
       "cliente_id": "90250819",
       "nome_completo": "Emerson Henrique De Oliveira",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7678,6 +7678,19 @@
       "ultima_compra": "2026-04-05",
       "total_pedidos": 1,
       "total_gasto": 199.69
+    },
+    {
+      "cliente_id": "90672320",
+      "nome_completo": "NATAN BEQUER DE OLIVEIRA SOUZA",
+      "dias_sem_comprar": 0,
+      "inativo": false,
+      "atacado": false,
+      "formas_entrega": [
+        "SEDEX"
+      ],
+      "ultima_compra": "2026-06-28",
+      "total_pedidos": 1,
+      "total_gasto": 199.36
     },
     {
       "cliente_id": "92704002",
@@ -7734,7 +7747,7 @@
     {
       "cliente_id": "92224445",
       "nome_completo": "Juliana Manenti da Silva Cavaletti",
-      "dias_sem_comprar": 27,
+      "dias_sem_comprar": 28,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7786,7 +7799,7 @@
     {
       "cliente_id": "92217136",
       "nome_completo": "Camilla Moreira",
-      "dias_sem_comprar": 27,
+      "dias_sem_comprar": 28,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7825,7 +7838,7 @@
     {
       "cliente_id": "92703760",
       "nome_completo": "Karine Briene de Camargo",
-      "dias_sem_comprar": 10,
+      "dias_sem_comprar": 11,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7838,7 +7851,7 @@
     {
       "cliente_id": "83044790",
       "nome_completo": "Miqueias Filho",
-      "dias_sem_comprar": 41,
+      "dias_sem_comprar": 42,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -7877,7 +7890,7 @@
     {
       "cliente_id": "90474198",
       "nome_completo": "Bruna Alves de Miranda ",
-      "dias_sem_comprar": 73,
+      "dias_sem_comprar": 74,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7903,7 +7916,7 @@
     {
       "cliente_id": "90183775",
       "nome_completo": "Rosana Santos",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7942,7 +7955,7 @@
     {
       "cliente_id": "89130505",
       "nome_completo": "LUIZ GUSTAVO DOLFI LEONEL",
-      "dias_sem_comprar": 89,
+      "dias_sem_comprar": 90,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8137,7 +8150,7 @@
     {
       "cliente_id": "92195574",
       "nome_completo": "Kaio Lunas Mattoso ",
-      "dias_sem_comprar": 28,
+      "dias_sem_comprar": 29,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8163,7 +8176,7 @@
     {
       "cliente_id": "92376685",
       "nome_completo": "LORENNA SANTANA BOERI",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8176,7 +8189,7 @@
     {
       "cliente_id": "92525673",
       "nome_completo": "Vivian Michelli Ivaz de Oliveira Quadros",
-      "dias_sem_comprar": 17,
+      "dias_sem_comprar": 18,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8215,7 +8228,7 @@
     {
       "cliente_id": "91857545",
       "nome_completo": "Luiana ester nere de oliveira",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8228,7 +8241,7 @@
     {
       "cliente_id": "25674591",
       "nome_completo": "Keli Cristina Chimanski",
-      "dias_sem_comprar": 2,
+      "dias_sem_comprar": 3,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8241,7 +8254,7 @@
     {
       "cliente_id": "48114583",
       "nome_completo": "Leandro Gama Manhães",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8254,7 +8267,7 @@
     {
       "cliente_id": "83096105",
       "nome_completo": "ANA CAROLINA FIGUEIREDO DOS SANTOS",
-      "dias_sem_comprar": 33,
+      "dias_sem_comprar": 34,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8306,7 +8319,7 @@
     {
       "cliente_id": "92613190",
       "nome_completo": "Anna Laura Alvarenga",
-      "dias_sem_comprar": 14,
+      "dias_sem_comprar": 15,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8319,7 +8332,7 @@
     {
       "cliente_id": "92529065",
       "nome_completo": "Ulisses de carvalho Fagundes",
-      "dias_sem_comprar": 17,
+      "dias_sem_comprar": 18,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8332,7 +8345,7 @@
     {
       "cliente_id": "72413066",
       "nome_completo": "Carlos Henrique Machado dos Santos",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8358,7 +8371,7 @@
     {
       "cliente_id": "91457174",
       "nome_completo": "NOÉLIA NASCIMENTO BARRETO LOPES",
-      "dias_sem_comprar": 52,
+      "dias_sem_comprar": 53,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8384,7 +8397,7 @@
     {
       "cliente_id": "90889474",
       "nome_completo": "Renato Ferreira Pedroso",
-      "dias_sem_comprar": 64,
+      "dias_sem_comprar": 65,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8410,7 +8423,7 @@
     {
       "cliente_id": "92556932",
       "nome_completo": "Gabriela Felix Fabricio dos Santos",
-      "dias_sem_comprar": 16,
+      "dias_sem_comprar": 17,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8423,7 +8436,7 @@
     {
       "cliente_id": "92556612",
       "nome_completo": "Isabel Rossini Von Brock Antunes",
-      "dias_sem_comprar": 16,
+      "dias_sem_comprar": 17,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8449,7 +8462,7 @@
     {
       "cliente_id": "92461738",
       "nome_completo": "Ana Luiza de Melo",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8475,7 +8488,7 @@
     {
       "cliente_id": "91723506",
       "nome_completo": "Lara Araujo Piovezan Badan",
-      "dias_sem_comprar": 44,
+      "dias_sem_comprar": 45,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8488,7 +8501,7 @@
     {
       "cliente_id": "62429514",
       "nome_completo": "Nycolas Marcos Baranosky Félix ",
-      "dias_sem_comprar": 74,
+      "dias_sem_comprar": 75,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8528,7 +8541,7 @@
     {
       "cliente_id": "91866760",
       "nome_completo": "Rodrigo Santana",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8593,7 +8606,7 @@
     {
       "cliente_id": "87743348",
       "nome_completo": "Julyana Morais Torres ",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8606,7 +8619,7 @@
     {
       "cliente_id": "90286745",
       "nome_completo": "KAIO HENRIQUE PEREIRA MARTINS",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8671,7 +8684,7 @@
     {
       "cliente_id": "92312015",
       "nome_completo": "LUANA THAINARA JACOB",
-      "dias_sem_comprar": 24,
+      "dias_sem_comprar": 25,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8697,7 +8710,7 @@
     {
       "cliente_id": "90285834",
       "nome_completo": "Gabrielly Mafra",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8814,7 +8827,7 @@
     {
       "cliente_id": "92157583",
       "nome_completo": "LUCAS RAMOS MAGALHAES",
-      "dias_sem_comprar": 27,
+      "dias_sem_comprar": 28,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8853,7 +8866,7 @@
     {
       "cliente_id": "91841975",
       "nome_completo": "Pedro Amaral Barreto",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8879,7 +8892,7 @@
     {
       "cliente_id": "90074236",
       "nome_completo": "Ester Araújo ",
-      "dias_sem_comprar": 86,
+      "dias_sem_comprar": 87,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8905,7 +8918,7 @@
     {
       "cliente_id": "91831278",
       "nome_completo": "DEIVESSON SOUZA MELO",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8970,7 +8983,7 @@
     {
       "cliente_id": "91956944",
       "nome_completo": "Rafaela Ramires Falcão ",
-      "dias_sem_comprar": 36,
+      "dias_sem_comprar": 37,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -8983,7 +8996,7 @@
     {
       "cliente_id": "90341475",
       "nome_completo": "Isabele Caroline De Almeida Miranda",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8996,7 +9009,7 @@
     {
       "cliente_id": "90100579",
       "nome_completo": "Isabel Tarabay",
-      "dias_sem_comprar": 85,
+      "dias_sem_comprar": 86,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9009,7 +9022,7 @@
     {
       "cliente_id": "89513640",
       "nome_completo": "João Pedro Lopes Guedes",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9178,7 +9191,7 @@
     {
       "cliente_id": "70804703",
       "nome_completo": "Ana Eliza Garcia ",
-      "dias_sem_comprar": 87,
+      "dias_sem_comprar": 88,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9191,7 +9204,7 @@
     {
       "cliente_id": "71223200",
       "nome_completo": "Eduardo Teixeira",
-      "dias_sem_comprar": 20,
+      "dias_sem_comprar": 21,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9282,7 +9295,7 @@
     {
       "cliente_id": "90657452",
       "nome_completo": "Cláudia Rocha da Silva",
-      "dias_sem_comprar": 69,
+      "dias_sem_comprar": 70,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9308,7 +9321,7 @@
     {
       "cliente_id": "90287645",
       "nome_completo": "Letícia Navarro Zanini",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9321,7 +9334,7 @@
     {
       "cliente_id": "92403566",
       "nome_completo": "Arthur Monteiro Longo",
-      "dias_sem_comprar": 21,
+      "dias_sem_comprar": 22,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9347,7 +9360,7 @@
     {
       "cliente_id": "92161526",
       "nome_completo": "GABRIEL MOREIRA VOLPINI",
-      "dias_sem_comprar": 29,
+      "dias_sem_comprar": 30,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9360,7 +9373,7 @@
     {
       "cliente_id": "77798079",
       "nome_completo": "Jefferson de Melo Silva",
-      "dias_sem_comprar": 71,
+      "dias_sem_comprar": 72,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9386,7 +9399,7 @@
     {
       "cliente_id": "85226170",
       "nome_completo": "Tayline Rodrigues de Sousa almeida ",
-      "dias_sem_comprar": 27,
+      "dias_sem_comprar": 28,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9412,7 +9425,7 @@
     {
       "cliente_id": "67332486",
       "nome_completo": "Kauê Soares Teodorak",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9425,7 +9438,7 @@
     {
       "cliente_id": "62866833",
       "nome_completo": "Jean Carlos de Freitas Marques",
-      "dias_sem_comprar": 13,
+      "dias_sem_comprar": 14,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9451,7 +9464,7 @@
     {
       "cliente_id": "92403265",
       "nome_completo": "Guilherme Gabriel Do Nascimento Santos",
-      "dias_sem_comprar": 21,
+      "dias_sem_comprar": 22,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9477,7 +9490,7 @@
     {
       "cliente_id": "24102903",
       "nome_completo": "Talita Rodrigues Damasceno",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9490,7 +9503,7 @@
     {
       "cliente_id": "92284524",
       "nome_completo": "Eduardo Augusto da Fonseca Freitas",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9503,7 +9516,7 @@
     {
       "cliente_id": "91870333",
       "nome_completo": "Mateus Siqueira",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9516,7 +9529,7 @@
     {
       "cliente_id": "91298793",
       "nome_completo": "Rayssa Souza dos Santos ",
-      "dias_sem_comprar": 56,
+      "dias_sem_comprar": 57,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9529,7 +9542,7 @@
     {
       "cliente_id": "90610377",
       "nome_completo": "Thamy Nakayama",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9542,7 +9555,7 @@
     {
       "cliente_id": "63156492",
       "nome_completo": "Estefesson de oliveira e silva ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9555,7 +9568,7 @@
     {
       "cliente_id": "91957619",
       "nome_completo": "Sara Portella de Almeida de Marins",
-      "dias_sem_comprar": 36,
+      "dias_sem_comprar": 37,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9594,7 +9607,7 @@
     {
       "cliente_id": "92371613",
       "nome_completo": "Guilherme Freitas Novaes",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9607,7 +9620,7 @@
     {
       "cliente_id": "84110332",
       "nome_completo": "Nicoly Pina Gonçalves ",
-      "dias_sem_comprar": 32,
+      "dias_sem_comprar": 33,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9685,7 +9698,7 @@
     {
       "cliente_id": "7534792",
       "nome_completo": "ROGERIO BERTOLDO NOGUEIRA",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9698,7 +9711,7 @@
     {
       "cliente_id": "24441304",
       "nome_completo": "HENRIQUE CESAR OLIVEIRA SOUZA",
-      "dias_sem_comprar": 72,
+      "dias_sem_comprar": 73,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9724,7 +9737,7 @@
     {
       "cliente_id": "50317501",
       "nome_completo": "Daniel Sales",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9737,7 +9750,7 @@
     {
       "cliente_id": "91055447",
       "nome_completo": "Bianca Barbosa",
-      "dias_sem_comprar": 61,
+      "dias_sem_comprar": 62,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9776,7 +9789,7 @@
     {
       "cliente_id": "84690245",
       "nome_completo": "natalia eleuterio",
-      "dias_sem_comprar": 68,
+      "dias_sem_comprar": 69,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9789,7 +9802,7 @@
     {
       "cliente_id": "66247905",
       "nome_completo": "Flavio de Oliveira de Carvalho ",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9802,7 +9815,7 @@
     {
       "cliente_id": "90742280",
       "nome_completo": "Kaue Rezende Pinto ",
-      "dias_sem_comprar": 67,
+      "dias_sem_comprar": 68,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -9880,7 +9893,7 @@
     {
       "cliente_id": "92253908",
       "nome_completo": "Ellen Fernanda Nascimento",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9893,7 +9906,7 @@
     {
       "cliente_id": "91838500",
       "nome_completo": "Denner Alex Roque Nascimento",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9932,7 +9945,7 @@
     {
       "cliente_id": "92429742",
       "nome_completo": "Emilly Vieira Ferreira",
-      "dias_sem_comprar": 20,
+      "dias_sem_comprar": 21,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10023,7 +10036,7 @@
     {
       "cliente_id": "92814812",
       "nome_completo": "Vinícius Domingues Cancio ",
-      "dias_sem_comprar": 7,
+      "dias_sem_comprar": 8,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10062,7 +10075,7 @@
     {
       "cliente_id": "92791459",
       "nome_completo": "Beatriz de Souza paschoali",
-      "dias_sem_comprar": 8,
+      "dias_sem_comprar": 9,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10101,7 +10114,7 @@
     {
       "cliente_id": "52917799",
       "nome_completo": "Millena Marchesano ",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10114,7 +10127,7 @@
     {
       "cliente_id": "63237280",
       "nome_completo": "Matheus Batemarque Borem",
-      "dias_sem_comprar": 25,
+      "dias_sem_comprar": 26,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10166,7 +10179,7 @@
     {
       "cliente_id": "84693281",
       "nome_completo": "Rafael Moura Patrocínio ",
-      "dias_sem_comprar": 68,
+      "dias_sem_comprar": 69,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -10270,7 +10283,7 @@
     {
       "cliente_id": "89926083",
       "nome_completo": "Giovana Nogueira Faragó Lima Sampaio ",
-      "dias_sem_comprar": 91,
+      "dias_sem_comprar": 92,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -10283,7 +10296,7 @@
     {
       "cliente_id": "91694364",
       "nome_completo": "isaac alencar santos",
-      "dias_sem_comprar": 45,
+      "dias_sem_comprar": 46,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10296,7 +10309,7 @@
     {
       "cliente_id": "92256104",
       "nome_completo": "Ingrid Jordão",
-      "dias_sem_comprar": 26,
+      "dias_sem_comprar": 27,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10309,7 +10322,7 @@
     {
       "cliente_id": "92219854",
       "nome_completo": "Luiz Fernando da Silva Santos Luiz Fernando",
-      "dias_sem_comprar": 27,
+      "dias_sem_comprar": 28,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10322,7 +10335,7 @@
     {
       "cliente_id": "91460197",
       "nome_completo": "Gustavo Rodrigues ",
-      "dias_sem_comprar": 52,
+      "dias_sem_comprar": 53,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10348,7 +10361,7 @@
     {
       "cliente_id": "92562890",
       "nome_completo": "BRUNA LAIS PEREIRA DA SILVA",
-      "dias_sem_comprar": 16,
+      "dias_sem_comprar": 17,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10374,7 +10387,7 @@
     {
       "cliente_id": "92793797",
       "nome_completo": "Matheus Domingos Rodrigues Silva",
-      "dias_sem_comprar": 8,
+      "dias_sem_comprar": 9,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10400,7 +10413,7 @@
     {
       "cliente_id": "92555331",
       "nome_completo": "Debora da Silva Matos",
-      "dias_sem_comprar": 16,
+      "dias_sem_comprar": 17,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10426,7 +10439,7 @@
     {
       "cliente_id": "92462077",
       "nome_completo": "Henrique Marino",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10478,7 +10491,7 @@
     {
       "cliente_id": "92193559",
       "nome_completo": "Talyta Alencar",
-      "dias_sem_comprar": 28,
+      "dias_sem_comprar": 29,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10491,7 +10504,7 @@
     {
       "cliente_id": "91842294",
       "nome_completo": "Scarllet Winder Barbosa Ferreira ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10556,7 +10569,7 @@
     {
       "cliente_id": "92665254",
       "nome_completo": "Lucas Bosquevisque",
-      "dias_sem_comprar": 12,
+      "dias_sem_comprar": 13,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10621,7 +10634,7 @@
     {
       "cliente_id": "92317151",
       "nome_completo": "Pamela Vieira Oliveira",
-      "dias_sem_comprar": 24,
+      "dias_sem_comprar": 25,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10673,7 +10686,7 @@
     {
       "cliente_id": "91842863",
       "nome_completo": "Lucas Santos De Andrade",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10699,7 +10712,7 @@
     {
       "cliente_id": "91494938",
       "nome_completo": "Ana Luísa Ferreira Fagundes de Sousa ",
-      "dias_sem_comprar": 51,
+      "dias_sem_comprar": 52,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10712,7 +10725,7 @@
     {
       "cliente_id": "92167510",
       "nome_completo": "Maria Eduarda Leal",
-      "dias_sem_comprar": 29,
+      "dias_sem_comprar": 30,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10725,7 +10738,7 @@
     {
       "cliente_id": "46698852",
       "nome_completo": "Daniela Maria dos Santos Nogueira",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10816,7 +10829,7 @@
     {
       "cliente_id": "91215204",
       "nome_completo": "Marcio Alves Diniz",
-      "dias_sem_comprar": 58,
+      "dias_sem_comprar": 59,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10842,7 +10855,7 @@
     {
       "cliente_id": "90840658",
       "nome_completo": "Gabrio Soares Vaneli",
-      "dias_sem_comprar": 65,
+      "dias_sem_comprar": 66,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -10868,7 +10881,7 @@
     {
       "cliente_id": "90048636",
       "nome_completo": "Gabriel da silva de Araújo",
-      "dias_sem_comprar": 87,
+      "dias_sem_comprar": 88,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -10894,7 +10907,7 @@
     {
       "cliente_id": "90102565",
       "nome_completo": "Ana Leticia Garrido",
-      "dias_sem_comprar": 85,
+      "dias_sem_comprar": 86,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -10920,7 +10933,7 @@
     {
       "cliente_id": "91719522",
       "nome_completo": "William Valerio Pinheiro de Andrade Souza ",
-      "dias_sem_comprar": 44,
+      "dias_sem_comprar": 45,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10959,7 +10972,7 @@
     {
       "cliente_id": "92343731",
       "nome_completo": "Anthony Sadraque Teodorio Dos Santos",
-      "dias_sem_comprar": 23,
+      "dias_sem_comprar": 24,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10985,7 +10998,7 @@
     {
       "cliente_id": "89904955",
       "nome_completo": "Mateus ribeiro de lira ",
-      "dias_sem_comprar": 92,
+      "dias_sem_comprar": 93,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -10998,7 +11011,7 @@
     {
       "cliente_id": "92927944",
       "nome_completo": "Eder Christian",
-      "dias_sem_comprar": 3,
+      "dias_sem_comprar": 4,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11037,7 +11050,7 @@
     {
       "cliente_id": "90150441",
       "nome_completo": "Lucas Guimaraes Bonifacio Bonifacio",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11128,7 +11141,7 @@
     {
       "cliente_id": "92935921",
       "nome_completo": "Leandro Henrique dos Santos",
-      "dias_sem_comprar": 3,
+      "dias_sem_comprar": 4,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11167,7 +11180,7 @@
     {
       "cliente_id": "92426847",
       "nome_completo": "Gabrielle Gomes Vieira",
-      "dias_sem_comprar": 20,
+      "dias_sem_comprar": 21,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11193,7 +11206,7 @@
     {
       "cliente_id": "92457586",
       "nome_completo": "Gabriela Maria Pichelli Antonino",
-      "dias_sem_comprar": 19,
+      "dias_sem_comprar": 20,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11258,7 +11271,7 @@
     {
       "cliente_id": "63825655",
       "nome_completo": "João Victor de Souza Cardoso ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11284,7 +11297,7 @@
     {
       "cliente_id": "91839516",
       "nome_completo": "Lucas Guimarães Gomes",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11323,7 +11336,7 @@
     {
       "cliente_id": "90224445",
       "nome_completo": "sandro aparecido acrisio",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11336,7 +11349,7 @@
     {
       "cliente_id": "91841495",
       "nome_completo": "Rennan Sene Matias",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11375,7 +11388,7 @@
     {
       "cliente_id": "90151673",
       "nome_completo": "Enzo Peres De Morais",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11401,7 +11414,7 @@
     {
       "cliente_id": "90041858",
       "nome_completo": "Caique Negrão de Barros ",
-      "dias_sem_comprar": 87,
+      "dias_sem_comprar": 88,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11440,7 +11453,7 @@
     {
       "cliente_id": "29743637",
       "nome_completo": "Guilherme Vieira",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11453,7 +11466,7 @@
     {
       "cliente_id": "92098383",
       "nome_completo": "KESSIA ARIANE DE SOUZA",
-      "dias_sem_comprar": 31,
+      "dias_sem_comprar": 32,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11505,7 +11518,7 @@
     {
       "cliente_id": "90185729",
       "nome_completo": "Sally Pina Carvalho Pinto",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11531,7 +11544,7 @@
     {
       "cliente_id": "58006795",
       "nome_completo": "Jessica Paola García Villalba ",
-      "dias_sem_comprar": 10,
+      "dias_sem_comprar": 11,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11583,7 +11596,7 @@
     {
       "cliente_id": "91843175",
       "nome_completo": "Stefanne Thayná Ramos de Jesus",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11609,7 +11622,7 @@
     {
       "cliente_id": "92700164",
       "nome_completo": "TATIANE GOMES QUEIROZ DE SOUZA",
-      "dias_sem_comprar": 11,
+      "dias_sem_comprar": 12,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11713,7 +11726,7 @@
     {
       "cliente_id": "91898122",
       "nome_completo": "Gabriel Roberto de Oliveira Ferreira ",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11765,7 +11778,7 @@
     {
       "cliente_id": "90156395",
       "nome_completo": "Moises Santos Patrício",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11857,7 +11870,7 @@
     {
       "cliente_id": "91262463",
       "nome_completo": "Bruna carla Lima paraiso ",
-      "dias_sem_comprar": 57,
+      "dias_sem_comprar": 58,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11883,7 +11896,7 @@
     {
       "cliente_id": "91503533",
       "nome_completo": "Rodrigo Monteiro Fortes de Oliveira",
-      "dias_sem_comprar": 51,
+      "dias_sem_comprar": 52,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11896,7 +11909,7 @@
     {
       "cliente_id": "89923692",
       "nome_completo": "Mateus rodrigues fonseca leite",
-      "dias_sem_comprar": 91,
+      "dias_sem_comprar": 92,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -11935,7 +11948,7 @@
     {
       "cliente_id": "90566676",
       "nome_completo": "DAYANA ROBERTA FAVARAO",
-      "dias_sem_comprar": 71,
+      "dias_sem_comprar": 72,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12000,7 +12013,7 @@
     {
       "cliente_id": "46655958",
       "nome_completo": "Felipe Santiago",
-      "dias_sem_comprar": 24,
+      "dias_sem_comprar": 25,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12013,7 +12026,7 @@
     {
       "cliente_id": "92753298",
       "nome_completo": "Mayara Ingrid de Souza Nascimento ",
-      "dias_sem_comprar": 9,
+      "dias_sem_comprar": 10,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12078,7 +12091,7 @@
     {
       "cliente_id": "91751428",
       "nome_completo": "ESDRAS ISRAEL",
-      "dias_sem_comprar": 43,
+      "dias_sem_comprar": 44,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12104,7 +12117,7 @@
     {
       "cliente_id": "90255975",
       "nome_completo": "Taisnara Oliveira",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12130,7 +12143,7 @@
     {
       "cliente_id": "88486063",
       "nome_completo": "Gustavo do nascimento silva",
-      "dias_sem_comprar": 51,
+      "dias_sem_comprar": 52,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12143,7 +12156,7 @@
     {
       "cliente_id": "77243920",
       "nome_completo": "Felipe Do Nascimento Stagliano",
-      "dias_sem_comprar": 34,
+      "dias_sem_comprar": 35,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12182,7 +12195,7 @@
     {
       "cliente_id": "90613415",
       "nome_completo": "Kercia Menezes de Almeida ",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12208,7 +12221,7 @@
     {
       "cliente_id": "91838928",
       "nome_completo": "Elivelton Freitas Schikoski",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12221,7 +12234,7 @@
     {
       "cliente_id": "64192071",
       "nome_completo": "Otávio dos Santos Nascimento",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12286,7 +12299,7 @@
     {
       "cliente_id": "91538296",
       "nome_completo": "Fabiana Freitas Soares ",
-      "dias_sem_comprar": 50,
+      "dias_sem_comprar": 51,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12299,7 +12312,7 @@
     {
       "cliente_id": "90217238",
       "nome_completo": "Stenio kennedy Alves ",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12377,7 +12390,7 @@
     {
       "cliente_id": "90047538",
       "nome_completo": "Lislaine Carvalho",
-      "dias_sem_comprar": 72,
+      "dias_sem_comprar": 73,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12468,7 +12481,7 @@
     {
       "cliente_id": "91838673",
       "nome_completo": "Franciele Regina Fagundes pinheiro",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12533,7 +12546,7 @@
     {
       "cliente_id": "90216238",
       "nome_completo": "RAFAELY MELO",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12559,7 +12572,7 @@
     {
       "cliente_id": "72423904",
       "nome_completo": "Pedro santos marinho ",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12572,7 +12585,7 @@
     {
       "cliente_id": "91666300",
       "nome_completo": "Raphael Tonsa",
-      "dias_sem_comprar": 46,
+      "dias_sem_comprar": 47,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12585,7 +12598,7 @@
     {
       "cliente_id": "91539053",
       "nome_completo": "Cristiano Edgar Paciullo dos Santos Fernandes ",
-      "dias_sem_comprar": 50,
+      "dias_sem_comprar": 51,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12598,7 +12611,7 @@
     {
       "cliente_id": "43918591",
       "nome_completo": "Maurílio Gregório Dos santos",
-      "dias_sem_comprar": 88,
+      "dias_sem_comprar": 89,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12624,7 +12637,7 @@
     {
       "cliente_id": "91221140",
       "nome_completo": "Camila Miguel",
-      "dias_sem_comprar": 58,
+      "dias_sem_comprar": 59,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12676,7 +12689,7 @@
     {
       "cliente_id": "88955156",
       "nome_completo": "PAULO JORGE DA SILVA JUNIOR",
-      "dias_sem_comprar": 71,
+      "dias_sem_comprar": 72,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12702,7 +12715,7 @@
     {
       "cliente_id": "65281370",
       "nome_completo": "Robson Vieira da Silva",
-      "dias_sem_comprar": 84,
+      "dias_sem_comprar": 85,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12728,8 +12741,8 @@
     {
       "cliente_id": "91164309",
       "nome_completo": "Artur Vinicius Marques Reimberg",
-      "dias_sem_comprar": 59,
-      "inativo": false,
+      "dias_sem_comprar": 60,
+      "inativo": true,
       "atacado": false,
       "formas_entrega": [
         "SEDEX"
@@ -12741,7 +12754,7 @@
     {
       "cliente_id": "79168063",
       "nome_completo": "Taiane Maiara Cardoso",
-      "dias_sem_comprar": 86,
+      "dias_sem_comprar": 87,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12780,7 +12793,7 @@
     {
       "cliente_id": "22493975",
       "nome_completo": "Diego Alexandre Monteiro",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12793,7 +12806,7 @@
     {
       "cliente_id": "88511359",
       "nome_completo": "Rayane montanari",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12858,7 +12871,7 @@
     {
       "cliente_id": "90255501",
       "nome_completo": "Nicole Wicton Pacheco de Araújo ",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12975,7 +12988,7 @@
     {
       "cliente_id": "90809581",
       "nome_completo": "MORGANA SCHMITT RENCK",
-      "dias_sem_comprar": 65,
+      "dias_sem_comprar": 66,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12988,7 +13001,7 @@
     {
       "cliente_id": "90403743",
       "nome_completo": "Maria De Lourdes De Souza",
-      "dias_sem_comprar": 75,
+      "dias_sem_comprar": 76,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13038,6 +13051,19 @@
       "total_gasto": 113.03
     },
     {
+      "cliente_id": "93037643",
+      "nome_completo": "DIEGO ARARIPE BESSA GONCALVES",
+      "dias_sem_comprar": 0,
+      "inativo": false,
+      "atacado": false,
+      "formas_entrega": [
+        "PAC"
+      ],
+      "ultima_compra": "2026-06-28",
+      "total_pedidos": 1,
+      "total_gasto": 113.0
+    },
+    {
       "cliente_id": "91726003",
       "nome_completo": "Fabio Ferreira da Costa",
       "dias_sem_comprar": 44,
@@ -13053,7 +13079,7 @@
     {
       "cliente_id": "90792181",
       "nome_completo": "Pedro Estevão",
-      "dias_sem_comprar": 48,
+      "dias_sem_comprar": 49,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13092,7 +13118,7 @@
     {
       "cliente_id": "91259001",
       "nome_completo": "THAIS CASSANIGA DA SILVA",
-      "dias_sem_comprar": 57,
+      "dias_sem_comprar": 58,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13105,7 +13131,7 @@
     {
       "cliente_id": "91216432",
       "nome_completo": "Ana Elisa Basso Negoceki",
-      "dias_sem_comprar": 58,
+      "dias_sem_comprar": 59,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13118,7 +13144,7 @@
     {
       "cliente_id": "90607599",
       "nome_completo": "Matheus Marengo",
-      "dias_sem_comprar": 70,
+      "dias_sem_comprar": 71,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13131,7 +13157,7 @@
     {
       "cliente_id": "90010152",
       "nome_completo": "Maickson Douglas de Souza Oliveira",
-      "dias_sem_comprar": 88,
+      "dias_sem_comprar": 89,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13209,7 +13235,7 @@
     {
       "cliente_id": "91839585",
       "nome_completo": "Graciele Rodrigues da Silva Santos ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13235,7 +13261,7 @@
     {
       "cliente_id": "91833752",
       "nome_completo": "Mariana dos Santos",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13313,7 +13339,7 @@
     {
       "cliente_id": "81574893",
       "nome_completo": "Janine Emanuele Nazario",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13326,7 +13352,7 @@
     {
       "cliente_id": "80476526",
       "nome_completo": "Talytha de Bastos Souza",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13339,7 +13365,7 @@
     {
       "cliente_id": "91839001",
       "nome_completo": "Izak Ruas Silva ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13352,7 +13378,7 @@
     {
       "cliente_id": "91838406",
       "nome_completo": "Higor Emerick de Souza",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13482,7 +13508,7 @@
     {
       "cliente_id": "88221673",
       "nome_completo": "Joao Pedro Quirino da Silva",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13560,7 +13586,7 @@
     {
       "cliente_id": "3482230",
       "nome_completo": "SILVIO SILAS MAIA DE FIGUEIREDO",
-      "dias_sem_comprar": 93,
+      "dias_sem_comprar": 94,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13573,7 +13599,7 @@
     {
       "cliente_id": "92904697",
       "nome_completo": "William Telles",
-      "dias_sem_comprar": 4,
+      "dias_sem_comprar": 5,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13638,7 +13664,7 @@
     {
       "cliente_id": "84128720",
       "nome_completo": "Jamily Vitoria dos Santos ",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13729,7 +13755,7 @@
     {
       "cliente_id": "91109696",
       "nome_completo": "Maria Laura Ferreira de Oliveira ",
-      "dias_sem_comprar": 60,
+      "dias_sem_comprar": 61,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13794,7 +13820,7 @@
     {
       "cliente_id": "92724128",
       "nome_completo": "Hatus Henrique",
-      "dias_sem_comprar": 10,
+      "dias_sem_comprar": 11,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13820,7 +13846,7 @@
     {
       "cliente_id": "91339178",
       "nome_completo": "Larissa Maciel da Silva Bueno",
-      "dias_sem_comprar": 50,
+      "dias_sem_comprar": 51,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13833,7 +13859,7 @@
     {
       "cliente_id": "91869455",
       "nome_completo": "Nathanael Vinícius Almeida da Silva",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13885,7 +13911,7 @@
     {
       "cliente_id": "92527254",
       "nome_completo": "Daniela Guimaraes Alves",
-      "dias_sem_comprar": 17,
+      "dias_sem_comprar": 18,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13898,7 +13924,7 @@
     {
       "cliente_id": "92068579",
       "nome_completo": "MIGUEL HENRIQUE NAKAGUCHI SANDOVAL",
-      "dias_sem_comprar": 31,
+      "dias_sem_comprar": 32,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13937,7 +13963,7 @@
     {
       "cliente_id": "92098472",
       "nome_completo": "Júlia Carvalho Florencio ",
-      "dias_sem_comprar": 31,
+      "dias_sem_comprar": 32,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -13963,7 +13989,7 @@
     {
       "cliente_id": "91723197",
       "nome_completo": "Deborah Aparecida Ferreira Gomes Sales ",
-      "dias_sem_comprar": 44,
+      "dias_sem_comprar": 45,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14015,7 +14041,7 @@
     {
       "cliente_id": "80856984",
       "nome_completo": "Ana Beatriz Muller",
-      "dias_sem_comprar": 15,
+      "dias_sem_comprar": 16,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14054,7 +14080,7 @@
     {
       "cliente_id": "91833706",
       "nome_completo": "Samuel Couto",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14106,7 +14132,7 @@
     {
       "cliente_id": "91867382",
       "nome_completo": "Bruna krauss de jesus cordeiro ",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14184,7 +14210,7 @@
     {
       "cliente_id": "91840914",
       "nome_completo": "Lainy Cristina ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14314,7 +14340,7 @@
     {
       "cliente_id": "91723350",
       "nome_completo": "tayssa santos morales",
-      "dias_sem_comprar": 44,
+      "dias_sem_comprar": 45,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14416,22 +14442,9 @@
       "total_gasto": 97.42
     },
     {
-      "cliente_id": "89107016",
-      "nome_completo": "MICAELA DE DEUS OLIVEIRA",
-      "dias_sem_comprar": 94,
-      "inativo": true,
-      "atacado": false,
-      "formas_entrega": [
-        "SEDEX"
-      ],
-      "ultima_compra": "2026-03-25",
-      "total_pedidos": 1,
-      "total_gasto": 97.22
-    },
-    {
       "cliente_id": "10364097",
       "nome_completo": "Elaine Pequenho",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14470,7 +14483,7 @@
     {
       "cliente_id": "89234860",
       "nome_completo": "Cristiane vieira gomes",
-      "dias_sem_comprar": 76,
+      "dias_sem_comprar": 77,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -14496,7 +14509,7 @@
     {
       "cliente_id": "92374319",
       "nome_completo": "Marcel Ribeiro",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14522,7 +14535,7 @@
     {
       "cliente_id": "91376598",
       "nome_completo": "Yasmin Fulaz Manfrinatto",
-      "dias_sem_comprar": 54,
+      "dias_sem_comprar": 55,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14548,7 +14561,7 @@
     {
       "cliente_id": "91107076",
       "nome_completo": "Victor Thomaz dos Santos",
-      "dias_sem_comprar": 60,
+      "dias_sem_comprar": 61,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -14561,7 +14574,7 @@
     {
       "cliente_id": "90289318",
       "nome_completo": "Gustavo Grilo",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -14587,7 +14600,7 @@
     {
       "cliente_id": "88710177",
       "nome_completo": "Bianca Damasio Leal",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14600,7 +14613,7 @@
     {
       "cliente_id": "21817449",
       "nome_completo": "Davi dos Santos ",
-      "dias_sem_comprar": 87,
+      "dias_sem_comprar": 88,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -14613,7 +14626,7 @@
     {
       "cliente_id": "60647262",
       "nome_completo": "Raphaella Batke",
-      "dias_sem_comprar": 23,
+      "dias_sem_comprar": 24,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14626,7 +14639,7 @@
     {
       "cliente_id": "92427542",
       "nome_completo": "Suelen Silva Moraes Ribeiro ",
-      "dias_sem_comprar": 20,
+      "dias_sem_comprar": 21,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14665,7 +14678,7 @@
     {
       "cliente_id": "91841951",
       "nome_completo": "Elias Lima de Oliveira ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14756,7 +14769,7 @@
     {
       "cliente_id": "92065029",
       "nome_completo": "Eduardo Henrique de souza Bezerra ",
-      "dias_sem_comprar": 32,
+      "dias_sem_comprar": 33,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14821,7 +14834,7 @@
     {
       "cliente_id": "91842950",
       "nome_completo": "Felipe Augusto",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14834,7 +14847,7 @@
     {
       "cliente_id": "91874794",
       "nome_completo": "Mariana Oliveira da Cunha Prates",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -14860,7 +14873,7 @@
     {
       "cliente_id": "84545912",
       "nome_completo": "Rebeca Vitória ",
-      "dias_sem_comprar": 81,
+      "dias_sem_comprar": 82,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -14873,7 +14886,7 @@
     {
       "cliente_id": "20671903",
       "nome_completo": "Thiago Luiz Nunes Silva Rocha",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -14886,7 +14899,7 @@
     {
       "cliente_id": "89957955",
       "nome_completo": "Tabata Freitas ",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15042,7 +15055,7 @@
     {
       "cliente_id": "65908456",
       "nome_completo": "Rubevan Trindade ",
-      "dias_sem_comprar": 50,
+      "dias_sem_comprar": 51,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15055,7 +15068,7 @@
     {
       "cliente_id": "87618492",
       "nome_completo": "Ariadne Gabriela Vieira da Silva ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15146,7 +15159,7 @@
     {
       "cliente_id": "83172110",
       "nome_completo": "Vitória Oliveira",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15211,7 +15224,7 @@
     {
       "cliente_id": "58065543",
       "nome_completo": "Rebeca Barbosa Dos Santos ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15237,7 +15250,7 @@
     {
       "cliente_id": "82179481",
       "nome_completo": "Victoria Soares ",
-      "dias_sem_comprar": 4,
+      "dias_sem_comprar": 5,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15289,7 +15302,7 @@
     {
       "cliente_id": "89953298",
       "nome_completo": "Lucas Oliveira",
-      "dias_sem_comprar": 90,
+      "dias_sem_comprar": 91,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15328,7 +15341,7 @@
     {
       "cliente_id": "91899651",
       "nome_completo": "Escarlate Santos",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15406,7 +15419,7 @@
     {
       "cliente_id": "91867930",
       "nome_completo": "Carlos Andrade",
-      "dias_sem_comprar": 39,
+      "dias_sem_comprar": 40,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15445,7 +15458,7 @@
     {
       "cliente_id": "91839372",
       "nome_completo": "Victor Torres",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15458,7 +15471,7 @@
     {
       "cliente_id": "91834032",
       "nome_completo": "Luiz Antônio Menegassi Massa ",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15471,7 +15484,7 @@
     {
       "cliente_id": "91833828",
       "nome_completo": "Keven de Albuquerque",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15484,7 +15497,7 @@
     {
       "cliente_id": "91833019",
       "nome_completo": "Bruna Silva Carvalho",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15575,7 +15588,7 @@
     {
       "cliente_id": "92374673",
       "nome_completo": "Fabio Henrique Melo ",
-      "dias_sem_comprar": 22,
+      "dias_sem_comprar": 23,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15601,7 +15614,7 @@
     {
       "cliente_id": "91839070",
       "nome_completo": "Marco Aurélio Floriano Piantola",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15692,7 +15705,7 @@
     {
       "cliente_id": "91833032",
       "nome_completo": "Emilly Souza Jardim",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15718,7 +15731,7 @@
     {
       "cliente_id": "72170258",
       "nome_completo": "FELIPE WILSON CARINI",
-      "dias_sem_comprar": 1,
+      "dias_sem_comprar": 2,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15811,7 +15824,7 @@
     {
       "cliente_id": "90286870",
       "nome_completo": "Bianka Dos Santos",
-      "dias_sem_comprar": 79,
+      "dias_sem_comprar": 80,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15824,7 +15837,7 @@
     {
       "cliente_id": "47785439",
       "nome_completo": "Italo Andrew dos Santos ",
-      "dias_sem_comprar": 89,
+      "dias_sem_comprar": 90,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15876,7 +15889,7 @@
     {
       "cliente_id": "89924316",
       "nome_completo": "Julio Cesar Deonato",
-      "dias_sem_comprar": 77,
+      "dias_sem_comprar": 78,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15890,7 +15903,7 @@
     {
       "cliente_id": "87436105",
       "nome_completo": "Matheus Sanches",
-      "dias_sem_comprar": 61,
+      "dias_sem_comprar": 62,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15930,7 +15943,7 @@
     {
       "cliente_id": "90253783",
       "nome_completo": "Rafael Xavier Soares",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15943,7 +15956,7 @@
     {
       "cliente_id": "89866587",
       "nome_completo": "Dama Wessling",
-      "dias_sem_comprar": 76,
+      "dias_sem_comprar": 77,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16009,7 +16022,7 @@
     {
       "cliente_id": "90312435",
       "nome_completo": "Moser de Souza Caldeira ",
-      "dias_sem_comprar": 78,
+      "dias_sem_comprar": 79,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16035,7 +16048,7 @@
     {
       "cliente_id": "91047922",
       "nome_completo": "MICHEL BARBOSA SOUSA",
-      "dias_sem_comprar": 61,
+      "dias_sem_comprar": 62,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16048,7 +16061,7 @@
     {
       "cliente_id": "83895527",
       "nome_completo": "Gérson Tomaz de Carvalho Júnior",
-      "dias_sem_comprar": 83,
+      "dias_sem_comprar": 84,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16061,7 +16074,7 @@
     {
       "cliente_id": "90072839",
       "nome_completo": "DANIEL DA SILVA SOUZA",
-      "dias_sem_comprar": 80,
+      "dias_sem_comprar": 81,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16100,7 +16113,7 @@
     {
       "cliente_id": "90471457",
       "nome_completo": "Ana Paula Salum de Castro Ferreira",
-      "dias_sem_comprar": 73,
+      "dias_sem_comprar": 74,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16126,7 +16139,7 @@
     {
       "cliente_id": "89448749",
       "nome_completo": "Adriane de cassia lobato martins ",
-      "dias_sem_comprar": 69,
+      "dias_sem_comprar": 70,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16152,7 +16165,7 @@
     {
       "cliente_id": "90099576",
       "nome_completo": "ISAURA CARVALHO rispoli ",
-      "dias_sem_comprar": 85,
+      "dias_sem_comprar": 86,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -16214,12 +16227,6 @@
       "promo": null
     },
     {
-      "nome": "CAMISETA OVERSIZED METANOIA",
-      "sku": "QX39R6DVP-g",
-      "preco": 188.0,
-      "promo": 150.0
-    },
-    {
       "nome": "BONÉ JESUS COPY STICKERS",
       "sku": "FWEHFV9UD",
       "preco": 98.0,
@@ -16230,6 +16237,12 @@
       "sku": "GPZLJ3NNU-g",
       "preco": 38.0,
       "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED METANOIA",
+      "sku": "QX39R6DVP-g",
+      "preco": 188.0,
+      "promo": 150.0
     },
     {
       "nome": "GORRO MARINHEIRO MARINHO",
@@ -16253,12 +16266,6 @@
       "nome": "CAMISETA TRINITY (DTG)",
       "sku": "4J4W2RXU5-g",
       "preco": 98.0,
-      "promo": null
-    },
-    {
-      "nome": "CAMISETA OVERSIZED HOLY LAMB",
-      "sku": "X2D65E6QC-g",
-      "preco": 198.0,
       "promo": null
     },
     {
@@ -16289,6 +16296,12 @@
       "nome": "CAMISETA TETELESTAI",
       "sku": "27JB7NY2N-gg",
       "preco": 118.0,
+      "promo": null
+    },
+    {
+      "nome": "CAMISETA OVERSIZED HOLY LAMB",
+      "sku": "X2D65E6QC-g",
+      "preco": 198.0,
       "promo": null
     },
     {
@@ -16479,99 +16492,227 @@
     }
   ],
   "ai": {
-    "_source": "fallback",
-    "_reason": "claude: Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. | gemini-2.0-flash: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 0, model: gemini-2.0-flash\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-2.0-flash\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-2.0-flash\nPlease retry in 34.597132434s.",
     "por_janela": {
       "7d": {
         "diagnostico": {
           "funcionando": [
-            "Campeão de vendas em 30d: CAMISETA OVERSIZED METANOIA (4 un.).",
-            "Taxa de recompra em 30d: 0%."
+            "A receita de R$13.304,05 e o ticket médio de R$233,40 indicam um bom volume de vendas na semana.",
+            "Produtos como 'CAMISETA OVERSIZED METANOIA' e 'MOLETOM OVERSIZED METANOIA' continuam sendo os mais vendidos e geradores de receita."
           ],
           "travando": [
-            "20 produto(s) zerado(s) — incluindo itens com saída.",
-            "20 produto(s) com estoque parado (sem venda recente)."
+            "A taxa de recompra de 0% é extremamente baixa, indicando ausência de fidelização.",
+            "Diversos best-sellers estão com estoque zerado ou muito baixo, resultando em perdas de vendas imediatas.",
+            "Um volume significativo de estoque parado não gerou vendas na última semana."
           ],
-          "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (19 un./30d) e está com 4 em estoque — repor evita perder a venda do carro-chefe."
+          "maior_gap": "A taxa de recompra de 0% é o maior gargalo, representando uma falha crítica na retenção de clientes e no crescimento sustentável da receita."
         },
         "recomendacoes": [
           {
-            "acao": "Repor os campeões que estão acabando/esgotados",
-            "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+            "acao": "Repor imediatamente os best-sellers que estão com estoque zerado ou negativo, como 'CAMISEETA BOXY SIZED BRASIL (VERDE)' (7DKASEKNT-gg), 'CAMISETA OVERSIZED TETELESTAI' (MCS73PJ7S-g), 'CAMISETA OVERSIZED REVIVAL (OFF WHITE)' (US2AEG63Y-g), e 'JAQUETA BOMBER BLACK' (VN97SP72L-g).",
+            "justificativa": "Esses produtos foram vendidos na última semana e estão esgotados, representando perda de vendas e frustração para o cliente. A reposição é crucial para capitalizar a demanda existente.",
             "impacto": "alto"
           },
           {
-            "acao": "Montar kit/queima dos itens de estoque parado",
-            "justificativa": "20 produto(s) sem giro imobilizam capital.",
+            "acao": "Repor urgentemente os produtos com estoque baixo e alta demanda nos últimos 30 dias, como 'CAMISETA BOXY SIZED BRASIL (VERDE)' (7DKASEKNT-g, 19 vendas/30d, 4 em estoque) e 'CAMISETA BOXY SIZED BRASIL (AMARELO)' (XFD5ABLPZ-g, 18 vendas/30d, 2 em estoque).",
+            "justificativa": "Com poucas unidades em estoque e alta velocidade de vendas, esses itens esgotarão rapidamente, impactando a receita. A reposição evitará a perda de vendas iminente.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Desenvolver e lançar uma campanha de reativação de clientes, focando nos 5 clientes inativos de maior gasto, como Reinaldo Cassiano Da Silva (R$2393,95) e Melquizedeque Ribeiro (R$912,90).",
+            "justificativa": "A taxa de recompra de 0% é alarmante. Reativar clientes de alto valor é uma forma eficaz de gerar receita recorrente e melhorar a métrica de recompra.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar ofertas agressivas (ex: 'Leve 2 Pague 1' ou 'Desconto Progressivo') para as 'CAMISETA JESUS SAVES' (100 unidades) e 'CAMISETA IMPUROS (DTG)' (95 unidades) que estão com estoque parado.",
+            "justificativa": "O alto volume de estoque parado representa capital imobilizado. É essencial girar esses itens para liberar recursos e espaço no armazém.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Implementar um programa de fidelidade ou oferecer cupons de desconto exclusivos para clientes que já fizeram uma compra (primeira compra) para incentivar a recompra.",
+            "justificativa": "Com 0% de recompra, é fundamental criar incentivos para que os clientes retornem e comprem novamente, aumentando o Lifetime Value (LTV).",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar kits ou combos promocionais com os produtos mais vendidos da semana, como 'CAMISETA OVERSIZED METANOIA' e 'MOLETOM OVERSIZED METANOIA', para aumentar o ticket médio.",
+            "justificativa": "Aproveitar a popularidade dos produtos para incentivar a compra de múltiplos itens por pedido, otimizando o ticket médio atual de R$233,40.",
             "impacto": "médio"
           },
           {
-            "acao": "Reativar os 10 clientes inativos de maior ticket",
-            "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+            "acao": "Adicionar funcionalidades de 'Avise-me quando chegar' nas páginas de produtos esgotados e promover a pré-venda de reposições, se possível.",
+            "justificativa": "Capturar o interesse dos clientes por produtos de alta demanda que estão fora de estoque, garantindo vendas futuras e evitando a perda de leads.",
             "impacto": "médio"
+          },
+          {
+            "acao": "Revisar a estratégia e, se necessário, desativar ou reformular os 'Vales Presente' (com 63-95 unidades em estoque) que não apresentaram vendas nos últimos 90 dias.",
+            "justificativa": "Itens sem giro ocupam espaço no catálogo e podem confundir o cliente. É preciso focar nos produtos que realmente vendem.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Adicionar tags de 'Últimas Unidades' ou 'Quase Esgotado' nos produtos com estoque abaixo de 5 unidades, como 'CAMISETA BOXY SIZED BRASIL (AMARELO)' (XFD5ABLPZ-gg).",
+            "justificativa": "Criar um senso de urgência para estimular a compra imediata e maximizar as vendas dos itens com estoque limitado.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Realizar uma auditoria de estoque para corrigir os itens com estoque negativo ('CAMISETA OVERSIZED TETELESTAI', 'CAMISETA OVERSIZED REVIVAL (OFF WHITE)') e garantir a precisão do inventário.",
+            "justificativa": "Estoques negativos podem levar a cancelamentos de pedidos e insatisfação do cliente, prejudicando a reputação da loja.",
+            "impacto": "baixo"
           }
         ]
       },
       "30d": {
         "diagnostico": {
           "funcionando": [
-            "Campeão de vendas em 30d: CAMISETA BOXY SIZED BRASIL (VERDE) (24 un.).",
-            "Taxa de recompra em 30d: 5%."
+            "A receita de R$102.972,40 e 399 pedidos em 30 dias demonstram um bom volume de vendas.",
+            "A linha 'CAMISETA BOXY SIZED BRASIL' (verde e amarelo) e a 'JAQUETA BOMBER BLACK' são os principais geradores de receita e volume de vendas."
           ],
           "travando": [
-            "20 produto(s) zerado(s) — incluindo itens com saída.",
-            "20 produto(s) com estoque parado (sem venda recente)."
+            "A taxa de recompra de 5% ainda é muito baixa, indicando pouca fidelização dos clientes.",
+            "Muitos dos produtos mais vendidos estão zerados ou com estoque crítico, resultando em perda de oportunidades de venda.",
+            "Um volume significativo de estoque parado continua sem giro, imobilizando capital."
           ],
-          "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (19 un./30d) e está com 4 em estoque — repor evita perder a venda do carro-chefe."
+          "maior_gap": "A baixa taxa de recompra (5%) e a constante falta de estoque dos produtos mais vendidos são os maiores gargalos, impedindo o crescimento sustentável da receita e a otimização do giro de estoque."
         },
         "recomendacoes": [
           {
-            "acao": "Repor os campeões que estão acabando/esgotados",
-            "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+            "acao": "Repor imediatamente os best-sellers que estão com estoque zerado, como 'CAMISETA BOXY SIZED BRASIL' (várias SKUs), '3 CAMISETAS SURPRESA', '2 CAMISETAS SURPRESA', e 'JAQUETA BOMBER BLACK' (VN97SP72L-g).",
+            "justificativa": "Esses produtos são consistentemente os mais vendidos ou de maior receita e estão esgotados, resultando em perdas significativas de vendas e impacto direto na receita total de R$102.972,40.",
             "impacto": "alto"
           },
           {
-            "acao": "Montar kit/queima dos itens de estoque parado",
-            "justificativa": "20 produto(s) sem giro imobilizam capital.",
+            "acao": "Priorizar a reposição dos itens com estoque baixo e alta demanda nos últimos 30 dias, como 'CAMISETA BOXY SIZED BRASIL (VERDE)' (7DKASEKNT-g, 19 vendas/30d, 4 em estoque) e 'CAMISETA BOXY SIZED BRASIL (AMARELO)' (XFD5ABLPZ-g, 18 vendas/30d, 2 em estoque).",
+            "justificativa": "Com estoques críticos e alta velocidade de vendas, esses itens esgotarão em breve. A reposição é vital para manter o fluxo de vendas e evitar interrupções na receita.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Implementar um programa de fidelidade ou sistema de cupons progressivos para incentivar a recompra e aumentar a base de clientes recorrentes.",
+            "justificativa": "A taxa de recompra de 5% é muito baixa para 30 dias. Um programa de fidelidade pode significativamente aumentar o LTV dos clientes e a receita recorrente.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Lançar uma campanha de reativação para os 5 clientes inativos de maior gasto, oferecendo promoções personalizadas ou acesso antecipado a novos produtos.",
+            "justificativa": "Clientes como Reinaldo Cassiano Da Silva (R$2393,95) e Melquizedeque Ribeiro (R$912,90) representam um alto potencial de receita e podem ser reengajados com ofertas direcionadas.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Realizar uma promoção agressiva (ex: 'Compre e Ganhe', 'Desconto Progressivo') para girar o estoque parado de 'CAMISETA JESUS SAVES' (~100 unidades) e 'CAMISETA IMPUROS (DTG)' (95 unidades).",
+            "justificativa": "O estoque parado imobiliza capital e espaço. É fundamental liberar esses recursos para investir em produtos com maior giro e demanda.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar novos kits ou combos, especialmente com as 'CAMISETA BOXY SIZED BRASIL' e 'MOLETOM OVERSIZED METANOIA', para aumentar o ticket médio (R$258,08).",
+            "justificativa": "Aproveitar a popularidade dos produtos mais vendidos para incentivar a compra de mais itens por pedido, maximizando a receita por transação.",
             "impacto": "médio"
           },
           {
-            "acao": "Reativar os 10 clientes inativos de maior ticket",
-            "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+            "acao": "Implementar um sistema de 'Avise-me quando chegar' para produtos esgotados e promover a pré-venda de reposições para manter o interesse dos clientes.",
+            "justificativa": "Manter o engajamento dos clientes com produtos de alta demanda que estão fora de estoque, garantindo vendas futuras e capturando leads.",
             "impacto": "médio"
+          },
+          {
+            "acao": "Reavaliar a utilidade e o desempenho dos 'Vales Presente' com alto estoque e nenhuma venda nos últimos 90 dias, considerando removê-los ou reformular a oferta.",
+            "justificativa": "Itens sem giro no catálogo consomem atenção e podem desviar o foco dos produtos que realmente contribuem para a receita.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Promover o marketing de escassez, utilizando tags de 'Últimas Unidades' para produtos com estoque abaixo de 5 e 'Quase Esgotado' para estoque abaixo de 10.",
+            "justificativa": "Estimular a compra por impulso e acelerar a decisão de compra dos clientes, especialmente para itens populares com estoque limitado.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Realizar uma auditoria de estoque para resolver os casos de estoque negativo ('CAMISETA OVERSIZED TETELESTAI', 'CAMISETA OVERSIZED REVIVAL (OFF WHITE)') e garantir a precisão do inventário.",
+            "justificativa": "Erros de estoque podem gerar cancelamentos de pedidos e insatisfação do cliente, prejudicando a experiência de compra.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Explorar o lançamento de novas variações (cores, estampas) da linha 'CAMISETA BOXY SIZED BRASIL', dado seu sucesso consistente.",
+            "justificativa": "Capitalizar sobre a alta demanda da linha 'Boxy Sized Brasil' para expandir o catálogo com produtos de provável aceitação, aumentando o potencial de vendas.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Criar conteúdo no Instagram focado em depoimentos de clientes satisfeitos e histórias de uso dos produtos para construir confiança e incentivar a recompra.",
+            "justificativa": "Aproveitar a audiência de 270k no Instagram para fortalecer a marca, aumentar a prova social e indiretamente impulsionar vendas e fidelização.",
+            "impacto": "baixo"
           }
         ]
       },
       "90d": {
         "diagnostico": {
           "funcionando": [
-            "Campeão de vendas em 30d: 3 CAMISETAS SURPRESA (40 un.).",
-            "Taxa de recompra em 30d: 9%."
+            "A receita de R$271.092,90 e 1222 pedidos em 90 dias demonstram um excelente desempenho geral de vendas.",
+            "A linha 'CAMISETA BOXY SIZED BRASIL' (amarelo e verde) e os 'Kits Surpresa' foram os maiores geradores de receita e volume de vendas, respectivamente.",
+            "O ticket médio de R$221,84 se mantém estável e em um bom patamar."
           ],
           "travando": [
-            "20 produto(s) zerado(s) — incluindo itens com saída.",
-            "20 produto(s) com estoque parado (sem venda recente)."
+            "A taxa de recompra de 9% é baixa para um período de 90 dias, indicando que há muito espaço para melhorar a fidelização de clientes.",
+            "Todos os 'Kits Surpresa', que foram os mais vendidos em quantidade, estão zerados, juntamente com muitos outros best-sellers, resultando em perdas significativas de vendas.",
+            "Um grande volume de estoque parado não gerou vendas nos últimos 90 dias, imobilizando capital e espaço."
           ],
-          "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (19 un./30d) e está com 4 em estoque — repor evita perder a venda do carro-chefe."
+          "maior_gap": "A baixa taxa de recompra (9%) e a incapacidade de manter estoque dos produtos mais vendidos, especialmente os 'Kits Surpresa' e a linha 'CAMISETA BOXY SIZED BRASIL', são os maiores gargalos, limitando o potencial de crescimento e aproveitamento da demanda."
         },
         "recomendacoes": [
           {
-            "acao": "Repor os campeões que estão acabando/esgotados",
-            "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+            "acao": "Priorizar a reposição urgente de todos os SKUs de '3 CAMISETAS SURPRESA' e '2 CAMISETAS SURPRESA' que estão zerados, pois foram os mais vendidos em quantidade nos últimos 90 dias.",
+            "justificativa": "Esses kits foram os campeões de vendas e receita no período, e a falta de estoque representa uma perda massiva de oportunidades e receita potencial.",
             "impacto": "alto"
           },
           {
-            "acao": "Montar kit/queima dos itens de estoque parado",
-            "justificativa": "20 produto(s) sem giro imobilizam capital.",
+            "acao": "Repor urgentemente a linha 'CAMISETA BOXY SIZED BRASIL' (amarelo e verde, SKUs XFD5ABLPZ-g, XFD5ABLPZ-m, 7DKASEKNT-g, 7DKASEKNT-m, 7DKASEKNT-gg) que estão zerados ou com estoque muito baixo.",
+            "justificativa": "Esta linha é a maior geradora de receita e volume de vendas no período de 90 dias. A falta de estoque impede a capitalização máxima da demanda existente.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Desenvolver e implementar um programa de fidelidade robusto com benefícios exclusivos (descontos progressivos, frete grátis, acesso antecipado a lançamentos) para aumentar a recompra.",
+            "justificativa": "Uma taxa de recompra de 9% em 90 dias é baixa. Um programa de fidelidade pode aumentar significativamente o LTV dos clientes e a receita recorrente.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Lançar uma campanha de liquidação agressiva para o estoque parado, como as 'CAMISETA JESUS SAVES' (mais de 300 unidades) e 'CAMISETA IMPUROS (DTG)' (95 unidades).",
+            "justificativa": "O estoque parado por 90 dias representa capital imobilizado e custos de armazenagem. É crucial liberar esses recursos, mesmo com margens reduzidas.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar uma campanha de reativação altamente personalizada para os 5 clientes inativos de maior gasto, como Reinaldo Cassiano Da Silva (R$2393,95) e Melquizedeque Ribeiro (R$912,90).",
+            "justificativa": "Esses clientes já demonstraram alto poder de compra. Um incentivo direcionado pode trazê-los de volta, contribuindo significativamente para a receita.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar novos kits ou combos de produtos, replicando o sucesso dos 'Kits Surpresa', para aumentar o ticket médio e o volume de itens vendidos.",
+            "justificativa": "Os kits são um formato de venda comprovadamente eficaz para o público e podem impulsionar o ticket médio atual de R$221,84.",
             "impacto": "médio"
           },
           {
-            "acao": "Reativar os 10 clientes inativos de maior ticket",
-            "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+            "acao": "Implementar funcionalidade de 'Avise-me quando chegar' e, se viável, pré-venda para os produtos mais demandados que estão sem estoque.",
+            "justificativa": "Manter o interesse dos clientes e garantir vendas futuras, transformando a frustração da falta de estoque em uma oportunidade de venda.",
             "impacto": "médio"
+          },
+          {
+            "acao": "Analisar as tendências dos produtos 'mais vendidos' e de 'maior receita' para guiar o desenvolvimento de novos produtos, especialmente dentro das linhas de sucesso como 'Boxy Sized Brasil' e moletons.",
+            "justificativa": "Capitalizar sobre o que comprovadamente funciona para manter o catálogo atualizado e atraente, garantindo a relevância da marca.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Revisar e otimizar a oferta de 'Vales Presente' ou considerar a remoção dos SKUs sem vendas nos últimos 90 dias para simplificar o catálogo.",
+            "justificativa": "Itens sem giro no catálogo podem confundir o cliente e não contribuem para a receita, ocupando espaço e recursos.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Utilizar o marketing de escassez de forma mais estratégica, com tags de 'Últimas Unidades' (estoque < 5) e 'Quase Esgotado' (estoque < 10) para itens com bom giro.",
+            "justificativa": "Estimular a compra por impulso e garantir que os clientes não percam a oportunidade de adquirir itens desejados antes que esgotem.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Realizar uma auditoria completa de estoque para identificar e corrigir todas as inconsistências, especialmente os itens com estoque negativo.",
+            "justificativa": "Garantir a precisão do inventário é fundamental para evitar cancelamentos de pedidos e manter a credibilidade da loja.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Engajar a audiência de 270k no Instagram para coletar feedback sobre quais produtos gostariam de ver repostos ou lançados.",
+            "justificativa": "Envolver a comunidade na tomada de decisões pode aumentar o engajamento, a demanda e a probabilidade de sucesso de novos produtos/reposições.",
+            "impacto": "baixo"
           }
         ]
       }
-    }
+    },
+    "_source": "gemini:gemini-2.5-flash"
   }
 }
