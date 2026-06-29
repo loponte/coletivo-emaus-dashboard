@@ -335,13 +335,13 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
                    "JSON Schema (sem markdown, sem ```), em português do Brasil:\n"
                    + json.dumps(schema, ensure_ascii=False))
     if cache_prefix:
-        # bloco 1 = prefixo estável CACHEADO; bloco 2 = regra de schema (varia por seção).
-        # TTL = 5min (default): no site as chamadas de um mesmo run (Orgânico→Anúncios) são
-        # segundos apart — cabe nos 5min, com write mais barato (1,25×) e refresh grátis a cada
-        # uso. (O cache de 1h fica reservado pro bot de WhatsApp, onde o usuário pode responder
-        # dentro da hora — Plan 016.)
+        # bloco 1 = prefixo estável CACHEADO (TTL 1h); bloco 2 = regra de schema (varia por seção).
+        # TTL = 1h e NÃO 5min: medido em produção (2026-06-29), o Orgânico e os Anúncios de um
+        # mesmo collect rodam ~7 min apart (há muita coleta entre eles). Com 5min o cache expira
+        # antes da 2ª chamada (leu=0, regrava). 1h sobrevive ao gap → a 2ª chamada lê (leu>0).
+        # (No site o ganho é ~neutro — 1 leitura por gravação; a economia de fato vem do bot.)
         system = [
-            {"type": "text", "text": cache_prefix, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": cache_prefix, "cache_control": {"type": "ephemeral", "ttl": "1h"}},
             {"type": "text", "text": schema_rule},
         ]
     else:
@@ -359,8 +359,8 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
     }
-    # (cache de 5min é o default — sem header beta; o header 'extended-cache-ttl' só seria
-    #  necessário pro TTL de 1h, que fica pro bot de WhatsApp depois — Plan 016.)
+    if cache_prefix:
+        headers["anthropic-beta"] = "extended-cache-ttl-2025-04-11"   # habilita o TTL de 1h
     last_reason = "sem resposta do Claude"
     for wait in (0, *_RETRY_WAITS):           # 1ª tentativa imediata + retries com backoff
         if wait:
