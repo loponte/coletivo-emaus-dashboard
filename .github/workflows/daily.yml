@@ -38,8 +38,8 @@ jobs:
           INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           META_API_VERSION: ${{ secrets.META_API_VERSION }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: claude-sonnet-4-6   # provedor ÚNICO = Claude (Gemini removido)
           # Loja Integrada e Anúncios são tolerantes: ausentes → página fica "aguardando".
           LOJA_API_KEY: ${{ secrets.LOJA_API_KEY }}
           LOJA_APP_KEY: ${{ secrets.LOJA_APP_KEY }}

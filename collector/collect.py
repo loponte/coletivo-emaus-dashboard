@@ -5,11 +5,11 @@ Fluxo:
   1. Snapshot de perfil/demografia/alcance/stories  -> data/history/*.jsonl
   2. Coleta incremental de insights de mídia (janela 90d) -> data/cache/media_insights.json
   3. Análise (7/30/90d) via analyze.py
-  4. Seções de IA (7-9) via gemini.py
+  4. Seções de IA (7-9) via llm.py
   5. Escreve data/dashboard.json (único arquivo lido pelo front-end)
 
 Uso:  uv run collect.py            (coleta normal)
-      uv run collect.py --no-ai    (pula a geração via Gemini)
+      uv run collect.py --no-ai    (pula a geração via Claude)
 """
 from __future__ import annotations
 import argparse
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import ig_api
 import analyze
-import gemini
+import llm
 
 _HERE = Path(__file__).resolve().parent
 DATA = _HERE.parent / "data"
@@ -315,8 +315,8 @@ def run_loja(no_ai: bool = False) -> None:
         body = loja_analyze.analyze(raw)
         ai = None
         if not no_ai:
-            import gemini
-            ai = gemini.generate_loja(body)
+            import llm
+            ai = llm.generate_loja(body)
             print(f"  loja IA: {ai.get('_source') if ai else 'n/a'}")
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
@@ -441,7 +441,7 @@ def run_ads(no_ai: bool = False) -> None:
             dash = {}
         ai = None
         if not no_ai:
-            import gemini
+            import llm
             # contexto orgânico + loja para o cruzamento (sugestão e roteiro de anúncio)
             org_ctx = {"tom": "linha mensagem (YHWH/Ezequiel/Found by Jesus)"}
             try:
@@ -476,7 +476,7 @@ def run_ads(no_ai: bool = False) -> None:
                             org_ctx["best_sellers_loja"] = bs[:3]
             except (json.JSONDecodeError, OSError):
                 pass
-            ai = gemini.generate_ads(body, org_ctx)
+            ai = llm.generate_ads(body, org_ctx)
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
             "status": "ok", "reason": None,
@@ -495,9 +495,9 @@ def run_ads(no_ai: bool = False) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--no-ai", action="store_true", help="pula geração via Gemini")
+    ap.add_argument("--no-ai", action="store_true", help="pula geração via Claude")
     ap.add_argument("--refresh-roteiros", action="store_true",
-                    help="deixa o Gemini regenerar os roteiros (ignora os autorais do Claude)")
+                    help="deixa o Claude regenerar os roteiros (ignora os autorais do Claude)")
     ap.add_argument("--no-loja", action="store_true", help="não coleta a Loja Integrada")
     ap.add_argument("--no-ads", action="store_true", help="não coleta os Anúncios")
     ap.add_argument("--only-loja", action="store_true", help="coleta só a Loja Integrada")
@@ -551,8 +551,8 @@ def main() -> int:
 
     ai_sections = None
     if not args.no_ai:
-        print("· gerando seções de IA (Gemini)...")
-        ai_sections = gemini.generate(
+        print("· gerando seções de IA (Claude)...")
+        ai_sections = llm.generate(
             analysis["windows"], profile, demographics
         )
         print(f"  fonte: {ai_sections.get('_source')}")
@@ -564,7 +564,7 @@ def main() -> int:
                 prev_ai = {}
 
         # Roteiros autorais do Claude (mais fiéis à voz do Tom): preservados entre os
-        # runs diários — diagnóstico/recomendações seguem frescos do Gemini, mas os
+        # runs diários — diagnóstico/recomendações seguem frescos do Claude, mas os
         # roteiros marcados _roteiros_author:'claude' não são sobrescritos.
         if not args.refresh_roteiros and prev_ai.get("_roteiros_author") == "claude" and prev_ai.get("roteiros"):
             ai_sections["roteiros"] = prev_ai["roteiros"]
@@ -575,9 +575,9 @@ def main() -> int:
             ai_sections["_roteiros_author"] = "claude"
             print("  roteiros: regenerados pelo Claude e marcados como autorais")
 
-        # Diagnóstico/recomendações: se ESTE run caiu no fallback (Gemini sobrecarregado),
-        # preserva o último texto REAL do Gemini em vez de exibir o fallback factual.
-        # Mantém o selinho "IA · Gemini" (o conteúdo exibido é real).
+        # Diagnóstico/recomendações: se ESTE run caiu no fallback (Claude sobrecarregado),
+        # preserva o último texto REAL do Claude em vez de exibir o fallback factual.
+        # Mantém o selinho "IA · Claude" (o conteúdo exibido é real).
         if (ai_sections.get("_source") == "fallback"
                 and str(prev_ai.get("_source", "")).startswith(("gemini", "claude"))
                 and (prev_ai.get("por_janela") or (prev_ai.get("diagnostico") and prev_ai.get("recomendacoes")))):
@@ -589,7 +589,7 @@ def main() -> int:
                 ai_sections["recomendacoes"] = prev_ai.get("recomendacoes")
             ai_sections["_diag_fallback_reason"] = ai_sections.get("_reason")
             ai_sections["_source"] = prev_ai["_source"]
-            print(f"  diagnóstico/recomendações: Gemini indisponível agora — "
+            print(f"  diagnóstico/recomendações: Claude indisponível agora — "
                   f"mantido o último válido ({prev_ai['_source']})")
     elif DASHBOARD_JSON.exists():
         # --no-ai: não regenera, mas preserva o bloco ai anterior (inclui roteiros)

@@ -179,12 +179,19 @@ function renderSheet() {
 }
 
 function scaleSheet() {
-  const sheet = $('sheet'); const stage = $('stage'); if (!sheet || !stage) return;
-  const pad = 48;
-  const sc = Math.min((stage.clientWidth - pad) / 1080, (stage.clientHeight - pad) / 1440);
-  sheet.style.transform = `scale(${sc > 0 ? sc : 0.3})`;
-  $('sheet-wrap').style.width = (1080 * sc) + 'px';
-  $('sheet-wrap').style.height = (1440 * sc) + 'px';
+  const sheet = $('sheet'); const stage = $('stage'); const wrap = $('sheet-wrap');
+  if (!sheet || !stage || !wrap) return;
+  const pad = 32;
+  // Altura disponível medida pela VIEWPORT (do topo do palco até o fim da tela), NÃO por
+  // stage.clientHeight — o palco não tem altura fixa e cresceria pra caber a folha sem escala,
+  // criando dependência circular que inflava a escala (folha gigante estourando a tela).
+  const top = stage.getBoundingClientRect().top;
+  const availW = stage.clientWidth - pad;
+  const availH = Math.max(180, window.innerHeight - top - pad);
+  const sc = Math.max(0.1, Math.min(availW / 1080, availH / 1440));
+  sheet.style.transform = `scale(${sc})`;
+  wrap.style.width = (1080 * sc) + 'px';
+  wrap.style.height = (1440 * sc) + 'px';
 }
 
 // ---------- strip de slides ----------

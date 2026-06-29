@@ -1,8 +1,8 @@
 """
-gemini.py — Gera as seções analíticas (7 Diagnóstico, 8 Recomendações, 9 Roteiros)
-via Gemini (gemini-2.5-flash), ancorando 100% nos números já calculados.
-Reutiliza a GEMINI_API_KEY de Site/_tools/.env. Em qualquer falha, devolve um
-fallback factual (sem inventar) para o dashboard nunca ficar vazio.
+llm.py — Gera as seções analíticas (7 Diagnóstico, 8 Recomendações, 9 Roteiros)
+via Claude (Anthropic Messages API), ancorando 100% nos números já calculados.
+Em qualquer falha, devolve um fallback factual (sem inventar) para o dashboard
+nunca ficar vazio. Provedor ÚNICO = Claude (Gemini removido — decisão do operador).
 """
 from __future__ import annotations
 import json
@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 _HERE = Path(__file__).resolve()
 _ESTRUTURA = _HERE.parents[2]  # .../Estrutura
 # Carrega .env de várias fontes (sem 'break': agrega; variável já no ambiente tem
-# precedência via override=False — no Actions a GEMINI_API_KEY vem de Secrets).
+# precedência via override=False — no Actions a ANTHROPIC_API_KEY vem de Secrets).
 for _cand in (
     _HERE.parent / ".env",                       # collector/.env (local)
     _ESTRUTURA / "claude-instagram" / ".env",     # credenciais reaproveitadas
@@ -25,46 +25,14 @@ for _cand in (
     if _cand.exists():
         load_dotenv(_cand, override=False)
 
-_KEY = os.getenv("GEMINI_API_KEY")
-
-# IA: provedor primário (claude) com fallback (gemini). AI_PROVIDER_ORDER pode
-# inverter a ordem para testes (ex.: "gemini,claude"). CLAUDE_MODEL sobrescreve o
-# modelo (ids válidos: claude-opus-4-8, claude-sonnet-4-6, claude-haiku-4-5-20251001).
+# IA: provedor ÚNICO = Claude (Anthropic). Gemini removido (decisão do operador).
+# CLAUDE_MODEL pode sobrescrever; o DEFAULT é sonnet-4-6 (pedido do operador: barato +
+# suficiente). Não depender de env no Actions → o default já é o que vai pra produção.
 _ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY")
-_PROVIDER_ORDER = [p.strip() for p in
-                   os.getenv("AI_PROVIDER_ORDER", "claude,gemini").split(",") if p.strip()]
-_CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-4-8")
+_CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6")
 _ANTHROPIC_API = "https://api.anthropic.com/v1/messages"
-
-# Cadeia de modelos: tenta em ordem. Se um estiver sobrecarregado (503/overloaded),
-# cai pro próximo. GEMINI_TEXT_MODEL (se definido) entra como primeiro da fila.
-_MODELS = [
-    os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-flash"),
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
-]
-_MODELS = list(dict.fromkeys(m for m in _MODELS if m))  # dedup preservando ordem
-_API = "https://generativelanguage.googleapis.com/v1beta/models"
 # Esperas (segundos) entre tentativas do MESMO modelo — sobrecarga é transitória.
 _RETRY_WAITS = [2, 5, 12]
-
-
-def _url_for(model: str) -> str:
-    return f"{_API}/{model}:generateContent"
-
-
-def _is_transient(status_code: int, err: dict | None) -> bool:
-    """True se vale repetir (sobrecarga/limite transitório); False se é erro fixo."""
-    if status_code in (429, 500, 503):
-        return True
-    if err:
-        status = (err.get("status") or "").upper()
-        if status in ("UNAVAILABLE", "RESOURCE_EXHAUSTED", "INTERNAL"):
-            return True
-        msg = (err.get("message") or "").lower()
-        if any(s in msg for s in ("overloaded", "high demand", "try again", "try later")):
-            return True
-    return False
 
 _SCHEMA = {
     "type": "object",
@@ -210,10 +178,10 @@ def _load_narracoes() -> str:
 
 _NARRACOES = _load_narracoes()
 
-# Bloco de VOZ compartilhado por Orgânico e Anúncios (ambos geram roteiros). É IDÊNTICO nos
-# dois → vira PREFIXO CACHEÁVEL (Plan 016): o Orgânico grava o cache, o Anúncios lê no mesmo
-# run (−90% no input desse bloco). A Loja NÃO usa voz, então fica fora (cachear lá só encareceria).
-_VOZ_CACHE = _TOM_GUIA + (
+# Bloco de VOZ (tom do Tom + narrações de referência) prependado aos prompts de Orgânico e
+# Anúncios — é o que faz os ROTEIROS soarem como a marca (não aparece na tela; é prompt).
+# A Loja NÃO usa voz (análise de números). NÃO é cacheado no site (não compensa — Plan 016).
+_VOZ = _TOM_GUIA + (
     "\n\nNARRAÇÕES RECENTES (referência de VOZ e CADÊNCIA — NÃO copie o tema):\n" + _NARRACOES
     if _NARRACOES else "")
 
@@ -271,63 +239,11 @@ def _retencao_ctx(vr: dict) -> dict:
     }
 
 
-def _call_gemini(prompt: str, schema: dict, temperature: float = 0.7,
-                 cache_prefix: str = "") -> tuple[dict | None, str]:
-    """Motor reusável: tenta a CADEIA de modelos com retry/backoff em sobrecarga.
-    Em sucesso, devolve (parsed_com__source, "gemini:<model>"); senão (None, motivo).
-    O Gemini não tem cache de prefixo: só prependa o bloco de voz ao prompt (mesmo conteúdo)."""
-    if not _KEY:
-        return None, "GEMINI_API_KEY ausente no ambiente"
-    full = (cache_prefix + "\n\n" + prompt) if cache_prefix else prompt
-    body = {
-        "contents": [{"parts": [{"text": full}]}],
-        "generationConfig": {
-            "temperature": temperature,
-            "responseMimeType": "application/json",
-            "responseSchema": schema,
-        },
-    }
-    last_reason = "sem resposta do Gemini"
-    for model in _MODELS:
-        for wait in (0, *_RETRY_WAITS):   # 1ª tentativa imediata + 3 retries com backoff
-            if wait:
-                time.sleep(wait)
-            try:
-                resp = requests.post(
-                    _url_for(model), params={"key": _KEY}, json=body, timeout=120
-                )
-            except requests.RequestException as exc:
-                last_reason = f"Falha de rede ({model}): {exc}"
-                continue                  # rede instável → repete o mesmo modelo
-            try:
-                data = resp.json()
-            except ValueError:
-                last_reason = f"Resposta não-JSON ({model}, HTTP {resp.status_code})"
-                if _is_transient(resp.status_code, None):
-                    continue
-                break                     # erro fixo → próximo modelo
-            err = data.get("error")
-            if err:
-                last_reason = f"{model}: {err.get('message')}"
-                if _is_transient(resp.status_code, err):
-                    continue              # sobrecarga → repete o mesmo modelo
-                break                     # erro fixo (ex.: chave) → próximo modelo
-            try:
-                text = data["candidates"][0]["content"]["parts"][0]["text"]
-                parsed = json.loads(text)
-            except (KeyError, IndexError, ValueError) as exc:
-                last_reason = f"Resposta inesperada ({model}): {exc}"
-                break                     # próximo modelo
-            parsed["_source"] = f"gemini:{model}"
-            return parsed, f"gemini:{model}"
-    return None, last_reason
-
-
 def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
                  cache_prefix: str = "") -> tuple[dict | None, str]:
     """Chama o Claude (Anthropic Messages API) forçando saída JSON que casa com `schema`.
     Em sucesso devolve (parsed_com__source, 'claude:<model>'); senão (None, motivo).
-    `cache_prefix` = a VOZ da marca (_VOZ_CACHE): entra INLINE no system p/ os roteiros/recs
+    `cache_prefix` = a VOZ da marca (_VOZ): entra INLINE no system p/ os roteiros/recs
     soarem como o Tom. No site NÃO é cacheado (não compensa — ver nota abaixo); o prompt
     caching fica pro bot de WhatsApp, onde muitas chamadas reusam o prefixo dentro da hora."""
     if not _ANTHROPIC_KEY:
@@ -391,27 +307,16 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
 
 def _call_ai(prompt: str, schema: dict, temperature: float = 0.7,
              cache_prefix: str = "") -> tuple[dict | None, str]:
-    """Roteia pela ordem de provedores (_PROVIDER_ORDER). Claude primário por padrão;
-    cai pro Gemini se o Claude falhar. Devolve o 1º que vier com resultado válido.
-    `cache_prefix` (Plan 016) é repassado: cacheado no Claude, prependado no Gemini."""
-    reasons = []
-    for prov in _PROVIDER_ORDER:
-        if prov == "claude":
-            parsed, why = _call_claude(prompt, schema, temperature, cache_prefix)
-        elif prov == "gemini":
-            parsed, why = _call_gemini(prompt, schema, temperature, cache_prefix)
-        else:
-            continue
-        if parsed is not None:
-            return parsed, why
-        print(f"  IA[{prov}] indisponível: {why}", file=sys.stderr)   # diagnóstico do fallback
-        reasons.append(why)
-    return None, " | ".join(reasons) or "nenhum provedor de IA disponível"
+    """Provedor ÚNICO = Claude (Gemini removido). Devolve (parsed, motivo) ou (None, motivo).
+    `cache_prefix` = a voz da marca, prependada inline (sem cache no site — Plan 016)."""
+    parsed, why = _call_claude(prompt, schema, temperature, cache_prefix)
+    if parsed is None:
+        print(f"  IA[claude] indisponível: {why}", file=sys.stderr)
+    return parsed, why
 
 
 def _ai_health() -> dict:
-    return {"order": _PROVIDER_ORDER, "claude_key": bool(_ANTHROPIC_KEY),
-            "gemini_key": bool(_KEY), "claude_model": _CLAUDE_MODEL}
+    return {"provider": "claude", "claude_key": bool(_ANTHROPIC_KEY), "claude_model": _CLAUDE_MODEL}
 
 
 def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
@@ -426,7 +331,7 @@ def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
     prompt = (
         _SYSTEM
         + "\n\nDADOS POR JANELA (JSON):\n" + dados
-        # _TOM_GUIA + _NARRAÇÕES migraram para o cache_prefix (_VOZ_CACHE) — Plan 016
+        # _TOM_GUIA + _NARRAÇÕES migraram para o cache_prefix (_VOZ) — Plan 016
         + "\n\nTÉCNICA DE GANCHO E DURAÇÃO (roteiros): cada roteiro deve PRENDER nos 3 primeiros "
           "segundos (gancho visual + frase de impacto já na cara, sem introdução lenta) e ser "
           "CURTO e direto — duração-alvo 0:20–0:45 (no máximo 0:50). Corte tudo que não serve ao "
@@ -451,7 +356,7 @@ def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
           "'reels_que_mais_seguram' e entregue 'por_que_pulam' (3-5 hipóteses), 'padrao_vencedor' "
           "(o que os reels de MAIOR tempo médio têm em comum) e 'como_prender' (3-5 ações concretas)."
     )
-    parsed, reason = _call_ai(prompt, _SCHEMA_V2, 0.7, cache_prefix=_VOZ_CACHE)
+    parsed, reason = _call_ai(prompt, _SCHEMA_V2, 0.7, cache_prefix=_VOZ)
     return parsed if parsed is not None else _fallback_v2(analysis_windows, reason)
 
 
@@ -876,9 +781,9 @@ def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
           "prova_social, oferta, cta (com chamada pro site) e produto. O roteiro deve ter gancho "
           "IMBATÍVEL nos 3s e ser CURTO (15–30s), feito para conversão — sem enrolação antes do "
           "gancho. Lembre: a peça vestida é real."
-        # VOZ (_TOM_GUIA + _NARRAÇÕES) migrou para o cache_prefix (_VOZ_CACHE) — Plan 016
+        # VOZ (_TOM_GUIA + _NARRAÇÕES) migrou para o cache_prefix (_VOZ) — Plan 016
     )
-    parsed, reason = _call_ai(prompt, _ADS_SCHEMA, 0.6, cache_prefix=_VOZ_CACHE)
+    parsed, reason = _call_ai(prompt, _ADS_SCHEMA, 0.6, cache_prefix=_VOZ)
     return parsed if parsed is not None else _ads_fallback(ads_body, reason)
 
 
