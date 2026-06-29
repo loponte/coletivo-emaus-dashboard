@@ -228,6 +228,40 @@ def analyze(raw: dict) -> dict:
             "prioridade": "baixa",
         })
 
+    # PEDIDOS (Plan 013) — lista achatada nível-pedido + campos do slim do detalhe,
+    # para a seção "Pedidos" com filtros (número, data, e-mail, situação, forma de
+    # pagamento/envio, CEP, rastreio, cupom, UTM, SKU). 'itens' compacto alimenta o
+    # filtro de data custom da Loja (Plan 014: "o que mais sai" por intervalo).
+    pedidos = []
+    for o in orders:
+        if o.get("cancelado"):
+            continue
+        slim = items.get(str(o.get("numero"))) or {}
+        itens_min = [{"nome": it.get("nome"), "sku": it.get("sku"),
+                      "qtd": int(it.get("qtd") or 0),
+                      "subtotal": round(float(it.get("subtotal") or 0.0), 2),  # receita do item (Plan 014)
+                      "produto_id": it.get("produto")} for it in (slim.get("itens") or [])]
+        pedidos.append({
+            "numero": o.get("numero"),
+            "data": o.get("data"),                       # ISO; o front formata dd/mm
+            "total": round(float(o.get("total") or 0.0), 2),
+            "situacao": slim.get("situacao") or o.get("situacao"),
+            "cliente_nome": slim.get("cliente_nome"),
+            "cliente_id": slim.get("cliente_id"),
+            "email": slim.get("email"),
+            "forma_envio": slim.get("forma_entrega"),
+            "forma_pagamento": slim.get("forma_pagamento"),
+            "rastreamento": slim.get("rastreamento"),
+            "cep": slim.get("cep"),
+            "cidade": slim.get("cidade"),
+            "estado": slim.get("estado"),
+            "cupom": slim.get("cupom"),
+            "utm_campaign": slim.get("utm_campaign"),
+            "skus": [it["sku"] for it in itens_min if it["sku"]],
+            "itens": itens_min,
+        })
+    pedidos.sort(key=lambda p: p.get("data") or "", reverse=True)
+
     return {
         "currency": "BRL",
         "windows": windows,
@@ -235,5 +269,6 @@ def analyze(raw: dict) -> dict:
         "acoes_pendentes": acoes,
         "clientes": clientes[:2000],          # lista completa (Plan 010), ordenada por gasto
         "clientes_inativos": inativos[:30],   # mantido p/ compat com o payload da IA
+        "pedidos": pedidos[:4000],            # lista p/ a seção Pedidos + filtros (Plan 013)
         "tabela_precos": precos,
     }

@@ -347,17 +347,34 @@ def _order_items(resource_uri):
         "qtd": _num(it.get("quantidade")) or 1.0,
         "subtotal": _num(it.get("preco_subtotal") or it.get("preco_venda")),
     } for it in (d.get("itens") or [])]
-    # Forma de entrega (Plan 010): motoboy = sinal de compra de atacado. O detalhe traz
-    # 'envios[].forma_envio.nome' (ex.: PAC, Sedex, Motoboy).
+    # Campos de pedido p/ a seção Pedidos + filtros (Plan 013). Tudo tolerante a None.
+    # 'envios[0]': forma de envio (PAC/Sedex/Motoboy) + 'objeto' = código de rastreio.
     envios = d.get("envios") or []
-    forma = None
-    if envios:
-        fe = (envios[0] or {}).get("forma_envio") or {}
-        forma = fe.get("nome")
+    env0 = (envios[0] or {}) if envios else {}
+    forma = (env0.get("forma_envio") or {}).get("nome")
+    # 'pagamentos[0].forma_pagamento' é um dict ({nome, codigo, ...}); cai pra
+    # pagamento_tipo/codigo se não houver nome legível.
+    pgs = d.get("pagamentos") or []
+    pg0 = (pgs[0] or {}) if pgs else {}
+    fp = pg0.get("forma_pagamento")
+    if isinstance(fp, dict):
+        fp = fp.get("nome") or pg0.get("pagamento_tipo") or fp.get("codigo")
+    forma_pg = fp or pg0.get("pagamento_tipo")
+    end = d.get("endereco_entrega") or {}
+    sit = d.get("situacao") or {}
     return {
         "cliente_id": _last_seg(cli.get("resource_uri")) or cli.get("cpf") or cli.get("email"),
         "cliente_nome": cli.get("nome"),
+        "email": cli.get("email"),
         "forma_entrega": forma,
+        "rastreamento": env0.get("objeto"),
+        "forma_pagamento": forma_pg,
+        "cep": (str(end.get("cep") or "").replace("-", "") or None),
+        "cidade": end.get("cidade"),
+        "estado": end.get("estado"),
+        "situacao": sit.get("nome"),
+        "cupom": d.get("cupom_desconto"),
+        "utm_campaign": d.get("utm_campaign"),
         "itens": itens,
     }
 
@@ -365,11 +382,12 @@ def _order_items(resource_uri):
 def enrich_items(orders, cache, *, workers: int = 6, max_new=None, log=print) -> int:
     """Busca o detalhe (itens) só dos pedidos AINDA não cacheados. Paralelo e tolerante."""
     items = cache.setdefault("items", {})
-    # Plan 010: além dos pedidos novos, re-busca os cacheados que ainda não têm
-    # 'forma_entrega' (backfill único; depois de preenchido, são pulados).
+    # Plan 010/013: além dos pedidos novos, re-busca os cacheados que ainda não têm
+    # os campos do slim atual (backfill único; 'email' entrou no Plan 013 e marca os
+    # itens antigos a re-enriquecer; depois de preenchido, são pulados).
     todo = [o for o in orders if o.get("resource_uri") and
             (str(o.get("numero")) not in items
-             or "forma_entrega" not in items[str(o.get("numero"))])]
+             or "email" not in items[str(o.get("numero"))])]
     if max_new is not None:
         todo = todo[:max_new]
     if not todo:

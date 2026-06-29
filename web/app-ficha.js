@@ -1,51 +1,51 @@
 /* app-ficha.js — Ficha de Produção (Walk).
    A folha A4 usa a PLACA (arte fixa do PSD, sem os placeholders) como fundo; este arquivo
-   injeta os campos VIVOS por cima, posicionados nas coordenadas exatas do PSD (canvas 2469×3503).
+   injeta os campos VIVOS por cima, posicionados nas coordenadas exatas do PSD (canvas 2480×3508).
    Salvar/listar usa localStorage por enquanto — migra para o backend PHP quando a auth entrar.
    Carrega DEPOIS de app-shared.js (usa $, buildTopNav, bindShellControls, applyTheme, currentTheme). */
 
-const CANVAS = { w: 2469, h: 3503 };
+const CANVAS = { w: 2480, h: 3508 };   // placa v2 (ficha_walk_2026v2) — coords dos bbox do PSD
 
 // ---- valores de texto: caixa {l,t,w,h} em px do PSD + tamanho de fonte (cqh) + alinhamento ----
 const VALUES = {
-  ref:          { l:1300, t:198,  w:560, h:64,  fz:1.55, a:'left'   },
-  cliente:      { l:470,  t:380,  w:705, h:60,  fz:1.5,  a:'left'   },
-  nome:         { l:1230, t:380,  w:688, h:60,  fz:1.45, a:'center' },
-  data:         { l:2006, t:380,  w:232, h:60,  fz:1.35, a:'center' },
-  modelagem:    { l:455,  t:1648, w:435, h:50,  fz:1.3,  a:'left'   },
-  cor_tecido:   { l:410,  t:1768, w:480, h:50,  fz:1.3,  a:'left'   },
-  tipo_malha:   { l:490,  t:1894, w:400, h:50,  fz:1.3,  a:'left'   },
-  largura:      { l:350,  t:2019, w:540, h:50,  fz:1.3,  a:'left'   },
-  cor1_name:    { l:362,  t:2384, w:560, h:46,  fz:1.15, a:'left'   },
-  cor2_name:    { l:362,  t:2479, w:560, h:46,  fz:1.15, a:'left'   },
-  cor3_name:    { l:362,  t:2585, w:560, h:46,  fz:1.15, a:'left'   },
-  total1:       { l:1792, t:2384, w:240, h:52,  fz:1.5,  a:'left'   },
-  total2:       { l:1792, t:2529, w:240, h:52,  fz:1.5,  a:'left'   },
-  retiradas:    { l:395,  t:2752, w:760, h:48,  fz:1.3,  a:'left'   },
-  corte:        { l:330,  t:2894, w:760, h:50,  fz:1.3,  a:'left'   },
-  costura:      { l:1540, t:2894, w:790, h:50,  fz:1.3,  a:'left'   },
-  estamparia:   { l:505,  t:3020, w:600, h:56,  fz:1.3,  a:'left'   },
-  arremate:     { l:1575, t:3022, w:755, h:50,  fz:1.3,  a:'left'   },
-  data_entrega: { l:1650, t:3262, w:690, h:62,  fz:1.45, a:'left'   },
+  ref:          { l:1320, t:200,  w:560, h:58, fz:1.5,  a:'left'   },
+  cliente:      { l:487,  t:378,  w:700, h:59, fz:1.5,  a:'left'   },
+  nome:         { l:1251, t:378,  w:693, h:59, fz:1.45, a:'center' },
+  data:         { l:2031, t:378,  w:230, h:59, fz:1.35, a:'center' },
+  modelagem:    { l:481,  t:1625, w:430, h:51, fz:1.3,  a:'left'   },
+  cor_tecido:   { l:432,  t:1750, w:470, h:51, fz:1.3,  a:'left'   },
+  tipo_malha:   { l:514,  t:1871, w:380, h:50, fz:1.3,  a:'left'   },
+  largura:      { l:365,  t:1996, w:520, h:51, fz:1.3,  a:'left'   },
+  cor1_name:    { l:302,  t:2373, w:465, h:41, fz:1.05, a:'left'   },
+  cor2_name:    { l:302,  t:2476, w:465, h:41, fz:1.05, a:'left'   },
+  cor3_name:    { l:301,  t:2582, w:465, h:41, fz:1.05, a:'left'   },
+  total1:       { l:2125, t:2393, w:240, h:59, fz:1.5,  a:'left'   },
+  total2:       { l:2125, t:2538, w:240, h:59, fz:1.5,  a:'left'   },
+  retiradas:    { l:707,  t:2845, w:700, h:56, fz:1.3,  a:'left'   },
+  corte:        { l:538,  t:2985, w:600, h:50, fz:1.3,  a:'left'   },
+  costura:      { l:2089, t:2985, w:360, h:50, fz:1.3,  a:'left'   },
+  estamparia:   { l:674,  t:3111, w:560, h:50, fz:1.3,  a:'left'   },
+  arremate:     { l:2125, t:3113, w:340, h:50, fz:1.3,  a:'left'   },
+  data_entrega: { l:1571, t:3257, w:690, h:58, fz:1.4,  a:'left'   },
 };
 
-// ---- caixas dos quadradinhos (X quando marcado) ----
+// ---- caixas dos quadradinhos (X quando marcado) — etiquetas agora em COLUNA ÚNICA (x1928) ----
 const CHECKS = {
-  morder:      { l:1949, t:1716, w:60, h:60 },
-  tripinha:    { l:1949, t:1793, w:60, h:60 },
-  quadrada:    { l:1945, t:1874, w:60, h:60 },
-  branco:      { l:1889, t:1955, w:61, h:61 },
-  preto:       { l:2149, t:1955, w:61, h:60 },
-  cliente_etq: { l:1989, t:2040, w:61, h:60 },
-  cor1:        { l:148,  t:2363, w:73, h:73 },
-  cor2:        { l:148,  t:2462, w:73, h:73 },
-  cor3:        { l:148,  t:2566, w:73, h:73 },
+  morder:      { l:1928, t:1628, w:62, h:62 },
+  tripinha:    { l:1928, t:1704, w:62, h:62 },
+  quadrada:    { l:1928, t:1782, w:62, h:62 },
+  branco:      { l:1928, t:1863, w:62, h:62 },
+  preto:       { l:1928, t:1955, w:62, h:62 },
+  cliente_etq: { l:1928, t:2040, w:62, h:62 },
+  cor1:        { l:171,  t:2363, w:72, h:73 },
+  cor2:        { l:171,  t:2462, w:72, h:73 },
+  cor3:        { l:171,  t:2566, w:72, h:73 },
   dtf:         { l:198,  t:3214, w:73, h:73 },
-  fotolito:    { l:190,  t:3296, w:73, h:73 },
+  fotolito:    { l:190,  t:3291, w:73, h:73 },
 };
 
 // ---- grade de tamanhos (PP P M G GG XG XG2): 7 colunas, 2 linhas de dados (linha 0 do grid é o cabeçalho) ----
-const GRID = { x0:534, y0:2290, cw:990/7, rh:356/3, cols:7, rows:2 };
+const GRID = { x0:775, y0:2300, cw:990/7, rh:356/3, cols:7, rows:2 };
 
 // ---- caixas de imagem (frente/costas) na área branca ----
 const IMAGES = {
@@ -84,7 +84,7 @@ function buildOverlay() {
     const x = document.createElement('div');
     x.className = 'ov-x'; x.id = 'ovx-' + k; x.textContent = '✕';
     setBox(x, b);
-    x.style.fontSize = (b.h / CANVAS.h * 100 * 1.05) + 'cqh';
+    x.style.fontSize = (b.h / CANVAS.h * 100 * 0.85) + 'cqh';   // 0.85: X cabe na caixa (com overflow:hidden no .ov-x)
     sheet.appendChild(x);
   }
 

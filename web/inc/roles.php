@@ -17,6 +17,7 @@ const ACCESS = [
   'anuncios' => ['admin', 'analitico'],
   'loja'     => ['admin', 'analitico', 'loja'],
   'ficha'    => ['admin', 'analitico'],
+  'studio'   => ['admin', 'analitico', 'loja'],   // editor de carrossel (Plan 017)
   'admin'    => ['admin'],
   // 'membro' ainda não tem páginas — fica só a tag (decidir depois)
 ];
@@ -27,6 +28,7 @@ const PAGE_META = [
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
   'loja'     => ['loja.php',     'Loja Integrada', 'shopping-bag'],
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
+  'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],
 ];
 

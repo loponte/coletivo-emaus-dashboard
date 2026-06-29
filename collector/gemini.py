@@ -210,6 +210,13 @@ def _load_narracoes() -> str:
 
 _NARRACOES = _load_narracoes()
 
+# Bloco de VOZ compartilhado por Orgânico e Anúncios (ambos geram roteiros). É IDÊNTICO nos
+# dois → vira PREFIXO CACHEÁVEL (Plan 016): o Orgânico grava o cache, o Anúncios lê no mesmo
+# run (−90% no input desse bloco). A Loja NÃO usa voz, então fica fora (cachear lá só encareceria).
+_VOZ_CACHE = _TOM_GUIA + (
+    "\n\nNARRAÇÕES RECENTES (referência de VOZ e CADÊNCIA — NÃO copie o tema):\n" + _NARRACOES
+    if _NARRACOES else "")
+
 
 def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
     """Monta o contexto factual enviado ao modelo (janela de 30 dias)."""
@@ -264,13 +271,16 @@ def _retencao_ctx(vr: dict) -> dict:
     }
 
 
-def _call_gemini(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict | None, str]:
+def _call_gemini(prompt: str, schema: dict, temperature: float = 0.7,
+                 cache_prefix: str = "") -> tuple[dict | None, str]:
     """Motor reusável: tenta a CADEIA de modelos com retry/backoff em sobrecarga.
-    Em sucesso, devolve (parsed_com__source, "gemini:<model>"); senão (None, motivo)."""
+    Em sucesso, devolve (parsed_com__source, "gemini:<model>"); senão (None, motivo).
+    O Gemini não tem cache de prefixo: só prependa o bloco de voz ao prompt (mesmo conteúdo)."""
     if not _KEY:
         return None, "GEMINI_API_KEY ausente no ambiente"
+    full = (cache_prefix + "\n\n" + prompt) if cache_prefix else prompt
     body = {
-        "contents": [{"parts": [{"text": prompt}]}],
+        "contents": [{"parts": [{"text": full}]}],
         "generationConfig": {
             "temperature": temperature,
             "responseMimeType": "application/json",
@@ -313,20 +323,35 @@ def _call_gemini(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[d
     return None, last_reason
 
 
-def _call_claude(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict | None, str]:
+def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
+                 cache_prefix: str = "") -> tuple[dict | None, str]:
     """Chama o Claude (Anthropic Messages API) forçando saída JSON que casa com `schema`.
-    Em sucesso devolve (parsed_com__source, 'claude:<model>'); senão (None, motivo)."""
+    Em sucesso devolve (parsed_com__source, 'claude:<model>'); senão (None, motivo).
+    `cache_prefix` (Plan 016): bloco estável posto no INÍCIO do system com cache_control —
+    reusado idêntico entre chamadas do mesmo run (−90% no input dele)."""
     if not _ANTHROPIC_KEY:
         return None, "ANTHROPIC_API_KEY ausente no ambiente"
-    sys_json = ("Responda SOMENTE com um objeto JSON válido que obedeça EXATAMENTE a este "
-                "JSON Schema (sem markdown, sem ```), em português do Brasil:\n"
-                + json.dumps(schema, ensure_ascii=False))
+    schema_rule = ("Responda SOMENTE com um objeto JSON válido que obedeça EXATAMENTE a este "
+                   "JSON Schema (sem markdown, sem ```), em português do Brasil:\n"
+                   + json.dumps(schema, ensure_ascii=False))
+    if cache_prefix:
+        # bloco 1 = prefixo estável CACHEADO; bloco 2 = regra de schema (varia por seção).
+        # TTL = 5min (default): no site as chamadas de um mesmo run (Orgânico→Anúncios) são
+        # segundos apart — cabe nos 5min, com write mais barato (1,25×) e refresh grátis a cada
+        # uso. (O cache de 1h fica reservado pro bot de WhatsApp, onde o usuário pode responder
+        # dentro da hora — Plan 016.)
+        system = [
+            {"type": "text", "text": cache_prefix, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": schema_rule},
+        ]
+    else:
+        system = schema_rule
     # NOTA: alguns modelos novos (ex.: opus-4-8) descontinuaram `temperature` —
     # por isso não o enviamos (o default do modelo serve bem para esta tarefa).
     body = {
         "model": _CLAUDE_MODEL,
         "max_tokens": 16000,   # diag+recs por janela (até 15 recs × 3) + roteiros não cabem em 8k
-        "system": sys_json,
+        "system": system,
         "messages": [{"role": "user", "content": prompt}],
     }
     headers = {
@@ -334,6 +359,8 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[d
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
     }
+    # (cache de 5min é o default — sem header beta; o header 'extended-cache-ttl' só seria
+    #  necessário pro TTL de 1h, que fica pro bot de WhatsApp depois — Plan 016.)
     last_reason = "sem resposta do Claude"
     for wait in (0, *_RETRY_WAITS):           # 1ª tentativa imediata + retries com backoff
         if wait:
@@ -354,6 +381,11 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[d
             return None, f"Resposta não-JSON (claude HTTP {resp.status_code})"
         if data.get("type") == "error" or data.get("error"):
             return None, f"claude: {(data.get('error') or {}).get('message', data)}"
+        u = data.get("usage") or {}   # comprova o cache (Plan 016): criou=1ª chamada, leu=demais
+        if u.get("cache_read_input_tokens") or u.get("cache_creation_input_tokens"):
+            print(f"  [cache] criou={u.get('cache_creation_input_tokens', 0)} "
+                  f"leu={u.get('cache_read_input_tokens', 0)} input={u.get('input_tokens', 0)}",
+                  file=sys.stderr)
         try:
             text = data["content"][0]["text"].strip()
             text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
@@ -365,15 +397,17 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[d
     return None, last_reason
 
 
-def _call_ai(prompt: str, schema: dict, temperature: float = 0.7) -> tuple[dict | None, str]:
+def _call_ai(prompt: str, schema: dict, temperature: float = 0.7,
+             cache_prefix: str = "") -> tuple[dict | None, str]:
     """Roteia pela ordem de provedores (_PROVIDER_ORDER). Claude primário por padrão;
-    cai pro Gemini se o Claude falhar. Devolve o 1º que vier com resultado válido."""
+    cai pro Gemini se o Claude falhar. Devolve o 1º que vier com resultado válido.
+    `cache_prefix` (Plan 016) é repassado: cacheado no Claude, prependado no Gemini."""
     reasons = []
     for prov in _PROVIDER_ORDER:
         if prov == "claude":
-            parsed, why = _call_claude(prompt, schema, temperature)
+            parsed, why = _call_claude(prompt, schema, temperature, cache_prefix)
         elif prov == "gemini":
-            parsed, why = _call_gemini(prompt, schema, temperature)
+            parsed, why = _call_gemini(prompt, schema, temperature, cache_prefix)
         else:
             continue
         if parsed is not None:
@@ -400,9 +434,7 @@ def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
     prompt = (
         _SYSTEM
         + "\n\nDADOS POR JANELA (JSON):\n" + dados
-        + "\n\n" + _TOM_GUIA
-        + ("\n\nNARRAÇÕES RECENTES (referência de VOZ e CADÊNCIA — NÃO copie o tema):\n"
-           + _NARRACOES if _NARRACOES else "")
+        # _TOM_GUIA + _NARRAÇÕES migraram para o cache_prefix (_VOZ_CACHE) — Plan 016
         + "\n\nTÉCNICA DE GANCHO E DURAÇÃO (roteiros): cada roteiro deve PRENDER nos 3 primeiros "
           "segundos (gancho visual + frase de impacto já na cara, sem introdução lenta) e ser "
           "CURTO e direto — duração-alvo 0:20–0:45 (no máximo 0:50). Corte tudo que não serve ao "
@@ -427,7 +459,7 @@ def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
           "'reels_que_mais_seguram' e entregue 'por_que_pulam' (3-5 hipóteses), 'padrao_vencedor' "
           "(o que os reels de MAIOR tempo médio têm em comum) e 'como_prender' (3-5 ações concretas)."
     )
-    parsed, reason = _call_ai(prompt, _SCHEMA_V2, 0.7)
+    parsed, reason = _call_ai(prompt, _SCHEMA_V2, 0.7, cache_prefix=_VOZ_CACHE)
     return parsed if parsed is not None else _fallback_v2(analysis_windows, reason)
 
 
@@ -852,9 +884,9 @@ def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
           "prova_social, oferta, cta (com chamada pro site) e produto. O roteiro deve ter gancho "
           "IMBATÍVEL nos 3s e ser CURTO (15–30s), feito para conversão — sem enrolação antes do "
           "gancho. Lembre: a peça vestida é real."
-        + ("\n\nVOZ (referência de cadência, NÃO copiar tema):\n" + _NARRACOES if _NARRACOES else "")
+        # VOZ (_TOM_GUIA + _NARRAÇÕES) migrou para o cache_prefix (_VOZ_CACHE) — Plan 016
     )
-    parsed, reason = _call_ai(prompt, _ADS_SCHEMA, 0.6)
+    parsed, reason = _call_ai(prompt, _ADS_SCHEMA, 0.6, cache_prefix=_VOZ_CACHE)
     return parsed if parsed is not None else _ads_fallback(ads_body, reason)
 
 

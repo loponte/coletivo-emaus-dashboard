@@ -23,11 +23,11 @@
     }
     /* ====== FICHA (folha A4 + overlay) ====== */
     /* A folha usa a PLACA (arte fixa do PSD) como fundo; os campos vivos entram por cima,
-       posicionados em % do canvas original 2469×3503. Unidades cqh/cqw escalam tudo junto
+       posicionados em % do canvas 2480×3508 (placa v2). Unidades cqh/cqw escalam tudo junto
        (tela e impressão), então o texto acompanha o tamanho da folha. */
     .ficha-sheet{
       position:relative; container-type:size; background:#fff;
-      width:100%; aspect-ratio:2469/3503;
+      width:100%; aspect-ratio:2480/3508;
       border-radius:6px; overflow:hidden;
       box-shadow:0 24px 60px -20px rgba(0,0,0,.6);
     }
@@ -40,7 +40,7 @@
     .ov.center{ justify-content:center; }
     .ov.num{ justify-content:center; }
     .ov-x{ position:absolute; display:none; align-items:center; justify-content:center;
-           color:#111; font-weight:700; letter-spacing:0;
+           color:#111; font-weight:700; letter-spacing:0; overflow:hidden;
            font-family:'HelveticaNeueBold','Helvetica Neue',Helvetica,Arial,sans-serif; }
     .ov-x.on{ display:flex; }
     /* caixas de imagem (frente/costas) na área branca */
@@ -242,7 +242,7 @@
             <div class="lg rounded-2xl p-3 sm:p-4">
               <div id="print-root" class="mx-auto" style="max-width:760px">
                 <div class="ficha-sheet" id="sheet">
-                  <img class="plate" src="assets/ficha-plate.png" alt="Ficha de produção Walk" />
+                  <img class="plate" src="assets/ficha_walk_2026v2_plate.png" alt="Ficha de produção Walk" />
                   <!-- overlay (valores, X, imagens) é injetado por app-ficha.js -->
                 </div>
               </div>

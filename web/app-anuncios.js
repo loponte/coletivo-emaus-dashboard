@@ -13,7 +13,7 @@ const ADS_NAV = [
   ['sec-ads-bridge', 'Orgânico → Anúncio', 'git-compare-arrows'],
   ['sec-ads-diagnosis', 'Diagnóstico', 'stethoscope'],
   ['sec-ads-recs', 'Recomendações', 'list-checks'],
-  ['sec-ads-script', 'Roteiro de anúncio', 'megaphone'],
+  ['sec-ads-script', 'Criar anúncio', 'megaphone'],
 ];
 
 const ADS_IMP = { alto: C.red, 'médio': C.amber, baixo: C.slate };
@@ -21,6 +21,7 @@ const ADS_FMT_COLOR = { Reels: C.pink, Carrossel: C.violet, Imagem: C.amber };
 let ADS = null;
 let ADS_WINDOW = '30d';   // Plan 005: janela selecionada no calendário
 let ADSW = null;          // janela ativa (ADS.windows[ADS_WINDOW]) com fallback a ADS
+let ADS_RANGE = null;     // {de,ate} intervalo custom (Plan 015); afeta só Investimento/CTR/trend
 
 // Links pro Meta Ads Manager (abrem o item selecionado em nova aba). Plan 006.
 const META_ACCT = () => (ADS && ADS.account && ADS.account.ad_account_id) || '';
@@ -75,6 +76,15 @@ function scaffold() {
     <section id="sec-ads-overview" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
         <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral${period}</h2></div>
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="text-slate-400">ou intervalo:</span>
+        <input id="ads-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+        <span class="text-slate-500">→</span>
+        <input id="ads-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="ads-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
+        <button id="ads-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white hidden">Limpar</button>
+        <span id="ads-range-note" class="text-xs text-brand-amber"></span>
+      </div>
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="ads-kpis"></div>
       <div class="card rounded-2xl p-5">
         <div class="flex items-center justify-between mb-4">
@@ -144,23 +154,54 @@ function scaffold() {
 
     <section id="sec-ads-script" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="megaphone" class="w-5 h-5 text-brand-amber"></i>
-        <h2 class="font-display text-lg font-semibold text-white">9 · Roteiro de anúncio</h2></div>
-      <div class="card rounded-2xl p-6 bg-gradient-to-br from-brand-amber/10 to-transparent border-brand-amber/20" id="ads-suggestion"></div>
-      <div class="space-y-4" id="ads-scripts"></div>
+        <h2 class="font-display text-lg font-semibold text-white">9 · Criar anúncio</h2>
+        <span class="ml-1 text-xs text-slate-400">a partir do que já provou que funciona</span></div>
+      <div class="grid lg:grid-cols-2 gap-4" id="ads-create"></div>
     </section>`;
 }
 
 // Plan 005: liga os botões de período (presets pré-computados no collector).
+// Plan 015: + intervalo custom De/Até (recompõe só Investimento/CTR/trend).
 function bindAdsPeriods() {
   document.querySelectorAll('.period-btn').forEach((b) =>
-    b.addEventListener('click', () => { ADS_WINDOW = b.dataset.window; render(); }));
+    b.addEventListener('click', () => { ADS_RANGE = null; $('ads-de').value=''; $('ads-ate').value=''; ADS_WINDOW = b.dataset.window; render(); }));
+  const apply = $('ads-range-apply');
+  if (apply) apply.addEventListener('click', () => {
+    const de = $('ads-de').value, ate = $('ads-ate').value;
+    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
+    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
+    ADS_RANGE = { de, ate }; render();
+  });
+  const clear = $('ads-range-clear');
+  if (clear) clear.addEventListener('click', () => {
+    ADS_RANGE = null; $('ads-de').value=''; $('ads-ate').value=''; render();
+  });
+}
+
+// Soma o gasto e tira a média do CTR da série diária da janela de 90d, no intervalo [de,ate].
+function trendInRange(de, ate) {
+  const t = (((ADS.windows && ADS.windows['90d']) || {}).trend) || [];
+  return t.filter((r) => { const x = String(r.date).slice(0, 10); return x >= de && x <= ate; });
 }
 
 function render() {
+  const custom = !!ADS_RANGE;
   // janela ativa: ADS.windows[sel] se existir; senão o formato antigo (raiz de ADS).
   ADSW = (ADS.windows && ADS.windows[ADS_WINDOW]) || ADS;
+  if (custom) {
+    const tr = trendInRange(ADS_RANGE.de, ADS_RANGE.ate);
+    const spend = tr.reduce((s, d) => s + (Number(d.spend) || 0), 0);
+    const ctrs = tr.map((d) => Number(d.ctr)).filter((v) => !Number.isNaN(v));
+    const ctr = ctrs.length ? ctrs.reduce((s, v) => s + v, 0) / ctrs.length : null;   // média simples (trend não traz impressões)
+    ADSW = { ...ADSW, overview: { ...(ADSW.overview || {}), spend, ctr }, trend: tr };
+  }
+  const note = $('ads-range-note'), clr = $('ads-range-clear');
+  if (note) note.textContent = custom
+    ? `intervalo ${dmy(ADS_RANGE.de)} a ${dmy(ADS_RANGE.ate)} · só Investimento, CTR e o gráfico refletem o intervalo; demais KPIs e campanhas seguem na janela ${ADS_WINDOW}`
+    : '';
+  if (clr) clr.classList.toggle('hidden', !custom);
   document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = b.dataset.window === ADS_WINDOW;
+    const on = !custom && b.dataset.window === ADS_WINDOW;
     b.classList.toggle('bg-brand-blue', on);
     b.classList.toggle('text-white', on);
     b.classList.toggle('text-slate-400', !on);
@@ -177,7 +218,7 @@ function render() {
   renderBridge();
   renderDiagnosis();
   renderRecs();
-  renderScript();
+  renderCriarAnuncio();
   if ($('ads-foot')) $('ads-foot').textContent = ADS.note || '';
   lucide.createIcons();
 }
@@ -230,8 +271,8 @@ function renderCampaigns() {
   if (!arr.length) { $('ads-campaigns').innerHTML = '<p class="text-sm text-slate-500">Sem campanhas no período.</p>'; return; }
   const rows = arr.slice(0, 20).map((c) => `<tr class="border-t border-line">
     <td class="py-2 pr-4 text-white">${campUrl(c.campaign_id)
-      ? `<a href="${campUrl(c.campaign_id)}" target="_blank" rel="noopener" class="hover:text-brand-blue underline-offset-2 hover:underline">${c.nome || '—'}</a>`
-      : (c.nome || '—')}</td>
+      ? `<a href="${campUrl(c.campaign_id)}" target="_blank" rel="noopener" class="hover:text-brand-blue underline-offset-2 hover:underline">${esc(c.nome || '—')}</a>`
+      : esc(c.nome || '—')}</td>
     <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full ${c.status === 'ACTIVE' ? 'bg-brand-green/15 text-brand-green' : 'bg-slate-500/15 text-slate-400'}">${c.status || '—'}</span></td>
     <td class="py-2 pr-4 text-slate-300 tnum">${brl(c.spend)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${c.results != null ? nf(c.results) : '—'}</td>
@@ -260,7 +301,7 @@ function _rankChip(r) {
 
 function adCard(ad) {
   const thumb = ad.thumbnail
-    ? `<img src="${ad.thumbnail}" alt="Criativo ${(ad.nome || '').replace(/"/g, '')}" class="w-full h-32 rounded-lg object-cover bg-ink-500" onerror="this.style.opacity=0.2;this.onerror=null">`
+    ? `<img src="${esc(ad.thumbnail)}" alt="Criativo ${esc(ad.nome)}" class="w-full h-32 rounded-lg object-cover bg-ink-500" onerror="this.style.opacity=0.2;this.onerror=null">`
     : `<div class="w-full h-32 rounded-lg bg-ink-500 grid place-items-center"><i data-lucide="image-off" class="w-6 h-6 text-slate-500"></i></div>`;
   const fCol = _freqCol(ad.frequency);
   const roas = ad.roas != null ? ad.roas.toFixed(2) + '×' : '—';
@@ -274,8 +315,8 @@ function adCard(ad) {
       ${ad.saturado ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.red}22;color:${C.red}">saturado</span>` : ''}
       ${_rankChip(ad.quality_ranking)}
     </div>
-    <p class="text-sm font-medium text-white truncate" title="${(ad.nome || '').replace(/"/g, '')}">${ad.nome || '(anúncio)'}</p>
-    <p class="text-[11px] text-slate-500 truncate">${ad.campanha || ''}</p>
+    <p class="text-sm font-medium text-white truncate" title="${esc(ad.nome)}">${esc(ad.nome || '(anúncio)')}</p>
+    <p class="text-[11px] text-slate-500 truncate">${esc(ad.campanha || '')}</p>
     <div class="grid grid-cols-3 gap-1 pt-1">
       <div><p class="text-[10px] text-slate-500">ROAS</p><p class="font-display font-bold text-white tnum text-sm">${roas}</p></div>
       <div><p class="text-[10px] text-slate-500">CTR</p><p class="font-display font-bold text-white tnum text-sm">${ad.ctr != null ? ad.ctr.toFixed(2) + '%' : '—'}</p></div>
@@ -336,11 +377,11 @@ function renderVideo() {
       <span class="w-9 text-right text-slate-300 tnum">${pct}%</span></div>`;
   arr.slice(0, 8).forEach((v) => {
     const thumb = v.thumbnail
-      ? `<img src="${v.thumbnail}" alt="Criativo ${(v.nome || '').replace(/"/g, '')}" class="w-12 h-12 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+      ? `<img src="${esc(v.thumbnail)}" alt="Criativo ${esc(v.nome)}" class="w-12 h-12 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
       : `<div class="w-12 h-12 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="video" class="w-5 h-5 text-slate-500"></i></div>`;
     const c = el('div', 'card rounded-2xl p-4');
     c.innerHTML = `<div class="flex items-center gap-3 mb-3">${thumb}
-        <div class="min-w-0 flex-1"><p class="text-sm font-medium text-white truncate">${v.nome || '(vídeo)'}</p>
+        <div class="min-w-0 flex-1"><p class="text-sm font-medium text-white truncate">${esc(v.nome || '(vídeo)')}</p>
           <p class="text-[11px] text-slate-500">hook ${v.hook_rate}% · ${nf(v.impressions)} impressões · ${v.avg_watch_s}s médios</p></div></div>
       <div class="space-y-1.5">
         ${fr(v.p25_pct, '25%', C.cyan)}${fr(v.p50_pct, '50%', C.blue)}${fr(v.p75_pct, '75%', C.violet)}${fr(v.p100_pct, '100%', C.green)}
@@ -385,8 +426,8 @@ function bridgeCard(p) {
         <span class="text-xs text-slate-500">${p.date_label || ''}</span>
         <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold" style="background:${C.green}22;color:${C.green}">score ${p.score != null ? p.score : '—'}</span>
       </div>
-      <p class="text-sm text-slate-300 truncate mt-1">${p.caption || ''}</p>
-      <p class="text-xs text-slate-500 mt-0.5">${p.motivo || ''}</p>
+      <p class="text-sm text-slate-300 truncate mt-1">${esc(p.caption || '')}</p>
+      <p class="text-xs text-slate-500 mt-0.5">${esc(p.motivo || '')}</p>
     </div>`;
   return a;
 }
@@ -421,58 +462,178 @@ function renderRecs() {
     const col = ADS_IMP[r.impacto] || C.slate;
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.blue}">${i + 1}</div>
-      <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${r.acao}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${r.impacto || '—'}</span></div>
-        <p class="text-sm text-slate-400 mt-1">${r.justificativa || ''}</p>
-        ${r.economia_projetada ? `<p class="text-xs mt-1.5 inline-flex items-center gap-1.5" style="color:${C.green}"><i data-lucide="piggy-bank" class="w-3.5 h-3.5"></i>${r.economia_projetada}</p>` : ''}</div>`;
+      <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(r.acao)}</p>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
+        <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa || '')}</p>
+        ${r.economia_projetada ? `<p class="text-xs mt-1.5 inline-flex items-center gap-1.5" style="color:${C.green}"><i data-lucide="piggy-bank" class="w-3.5 h-3.5"></i>${esc(r.economia_projetada)}</p>` : ''}</div>`;
     wrap.appendChild(c);
   });
 }
 
-// ---------- 9 · roteiro de anúncio ----------
-function renderScript() {
-  const ai = ADS.ai || {};
-  const s = ai.sugestao_anuncio, box = $('ads-suggestion');
-  if (box) {
-    if (s) {
-      box.innerHTML = `
-        <div class="flex items-center gap-2 mb-3"><i data-lucide="lightbulb" class="w-5 h-5 text-brand-amber"></i>
-          <h3 class="font-display font-bold text-white text-lg">Próximo anúncio sugerido</h3></div>
-        <div class="grid sm:grid-cols-2 gap-4 text-sm">
-          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-amber mb-1">Público-alvo</p><p class="text-slate-200">${s.publico_alvo || '—'}</p></div>
-          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-cyan mb-1">Ângulo de criativo</p><p class="text-slate-200">${s.angulo_criativo || '—'}</p></div>
-          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-green mb-1">Produto a empurrar</p><p class="text-slate-200">${s.produto_a_empurrar || '—'}</p></div>
-          <div><p class="text-[11px] font-semibold uppercase tracking-wide text-brand-violet mb-1">Baseado em</p><p class="text-slate-200">${s.baseado_em || '—'}</p></div>
-        </div>`;
-    } else {
-      box.innerHTML = '<p class="text-sm text-slate-500">Sugestão de anúncio será gerada quando houver dados de campanha.</p>';
-    }
-  }
-  const wrap = $('ads-scripts'); if (!wrap) return;
+// ---------- 9 · criar anúncio (Plan 018) ----------
+// "O que vai funcionar" = o que JÁ funciona nos dados reais. Sem roteiro gerado.
+function adWinner() {   // (A) melhor anúncio para escalar
+  const arr = (ADSW.by_ad || []).filter((a) => !a.saturado
+    && (a.frequency == null || a.frequency < 3.5) && a.roas != null && (a.results || 0) > 0);
+  return arr.sort((a, b) => (b.roas - a.roas) || ((b.ctr || 0) - (a.ctr || 0)))[0] || null;
+}
+function adVideoCandidate() {   // (B) melhor post de vídeo orgânico (já pontuado pelo collector)
+  return (ADS.candidatos_anuncio || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0))[0] || null;
+}
+
+function renderCriarAnuncio() {
+  const wrap = $('ads-create'); if (!wrap) return;
+  ensureAdModal();
   wrap.innerHTML = '';
-  const arr = ai.roteiro_anuncio || [];
-  if (!arr.length) { wrap.innerHTML = '<p class="text-sm text-slate-500">Roteiros de anúncio serão gerados pela IA quando houver dados de campanha.</p>'; return; }
-  const beats = (a) => `<ol class="text-sm text-slate-300 space-y-1.5 list-decimal list-inside marker:text-slate-500">${(a || []).map((x) => `<li>${x}</li>`).join('')}</ol>`;
-  const chip = (t) => t ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/12 text-slate-300 border border-slate-500/20">${t}</span>` : '';
-  const sec = (label, color, html) => html ? `<div><p class="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style="color:${color}">${label}</p>${html}</div>` : '';
-  arr.forEach((r, i) => {
-    const c = el('div', 'card rounded-2xl p-5 sm:p-6 space-y-4');
-    c.innerHTML = `
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-[11px] px-2 py-0.5 rounded-full bg-brand-amber/15 text-brand-amber font-semibold">Conceito ${i + 1}</span>
-        <span class="text-[11px] text-slate-500">${r.baseado_em || ''}</span>
-      </div>
-      <h3 class="font-display font-bold text-white text-xl">${r.conceito || ''}</h3>
-      <div class="flex flex-wrap gap-2">${chip(r.objetivo)}${chip(r.publico_alvo)}${chip(r.produto)}</div>
-      ${sec('Gancho (3s)', C.amber, `<p class="text-sm text-slate-200">${r.gancho_3s || ''}</p>`)}
-      ${sec('Estrutura', C.blue, beats(r.estrutura))}
-      <div class="grid sm:grid-cols-2 gap-4">
-        ${sec('Prova social', C.violet, `<p class="text-sm text-slate-200">${r.prova_social || ''}</p>`)}
-        ${sec('Oferta', C.cyan, `<p class="text-sm text-slate-200">${r.oferta || ''}</p>`)}
-      </div>
-      ${sec('CTA', C.green, `<p class="text-sm text-slate-200 font-medium">${r.cta || ''}</p>`)}`;
-    wrap.appendChild(c);
-  });
+  const w = adWinner(), c = adVideoCandidate();
+  if (w) {
+    wrap.appendChild(acCard({
+      tag: 'Escalar o que funciona', tagCol: C.green, icon: 'trending-up',
+      titulo: w.nome || 'Melhor anúncio',
+      sub: `ROAS ${w.roas != null ? w.roas.toFixed(1) + '×' : '—'} · CTR ${w.ctr != null ? w.ctr.toFixed(2) + '%' : '—'} · freq ${w.frequency != null ? w.frequency.toFixed(1) + '×' : '—'} — longe de saturar`,
+      thumb: w.thumbnail,
+      metrics: [['ROAS', w.roas != null ? w.roas.toFixed(1) + '×' : '—'], ['CTR', w.ctr != null ? w.ctr.toFixed(2) + '%' : '—'], ['Result.', nf(w.results)], ['Gasto', brl(w.spend)]],
+      onView: () => openAdPreview({ kind: 'escalar', base_ad_id: w.ad_id, titulo: w.nome,
+        copy: '', publico: w.adset || 'público do anúncio vencedor', thumb: w.thumbnail }),
+    }));
+  } else {
+    wrap.appendChild(acEmpty('Escalar o que funciona', 'Sem anúncio elegível para escalar nesta janela (todos saturados, sem ROAS ou sem resultados).'));
+  }
+  if (c) {
+    wrap.appendChild(acCard({
+      tag: 'Anúncio novo de vídeo', tagCol: C.violet, icon: 'clapperboard',
+      titulo: c.hypothesis || c.motivo || 'Post de vídeo com potencial', sub: c.motivo || '',
+      thumb: c.thumbnail,
+      metrics: [['Alcance', compact(c.reach)], ['Eng.', c.eng_rate != null ? c.eng_rate + '%' : '—'], ['Salvos', nf(c.saved)], ['T. méd.', c.avg_watch_time != null ? c.avg_watch_time + 's' : '—']],
+      onView: () => openAdPreview({ kind: 'novo', candidate_id: c.id, permalink: c.permalink,
+        titulo: c.hypothesis || 'Anúncio de vídeo', copy: (c.caption || '').slice(0, 400),
+        publico: 'público do melhor adset', thumb: c.thumbnail }),
+    }));
+  } else {
+    wrap.appendChild(acEmpty('Anúncio novo de vídeo', 'Sem candidato orgânico pontuado nesta janela.'));
+  }
+  lucide.createIcons();
+}
+
+function acCard({ tag, tagCol, icon, titulo, sub, thumb, metrics, onView }) {
+  const c = el('div', 'card rounded-2xl p-5 space-y-4 flex flex-col');
+  c.innerHTML = `
+    <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold self-start" style="background:${tagCol}22;color:${tagCol}">${esc(tag)}</span>
+    <div class="flex gap-4">
+      ${thumb ? `<img src="${esc(thumb)}" alt="" class="w-20 h-20 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=.2;this.onerror=null">`
+              : `<div class="w-20 h-20 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="${icon}" class="w-6 h-6 text-slate-500"></i></div>`}
+      <div class="min-w-0"><p class="font-semibold text-white leading-snug">${esc(titulo)}</p><p class="text-xs text-slate-400 mt-1">${esc(sub)}</p></div></div>
+    <div class="grid grid-cols-4 gap-2 text-center">
+      ${metrics.map(([k, v]) => `<div class="bg-ink-700/50 rounded-lg py-2"><p class="font-display font-bold text-white text-sm tnum">${v}</p><p class="text-[10px] text-slate-500">${k}</p></div>`).join('')}</div>
+    <button class="ac-view mt-auto cursor-pointer w-full px-3 py-2 rounded-lg bg-brand-amber/15 text-brand-amber hover:bg-brand-amber/25 inline-flex items-center justify-center gap-1.5 text-sm font-medium">
+      <i data-lucide="eye" class="w-4 h-4"></i> Planejar e ver na Meta</button>`;
+  c.querySelector('.ac-view').addEventListener('click', onView);
+  return c;
+}
+function acEmpty(tag, msg) {
+  const c = el('div', 'card rounded-2xl p-5 space-y-2');
+  c.innerHTML = `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-400 font-semibold">${tag}</span><p class="text-sm text-slate-500">${msg}</p>`;
+  return c;
+}
+
+// ---- modal de preview + publish (Plan 018) ----
+let AD_DRAFT = null;
+function ensureAdModal() {
+  if ($('ad-modal')) return;
+  const m = el('div', 'fixed inset-0 z-[60] hidden items-center justify-center p-4');
+  m.id = 'ad-modal';
+  m.innerHTML = `
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-close="1"></div>
+    <div class="relative card rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-white text-lg">Como ficaria na Meta</h3>
+        <button data-close="1" class="cursor-pointer text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <div class="flex gap-3 items-center">
+        <img id="am-thumb" alt="" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0">
+        <div class="min-w-0"><p id="am-titulo" class="font-semibold text-white text-sm"></p><p id="am-kind" class="text-xs text-slate-400"></p></div></div>
+      <label class="block"><span class="text-[11px] text-slate-400">Texto do anúncio (copy) — editável</span>
+        <textarea id="am-copy" rows="3" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue"></textarea></label>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <label class="block"><span class="text-[11px] text-slate-400">Orçamento (R$/dia)</span>
+          <input id="am-budget" type="number" min="6" value="30" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-white outline-none focus:border-brand-blue"></label>
+        <label class="block"><span class="text-[11px] text-slate-400">Duração (dias)</span>
+          <input id="am-days" type="number" min="1" value="7" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-white outline-none focus:border-brand-blue"></label></div>
+      <label class="block text-sm"><span class="text-[11px] text-slate-400">Link de destino (coletivoemaus.com)</span>
+        <input id="am-link" type="url" value="https://www.coletivoemaus.com" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-white outline-none focus:border-brand-blue"></label>
+      <div class="text-xs text-slate-300 space-y-1 bg-ink-700/40 rounded-lg p-3">
+        <p><span class="text-slate-500">Público:</span> <span id="am-pub"></span></p>
+        <p><span class="text-slate-500">Objetivo:</span> Tráfego → coletivoemaus.com <span class="text-slate-500">(Vendas/ROAS exige pixel configurado)</span></p>
+        <p><span class="text-slate-500">Conta:</span> Coletivo Emaús Campanha</p></div>
+      <div id="am-result" class="hidden text-sm rounded-lg p-3"></div>
+      <div class="flex gap-2">
+        <button id="am-cancel" data-close="1" class="cursor-pointer flex-1 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white text-sm">Fechar</button>
+        <button id="am-structure" class="cursor-pointer flex-1 px-3 py-2 rounded-lg bg-brand-blue/20 text-brand-blue hover:bg-brand-blue/30 text-sm font-semibold inline-flex items-center justify-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4"></i> Ver estrutura na Meta</button></div>
+    </div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', (e) => { if (e.target.dataset.close) closeAdModal(); });
+  $('am-structure').addEventListener('click', showAdStructure);
+  lucide.createIcons();
+}
+function closeAdModal() { const m = $('ad-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+function openAdPreview(d) {
+  ensureAdModal();
+  AD_DRAFT = d;
+  $('am-thumb').src = d.thumb || '';
+  $('am-titulo').textContent = d.titulo || 'Anúncio';
+  $('am-kind').textContent = d.kind === 'escalar' ? 'Escala o anúncio vencedor (reusa o criativo)' : 'Anúncio novo a partir do post de vídeo';
+  $('am-copy').value = d.copy || '';
+  $('am-pub').textContent = d.publico || '—';
+  const r = $('am-result'); r.classList.add('hidden'); r.textContent = '';
+  const m = $('ad-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+  lucide.createIcons();
+}
+// Renderiza o `plan` (dry-run do endpoint) como a estrutura legível que ENTRARIA na Meta.
+function metaStructureHTML(plan) {
+  const camp = plan.campaign || {}, as = plan.adset || {}, cr = plan.creative || {}, ad = plan.ad || {};
+  const budget = as.daily_budget != null ? 'R$ ' + (as.daily_budget / 100).toFixed(2).replace('.', ',') + '/dia' : '—';
+  const tgt = as.targeting || {};
+  const geo = ((tgt.geo_locations || {}).countries || []).join(', ') || 'BR';
+  const ld = (cr.object_story_spec || {}).link_data || {};
+  const creativeLine = cr.reusa_criativo_do_ad
+    ? `reusa o criativo do anúncio vencedor (id ${esc(String(cr.reusa_criativo_do_ad))})`
+    : `página ${esc(String((cr.object_story_spec || {}).page_id || '—'))} · link ${esc(ld.link || '—')} · CTA ${esc(((ld.call_to_action || {}).type) || '—')}`;
+  const copyLine = ld.message ? esc(ld.message) : '(criativo reaproveitado do vencedor)';
+  const row = (ic, t, sub) => `<div class="flex gap-3"><div class="w-7 h-7 rounded-lg bg-ink-700/60 grid place-items-center shrink-0"><i data-lucide="${ic}" class="w-4 h-4 text-brand-blue"></i></div><div class="min-w-0"><p class="text-sm text-white font-medium">${t}</p><p class="text-[11px] text-slate-400 break-words">${sub}</p></div></div>`;
+  return `<div class="space-y-3">
+    ${row('megaphone', 'Campanha', `${esc(camp.name || '')} · objetivo ${esc(camp.objective || '')} · <b class="text-amber-400">${esc(camp.status || 'PAUSED')}</b>`)}
+    ${row('layers', 'Conjunto de anúncios', `${budget} · ${esc(geo)} · idade ${tgt.age_min || 18}–${tgt.age_max || 45} · otimiza p/ ${esc(as.optimization_goal || 'LINK_CLICKS')}`)}
+    ${row('image', 'Criativo', creativeLine)}
+    ${row('file-text', 'Texto do anúncio', copyLine)}
+    ${row('badge-check', 'Anúncio', `${esc(ad.name || '')} · <b class="text-amber-400">${esc(ad.status || 'PAUSED')}</b>`)}
+  </div>`;
+}
+
+// Mostra como ficaria na Meta (NÃO publica). Usa o dry-run do endpoint (live=0) → devolve o plano.
+function showAdStructure() {
+  if (!AD_DRAFT) return;
+  const payload = {
+    kind: AD_DRAFT.kind, base_ad_id: AD_DRAFT.base_ad_id || null, candidate_id: AD_DRAFT.candidate_id || null,
+    permalink: AD_DRAFT.permalink || null, copy: $('am-copy').value, link: $('am-link').value,
+    daily_budget: Number($('am-budget').value) || 30, days: Number($('am-days').value) || 7,
+    objective: 'OUTCOME_TRAFFIC', status: 'PAUSED', live: 0,   // nunca publica — só preview
+  };
+  const r = $('am-result'); r.classList.remove('hidden');
+  r.className = 'text-sm rounded-lg p-3 bg-ink-700/60 text-slate-300';
+  r.textContent = 'Montando a estrutura…';
+  fetch('api/ads_publish.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+    .then((res) => res.json().then((j) => ({ ok: res.ok, j })).catch(() => ({ ok: false, j: null })))
+    .then(({ ok, j }) => {
+      if (ok && j && j.ok && j.plan) {
+        r.className = 'rounded-lg p-3 bg-ink-700/40 space-y-3';
+        r.innerHTML = `<p class="text-[11px] text-slate-400 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-brand-green"></i> Nada é enviado à Meta — só o preview. Entraria <b>PAUSADA</b>, sem gastar.</p>${metaStructureHTML(j.plan)}`;
+        lucide.createIcons();
+      } else {
+        r.className = 'text-sm rounded-lg p-3 bg-brand-red/15 text-brand-red';
+        r.textContent = (j && (j.error || j.message)) || 'Não consegui montar a estrutura.';
+      }
+    })
+    .catch(() => { r.className = 'text-sm rounded-lg p-3 bg-brand-red/15 text-brand-red'; r.textContent = 'Endpoint indisponível.'; });
 }
 
 // ---------- nav / spy ----------

@@ -6,6 +6,7 @@
 const LOJA_NAV = [
   ['sec-loja-top', 'O que mais sai', 'flame'],
   ['sec-loja-actions', 'Ações pendentes', 'clipboard-list'],
+  ['sec-loja-pedidos', 'Pedidos', 'receipt'],
   ['sec-loja-ranking', 'Ranking de vendas', 'trophy'],
   ['sec-loja-stock', 'Estoque', 'package'],
   ['sec-loja-customers', 'Clientes', 'user-round'],
@@ -23,10 +24,15 @@ const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noope
 
 let LOJA = null;
 let LOJA_WINDOW = '30d';
+let LOJA_RANGE = null;   // {de,ate} 'YYYY-MM-DD' — intervalo custom (Plan 014); null = janela 7/30/90
 // Estado da seção Clientes (Plan 010).
 let CLI_FILTER = 'todos';
 let CLI_PER = 25;
 let CLI_PAGE = 1;
+// Estado da seção Pedidos (Plan 013).
+const PED_F = { numero: '', de: '', ate: '', email: '', situacao: '', forma_pagamento: '', forma_envio: '', cep: '', rastreamento: '', sku: '', cupom: '', utm: '' };
+let PED_PER = 25;
+let PED_PAGE = 1;
 
 async function boot() {
   buildTopNav('loja');
@@ -47,6 +53,7 @@ async function boot() {
     scaffold();
     bindPeriods();
     bindCustomerControls();
+    bindPedidoControls();
     renderStaticLoja();
     renderWindow();
     setupSpy();
@@ -77,6 +84,15 @@ function scaffold() {
     <section id="sec-loja-top" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="flame" class="w-5 h-5 text-brand-amber"></i>
         <h2 class="font-display text-lg font-semibold text-white">1 · O que mais sai</h2></div>
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="text-slate-400">ou intervalo:</span>
+        <input id="loja-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+        <span class="text-slate-500">→</span>
+        <input id="loja-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="loja-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
+        <button id="loja-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white hidden">Limpar</button>
+        <span id="loja-range-label" class="text-xs text-brand-amber ml-1"></span>
+      </div>
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="loja-kpis"></div>
       <div class="card rounded-2xl p-5">
         <div class="flex items-center justify-between mb-4">
@@ -92,9 +108,43 @@ function scaffold() {
       <div class="grid gap-3" id="loja-actions"></div>
     </section>
 
+    <section id="sec-loja-pedidos" class="scroll-mt-24 space-y-4">
+      <div class="flex items-center gap-2"><i data-lucide="receipt" class="w-5 h-5 text-brand-cyan"></i>
+        <h2 class="font-display text-lg font-semibold text-white">3 · Pedidos</h2>
+        <span class="ml-1 text-xs text-slate-400" id="ped-count"></span></div>
+      <div class="card rounded-2xl p-4 space-y-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Número</span><input id="pf-numero" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue" placeholder="nº do pedido"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Data de</span><input id="pf-de" type="date" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Data até</span><input id="pf-ate" type="date" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">E-mail</span><input id="pf-email" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue" placeholder="e-mail do cliente"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Situação</span><select id="pf-situacao" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue"></select></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Forma de pagamento</span><select id="pf-forma_pagamento" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue"></select></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Forma de envio</span><select id="pf-forma_envio" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue"></select></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">SKU do produto</span><input id="pf-sku" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue" placeholder="SKU"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">CEP</span><input id="pf-cep" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue" placeholder="só números"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Rastreamento</span><input id="pf-rastreamento" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue" placeholder="código"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Cupom</span><input id="pf-cupom" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue" placeholder="cupom"></label>
+          <label class="block"><span class="block text-[11px] text-slate-400 mb-1">UTM Campaign</span><input id="pf-utm" class="w-full bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue" placeholder="utm"></label>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="ped-clear" class="cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-ink-700/60 text-slate-300 hover:text-white inline-flex items-center gap-1.5"><i data-lucide="eraser" class="w-4 h-4"></i> Limpar filtros</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <label class="text-xs text-slate-400">por página
+              <select id="ped-per" class="ml-1 bg-ink-700/60 border border-line rounded-lg px-2 py-1 text-sm text-white">
+                <option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+            <button id="export-pedidos" class="cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-brand-green/15 text-brand-green hover:bg-brand-green/25 inline-flex items-center gap-1.5">
+              <i data-lucide="file-down" class="w-4 h-4"></i> Exportar Excel</button>
+          </div>
+        </div>
+      </div>
+      <div class="card rounded-2xl p-5 overflow-x-auto"><div id="pedidos"></div></div>
+      <div class="flex items-center justify-center gap-1 flex-wrap" id="pedidos-pager"></div>
+    </section>
+
     <section id="sec-loja-ranking" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="trophy" class="w-5 h-5 text-brand-amber"></i>
-        <h2 class="font-display text-lg font-semibold text-white">3 · Ranking de vendas</h2></div>
+        <h2 class="font-display text-lg font-semibold text-white">4 · Ranking de vendas</h2></div>
       <div class="grid lg:grid-cols-2 gap-4">
         <div class="card rounded-2xl p-5"><h3 class="font-medium text-white mb-3">Mais vendidos (quantidade)</h3>
           <div id="rank-qty" class="space-y-2"></div></div>
@@ -105,7 +155,7 @@ function scaffold() {
 
     <section id="sec-loja-stock" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="package" class="w-5 h-5 text-brand-cyan"></i>
-        <h2 class="font-display text-lg font-semibold text-white">4 · Estoque</h2></div>
+        <h2 class="font-display text-lg font-semibold text-white">5 · Estoque</h2></div>
       <div class="grid lg:grid-cols-3 gap-4">
         <div class="card rounded-2xl p-5 border-brand-red/20"><h3 class="font-medium text-brand-red mb-3 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Zerado</h3><div id="stock-zero" class="space-y-2"></div></div>
         <div class="card rounded-2xl p-5 border-brand-amber/20"><h3 class="font-medium text-brand-amber mb-3 flex items-center gap-2"><i data-lucide="trending-down" class="w-4 h-4"></i> Estoque baixo</h3><div id="stock-low" class="space-y-2"></div></div>
@@ -115,7 +165,7 @@ function scaffold() {
 
     <section id="sec-loja-customers" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="user-round" class="w-5 h-5 text-brand-violet"></i>
-        <h2 class="font-display text-lg font-semibold text-white">5 · Clientes</h2>
+        <h2 class="font-display text-lg font-semibold text-white">6 · Clientes</h2>
         <span class="ml-1 text-xs text-slate-400" id="cli-count"></span></div>
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex gap-1 flex-wrap" id="cli-filters">
@@ -138,7 +188,7 @@ function scaffold() {
 
     <section id="sec-loja-ai" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-brand-cyan"></i>
-        <h2 class="font-display text-lg font-semibold text-white">6 · Sugestões da IA — vender mais</h2>
+        <h2 class="font-display text-lg font-semibold text-white">7 · Sugestões da IA — vender mais</h2>
         <span class="ml-2 text-[11px] px-2 py-0.5 rounded-full bg-ink-600 text-slate-400" id="loja-ai-badge">IA</span></div>
       <div class="grid lg:grid-cols-2 gap-4">
         <div class="card rounded-2xl p-5 border-brand-green/20"><h3 class="font-medium text-brand-green mb-3 flex items-center gap-2"><i data-lucide="circle-check" class="w-4 h-4"></i> O que está indo bem</h3><ul class="space-y-2 text-sm text-slate-300" id="loja-diag-ok"></ul></div>
@@ -157,25 +207,65 @@ function renderStaticLoja() {
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;
   renderStock();
+  renderPedidos();
   renderCustomers();
   renderAI();
   if ($('loja-foot')) $('loja-foot').textContent = LOJA.note || '';
 }
 
 // ---------- janelado (7/30/90d) ----------
+// Agrega KPIs + ranking a partir dos pedidos crus (Plan 013) num intervalo [de,ate].
+// Mesma forma de LOJA.windows[w] → renderKPIs/MaisVendidos/Ranking funcionam sem mudança.
+function windowFromRange(de, ate) {
+  const ped = (LOJA.pedidos || []).filter((p) => {
+    const d = String(p.data || '').slice(0, 10);
+    return d && d >= de && d <= ate;
+  });
+  const receita = ped.reduce((s, p) => s + (Number(p.total) || 0), 0);
+  const n = ped.length;
+  const cliCount = {};
+  const by = {};
+  ped.forEach((p) => {
+    if (p.cliente_id) cliCount[p.cliente_id] = (cliCount[p.cliente_id] || 0) + 1;
+    (p.itens || []).forEach((it) => {
+      const pid = String(it.produto_id || it.sku || it.nome || '—');
+      const b = (by[pid] ||= { nome: it.nome || '(produto)', sku: it.sku || '', qty: 0, receita: 0, produto_id: it.produto_id });
+      b.qty += Number(it.qtd) || 0;
+      b.receita += Number(it.subtotal) || 0;
+    });
+  });
+  const nCli = Object.keys(cliCount).length;
+  const recompra = nCli ? Math.round(Object.values(cliCount).filter((x) => x >= 2).length / nCli * 100) : null;
+  const vals = Object.values(by);
+  return {
+    overview: { pedidos: n, receita, ticket_medio: n ? receita / n : 0, recompra_pct: n ? recompra : null },
+    mais_vendidos: [...vals].sort((a, b) => b.qty - a.qty),
+    ranking_receita: [...vals].sort((a, b) => b.receita - a.receita),
+  };
+}
+
 function renderWindow() {
+  const custom = !!LOJA_RANGE;
   document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = b.dataset.window === LOJA_WINDOW;
+    const on = !custom && b.dataset.window === LOJA_WINDOW;
     b.classList.toggle('bg-brand-blue', on);
     b.classList.toggle('text-white', on);
     b.classList.toggle('text-slate-400', !on);
   });
-  const win = (LOJA.windows || {})[LOJA_WINDOW] || {};
+  const lbl = $('loja-range-label'); const clr = $('loja-range-clear');
+  if (custom) {
+    if (lbl) lbl.textContent = `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · IA segue em 7/30/90d`;
+    if (clr) clr.classList.remove('hidden');
+  } else {
+    if (lbl) lbl.textContent = '';
+    if (clr) clr.classList.add('hidden');
+  }
+  const win = custom ? windowFromRange(LOJA_RANGE.de, LOJA_RANGE.ate) : ((LOJA.windows || {})[LOJA_WINDOW] || {});
   renderKPIs(win);
   renderMaisVendidos(win);
   renderActions(win);
   renderRanking(win);
-  renderDiagRecs(LOJA_WINDOW);
+  renderDiagRecs(LOJA_WINDOW);   // IA fica na janela fixa; intervalo não roda IA (sem custo por chamada)
   lucide.createIcons();
 }
 
@@ -209,8 +299,8 @@ function renderMaisVendidos(win) {
 function prodRow(p, metric) {
   const val = metric === 'qty' ? `${nf(p.qty)} <span class="text-xs text-slate-400 font-normal">un.</span>` : brl(p.receita);
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), p.nome || '—')}</p>
-      <p class="text-[11px] text-slate-500">${p.sku || ''}</p></div>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), esc(p.nome || '—'))}</p>
+      <p class="text-[11px] text-slate-500">${esc(p.sku || '')}</p></div>
     <p class="font-display font-bold text-white tnum shrink-0">${val}</p></div>`;
 }
 
@@ -230,9 +320,9 @@ function renderActions(win) {
     const col = PRIO[a.prioridade] || C.slate;
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-9 h-9 rounded-lg shrink-0" style="background:${col}1f"><i data-lucide="${ico[a.tipo] || 'circle-dot'}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
-      <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${a.titulo}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">${a.prioridade || ''}</span></div>
-        <p class="text-sm text-slate-400 mt-1">${a.detalhe || ''}</p></div>`;
+      <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(a.titulo)}</p>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">${esc(a.prioridade || '')}</span></div>
+        <p class="text-sm text-slate-400 mt-1">${esc(a.detalhe || '')}</p></div>`;
     wrap.appendChild(c);
   });
 }
@@ -240,8 +330,8 @@ function renderActions(win) {
 // ---------- point-in-time (estoque, clientes, IA) ----------
 function stockRow(p, extra) {
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), p.nome || '—')}</p>
-      <p class="text-[11px] text-slate-500">${p.sku || ''}</p></div>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), esc(p.nome || '—'))}</p>
+      <p class="text-[11px] text-slate-500">${esc(p.sku || '')}</p></div>
     <p class="text-xs text-slate-300 tnum shrink-0">${extra}</p></div>`;
 }
 
@@ -275,7 +365,7 @@ function renderCustomers() {
   const slice = all.slice((CLI_PAGE - 1) * CLI_PER, CLI_PAGE * CLI_PER);
   if (!slice.length) { $('customers').innerHTML = '<p class="text-sm text-slate-500">Nenhum cliente no filtro.</p>'; $('customers-pager').innerHTML = ''; return; }
   const rows = slice.map((c) => `<tr class="border-t border-line">
-    <td class="py-2 pr-4 text-white">${liLink(cliUrl(c.cliente_id), c.nome_completo || '—')}</td>
+    <td class="py-2 pr-4 text-white">${liLink(cliUrl(c.cliente_id), esc(c.nome_completo || '—'))}</td>
     <td class="py-2 pr-4">${c.atacado
       ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}22;color:${C.amber}">Atacado</span>`
       : `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.slate}22;color:${C.slate}">Varejo</span>`}</td>
@@ -355,6 +445,143 @@ function exportClientesExcel() {
   URL.revokeObjectURL(url);
 }
 
+// ---------- Pedidos (Plan 013): lista + filtros + paginação + export ----------
+function pedidosAll() { return LOJA.pedidos || []; }
+
+function pedidosFiltrados() {
+  const f = PED_F;
+  const inc = (v, q) => String(v == null ? '' : v).toLowerCase().includes(q.toLowerCase());
+  return pedidosAll().filter((p) => {
+    if (f.numero && !inc(p.numero, f.numero)) return false;
+    const d = String(p.data || '').slice(0, 10);
+    if (f.de && (!d || d < f.de)) return false;
+    if (f.ate && (!d || d > f.ate)) return false;
+    if (f.email && !inc(p.email, f.email)) return false;
+    if (f.situacao && p.situacao !== f.situacao) return false;
+    if (f.forma_pagamento && p.forma_pagamento !== f.forma_pagamento) return false;
+    if (f.forma_envio && p.forma_envio !== f.forma_envio) return false;
+    if (f.cep && !inc(String(p.cep || '').replace(/\D/g, ''), f.cep.replace(/\D/g, ''))) return false;
+    if (f.rastreamento && !inc(p.rastreamento, f.rastreamento)) return false;
+    if (f.sku && !(p.skus || []).some((s) => inc(s, f.sku))) return false;
+    if (f.cupom && !inc(p.cupom, f.cupom)) return false;
+    if (f.utm && !inc(p.utm_campaign, f.utm)) return false;
+    return true;
+  });
+}
+
+// Popula os <select> de Situação/Forma de pagamento/Forma de envio com os valores distintos.
+function fillPedidoSelects() {
+  const distinct = (key) => [...new Set(pedidosAll().map((p) => p[key]).filter(Boolean))]
+    .sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
+  [['pf-situacao', 'situacao'], ['pf-forma_pagamento', 'forma_pagamento'], ['pf-forma_envio', 'forma_envio']].forEach(([id, key]) => {
+    const sel = $(id); if (!sel) return;
+    sel.innerHTML = '<option value="">Todas</option>'
+      + distinct(key).map((v) => `<option value="${String(v).replace(/"/g, '&quot;')}">${v}</option>`).join('');
+  });
+}
+
+function renderPedidos() {
+  const all = pedidosFiltrados();
+  if ($('ped-count')) $('ped-count').textContent = `· ${nf(all.length)} no filtro`;
+  const pages = Math.max(1, Math.ceil(all.length / PED_PER));
+  if (PED_PAGE > pages) PED_PAGE = pages;
+  const slice = all.slice((PED_PAGE - 1) * PED_PER, PED_PAGE * PED_PER);
+  if (!slice.length) { $('pedidos').innerHTML = '<p class="text-sm text-slate-500">Nenhum pedido no filtro.</p>'; $('pedidos-pager').innerHTML = ''; return; }
+  const rows = slice.map((p) => {
+    const itens = (p.itens || []).map((i) => `${i.qtd}× ${esc(i.nome || i.sku || '—')}`).join(' · ');
+    const motoboy = String(p.forma_envio || '').toLowerCase() === 'motoboy';
+    return `<tr class="border-t border-line align-top">
+      <td class="py-2 pr-4 text-white tnum">${p.numero ?? '—'}</td>
+      <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data)}</td>
+      <td class="py-2 pr-4 text-white">${liLink(cliUrl(p.cliente_id), esc(p.cliente_nome || '—'))}<br><span class="text-[11px] text-slate-500">${esc(p.email || '')}</span></td>
+      <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap" style="background:${C.slate}22;color:${C.slate}">${esc(p.situacao || '—')}</span></td>
+      <td class="py-2 pr-4 text-slate-300">${motoboy ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}22;color:${C.amber}">${esc(p.forma_envio)}</span>` : esc(p.forma_envio || '—')}</td>
+      <td class="py-2 pr-4 text-slate-400">${esc(p.forma_pagamento || '—')}</td>
+      <td class="py-2 pr-4 text-white tnum whitespace-nowrap">${brl(p.total)}</td>
+      <td class="py-2 text-[11px] text-slate-500 max-w-[260px] truncate" title="${itens}">${itens}</td></tr>`;
+  }).join('');
+  $('pedidos').innerHTML = `<table class="w-full text-sm min-w-[920px]">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-2 pr-4 font-medium">Nº</th><th class="pb-2 pr-4 font-medium">Data</th>
+      <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Situação</th>
+      <th class="pb-2 pr-4 font-medium">Envio</th><th class="pb-2 pr-4 font-medium">Pagamento</th>
+      <th class="pb-2 pr-4 font-medium">Total</th><th class="pb-2 font-medium">Itens</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+  renderPedidosPager(pages);
+}
+
+function renderPedidosPager(pages) {
+  const wrap = $('pedidos-pager'); if (!wrap) return;
+  if (pages <= 1) { wrap.innerHTML = ''; return; }
+  const btn = (label, page, on, dis) =>
+    `<button class="ped-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
+  const span = 9;
+  let start = Math.max(1, PED_PAGE - Math.floor(span / 2));
+  let end = Math.min(pages, start + span);
+  start = Math.max(1, end - span);
+  let html = btn('‹', PED_PAGE - 1, false, PED_PAGE === 1);
+  if (start > 1) html += btn('1', 1, PED_PAGE === 1, false) + '<span class="text-slate-600 px-1">…</span>';
+  for (let p = start; p <= end; p++) html += btn(String(p), p, p === PED_PAGE, false);
+  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, PED_PAGE === pages, false);
+  html += btn('›', PED_PAGE + 1, false, PED_PAGE === pages);
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.ped-page[data-page]').forEach((b) =>
+    b.addEventListener('click', () => { PED_PAGE = parseInt(b.dataset.page, 10); renderPedidos(); }));
+}
+
+// Liga filtros + por-página + limpar + export (chamado uma vez no boot).
+const PED_BIND = [['pf-numero', 'numero'], ['pf-de', 'de'], ['pf-ate', 'ate'], ['pf-email', 'email'],
+  ['pf-situacao', 'situacao'], ['pf-forma_pagamento', 'forma_pagamento'], ['pf-forma_envio', 'forma_envio'],
+  ['pf-cep', 'cep'], ['pf-rastreamento', 'rastreamento'], ['pf-sku', 'sku'], ['pf-cupom', 'cupom'], ['pf-utm', 'utm']];
+function bindPedidoControls() {
+  fillPedidoSelects();
+  PED_BIND.forEach(([id, key]) => {
+    const e = $(id); if (!e) return;
+    const ev = (e.tagName === 'SELECT' || e.type === 'date') ? 'change' : 'input';
+    e.addEventListener(ev, () => { PED_F[key] = e.value.trim(); PED_PAGE = 1; renderPedidos(); });
+  });
+  const clr = $('ped-clear');
+  if (clr) clr.addEventListener('click', () => {
+    Object.keys(PED_F).forEach((k) => { PED_F[k] = ''; });
+    PED_BIND.forEach(([id]) => { const e = $(id); if (e) e.value = ''; });
+    PED_PAGE = 1; renderPedidos();
+  });
+  const per = $('ped-per');
+  if (per) per.addEventListener('change', () => { PED_PER = parseInt(per.value, 10) || 25; PED_PAGE = 1; renderPedidos(); });
+  const exp = $('export-pedidos');
+  if (exp) exp.addEventListener('click', exportPedidosExcel);
+}
+
+// Exporta os pedidos do FILTRO atual para CSV (Excel pt-BR: BOM UTF-8 + ';').
+function exportPedidosExcel() {
+  const rows = pedidosFiltrados();
+  const cols = [
+    ['Número', (p) => p.numero ?? ''],
+    ['Data', (p) => dmy(p.data)],
+    ['Cliente', (p) => p.cliente_nome || ''],
+    ['E-mail', (p) => p.email || ''],
+    ['Situação', (p) => p.situacao || ''],
+    ['Forma de envio', (p) => p.forma_envio || ''],
+    ['Forma de pagamento', (p) => p.forma_pagamento || ''],
+    ['CEP', (p) => p.cep || ''],
+    ['Rastreamento', (p) => p.rastreamento || ''],
+    ['Cupom', (p) => p.cupom || ''],
+    ['UTM', (p) => p.utm_campaign || ''],
+    ['Total (R$)', (p) => (p.total ?? 0).toFixed(2).replace('.', ',')],
+    ['Itens', (p) => (p.itens || []).map((i) => `${i.qtd}x ${i.nome || i.sku || ''}`).join(' | ')],
+  ];
+  const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const head = cols.map((c) => esc(c[0])).join(';');
+  const body = rows.map((p) => cols.map(([, f]) => esc(f(p))).join(';')).join('\r\n');
+  const csv = '﻿' + head + '\r\n' + body;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'pedidos.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function renderAI() {
   // Só o selinho do provedor aqui; diag+recs são por janela (Plan 004) em renderDiagRecs.
   const ai = LOJA.ai || {};
@@ -377,9 +604,9 @@ function renderDiagRecs(win) {
     const col = PRIO[r.impacto] || C.slate;
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.green}">${i + 1}</div>
-      <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${r.acao}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${r.impacto || '—'}</span></div>
-        <p class="text-sm text-slate-400 mt-1">${r.justificativa || ''}</p></div>`;
+      <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(r.acao)}</p>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
+        <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa || '')}</p></div>`;
     wrap.appendChild(c);
   });
   lucide.createIcons();
@@ -388,7 +615,18 @@ function renderDiagRecs(win) {
 // ---------- nav/spy/period ----------
 function bindPeriods() {
   document.querySelectorAll('.period-btn').forEach((b) =>
-    b.addEventListener('click', () => { LOJA_WINDOW = b.dataset.window; renderWindow(); }));
+    b.addEventListener('click', () => { LOJA_RANGE = null; LOJA_WINDOW = b.dataset.window; renderWindow(); }));
+  const apply = $('loja-range-apply');
+  if (apply) apply.addEventListener('click', () => {
+    const de = $('loja-de').value, ate = $('loja-ate').value;
+    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
+    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
+    LOJA_RANGE = { de, ate }; renderWindow();
+  });
+  const clear = $('loja-range-clear');
+  if (clear) clear.addEventListener('click', () => {
+    LOJA_RANGE = null; $('loja-de').value = ''; $('loja-ate').value = ''; renderWindow();
+  });
 }
 
 function buildSectionNav(items) {

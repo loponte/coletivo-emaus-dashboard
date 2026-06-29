@@ -117,6 +117,15 @@
             <i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
             <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral do período</h2>
           </div>
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="text-slate-400">ou intervalo:</span>
+            <input id="org-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+            <span class="text-slate-500">→</span>
+            <input id="org-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+            <button id="org-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
+            <button id="org-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white hidden">Limpar</button>
+            <span id="org-range-note" class="text-xs text-brand-amber"></span>
+          </div>
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="kpi-cards"></div>
           <div class="card rounded-2xl p-5">
             <div class="flex items-center justify-between mb-4">

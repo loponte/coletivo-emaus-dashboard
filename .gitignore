@@ -30,3 +30,10 @@ _backup_singlepage/
 
 # NÃO ignorar: data/history/*.jsonl (persistidos entre runs do Actions)
 #               web/data/dashboard.json (artefato público servido)
+
+# Fontes de design pesadas (PSD/PDF/variantes) — NÃO vão pro host público.
+# Só o PNG exportado que o app usa (ficha_walk_2026v2_plate.png) é versionado.
+web/assets/*.psd
+web/assets/fica_walk_2026v2_A4.pdf
+web/assets/fica_walk_2026v2_A4_comCampos.pdf
+web/assets/ficha_walk_2026v2_plateV.png

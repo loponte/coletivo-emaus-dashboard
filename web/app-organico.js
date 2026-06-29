@@ -18,6 +18,7 @@ const NAV = [
 
 let DATA = null;
 let WINDOW = '30d';
+let ORG_RANGE = null;   // {de,ate} intervalo custom (Plan 015); null = janela 7/30/90
 
 // ---------- boot ----------
 async function boot() {
@@ -59,6 +60,18 @@ function buildNav() {
   // seletor de período (só o Orgânico tem janelas 7/30/90d)
   document.querySelectorAll('.period-btn').forEach((b) =>
     b.addEventListener('click', () => setWindow(b.dataset.window)));
+  // intervalo custom De/Até (Plan 015) — afeta só os KPIs de série + gráficos diários
+  const apply = $('org-range-apply');
+  if (apply) apply.addEventListener('click', () => {
+    const de = $('org-de').value, ate = $('org-ate').value;
+    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
+    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
+    ORG_RANGE = { de, ate }; applyOrgView();
+  });
+  const clear = $('org-range-clear');
+  if (clear) clear.addEventListener('click', () => {
+    ORG_RANGE = null; $('org-de').value = ''; $('org-ate').value = ''; applyOrgView();
+  });
 }
 
 // ---------- static (não-janelado) ----------
@@ -184,29 +197,29 @@ function renderAI() {
 
   $('scripts').innerHTML = '';
   const sec = (label, color, html) => html ? `<div><p class="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style="color:${color}">${label}</p>${html}</div>` : '';
-  const beats = (arr, tag, cls) => `<${tag} class="${cls}">${(arr || []).map((s) => `<li>${s}</li>`).join('')}</${tag}>`;
-  const chip = (t) => t ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/12 text-slate-300 border border-slate-500/20">${t}</span>` : '';
+  const beats = (arr, tag, cls) => `<${tag} class="${cls}">${(arr || []).map((s) => `<li>${esc(s)}</li>`).join('')}</${tag}>`;
+  const chip = (t) => t ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/12 text-slate-300 border border-slate-500/20">${esc(t)}</span>` : '';
   (ai.roteiros || []).forEach((r, i) => {
     const c = el('div', 'card rounded-2xl p-5 sm:p-6 space-y-4');
     c.innerHTML = `
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2 py-0.5 rounded-full bg-brand-cyan/15 text-brand-cyan font-semibold">Roteiro ${i + 1}</span>
-        <span class="text-[11px] text-slate-500">${r.baseado_em || ''}</span>
+        <span class="text-[11px] text-slate-500">${esc(r.baseado_em || '')}</span>
       </div>
-      <h3 class="font-display font-bold text-white text-xl">${r.titulo || ''}</h3>
-      ${r.por_que_esse_padrao ? `<p class="text-sm text-slate-400 italic">${r.por_que_esse_padrao}</p>` : ''}
+      <h3 class="font-display font-bold text-white text-xl">${esc(r.titulo || '')}</h3>
+      ${r.por_que_esse_padrao ? `<p class="text-sm text-slate-400 italic">${esc(r.por_que_esse_padrao)}</p>` : ''}
       <div class="flex flex-wrap gap-2">${chip(r.tema)}${chip(r.objetivo)}${chip(r.duracao)}</div>
       <div class="grid sm:grid-cols-2 gap-4">
-        ${sec('Gancho', C.amber, `<p class="text-sm text-slate-200">${r.gancho || ''}</p>`)}
-        ${sec('Setup', C.cyan, `<p class="text-sm text-slate-200">${r.setup || ''}</p>`)}
+        ${sec('Gancho', C.amber, `<p class="text-sm text-slate-200">${esc(r.gancho || '')}</p>`)}
+        ${sec('Setup', C.cyan, `<p class="text-sm text-slate-200">${esc(r.setup || '')}</p>`)}
       </div>
       ${sec('Desenvolvimento', C.blue, beats(r.desenvolvimento, 'ol', 'text-sm text-slate-300 space-y-1.5 list-decimal list-inside marker:text-slate-500'))}
-      ${sec('Virada · mensagem', C.violet, `<p class="text-sm text-slate-200">${r.virada || ''}</p>`)}
-      ${sec('CTA', C.green, `<p class="text-sm text-slate-200 font-medium">${r.cta || ''}</p>`)}
+      ${sec('Virada · mensagem', C.violet, `<p class="text-sm text-slate-200">${esc(r.virada || '')}</p>`)}
+      ${sec('CTA', C.green, `<p class="text-sm text-slate-200 font-medium">${esc(r.cta || '')}</p>`)}
       ${r.cena_a_cena && r.cena_a_cena.length ? sec('Cena a cena', C.pink, beats(r.cena_a_cena, 'ul', 'text-xs text-slate-400 space-y-1 list-disc list-inside marker:text-slate-600')) : ''}
       ${r.legenda ? `<div class="rounded-xl bg-slate-500/10 border border-slate-500/20 p-3">
         <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Legenda IG</p>
-        <p class="text-sm text-slate-200">${r.legenda}</p></div>` : ''}`;
+        <p class="text-sm text-slate-200">${esc(r.legenda)}</p></div>` : ''}`;
     $('scripts').appendChild(c);
   });
 
@@ -237,10 +250,10 @@ function renderDiagRecs(win) {
       <div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.blue}">${i + 1}</div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
-          <p class="font-semibold text-white">${r.acao}</p>
-          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${r.impacto}</span>
+          <p class="font-semibold text-white">${esc(r.acao)}</p>
+          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto)}</span>
         </div>
-        <p class="text-sm text-slate-400 mt-1">${r.justificativa}</p>
+        <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa)}</p>
       </div>`;
     wrap.appendChild(c);
   });
@@ -248,16 +261,47 @@ function renderDiagRecs(win) {
 }
 
 // ---------- janelado (muda com 7/30/90d) ----------
+// Agrega os KPIs de série a partir da série diária da janela de 90d, num intervalo [de,ate].
+function dailyInRange(de, ate) {
+  const d90 = ((DATA.analysis.windows['90d'] || {}).daily) || [];
+  return d90.filter((r) => { const x = String(r.date).slice(0, 10); return x >= de && x <= ate; });
+}
+function overviewFromDaily(daily) {
+  const sum = (k) => daily.reduce((s, d) => s + (Number(d[k]) || 0), 0);
+  const reach = sum('reach'), eng = sum('engagement');
+  return { posts: sum('posts'), reach, views: sum('views'), engagement: eng,
+           eng_rate: reach ? Math.round(eng / reach * 1000) / 10 : 0, delta: {} };  // sem base anterior no intervalo
+}
+
 function setWindow(w) {
   WINDOW = w;
-  renderDiagRecs(w);
+  ORG_RANGE = null;            // clicar num preset cancela o intervalo
+  $('org-de').value = ''; $('org-ate').value = '';
+  applyOrgView();
+}
+
+// Render unificado: usa a janela 7/30/90 ou, se ORG_RANGE, recompõe os KPIs de série/gráficos
+// diários pelo intervalo. Rankings (top/low), retenção, timing e IA seguem SEMPRE na janela.
+function applyOrgView() {
+  renderDiagRecs(WINDOW);
+  const custom = !!ORG_RANGE;
   document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = b.dataset.window === w;
+    const on = !custom && b.dataset.window === WINDOW;
     b.classList.toggle('bg-brand-blue', on);
     b.classList.toggle('text-white', on);
     b.classList.toggle('text-slate-400', !on);
   });
-  const win = DATA.analysis.windows[w];
+  let win = DATA.analysis.windows[WINDOW];
+  const note = $('org-range-note'), clr = $('org-range-clear');
+  if (custom) {
+    const daily = dailyInRange(ORG_RANGE.de, ORG_RANGE.ate);
+    win = { ...win, overview: overviewFromDaily(daily), daily };   // série pelo intervalo; resto pela janela
+    if (note) note.textContent = `intervalo ${dmy(ORG_RANGE.de)} a ${dmy(ORG_RANGE.ate)} · ${daily.length} dia(s) · posts/retenção/IA seguem na janela ${WINDOW}`;
+    if (clr) clr.classList.remove('hidden');
+  } else {
+    if (note) note.textContent = '';
+    if (clr) clr.classList.add('hidden');
+  }
   renderKPIs(win);
   renderOverviewChart(win);
   renderEngagement(win);
@@ -332,7 +376,7 @@ function postCard(p, metric) {
     ? `${nf(p.reach)} <span class="text-xs text-slate-400 font-normal">alcance</span>`
     : `${nf(p.engagement)} <span class="text-xs text-slate-400 font-normal">interações</span>`;
   const thumb = p.thumbnail
-    ? `<img src="${p.thumbnail}" alt="Miniatura do post de ${p.date_label}" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+    ? `<img src="${esc(p.thumbnail)}" alt="Miniatura do post de ${esc(p.date_label)}" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
     : `<div class="w-16 h-16 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
   const a = el('a', 'card rounded-xl p-3 flex gap-3 items-center hover:border-brand-blue/40 transition-colors cursor-pointer');
   if (p.permalink) { a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener'; }
@@ -343,7 +387,7 @@ function postCard(p, metric) {
         <span class="text-xs text-slate-500">${p.date_label}</span>
       </div>
       <p class="font-display font-bold text-white tnum mt-1">${main}</p>
-      <p class="text-xs text-slate-500 truncate mt-0.5" title="${(p.hypothesis || '').replace(/"/g, '')}">${p.hypothesis || ''}</p>
+      <p class="text-xs text-slate-500 truncate mt-0.5" title="${esc(p.hypothesis || '')}">${esc(p.hypothesis || '')}</p>
     </div>`;
   return a;
 }
@@ -375,7 +419,7 @@ function retentionCard(p, medianPct, medianWatch, scaleMaxWatch) {
     : Math.max(4, Math.min(100, Math.round((p.watch_s / (scaleMaxWatch || 1)) * 100)));
   const fmtCol = FMT_COLOR[p.format] || C.blue;
   const thumb = p.thumbnail
-    ? `<img src="${p.thumbnail}" alt="Reel de ${p.date_label || ''}" class="w-14 h-14 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+    ? `<img src="${esc(p.thumbnail)}" alt="Reel de ${esc(p.date_label || '')}" class="w-14 h-14 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
     : `<div class="w-14 h-14 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
   const metricLabel = hasPct ? 'assistido em média' : 'pararam em média no seg.';
   const metricVal = hasPct ? p.pct_watched + '%' : p.watch_s + 's';

@@ -19,6 +19,7 @@ const PAGES = [
   ['index.php',    'Orgânico',       'gauge',         'organico'],
   ['anuncios.php', 'Anúncios',       'megaphone',     'anuncios'],
   ['loja.php',     'Loja Integrada', 'shopping-bag',  'loja'],
+  ['studio.php',   'Studio',         'palette',       'studio'],
   ['ficha.php',    'Ficha Técnica',  'clipboard-list','ficha'],
 ];
 
@@ -28,7 +29,9 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const nf = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR').format(Math.round(n)));
 const compact = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
 const brl = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n));
-const li = (t) => `<li class="flex gap-2"><span class="text-slate-500 mt-1">•</span><span>${t}</span></li>`;
+// Escapa dados antes de interpolar em innerHTML/atributos (XSS — ex.: nome/caption vindos da API).
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const li = (t) => `<li class="flex gap-2"><span class="text-slate-500 mt-1">•</span><span>${esc(t)}</span></li>`;
 // Selinho da IA: reconhece o provedor (claude | gemini | fallback).
 const aiLabel = (src) => { src = String(src || ''); return src.startsWith('claude') ? 'IA · Claude' : src.startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback'; };
 // Datas: o back grava ISO (YYYY-MM-DD); o front exibe pt-BR. Parse manual (sem
