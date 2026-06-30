@@ -172,19 +172,32 @@ function drawEstoque(parents) {
   if (!parents.length) { list.innerHTML = '<p class="text-sm text-slate-500 p-3">Nenhum produto. Use a busca por SKU.</p>'; return; }
   list.innerHTML = parents.map((p, i) => `
     <div class="es-parent border-b border-line" data-bsku="${esc(p.baseSku)}" data-i="${i}">
-      <button class="es-head w-full flex items-center gap-3 py-3 px-2 text-left hover:bg-ink-700/30 rounded-lg cursor-pointer">
-        <i data-lucide="chevron-right" class="es-chev w-4 h-4 text-slate-400 transition-transform"></i>
-        <span class="flex-1 min-w-0"><span class="text-white">${esc(p.nome || p.baseSku)}</span>
-          <span class="block text-[11px] text-slate-500">${esc(p.baseSku)} · ${p.filhosSnap.length} no snapshot</span></span>
-        <span class="text-[11px] text-slate-500">ver variações</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button class="es-head flex-1 min-w-0 flex items-center gap-3 py-3 px-2 text-left hover:bg-ink-700/30 rounded-lg cursor-pointer">
+          <i data-lucide="chevron-right" class="es-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
+          <span class="flex-1 min-w-0"><span class="text-white">${esc(p.nome || p.baseSku)}</span>
+            <span class="block text-[11px] text-slate-500">${esc(p.baseSku)} · ${p.filhosSnap.length} no snapshot</span></span>
+          <span class="text-[11px] text-slate-500 shrink-0">ver variações</span>
+        </button>
+        <button class="es-edit shrink-0 text-[11px] px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 cursor-pointer">Editar</button>
+      </div>
       <div class="es-detail hidden pb-3 px-2"></div>
     </div>`).join('');
   list.querySelectorAll('.es-parent').forEach((node) => {
     const parent = parents[+node.dataset.i];
     node.querySelector('.es-head').addEventListener('click', () => toggleEstoqueParent(node, parent));
+    node.querySelector('.es-edit').addEventListener('click', () => abrirEstoqueEditor(parent));
   });
   lucide.createIcons();
+}
+// Estoque → editor completo: acha o produto-pai pelo SKU base (fallback: 1º filho do snapshot)
+async function abrirEstoqueEditor(parent) {
+  $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Abrindo editor…</p>';
+  const pai = await produtoPorSku(parent.baseSku);
+  if (pai) return abrirEditor(String(pai.id), 'estoque');
+  const pid = parent.filhosSnap && parent.filhosSnap[0] && parent.filhosSnap[0].produto_id;
+  if (pid) return abrirEditor(pid, 'estoque');
+  alert('Não achei o produto.'); renderEstoque();
 }
 
 async function toggleEstoqueParent(node, parent) {
@@ -421,7 +434,11 @@ function uriId(uri) { return String(uri || '').split('/').filter(Boolean).pop();
 async function carregarCatsMarcas() {
   if (CATS && MARCAS) return;
   const [c, m] = await Promise.all([lojaProxy('categoria/?limit=200'), lojaProxy('marca/?limit=50')]);
-  CATS = ((c && c.data && c.data.objects) || []).map((x) => ({ id: String(x.id), nome: x.nome || ('cat ' + x.id) })).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+  const raw = (c && c.data && c.data.objects) || [];
+  const nomeById = {}, paiById = {};
+  raw.forEach((x) => { nomeById[String(x.id)] = x.nome || ('cat ' + x.id); paiById[String(x.id)] = x.categoria_pai ? uriId(x.categoria_pai) : null; });
+  const pathOf = (id) => { const parts = []; let cur = id, g = 0; while (cur && g++ < 6) { parts.unshift(nomeById[cur] || cur); cur = paiById[cur]; } return parts.join(' › '); };
+  CATS = raw.map((x) => ({ id: String(x.id), nome: pathOf(String(x.id)) })).sort((a, b) => a.nome.localeCompare(b.nome));
   MARCAS = ((m && m.data && m.data.objects) || []).map((x) => ({ id: String(x.id), nome: x.nome || ('marca ' + x.id) }));
 }
 
@@ -456,8 +473,14 @@ function renderEditor(o, voltar) {
       <div class="card rounded-2xl p-5 space-y-4 lg:col-span-2">
         <h3 class="font-medium text-white">Informações principais</h3>
         ${fIn('ed-nome', 'Nome *', o.nome)}
-        <label class="block"><span class="text-[11px] text-slate-400">Descrição</span>
-          <textarea id="ed-desc" rows="5" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">${esc(o.descricao_completa || '')}</textarea></label>
+        <div><span class="text-[11px] text-slate-400">Descrição</span>
+          <div class="mt-1 mb-1 flex gap-1">
+            <button type="button" data-cmd="bold" class="ed-rt cursor-pointer w-8 h-8 rounded bg-ink-700/60 text-white font-bold">B</button>
+            <button type="button" data-cmd="italic" class="ed-rt cursor-pointer w-8 h-8 rounded bg-ink-700/60 text-white italic">I</button>
+            <button type="button" data-cmd="insertUnorderedList" class="ed-rt cursor-pointer w-8 h-8 rounded bg-ink-700/60 text-white">•</button>
+            <button type="button" data-cmd="removeFormat" class="ed-rt cursor-pointer px-2 h-8 rounded bg-ink-700/60 text-slate-300 text-[11px]">limpar</button>
+          </div>
+          <div id="ed-desc" contenteditable="true" class="min-h-[120px] w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue overflow-auto">${o.descricao_completa || ''}</div></div>
         <div class="flex flex-wrap gap-4">
           ${fChk('ed-ativo', 'Ativo (à venda)', o.ativo)}
           ${fChk('ed-destaque', 'Em destaque', o.destaque)}
@@ -514,6 +537,7 @@ function renderEditor(o, voltar) {
     </div>`;
   $('ed-voltar').addEventListener('click', () => { GES_TAB = (voltar === 'criar' ? 'produtos' : (voltar || 'produtos')); document.querySelectorAll('.ges-btn').forEach((x) => { const on = x.dataset.tab === GES_TAB; x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on); }); renderTab(); });
   $('ed-salvar').addEventListener('click', salvarEditor);
+  document.querySelectorAll('.ed-rt').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); document.execCommand(b.dataset.cmd, false, null); $('ed-desc').focus(); }));
   if (o.tipo === 'atributo') renderVariacoesEditor(o);
   lucide.createIcons();
 }
@@ -569,7 +593,7 @@ async function salvarEditor() {
   const o = EDIT_OBJ; if (!o) return;
   const fields = {
     nome: $('ed-nome').value.trim(),
-    descricao_completa: $('ed-desc').value,
+    descricao_completa: $('ed-desc').innerHTML,
     sku: $('ed-sku').value.trim(),
     preco_custo: numOrNull('ed-pcusto'),
     preco_cheio: numOrNull('ed-pcheio'),
