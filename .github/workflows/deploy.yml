@@ -37,8 +37,9 @@ jobs:
           chmod +x "$HOME/.ssh/askpass.sh"
           eval "$(ssh-agent -s)"
           DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/askpass.sh" SSH_ASKPASS_REQUIRE=force setsid -w ssh-add "$HOME/.ssh/id_deploy" < /dev/null
+          # IdentitiesOnly+-i: oferece só a nossa chave (evita "Too many authentication failures")
           rsync -rlvz --exclude='.git*' \
-            -e "ssh -p ${SSH_PORT:-2222} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=25" \
+            -e "ssh -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -p ${SSH_PORT:-2222} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=25" \
             ./web/ "$SSH_USER@$SSH_HOST:${SSH_DIR:-public_html/}"
 
       # ---- Fallback: FTPS (lftp) — usado só se SSH_HOST não estiver setado ----
