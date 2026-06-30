@@ -37,6 +37,16 @@ if ($action === 'set_estoque') {
   unset($cur['resource_uri']);
   $cur['ativo'] = !empty($in['ativo']);
   $req = ['PUT', "produto/$pid", $cur];
+} elseif ($action === 'delete_produto') {
+  // A LI NÃO aceita DELETE em produto (probe deu 405; Allow: GET, PUT). "Excluir" = soft-delete:
+  // PUT com removido=true → produto vai pra LIXEIRA da loja (reversível lá). Read-modify-write.
+  $pid = preg_replace('/[^0-9]/', '', (string) ($in['produto_id'] ?? ''));
+  if ($pid === '') { http_response_code(400); exit('{"ok":false,"error":"produto_id inválido"}'); }
+  [$gst, $cur] = loja_get("produto/$pid");
+  if ($gst !== 200 || !is_array($cur)) { http_response_code(502); exit(json_encode(['ok' => false, 'error' => 'não consegui ler o produto na LI', 'status' => $gst], JSON_UNESCAPED_UNICODE)); }
+  unset($cur['resource_uri']);
+  $cur['removido'] = true;
+  $req = ['PUT', "produto/$pid", $cur];
 } elseif ($action === 'create_produto') {
   $nome = trim((string) ($in['nome'] ?? ''));
   if ($nome === '') { http_response_code(400); exit('{"ok":false,"error":"nome obrigatório"}'); }

@@ -302,8 +302,8 @@ async function carregarProdutos() {
   if (PROD_FILTRO === 'inativos') path += '&ativo=false';
   const j = await lojaProxy(path);
   const objs = (j && j.data && j.data.objects) || [];
-  // só produtos principais: normal + pai (atributo). Esconde filhos (atributo_opcao).
-  PROD_ROWS = objs.filter((o) => o.tipo !== 'atributo_opcao')
+  // só produtos principais: normal + pai (atributo). Esconde filhos (atributo_opcao) e removidos (lixeira).
+  PROD_ROWS = objs.filter((o) => o.tipo !== 'atributo_opcao' && !o.removido)
     .map((o) => ({ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }));
   drawProdutos(PROD_ROWS);
 }
@@ -329,6 +329,7 @@ function drawProdutos(rows) {
         <span class="prod-status">${p.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</span>
         ${p.comVariacao ? '' : `<button class="prod-toggle cursor-pointer text-[11px] px-3 py-1.5 rounded-lg ${p.ativo ? 'bg-brand-red/15 text-brand-red hover:bg-brand-red/25' : 'bg-brand-green/15 text-brand-green hover:bg-brand-green/25'}">${p.ativo ? 'Inativar' : 'Ativar'}</button>`}
         <button class="prod-edit cursor-pointer text-[11px] px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Editar</button>
+        <button class="prod-del cursor-pointer text-[11px] px-2 py-1.5 rounded-lg bg-brand-red/10 text-brand-red hover:bg-brand-red/25" title="Excluir (envia p/ lixeira da loja)"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
       </div>
       <div class="prod-detail hidden pb-3 px-2"></div>
     </div>`).join('');
@@ -337,8 +338,22 @@ function drawProdutos(rows) {
     if (row.comVariacao) node.querySelector('.prod-exp').addEventListener('click', () => toggleProdutoParent(node, row));
     else node.querySelector('.prod-toggle').addEventListener('click', () => toggleAtivo(node, row.produto_id, node.querySelector('.prod-status'), node.querySelector('.prod-toggle')));
     node.querySelector('.prod-edit').addEventListener('click', () => abrirEditor(row.produto_id, 'produtos'));
+    node.querySelector('.prod-del').addEventListener('click', () => excluirProduto(node, row));
   });
   lucide.createIcons();
+}
+
+// "Excluir" = soft-delete na LI (removido=true); a API recusa DELETE de verdade.
+async function excluirProduto(node, row) {
+  if (!confirm(`Excluir “${row.nome}” (SKU ${row.sku})?\n\nVai para a LIXEIRA da Loja Integrada — some do catálogo, mas dá pra restaurar lá. A API não apaga de vez.`)) return;
+  const res = await postWrite({ action: 'delete_produto', produto_id: row.produto_id, live: 1 });
+  if (res && res.ok) {
+    PROD_ROWS = PROD_ROWS.filter((r) => r.produto_id !== row.produto_id);
+    node.remove();
+  } else {
+    flash(node, false);
+    alert('Não excluiu: HTTP ' + (res && res.status || '?') + (res && res.data ? ' — ' + JSON.stringify(res.data).slice(0, 200) : ''));
+  }
 }
 
 async function toggleProdutoParent(node, row) {
