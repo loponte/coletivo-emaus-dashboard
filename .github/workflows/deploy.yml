@@ -24,15 +24,21 @@ jobs:
         if: ${{ env.SSH_HOST != '' }}
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}   # passphrase da chave (cPanel exige)
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}     # HostGator costuma ser 2222
           SSH_DIR: ${{ secrets.SSH_DIR }}       # default public_html/
         run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
+          mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          # askpass alimenta a passphrase sem tty (OpenSSH >=8.4: SSH_ASKPASS_REQUIRE=force)
+          printf '#!/bin/sh\necho "$SSH_PASSPHRASE"\n' > "$HOME/.ssh/askpass.sh"
+          chmod +x "$HOME/.ssh/askpass.sh"
+          eval "$(ssh-agent -s)"
+          DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/askpass.sh" SSH_ASKPASS_REQUIRE=force setsid -w ssh-add "$HOME/.ssh/id_deploy" < /dev/null
           rsync -rlvz --exclude='.git*' \
-            -e "ssh -i ~/.ssh/id_deploy -p ${SSH_PORT:-2222} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=25" \
+            -e "ssh -p ${SSH_PORT:-2222} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=25" \
             ./web/ "$SSH_USER@$SSH_HOST:${SSH_DIR:-public_html/}"
 
       # ---- Fallback: FTPS (lftp) — usado só se SSH_HOST não estiver setado ----
