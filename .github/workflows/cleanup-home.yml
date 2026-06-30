@@ -1,0 +1,34 @@
+name: Limpeza dos arquivos soltos no home (one-off)
+
+# Remove a cópia da web/ que mirrors anteriores jogaram POR ENGANO no home
+# (/home3/anto0449), SEM tocar em public_html (que nunca é nomeado aqui).
+# O SFTP aterrissa no home -> nomes relativos = itens soltos no home.
+on:
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Apagar itens soltos no home via SFTP
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "
+            set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}';
+            set net:timeout 25;
+            set cmd:fail-exit no;
+            echo '--- antes (home):'; pwd; cls -l;
+            rm -r api; rm -r assets; rm -r data; rm -r inc;
+            rm admin.php; rm anuncios.php; rm app-admin.js; rm app-anuncios.js; rm app-ficha.js; rm app-gestao.js; rm app-loja.js; rm app-organico.js; rm app-shared.js; rm app-studio.js; rm config.sample.php; rm ficha.php; rm gestao.php; rm index.php; rm login.php; rm loja.php; rm membro.php; rm studio.php; rm tailwind-config.js; rm theme.css; rm .htaccess; rm .htpasswd; rm .DS_Store;
+            echo '--- depois (home, public_html deve continuar aqui):'; cls -l;
+            bye" || true
