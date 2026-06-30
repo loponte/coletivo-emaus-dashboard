@@ -311,6 +311,7 @@ function drawProdutos(rows) {
           : `<span class="flex-1 min-w-0 pl-6"><span class="text-white">${esc(p.nome)}</span><span class="block text-[11px] text-slate-500">${esc(p.sku)}</span></span>`}
         <span class="prod-status">${p.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</span>
         ${p.comVariacao ? '' : `<button class="prod-toggle cursor-pointer text-[11px] px-3 py-1.5 rounded-lg ${p.ativo ? 'bg-brand-red/15 text-brand-red hover:bg-brand-red/25' : 'bg-brand-green/15 text-brand-green hover:bg-brand-green/25'}">${p.ativo ? 'Inativar' : 'Ativar'}</button>`}
+        <button class="prod-edit cursor-pointer text-[11px] px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Editar</button>
       </div>
       <div class="prod-detail hidden pb-3 px-2"></div>
     </div>`).join('');
@@ -318,6 +319,7 @@ function drawProdutos(rows) {
     const row = rows[+node.dataset.i];
     if (row.comVariacao) node.querySelector('.prod-exp').addEventListener('click', () => toggleProdutoParent(node, row));
     else node.querySelector('.prod-toggle').addEventListener('click', () => toggleAtivo(node, row.produto_id, node.querySelector('.prod-status'), node.querySelector('.prod-toggle')));
+    node.querySelector('.prod-edit').addEventListener('click', () => abrirEditor(row.produto_id, 'produtos'));
   });
   lucide.createIcons();
 }
