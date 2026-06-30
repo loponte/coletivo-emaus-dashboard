@@ -32,14 +32,11 @@ jobs:
           mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
           chmod 600 "$HOME/.ssh/id_deploy"
-          # askpass alimenta a passphrase sem tty (OpenSSH >=8.4: SSH_ASKPASS_REQUIRE=force)
-          printf '#!/bin/sh\necho "$SSH_PASSPHRASE"\n' > "$HOME/.ssh/askpass.sh"
-          chmod +x "$HOME/.ssh/askpass.sh"
-          eval "$(ssh-agent -s)"
-          DISPLAY=:0 SSH_ASKPASS="$HOME/.ssh/askpass.sh" SSH_ASKPASS_REQUIRE=force setsid -w ssh-add "$HOME/.ssh/id_deploy" < /dev/null
-          # IdentitiesOnly+-i: oferece só a nossa chave (evita "Too many authentication failures")
+          # remove a passphrase uma vez (chave em claro) -> evita agente/duplicação de identidade
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
+          # força SÓ publickey com a nossa chave -> erro fica claro (Permission denied se não autorizada)
           rsync -rlvz --exclude='.git*' \
-            -e "ssh -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -p ${SSH_PORT:-2222} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=25" \
+            -e "ssh -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o NumberOfPasswordPrompts=0 -p ${SSH_PORT:-2222} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=25" \
             ./web/ "$SSH_USER@$SSH_HOST:${SSH_DIR:-public_html/}"
 
       # ---- Fallback: FTPS (lftp) — usado só se SSH_HOST não estiver setado ----
