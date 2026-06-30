@@ -151,7 +151,7 @@ function renderEstoque() {
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 space-y-3">
       <div class="flex flex-wrap gap-2 items-center">
-        <input id="es-busca" placeholder="buscar produto por nome ou SKU…" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
+        <input id="es-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="es-buscar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Buscar SKU exato</button>
       </div>
       <p class="text-[11px] text-slate-500">Sem busca: produtos que importam (estoque baixo/zerado/parado). Digitando: busca por <b>nome</b> em todo o catálogo (${(LOJA && LOJA.produtos_index || []).length} produtos). Clique no produto para abrir as <b>variações</b> e ajustar o estoque de cada tamanho ao vivo.</p>
