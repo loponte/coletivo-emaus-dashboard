@@ -279,7 +279,7 @@ function renderCriar() {
       <h3 class="font-medium text-white">Criar produto na Loja Integrada</h3>
       <label class="block"><span class="text-[11px] text-slate-400">Nome *</span>
         <input id="cr-nome" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue"></label>
-      <label class="block"><span class="text-[11px] text-slate-400">SKU</span>
+      <label class="block"><span class="text-[11px] text-slate-400">SKU * <span class="text-slate-500">(obrigatório na Loja Integrada — código único do produto)</span></span>
         <input id="cr-sku" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue"></label>
       <label class="inline-flex items-center gap-2 text-sm text-slate-300"><input id="cr-ativo" type="checkbox" class="accent-brand-blue"> Já criar como ativo</label>
       <div id="cr-result" class="hidden text-sm rounded-lg p-3"></div>
@@ -295,8 +295,8 @@ async function criarProduto() {
   const ativo = $('cr-ativo').checked;
   const r = $('cr-result');
   if (!nome) { alert('Nome é obrigatório.'); return; }
-  const body = { action: 'create_produto', nome, ativo, live: 0 };
-  if (sku) body.sku = sku;
+  if (!sku) { alert('SKU é obrigatório na Loja Integrada.'); return; }
+  const body = { action: 'create_produto', nome, sku, ativo, live: 0 };
   const prev = await postWrite(body);
   if (!prev || !prev.ok) { r.className = 'text-sm rounded-lg p-3 bg-brand-red/15 text-brand-red'; r.classList.remove('hidden'); r.textContent = 'Falha no preview.'; return; }
   r.className = 'text-sm rounded-lg p-3 bg-ink-700/50 text-slate-300'; r.classList.remove('hidden');
