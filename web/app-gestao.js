@@ -415,14 +415,23 @@ async function criarProduto() {
 
 /* ====================== EDITOR DE PRODUTO (Fase 1: campos) ====================== */
 let EDIT_OBJ = null;
+let CATS = null, MARCAS = null;
+
+function uriId(uri) { return String(uri || '').split('/').filter(Boolean).pop(); }
+async function carregarCatsMarcas() {
+  if (CATS && MARCAS) return;
+  const [c, m] = await Promise.all([lojaProxy('categoria/?limit=200'), lojaProxy('marca/?limit=50')]);
+  CATS = ((c && c.data && c.data.objects) || []).map((x) => ({ id: String(x.id), nome: x.nome || ('cat ' + x.id) })).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+  MARCAS = ((m && m.data && m.data.objects) || []).map((x) => ({ id: String(x.id), nome: x.nome || ('marca ' + x.id) }));
+}
 
 async function abrirEditor(produtoId, voltar) {
   $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando produto…</p>';
-  const j = await lojaProxy('produto/' + produtoId);
+  const [j] = await Promise.all([lojaProxy('produto/' + produtoId), carregarCatsMarcas()]);
   const o = (j && j.data) || null;
   if (!o) { $('ges-body').innerHTML = `<p class="text-sm text-brand-red p-3">Produto não encontrado.</p>`; return; }
   EDIT_OBJ = o;
-  renderEditor(o);
+  renderEditor(o, voltar);
 }
 function fIn(id, label, val, type, attrs) {
   return `<label class="block"><span class="text-[11px] text-slate-400">${label}</span>
@@ -433,7 +442,9 @@ function fChk(id, label, on) {
 }
 function numOrNull(id) { const v = ($(id).value || '').trim(); return v === '' ? null : Number(v); }
 
-function renderEditor(o) {
+function renderEditor(o, voltar) {
+  const curMarca = uriId(o.marca);
+  const curCats = new Set((o.categorias || []).map(uriId));
   $('ges-body').innerHTML = `
     <div class="flex items-center gap-3 mb-3">
       <button id="ed-voltar" class="cursor-pointer text-slate-300 hover:text-white inline-flex items-center gap-1 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i>Voltar</button>
@@ -478,6 +489,18 @@ function renderEditor(o) {
         </div>
       </div>
       <div class="card rounded-2xl p-5 space-y-4">
+        <h3 class="font-medium text-white">Organização na loja</h3>
+        <label class="block"><span class="text-[11px] text-slate-400">Marca</span>
+          <select id="ed-marca" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
+            <option value="">— nenhuma —</option>
+            ${(MARCAS || []).map((m) => `<option value="${m.id}" ${curMarca === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}
+          </select></label>
+        <label class="block"><span class="text-[11px] text-slate-400">Categorias (Ctrl/Cmd p/ várias)</span>
+          <select id="ed-cats" multiple size="8" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
+            ${(CATS || []).map((c) => `<option value="${c.id}" ${curCats.has(c.id) ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}
+          </select></label>
+      </div>
+      <div class="card rounded-2xl p-5 space-y-4">
         <h3 class="font-medium text-white">SEO</h3>
         ${fIn('ed-seotitle', 'Título SEO', o.seo_title)}
         <label class="block"><span class="text-[11px] text-slate-400">Descrição SEO</span>
@@ -516,6 +539,8 @@ async function salvarEditor() {
     profundidade: numOrNull('ed-prof'),
     seo_title: $('ed-seotitle').value.trim(),
     seo_description: $('ed-seodesc').value,
+    marca: $('ed-marca').value ? '/api/v1/marca/' + $('ed-marca').value : null,
+    categorias: Array.from($('ed-cats').selectedOptions).map((op) => '/api/v1/categoria/' + op.value),
   };
   if (!fields.nome) { alert('Nome é obrigatório.'); return; }
   const r = $('ed-result');
