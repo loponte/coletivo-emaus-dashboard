@@ -36,7 +36,7 @@ jobs:
           ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
           # SFTP (subsistema do sshd) NÃO passa pelo shell -> ignora o banner ("is your shell clean?")
           # -u "user," = usuário + senha vazia (auth real é a chave do connect-program)
-          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25; mirror -R --verbose --no-perms --exclude-glob .git* ./web/ ${SSH_DIR:-public_html/}; bye"
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25; mirror -R --verbose --ignore-time --no-perms --exclude-glob .git* ./web/ public_html/; bye"
 
       # ---- Fallback: FTPS (lftp) — usado só se SSH_HOST não estiver setado ----
       - name: Subir web/ por FTPS (lftp)
