@@ -297,9 +297,16 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
         try:
             text = data["content"][0]["text"].strip()
             text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+            # tolera preâmbulo/posfácio: recorta do 1º "{" ao último "}" (o schema é um objeto)
+            i, j = text.find("{"), text.rfind("}")
+            if i != -1 and j != -1 and j > i:
+                text = text[i:j + 1]
             parsed = json.loads(text)
         except (KeyError, IndexError, ValueError) as exc:
-            return None, f"Resposta inesperada (claude): {exc}"
+            # JSON torto do Claude é TRANSITÓRIO → tenta de novo (backoff) em vez de cair no
+            # fallback. Só após esgotar os retries é que retorna None (e aí sim usa o fallback).
+            last_reason = f"Resposta inesperada (claude): {exc}"
+            continue
         parsed["_source"] = f"claude:{_CLAUDE_MODEL}"
         return parsed, f"claude:{_CLAUDE_MODEL}"
     return None, last_reason
