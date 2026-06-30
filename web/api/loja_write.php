@@ -28,13 +28,15 @@ if ($action === 'set_estoque') {
   if ($pid === '' || $qtd < 0) { http_response_code(400); exit('{"ok":false,"error":"produto_id/quantidade inválidos"}'); }
   $req = ['PUT', "produto_estoque/$pid", ['quantidade' => $qtd]];
 } elseif ($action === 'set_ativo') {
-  // TODO 026: produto/<id> aceita só GET/PUT (PATCH=405). Mas PUT é REPLACE — um PUT parcial
-  // {ativo} pode zerar nome/preço/etc. Ao implementar 026, fazer read-modify-write:
-  // GET produto/<id> → setar 'ativo' no objeto inteiro → PUT. (Deixado em PATCH = 405 inócuo até lá.)
+  // produto/<id> só aceita GET/PUT (PATCH=405) e PUT é REPLACE — read-modify-write pra não apagar
+  // nome/preço/etc.: lê o objeto inteiro, troca só 'ativo', e devolve por PUT (verificado: 200).
   $pid = preg_replace('/[^0-9]/', '', (string) ($in['produto_id'] ?? ''));
-  $ativo = !empty($in['ativo']);
   if ($pid === '') { http_response_code(400); exit('{"ok":false,"error":"produto_id inválido"}'); }
-  $req = ['PATCH', "produto/$pid", ['ativo' => $ativo]];
+  [$gst, $cur] = loja_get("produto/$pid");
+  if ($gst !== 200 || !is_array($cur)) { http_response_code(502); exit(json_encode(['ok' => false, 'error' => 'não consegui ler o produto na LI', 'status' => $gst], JSON_UNESCAPED_UNICODE)); }
+  unset($cur['resource_uri']);
+  $cur['ativo'] = !empty($in['ativo']);
+  $req = ['PUT', "produto/$pid", $cur];
 } elseif ($action === 'create_produto') {
   $nome = trim((string) ($in['nome'] ?? ''));
   if ($nome === '') { http_response_code(400); exit('{"ok":false,"error":"nome obrigatório"}'); }
