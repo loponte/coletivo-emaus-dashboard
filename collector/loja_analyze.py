@@ -12,6 +12,7 @@ Devolve o esquema consumido por web/loja.html (windows/estoque/clientes/precos/a
 Pedidos CANCELADOS são excluídos de receita, contagem e mais-vendidos.
 """
 from __future__ import annotations
+import re
 from datetime import datetime, timedelta, timezone
 
 LOW_STOCK = 5            # estoque <= isto (e que vende) = repor
@@ -265,10 +266,18 @@ def analyze(raw: dict) -> dict:
     # Índice de busca por nome p/ a aba Gestão Loja (a API da LI NÃO filtra por nome —
     # só por ?sku= exato e ?ativo=). Só produtos principais com nome real (exclui variações
     # "(sem nome)" e rascunhos sem nome). Cada item: {id, nome, sku, ativo}.
+    _skus = {(m.get("sku") or "") for m in catalog.values() if isinstance(m, dict)}
+
+    def _is_variacao(sku: str) -> bool:
+        # filho de variação: sku é "<base>-<grade>" e o <base> existe como produto principal
+        base = re.sub(r"-[a-z0-9]{1,3}$", "", sku or "")
+        return base != sku and base in _skus
+
     produtos_index = [
         {"id": str(pid), "nome": (m.get("nome") or "").strip(), "sku": m.get("sku") or "", "ativo": bool(m.get("ativo"))}
         for pid, m in catalog.items()
         if isinstance(m, dict) and (m.get("nome") or "").strip() and (m.get("nome") or "").strip() != "(sem nome)"
+        and "Tamanho:" not in (m.get("nome") or "") and not _is_variacao(m.get("sku") or "")
     ]
 
     return {

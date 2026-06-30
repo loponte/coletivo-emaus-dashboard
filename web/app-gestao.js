@@ -255,7 +255,9 @@ async function salvarEstoque(tr, pid) {
 async function buscaEstoqueSku() {
   const q = ($('es-busca').value || '').trim();
   if (!q) { drawEstoque(estoqueParents()); return; }
-  const pai = await produtoPorSku(q);
+  const m = buscarIndice(q);                              // Enter por NOME (índice) primeiro
+  if (m.length) { drawEstoque(m.map(idxToEstoqueParent)); return; }
+  const pai = await produtoPorSku(q);                     // senão, SKU exato ao vivo
   if (!pai) { $('es-list').innerHTML = `<p class="text-sm text-slate-500 p-3">Nenhum produto com SKU exato “${esc(q)}”.</p>`; return; }
   drawEstoque([{ baseSku: pai.sku, nome: prodNome(pai), sku: pai.sku, filhosSnap: [{ produto_id: String(pai.id), sku: pai.sku, nome: pai.nome, estoque: null }] }]);
 }
@@ -273,7 +275,7 @@ function renderProdutos(skipLoad) {
           <button data-f="ativos"   class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Ativos</button>
           <button data-f="inativos" class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Inativos</button>
         </div>
-        <input id="prod-busca" placeholder="buscar por nome (catálogo) · Enter = SKU exato" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
+        <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Recarregar</button>
       </div>
       <p class="text-[11px] text-slate-500">Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para abrir as <b>variações</b> e ativar/inativar cada uma.</p>
@@ -308,7 +310,9 @@ async function carregarProdutos() {
 
 async function buscaProdutoSku(q) {
   if (!q) { drawProdutos(PROD_ROWS); return; }
-  const o = await produtoPorSku(q);
+  const m = buscarIndice(q);                              // Enter por NOME (índice) primeiro
+  if (m.length) { drawProdutos(m.map(idxToProdutoRow)); return; }
+  const o = await produtoPorSku(q);                       // senão, SKU exato ao vivo
   if (!o) { $('prod-list').innerHTML = `<p class="text-sm text-slate-500 p-3">Nenhum produto com SKU exato “${esc(q)}”.</p>`; return; }
   drawProdutos([{ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }]);
 }
