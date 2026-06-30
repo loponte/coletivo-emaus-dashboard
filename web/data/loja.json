@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-06-29T21:13:49-03:00",
+  "generated_at": "2026-06-29T21:36:39-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -1081,7 +1081,7 @@
     {
       "cliente_id": "81705368",
       "nome_completo": "Mônica de Avila Pinheiro Rodrigues",
-      "dias_sem_comprar": 28,
+      "dias_sem_comprar": 29,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2004,7 +2004,7 @@
     {
       "cliente_id": "63421378",
       "nome_completo": "Adam Viana Onofre",
-      "dias_sem_comprar": 50,
+      "dias_sem_comprar": 51,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -2123,7 +2123,7 @@
     {
       "cliente_id": "18043956",
       "nome_completo": "Evandro Martins Silva",
-      "dias_sem_comprar": 12,
+      "dias_sem_comprar": 13,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -3127,7 +3127,7 @@
     {
       "cliente_id": "81285000",
       "nome_completo": "Davi Beserra Pithon",
-      "dias_sem_comprar": 84,
+      "dias_sem_comprar": 85,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -3661,7 +3661,7 @@
     {
       "cliente_id": "88448927",
       "nome_completo": "Maria Eduarda",
-      "dias_sem_comprar": 51,
+      "dias_sem_comprar": 52,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -5381,7 +5381,7 @@
     {
       "cliente_id": "65054180",
       "nome_completo": "Eunice Balmante ",
-      "dias_sem_comprar": 38,
+      "dias_sem_comprar": 39,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6057,7 +6057,7 @@
     {
       "cliente_id": "60888756",
       "nome_completo": "Yngrid Cristina Oliveira Da Silva",
-      "dias_sem_comprar": 43,
+      "dias_sem_comprar": 44,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -6252,7 +6252,7 @@
     {
       "cliente_id": "90135525",
       "nome_completo": "Ana Júlia Rodrigues ",
-      "dias_sem_comprar": 85,
+      "dias_sem_comprar": 86,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -7682,7 +7682,7 @@
     {
       "cliente_id": "90109393",
       "nome_completo": "Gabriel Lopes Venite ",
-      "dias_sem_comprar": 86,
+      "dias_sem_comprar": 87,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -8593,7 +8593,7 @@
     {
       "cliente_id": "92047029",
       "nome_completo": "Jonathan dos santos lima",
-      "dias_sem_comprar": 34,
+      "dias_sem_comprar": 35,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -9945,7 +9945,7 @@
     {
       "cliente_id": "91547417",
       "nome_completo": "Henry Oaschi Simões",
-      "dias_sem_comprar": 51,
+      "dias_sem_comprar": 52,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10218,7 +10218,7 @@
     {
       "cliente_id": "87677532",
       "nome_completo": "Jonathan Pereira Sanzio",
-      "dias_sem_comprar": 82,
+      "dias_sem_comprar": 83,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -10257,7 +10257,7 @@
     {
       "cliente_id": "82938279",
       "nome_completo": "Ronald Souza De Oliveira",
-      "dias_sem_comprar": 56,
+      "dias_sem_comprar": 57,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -10621,7 +10621,7 @@
     {
       "cliente_id": "92471582",
       "nome_completo": "STHEFANY CAROLINE SCAPIN DE OLIVEIRA",
-      "dias_sem_comprar": 20,
+      "dias_sem_comprar": 21,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11466,7 +11466,7 @@
     {
       "cliente_id": "25060535",
       "nome_completo": "fabricio faria",
-      "dias_sem_comprar": 63,
+      "dias_sem_comprar": 64,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -12104,7 +12104,7 @@
     {
       "cliente_id": "91847932",
       "nome_completo": "MATEUS SOUZA DA SILVA",
-      "dias_sem_comprar": 41,
+      "dias_sem_comprar": 42,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -12143,7 +12143,7 @@
     {
       "cliente_id": "91071898",
       "nome_completo": "Eliaquim Francisco Pinheiro",
-      "dias_sem_comprar": 62,
+      "dias_sem_comprar": 63,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13664,7 +13664,7 @@
     {
       "cliente_id": "88154636",
       "nome_completo": "bianca rodrigues alves",
-      "dias_sem_comprar": 68,
+      "dias_sem_comprar": 69,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -15068,7 +15068,7 @@
     {
       "cliente_id": "38869095",
       "nome_completo": "Erico Ricardo Martins dos Santos",
-      "dias_sem_comprar": 40,
+      "dias_sem_comprar": 41,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -15744,7 +15744,7 @@
     {
       "cliente_id": "91848057",
       "nome_completo": "Patricia Prado Loponte Feijó ",
-      "dias_sem_comprar": 41,
+      "dias_sem_comprar": 42,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -68080,99 +68080,303 @@
     }
   ],
   "ai": {
-    "_source": "fallback",
-    "_reason": "Resposta inesperada (claude): Expecting property name enclosed in double quotes: line 1 column 1752 (char 1751)",
     "por_janela": {
       "7d": {
         "diagnostico": {
           "funcionando": [
-            "Campeão de vendas em 30d: CAMISETA OVERSIZED JUDAH (MARMORIZADA) (8 un.).",
-            "Taxa de recompra em 30d: 2%."
+            "Ticket médio alto de R$390,19 — 38% acima da média dos 90d, indicando clientes comprando itens de maior valor na semana",
+            "JUDAH Marmorizada lidera em qty (14 unidades G+M combinadas) e TETELESTAI Street em qty (11 unidades G+M) — ambas puxando volume",
+            "MOLETOM OVERSIZED METANOIA com apenas 4 unidades gerou R$1.192 — maior receita individual da semana, provando força dos itens premium",
+            "Jaquetas Bomber Hallelujah Azul (G+M) geraram R$1.592 com apenas 4 unidades — altíssimo valor por peça",
+            "Gorros (Canelado Preto + Marinheiro Cinza) somaram 9 unidades vendidas — acessórios com boa tração sem depender de estoque grande"
           ],
           "travando": [
-            "20 produto(s) zerado(s) — incluindo itens com saída.",
-            "20 produto(s) com estoque parado (sem venda recente)."
+            "Recompra em apenas 2% — quase nenhum cliente retorna na mesma semana, base sendo subutilizada",
+            "JUDAH Marmorizada tamanho G com estoque -5 (negativo) — vendas sendo registradas sem produto físico disponível, risco de cancelamento e insatisfação",
+            "CAMISETA OVERSIZED TETELESTAI (G) com estoque -1 e FOUND BY JESUS (G) com -1 — mesma situação crítica de estoque negativo",
+            "Kits Surpresa (1, 2 e 3 camisetas) todos zerados — produto com alta demanda histórica sem reposição",
+            "BOXY SIZED BRASIL em quase todos os tamanhos zerada ou com estoque crítico (Verde M/GG/P zerados; Amarelo M zerada) mesmo sendo o maior volume do 30d",
+            "CAMISETA JESUS SAVES com 393 unidades paradas no total (P+M+G+GG) — capital imobilizado sem giro há mais de 7 dias",
+            "30 clientes inativos identificados, sendo o top com R$2.393,95 gastos — nenhuma ação de reativação visível nos dados"
           ],
-          "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (19 un./30d) e está com 4 em estoque — repor evita perder a venda do carro-chefe."
+          "maior_gap": "JUDAH Marmorizada G com estoque -5 unidades enquanto foi o produto mais vendido da semana (8 unidades) — a ausência de reposição imediata é o maior bloqueio de receita agora: cada unidade vale R$88 e a demanda está ativa"
         },
         "recomendacoes": [
           {
-            "acao": "Repor os campeões que estão acabando/esgotados",
-            "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+            "acao": "Repor urgente JUDAH Marmorizada tamanho G (SKU RHGYBPB7G-g): acionar fornecedor hoje para entrada mínima de 20 unidades",
+            "justificativa": "Foi o item mais vendido da semana (8 unidades) e está com estoque -5 — está vendendo no negativo, gerando risco de cancelamento e perda de receita direta. Cada unidade = R$88.",
             "impacto": "alto"
           },
           {
-            "acao": "Montar kit/queima dos itens de estoque parado",
-            "justificativa": "20 produto(s) sem giro imobilizam capital.",
+            "acao": "Repor BOXY SIZED BRASIL Verde (M, GG, P) e Amarelo (M) — todos zerados — com pedido mínimo de 30 unidades por SKU crítico",
+            "justificativa": "Verde M vendeu 24 unidades e Amarelo M vendeu 18 unidades nos 30d anteriores. Com estoque zero na semana atual, toda demanda está sendo perdida nesses tamanhos.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor Kits Surpresa (1, 2 e 3 camisetas) em todos os tamanhos zerados — ao menos 20 unidades por SKU crítico",
+            "justificativa": "Nos 90d os kits foram os mais vendidos em qty (até 40 unidades por SKU). Com todos os tamanhos G e P zerados na semana, há demanda ativa sendo completamente bloqueada.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor MOLETOM OVERSIZED METANOIA G (SKU REZ5WURXM-g): estoque 2 unidades com 5 vendas nos 30d — pedir ao menos 15 unidades",
+            "justificativa": "Maior receita da semana (R$1.192 com apenas 4 unidades). Com apenas 2 no estoque, zera em menos de 3 dias no ritmo atual. Item premium que não pode faltar.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor CAMISETA STREET TETELESTAI G e M (estoques 2 cada) com pedido de 20 unidades por tamanho",
+            "justificativa": "TETELESTAI Street somou 11 unidades vendidas na semana (6G + 5M), gerando R$1.122. Com apenas 2 unidades restantes em cada tamanho, zera em 2-3 dias.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Disparar campanha de reativação via WhatsApp/e-mail para os 5 clientes inativos de maior ticket (Reinaldo R$2.393, Melquizedeque R$912, Bianka R$858, Italo R$840, Laudimar R$817) com oferta exclusiva de 10% ou frete grátis",
+            "justificativa": "Os 5 clientes somam R$5.822,13 em histórico de compras e estão inativos há 67–91 dias. Reativar mesmo 2 deles equivale a ~30-45% da receita de um dia inteiro da semana atual.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar bundle 'Dupla Emaús' no site: CAMISETA JUDAH + GORRO CANELADO com desconto de R$20 — comunicar no Instagram Stories esta semana",
+            "justificativa": "JUDAH e Gorro Canelado foram os dois itens com maior qty na semana. Bundle aumenta ticket médio (já em R$390) e gira os 78 unidades de Gorro disponíveis junto com os tops de venda.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Lançar 'Queima JESUS SAVES' com 30-40% de desconto para zerar as 393 unidades paradas (P+M+G+GG) — divulgar no Instagram e e-mail",
+            "justificativa": "JESUS SAVES tem ~100 unidades por tamanho paradas sem giro visível em nenhuma das janelas analisadas. Capital imobilizado que pode virar caixa imediato com promoção agressiva.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor GORRO MARINHEIRO CINZA (estoque 1 unit, 4 vendas na semana) e GORRO MARINHEIRO MARINHO (zerado) — pedir 20 unidades de cada",
+            "justificativa": "Gorros venderam 9 unidades na semana. Marinheiro Cinza tem apenas 1 unidade restante e Marinho está zerado — acessórios de baixo custo que aumentam ticket por impulso.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Ajustar estoque negativo no sistema para JUDAH G (-5), TETELESTAI G (-1) e FOUND BY JESUS G (-1) para evitar novas vendas sem produto e possíveis cancelamentos",
+            "justificativa": "Estoque negativo significa que pedidos já foram aceitos sem produto disponível. Isso gera insatisfação, chargeback e perda de reputação. Ação imediata de gestão para travar venda online enquanto não há reposição.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar post no Instagram destacando MOLETOM OVERSIZED METANOIA e JAQUETA BOMBER HALLELUJAH como 'últimas unidades disponíveis' para urgência de compra",
+            "justificativa": "Moletom gerou R$1.192 e Jaquetas Hallelujah geraram R$1.592 esta semana com estoques baixos. Comunicação de escassez real converte audiência de 270k em compras imediatas.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Oferecer CAMISETA IMPUROS (95 unidades paradas, SKU Z2Z686U34-g) como brinde em compras acima de R$400 para girar estoque sem desconto direto",
+            "justificativa": "IMPUROS não aparece em vendas em nenhuma janela e tem 95 unidades paradas. Usá-la como brinde em compras de ticket alto (acima do ticket médio atual de R$390) gira estoque sem canibalizar margem.",
             "impacto": "médio"
           },
           {
-            "acao": "Reativar os 10 clientes inativos de maior ticket",
-            "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+            "acao": "Ativar VALE PRESENTE (R$98, R$128, R$298, R$498) em comunicação no Stories como presente de Dia dos Namorados — linkar direto na bio",
+            "justificativa": "Vales têm dezenas de unidades paradas. Datas comemorativas são o momento natural de ativação. Com audiência de 270k, mesmo 0,1% de conversão = 270 vendas adicionais.",
             "impacto": "médio"
+          },
+          {
+            "acao": "Enviar mensagem personalizada para Reinaldo Cassiano (cliente_id 88052191, 2 pedidos, R$2.393 gastos, inativo há 69 dias) com curadoria dos novos lançamentos da semana e desconto VIP",
+            "justificativa": "É o único cliente recorrente (2 pedidos) entre os inativos de alto valor — maior propensão a recomprar. Ticket médio histórico dele (~R$1.197/pedido) justifica abordagem personalizada.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Publicar no Instagram Reels um conteúdo 'por trás da marca Emaús' mostrando processo de produção das peças mais vendidas da semana para impulsionar conversão orgânica",
+            "justificativa": "Dados não informam origem do tráfego, mas com 270k de seguidores e recompra em apenas 2%, há potencial não explorado de conversão orgânica. Conteúdo de bastidores performa bem em marcas de nicho cristão.",
+            "impacto": "baixo"
           }
         ]
       },
       "30d": {
         "diagnostico": {
           "funcionando": [
-            "Campeão de vendas em 30d: CAMISETA BOXY SIZED BRASIL (VERDE) (24 un.).",
-            "Taxa de recompra em 30d: 5%."
+            "BOXY SIZED BRASIL é a locomotiva do mês: Verde M (24 un, R$4.272) e Amarelo M (18 un, R$3.564) lideram em receita e qty — produto claramente validado pelo mercado",
+            "Jaqueta Bomber Black M gerou R$2.384 com 8 unidades — ticket alto por peça mantendo receita sólida",
+            "Moletom Oversized Revival M gerou R$1.490 — peça premium com boa tração no mês",
+            "399 pedidos no mês com R$113.145 de receita — base operacional saudável",
+            "JUDAH Marmorizada (G+M) soma 18 unidades vendidas no mês, mostrando consistência além da semana atual"
           ],
           "travando": [
-            "20 produto(s) zerado(s) — incluindo itens com saída.",
-            "20 produto(s) com estoque parado (sem venda recente)."
+            "Recompra em apenas 5% — base de 399 pedidos mas quase nenhum cliente volta no mesmo mês, indicando falta de estratégia de fidelização",
+            "BOXY SIZED BRASIL em quase todos os tamanhos zerada (Verde M, GG, P; Amarelo M) — o produto campeão do mês sem estoque disponível para continuar vendendo",
+            "CAMISETA JESUS SAVES com 393 unidades paradas em todos os tamanhos — maior encalhamento de estoque com zero movimento no mês",
+            "Ticket médio de R$283,57 no mês vs R$390 na semana — queda sugere que compras de menor valor dominaram o mix em boa parte do período",
+            "30 clientes inativos de alto valor sem ação de reativação registrada nos dados"
           ],
-          "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (19 un./30d) e está com 4 em estoque — repor evita perder a venda do carro-chefe."
+          "maior_gap": "BOXY SIZED BRASIL zerada em 4 dos 5 SKUs mais vendidos do mês (Verde M/GG/P e Amarelo M) — o produto que gerou mais de R$15.000 nos 30d está indisponível justo quando a demanda está provada. Reposição imediata é o maior alavancador de receita do próximo mês"
         },
         "recomendacoes": [
           {
-            "acao": "Repor os campeões que estão acabando/esgotados",
-            "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+            "acao": "Repor BOXY SIZED BRASIL Verde (M, GG, P) e Amarelo (M) com pedido expressivo — mínimo 50 unidades por SKU dado o volume de 30d",
+            "justificativa": "Verde M vendeu 24 unidades e Amarelo M vendeu 18 unidades no mês, sendo os dois maiores em qty e receita. Com todos zerados, o próximo mês começa sem o produto campeão disponível — perda potencial de R$7.000+ em receita.",
             "impacto": "alto"
           },
           {
-            "acao": "Montar kit/queima dos itens de estoque parado",
-            "justificativa": "20 produto(s) sem giro imobilizam capital.",
+            "acao": "Repor BOXY SIZED BRASIL Amarelo GG (estoque 1, 7 vendas no mês) e Azul-Off M (estoque 1, 6 vendas) e G (estoque 3, 5 vendas) antes de zerar",
+            "justificativa": "Esses SKUs têm estoque crítico com demanda comprovada nos 30d. Com ritmo de ~0,2 unidades/dia, Amarelo GG e Azul-Off M zeram em 5 dias ou menos sem reposição.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor Kits Surpresa (1, 2 e 3 camisetas) — todos os tamanhos G e P zerados — com entrada de 30+ unidades por SKU zerado",
+            "justificativa": "Nos 90d os kits foram top em qty. No mês, demanda continua ativa e estoque zerado bloqueia venda direta. Produto de alta rotatividade e fácil de repor com o próprio estoque de camisetas paradas.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Disparar campanha de reativação para os 30 clientes inativos segmentando os 5 de maior ticket (R$817 a R$2.393) com oferta personalizada de cupom exclusivo de 15% ou frete grátis SEDEX",
+            "justificativa": "Os 5 top inativos somam R$5.822 em histórico. Com recompra em 5% no mês, até dobrar esse índice (10%) representa ~20 pedidos adicionais — receita estimada de R$5.671 adicional ao ritmo do ticket médio atual.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar campanha 'Últimas Unidades' no Instagram para CAMISETA OVERSIZED METANOIA G (estoque 5, 8 vendas no mês) e MOLETOM METANOIA G (estoque 2, 5 vendas)",
+            "justificativa": "Esses dois itens têm estoque crítico e demanda comprovada no mês. Comunicação de escassez real para audiência de 270k pode esgotar o restante em 1-2 dias e gerar urgência de compra.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Lançar flash sale de 48h na CAMISETA JESUS SAVES (393 unidades paradas, P+M+G+GG) com 40% de desconto — divulgar no Instagram e e-mail list",
+            "justificativa": "Com 393 unidades paradas sem aparecer em nenhuma janela de vendas, capital imobilizado impede investimento em reposição dos campeões. Desconto agressivo converte estoque parado em caixa para financiar reposição de BOXY SIZED BRASIL.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor JUDAH Marmorizada G (estoque -5) e M (estoque 0) com pedido de 30 unidades — foram 9 unidades vendidas em cada tamanho no mês",
+            "justificativa": "18 unidades vendidas no mês com consistência de demanda. Estoque negativo em G indica pedidos aceitos sem produto — risco operacional além de perda de receita futura.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar bundle 'Look Completo Emaús' combinando BOXY SIZED BRASIL + BONÉ JESUS COPY STICKERS com desconto de R$30 para aumentar ticket médio",
+            "justificativa": "BOXY SIZED BRASIL é o campeão de volume e Boné (estoque 4, 6 vendas) é acessório com boa rotação. Bundle puxa ticket médio de R$283 para acima de R$350 e gira acessório junto com a camiseta mais vendida.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor CAMISETA STREET TETELESTAI G e M (estoques 2 cada, 6 vendas por tamanho no mês) com mínimo 20 unidades cada",
+            "justificativa": "Ritmo de 0,2 unidades/dia por tamanho zerava os 2 restantes em 10 dias. Produto com demanda consistente que não pode faltar no próximo ciclo de 30 dias.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar oferta de VALE PRESENTE R$98 e R$128 como sugestão de presente em comunicação temática de data comemorativa — Stories + post no feed",
+            "justificativa": "Vales têm 135 unidades paradas (R$98: 72, R$128: 63). São produtos de conversão fácil em datas comemorativas e ajudam cliente indeciso a presentear sem risco de tamanho errado.",
             "impacto": "médio"
           },
           {
-            "acao": "Reativar os 10 clientes inativos de maior ticket",
-            "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+            "acao": "Criar campanha de upsell via e-mail/WhatsApp para clientes que compraram camiseta nos 30d oferecendo MOLETOM OVERSIZED REVIVAL M (5 vendas, R$1.490) como upgrade de ticket",
+            "justificativa": "Ticket médio do mês é R$283. Clientes que compraram camiseta (~R$100-180) podem ser convertidos para moletom (~R$298) com comunicação de upgrade. Moletom Revival M foi o maior em receita unitária no mês.",
             "impacto": "médio"
+          },
+          {
+            "acao": "Girar CAMISETA IMPUROS DTG (95 unidades, zero aparições em vendas) incluindo-a nos Kits Surpresa como camiseta base para reposição imediata dos kits zerados",
+            "justificativa": "Kits Surpresa estão zerados e IMPUROS não vende sozinha. Usá-la como componente dos kits resolve dois problemas ao mesmo tempo: repõe kit demandado e gira estoque parado sem custo adicional de produção.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Repor GORRO MARINHEIRO MARINHO (zerado) e CINZA (estoque 1, 5 vendas no mês) — acessórios que aumentam ticket médio por impulso",
+            "justificativa": "Gorros têm alta rotatividade proporcional ao estoque. Com Marinho zerado e Cinza em 1 unidade, perde-se vendas adicionais de R$78-R$88 por unidade que complementam pedidos maiores.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Ocultar temporariamente do site todos os SKUs com estoque negativo ou zero até reposição para evitar pedidos sem entrega e reclamações",
+            "justificativa": "Dados mostram múltiplos SKUs com estoque -1 e -5 ainda presumivelmente visíveis. Cada venda sem estoque gera cancelamento, custo de atendimento e risco de avaliação negativa.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Criar conteúdo no Instagram mostrando 'como usar' a JAQUETA BOMBER BLACK com diferentes peças do mix atual para impulsionar o item de maior receita por unidade",
+            "justificativa": "Jaqueta Bomber Black M gerou R$2.384 no mês (8 unidades a R$298). Estoque do G está zerado mas M ainda disponível. Conteúdo de styling aproveita audiência de 270k para vender as unidades restantes antes de esgotar.",
+            "impacto": "baixo"
           }
         ]
       },
       "90d": {
         "diagnostico": {
           "funcionando": [
-            "Campeão de vendas em 30d: 3 CAMISETAS SURPRESA (40 un.).",
-            "Taxa de recompra em 30d: 9%."
+            "BOXY SIZED BRASIL domina os 90d com mais de R$29.000 em receita combinada (Verde G+M+GG+P e Amarelo G+M+GG) — produto âncora da loja nos últimos 3 meses",
+            "Kits Surpresa (2 e 3 camisetas) foram os maiores em qty nos 90d (até 40 unidades por SKU) — estratégia de bundle/kit tem demanda estrutural comprovada",
+            "OVERSIZED TETELESTAI G gerou R$3.384 (18 unidades) e M gerou R$2.820 (15 unidades) nos 90d — produto de receita consistente",
+            "Jaquetas Bomber Black (G+M) somaram R$5.960 nos 90d — peça premium com demanda sustentada no trimestre",
+            "Ticket médio cresceu de R$231 (90d) para R$283 (30d) e R$390 (7d) — tendência de ascensão do valor por pedido ao longo do tempo, positivo"
           ],
           "travando": [
-            "20 produto(s) zerado(s) — incluindo itens com saída.",
-            "20 produto(s) com estoque parado (sem venda recente)."
+            "Recompra em apenas 9% nos 90d — de 1.222 pedidos, apenas ~110 foram de clientes recorrentes. Base de clientes muito pouco fidelizada para o volume gerado",
+            "BOXY SIZED BRASIL esgotada nos principais tamanhos ao fim do trimestre — produto campeão chegou ao 90d sem reposição adequada, zerando justamente quando a demanda estava no pico",
+            "Kits Surpresa zerados em múltiplos tamanhos mesmo sendo top em qty no trimestre — ausência de processo de reposição contínua para os produtos de maior giro",
+            "CAMISETA JESUS SAVES com 393 unidades paradas há pelo menos 90 dias sem qualquer movimento de saída — capital imobilizado crônico que não se resolveu no trimestre",
+            "OVERSIZED TETELESTAI (G e M) zeradas ao final do período mesmo gerando R$6.204 no trimestre — ruptura de produto de alta performance recorrente"
           ],
-          "maior_gap": "CAMISETA BOXY SIZED BRASIL (VERDE) vende bem (19 un./30d) e está com 4 em estoque — repor evita perder a venda do carro-chefe."
+          "maior_gap": "Taxa de recompra de apenas 9% em 90d para uma base de 1.222 pedidos — isso significa que ~1.112 clientes compraram apenas uma vez no trimestre. Com audiência de 270k no Instagram e volume de novos clientes entrando, a falta de uma estratégia estruturada de fidelização/recompra é o maior gap estratégico: cada ponto percentual a mais em recompra representa ~12 pedidos adicionais por trimestre sem custo de aquisição"
         },
         "recomendacoes": [
           {
-            "acao": "Repor os campeões que estão acabando/esgotados",
-            "justificativa": "Produto com saída em ruptura é perda direta de receita.",
+            "acao": "Implementar régua de recompra via e-mail/WhatsApp: D+30 após compra enviar curadoria personalizada; D+60 enviar cupom de 10%; D+90 enviar oferta 'saudade de você' com frete grátis",
+            "justificativa": "Com recompra em 9% nos 90d e 1.222 pedidos no período, há ~1.112 clientes de primeira compra sem ação de retenção. Subir recompra para 15% = ~73 pedidos adicionais × R$231 ticket = ~R$16.863 de receita incremental sem novo custo de aquisição.",
             "impacto": "alto"
           },
           {
-            "acao": "Montar kit/queima dos itens de estoque parado",
-            "justificativa": "20 produto(s) sem giro imobilizam capital.",
+            "acao": "Planejar e garantir reposição contínua de BOXY SIZED BRASIL com estoque mínimo de segurança de 30 unidades por SKU principal (Verde G/M, Amarelo G/M)",
+            "justificativa": "BOXY SIZED BRASIL gerou mais de R$29.000 nos 90d e chegou ao fim do trimestre zerada nos principais tamanhos. Ruptura do produto campeão é perda direta e evitável — estoque mínimo de segurança elimina esse risco.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Estruturar reposição automática dos Kits Surpresa: definir ponto de pedido de 20 unidades e disparar reposição quando estoques atingirem 10 unidades por tamanho",
+            "justificativa": "Kits foram top em qty nos 90d (40 unidades por SKU em alguns tamanhos) mas chegaram zerados ao período atual. São compostos pelo próprio estoque de camisetas — custo de reposição é operacional, não financeiro.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Lançar programa de fidelidade simples: 'Tribo Emaús' — a cada 3 compras o cliente ganha R$50 de crédito ou brinde exclusivo — comunicar no Instagram e e-mail",
+            "justificativa": "Com recompra de 9% em 90d, não há incentivo estruturado para segunda compra. Programa de fidelidade simples aumenta LTV e recompra sem custo de aquisição. Custo do benefício é coberto pelo margem das compras adicionais.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Disparar campanha de reativação para os 30 clientes inativos identificados, priorizando os 5 de maior ticket (R$817 a R$2.393) com abordagem personalizada por WhatsApp",
+            "justificativa": "Os 5 maiores inativos somam R$5.822 gastos historicamente. Com inatividade de 67-91 dias, estão no limite da janela de reativação. Ação agora tem maior probabilidade de sucesso do que após 120 dias.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor OVERSIZED TETELESTAI G e M (zerados com estoque -1 e 0) que geraram R$6.204 no trimestre — pedir no mínimo 30 unidades de cada tamanho",
+            "justificativa": "Produto que gerou R$188/unidade em média e foi top em receita nos 90d está zerado. Com demanda provada no trimestre inteiro, a ruptura significa perda direta e recorrente de receita.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Realizar liquidação agressiva da CAMISETA JESUS SAVES (393 unidades) com desconto de 40-50% usando o canal do Instagram — Stories com countdown de 72h",
+            "justificativa": "393 unidades paradas há pelo menos 90 dias sem aparecer em vendas em nenhuma janela. Ao preço original provável de ~R$80-100/unidade, há R$31.000-39.000 imobilizados. Liquidação a 50% gera R$15.000-19.000 de caixa imediato para reinvestir em reposição dos campeões.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar campanha de indicação 'Indica um Irmão': desconto de R$30 para quem indicar um amigo que fizer primeira compra — comunicar para toda a base de clientes dos 90d",
+            "justificativa": "Com 1.222 clientes adquiridos em 90d e recompra baixa, a base atual é o melhor canal de aquisição de novos clientes. CAC zero por indicação vs custo de mídia paga. Cada novo cliente indicado tem potencial de ticket médio de R$231.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor JUDAH Marmorizada G (estoque -5) e M (estoque 0) — produto com demanda consistente nos 30d e 7d, já com histórico de vendas nos 90d",
+            "justificativa": "Estoque negativo em G indica vendas aceitas sem produto. Produto foi top de vendas na semana e aparece com força nos 30d. Reposição resolve problema imediato e garante continuidade de receita comprovada.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Criar coleção 'Arquivo Emaús' para produtos parados (SIGA O RIO 46un, JONAS 20un, BLESSED OVERSIZED 18un, COLISEU VANILLA 9un) com 25% de desconto e narrativa de storytelling da história de cada peça",
+            "justificativa": "Esses produtos somam mais de 90 unidades sem giro nos 90d. Narrativa de 'peças que marcaram a história da marca' pode reposicionar o encalhamento como valor de colecionador para a comunidade cristã fiel à marca.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Ativar MOLETOM OVERSIZED REVIVAL M (10 unidades vendidas, R$2.980 no trimestre) como destaque de campanha antes de esgotar — estoque GG já zerado",
+            "justificativa": "Moletom Revival gerou R$298/unidade média no trimestre. GG já zerou. M ainda tem estoque mas com demanda ativa. Campanha agora vende as unidades restantes ao preço cheio antes de nova ruptura.",
             "impacto": "médio"
           },
           {
-            "acao": "Reativar os 10 clientes inativos de maior ticket",
-            "justificativa": "Clientes que já compraram convertem melhor que público frio.",
+            "acao": "Criar fluxo de e-mail pós-compra com cross-sell: quem compra camiseta recebe sugestão de gorro ou boné 48h após confirmação do pedido",
+            "justificativa": "Gorros e bonés têm boa rotatividade (Boné Jesus Copy: 6 vendas em 30d; Gorros: 9 vendas na semana) mas não aparecem combinados com camisetas nas métricas. Cross-sell automatizado aumenta ticket médio sem esforço operacional recorrente.",
             "impacto": "médio"
+          },
+          {
+            "acao": "Ativar Vales Presente (R$98, R$128, R$298, R$498) em campanha de Dia dos Pais ou data comemorativa próxima — criar post específico no Instagram e adicionar destaque nos Stories",
+            "justificativa": "Vales somam mais de 320 unidades paradas em 90d sem movimento significativo. São produtos de alta conversão em datas comemorativas para a audiência evangélica. Zero custo de produção para ativar.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Criar relatório mensal de ruptura de estoque: mapear os 10 SKUs com maior risco de zerar no próximo mês com base em ritmo de vendas dos 30d e acionar reposição preventiva",
+            "justificativa": "Nos 90d, múltiplos produtos campeões (BOXY BRASIL, TETELESTAI, JUDAH, Kits Surpresa) zeraram repetidamente sem processo preventivo. Um relatório simples de dias de cobertura evita perda recorrente de receita.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Avaliar descontinuação ou doação de CAMISETA FADINHA VANILLA (7un), COLISEU VANILLA (9un) e OVERSIZED ENTREGA (7un) — sem aparição em vendas nos 90d",
+            "justificativa": "Esses itens somam 23 unidades sem giro comprovado em 90 dias. Liberação de espaço físico e simplificação do catálogo reduz complexidade operacional e concentra energia nos produtos com demanda real.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Falta dado: não há informação sobre origem do tráfego (orgânico vs pago) nos 90d — recomenda-se conectar Google Analytics ou relatório de UTM da Loja Integrada para identificar canal com maior conversão e realocar investimento de mídia",
+            "justificativa": "Sem saber de onde vêm os 1.222 pedidos, é impossível escalar o canal mais eficiente. Com 270k no Instagram e recompra de apenas 9%, pode haver desbalanceamento entre aquisição e retenção que só dados de origem revelam.",
+            "impacto": "baixo"
           }
         ]
       }
-    }
+    },
+    "_source": "claude:claude-sonnet-4-6"
   }
 }
