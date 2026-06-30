@@ -43,6 +43,18 @@ if ($action === 'set_estoque') {
   $body = ['nome' => $nome, 'ativo' => !empty($in['ativo'])];
   if (!empty($in['sku'])) $body['sku'] = (string) $in['sku'];
   $req = ['POST', 'produto/', $body];
+} elseif ($action === 'update_produto') {
+  // Editor de produto (Fase 1): produto só aceita PUT (replace) — read-modify-write com
+  // WHITELIST de campos editáveis (não deixa campo arbitrário/calculado passar).
+  $pid = preg_replace('/[^0-9]/', '', (string) ($in['produto_id'] ?? ''));
+  $fields = $in['fields'] ?? null;
+  if ($pid === '' || !is_array($fields) || !$fields) { http_response_code(400); exit('{"ok":false,"error":"produto_id/fields inválidos"}'); }
+  $ALLOW_FIELDS = ['nome', 'descricao_completa', 'sku', 'preco_custo', 'preco_cheio', 'preco_promocional', 'preco_sob_consulta', 'ativo', 'destaque', 'usado', 'gtin', 'mpn', 'ncm', 'peso', 'altura', 'largura', 'profundidade', 'estoque_gerenciado', 'seo_title', 'seo_description', 'url_video_youtube'];
+  [$gst, $cur] = loja_get("produto/$pid");
+  if ($gst !== 200 || !is_array($cur)) { http_response_code(502); exit(json_encode(['ok' => false, 'error' => 'não consegui ler o produto na LI', 'status' => $gst], JSON_UNESCAPED_UNICODE)); }
+  unset($cur['resource_uri']);
+  foreach ($fields as $k => $v) { if (in_array($k, $ALLOW_FIELDS, true)) $cur[$k] = $v; }
+  $req = ['PUT', "produto/$pid", $cur];
 } else {
   http_response_code(400); exit('{"ok":false,"error":"ação desconhecida"}');
 }

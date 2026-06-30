@@ -401,12 +401,133 @@ async function criarProduto() {
   if (!confirm(`Criar o produto "${nome}" (SKU ${sku}) na Loja Integrada?`)) return;
   const res = await postWrite({ ...body, live: 1 });
   if (res && res.ok) {
-    r.className = 'text-sm rounded-lg p-3 bg-brand-green/15 text-brand-green';
-    r.textContent = 'Criado na Loja Integrada ✓ (id ' + ((res.data && res.data.id) || '—') + '). Veja na aba Produtos (Recarregar).';
+    const novoId = (res.data && res.data.id) || null;
     $('cr-nome').value = ''; $('cr-sku').value = '';
+    if (novoId) { abrirEditor(novoId, 'criar'); return; }   // cai na página de edição do produto novo
+    r.className = 'text-sm rounded-lg p-3 bg-brand-green/15 text-brand-green'; r.classList.remove('hidden'); r.textContent = 'Criado ✓.';
   } else {
     r.className = 'text-sm rounded-lg p-3 bg-brand-red/15 text-brand-red';
     r.textContent = 'Não criou: HTTP ' + (res && res.status || '?') + (res && res.data ? ' — ' + JSON.stringify(res.data).slice(0, 300) : '');
+  }
+}
+
+/* ====================== EDITOR DE PRODUTO (Fase 1: campos) ====================== */
+let EDIT_OBJ = null;
+
+async function abrirEditor(produtoId, voltar) {
+  $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando produto…</p>';
+  const j = await lojaProxy('produto/' + produtoId);
+  const o = (j && j.data) || null;
+  if (!o) { $('ges-body').innerHTML = `<p class="text-sm text-brand-red p-3">Produto não encontrado.</p>`; return; }
+  EDIT_OBJ = o;
+  renderEditor(o);
+}
+function fIn(id, label, val, type, attrs) {
+  return `<label class="block"><span class="text-[11px] text-slate-400">${label}</span>
+    <input id="${id}" type="${type || 'text'}" ${attrs || ''} value="${esc(val == null ? '' : String(val))}" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue"></label>`;
+}
+function fChk(id, label, on) {
+  return `<label class="inline-flex items-center gap-2 text-sm text-slate-300"><input id="${id}" type="checkbox" class="accent-brand-blue" ${on ? 'checked' : ''}> ${label}</label>`;
+}
+function numOrNull(id) { const v = ($(id).value || '').trim(); return v === '' ? null : Number(v); }
+
+function renderEditor(o) {
+  $('ges-body').innerHTML = `
+    <div class="flex items-center gap-3 mb-3">
+      <button id="ed-voltar" class="cursor-pointer text-slate-300 hover:text-white inline-flex items-center gap-1 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i>Voltar</button>
+      <h2 class="font-display text-lg font-bold text-white truncate">${esc(prodNome(o))}</h2>
+      <span class="ml-auto shrink-0">${o.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</span>
+    </div>
+    <div id="ed-result" class="hidden text-sm rounded-lg p-3 mb-3"></div>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div class="card rounded-2xl p-5 space-y-4 lg:col-span-2">
+        <h3 class="font-medium text-white">Informações principais</h3>
+        ${fIn('ed-nome', 'Nome *', o.nome)}
+        <label class="block"><span class="text-[11px] text-slate-400">Descrição</span>
+          <textarea id="ed-desc" rows="5" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">${esc(o.descricao_completa || '')}</textarea></label>
+        <div class="flex flex-wrap gap-4">
+          ${fChk('ed-ativo', 'Ativo (à venda)', o.ativo)}
+          ${fChk('ed-destaque', 'Em destaque', o.destaque)}
+          ${fChk('ed-usado', 'Produto usado', o.usado)}
+          ${fChk('ed-gerest', 'Gerenciar estoque', o.estoque_gerenciado)}
+        </div>
+      </div>
+      <div class="card rounded-2xl p-5 space-y-4">
+        <h3 class="font-medium text-white">Preços</h3>
+        ${fIn('ed-pcusto', 'Preço de custo (R$)', o.preco_custo, 'number', 'step="0.01" min="0"')}
+        ${fIn('ed-pcheio', 'Preço de venda (R$)', o.preco_cheio, 'number', 'step="0.01" min="0"')}
+        ${fIn('ed-ppromo', 'Preço promocional (R$)', o.preco_promocional, 'number', 'step="0.01" min="0"')}
+        ${fChk('ed-sobconsulta', 'Preço sob consulta', o.preco_sob_consulta)}
+      </div>
+      <div class="card rounded-2xl p-5 space-y-4">
+        <h3 class="font-medium text-white">Códigos</h3>
+        ${fIn('ed-sku', 'SKU', o.sku)}
+        ${fIn('ed-gtin', 'GTIN', o.gtin)}
+        ${fIn('ed-mpn', 'MPN', o.mpn)}
+        ${fIn('ed-ncm', 'NCM', o.ncm)}
+      </div>
+      <div class="card rounded-2xl p-5 space-y-4">
+        <h3 class="font-medium text-white">Embalagem</h3>
+        <div class="grid grid-cols-2 gap-3">
+          ${fIn('ed-peso', 'Peso (kg)', o.peso, 'number', 'step="0.001" min="0"')}
+          ${fIn('ed-altura', 'Altura (cm)', o.altura, 'number', 'step="0.1" min="0"')}
+          ${fIn('ed-largura', 'Largura (cm)', o.largura, 'number', 'step="0.1" min="0"')}
+          ${fIn('ed-prof', 'Profundidade (cm)', o.profundidade, 'number', 'step="0.1" min="0"')}
+        </div>
+      </div>
+      <div class="card rounded-2xl p-5 space-y-4">
+        <h3 class="font-medium text-white">SEO</h3>
+        ${fIn('ed-seotitle', 'Título SEO', o.seo_title)}
+        <label class="block"><span class="text-[11px] text-slate-400">Descrição SEO</span>
+          <textarea id="ed-seodesc" rows="3" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">${esc(o.seo_description || '')}</textarea></label>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2 items-center">
+      <button id="ed-salvar" class="cursor-pointer px-4 py-2.5 rounded-lg bg-brand-green/15 text-brand-green hover:bg-brand-green/25 text-sm font-medium">Salvar alterações</button>
+      <span class="text-[11px] text-slate-500">Categoria, marca, variações e imagens vêm nas próximas fases. Grava com confirmação.</span>
+    </div>`;
+  $('ed-voltar').addEventListener('click', () => { GES_TAB = (voltar === 'criar' ? 'produtos' : (voltar || 'produtos')); document.querySelectorAll('.ges-btn').forEach((x) => { const on = x.dataset.tab === GES_TAB; x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on); }); renderTab(); });
+  $('ed-salvar').addEventListener('click', salvarEditor);
+  lucide.createIcons();
+}
+
+async function salvarEditor() {
+  const o = EDIT_OBJ; if (!o) return;
+  const fields = {
+    nome: $('ed-nome').value.trim(),
+    descricao_completa: $('ed-desc').value,
+    sku: $('ed-sku').value.trim(),
+    preco_custo: numOrNull('ed-pcusto'),
+    preco_cheio: numOrNull('ed-pcheio'),
+    preco_promocional: numOrNull('ed-ppromo'),
+    preco_sob_consulta: $('ed-sobconsulta').checked,
+    ativo: $('ed-ativo').checked,
+    destaque: $('ed-destaque').checked,
+    usado: $('ed-usado').checked,
+    estoque_gerenciado: $('ed-gerest').checked,
+    gtin: $('ed-gtin').value.trim(),
+    mpn: $('ed-mpn').value.trim(),
+    ncm: $('ed-ncm').value.trim(),
+    peso: numOrNull('ed-peso'),
+    altura: numOrNull('ed-altura'),
+    largura: numOrNull('ed-largura'),
+    profundidade: numOrNull('ed-prof'),
+    seo_title: $('ed-seotitle').value.trim(),
+    seo_description: $('ed-seodesc').value,
+  };
+  if (!fields.nome) { alert('Nome é obrigatório.'); return; }
+  const r = $('ed-result');
+  const prev = await postWrite({ action: 'update_produto', produto_id: String(o.id), fields, live: 0 });
+  if (!prev || !prev.ok) { r.className = 'text-sm rounded-lg p-3 mb-3 bg-brand-red/15 text-brand-red'; r.classList.remove('hidden'); r.textContent = 'Falha no preview: ' + (prev && prev.error || '—'); return; }
+  if (!confirm('Salvar as alterações na Loja Integrada?')) return;
+  const res = await postWrite({ action: 'update_produto', produto_id: String(o.id), fields, live: 1 });
+  if (res && res.ok) {
+    r.className = 'text-sm rounded-lg p-3 mb-3 bg-brand-green/15 text-brand-green'; r.classList.remove('hidden');
+    r.textContent = 'Salvo na Loja Integrada ✓';
+    if (res.data && res.data.id) EDIT_OBJ = res.data;
+  } else {
+    r.className = 'text-sm rounded-lg p-3 mb-3 bg-brand-red/15 text-brand-red'; r.classList.remove('hidden');
+    r.textContent = 'Não salvou: HTTP ' + (res && res.status || '?') + (res && res.data ? ' — ' + JSON.stringify(res.data).slice(0, 300) : '');
   }
 }
 
