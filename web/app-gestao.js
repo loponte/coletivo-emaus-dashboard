@@ -507,13 +507,62 @@ function renderEditor(o, voltar) {
           <textarea id="ed-seodesc" rows="3" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">${esc(o.seo_description || '')}</textarea></label>
       </div>
     </div>
+    <div id="ed-variacoes" class="mt-4"></div>
     <div class="mt-4 flex flex-wrap gap-2 items-center">
       <button id="ed-salvar" class="cursor-pointer px-4 py-2.5 rounded-lg bg-brand-green/15 text-brand-green hover:bg-brand-green/25 text-sm font-medium">Salvar alterações</button>
-      <span class="text-[11px] text-slate-500">Categoria, marca, variações e imagens vêm nas próximas fases. Grava com confirmação.</span>
+      <span class="text-[11px] text-slate-500">Salva os campos do produto. Imagens vêm na próxima fase. Grava com confirmação.</span>
     </div>`;
   $('ed-voltar').addEventListener('click', () => { GES_TAB = (voltar === 'criar' ? 'produtos' : (voltar || 'produtos')); document.querySelectorAll('.ges-btn').forEach((x) => { const on = x.dataset.tab === GES_TAB; x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on); }); renderTab(); });
   $('ed-salvar').addEventListener('click', salvarEditor);
+  if (o.tipo === 'atributo') renderVariacoesEditor(o);
   lucide.createIcons();
+}
+
+/* Variações no editor (Fase 3): editar preço/promo/estoque/status de cada tamanho. */
+function numFrom(el) { const v = (el.value || '').trim(); return v === '' ? null : Number(v); }
+async function renderVariacoesEditor(o) {
+  const box = $('ed-variacoes');
+  box.innerHTML = '<div class="card rounded-2xl p-5"><h3 class="font-medium text-white mb-2">Variações</h3><p class="text-xs text-slate-500">Carregando variações ao vivo…</p></div>';
+  const vars = await fetchVariacoes(o);
+  if (!vars.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="card rounded-2xl p-5 overflow-x-auto">
+    <h3 class="font-medium text-white mb-3">Variações (${vars.length})</h3>
+    <table class="w-full text-sm min-w-[680px]"><thead><tr class="text-[11px] text-slate-500 text-left">
+      <th class="pb-2 pr-2">Tamanho</th><th class="pr-2">SKU</th><th class="pr-2">Preço</th><th class="pr-2">Promo</th><th class="pr-2">Estoque</th><th class="pr-2">Status</th><th></th></tr></thead>
+      <tbody>${vars.map(edVarRow).join('')}</tbody></table>
+    <p class="text-[11px] text-slate-500 mt-3">Adicionar tamanho novo: próxima fase (precisa de um teste controlado de criação de variação).</p></div>`;
+  box.querySelectorAll('tr[data-pid]').forEach(bindEdVarRow);
+  lucide.createIcons();
+}
+function edVarRow(o) {
+  const ativo = !!o.ativo;
+  return `<tr class="border-t border-line/60" data-pid="${esc(String(o.id))}" data-ativo="${ativo ? 1 : 0}">
+    <td class="py-2 pr-2">${gesTag(sizeLabel(o), C.slate)}</td>
+    <td class="py-2 pr-2 text-slate-400 text-[11px]">${esc(o.sku || '')}</td>
+    <td class="py-2 pr-2"><input class="edv-preco w-20 bg-ink-700/60 border border-line rounded px-2 py-1 text-white" type="number" step="0.01" min="0" value="${o.preco_cheio != null ? o.preco_cheio : ''}"></td>
+    <td class="py-2 pr-2"><input class="edv-promo w-20 bg-ink-700/60 border border-line rounded px-2 py-1 text-white" type="number" step="0.01" min="0" value="${o.preco_promocional != null ? o.preco_promocional : ''}"></td>
+    <td class="py-2 pr-2"><input class="edv-est w-16 bg-ink-700/60 border border-line rounded px-2 py-1 text-white" type="number" min="0" value="${o._qtd != null ? o._qtd : 0}"></td>
+    <td class="py-2 pr-2 edv-status">${ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</td>
+    <td class="py-2"><div class="flex gap-1">
+      <button class="edv-salvar text-[11px] px-2.5 py-1 rounded bg-brand-green/15 text-brand-green hover:bg-brand-green/25 cursor-pointer">Salvar</button>
+      <button class="edv-toggle text-[11px] px-2.5 py-1 rounded ${ativo ? 'bg-brand-red/15 text-brand-red hover:bg-brand-red/25' : 'bg-brand-green/15 text-brand-green hover:bg-brand-green/25'} cursor-pointer">${ativo ? 'Inativar' : 'Ativar'}</button>
+    </div></td></tr>`;
+}
+function bindEdVarRow(tr) {
+  const pid = tr.dataset.pid;
+  tr.querySelector('.edv-salvar').addEventListener('click', () => salvarVariacao(tr, pid));
+  tr.querySelector('.edv-toggle').addEventListener('click', () => toggleAtivo(tr, pid, tr.querySelector('.edv-status'), tr.querySelector('.edv-toggle')));
+}
+async function salvarVariacao(tr, pid) {
+  const preco = numFrom(tr.querySelector('.edv-preco'));
+  const promo = numFrom(tr.querySelector('.edv-promo'));
+  const est = parseInt(tr.querySelector('.edv-est').value, 10);
+  if (!confirm('Salvar preço/estoque dessa variação na Loja Integrada?')) return;
+  let ok = true;
+  const r1 = await postWrite({ action: 'update_produto', produto_id: pid, fields: { preco_cheio: preco, preco_promocional: promo }, live: 1 });
+  if (!r1 || !r1.ok) ok = false;
+  if (est >= 0) { const r2 = await postWrite({ action: 'set_estoque', produto_id: pid, quantidade: est, live: 1 }); if (!r2 || !r2.ok) ok = false; }
+  flash(tr, ok); if (!ok) alert('Algo não gravou — confira.');
 }
 
 async function salvarEditor() {
