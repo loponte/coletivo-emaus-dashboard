@@ -398,7 +398,7 @@ function renderCriar() {
       <label class="inline-flex items-center gap-2 text-sm text-slate-300"><input id="cr-ativo" type="checkbox" class="accent-brand-blue"> Já criar como ativo</label>
       <div id="cr-result" class="hidden text-sm rounded-lg p-3"></div>
       <button id="cr-criar" class="cursor-pointer w-full px-3 py-2 rounded-lg bg-brand-green/15 text-brand-green hover:bg-brand-green/25 text-sm font-medium">Pré-visualizar e criar</button>
-      <p class="text-[11px] text-slate-500">Cria o produto base (sem variações). Para adicionar tamanhos/variações e preço, use o painel da LI por enquanto — a criação de variações pela API entra num próximo passo.</p>
+      <p class="text-[11px] text-slate-500">Cria o produto e abre o <b>editor completo</b> — lá você preenche preço, estoque, descrição, embalagem, códigos, categoria/marca, fiscal e SEO, tudo pelo painel. Criar tamanhos/variações e enviar imagens são os próximos passos (precisam de um teste controlado).</p>
     </div>`;
   $('cr-gerar').addEventListener('click', () => { $('cr-sku').value = gerarSku(); });
   $('cr-criar').addEventListener('click', criarProduto);
@@ -451,6 +451,8 @@ async function abrirEditor(produtoId, voltar) {
   const [j] = await Promise.all([lojaProxy('produto/' + produtoId), carregarCatsMarcas()]);
   const o = (j && j.data) || null;
   if (!o) { $('ges-body').innerHTML = `<p class="text-sm text-brand-red p-3">Produto não encontrado.</p>`; return; }
+  // produto simples tem estoque próprio; produto com variações guarda estoque por tamanho (tabela de variações)
+  if (o.tipo !== 'atributo') { const e = await lojaProxy('produto_estoque/' + o.id); o._qtd = (e && e.data) ? qtdDe(e.data) : null; }
   EDIT_OBJ = o;
   renderEditor(o, voltar);
 }
@@ -463,9 +465,12 @@ function fChk(id, label, on) {
 }
 function numOrNull(id) { const v = ($(id).value || '').trim(); return v === '' ? null : Number(v); }
 
+const ICMS_ORIGENS = [['', '— não definir —'], ['0', '0 — Nacional'], ['1', '1 — Estrangeira (importação direta)'], ['2', '2 — Estrangeira (mercado interno)'], ['3', '3 — Nacional, importação > 40%'], ['4', '4 — Nacional (processo produtivo básico)'], ['5', '5 — Nacional, importação ≤ 40%'], ['6', '6 — Estrangeira (import. direta, sem similar)'], ['7', '7 — Estrangeira (mercado interno, sem similar)'], ['8', '8 — Nacional, importação > 70%']];
 function renderEditor(o, voltar) {
   const curMarca = uriId(o.marca);
   const curCats = new Set((o.categorias || []).map(uriId));
+  const curIcms = o.icms_origin_code == null ? '' : String(o.icms_origin_code);
+  const icmsOpts = ICMS_ORIGENS.map(([v, l]) => `<option value="${v}" ${curIcms === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
   $('ges-body').innerHTML = `
     <div class="flex items-center gap-3 mb-3">
       <button id="ed-voltar" class="cursor-pointer text-slate-300 hover:text-white inline-flex items-center gap-1 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i>Voltar</button>
@@ -532,6 +537,15 @@ function renderEditor(o, voltar) {
         ${fIn('ed-seotitle', 'Título SEO', o.seo_title)}
         <label class="block"><span class="text-[11px] text-slate-400">Descrição SEO</span>
           <textarea id="ed-seodesc" rows="3" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">${esc(o.seo_description || '')}</textarea></label>
+      </div>
+      <div class="card rounded-2xl p-5 space-y-4">
+        <h3 class="font-medium text-white">Estoque & fiscal</h3>
+        ${o.tipo !== 'atributo'
+      ? fIn('ed-estoque', 'Estoque (unidades)', o._qtd, 'number', 'min="0" step="1"')
+      : '<p class="text-[11px] text-slate-500">Produto com variações: o estoque é por tamanho — ajuste na tabela de variações abaixo.</p>'}
+        <label class="block"><span class="text-[11px] text-slate-400">Origem da mercadoria (ICMS)</span>
+          <select id="ed-icms" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">${icmsOpts}</select></label>
+        <p class="text-[11px] text-slate-500">“Tipo de produção” fica de fora por ora — a loja não usa esse campo e o valor aceito pela API não está confirmado.</p>
       </div>
     </div>
     <div id="ed-variacoes" class="mt-4"></div>
@@ -618,6 +632,7 @@ async function salvarEditor() {
     seo_description: $('ed-seodesc').value,
     marca: $('ed-marca').value ? '/api/v1/marca/' + $('ed-marca').value : null,
     categorias: Array.from($('ed-cats').selectedOptions).map((op) => '/api/v1/categoria/' + op.value),
+    icms_origin_code: $('ed-icms').value === '' ? null : $('ed-icms').value,
   };
   if (!fields.nome) { alert('Nome é obrigatório.'); return; }
   const r = $('ed-result');
@@ -626,9 +641,18 @@ async function salvarEditor() {
   if (!confirm('Salvar as alterações na Loja Integrada?')) return;
   const res = await postWrite({ action: 'update_produto', produto_id: String(o.id), fields, live: 1 });
   if (res && res.ok) {
+    // estoque do produto simples mora em endpoint próprio (produto_estoque) — grava junto, sem novo confirm
+    let estMsg = '';
+    if (o.tipo !== 'atributo' && $('ed-estoque')) {
+      const q = parseInt($('ed-estoque').value, 10);
+      if (Number.isFinite(q) && q >= 0 && q !== o._qtd) {
+        const re = await postWrite({ action: 'set_estoque', produto_id: String(o.id), quantidade: q, live: 1 });
+        if (re && re.ok) { o._qtd = q; estMsg = ' · estoque: ' + q; } else { estMsg = ' · ⚠ estoque não gravou'; }
+      }
+    }
     r.className = 'text-sm rounded-lg p-3 mb-3 bg-brand-green/15 text-brand-green'; r.classList.remove('hidden');
-    r.textContent = 'Salvo na Loja Integrada ✓';
-    if (res.data && res.data.id) EDIT_OBJ = res.data;
+    r.textContent = 'Salvo na Loja Integrada ✓' + estMsg;
+    if (res.data && res.data.id) { res.data._qtd = o._qtd; EDIT_OBJ = res.data; }
   } else {
     r.className = 'text-sm rounded-lg p-3 mb-3 bg-brand-red/15 text-brand-red'; r.classList.remove('hidden');
     r.textContent = 'Não salvou: HTTP ' + (res && res.status || '?') + (res && res.data ? ' — ' + JSON.stringify(res.data).slice(0, 300) : '');
