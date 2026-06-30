@@ -22,11 +22,15 @@ $req = null;
 if ($action === 'set_estoque') {
   // SPIKE 2026-06-30: produto_estoque é endereçado pelo id do PRODUTO (resource_uri =
   // /produto_estoque/<produto_id>); o filtro ?produto= é ignorado pela API.
+  // A LI aceita só GET/PUT nesse recurso (PATCH dá 405) — PUT parcial com {quantidade} basta (200).
   $pid = preg_replace('/[^0-9]/', '', (string) ($in['produto_id'] ?? ''));
   $qtd = (int) ($in['quantidade'] ?? -1);
   if ($pid === '' || $qtd < 0) { http_response_code(400); exit('{"ok":false,"error":"produto_id/quantidade inválidos"}'); }
-  $req = ['PATCH', "produto_estoque/$pid", ['quantidade' => $qtd]];
+  $req = ['PUT', "produto_estoque/$pid", ['quantidade' => $qtd]];
 } elseif ($action === 'set_ativo') {
+  // TODO 026: produto/<id> aceita só GET/PUT (PATCH=405). Mas PUT é REPLACE — um PUT parcial
+  // {ativo} pode zerar nome/preço/etc. Ao implementar 026, fazer read-modify-write:
+  // GET produto/<id> → setar 'ativo' no objeto inteiro → PUT. (Deixado em PATCH = 405 inócuo até lá.)
   $pid = preg_replace('/[^0-9]/', '', (string) ($in['produto_id'] ?? ''));
   $ativo = !empty($in['ativo']);
   if ($pid === '') { http_response_code(400); exit('{"ok":false,"error":"produto_id inválido"}'); }
