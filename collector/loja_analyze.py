@@ -262,6 +262,15 @@ def analyze(raw: dict) -> dict:
         })
     pedidos.sort(key=lambda p: p.get("data") or "", reverse=True)
 
+    # Índice de busca por nome p/ a aba Gestão Loja (a API da LI NÃO filtra por nome —
+    # só por ?sku= exato e ?ativo=). Só produtos principais com nome real (exclui variações
+    # "(sem nome)" e rascunhos sem nome). Cada item: {id, nome, sku, ativo}.
+    produtos_index = [
+        {"id": str(pid), "nome": (m.get("nome") or "").strip(), "sku": m.get("sku") or "", "ativo": bool(m.get("ativo"))}
+        for pid, m in catalog.items()
+        if isinstance(m, dict) and (m.get("nome") or "").strip() and (m.get("nome") or "").strip() != "(sem nome)"
+    ]
+
     return {
         "currency": "BRL",
         "windows": windows,
@@ -271,4 +280,5 @@ def analyze(raw: dict) -> dict:
         "clientes_inativos": inativos[:30],   # mantido p/ compat com o payload da IA
         "pedidos": pedidos[:4000],            # lista p/ a seção Pedidos + filtros (Plan 013)
         "tabela_precos": precos,
+        "produtos_index": produtos_index,     # busca por nome na aba Gestão Loja
     }

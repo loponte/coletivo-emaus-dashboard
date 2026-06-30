@@ -61,6 +61,23 @@ async function produtoPorSku(sku) {
   const j = await lojaProxy('produto/?sku=' + encodeURIComponent(sku) + '&limit=1');
   return (j && j.data && j.data.objects && j.data.objects[0]) || null;
 }
+// busca por NOME/sku no índice do snapshot (a API da LI não filtra por nome) — só principais
+function buscarIndice(q, limit) {
+  q = (q || '').trim().toLowerCase();
+  const idx = (LOJA && LOJA.produtos_index) || [];
+  if (!q) return [];
+  const out = [];
+  for (const e of idx) {
+    if (((e.nome || '') + ' ' + (e.sku || '')).toLowerCase().includes(q)) { out.push(e); if (out.length >= (limit || 60)) break; }
+  }
+  return out;
+}
+function idxToEstoqueParent(e) {
+  return { baseSku: baseSku(e.sku) || e.sku, nome: e.nome, sku: e.sku, filhosSnap: [{ produto_id: String(e.id), sku: e.sku, nome: e.nome, estoque: null }] };
+}
+function idxToProdutoRow(e) {
+  return { produto_id: String(e.id), nome: e.nome, sku: e.sku, ativo: !!e.ativo, comVariacao: true, filhos: [] };
+}
 // variações (filhos) de um produto-pai: fetch de cada filho em paralelo
 async function fetchVariacoes(parentObj) {
   const uris = (parentObj && parentObj.filhos) || [];
@@ -134,15 +151,18 @@ function renderEstoque() {
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 space-y-3">
       <div class="flex flex-wrap gap-2 items-center">
-        <input id="es-busca" placeholder="filtrar a lista por nome/SKU…" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="es-buscar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Buscar SKU na loja</button>
+        <input id="es-busca" placeholder="buscar produto por nome ou SKU…" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="es-buscar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Buscar SKU exato</button>
       </div>
-      <p class="text-[11px] text-slate-500">Produtos que importam (estoque baixo/zerado/parado) — filtro local. Clique no produto para abrir as <b>variações</b> e ajustar o estoque de cada tamanho ao vivo. Para outro produto, busque pelo <b>SKU base exato</b>.</p>
+      <p class="text-[11px] text-slate-500">Sem busca: produtos que importam (estoque baixo/zerado/parado). Digitando: busca por <b>nome</b> em todo o catálogo (${(LOJA && LOJA.produtos_index || []).length} produtos). Clique no produto para abrir as <b>variações</b> e ajustar o estoque de cada tamanho ao vivo.</p>
     </div>
     <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><div id="es-list"></div></div>`;
   drawEstoque(estoqueParents());
   $('es-buscar').addEventListener('click', buscaEstoqueSku);
-  $('es-busca').addEventListener('input', () => filtrarLocal(estoqueParents(), $('es-busca').value, drawEstoque));
+  $('es-busca').addEventListener('input', () => {
+    const q = $('es-busca').value.trim();
+    drawEstoque(q ? buscarIndice(q).map(idxToEstoqueParent) : estoqueParents());
+  });
   $('es-busca').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') buscaEstoqueSku(); });
   lucide.createIcons();
 }
@@ -231,7 +251,7 @@ async function buscaEstoqueSku() {
 let PROD_FILTRO = 'todos';
 let PROD_ROWS = [];
 
-function renderProdutos() {
+function renderProdutos(skipLoad) {
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 space-y-3">
       <div class="flex flex-wrap gap-2 items-center">
@@ -240,10 +260,10 @@ function renderProdutos() {
           <button data-f="ativos"   class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Ativos</button>
           <button data-f="inativos" class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Inativos</button>
         </div>
-        <input id="prod-busca" placeholder="filtrar local por nome · Enter busca SKU na loja" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
+        <input id="prod-busca" placeholder="buscar por nome (catálogo) · Enter = SKU exato" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Recarregar</button>
       </div>
-      <p class="text-[11px] text-slate-500">Produtos principais ao vivo da LI. <b>Ativos/Inativos</b> é filtro da API; nome é local. Clique no produto para abrir as <b>variações</b> e ativar/inativar cada uma. (Filhos de variação não aparecem soltos na lista.)</p>
+      <p class="text-[11px] text-slate-500">Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para abrir as <b>variações</b> e ativar/inativar cada uma.</p>
     </div>
     <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>`;
   document.querySelectorAll('.pf-btn').forEach((b) => b.addEventListener('click', () => {
@@ -252,9 +272,12 @@ function renderProdutos() {
     carregarProdutos();
   }));
   $('prod-recarregar').addEventListener('click', carregarProdutos);
-  $('prod-busca').addEventListener('input', () => filtrarLocal(PROD_ROWS, $('prod-busca').value, drawProdutos));
+  $('prod-busca').addEventListener('input', () => {
+    const q = $('prod-busca').value.trim();
+    drawProdutos(q ? buscarIndice(q).map(idxToProdutoRow) : PROD_ROWS);
+  });
   $('prod-busca').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscaProdutoSku($('prod-busca').value.trim()); });
-  carregarProdutos();
+  if (!skipLoad) carregarProdutos();
 }
 
 async function carregarProdutos() {
@@ -306,8 +329,9 @@ async function toggleProdutoParent(node, row) {
   chev.style.transform = 'rotate(90deg)'; det.classList.remove('hidden');
   det.innerHTML = '<p class="text-xs text-slate-500 py-2">Carregando variações…</p>';
   const pai = await produtoPorSku(row.sku);
-  const vars = pai && pai.filhos && pai.filhos.length ? await fetchVariacoes(pai) : [];
-  if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Sem variações.</p>'; return; }
+  let vars = pai && pai.filhos && pai.filhos.length ? await fetchVariacoes(pai) : [];
+  if (!vars.length && pai) vars = [pai];   // produto sem variação: linha única (toggle do próprio)
+  if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado ao vivo.</p>'; return; }
   det.innerHTML = `<table class="w-full text-sm min-w-[520px]"><tbody>${vars.map(produtoVarRow).join('')}</tbody></table>`;
   det.querySelectorAll('tr[data-pid]').forEach((tr) => {
     tr.querySelector('.pv-toggle').addEventListener('click', () => toggleAtivo(tr, tr.dataset.pid, tr.querySelector('.pv-status'), tr.querySelector('.pv-toggle')));
