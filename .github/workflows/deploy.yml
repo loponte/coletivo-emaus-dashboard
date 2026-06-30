@@ -1,8 +1,8 @@
 name: Deploy do site para a HostGator
 
-# Sobe a pasta web/ (front-end estático + JSON de dados) para a HostGator por FTPS
-# sempre que algo em web/ mudar no main, ou manualmente. A coleta diária tem seu
-# próprio passo de deploy no daily.yml; este aqui cobre mudanças de front-end.
+# Sobe a pasta web/ (front-end estático + JSON de dados) para a HostGator sempre que
+# algo em web/ mudar no main, ou manualmente. Caminho primário = SSH+rsync (chave, não
+# dispara o cPHulk); se SSH_HOST não estiver configurado, cai no FTPS (lftp).
 on:
   push:
     branches: [main]
@@ -10,18 +10,34 @@ on:
   workflow_dispatch:
 
 jobs:
-  ftp:
+  deploy:
     runs-on: ubuntu-latest
     env:
-      # Guard: enquanto o secret FTP_SERVER não existir, o deploy é pulado
-      # (o workflow roda verde sem fazer nada). Plugue a HostGator quando estiver pronta.
+      SSH_HOST: ${{ secrets.SSH_HOST }}
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # ---- Primário: rsync por SSH (chave) ----
+      - name: Deploy web/ via rsync (SSH)
+        if: ${{ env.SSH_HOST != '' }}
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}     # HostGator costuma ser 2222
+          SSH_DIR: ${{ secrets.SSH_DIR }}       # default public_html/
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          rsync -rlvz --exclude='.git*' \
+            -e "ssh -i ~/.ssh/id_deploy -p ${SSH_PORT:-2222} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=25" \
+            ./web/ "$SSH_USER@$SSH_HOST:${SSH_DIR:-public_html/}"
+
+      # ---- Fallback: FTPS (lftp) — usado só se SSH_HOST não estiver setado ----
       - name: Subir web/ por FTPS (lftp)
-        if: ${{ env.FTP_SERVER != '' }}
+        if: ${{ env.SSH_HOST == '' && env.FTP_SERVER != '' }}
         env:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
@@ -37,6 +53,6 @@ jobs:
           bye
           LFTP
 
-      - name: Aviso (FTP ainda não configurado)
-        if: ${{ env.FTP_SERVER == '' }}
-        run: echo "::notice::Secrets FTP ausentes — deploy pulado. Configure FTP_SERVER/FTP_USERNAME/FTP_PASSWORD/FTP_DIR para publicar na HostGator."
+      - name: Aviso (nenhum deploy configurado)
+        if: ${{ env.SSH_HOST == '' && env.FTP_SERVER == '' }}
+        run: echo "::notice::Sem SSH_HOST nem FTP_SERVER — deploy pulado. Configure os secrets de SSH (recomendado) ou FTP."
