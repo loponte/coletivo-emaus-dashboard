@@ -32,6 +32,11 @@ return [
   'OTP_MAX_SENDS'    => 5,     // envios por janela
   'OTP_RESEND_WINDOW'=> 3600,  // janela do rate-limit (s)
 
+  // Loja Integrada — credenciais da API (v1). Valores saem do collector/.env.
+  // NUNCA comite os valores; o config.sample documenta só os nomes.
+  'LOJA_API_KEY' => '',   // = LOJA_API_KEY do collector/.env
+  'LOJA_APP_KEY' => '',   // = LOJA_APP_KEY do collector/.env
+
   // Login com Google — só o CLIENT ID (público). O client_secret NÃO é usado neste fluxo.
   // Origem JS autorizada no Google Cloud deve ser https://painelemaus.site
   'GOOGLE_CLIENT_ID' => '978074046802-ghim26c0p6u8bkh7vv7lvgovdiuqg91i.apps.googleusercontent.com',
