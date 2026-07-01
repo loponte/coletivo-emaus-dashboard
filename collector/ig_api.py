@@ -22,10 +22,12 @@ _ENV_CANDIDATES = [
     _ESTRUTURA / "claude-instagram" / ".env",
     _HERE.parent / ".env",
 ]
+# claude-instagram/.env é fallback; o collector/.env (dashboard) tem precedência quando
+# preenchido — mantém as credenciais dentro do dashboard (consolidação, 2026-07-01).
+# override=True + collector/.env por último na lista → o valor do dashboard vence.
 for _cand in _ENV_CANDIDATES:
     if _cand.exists():
-        load_dotenv(_cand)
-        break
+        load_dotenv(_cand, override=True)
 
 IG_ID = os.getenv("INSTAGRAM_BUSINESS_ID")
 TOKEN = os.getenv("INSTAGRAM_ACCESS_TOKEN")

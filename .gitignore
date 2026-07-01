@@ -40,3 +40,8 @@ web/assets/ficha_walk_2026v2_plateV.png
 
 # prévia estática local da ficha (sem login) — não publicar
 web/ficha-preview.html
+
+# handoff transitório do /painel-atualiza (emit/apply — regenerado a cada run)
+collector/data/ai_prompts.json
+collector/data/ai_answers.json
+collector/data/_emit_run.log
