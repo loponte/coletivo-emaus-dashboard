@@ -22,8 +22,12 @@ return [
 
   // Sessão
   'SESSION_NAME'     => 'PAINELSID',
-  'SESSION_IDLE'     => 8 * 3600,    // expira após 8h sem uso
-  'SESSION_ABSOLUTE' => 12 * 3600,   // expira 12h após o login, sempre
+  'SESSION_IDLE'     => 24 * 3600,   // expira após 24h sem uso
+  'SESSION_ABSOLUTE' => 24 * 3600,   // expira 24h após o login, sempre
+  // save_path PRÓPRIO (fora do /tmp compartilhado). Em hospedagem compartilhada
+  // (HostGator) o GC de sessão de outras contas apagava o arquivo cedo → logout
+  // em ~10 min. Aponte para um diretório privado acima do docroot. Ex.:
+  'SESSION_PATH'     => '/home3/SEU_USUARIO/painel-data/sessions',
 
   // OTP (código por e-mail)
   'OTP_PEPPER'       => 'TROQUE-por-uma-string-aleatoria-longa',  // openssl rand -hex 32

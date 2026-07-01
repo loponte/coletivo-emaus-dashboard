@@ -1,57 +1,70 @@
-# Dashboard de Analytics — Instagram @coletivo_emaus
+# Painel Emaús — analytics @coletivo_emaus + Meta Ads + Loja Integrada
 
-Painel local que transforma os dados orgânicos do Instagram (Instagram Graph API)
-em 9 seções analíticas, com gráficos e texto gerado por IA. **Atualiza sozinho
-todos os dias** via `launchd`.
+Painel **PHP** publicado em **painelemaus.site** (HostGator). Um **coletor Python**
+puxa os dados (Instagram Graph API, Meta Ads, Loja Integrada), gera os JSONs e
+grava texto analítico por **IA (Claude)**. O coletor roda **sozinho, algumas
+vezes por dia** via GitHub Actions.
 
-> Fase atual: **somente Analytics**. A aba **Estoque (Bling)** já aparece na
-> barra lateral como _“em breve”_ e será implementada depois.
+Módulos (páginas): **Orgânico** (`index.php`), **Anúncios** (`anuncios.php`),
+**Loja Integrada** (`loja.php`), **Gestão da loja** (`gestao.php`), **Ficha
+Técnica** (`ficha.php`), **Studio** (`studio.php`), **Admin** (`admin.php`).
+Login por **código no e-mail (OTP) + papéis (RBAC)**.
 
 ---
 
-## Como ver o dashboard
+## Como ver
 
-**Opção fácil:** dê um duplo-clique em **`abrir-dashboard.command`** (Finder).
-Ele sobe um servidor local e abre o navegador.
-
-**Pelo terminal:**
-```bash
-cd "/Users/mac/Documents/Emaus/Estrutura/dashboard"
-python3 -m http.server 8099 --directory web
-# abra http://localhost:8099/index.html
-```
-> Sirva a pasta `web/` (que contém `index.html` e `data/dashboard.json`).
+- **Produção:** https://painelemaus.site (login por e-mail → código OTP).
+- **Local (dev):** é PHP, então precisa do servidor do PHP (não serve como
+  estático) e de um `painel-config.php` acima do docroot:
+  ```bash
+  cd "/Users/mac/Documents/Emaus/Estrutura/dashboard"
+  php -S localhost:8100 -t web        # requer painel-config.php configurado
+  # abra http://localhost:8100/index.php
+  ```
+  > `abrir-dashboard.command` é **legado** (subia um servidor estático + `index.html`
+  > da versão single-page antiga). Não serve mais para o painel PHP.
 
 ---
 
 ## Como funciona
 
 ```
-Instagram Graph API ──► collector (Python) ──► data/dashboard.json ──► web/ (HTML+Chart.js)
-                              │
-                              └─ Gemini gera as seções 7, 8 e 9
+Instagram Graph API ┐
+Meta Ads API        ├─► coletor (Python, uv) ─► web/data/*.json ─► páginas PHP (web/) ─► painelemaus.site
+Loja Integrada API  ┘         │
+                              └─ Claude gera as seções de IA (diagnóstico, recomendações, roteiros)
 ```
 
-- **Fonte de dados:** Instagram Graph API (`graph.instagram.com`), token `IGAA…`.
-  As credenciais são **reaproveitadas** de `../claude-instagram/.env` (não há cópia).
-- **IA das seções 7-9:** `GEMINI_API_KEY` de `../../Site/_tools/.env`
-  (modelo `gemini-2.5-flash`). Se a IA falhar, o painel mostra um _fallback_
-  factual em vez de inventar.
+- **Fontes de dados:** Instagram Graph API, Meta Marketing API (Ads) e Loja
+  Integrada. As credenciais do IG são **reaproveitadas** de `../claude-instagram/.env`;
+  Ads e Loja têm as próprias em `collector/.env`.
+- **IA:** **Claude é o provedor ÚNICO** (`collector/llm.py`), via `ANTHROPIC_API_KEY`,
+  modelo `claude-sonnet-4-6` (`CLAUDE_MODEL`). **Gemini foi removido** (nada mais o
+  usa; o caminho de fallback existe desligado). Se a IA falhar, o painel mostra um
+  _fallback_ factual em vez de inventar.
 
 ### Estrutura
 ```
-dashboard/
-├── abrir-dashboard.command     # duplo-clique p/ visualizar
-├── collector/                  # pipeline Python (uv)
-│   ├── ig_api.py  collect.py  analyze.py  gemini.py  pyproject.toml
-├── data/
-│   ├── history/*.jsonl         # snapshots diários (persistidos entre runs)
-│   └── cache/media_insights.json
-├── web/                        # ← pasta SERVIDA (Cloudflare Pages output dir)
-│   ├── index.html  app.js
-│   └── data/dashboard.json     # ARTEFATO PÚBLICO (único lido pelo front-end)
-├── .github/workflows/daily.yml # atualização diária na nuvem (GitHub Actions)
-└── automation/  run_daily.sh  com.emaus.dashboard.daily.plist  # (modo local, legado)
+dashboard/                       # repositório git próprio (deploy pra HostGator)
+├── collector/                   # pipeline Python (uv)
+│   ├── ig_api.py  collect.py  analyze.py        # Instagram orgânico
+│   ├── ads_api.py  ads_analyze.py               # Meta Ads
+│   ├── loja_api.py  loja_analyze.py             # Loja Integrada
+│   ├── llm.py                                    # IA (Claude único)
+│   └── .env  pyproject.toml
+├── web/                         # ← pasta SERVIDA (docroot na HostGator = public_html/)
+│   ├── index.php anuncios.php loja.php gestao.php ficha.php studio.php admin.php login.php
+│   ├── inc/                     # bootstrap, auth (sessão/OTP/CSRF), db, roles, guard
+│   ├── api/                     # endpoints (ficha.php, loja proxy, logout, etc.)
+│   ├── assets/  app-*.js  theme.css
+│   └── data/                    # dashboard.json · loja.json · ads.json (artefatos públicos)
+├── .painel-config.php           # config DEV (gitignored)
+├── .painel-config.prod.php      # config PROD (vai pra painel-config.php acima do docroot)
+├── .github/workflows/
+│   ├── daily.yml                # coleta agendada + commit dos JSONs
+│   └── deploy.yml               # sobe web/ pra HostGator
+└── DEPLOY-AUTH.md               # notas de deploy da camada de auth
 ```
 
 ---
@@ -60,51 +73,47 @@ dashboard/
 
 ```bash
 cd collector
-uv run collect.py            # coleta completa (com IA)
-uv run collect.py --no-ai    # pula o Gemini
+uv run collect.py            # coleta completa (com IA via Claude)
+uv run collect.py --no-ai    # pula a geração via Claude
+uv run test_provider.py      # confere que o provedor é Claude (e que não sobrou Gemini)
 ```
 
 ---
 
-## Deploy privado (Cloudflare Pages + Access) — modo atual
+## Deploy (HostGator + GitHub Actions)
 
-O dashboard é hospedado de forma **privada e acessível de qualquer lugar**:
+`dashboard/` é um repositório git próprio. Dois workflows:
 
-```
-Claude (Mac) edita o código ──git push──► GitHub (repo PRIVADO)
-                                            ├─ Actions (cron diário) coleta com secrets,
-                                            │   renova o token e commita web/data/dashboard.json
-                                            └─ Cloudflare Pages publica a pasta web/
-                                                  └─ Cloudflare Access exige login (2 e-mails) antes de servir
-```
+- **`deploy.yml`** — a cada `push` no `main` que mexa em `web/` (ou manual), sobe a
+  pasta `web/` para o `public_html/` da HostGator. Primário: **SSH + rsync (lftp)**;
+  fallback: **FTPS**. Segredos: `SSH_HOST`/`SSH_USER`/chave, ou `FTP_SERVER`/`FTP_USERNAME`/`FTP_PASSWORD`.
+- **`daily.yml`** — coleta agendada (cron `30 9,15,21 * * *`, ~3×/dia) + manual. Roda
+  o coletor com os secrets, gera `dashboard.json` / `loja.json` / `ads.json` e
+  **commita** — o commit em `web/data/*` dispara o `deploy.yml`. Secrets principais:
+  `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ID`, `META_API_VERSION`,
+  `ANTHROPIC_API_KEY`, além dos de Ads e Loja.
 
-**Por que não GitHub Pages:** Pages de repo privado é público por URL (fora do
-Enterprise) e login em site estático é contornável (o JSON é baixável direto).
-O Cloudflare **Access** exige autenticação na borda, antes de servir qualquer arquivo.
+### Configuração e auth
+- **Config:** `painel-config.php` fica **acima do docroot** (bloqueado por HTTP). Em
+  produção é o `.painel-config.prod.php` deste repo. Guarda DB, dirs privados
+  (`PRIV_DIR`, `FICHA_DIR`), sessão e OTP. Modelo: `web/config.sample.php`.
+- **Login:** OTP por e-mail (código com validade `OTP_TTL`) + papéis (`inc/roles.php`).
+- **Sessão:** expira em **24h** (`SESSION_IDLE`/`SESSION_ABSOLUTE`). Em hospedagem
+  compartilhada, usa um `save_path` próprio (`SESSION_PATH`) para o GC de sessão de
+  outras contas não derrubar o login cedo.
+- **Segurança:** nenhum segredo no código (só em secrets do Actions / `.env` /
+  `painel-config.php` fora do repo). `.gitignore` bloqueia `.env`, `.venv`, cache, logs.
 
-### Atualização diária (GitHub Actions)
-`.github/workflows/daily.yml` roda ~06:30 BRT (e via *Run workflow* manual). Lê os
-**secrets** do repo, roda o coletor, renova o token e commita o `dashboard.json`
-(o Cloudflare reimplanta no push). Secrets necessários:
-`INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ID`, `META_API_VERSION`,
-`GEMINI_API_KEY` e (opcional, p/ renovar o token sozinho) `GH_PAT`.
+---
 
-### Acesso (Cloudflare Access)
-Allowlist de e-mails (login por **código enviado ao e-mail**):
-`loponteoficial@gmail.com`, `contato@coletivoemaus.com`. As senhas não são usadas
-nesse modelo — a posse do e-mail é a autenticação.
+## Refinar as seções de IA com o Claude (sob demanda)
 
-### Segurança
-- Repo **privado**; nenhum segredo no código (credenciais só em secrets / `.env`
-  local fora do repo). `.gitignore` bloqueia `.env`, `.venv`, cache e logs.
-- O `dashboard.json` (dados de negócio) só é servido **atrás do Access**.
+Além da geração diária, você pode pedir ao Claude para reescrever as seções de IA
+com base nos números já calculados:
 
-### Modo local (legado — launchd)
-O `automation/` ainda funciona para rodar localmente, mas com o deploy na nuvem o
-launchd deve ficar **desligado** (evita commits divergentes):
-```bash
-launchctl unload ~/Library/LaunchAgents/com.emaus.dashboard.daily.plist
-```
+> "Releia `dashboard/web/data/dashboard.json`, analise a janela de 30 dias e
+> reescreva o diagnóstico, as recomendações e os roteiros — sobrescreva os campos
+> em `ai` mantendo o mesmo formato."
 
 ---
 
@@ -124,30 +133,14 @@ crescimento (% ao mês), novos/30d, novos/7d e a tendência de curto prazo.
 
 - **Benchmarks de mercado** não existem na API orgânica — usamos a **média
   histórica da própria conta** como referência interna.
-- **“Impressões” = `views`** (a métrica `impressions` foi descontinuada pela Meta).
+- **"Impressões" = `views`** (a métrica `impressions` foi descontinuada pela Meta).
 - **Views por dia** não vêm em série na API (só agregado) — usamos views por post
   e o total diário da conta.
-
----
-
-## Refinar as seções de IA com o Claude (sob demanda)
-
-Além da geração diária via Gemini, você pode pedir ao Claude para reescrever as
-seções 7-9 com base nos números já calculados:
-
-> “Releia `dashboard/data/dashboard.json`, analise a janela de 30 dias e
-> reescreva o diagnóstico, as recomendações e os roteiros — sobrescreva os
-> campos em `ai` mantendo o mesmo formato.”
-
----
 
 ## Notas técnicas
 
 - Conta: **@coletivo_emaus** · ~270k seguidores · ~7,4k posts.
 - A coleta de insights é limitada a uma **janela de 90 dias** + **cache
   incremental** por post (evita reprocessar milhares de posts por dia).
-- O Tailwind é carregado via CDN (ok para uso local; para publicar online,
-  troque por um build do Tailwind).
-- As URLs de thumbnail do Instagram expiram — por isso o `dashboard.json` é
-  regenerado diariamente com URLs novas.
-```
+- As URLs de thumbnail do Instagram expiram — por isso os JSONs são regenerados
+  algumas vezes ao dia com URLs novas.

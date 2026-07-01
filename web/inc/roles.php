@@ -18,7 +18,7 @@ const ACCESS = [
   'loja'     => ['admin', 'analitico', 'loja'],
   'gestao'   => ['admin', 'loja'],                // grava na LI (estoque/produtos) — analítico NÃO escreve
   'ficha'    => ['admin', 'analitico'],
-  'studio'   => ['admin', 'analitico', 'loja'],   // editor de carrossel (Plan 017)
+  'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
   'admin'    => ['admin'],
   // 'membro' ainda não tem páginas — fica só a tag (decidir depois)
 ];

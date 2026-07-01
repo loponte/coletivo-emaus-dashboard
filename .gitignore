@@ -37,3 +37,6 @@ web/assets/*.psd
 web/assets/fica_walk_2026v2_A4.pdf
 web/assets/fica_walk_2026v2_A4_comCampos.pdf
 web/assets/ficha_walk_2026v2_plateV.png
+
+# prévia estática local da ficha (sem login) — não publicar
+web/ficha-preview.html

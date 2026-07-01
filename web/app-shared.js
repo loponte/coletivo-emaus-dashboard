@@ -19,7 +19,7 @@ const PAGES = [
   ['index.php',    'Orgânico',       'gauge',         'organico'],
   ['anuncios.php', 'Anúncios',       'megaphone',     'anuncios'],
   ['loja.php',     'Loja Integrada', 'shopping-bag',  'loja'],
-  ['studio.php',   'Studio',         'palette',       'studio'],
+  // ['studio.php', 'Studio',         'palette',       'studio'],  // OCULTO (não usado por ora) — ver inc/roles.php
   ['ficha.php',    'Ficha Técnica',  'clipboard-list','ficha'],
 ];
 

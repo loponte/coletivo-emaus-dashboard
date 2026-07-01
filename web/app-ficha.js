@@ -1,57 +1,73 @@
-/* app-ficha.js — Ficha de Produção (Walk).
-   A folha A4 usa a PLACA (arte fixa do PSD, sem os placeholders) como fundo; este arquivo
-   injeta os campos VIVOS por cima, posicionados nas coordenadas exatas do PSD (canvas 2480×3508).
-   Salvar/listar usa localStorage por enquanto — migra para o backend PHP quando a auth entrar.
+/* app-ficha.js — Ficha de Produção (Emaús / Walk), arte v3.
+   A folha A4 usa a PLACA (arte fixa do PSD v3, sem placeholders) como fundo; este arquivo
+   injeta os campos VIVOS por cima, posicionados nas coordenadas do PSD (canvas 2480×3508).
+   Salvar/listar: servidor (window.__CSRF) ou localStorage como fallback.
    Carrega DEPOIS de app-shared.js (usa $, buildTopNav, bindShellControls, applyTheme, currentTheme). */
 
-const CANVAS = { w: 2480, h: 3508 };   // placa v2 (ficha_walk_2026v2) — coords dos bbox do PSD
+const CANVAS = { w: 2480, h: 3508 };   // v3 (mesmo tamanho da v2)
+const FZ_LG = 2.32;   // 19,49 pt — textos maiores (só o valor do Cliente, no overlay)
+const FZ_SM = 1.59;   // 13,39 pt — textos menores (todo o resto)
 
-// ---- valores de texto: caixa {l,t,w,h} em px do PSD + tamanho de fonte (cqh) + alinhamento ----
+// ---- valores de texto: caixa {l,t,w,h} em px do PSD v3 + tamanho de fonte (cqh) + alinhamento ----
 const VALUES = {
-  ref:          { l:1320, t:200,  w:560, h:58, fz:1.5,  a:'left'   },
-  cliente:      { l:487,  t:378,  w:700, h:59, fz:1.5,  a:'left'   },
-  nome:         { l:1251, t:378,  w:693, h:59, fz:1.45, a:'center' },
-  data:         { l:2031, t:378,  w:230, h:59, fz:1.35, a:'center' },
-  modelagem:    { l:481,  t:1625, w:430, h:51, fz:1.3,  a:'left'   },
-  cor_tecido:   { l:432,  t:1750, w:470, h:51, fz:1.3,  a:'left'   },
-  tipo_malha:   { l:514,  t:1871, w:380, h:50, fz:1.3,  a:'left'   },
-  largura:      { l:365,  t:1996, w:520, h:51, fz:1.3,  a:'left'   },
-  cor1_name:    { l:302,  t:2373, w:465, h:41, fz:1.05, a:'left'   },
-  cor2_name:    { l:302,  t:2476, w:465, h:41, fz:1.05, a:'left'   },
-  cor3_name:    { l:301,  t:2582, w:465, h:41, fz:1.05, a:'left'   },
-  total1:       { l:2125, t:2393, w:240, h:59, fz:1.5,  a:'left'   },
-  total2:       { l:2125, t:2538, w:240, h:59, fz:1.5,  a:'left'   },
-  retiradas:    { l:707,  t:2845, w:700, h:56, fz:1.3,  a:'left'   },
-  corte:        { l:538,  t:2985, w:600, h:50, fz:1.3,  a:'left'   },
-  costura:      { l:2089, t:2985, w:360, h:50, fz:1.3,  a:'left'   },
-  estamparia:   { l:674,  t:3111, w:560, h:50, fz:1.3,  a:'left'   },
-  arremate:     { l:2125, t:3113, w:340, h:50, fz:1.3,  a:'left'   },
-  data_entrega: { l:1571, t:3257, w:690, h:58, fz:1.4,  a:'left'   },
+  ref:          { l:340,  t:310,  w:1450, h:56, fz:FZ_SM, a:'left'   },
+  cliente:      { l:490,  t:409,  w:540,  h:80, fz:FZ_LG, a:'left'   },
+  nome:         { l:1064, t:409,  w:730,  h:80, fz:FZ_LG, a:'center' },
+  data:         { l:1825, t:409,  w:430,  h:80, fz:FZ_LG, a:'center' },
+  modelagem:    { l:495,  t:1748, w:355,  h:54, fz:FZ_SM, a:'left' },
+  cor_tecido:   { l:447,  t:1830, w:403,  h:52, fz:FZ_SM, a:'left' },
+  tipo_malha:   { l:522,  t:1915, w:330,  h:54, fz:FZ_SM, a:'left' },
+  largura:      { l:377,  t:1997, w:475,  h:54, fz:FZ_SM, a:'left' },
+  corte:        { l:446,  t:2867, w:740,  h:48, fz:FZ_SM, a:'left' },
+  estamparia:   { l:581,  t:2935, w:605,  h:52, fz:FZ_SM, a:'left' },
+  costura:      { l:500,  t:3005, w:686,  h:48, fz:FZ_SM, a:'left' },
+  arremate:     { l:536,  t:3073, w:650,  h:48, fz:FZ_SM, a:'left' },
+  data_entrega: { l:1270, t:3222, w:690,  h:54, fz:FZ_SM, a:'left' },
+  total1:       { l:2085, t:2444, w:200,  h:56, fz:FZ_SM, a:'left' },
+  total2:       { l:2085, t:2563, w:200,  h:56, fz:FZ_SM, a:'left' },
 };
 
-// ---- caixas dos quadradinhos (X quando marcado) — etiquetas agora em COLUNA ÚNICA (x1928) ----
+// ---- caixas dos quadradinhos (X quando marcado) ----
 const CHECKS = {
-  morder:      { l:1928, t:1628, w:62, h:62 },
-  tripinha:    { l:1928, t:1704, w:62, h:62 },
-  quadrada:    { l:1928, t:1782, w:62, h:62 },
-  branco:      { l:1928, t:1863, w:62, h:62 },
-  preto:       { l:1928, t:1955, w:62, h:62 },
-  cliente_etq: { l:1928, t:2040, w:62, h:62 },
-  cor1:        { l:171,  t:2363, w:72, h:73 },
-  cor2:        { l:171,  t:2462, w:72, h:73 },
-  cor3:        { l:171,  t:2566, w:72, h:73 },
-  dtf:         { l:198,  t:3214, w:73, h:73 },
-  fotolito:    { l:190,  t:3291, w:73, h:73 },
+  morder:      { l:2228, t:1727, w:62, h:62 },
+  tripinha:    { l:2228, t:1808, w:62, h:62 },
+  quadrada:    { l:2228, t:1888, w:62, h:62 },
+  branco:      { l:2228, t:1963, w:62, h:62 },
+  preto:       { l:2228, t:2049, w:62, h:62 },
+  cliente_etq: { l:2228, t:2128, w:62, h:62 },
+  dtf:         { l:296,  t:3179, w:61, h:61 },
+  fotolito:    { l:296,  t:3254, w:61, h:61 },
 };
 
-// ---- grade de tamanhos (PP P M G GG XG XG2): 7 colunas, 2 linhas de dados (linha 0 do grid é o cabeçalho) ----
-const GRID = { x0:775, y0:2300, cw:990/7, rh:356/3, cols:7, rows:2 };
+// ---- grade: box 917,2294 · 990×356 · 7 colunas · 3 linhas (linha 0 = tamanhos, linhas 1-2 = quantidades) ----
+const GRID = { x0:917, y0:2294, cw:990/7, rh:356/3, cols:7, rows:2 };
+
+// ---- conjuntos de tamanho (adulto padrão / infantil) ----
+const SIZE_SETS = {
+  adulto:   ['PP','P','M','G','GG','XG','XG2'],
+  infantil: ['2','4','6','8','10','12','14'],
+};
 
 // ---- caixas de imagem (frente/costas) na área branca ----
 const IMAGES = {
-  frente: { l:150,  t:472, w:1055, h:1080 },
-  costas: { l:1275, t:472, w:1055, h:1080 },
+  frente: { l:254,  t:533, w:971, h:1048 },
+  costas: { l:1238, t:533, w:971, h:1048 },
 };
+
+// ---- logos dirigidos pela marca (não por upload) ----
+const LOGOS = {
+  header:  { l:2075, t:188,  w:178, h:178 },   // painel central do topo-direito
+  tagless: { l:1030, t:1740, w:377, h:369 },   // painel central da caixa Tagless
+};
+const LOGO_SRC = { emaus:'assets/logo-emaus-black.png', walk:'assets/logo-walk-black.png' };
+
+// ---- cores: 5 linhas (círculo hex + código da cor) ----
+const CORES = [
+  { top:2255 }, { top:2342 }, { top:2427 }, { top:2518 }, { top:2609 },
+].map((r) => ({
+  circle: { l:356, t:r.top+2, w:66,  h:66 },
+  codigo: { l:480, t:r.top,   w:370, h:71 },
+}));
 
 const px2 = (b) => ({
   left:  (b.l / CANVAS.w * 100) + '%',
@@ -61,8 +77,16 @@ const px2 = (b) => ({
 });
 const setBox = (elm, b) => { const p = px2(b); elm.style.left=p.left; elm.style.top=p.top; elm.style.width=p.width; elm.style.height=p.height; };
 
+const freshCores = () => [0,1,2,3,4].map(() => ({ hex:'', codigo:'' }));
+
 // estado atual da ficha em memória
-const STATE = { vals:{}, checks:{}, grade:[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]], images:{ frente:null, costas:null } };
+const STATE = {
+  brand:'emaus', modelo:'adulto',
+  vals:{}, checks:{},
+  grade:[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]],
+  images:{ frente:null, costas:null },
+  cores: freshCores(),
+};
 let CURRENT_ID = null;
 const LS_KEY = 'walk_fichas_v1';
 
@@ -84,22 +108,31 @@ function buildOverlay() {
     const x = document.createElement('div');
     x.className = 'ov-x'; x.id = 'ovx-' + k; x.textContent = '✕';
     setBox(x, b);
-    x.style.fontSize = (b.h / CANVAS.h * 100 * 0.85) + 'cqh';   // 0.85: X cabe na caixa (com overflow:hidden no .ov-x)
+    x.style.fontSize = (b.h / CANVAS.h * 100 * 0.85) + 'cqh';
     sheet.appendChild(x);
   }
 
-  // grade: células de quantidade
+  // grade: linha de tamanhos (linha 0)
+  for (let c = 0; c < GRID.cols; c++) {
+    const d = document.createElement('div');
+    d.className = 'ov num'; d.id = 'ovsize-' + c;
+    setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0, w: GRID.cw, h: GRID.rh });
+    d.style.fontSize = FZ_SM + 'cqh';
+    sheet.appendChild(d);
+  }
+
+  // grade: células de quantidade (linhas 1-2)
   for (let r = 0; r < GRID.rows; r++) {
     for (let c = 0; c < GRID.cols; c++) {
       const d = document.createElement('div');
       d.className = 'ov num'; d.id = `ovg-${r}-${c}`;
       setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0 + (r+1)*GRID.rh, w: GRID.cw, h: GRID.rh });
-      d.style.fontSize = '1.55cqh';
+      d.style.fontSize = FZ_SM + 'cqh';
       sheet.appendChild(d);
     }
   }
 
-  // imagens
+  // imagens (frente/costas)
   for (const [k, b] of Object.entries(IMAGES)) {
     const d = document.createElement('div');
     d.className = 'ov-img'; d.id = 'ovimg-' + k;
@@ -108,6 +141,29 @@ function buildOverlay() {
     d.addEventListener('click', () => document.querySelector(`[data-img="${k}"]`).click());
     sheet.appendChild(d);
   }
+
+  // logos (marca)
+  for (const [k, b] of Object.entries(LOGOS)) {
+    const d = document.createElement('div');
+    d.className = 'ov-logo'; d.id = 'ovlogo-' + k;
+    setBox(d, b);
+    sheet.appendChild(d);
+  }
+
+  // cores (círculo + código)
+  CORES.forEach((r, i) => {
+    const c = document.createElement('div');
+    c.className = 'ov-cor empty'; c.id = 'ovcor-' + i;
+    setBox(c, r.circle);
+    sheet.appendChild(c);
+
+    const t = document.createElement('div');
+    t.className = 'ov'; t.id = 'ovcod-' + i;
+    setBox(t, r.codigo);
+    t.style.fontSize = FZ_SM + 'cqh';
+    t.style.paddingLeft = '0.4cqw';
+    sheet.appendChild(t);
+  });
 }
 
 // ===================== binding do formulário =====================
@@ -122,6 +178,36 @@ function applyCheck(key, on) {
   STATE.checks[key] = on;
   const x = $('ovx-' + key);
   if (x) x.classList.toggle('on', on);
+}
+function applyBrand(brand) {
+  STATE.brand = brand;
+  const src = LOGO_SRC[brand] || LOGO_SRC.emaus;
+  ['header','tagless'].forEach((k) => {
+    const el = $('ovlogo-' + k);
+    if (el) el.style.backgroundImage = `url('${src}')`;
+  });
+  document.querySelectorAll('[data-brand]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.brand === brand));
+}
+function applyModelo(modelo) {
+  STATE.modelo = modelo;
+  const sizes = SIZE_SETS[modelo] || SIZE_SETS.adulto;
+  sizes.forEach((s, c) => { const el = $('ovsize-' + c); if (el) el.textContent = s; });
+  document.querySelectorAll('#grade-form thead th.size-th').forEach((th, c) => { th.textContent = sizes[c] || ''; });
+  document.querySelectorAll('[data-modelo]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.modelo === modelo));
+}
+function applyCor(i, patch) {
+  Object.assign(STATE.cores[i], patch);
+  const { hex, codigo } = STATE.cores[i];
+  const circ = $('ovcor-' + i);
+  if (circ) {
+    const has = !!hex;
+    circ.style.background = has ? hex : '#fff';
+    circ.classList.toggle('empty', !has);
+  }
+  const cod = $('ovcod-' + i);
+  if (cod) cod.textContent = codigo || '';
 }
 function recalcTotals() {
   for (let r = 0; r < GRID.rows; r++) {
@@ -138,17 +224,16 @@ function recalcTotals() {
 }
 
 function buildGradeForm() {
-  const sizes = ['PP','P','M','G','GG','XG','XG2'];
   document.querySelectorAll('#grade-form tbody tr').forEach((tr) => {
     const r = Number(tr.dataset.row);
-    sizes.forEach((_, c) => {
+    for (let c = 0; c < GRID.cols; c++) {
       const td = document.createElement('td'); td.className = 'py-1';
       const inp = document.createElement('input');
       inp.type = 'number'; inp.min = '0'; inp.inputMode = 'numeric';
       inp.dataset.grid = `${r}-${c}`;
       inp.addEventListener('input', () => { STATE.grade[r][c] = inp.value; recalcTotals(); });
       td.appendChild(inp); tr.appendChild(td);
-    });
+    }
     const tot = document.createElement('td'); tot.className = 'total py-1'; tr.appendChild(tot);
   });
 }
@@ -159,6 +244,18 @@ function bindForm() {
   });
   document.querySelectorAll('[data-check]').forEach((c) => {
     c.addEventListener('change', () => applyCheck(c.dataset.check, c.checked));
+  });
+  document.querySelectorAll('[data-brand]').forEach((b) => {
+    b.addEventListener('click', () => applyBrand(b.dataset.brand));
+  });
+  document.querySelectorAll('[data-modelo]').forEach((b) => {
+    b.addEventListener('click', () => applyModelo(b.dataset.modelo));
+  });
+  document.querySelectorAll('[data-cor-hex]').forEach((inp) => {
+    inp.addEventListener('input', () => applyCor(Number(inp.dataset.corHex), { hex: inp.value }));
+  });
+  document.querySelectorAll('[data-cor-codigo]').forEach((inp) => {
+    inp.addEventListener('input', () => applyCor(Number(inp.dataset.corCodigo), { codigo: inp.value }));
   });
   document.querySelectorAll('[data-pick]').forEach((b) => {
     b.addEventListener('click', () => document.querySelector(`[data-img="${b.dataset.pick}"]`).click());
@@ -198,16 +295,22 @@ function setImage(key, dataUrl) {
   if (!dataUrl) { const f = document.querySelector(`[data-img="${key}"]`); if (f) f.value = ''; }
 }
 
-// ===================== salvar / listar / carregar (localStorage) =====================
+// ===================== salvar / listar / carregar =====================
 const loadAll = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch { return []; } };
 const saveAll = (arr) => localStorage.setItem(LS_KEY, JSON.stringify(arr));
 const uid = () => 'f' + Date.now().toString(36) + Math.floor(Math.random()*1e4).toString(36);
 
-function snapshot() { return JSON.parse(JSON.stringify({ vals: STATE.vals, checks: STATE.checks, grade: STATE.grade, images: STATE.images })); }
+function snapshot() {
+  return JSON.parse(JSON.stringify({
+    brand: STATE.brand, modelo: STATE.modelo,
+    vals: STATE.vals, checks: STATE.checks, grade: STATE.grade,
+    images: STATE.images, cores: STATE.cores,
+  }));
+}
 
 // Servido via PHP com sessão (window.__CSRF presente) → salva no SERVIDOR; senão localStorage.
 const SRV = !!window.__CSRF;
-const fichaTitle = (v) => ((v.cliente || '') + (v.nome ? ' · ' + v.nome : '')).trim() || 'Sem nome';
+const fichaTitle = (v) => (((v.cliente || '') + (v.nome ? ' · ' + v.nome : '')).trim()) || 'Sem nome';
 
 async function srv(method, url, body) {
   const opt = { method, headers: { 'Content-Type': 'application/json' } };
@@ -247,11 +350,15 @@ async function loadFicha(id) {
   const d = await getFichaData(id);
   if (!d) return;
   resetState(false);
+  // marca e modelo
+  applyBrand(d.brand || 'emaus');
+  applyModelo(d.modelo || 'adulto');
   // valores
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
-    if (inp) inp.value = (k==='data'||k==='data_entrega') ? toISO(v) : v;
-    applyValue(k, (k==='data'||k==='data_entrega') ? toISO(v) : v);
+    const isDate = (k==='data'||k==='data_entrega');
+    if (inp) inp.value = isDate ? toISO(v) : v;
+    applyValue(k, isDate ? toISO(v) : v);
   });
   // checks
   Object.entries(d.checks || {}).forEach(([k, on]) => {
@@ -264,6 +371,14 @@ async function loadFicha(id) {
     inp.value = (STATE.grade[r] && STATE.grade[r][c] != null) ? STATE.grade[r][c] : '';
   });
   recalcTotals();
+  // cores
+  (d.cores || []).forEach((c, i) => {
+    if (i > 4) return;
+    STATE.cores[i] = { hex: c.hex || '', codigo: c.codigo || '' };
+    const h = document.querySelector(`[data-cor-hex="${i}"]`);    if (h) h.value = c.hex || '#ffffff';
+    const k = document.querySelector(`[data-cor-codigo="${i}"]`); if (k) k.value = c.codigo || '';
+    applyCor(i, {});
+  });
   // imagens
   setImage('frente', d.images?.frente || null);
   setImage('costas', d.images?.costas || null);
@@ -272,7 +387,7 @@ async function loadFicha(id) {
   setStatus('Ficha carregada');
 }
 
-// valor salvo já pode estar dd/mm/aaaa (overlay) — mas guardamos o valor do input (ISO). Garante ISO p/ <input type=date>.
+// valor salvo já pode estar dd/mm/aaaa (overlay) — garante ISO p/ <input type=date>.
 function toISO(v) { if (!v) return ''; const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v); return m ? `${m[3]}-${m[2]}-${m[1]}` : v; }
 
 async function deleteFicha(id, ev) {
@@ -307,16 +422,23 @@ async function renderSaved() {
 
 // ===================== nova ficha / reset =====================
 function resetState(clearInputs = true) {
+  STATE.brand = 'emaus'; STATE.modelo = 'adulto';
   STATE.vals = {}; STATE.checks = {};
   STATE.grade = [[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]];
   STATE.images = { frente:null, costas:null };
+  STATE.cores = freshCores();
   document.querySelectorAll('.ov').forEach((e) => { if (!e.classList.contains('ov-img')) e.textContent = ''; });
   document.querySelectorAll('.ov-x').forEach((e) => e.classList.remove('on'));
   setImage('frente', null); setImage('costas', null);
+  [0,1,2,3,4].forEach((i) => applyCor(i, {}));   // limpa círculos + código
   if (clearInputs) {
     document.querySelectorAll('[data-bind]').forEach((i) => i.value = '');
     document.querySelectorAll('[data-check]').forEach((c) => c.checked = false);
     document.querySelectorAll('[data-grid]').forEach((i) => i.value = '');
+    document.querySelectorAll('[data-cor-hex]').forEach((i) => i.value = '#ffffff');
+    document.querySelectorAll('[data-cor-codigo]').forEach((i) => i.value = '');
+    applyBrand('emaus'); applyModelo('adulto');
+    fillToday();
   }
   recalcTotals();
 }
@@ -324,11 +446,21 @@ function newFicha() { resetState(true); CURRENT_ID = null; renderSaved(); setSta
 
 const setStatus = (t) => { const s = $('ficha-status'); if (s) s.textContent = t; };
 
+// data = dia em que a ficha está sendo feita (auto-preenche hoje, editável)
+function fillToday() {
+  const today = new Date().toISOString().slice(0, 10);
+  const di = document.querySelector('[data-bind="data"]');
+  if (di) { di.value = today; applyValue('data', today); }
+}
+
 // ===================== boot =====================
 function boot() {
   buildOverlay();
   buildGradeForm();
   bindForm();
+  applyBrand('emaus');
+  applyModelo('adulto');
+  fillToday();
   recalcTotals();
   renderSaved();
 

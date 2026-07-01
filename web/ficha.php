@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Emaús · Ficha de Produção (Walk)</title>
+  <title>Emaús · Ficha de Produção</title>
   <link rel="icon" type="image/png" href="assets/emaus-icon-white.png" />
   <link rel="apple-touch-icon" href="assets/emaus-icon-white.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -69,6 +69,20 @@
     .saved-item:hover{ background:rgba(255,255,255,.05); color:#fff; }
     .saved-item.active{ background:rgba(59,130,246,.14); color:#fff; }
 
+    /* ====== overlays novos (v3): logos da marca + círculos de cor ====== */
+    .ov-logo{ position:absolute; background:center/contain no-repeat; pointer-events:none; }
+    .ov-cor{ position:absolute; border-radius:50%; border:2px solid #111; background:#fff; }
+    .ov-cor.empty{ border-style:dashed; border-color:#c9d0db; }
+
+    /* ====== botões de marca / modelo + swatch de cor (formulário) ====== */
+    .brand-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
+    .modelo-btn.active{ background:rgba(16,185,129,.16); color:#fff; border-color:#10b981; }
+    .cor-swatch{ width:34px; height:34px; padding:0; border:1px solid var(--line,rgba(255,255,255,.14));
+      border-radius:50%; background:transparent; cursor:pointer; }
+    .cor-swatch::-webkit-color-swatch-wrapper{ padding:0; }
+    .cor-swatch::-webkit-color-swatch{ border:none; border-radius:50%; }
+    .cor-swatch::-moz-color-swatch{ border:none; border-radius:50%; }
+
     /* esconder a folha do fluxo em telas pequenas? não — empilha. */
     @media print{
       @page{ size:A4 portrait; margin:0; }
@@ -79,6 +93,7 @@
       #print-root{ position:absolute; left:0; top:0; margin:0; padding:0; width:210mm; max-width:none !important; }
       .ficha-sheet{ width:210mm; height:297mm; aspect-ratio:auto; border-radius:0; box-shadow:none; }
       .ov-img .ph{ display:none !important; }     /* sem moldura tracejada no PDF */
+      .ov-cor.empty{ display:none !important; }   /* círculo de cor vazio não imprime */
       .no-print{ display:none !important; }
     }
   </style>
@@ -118,7 +133,7 @@
           <div class="flex items-center gap-2 sm:gap-3 h-16 lg:h-20">
             <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0" aria-label="Abrir menu"><i data-lucide="menu" class="w-5 h-5"></i></button>
             <div class="min-w-0">
-              <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate">Ficha de Produção <span class="text-slate-400 font-medium">· Walk</span></h1>
+              <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate">Ficha de Produção</h1>
               <p class="text-xs text-slate-400 truncate" id="ficha-status">Nova ficha</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
@@ -136,6 +151,15 @@
 
         <!-- ===== FORMULÁRIO ===== -->
         <div class="space-y-4 no-print" id="form-pane">
+          <!-- Marca -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="bookmark-check" class="w-4 h-4 text-brand-blue"></i> Marca</h3>
+            <div class="grid grid-cols-2 gap-2" id="brand-group">
+              <button type="button" data-brand="emaus" class="brand-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">Emaús</button>
+              <button type="button" data-brand="walk"  class="brand-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">Walk</button>
+            </div>
+          </div>
+
           <!-- Cabeçalho -->
           <div class="card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i> Cabeçalho</h3>
@@ -174,20 +198,29 @@
           <!-- Cores -->
           <div class="card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="palette" class="w-4 h-4 text-brand-pink"></i> Cores</h3>
-            <div class="space-y-2">
-              <div class="flex items-center gap-2"><label class="chk shrink-0 w-20"><input type="checkbox" data-check="cor1"><span>cor 1</span></label><input data-bind="cor1_name" class="inp flex-1" placeholder="nome da cor" /></div>
-              <div class="flex items-center gap-2"><label class="chk shrink-0 w-20"><input type="checkbox" data-check="cor2"><span>cor 2</span></label><input data-bind="cor2_name" class="inp flex-1" placeholder="nome da cor" /></div>
-              <div class="flex items-center gap-2"><label class="chk shrink-0 w-20"><input type="checkbox" data-check="cor3"><span>cor 3</span></label><input data-bind="cor3_name" class="inp flex-1" placeholder="nome da cor" /></div>
+            <p class="text-xs text-slate-400">O círculo é só referência visual (hexadecimal aproximado). O <strong>código da cor</strong> é o valor real da tinta.</p>
+            <div class="space-y-2" id="cores-group">
+              <div class="flex items-center gap-2"><input type="color" data-cor-hex="0" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="0" class="inp flex-1" placeholder="código da cor" /></div>
+              <div class="flex items-center gap-2"><input type="color" data-cor-hex="1" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="1" class="inp flex-1" placeholder="código da cor" /></div>
+              <div class="flex items-center gap-2"><input type="color" data-cor-hex="2" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="2" class="inp flex-1" placeholder="código da cor" /></div>
+              <div class="flex items-center gap-2"><input type="color" data-cor-hex="3" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="3" class="inp flex-1" placeholder="código da cor" /></div>
+              <div class="flex items-center gap-2"><input type="color" data-cor-hex="4" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="4" class="inp flex-1" placeholder="código da cor" /></div>
             </div>
           </div>
 
           <!-- Grade de tamanhos -->
           <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="grid-3x3" class="w-4 h-4 text-brand-green"></i> Grade de tamanhos</h3>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="grid-3x3" class="w-4 h-4 text-brand-green"></i> Grade de tamanhos</h3>
+              <div class="flex gap-1" id="modelo-group">
+                <button type="button" data-modelo="adulto"   class="modelo-btn glass rounded-lg px-2.5 py-1 text-xs text-slate-300 hover:text-white">Adulto</button>
+                <button type="button" data-modelo="infantil" class="modelo-btn glass rounded-lg px-2.5 py-1 text-xs text-slate-300 hover:text-white">Infantil</button>
+              </div>
+            </div>
             <p class="text-xs text-slate-400">Quantidade por tamanho. O total de cada linha é somado automaticamente.</p>
             <div class="overflow-x-auto">
               <table class="w-full text-center text-sm" id="grade-form">
-                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th>PP</th><th>P</th><th>M</th><th>G</th><th>GG</th><th>XG</th><th>XG2</th><th class="text-brand-green">total</th></tr></thead>
+                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
                 <tbody>
                   <tr data-row="0"><td class="text-left pl-1 text-slate-400">1</td></tr>
                   <tr data-row="1"><td class="text-left pl-1 text-slate-400">2</td></tr>
@@ -200,7 +233,6 @@
           <div class="card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="scissors" class="w-4 h-4 text-brand-violet"></i> Produção</h3>
             <div class="grid grid-cols-2 gap-3">
-              <label class="block col-span-2"><span class="lbl">Retiradas</span><input data-bind="retiradas" class="inp" /></label>
               <label class="block"><span class="lbl">Corte</span><input data-bind="corte" class="inp" /></label>
               <label class="block"><span class="lbl">Costura</span><input data-bind="costura" class="inp" /></label>
               <label class="block"><span class="lbl">Estamparia</span><input data-bind="estamparia" class="inp" /></label>
@@ -208,8 +240,8 @@
               <label class="block col-span-2"><span class="lbl">Data de entrega</span><input data-bind="data_entrega" type="date" class="inp" /></label>
             </div>
             <div class="flex gap-4 pt-1" id="proc-group">
-              <label class="chk"><input type="checkbox" data-check="dtf"><span>dtf</span></label>
-              <label class="chk"><input type="checkbox" data-check="fotolito"><span>fotolito</span></label>
+              <label class="chk"><input type="checkbox" data-check="dtf"><span>DTF</span></label>
+              <label class="chk"><input type="checkbox" data-check="fotolito"><span>FOTOLITO</span></label>
             </div>
           </div>
 
@@ -242,7 +274,7 @@
             <div class="lg rounded-2xl p-3 sm:p-4">
               <div id="print-root" class="mx-auto" style="max-width:760px">
                 <div class="ficha-sheet" id="sheet">
-                  <img class="plate" src="assets/ficha_walk_2026v2_plate.png" alt="Ficha de produção Walk" />
+                  <img class="plate" src="assets/ficha_walk_2026v3_plate.png" alt="Ficha de produção Emaús/Walk" />
                   <!-- overlay (valores, X, imagens) é injetado por app-ficha.js -->
                 </div>
               </div>
