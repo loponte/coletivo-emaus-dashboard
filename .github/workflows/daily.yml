@@ -2,8 +2,9 @@ name: Atualização diária do dashboard
 
 on:
   schedule:
-    # 3x ao dia: 06:30, 12:30 e 18:30 BRT (UTC-3) = 09:30, 15:30 e 21:30 UTC.
-    - cron: "30 9,15,21 * * *"
+    # 1x ao dia: 06:30 BRT (UTC-3) = 09:30 UTC. Data-only (--no-ai): a IA agora é gerada
+    # localmente pelo Claude Code (plano Max) via /painel-atualiza — Plan 027.
+    - cron: "30 9 * * *"
   workflow_dispatch:        # permite rodar manualmente pelo painel do GitHub
 
 permissions:
@@ -38,14 +39,12 @@ jobs:
           INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           META_API_VERSION: ${{ secrets.META_API_VERSION }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          CLAUDE_MODEL: claude-sonnet-4-6   # provedor ÚNICO = Claude (Gemini removido)
           # Loja Integrada e Anúncios são tolerantes: ausentes → página fica "aguardando".
           LOJA_API_KEY: ${{ secrets.LOJA_API_KEY }}
           LOJA_APP_KEY: ${{ secrets.LOJA_APP_KEY }}
           ADS_ACCESS_TOKEN: ${{ secrets.ADS_ACCESS_TOKEN }}
           ADS_ACCOUNT_ID: ${{ secrets.ADS_ACCOUNT_ID }}
-        run: uv run collect.py
+        run: uv run collect.py --no-ai
 
       # Commit ANTES do refresh: usa o GITHUB_TOKEN nativo (sempre válido no Actions),
       # então a atualização diária dos dados NUNCA depende do GH_PAT nem do refresh.
