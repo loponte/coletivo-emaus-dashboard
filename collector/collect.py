@@ -8,8 +8,11 @@ Fluxo:
   4. Seções de IA (7-9) via llm.py
   5. Escreve data/dashboard.json (único arquivo lido pelo front-end)
 
-Uso:  uv run collect.py            (coleta normal)
-      uv run collect.py --no-ai    (pula a geração via Claude)
+Uso:  uv run collect.py                       (coleta normal, IA via API Claude)
+      uv run collect.py --no-ai               (pula a geração via IA)
+      uv run collect.py --emit-ai PATH        (coleta + despeja os 3 prompts em PATH, zero API —
+                                                a IA é gerada depois pelo Claude Code, plano Max)
+      uv run collect.py --apply-ai PATH       (não coleta; injeta as respostas de PATH nos 3 JSON)
 """
 from __future__ import annotations
 import argparse
@@ -300,9 +303,11 @@ def _write_status(path: Path, status: str, reason: str | None) -> None:
     })
 
 
-def run_loja(no_ai: bool = False) -> None:
+def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
     """Coleta da Loja Integrada (somente leitura, tolerante a falha). Escreve loja.json.
-    Nunca levanta exceção: sem credencial → status awaiting; erro → preserva o último bom."""
+    Nunca levanta exceção: sem credencial → status awaiting; erro → preserva o último bom.
+    `emit_to`: se setado (modo --emit-ai), acumula {id,instrucoes,voz,schema} em vez de
+    chamar a API (Plan 027)."""
     print("· Loja Integrada...")
     try:
         import loja_api
@@ -313,6 +318,10 @@ def run_loja(no_ai: bool = False) -> None:
             print(f"  loja: {raw.get('status')} — {raw.get('reason')}")
             return
         body = loja_analyze.analyze(raw)
+        if emit_to is not None:
+            import llm
+            p, s, cp = llm.build_loja(body)
+            emit_to.append({"id": "loja", "instrucoes": p, "voz": cp, "schema": s})
         ai = None
         if not no_ai:
             import llm
@@ -392,10 +401,12 @@ def _candidatos_anuncio(dash: dict, limit: int = 6) -> list[dict]:
     return out[:limit]
 
 
-def run_ads(no_ai: bool = False) -> None:
+def run_ads(no_ai: bool = False, emit_to: list | None = None) -> None:
     """Coleta de Anúncios (Meta Ads), tolerante a falha. Escreve ads.json.
     Sem ADS_ACCESS_TOKEN/ADS_ACCOUNT_ID → status awaiting (o ads.json semente do MCP,
-    se existir e for status ok, é preservado)."""
+    se existir e for status ok, é preservado).
+    `emit_to`: se setado (modo --emit-ai), acumula {id,instrucoes,voz,schema} em vez de
+    chamar a API (Plan 027)."""
     print("· Anúncios (Meta Ads)...")
     import os
     token = os.getenv("ADS_ACCESS_TOKEN")
@@ -440,7 +451,7 @@ def run_ads(no_ai: bool = False) -> None:
         except (json.JSONDecodeError, OSError):
             dash = {}
         ai = None
-        if not no_ai:
+        if not no_ai or emit_to is not None:
             import llm
             # contexto orgânico + loja para o cruzamento (sugestão e roteiro de anúncio)
             org_ctx = {"tom": "linha mensagem (YHWH/Ezequiel/Found by Jesus)"}
@@ -476,7 +487,11 @@ def run_ads(no_ai: bool = False) -> None:
                             org_ctx["best_sellers_loja"] = bs[:3]
             except (json.JSONDecodeError, OSError):
                 pass
-            ai = llm.generate_ads(body, org_ctx)
+            if emit_to is not None:
+                p, s, cp = llm.build_ads(body, org_ctx)
+                emit_to.append({"id": "ads", "instrucoes": p, "voz": cp, "schema": s})
+            if not no_ai:
+                ai = llm.generate_ads(body, org_ctx)
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
             "status": "ok", "reason": None,
@@ -493,9 +508,75 @@ def run_ads(no_ai: bool = False) -> None:
             _write_status(ADS_JSON, "error", str(exc))
 
 
+def _write_emit(path: str, emit: list[dict]) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(emit, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"  emit-ai -> {path} ({len(emit)} prompts, zero chamada à API)")
+
+
+# id -> (arquivo publicado, chaves obrigatórias da resposta) — usado por --apply-ai.
+_AI_TARGETS: dict[str, Path] = {"organico": DASHBOARD_JSON, "loja": LOJA_JSON, "ads": ADS_JSON}
+_AI_REQUIRED_KEYS: dict[str, set[str]] = {
+    "organico": {"por_janela", "roteiros", "retencao_video"},
+    "loja": {"por_janela"},
+    "ads": {"diagnostico", "recomendacoes", "sugestao_anuncio", "roteiro_anuncio"},
+}
+
+
+def apply_ai(answers_path: str) -> int:
+    """--apply-ai: NÃO coleta nada. Injeta respostas de IA geradas fora da API (Claude Code,
+    plano Max) nos 3 JSON publicados, reusando a mesma preservação de roteiros do fluxo normal
+    (ver main(), bloco de roteiros autorais). Resposta sem as chaves obrigatórias do seu id
+    aborta SEM gravar (não grava lixo) — Plan 027."""
+    try:
+        answers = json.loads(Path(answers_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"::error::--apply-ai: não deu para ler {answers_path}: {exc}", file=sys.stderr)
+        return 1
+
+    # Valida TUDO antes de gravar qualquer coisa.
+    for entry in answers:
+        aid = entry.get("id")
+        required = _AI_REQUIRED_KEYS.get(aid)
+        if required is None:
+            print(f"::error::--apply-ai: id desconhecido '{aid}'", file=sys.stderr)
+            return 1
+        missing = required - set((entry.get("ai") or {}).keys())
+        if missing:
+            print(f"::error::--apply-ai: resposta '{aid}' sem as chaves obrigatórias "
+                  f"{sorted(missing)} — nada gravado", file=sys.stderr)
+            return 1
+
+    for entry in answers:
+        aid = entry["id"]
+        ai = dict(entry["ai"])
+        target = _AI_TARGETS[aid]
+        doc = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
+        prev_ai = doc.get("ai") or {}
+        ai["_source"] = "claude:code-max"
+        if aid == "organico":
+            # mesma regra de main(): roteiros autorais do Claude não são perdidos se a
+            # resposta nova não trouxer roteiros; se trouxer, marca como autoral de novo.
+            if prev_ai.get("_roteiros_author") == "claude" and not ai.get("roteiros"):
+                ai["roteiros"] = prev_ai.get("roteiros")
+                ai["_roteiros_author"] = "claude"
+            elif ai.get("roteiros"):
+                ai["_roteiros_author"] = "claude"
+        doc["ai"] = ai
+        _write_json(target, doc)
+        print(f"  apply-ai: {aid} -> {target} (_source=claude:code-max)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-ai", action="store_true", help="pula geração via Claude")
+    ap.add_argument("--emit-ai", metavar="PATH",
+                    help="coleta sem IA e despeja os 3 prompts (organico/loja/ads) em PATH — "
+                         "zero chamada à API; a IA é gerada depois pelo Claude Code (Plan 027)")
+    ap.add_argument("--apply-ai", metavar="PATH",
+                    help="não coleta nada: aplica respostas de IA (geradas pelo Claude Code) de "
+                         "PATH nos 3 JSON publicados (Plan 027)")
     ap.add_argument("--refresh-roteiros", action="store_true",
                     help="deixa o Claude regenerar os roteiros (ignora os autorais do Claude)")
     ap.add_argument("--no-loja", action="store_true", help="não coleta a Loja Integrada")
@@ -505,18 +586,30 @@ def main() -> int:
     ap.add_argument("--probe-loja", action="store_true", help="só testa a autenticação da Loja e sai")
     args = ap.parse_args()
 
+    if args.apply_ai:
+        return apply_ai(args.apply_ai)
+
+    if args.emit_ai:
+        args.no_ai = True   # --emit-ai nunca chama a API — só despeja os prompts
+
     if args.probe_loja:
         import loja_api
         out = loja_api.probe_auth()
         print(out.get("detail"))
         return 0 if out.get("ok") else 2
 
+    emit: list[dict] | None = [] if args.emit_ai else None
+
     # Modos --only-*: rodam só aquele bloco (sem tocar IG/orgânico).
     if args.only_loja:
-        run_loja(no_ai=args.no_ai)
+        run_loja(no_ai=args.no_ai, emit_to=emit)
+        if emit is not None:
+            _write_emit(args.emit_ai, emit)
         return 0
     if args.only_ads:
-        run_ads(no_ai=args.no_ai)
+        run_ads(no_ai=args.no_ai, emit_to=emit)
+        if emit is not None:
+            _write_emit(args.emit_ai, emit)
         return 0
 
     print(f"== Coleta {_today()} · @{ig_api.os.getenv('INSTAGRAM_USERNAME','?')} ==")
@@ -537,9 +630,11 @@ def main() -> int:
               "secret INSTAGRAM_ACCESS_TOKEN (dashboard.json mantido; Anúncios/Loja seguem).",
               file=sys.stderr)
         if not args.no_loja:
-            run_loja(no_ai=args.no_ai)
+            run_loja(no_ai=args.no_ai, emit_to=emit)
         if not args.no_ads:
-            run_ads(no_ai=args.no_ai)
+            run_ads(no_ai=args.no_ai, emit_to=emit)
+        if emit is not None:
+            _write_emit(args.emit_ai, emit)
         return 1
 
     print("· evolução de seguidores + alcance (séries temporais)...")
@@ -548,6 +643,10 @@ def main() -> int:
 
     print("· analisando...")
     analysis = analyze.analyze(media)
+
+    if emit is not None:
+        p, s, cp = llm.build_organico(analysis["windows"], profile, demographics)
+        emit.append({"id": "organico", "instrucoes": p, "voz": cp, "schema": s})
 
     ai_sections = None
     if not args.no_ai:
@@ -637,9 +736,12 @@ def main() -> int:
     # Blocos INDEPENDENTES e tolerantes: uma credencial faltando (Loja/Ads) NUNCA
     # derruba o orgânico, que já foi escrito acima.
     if not args.no_loja:
-        run_loja(no_ai=args.no_ai)
+        run_loja(no_ai=args.no_ai, emit_to=emit)
     if not args.no_ads:
-        run_ads(no_ai=args.no_ai)
+        run_ads(no_ai=args.no_ai, emit_to=emit)
+
+    if emit is not None:
+        _write_emit(args.emit_ai, emit)
     return 0
 
 
