@@ -5,13 +5,14 @@
    Escreve via api/loja_write.php (preview→confirma→grava); lê via api/loja_proxy.php.
    Limitações da API LI: só filtra por ?ativo= e ?sku= (exato) — nome é IGNORADO. */
 
+const GES_RO = (window.__ROLE === 'analitico'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja)
 const GES_TABS = [
   ['clientes', 'Clientes',      'users'],
   ['vendas',   'Vendas',        'shopping-cart'],
   ['estoque',  'Estoque',       'package'],
   ['produtos', 'Produtos',      'boxes'],
   ['criar',    'Criar produto', 'plus-square'],
-];
+].filter(([k]) => !(GES_RO && k === 'criar'));
 let GES_TAB = 'clientes';
 let LOJA = null;
 
@@ -46,6 +47,11 @@ function gerarSku() {
 function qtdDe(o) { const q = o.quantidade_disponivel != null ? o.quantidade_disponivel : (o.estoque_quantidade != null ? o.estoque_quantidade : o.quantidade); return q != null ? q : null; }
 
 function postWrite(body) {
+  // funil único de escrita — todo write da página passa por aqui (guard num lugar só; Plano 032 refina a UI)
+  if (GES_RO) {
+    alert('Seu papel é somente leitura — alterações são feitas pelos papéis admin/loja.');
+    return Promise.resolve({ ok: false, error: 'somente leitura', status: 403 });
+  }
   return fetch('api/loja_write.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     .then((r) => r.json()).catch(() => null);
 }
