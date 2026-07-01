@@ -39,6 +39,16 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 | 024 | Proxy PHP da Loja Integrada: leitura ao vivo + escrita dry-run→confirm + spike de acesso de escrita | P2 | L | — | CÓDIGO DONE (worktree `advisor/024-proxy-loja`, commit 0cab70e; 1 REVISE: guard anti-traversal no proxy). ⚠️ ATIVAÇÃO PENDENTE (operador): chaves no painel-config + deploy + **spike num produto-teste** — o spike decide se 025/026 destravam |
 | 025 | Página "Gestão Loja" (abas) + aba Estoque: adicionar/remover sincronizando na LI | P2 | L | 024, (020) | TODO |
 | 026 | Abas Produtos (ativo/inativo + toggle + filtros) e Criar produto, sincronizando na LI | P2 | L | 024, 025 | TODO |
+| 027 | Atualização diária gera a IA no Claude Code (Max); Actions vira data-only (`--no-ai`, 1×/dia) | P1 | L | — | DONE (executado+revisado em worktree `advisor/027-ia-claude-code-max`, commits 67b2992..8428aed; revisor re-rodou os done criteria: API path **byte-idêntico**, `--apply-ai` valida schema e aborta sem gravar, `daily.yml` sem chave/1×dia/`--no-ai`, deploy.yml intacto. **MERGED no main @8428aed (2026-07-01)**. ⚠️ emit do **orgânico** exige token IG válido lido pelo `ig_api.py` — token em `claude-instagram/.env` está expirado (190); definir onde o novo token vive) |
+| 028 | Unificar "Loja Integrada" dentro da "Gestão" — shell de abas (Clientes principal + Vendas) | P1 | M | — | DONE (executado+revisado em worktree `advisor/028-unificar-loja-gestao`, commits fd3913b+5476856; revisão adversarial 3 lentes/19 checks limpos: 2 achados corrigidos — gate somente-leitura pro `analitico` no funil `postWrite` + aba Criar oculta, e copy de papéis em `admin.php:94/136`; 6 achados refutados. Testado localmente pelo operador (login dev + LI ao vivo). **MERGED no main @5476856 (2026-07-01)**) |
+| 029 | Aba Clientes ao vivo: Top 20/Atacado/Inativos + ordenação por coluna + fix motoboy | P1 | L | 028, 020, 022 | TODO |
+| 030 | Aba Vendas: "Listar pedidos" ao vivo + ordenação por coluna | P1 | L | 028, 029, 021 | TODO |
+| 031 | Aba Vendas: "Criar pedido" gravando na LI (preview→confirma→grava) | P2 | L | 030, 024 | TODO |
+| 032 | Estoque e Produtos carregando AO VIVO + faxina de dados (sem nome/teste) | P2 | M | 024, 025, 026 | TODO |
+| 033 | Sistema de Metas de Venda: cards pré-gerados (histórico 4 anos + estoque, semanal, ações→tarefas) | P2 | L | 027, 019 | TODO |
+| 034 | Ações Pendentes: corrigir atualização + botão Ignorar + "Ações ignoradas" (30d, restaurar) | P2 | M | 028 | TODO |
+| 035 | Estoque como guia de ação: data entrada/reposição, estoque mínimo, parado→conteúdo, validade | P3 | M | 032, 034 | TODO |
+| 036 | Orgânico/Anúncios: corrigir "Retenção de vídeo" e "conteúdos que bombaram" + padronizar 30–40s | P3 | M | 027 | TODO |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
 
@@ -114,6 +124,49 @@ coletado mas id da transação/bandeira são descartados no slim.
   tooltip com miniatura no hover/toque (Plano 023).
 - **Cancelados**: entram nas listas de Pedidos e Clientes (com flag), mas **nunca** em receita/KPIs
   /IA (cancelado não é venda) — invariante do Plano 019.
+
+## Lote 2026-07-01 (improve deep — reunião 30/06 + direções do operador)
+
+Gerados contra o commit `e4142c9`. Fonte: `plans/Planejamento — Painel, Vendas & Automação
+(Reunião ...).md` + direções do operador. **Excluídos do markdown** (a pedido): parte 3
+(virou o Plano 027), fluxo 6 (Estúdio já oculto; carrossel adiado), parte 9 (Ficha já
+feita — v3 no ar), e toda a seção 🟢 futura (bot, Shopify, infra) — contexto, não escopo agora.
+
+**Mapa reunião → plano:**
+- Parte 3 (custo de API) → **027** (IA no Claude Code/Max; Actions data-only).
+- Partes 1 + 2 (unificar; Vendas/Clientes redondos) → **028** (shell) + **029** (Clientes) + **030** (Vendas).
+- Parte 4 (metas de venda) → **033**.
+- Parte 5 (clientes + resgate, fix motoboy) → **029**.
+- Parte 7 (ações pendentes + ignorar) → **034**.
+- Parte 8 (estoque/produtos: ao vivo + faxina; guia de ação) → **032** + **035**.
+- Parte 10 (orgânico/anúncios: retenção/bombaram + 30–40s) → **036**.
+- Direção "criar pedido" → **031** (escrita já comprovada por `create_produto`).
+
+**Ordem e dependências:**
+1. **027** (IA local) — fundação de custo; independente; destrava 033/036. Roda já.
+2. **028** (shell de abas na Gestão) — fundação estrutural; destrava 029/030/031/034.
+3. **029** (Clientes) — cria o helper de **ordenação de coluna** reusável; destrava 030.
+4. **030** (Vendas: listar) → **031** (Vendas: criar pedido, escrita).
+5. **032** (estoque/produtos ao vivo + faxina) — independente de 029/030.
+6. **033** (metas) depois de 027. **034** (ações) depois de 028. **035** depois de 032/034.
+7. **036** depois de 027.
+
+### Decisões tomadas com o operador (2026-07-01)
+
+- **Atualização diária** = **IA no Claude Code (plano Max)** via skill manual `/painel-atualiza`;
+  o **GitHub Actions vira data-only** (`collect.py --no-ai`, **1×/dia**, sem `ANTHROPIC_API_KEY`).
+  Números sempre frescos mesmo com o Mac desligado; **API reservada para o bot** de WhatsApp
+  (não estruturado agora). Descoberta que barateou o plano: `--no-ai` já separa dados (grátis)
+  de IA (as 3 chamadas em `llm.generate/generate_loja/generate_ads`).
+- **Loja Integrada some do menu**; tudo vai para a **Gestão**: Clientes (aba **principal**),
+  Vendas (Listar + Criar pedido), Estoque, Produtos, Criar. **Sem** Nota fiscal, Relatórios
+  nem Clientes dentro da aba Vendas (Clientes é aba própria).
+- **Ordenação por coluna** (crescente/decrescente ao clicar no cabeçalho, ex. "Total") —
+  helper novo (não existe hoje), criado no 029 e reusado no 030.
+- **Criar pedido** = escrita na LI **confirmada** (o `create_produto` já grava em produção),
+  então 031 é build real (não spike), com verificação do contrato de `POST pedido/`.
+- **Metas** = opção "meta com o que temos + spike", histórico-alvo de **4 anos**; faturamento
+  **só com pedidos pagos/aprovados** (nunca pendente/cancelado); **cards pré-gerados** (não chat).
 
 ## Ordem recomendada
 
