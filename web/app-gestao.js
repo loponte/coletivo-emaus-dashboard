@@ -1,4 +1,4 @@
-/* app-gestao.js — página Gestão Loja (abas: Estoque · Produtos · Criar produto).
+/* app-gestao.js — página Gestão (abas: Clientes · Vendas · Estoque · Produtos · Criar produto).
    Modelo Loja Integrada: produto-PAI (tipo "atributo") tem filhos = variações (tipo
    "atributo_opcao"), cada uma com sku/estoque/ativo/preço próprios. As abas mostram o
    produto principal e expandem as variações no mesmo lugar.
@@ -6,11 +6,13 @@
    Limitações da API LI: só filtra por ?ativo= e ?sku= (exato) — nome é IGNORADO. */
 
 const GES_TABS = [
+  ['clientes', 'Clientes',      'users'],
+  ['vendas',   'Vendas',        'shopping-cart'],
   ['estoque',  'Estoque',       'package'],
   ['produtos', 'Produtos',      'boxes'],
   ['criar',    'Criar produto', 'plus-square'],
 ];
-let GES_TAB = 'estoque';
+let GES_TAB = 'clientes';
 let LOJA = null;
 
 /* ---------- helpers ---------- */
@@ -97,7 +99,7 @@ async function boot() {
   buildTopNav('gestao');
   bindShellControls();
   applyTheme(currentTheme(), false);
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão Loja' });
+  setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
   loadIdentity();
   try { const r = await fetch('api/data.php?f=loja', { cache: 'no-store' }); if (r.ok) LOJA = await r.json(); } catch (_) {}
   scaffold();
@@ -124,6 +126,8 @@ function bindTabs() {
   }));
 }
 function renderTab() {
+  if (GES_TAB === 'clientes') { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Clientes — em breve (Plano 029).</p>'; return; }
+  if (GES_TAB === 'vendas')   { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Vendas — em breve (Plano 030).</p>'; return; }
   if (GES_TAB === 'estoque') return renderEstoque();
   if (GES_TAB === 'produtos') return renderProdutos();
   if (GES_TAB === 'criar') return renderCriar();
