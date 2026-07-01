@@ -1,0 +1,47 @@
+name: Atualizar sessão do painel (24h)
+
+# One-off/manual: edita SÓ as linhas de sessão do painel-config.php que fica ACIMA
+# do docroot (/home3/anto0449/painel-config.php), preservando todos os segredos.
+# Usa SFTP com chave (mesmo mecanismo do deploy.yml — não passa pelo shell jailed).
+on:
+  workflow_dispatch:
+
+jobs:
+  update-session:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Editar sessão no painel-config.php (SFTP get → edit → put)
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_HOST:-}" ]; then echo "::error::SSH_HOST não configurado"; exit 1; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp php-cli
+          mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
+          CP="set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25;"
+
+          # 1) baixa o config atual (fica no home, ao lado de public_html/)
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP get painel-config.php -o cfg.php; bye"
+          echo '--- sessão ANTES ---'; grep -nE "SESSION_IDLE|SESSION_ABSOLUTE|SESSION_PATH" cfg.php || true
+          cp cfg.php cfg.bak.php
+
+          # 2) edita SÓ as 3 chaves de sessão (idempotente; não toca em segredos)
+          python3 .github/scripts/edit_session.py cfg.php
+          echo '--- sessão DEPOIS ---'; grep -nE "SESSION_IDLE|SESSION_ABSOLUTE|SESSION_PATH" cfg.php
+
+          # 3) valida a sintaxe PHP do arquivo editado (sem imprimir o conteúdo)
+          if php -l cfg.php >/dev/null 2>&1; then echo "PHP lint: OK"; else echo "::error::PHP lint falhou — nada será enviado"; exit 1; fi
+
+          # 4) sobe backup + config editado (auth.php cria o diretório de sessões sozinho)
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP put cfg.bak.php -o painel-config.php.bak; put cfg.php -o painel-config.php; bye"
+          echo "OK — SESSION_IDLE/ABSOLUTE=24h e SESSION_PATH aplicados no servidor."
