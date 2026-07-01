@@ -326,11 +326,9 @@ def _ai_health() -> dict:
     return {"provider": "claude", "claude_key": bool(_ANTHROPIC_KEY), "claude_model": _CLAUDE_MODEL}
 
 
-def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
-    """Retorna {por_janela:{7d,30d,90d:{diagnostico,recomendacoes}}, roteiros, retencao_video}.
-    `analysis_windows` = analysis['windows'] (tem 7d/30d/90d). Diag+recs são feitos por
-    janela (Plan 004); roteiros e retenção usam a janela de 30d. Fallback factual se a IA falhar."""
-    w30 = analysis_windows.get("30d", {}) or {}
+def build_organico(analysis_windows: dict, profile: dict, demographics: dict) -> tuple[str, dict, str]:
+    """Monta (prompt, schema, cache_prefix) do Orgânico — extraído de generate() (Plan 027)
+    para poder ser despejado via --emit-ai e gerado fora da API (Claude Code, plano Max)."""
     dados = "\n".join(
         f"== Janela {k} ==\n{_payload(analysis_windows.get(k, {}) or {}, profile, demographics)}"
         for k in ("7d", "30d", "90d")
@@ -363,7 +361,15 @@ def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
           "'reels_que_mais_seguram' e entregue 'por_que_pulam' (3-5 hipóteses), 'padrao_vencedor' "
           "(o que os reels de MAIOR tempo médio têm em comum) e 'como_prender' (3-5 ações concretas)."
     )
-    parsed, reason = _call_ai(prompt, _SCHEMA_V2, 0.7, cache_prefix=_VOZ)
+    return prompt, _SCHEMA_V2, _VOZ
+
+
+def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
+    """Retorna {por_janela:{7d,30d,90d:{diagnostico,recomendacoes}}, roteiros, retencao_video}.
+    `analysis_windows` = analysis['windows'] (tem 7d/30d/90d). Diag+recs são feitos por
+    janela (Plan 004); roteiros e retenção usam a janela de 30d. Fallback factual se a IA falhar."""
+    prompt, schema, cache_prefix = build_organico(analysis_windows, profile, demographics)
+    parsed, reason = _call_ai(prompt, schema, 0.7, cache_prefix=cache_prefix)
     return parsed if parsed is not None else _fallback_v2(analysis_windows, reason)
 
 
@@ -580,9 +586,9 @@ def _loja_payload_win(loja_body: dict, label: str) -> str:
     return json.dumps(ctx, ensure_ascii=False, indent=1)
 
 
-def generate_loja(loja_body: dict) -> dict:
-    """Diagnóstico + recomendações de vendas POR JANELA (7/30/90 — Plan 004) para a Loja
-    Integrada. `loja_body` = saída de loja_analyze.analyze(). Fallback factual se a IA falhar."""
+def build_loja(loja_body: dict) -> tuple[str, dict, str]:
+    """Monta (prompt, schema, cache_prefix) da Loja — extraído de generate_loja() (Plan 027).
+    A Loja não usa voz de marca (análise de números): cache_prefix = ""."""
     dados = "\n".join(f"== Janela {k} ==\n{_loja_payload_win(loja_body, k)}"
                       for k in ("7d", "30d", "90d"))
     prompt = (
@@ -595,7 +601,14 @@ def generate_loja(loja_body: dict) -> dict:
           "reativar clientes inativos de maior ticket. Cada recomendação distinta: acao, "
           "justificativa (ancorada nos números DAQUELA janela), impacto."
     )
-    parsed, reason = _call_ai(prompt, _LOJA_SCHEMA_V2, 0.6)
+    return prompt, _LOJA_SCHEMA_V2, ""
+
+
+def generate_loja(loja_body: dict) -> dict:
+    """Diagnóstico + recomendações de vendas POR JANELA (7/30/90 — Plan 004) para a Loja
+    Integrada. `loja_body` = saída de loja_analyze.analyze(). Fallback factual se a IA falhar."""
+    prompt, schema, cache_prefix = build_loja(loja_body)
+    parsed, reason = _call_ai(prompt, schema, 0.6, cache_prefix=cache_prefix)
     return parsed if parsed is not None else _loja_fallback_v2(loja_body, reason)
 
 
@@ -766,9 +779,8 @@ def _ads_payload(ads_body: dict, organico_context: dict | None) -> str:
     return json.dumps(ctx, ensure_ascii=False, indent=1)
 
 
-def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
-    """Diagnóstico + recomendações + sugestão + ROTEIRO de anúncio para a página de Anúncios.
-    `ads_body` = saída de ads_analyze.analyze(). Fallback factual se a IA falhar."""
+def build_ads(ads_body: dict, organico_context: dict | None = None) -> tuple[str, dict, str]:
+    """Monta (prompt, schema, cache_prefix) dos Anúncios — extraído de generate_ads() (Plan 027)."""
     prompt = (
         _ADS_SYSTEM
         + "\n\nDADOS (JSON):\n" + _ads_payload(ads_body, organico_context)
@@ -790,7 +802,14 @@ def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
           "gancho. Lembre: a peça vestida é real."
         # VOZ (_TOM_GUIA + _NARRAÇÕES) migrou para o cache_prefix (_VOZ) — Plan 016
     )
-    parsed, reason = _call_ai(prompt, _ADS_SCHEMA, 0.6, cache_prefix=_VOZ)
+    return prompt, _ADS_SCHEMA, _VOZ
+
+
+def generate_ads(ads_body: dict, organico_context: dict | None = None) -> dict:
+    """Diagnóstico + recomendações + sugestão + ROTEIRO de anúncio para a página de Anúncios.
+    `ads_body` = saída de ads_analyze.analyze(). Fallback factual se a IA falhar."""
+    prompt, schema, cache_prefix = build_ads(ads_body, organico_context)
+    parsed, reason = _call_ai(prompt, schema, 0.6, cache_prefix=cache_prefix)
     return parsed if parsed is not None else _ads_fallback(ads_body, reason)
 
 
