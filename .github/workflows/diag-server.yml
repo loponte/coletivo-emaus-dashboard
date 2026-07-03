@@ -26,7 +26,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${SSH_HOST:-}" ]; then echo "::error::SSH_HOST não configurado"; exit 1; fi
-          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          # apt-get update às vezes falha por repo de terceiros (ex. microsoft 403) — tolera e instala mesmo assim
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/azure*.list 2>/dev/null || true
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq lftp
           mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
           chmod 600 "$HOME/.ssh/id_deploy"
@@ -49,5 +52,11 @@ jobs:
             rm painel-data/sessions/.wtest;
             echo '===== 5) DEPOIS =====';
             cls -la painel-data/sessions/;
+            echo '===== 6) HOME (config + backups) =====';
+            cls -la painel-config.php painel-config.php.prebak painel-config.php.inc-removed;
+            echo '===== 7) public_html/inc/ (fantasma NAO pode existir) =====';
+            cls -la public_html/inc/painel-config.php;
+            echo '===== 8) painel-data/painel-config.php (duplicata solta — candidata a faxina) =====';
+            cls -la painel-data/painel-config.php;
             bye"
           echo 'DIAG OK'
