@@ -119,8 +119,15 @@ Construído e validado ao vivo. Decisões e resultados reais:
 - **Publicado**: `web/data/ga4.json` (envelope `status/windows/cross/cortes`, `cross` top-level = 30d).
 - **Segredo**: `GA4_PROPERTY_ID`/`GA4_SA_JSON` só no `collector/.env`; o JSON da SA é gitignored
   (`collector/*.json`) — confirmado fora do `git status`.
-- **Cortes de quadrante** seguem **NÃO CONFIRMADOS** (percentis 60/40, `MIN_VIEWS=30`) — a
-  calibração com o operador é o próximo passo antes de virar recomendação forte.
+- **CALIBRAÇÃO FEITA (com dado real)**: percentis fixos de valor incham as listas por causa
+  da inflação de zeros (~46% vendem 0). Troquei por **percentil-RANK (0..1) na janela + score**
+  (`score_revisar = pv·(1-pc)`, `score_impulsionar = pc·(1-pv)`), listas ranqueadas e limitadas
+  (`TOP_QUADRANT=20`), com piso `MIN_SOLD_IMPULSIONAR=2` (1 venda = conv alta mas ruído). Resultado
+  30d: 17 "revisar preço" · 9 "impulsionar" — curto e acionável. Cortes ainda ajustáveis.
+- **FRONT CONSTRUÍDO (Step 6 feito)**: aba **"Tráfego × Vendas"** na Gestão (`web/gestao.php`/
+  `app-gestao.js`), lendo `api/data.php?f=ga4` (allowlist em `roles.php`: `'ga4'=>'gestao'`).
+  Duas listas (revisar preço / jogar como anúncio) + seletor de janela + faixa de canais +
+  tabela "todos". Reusa `gesTag`/`C`/`card`. Validado por render headless (screenshot ao operador).
 - **Passo futuro (fora deste plano)**: secret `GA4_SA_JSON_B64` no Actions p/ o run diário
   headless também computar o cross (hoje o `daily.yml` roda tolerante e preserva o cross local).
 
@@ -397,8 +404,10 @@ de `data.php` (confirme que `ga4` precisaria ser adicionado lá).
 - [x] Credenciais só por env (`GA4_PROPERTY_ID` + `GA4_SA_JSON`); **nenhum segredo no
       repo**; `git status` sem a chave da conta de serviço (`collector/*.json` gitignored)
 - [x] `plans/README.md` atualizado
-- [ ] **Pendente (próximo)**: calibrar cortes de quadrante com o operador; front (plano-filho,
-      Step 6) e secret do Actions p/ o cross headless diário
+- [x] **Calibração** feita (percentil-rank + score + piso de vendas) — cortes ainda ajustáveis
+- [x] **Front** construído (aba "Tráfego × Vendas" na Gestão; `f=ga4` no allowlist)
+- [ ] **Pendente (próximo)**: secret `GA4_SA_JSON_B64` no Actions p/ o cross headless diário;
+      afinar cortes com o operador se quiser listas mais/menos apertadas
 
 ## STOP conditions
 

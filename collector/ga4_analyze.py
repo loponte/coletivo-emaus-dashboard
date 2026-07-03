@@ -11,18 +11,29 @@ tem conversão/compra (ecommerce não instrumentado na loja) → o 'vendido' vem
 Quadrantes:
   muito_visto_pouco_vendido        → views alto + conv baixo  → revisar PREÇO/página/foto
   boa_conversao_pouca_visibilidade → conv alto + views baixo  → dar PALCO/verba (caso 'Trinity')
-Os cortes (percentis) são NÃO CONFIRMADOS — calibrar com dado real antes de virar recomendação.
+
+CALIBRAÇÃO (2026-07-03, com dado real): em vez de percentis fixos de valor (frágeis à
+inflação de zeros — ~46% dos produtos vendem 0 no período), cada produto recebe o
+percentil-RANK de views (`pv`) e de conversão (`pc`) DENTRO da janela (0..1). Isso separa
+naturalmente vendedores de não-vendedores (todo zero-seller cai em pc≈0). Os quadrantes usam
+um split por mediana (pv/pc ≷ 0.5 com margem) e as listas são RANQUEADAS por um score e
+limitadas (curadoria acionável p/ o gerente de ads), não uma fronteira binária arbitrária:
+  score_revisar     = pv * (1 - pc)   # muito visto E pouco vendido
+  score_impulsionar = pc * (1 - pv)   # converte bem E pouco visto  → "o que jogar como anúncio"
 """
 from __future__ import annotations
+import bisect
 import re
 
 import loja_analyze
 
-# --- Cortes de quadrante — NÃO CONFIRMADOS (calibráveis). Percentis DENTRO de cada janela. ---
-VIEW_HI_PCTL = 60    # "muito visto": views acima deste percentil
-VIEW_LO_PCTL = 40    # "pouca visibilidade": views abaixo deste percentil
-CONV_HI_PCTL = 60    # "boa conversão" (proxy vendas/views)
-CONV_LO_PCTL = 40    # "pouco vendido" (proxy baixo)
+# --- Calibração dos quadrantes (percentil-RANK 0..1 dentro da janela). Ajustável. ---
+PV_HI = 0.60         # "muito visto": rank de views >= isto (top ~40% de tráfego)
+PV_LO = 0.40         # "pouca visibilidade": rank de views <= isto
+PC_HI = 0.60         # "boa conversão": rank de conv >= isto (vendedores reais)
+PC_LO = 0.40         # "pouco vendido": rank de conv <= isto (inclui zero-sellers)
+MIN_SOLD_IMPULSIONAR = 2  # "converte bem" exige >= 2 vendas (1 venda = conv alta mas ruído)
+TOP_QUADRANT = 20    # cap de cada lista de quadrante (curadoria — o front mostra o topo)
 MIN_VIEWS = 30       # piso de ruído: página de produto com menos views que isto não entra
 
 _SUFFIX = re.compile(r"-[a-z0-9]{1,3}$", re.I)   # sufixo de variação de tamanho: -p/-m/-g/-gg
@@ -40,16 +51,6 @@ def _norm_page(s: str) -> str:
 
 def _base_sku(sku: str) -> str:
     return _SUFFIX.sub("", sku or "")
-
-
-def _pctl(sorted_vals: list, pct: float) -> float:
-    """Percentil por interpolação linear (sorted_vals já ordenado ascendente)."""
-    if not sorted_vals:
-        return 0.0
-    k = (len(sorted_vals) - 1) * (pct / 100.0)
-    lo = int(k)
-    hi = min(lo + 1, len(sorted_vals) - 1)
-    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (k - lo)
 
 
 def _product_maps(catalog: dict):
@@ -107,24 +108,30 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
                      "ativo": prod["ativo"], "page": page, "views": views, "sold": sold,
                      "receita": round(s["receita"], 2), "conv_rate": conv})
 
-    # 4) quadrantes por percentil DENTRO da janela (cortes calibráveis, NÃO CONFIRMADOS)
-    if rows:
-        v_hi = _pctl(sorted(r["views"] for r in rows), VIEW_HI_PCTL)
-        v_lo = _pctl(sorted(r["views"] for r in rows), VIEW_LO_PCTL)
-        c_hi = _pctl(sorted(r["conv_rate"] for r in rows), CONV_HI_PCTL)
-        c_lo = _pctl(sorted(r["conv_rate"] for r in rows), CONV_LO_PCTL)
+    # 4) percentil-RANK (0..1) de views/conv na janela → scores → quadrantes ranqueados+cap
+    n = len(rows)
+    if n:
+        sv = sorted(r["views"] for r in rows)
+        sc = sorted(r["conv_rate"] for r in rows)
+        denom = max(n - 1, 1)
         for r in rows:
-            if r["views"] >= v_hi and r["conv_rate"] <= c_lo:
+            pv = bisect.bisect_left(sv, r["views"]) / denom   # menor/zero → 0 ; maior → ~1
+            pc = bisect.bisect_left(sc, r["conv_rate"]) / denom  # zero-seller → pc≈0
+            r["pv"], r["pc"] = round(pv, 3), round(pc, 3)
+            r["score_revisar"] = round(pv * (1 - pc), 4)
+            r["score_impulsionar"] = round(pc * (1 - pv), 4)
+            if pv >= PV_HI and pc <= PC_LO:
                 r["quadrante"] = "muito_visto_pouco_vendido"
-            elif r["conv_rate"] >= c_hi and r["views"] <= v_lo:
+            elif pc >= PC_HI and pv <= PV_LO and r["sold"] >= MIN_SOLD_IMPULSIONAR:
                 r["quadrante"] = "boa_conversao_pouca_visibilidade"
             else:
                 r["quadrante"] = None
 
     rows.sort(key=lambda r: r["views"], reverse=True)
-    mvpv = [r for r in rows if r.get("quadrante") == "muito_visto_pouco_vendido"]
+    mvpv = sorted((r for r in rows if r.get("quadrante") == "muito_visto_pouco_vendido"),
+                  key=lambda r: r["score_revisar"], reverse=True)[:TOP_QUADRANT]
     bcpv = sorted((r for r in rows if r.get("quadrante") == "boa_conversao_pouca_visibilidade"),
-                  key=lambda r: r["conv_rate"], reverse=True)
+                  key=lambda r: r["score_impulsionar"], reverse=True)[:TOP_QUADRANT]
     match = {
         "paginas_ga4_com_views": len(views_by_page),
         "produtos_casados": len(rows),
@@ -151,7 +158,9 @@ def analyze(ga4_raw: dict, loja_raw: dict) -> dict:
         "windows": windows,
         "cross": windows.get("30d", {}).get("cross", []),   # atalho p/ a janela padrão (jq/front)
         "catalogo_paginas": len(page_to_prod),
-        "cortes": {"view_hi_pctl": VIEW_HI_PCTL, "view_lo_pctl": VIEW_LO_PCTL,
-                   "conv_hi_pctl": CONV_HI_PCTL, "conv_lo_pctl": CONV_LO_PCTL,
-                   "min_views": MIN_VIEWS, "nota": "NÃO CONFIRMADOS — calibrar com dado real"},
+        "cortes": {"pv_hi": PV_HI, "pv_lo": PV_LO, "pc_hi": PC_HI, "pc_lo": PC_LO,
+                   "min_sold_impulsionar": MIN_SOLD_IMPULSIONAR, "top_quadrante": TOP_QUADRANT,
+                   "min_views": MIN_VIEWS,
+                   "metodo": "percentil-rank (0..1) na janela + score; zero-seller cai em pouco vendido",
+                   "conv_rate": "PROXY = vendas por 100 visitas (GA4 não tem compra)"},
     }

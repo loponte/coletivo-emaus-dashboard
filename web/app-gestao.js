@@ -7,14 +7,17 @@
 
 const GES_RO = (window.__ROLE === 'analitico'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja)
 const GES_TABS = [
-  ['clientes', 'Clientes',      'users'],
-  ['vendas',   'Vendas',        'shopping-cart'],
-  ['estoque',  'Estoque',       'package'],
-  ['produtos', 'Produtos',      'boxes'],
-  ['criar',    'Criar produto', 'plus-square'],
+  ['clientes', 'Clientes',        'users'],
+  ['vendas',   'Vendas',          'shopping-cart'],
+  ['trafego',  'Tráfego × Vendas', 'trending-up'],
+  ['estoque',  'Estoque',         'package'],
+  ['produtos', 'Produtos',        'boxes'],
+  ['criar',    'Criar produto',   'plus-square'],
 ].filter(([k]) => !(GES_RO && k === 'criar'));
 let GES_TAB = 'clientes';
 let LOJA = null;
+let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
+let GA4_WIN = '30d';      // janela ativa da aba Tráfego
 
 /* ---------- helpers ---------- */
 function gesTag(text, hex) {
@@ -134,9 +137,90 @@ function bindTabs() {
 function renderTab() {
   if (GES_TAB === 'clientes') { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Clientes — em breve (Plano 029).</p>'; return; }
   if (GES_TAB === 'vendas')   { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Vendas — em breve (Plano 030).</p>'; return; }
+  if (GES_TAB === 'trafego') return renderTrafego();
   if (GES_TAB === 'estoque') return renderEstoque();
   if (GES_TAB === 'produtos') return renderProdutos();
   if (GES_TAB === 'criar') return renderCriar();
+}
+
+/* ============ TRÁFEGO × VENDAS (GA4 × Loja — Plano 040) ============
+   "Muito visto, pouco vendido" (revisar preço) e "converte bem, pouco visto"
+   (jogar como anúncio). Conv% é PROXY: vendas por 100 visitas — o GA4 da loja
+   não mede a compra; a venda vem da Loja Integrada. */
+function nBR(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+
+function trafItem(r, i, accent, metricRight) {
+  const url = 'https://coletivoemaus.com' + (r.page || '');
+  return `<div class="flex items-center gap-3 py-2 border-b border-line/40 last:border-0">
+    <span class="text-[11px] text-slate-500 w-5 text-right tnum">${i + 1}</span>
+    <div class="min-w-0 flex-1">
+      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="text-sm text-slate-200 hover:text-brand-blue transition-colors truncate block">${esc(r.nome)}</a>
+      <p class="text-[11px] text-slate-500 tnum">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}</p>
+    </div>
+    ${gesTag(metricRight, accent)}
+  </div>`;
+}
+
+async function renderTrafego() {
+  if (!GA4) {
+    $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando tráfego…</p>';
+    try {
+      const r = await fetch('api/data.php?f=ga4', { cache: 'no-store' });
+      GA4 = r.ok ? await r.json() : { status: 'error', reason: 'HTTP ' + r.status };
+    } catch (_) { GA4 = { status: 'error', reason: 'rede' }; }
+  }
+  drawTrafego();
+}
+
+function drawTrafego() {
+  const d = GA4 || {};
+  if (d.status !== 'ok') {
+    const msg = d.status === 'awaiting_credentials'
+      ? 'Aguardando credencial do GA4 no servidor — o cruzamento roda localmente por ora.'
+      : 'Tráfego indisponível' + (d.reason ? ' — ' + esc(d.reason) : '') + '.';
+    $('ges-body').innerHTML = `<div class="card rounded-2xl p-5"><p class="text-sm text-slate-400">${msg}</p></div>`;
+    return;
+  }
+  const wins = d.windows || {};
+  if (!wins[GA4_WIN]) GA4_WIN = Object.keys(wins)[0] || '30d';
+  const w = wins[GA4_WIN] || {};
+  const mv = w.muito_visto_pouco_vendido || [];
+  const bc = w.boa_conversao_pouca_visibilidade || [];
+  const cross = w.cross || [];
+  const winBtns = ['7d', '30d', '90d'].filter((k) => wins[k]).map((k) =>
+    `<button data-gwin="${k}" class="gwin-btn cursor-pointer px-3 py-1.5 text-xs rounded-lg ${k === GA4_WIN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${k}</button>`).join('');
+  const chan = (w.channels || []).slice(0, 6).map((c) =>
+    `<span class="text-[11px] text-slate-400">${esc(c.channel)} <b class="text-slate-200 tnum">${nBR(c.sessions)}</b></span>`).join('<span class="text-slate-600 mx-1">·</span>');
+
+  $('ges-body').innerHTML = `
+    <div class="flex items-center gap-2 flex-wrap mb-3">
+      <div class="flex gap-1">${winBtns}</div>
+      <p class="text-[11px] text-slate-500 ml-1">visitas do site (GA4) × vendas da Loja, na janela</p>
+    </div>
+    ${chan ? `<div class="card rounded-2xl px-4 py-2.5 mb-3 flex flex-wrap items-center gap-x-1 gap-y-1"><span class="text-[10px] uppercase tracking-wider text-slate-500 mr-2">de onde vem</span>${chan}</div>` : ''}
+    <div class="grid md:grid-cols-2 gap-3">
+      <div class="card rounded-2xl p-4">
+        <div class="flex items-center gap-2 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 text-brand-amber"></i><h3 class="font-display font-semibold text-white text-sm">Muito visto, pouco vendido</h3></div>
+        <p class="text-[11px] text-slate-500 mb-2">Tráfego alto e quase nenhuma venda → revisar preço, foto ou página. Talvez não valha anúncio.</p>
+        <div>${mv.length ? mv.map((r, i) => trafItem(r, i, C.amber, r.sold ? ('conv ' + r.conv_rate + '%') : 'sem venda')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
+      </div>
+      <div class="card rounded-2xl p-4">
+        <div class="flex items-center gap-2 mb-1"><i data-lucide="rocket" class="w-4 h-4 text-brand-green"></i><h3 class="font-display font-semibold text-white text-sm">Converte bem, pouco visto</h3></div>
+        <p class="text-[11px] text-slate-500 mb-2">Vende bem com pouca visita → dar palco / jogar como anúncio.</p>
+        <div>${bc.length ? bc.map((r, i) => trafItem(r, i, C.green, 'conv ' + r.conv_rate + '%')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
+      </div>
+    </div>
+    <details class="card rounded-2xl p-4 mt-3">
+      <summary class="cursor-pointer text-sm text-slate-300">Todos os produtos com tráfego (${cross.length}) · por visitas</summary>
+      <div class="mt-3 overflow-x-auto"><table class="w-full text-sm">
+        <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th></tr></thead>
+        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-3"><a href="https://coletivoemaus.com${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </details>
+    <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
+
+  document.querySelectorAll('.gwin-btn').forEach((b) => b.addEventListener('click', () => { GA4_WIN = b.dataset.gwin; drawTrafego(); }));
+  lucide.createIcons();
 }
 
 function filtrarLocal(rows, q, draw) {

@@ -39,6 +39,7 @@ const DATA_FILES = [
   'dashboard' => 'organico',
   'ads'       => 'anuncios',
   'loja'      => 'loja',
+  'ga4'       => 'gestao',   // tráfego GA4 × vendas por produto (Plano 040) — vive na Gestão
 ];
 
 function role_can(string $role, string $resource): bool {
