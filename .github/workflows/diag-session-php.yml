@@ -1,0 +1,79 @@
+name: Diagnóstico PHP de sessão (temporário)
+
+# Manual/one-off. Implanta um _sessdiag.php efêmero no public_html (protegido por token),
+# consulta o estado REAL do PHP ao vivo (usuário do processo, open_basedir, save_path
+# efetivo, se o path custom foi aplicado, gc_maxlifetime, banco), força escrever uma sessão,
+# checa se apareceu sess_* no path próprio, e REMOVE o arquivo no fim. Nada é commitado no site.
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      TOKEN: d9f3a1c7b28e4f6011a2
+    steps:
+      - name: Preparar chave + arquivo diag
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
+          cat > _sessdiag.php <<PHP
+          <?php
+          if ((\$_GET['k'] ?? '') !== getenv('DIAG_TOKEN') && (\$_GET['k'] ?? '') !== '${TOKEN}') { http_response_code(404); exit; }
+          require __DIR__ . '/inc/bootstrap.php';
+          header('Content-Type: application/json');
+          \$cfg = \$GLOBALS['CFG'];
+          \$sp = (string)(\$cfg['SESSION_PATH'] ?? '');
+          boot_session();
+          \$_SESSION['diag_ts'] = time();
+          \$sid = session_id();
+          session_write_close();
+          echo json_encode([
+            'php_version' => PHP_VERSION,
+            'sapi' => PHP_SAPI,
+            'process_user' => function_exists('posix_geteuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? posix_geteuid()) : get_current_user(),
+            'open_basedir' => ini_get('open_basedir'),
+            'cfg_SESSION_PATH' => \$sp,
+            'effective_save_path' => session_save_path(),
+            'custom_applied' => (@realpath(session_save_path()) === @realpath(\$sp)),
+            'gc_maxlifetime' => ini_get('session.gc_maxlifetime'),
+            'gc_probability' => ini_get('session.gc_probability'),
+            'gc_divisor' => ini_get('session.gc_divisor'),
+            'sessions_is_dir' => is_dir(\$sp),
+            'sessions_is_writable' => is_dir(\$sp) && is_writable(\$sp),
+            'cookie_secure' => ini_get('session.cookie_secure'),
+            'db_exists' => is_file(\$cfg['DB_PATH'] ?? ''),
+            'db_dir_writable' => is_writable(dirname(\$cfg['DB_PATH'] ?? '/')),
+            'session_id' => \$sid,
+          ], JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES);
+          PHP
+          echo "arquivo diag criado ($(wc -c < _sessdiag.php) bytes)"
+
+      - name: Put → curl → checar sess_* → remover
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set -uo pipefail
+          CP="set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25; set cmd:fail-exit no;"
+          echo "== 1) enviar _sessdiag.php pro public_html =="
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP put _sessdiag.php -o public_html/_sessdiag.php; bye"
+          sleep 2
+          echo "== 2) consultar o PHP ao vivo (JSON) =="
+          curl -s "https://painelemaus.site/_sessdiag.php?k=${TOKEN}" -H "Cache-Control: no-cache" || echo "curl falhou"
+          echo ""
+          echo "== 3) apareceu sess_* no path próprio? =="
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP cls -la painel-data/sessions/; bye"
+          echo "== 4) remover o arquivo diag (sempre) =="
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP rm public_html/_sessdiag.php; bye"
+          echo "== 5) confirmar remoção =="
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP cls -la public_html/_sessdiag.php; bye"
+          echo "DIAG-PHP FIM"
