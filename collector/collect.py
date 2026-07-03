@@ -35,6 +35,7 @@ WEB_DATA = _HERE.parent / "web" / "data"
 DASHBOARD_JSON = WEB_DATA / "dashboard.json"
 LOJA_JSON = WEB_DATA / "loja.json"
 ADS_JSON = WEB_DATA / "ads.json"
+GA4_JSON = WEB_DATA / "ga4.json"       # tráfego do site (GA4) × vendas da Loja (Plano 040)
 MEDIA_CACHE = CACHE / "media_insights.json"
 
 try:
@@ -338,10 +339,60 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
         c = raw.get("counts", {})
         print(f"  OK -> {LOJA_JSON} ({c.get('orders', 0)} pedidos · "
               f"{c.get('produtos', 0)} produtos · {c.get('itens_cache', 0)} no cache de itens)")
+        return raw   # reuso pelo run_ga4 (evita re-buscar a Loja) — Plano 040
     except Exception as exc:  # blindagem total: Loja nunca derruba o pipeline
         print(f"  [loja] pulada: {exc}", file=sys.stderr)
         if not LOJA_JSON.exists():
             _write_status(LOJA_JSON, "error", str(exc))
+    return None
+
+
+def run_ga4(no_ai: bool = False, loja_raw: dict | None = None) -> None:
+    """Cruza tráfego do site (GA4) × vendas da Loja por produto (Plano 040). Somente leitura,
+    tolerante. Escreve ga4.json. `loja_raw`: se passado (o que run_loja já buscou), evita
+    re-buscar a Loja. Sem credencial GA4 → awaiting; erro → preserva o último bom."""
+    print("· GA4 (tráfego × conversão)...")
+    try:
+        import ga4_api
+        if not ga4_api.has_creds():
+            # preserva o último cross válido (status ok) se já existir — o secret GA4 no Actions
+            # é passo futuro (fora deste plano); sem ele, NÃO sobrescreve o bom com awaiting.
+            if GA4_JSON.exists():
+                try:
+                    if json.loads(GA4_JSON.read_text(encoding="utf-8")).get("status") == "ok":
+                        print("  ga4: sem credencial headless — mantido o último cross válido")
+                        return
+                except (json.JSONDecodeError, OSError):
+                    pass
+            _write_status(GA4_JSON, "awaiting_credentials",
+                          "Falta GA4_PROPERTY_ID e/ou JSON da conta de serviço (GA4_SA_JSON/_B64).")
+            print("  ga4: awaiting_credentials")
+            return
+        ga4_raw = ga4_api.collect_all()
+        if ga4_raw.get("status") != "ok":
+            _write_status(GA4_JSON, ga4_raw.get("status", "error"), ga4_raw.get("reason"))
+            print(f"  ga4: {ga4_raw.get('status')} — {ga4_raw.get('reason')}")
+            return
+        if loja_raw is None:
+            import loja_api
+            lr = loja_api.collect_all()
+            loja_raw = lr if lr.get("status") == "ok" else {}   # sem Loja: cross vazio, canais seguem
+        import ga4_analyze
+        body = ga4_analyze.analyze(ga4_raw, loja_raw or {})
+        out = {
+            "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
+            "status": "ok", "reason": None,
+            "account": {"property_id": ga4_raw.get("property_id"), "loja": "coletivoemaus.com"},
+            "note": "Tráfego do site (GA4) cruzado com vendas da Loja Integrada, por produto.",
+            **body, "ai": None,
+        }
+        _write_json(GA4_JSON, out)
+        n30 = len(body.get("windows", {}).get("30d", {}).get("cross", []))
+        print(f"  OK -> {GA4_JSON} ({n30} produtos no cross 30d)")
+    except Exception as exc:  # blindagem total: GA4 nunca derruba o pipeline
+        print(f"  [ga4] pulado: {exc}", file=sys.stderr)
+        if not GA4_JSON.exists():
+            _write_status(GA4_JSON, "error", str(exc))
 
 
 def _numf(x) -> float:
@@ -581,8 +632,10 @@ def main() -> int:
                     help="deixa o Claude regenerar os roteiros (ignora os autorais do Claude)")
     ap.add_argument("--no-loja", action="store_true", help="não coleta a Loja Integrada")
     ap.add_argument("--no-ads", action="store_true", help="não coleta os Anúncios")
+    ap.add_argument("--no-ga4", action="store_true", help="não cruza o tráfego do GA4 (Plano 040)")
     ap.add_argument("--only-loja", action="store_true", help="coleta só a Loja Integrada")
     ap.add_argument("--only-ads", action="store_true", help="coleta só os Anúncios")
+    ap.add_argument("--only-ga4", action="store_true", help="coleta só o GA4 × Loja (Plano 040)")
     ap.add_argument("--probe-loja", action="store_true", help="só testa a autenticação da Loja e sai")
     args = ap.parse_args()
 
@@ -611,6 +664,9 @@ def main() -> int:
         if emit is not None:
             _write_emit(args.emit_ai, emit)
         return 0
+    if args.only_ga4:
+        run_ga4(no_ai=args.no_ai)   # busca a Loja por conta própria (loja_raw=None)
+        return 0
 
     print(f"== Coleta {_today()} · @{ig_api.os.getenv('INSTAGRAM_USERNAME','?')} ==")
     try:
@@ -629,10 +685,11 @@ def main() -> int:
         print("  Token do Instagram inválido/expirado: gere um novo e atualize o "
               "secret INSTAGRAM_ACCESS_TOKEN (dashboard.json mantido; Anúncios/Loja seguem).",
               file=sys.stderr)
-        if not args.no_loja:
-            run_loja(no_ai=args.no_ai, emit_to=emit)
+        loja_raw = run_loja(no_ai=args.no_ai, emit_to=emit) if not args.no_loja else None
         if not args.no_ads:
             run_ads(no_ai=args.no_ai, emit_to=emit)
+        if not args.no_ga4:
+            run_ga4(no_ai=args.no_ai, loja_raw=loja_raw)   # reusa o raw da Loja (Plano 040)
         if emit is not None:
             _write_emit(args.emit_ai, emit)
         return 1
@@ -733,12 +790,13 @@ def main() -> int:
     )
     print(f"OK -> {DASHBOARD_JSON}")
 
-    # Blocos INDEPENDENTES e tolerantes: uma credencial faltando (Loja/Ads) NUNCA
+    # Blocos INDEPENDENTES e tolerantes: uma credencial faltando (Loja/Ads/GA4) NUNCA
     # derruba o orgânico, que já foi escrito acima.
-    if not args.no_loja:
-        run_loja(no_ai=args.no_ai, emit_to=emit)
+    loja_raw = run_loja(no_ai=args.no_ai, emit_to=emit) if not args.no_loja else None
     if not args.no_ads:
         run_ads(no_ai=args.no_ai, emit_to=emit)
+    if not args.no_ga4:
+        run_ga4(no_ai=args.no_ai, loja_raw=loja_raw)   # reusa o raw da Loja (Plano 040)
 
     if emit is not None:
         _write_emit(args.emit_ai, emit)

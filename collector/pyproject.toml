@@ -7,4 +7,5 @@ dependencies = [
     "requests>=2.31",
     "python-dotenv>=1.0",
     "tzdata>=2024.1",
+    "google-auth>=2.50.0",
 ]

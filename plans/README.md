@@ -39,7 +39,7 @@ Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30
 | 🔴 4. UX período padrão (7/14/30/60/90 + calendário no header) + cache | P1 | **NOVO 039** (estende 004/005/015) | a fazer |
 | 🔴 5. API 1×/dia | — | 027 | **DONE/merged** |
 | 🟠 6. Ações Pendentes + botão Ignorar | P1 | 034 | TODO |
-| 🟠 7. Cruzar GA4 × estoque/vendas (muito visto, pouco vendido) | P1 | **NOVO 040** | a fazer (Jacob; exige GA4) |
+| 🟢 7. Cruzar GA4 × estoque/vendas (muito visto, pouco vendido) | P1 | **NOVO 040** | **coletor DONE** (cross 214 prod/30d; falta front + calibrar cortes) |
 | 🟠 8. Preço & estoque (precificação, sazonais, mínimo, parado, validade, faxina) | P1 | 032, 035 + **NOVO 041** (Gerenciar Preços + filtro sazonal) | parcialmente novo |
 | 🟠 9. Conteúdo (5 maiores retenções, Monoflow 70/20/10, 30–40s, fix retenção/bombaram) | P1 | 036 + **NOVO 042** (top-5 retenção + Monoflow) | 036 TODO; resto novo |
 | 🟡 10. Ficha (tag, cor, infantil, DTF) | — | 012 | Concluída (v3 no ar) |
@@ -114,7 +114,7 @@ Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30
 | 037 | Auth: parar desconexão de sessão (HostGator) + blindar bootstrap + diagnóstico | P0 | S | — | **SERVIDOR DONE 2026-07-03** ✅ (fantasma removido, verificado ao vivo); código Parte B em `advisor/037-auth-hardening` (commit 555e35d, php-l+testado, **não mergeado**) |
 | 038 | Consolidar Orgânico+Anúncios numa visão + cortar métricas infladas | P0 | L | — | TODO (plano escrito 2026-07-03) |
 | 039 | UX período: 7/14/30/60/90 + calendário no header geral + cache + mín 7 dias | P1 | M | 004,005,015 | TODO (plano escrito 2026-07-03) |
-| 040 | GA4 no painel: tráfego×conversão (muito visto/pouco vendido) — DESIGN/SPIKE | P1 | L | — | TODO (plano escrito 2026-07-03; depende de acesso GA4, já liberado) |
+| 040 | GA4 no painel: tráfego×conversão (muito visto/pouco vendido) | P1 | L | — | **COLETOR DONE** (2026-07-03; ga4_api+ga4_analyze+run_ga4, cross real 214 prod/30d, join por apelido 94,6%; falta front-filho + calibrar cortes + secret Actions) |
 | 041 | Gerenciar Preços (update_produto) + filtro de sazonais | P1 | L | 032,035 | TODO (plano escrito 2026-07-03) |
 | 042 | Conteúdo: top-5 retenção (subir `[:3]`→`[:5]`) + mix Monoflow 70/20/10 | P1 | M | 036 | TODO (plano escrito 2026-07-03) |
 | 043 | Autossuficiência: collector/.env única fonte + token IG fresco | P1 | S | — | **MERGED no main** (2026-07-03); operador: atualizar secret IG no Actions |

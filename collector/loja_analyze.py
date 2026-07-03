@@ -100,6 +100,38 @@ def _window(orders, items, now, days):
     return win, sold_qty
 
 
+def vendas_por_produto(raw: dict) -> dict:
+    """{janela: {pid: {sku, nome, qty, receita}}} — vendas por produto (TODOS, não só o
+    top-12 de mais_vendidos) por janela 7/30/90d. Reuso para o cruzamento com o tráfego do
+    GA4 (Plano 040): o 'muito visto, pouco vendido' precisa da CAUDA LONGA (produtos com
+    pouca venda), que o top-12 exclui. Mesma regra do _window: ignora cancelados; qty/receita
+    somam dos itens do pedido."""
+    now = datetime.now(TZ)
+    orders = raw.get("orders", []) or []
+    items = raw.get("items", {}) or {}
+    out = {}
+    for label, days in (("7d", 7), ("30d", 30), ("90d", 90)):
+        cutoff = now - timedelta(days=days)
+        by = {}
+        for o in orders:
+            if o.get("cancelado"):
+                continue
+            dt = _parse_dt(o.get("data"))
+            if dt and dt < cutoff:
+                continue
+            slim = items.get(str(o.get("numero")))
+            if not slim:
+                continue
+            for it in slim.get("itens", []):
+                pid = str(it.get("produto") or it.get("sku") or it.get("nome"))
+                b = by.setdefault(pid, {"sku": it.get("sku") or "",
+                                        "nome": it.get("nome") or "", "qty": 0.0, "receita": 0.0})
+                b["qty"] += float(it.get("qtd") or 1.0)
+                b["receita"] += float(it.get("subtotal") or 0.0)
+        out[label] = by
+    return out
+
+
 def analyze(raw: dict) -> dict:
     """raw = saída de loja_api.collect_all(). Devolve o corpo do loja.json (sem 'ai')."""
     now = datetime.now(TZ)

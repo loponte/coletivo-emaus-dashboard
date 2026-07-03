@@ -94,6 +94,36 @@ coluna "vendido" vem da LI, não do GA4. O STOP de "mapeamento não derivável" 
 mais** — o slug resolve. (Opcional futuro: ativar e-commerce tracking na loja — skill
 `analytics-tracking` — para o GA4 também medir a compra; não é pré-requisito.)
 
+### ✅ IMPLEMENTAÇÃO EXECUTADA 2026-07-03 (branch `advisor/040-ga4-trafego-produto`)
+
+Construído e validado ao vivo. Decisões e resultados reais:
+
+- **Rota escolhida: B (páginas) — chave = `apelido` (slug) do produto-pai.** O item-scope
+  (Rota A) NÃO existe (GA4 sem ecommerce). Confirmado ao vivo: o `pagePath` do GA4 é
+  exatamente o `apelido` do produto-PAI na Loja (ex. `/camiseta-boxy-sized-brasil-verde`).
+  Variações (tamanhos) têm apelido lixo; as vendas (que vêm por variação, sku `BASE-tam`)
+  sobem ao pai por **base-SKU** (== sku do pai). Casamento validado ponta a ponta em 2
+  produtos conhecidos + **94,6% das vendas casaram** uma página no run real.
+- **Decisão de peso**: `ga4_api.py` usa `google-auth` (só p/ mintar o token da conta de
+  serviço) + `requests` no REST `:runReport` — evita a árvore grpc do cliente oficial
+  `google-analytics-data` (alinhado ao "menos peso"). Dep adicionada: `google-auth`.
+- **Arquivos**: `collector/ga4_api.py` (wrapper read-only + `--probe`), `collector/ga4_analyze.py`
+  (cross por janela + quadrantes), `run_ga4()` em `collect.py` (molde `run_loja`, tolerante,
+  com guarda que **preserva o último cross bom** quando falta credencial headless),
+  `loja_api.fetch_catalog()` +`apelido` (1 campo), `loja_analyze.vendas_por_produto()` (a
+  cauda longa de vendas que o top-12 não cobre — reuso, não recompute).
+- **Resultado real (30d)**: 214 produtos no cross. `muito_visto_pouco_vendido` real (ex.
+  EZEKIEL 1 = 414 views / 0 vendas → revisar preço/foto); `boa_conversao_pouca_visibilidade`
+  real (ex. STREET LIVE TO DIE = 50 views / 6% conv → dar palco — o caso "Trinity"). Canais
+  já separados (`sessionDefaultChannelGroup`) publicados por janela → **insumo pronto p/ o Plano 045**.
+- **Publicado**: `web/data/ga4.json` (envelope `status/windows/cross/cortes`, `cross` top-level = 30d).
+- **Segredo**: `GA4_PROPERTY_ID`/`GA4_SA_JSON` só no `collector/.env`; o JSON da SA é gitignored
+  (`collector/*.json`) — confirmado fora do `git status`.
+- **Cortes de quadrante** seguem **NÃO CONFIRMADOS** (percentis 60/40, `MIN_VIEWS=30`) — a
+  calibração com o operador é o próximo passo antes de virar recomendação forte.
+- **Passo futuro (fora deste plano)**: secret `GA4_SA_JSON_B64` no Actions p/ o run diário
+  headless também computar o cross (hoje o `daily.yml` roda tolerante e preserva o cross local).
+
 ## Current state (o que já existe e o que falta)
 
 ### O lado "vendido" JÁ existe (reusar, não recalcular)
@@ -356,16 +386,19 @@ de `data.php` (confirme que `ga4` precisaria ser adicionado lá).
 
 ## Done criteria
 
-- [ ] Decisão de rota registrada (A item-scope **ou** B páginas) **com a chave de junção
-      confirmada** — ou STOP documentado se não derivável
-- [ ] `collector/ga4_api.py` criado; `import ga4_api` ok; `--probe` autentica e imprime linhas
-- [ ] `collector/ga4_analyze.py` criado; cross por janela com `views/sold/conv_rate/quadrante`;
-      junção casa produtos conhecidos (não vazia)
-- [ ] `run_ga4()` no `collect.py` (molde `run_loja`), tolerante; `collect.py --no-ai` não quebra
-- [ ] `web/data/ga4.json` gerado com envelope padrão (`status/reason/windows/cross`)
-- [ ] Credenciais só por env (`GA4_PROPERTY_ID` + `GA4_SA_JSON`/`_B64`); **nenhum segredo no
-      repo**; `git status` sem a chave da conta de serviço
-- [ ] `plans/README.md` atualizado (mesmo se parou num STOP)
+- [x] Decisão de rota registrada (**Rota B — páginas, chave = `apelido`/slug do produto-pai**)
+      **com a chave de junção confirmada** ao vivo (94,6% das vendas casaram)
+- [x] `collector/ga4_api.py` criado; `import ga4_api` ok; `--probe` autentica e imprime linhas
+- [x] `collector/ga4_analyze.py` criado; cross por janela com `views/sold/conv_rate/quadrante`;
+      junção casa produtos conhecidos (214 no cross 30d, não vazia)
+- [x] `run_ga4()` no `collect.py` (molde `run_loja`), tolerante; validado via `--only-ga4`;
+      guarda preserva o último cross bom sem credencial headless
+- [x] `web/data/ga4.json` gerado com envelope padrão (`status/windows/cross/cortes`)
+- [x] Credenciais só por env (`GA4_PROPERTY_ID` + `GA4_SA_JSON`); **nenhum segredo no
+      repo**; `git status` sem a chave da conta de serviço (`collector/*.json` gitignored)
+- [x] `plans/README.md` atualizado
+- [ ] **Pendente (próximo)**: calibrar cortes de quadrante com o operador; front (plano-filho,
+      Step 6) e secret do Actions p/ o cross headless diário
 
 ## STOP conditions
 

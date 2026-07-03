@@ -416,7 +416,10 @@ def _prune_items(cache, keep: int = _ITEMS_KEEP) -> None:
 
 # ---- Catálogo (nomes+preços) e estoque dos ~15k produtos ---------------------
 def fetch_catalog() -> dict:
-    """{produto_id: {nome, sku, cheio, promocional, ativo}} — estável, cacheado."""
+    """{produto_id: {nome, sku, cheio, promocional, ativo, apelido}} — estável, cacheado.
+    `apelido` é o slug/URL da página do produto na loja (ex. '/camiseta-oversized-brasil');
+    variações herdam um apelido lixo — só o produto-pai traz um começando com '/'. É a chave
+    de junção com o `pagePath` do GA4 (Plano 040)."""
     prods = _fetch_all_parallel("produto/")
     precos = _fetch_all_parallel("produto_preco/")
     price_by_pid = {}
@@ -431,7 +434,7 @@ def fetch_catalog() -> dict:
         pr = price_by_pid.get(pid, {})
         cat[pid] = {"nome": p.get("nome") or "(sem nome)", "sku": p.get("sku") or "",
                     "cheio": pr.get("cheio", 0.0), "promocional": pr.get("promocional", 0.0),
-                    "ativo": bool(p.get("ativo"))}
+                    "ativo": bool(p.get("ativo")), "apelido": p.get("apelido") or ""}
     return cat
 
 
