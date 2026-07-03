@@ -25,8 +25,8 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-# Chaves que o Actions consome e que ROTACIONAM. Infra (SSH_*/FTP_*) fica fora de propósito.
-ACTIONS_KEYS = [
+# Segredos do COLETOR + Meta, que o Actions consome e que ROTACIONAM.
+ROTATING_KEYS = [
     "INSTAGRAM_ACCESS_TOKEN",
     "INSTAGRAM_BUSINESS_ID",
     "ADS_ACCESS_TOKEN",
@@ -36,6 +36,18 @@ ACTIONS_KEYS = [
     "ANTHROPIC_API_KEY",
     "META_API_VERSION",
 ]
+
+# Segredos do APP PHP (Plano 046 opção A: fonte única = collector/.env). Vão para o Actions
+# também, para o workflow sync-config.yml poder aplicá-los cirurgicamente no painel-config.php
+# do servidor (RESEND_API_KEY / OTP_PEPPER / GOOGLE_CLIENT_ID; LOJA_* já está em ROTATING).
+CONFIG_KEYS = [
+    "RESEND_API_KEY",
+    "OTP_PEPPER",
+    "GOOGLE_CLIENT_ID",
+]
+
+# Tudo é sincronizado para o Actions (fonte única = collector/.env). Infra (SSH_*/FTP_*) fica fora.
+ACTIONS_KEYS = ROTATING_KEYS + CONFIG_KEYS
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 

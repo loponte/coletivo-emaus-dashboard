@@ -1,0 +1,66 @@
+name: Sincronizar config do servidor (segredos PHP)
+
+# Aplica os segredos do app PHP no painel-config.php do servidor (metade SERVIDOR do Plano
+# 046, opção A). Fonte = GitHub Actions secrets (que vêm de collector/.env via
+# `sync_secrets.py --apply`). Troca CIRURGICAMENTE só o valor das chaves (RESEND/OTP_PEPPER/
+# GOOGLE/LOJA), preservando estrutura e SESSION_PATH. Backup + php -l + health-check com guarda.
+#
+# Pré-requisito: rodar antes `python collector/sync_secrets.py --apply` (põe os segredos no
+# Actions). Rode este workflow quando trocar um segredo do PHP no collector/.env.
+on:
+  workflow_dispatch:
+
+jobs:
+  sync-config:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch painel-config.php (SFTP get → patch → put)
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          OTP_PEPPER: ${{ secrets.OTP_PEPPER }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          LOJA_API_KEY: ${{ secrets.LOJA_API_KEY }}
+          LOJA_APP_KEY: ${{ secrets.LOJA_APP_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_HOST:-}" ]; then echo "::error::SSH_HOST não configurado"; exit 1; fi
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/azure*.list 2>/dev/null || true
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq lftp php-cli
+          mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
+          CP="set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25;"
+
+          echo "== baixar config atual =="
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP get painel-config.php -o cfg.php; bye"
+          test -s cfg.php || { echo "::error::não baixou painel-config.php"; exit 1; }
+          cp cfg.php cfg.bak
+
+          echo "== patch cirúrgico (só nomes de chave) =="
+          python3 .github/scripts/patch_config.py cfg.php
+
+          echo "== validar sintaxe =="
+          php -l cfg.php >/dev/null || { echo "::error::php -l falhou — nada será enviado"; exit 1; }
+          echo "php -l OK"
+
+          echo "== backup + subir =="
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP put cfg.bak -o painel-config.php.prebak; put cfg.php -o painel-config.php; bye"
+
+          echo "== health-check (500 = restaurar .prebak) =="
+          sleep 2
+          for p in login.php index.php admin.php; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://painelemaus.site/$p")
+            echo "  $code $p"
+            if [ "$code" = "500" ]; then echo "::error::500 em $p — restaure painel-config.php.prebak"; exit 1; fi
+          done
+          echo "SYNC-CONFIG OK"

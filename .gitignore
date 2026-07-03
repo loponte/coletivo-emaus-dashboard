@@ -3,6 +3,12 @@
 *.env
 **/.env
 
+# Credenciais do Google / service account (GA4 etc.) — segredo, NUNCA commitar
+collector/*.json
+collector/*service-account*.json
+*-service-account.json
+gcp-*.json
+
 # Auth do painel — segredos e banco (ficam fora do docroot em produção)
 .painel-config*.php
 .painel-data/
@@ -24,6 +30,9 @@ automation/.last_refresh
 
 # macOS
 .DS_Store
+
+# Worktrees locais do Claude (não versionar)
+.claude/worktrees/
 
 # Backup físico local do single-page (snapshot; também há tag pre-multipage + branch backup/single-page)
 _backup_singlepage/
