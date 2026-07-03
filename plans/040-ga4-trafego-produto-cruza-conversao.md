@@ -128,8 +128,11 @@ Construído e validado ao vivo. Decisões e resultados reais:
   `app-gestao.js`), lendo `api/data.php?f=ga4` (allowlist em `roles.php`: `'ga4'=>'gestao'`).
   Duas listas (revisar preço / jogar como anúncio) + seletor de janela + faixa de canais +
   tabela "todos". Reusa `gesTag`/`C`/`card`. Validado por render headless (screenshot ao operador).
-- **Passo futuro (fora deste plano)**: secret `GA4_SA_JSON_B64` no Actions p/ o run diário
-  headless também computar o cross (hoje o `daily.yml` roda tolerante e preserva o cross local).
+- **RUN DIÁRIO HEADLESS PRONTO**: `daily.yml` injeta `GA4_PROPERTY_ID`+`GA4_SA_JSON_B64` no
+  collect e commita `ga4.json`; `sync_secrets.py` empurra os dois do `.env` (o B64 derivado do
+  JSON da SA) para os Actions secrets — **já sincronizados** (round-trip do base64 validado: o
+  coletor autentica só com o B64). Ativa quando a branch entrar na main. Tolerante: sem secret,
+  `ga4.json` fica "aguardando" e o último cross bom é preservado.
 
 ## Current state (o que já existe e o que falta)
 
@@ -406,7 +409,8 @@ de `data.php` (confirme que `ga4` precisaria ser adicionado lá).
 - [x] `plans/README.md` atualizado
 - [x] **Calibração** feita (percentil-rank + score + piso de vendas) — cortes ainda ajustáveis
 - [x] **Front** construído (aba "Tráfego × Vendas" na Gestão; `f=ga4` no allowlist)
-- [ ] **Pendente (próximo)**: secret `GA4_SA_JSON_B64` no Actions p/ o cross headless diário;
+- [x] **Run diário headless** pronto (daily.yml + sync_secrets; secrets GA4 sincronizados)
+- [ ] **Pendente**: merge da branch p/ main (ativa o headless + publica o front no painel);
       afinar cortes com o operador se quiser listas mais/menos apertadas
 
 ## STOP conditions
