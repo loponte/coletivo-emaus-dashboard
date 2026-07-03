@@ -9,6 +9,68 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🔄 Reconciliação 2026-07-03 (Planejamento Consolidado 30/06 + 02/07)
+
+Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30/06 e
+02/07 — feedback do Jacob Jun + direções do Tom no carro). Reconciliado contra o estado
+**real** do `main` (não do README, que tinha drift).
+
+### O que mudou de status (drift corrigido)
+- **025 e 026** estavam como `TODO` mas **shiparam DIRETO no main** (Gestão com abas
+  Estoque/Produtos/Criar, editor de produto, toggle ativo/inativo, Excluir soft-delete).
+  → marcados **DONE**.
+- **027, 028** já estavam DONE **e mergeados** no main.
+- **4 worktrees `advisor/*` estão OBSOLETAS** (`019`, `020`, `024`, `loja-front-021-022`):
+  o `main` avançou muito além delas (ficha v3, editor de gestão, dados novos). Auditoria:
+  - `019` (cancelados no collector) → equivalente **já no main** (`loja_analyze.py` trata cancelados).
+  - `024` (proxy LI read/write) → `api/loja_proxy.php` + `api/loja_write.php` **já no main** (dry-run→confirm).
+  - `021/022` (tags/chips de pedidos e clientes) → pills de situação/filtros **já no main** (`app-loja.js`).
+  - `020` (helper de tag+tooltip **compartilhado**) → **NÃO** foi pro main como helper reusável (as pills viraram inline).
+  - `023` (gráfico **por-conteúdo**, 1 barra = 1 vídeo/anúncio) → **NÃO está no main** (não implementado de fato).
+  - **Ação**: confirmar item a item, depois **podar as 4 branches/worktrees** (limpeza). Só `020`-helper e `023` têm trabalho real não-portado — decidir se re-derivar.
+
+### Mapa: Planejamento Consolidado → planos
+| Item do plano consolidado | Prioridade nova | Plano(s) | Estado real |
+|---|---|---|---|
+| ✅ Estúdio oculto, GA4, Linktree, banner, Manychat, persona-IA descartada, API 1×/dia, Ficha | — | 016/027, 012 | Concluídos (fora ou dentro do código) |
+| 🔴 1. Vendas & Clientes redondos | P0 | 029, 030, 033 | TODO (base do bot) |
+| 🔴 2. Unificar Loja na Gestão | P0 | 028 | **DONE/merged**; falta "levar alterações pendentes da LI" |
+| 🔴 3. Consolidar Orgânico+Anúncios + cortar métricas infladas | P0 | **NOVO 038** | a fazer (Jacob) |
+| 🔴 4. UX período padrão (7/14/30/60/90 + calendário no header) + cache | P1 | **NOVO 039** (estende 004/005/015) | a fazer |
+| 🔴 5. API 1×/dia | — | 027 | **DONE/merged** |
+| 🟠 6. Ações Pendentes + botão Ignorar | P1 | 034 | TODO |
+| 🟠 7. Cruzar GA4 × estoque/vendas (muito visto, pouco vendido) | P1 | **NOVO 040** | a fazer (Jacob; exige GA4) |
+| 🟠 8. Preço & estoque (precificação, sazonais, mínimo, parado, validade, faxina) | P1 | 032, 035 + **NOVO 041** (Gerenciar Preços + filtro sazonal) | parcialmente novo |
+| 🟠 9. Conteúdo (5 maiores retenções, Monoflow 70/20/10, 30–40s, fix retenção/bombaram) | P1 | 036 + **NOVO 042** (top-5 retenção + Monoflow) | 036 TODO; resto novo |
+| 🟡 10. Ficha (tag, cor, infantil, DTF) | — | 012 | Concluída (v3 no ar) |
+| 🟡 11–14 (provador, Notion, Enterprise, enviar p/ Jacob) | 🟡/futuro | fora do código agora | avaliação/ops |
+| 🟢 15–18 (bot WhatsApp, Shopify, infra, cupom/influencer) | futuro | 016 prepara o bot | visão |
+| 🔴 **Auth: desconexão da sessão** (não está no doc, mas era bloqueio real) | **P0** | **037** | **SERVIDOR CORRIGIDO 2026-07-03** ✅ (causa: `public_html/inc/painel-config.php` fantasma sem SESSION_PATH sombreava o home → sessão ia pro dir do cPanel, limpo pelo cron). Falta só a blindagem no `bootstrap.php` (Parte B) |
+
+### Planos NOVOS propostos (a confirmar com o operador antes de detalhar)
+- **037** — Auth: parar a desconexão da sessão + diagnóstico visível. **JÁ ESCRITO.**
+- **038** — Consolidar Orgânico+Anúncios numa visão só + cortar métricas infladas
+  (tira impulsionadas/comentários/compartilhamentos; mantém curtidas/salvamentos/retenção;
+  corta segmentação manual; parâmetro ~3% engajamento *a confirmar*).
+- **039** — UX de período unificado: seletor 7/14/30/60/90 + calendário **no header geral**
+  (vale toda a navegação), mínimo de 7 dias sempre visível, cache das métricas de crescimento.
+- **040** — GA4 no painel: tráfego por produto cruzado com conversão → "muito visto/pouco
+  vendido" e o inverso (merece verba). Depende de acesso GA4 (já liberado).
+- **041** — Gerenciar Preços (monitorar/ajustar precificação) + filtro de produtos sazonais
+  (compõe com 032/035).
+- **042** — Conteúdo: lista top-5 retenção + mix Monoflow 70/20/10 (compõe com 036).
+
+### Autocontenção (pedido do operador 2026-07-03)
+- Único acoplamento do dashboard a arquivos **fora** da pasta: o collector lê
+  `../claude-instagram/.env` como **fallback** de credenciais do Instagram. Mas
+  `dashboard/collector/.env` **já tem** `INSTAGRAM_ACCESS_TOKEN`/`INSTAGRAM_BUSINESS_ID`
+  e **tem precedência** (`33a885d`). → tornar o dashboard 100% autossuficiente = garantir
+  o token IG **fresco** no `collector/.env` (o de `claude-instagram/.env` está expirado —
+  pendência aberta do Plano 027) e remover a dependência do caminho externo no código.
+  Coberto por **NOVO 043** (pequeno). **Não** mover `claude-instagram/` (é ferramenta própria).
+
+---
+
 ## Ordem de execução & status
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
@@ -37,9 +99,9 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 | 022 | Clientes: tags coloridas (ativo/inativo/varejo/atacado) + inclui quem só cancelou + filtros por status | P1 | L | 019, 020 | DONE (executado+revisado em worktree `advisor/loja-front-021-022`, commit 439b3dd; aguardando merge) |
 | 023 | Orgânico/Anúncios: gráfico por-conteúdo (1 barra = 1 vídeo/anúncio) + tooltip com miniatura no hover/toque | P2 | M | — | DONE (executado+revisado em worktree `advisor/loja-front-021-022`, commit 763c5dc; 1 REVISE: removido escape duplo da campanha. Tooltip do Chart.js precisa de validação no navegador. Aguardando merge) |
 | 024 | Proxy PHP da Loja Integrada: leitura ao vivo + escrita dry-run→confirm + spike de acesso de escrita | P2 | L | — | CÓDIGO DONE (worktree `advisor/024-proxy-loja`, commit 0cab70e; 1 REVISE: guard anti-traversal no proxy). ⚠️ ATIVAÇÃO PENDENTE (operador): chaves no painel-config + deploy + **spike num produto-teste** — o spike decide se 025/026 destravam |
-| 025 | Página "Gestão Loja" (abas) + aba Estoque: adicionar/remover sincronizando na LI | P2 | L | 024, (020) | TODO |
-| 026 | Abas Produtos (ativo/inativo + toggle + filtros) e Criar produto, sincronizando na LI | P2 | L | 024, 025 | TODO |
-| 027 | Atualização diária gera a IA no Claude Code (Max); Actions vira data-only (`--no-ai`, 1×/dia) | P1 | L | — | DONE (executado+revisado em worktree `advisor/027-ia-claude-code-max`, commits 67b2992..8428aed; revisor re-rodou os done criteria: API path **byte-idêntico**, `--apply-ai` valida schema e aborta sem gravar, `daily.yml` sem chave/1×dia/`--no-ai`, deploy.yml intacto. **MERGED no main @8428aed (2026-07-01)**. ⚠️ emit do **orgânico** exige token IG válido lido pelo `ig_api.py` — token em `claude-instagram/.env` está expirado (190); definir onde o novo token vive) |
+| 025 | Página "Gestão Loja" (abas) + aba Estoque: adicionar/remover sincronizando na LI | P2 | L | 024, (020) | DONE (shipada DIRETO no main, não via worktree: `b61d98d`+editor `a52103b..63b34e0`; `web/gestao.php`+`app-gestao.js` 687 linhas com abas Estoque/Produtos/Criar; write via `api/loja_write.php` dry-run→confirm) |
+| 026 | Abas Produtos (ativo/inativo + toggle + filtros) e Criar produto, sincronizando na LI | P2 | L | 024, 025 | DONE (shipada DIRETO no main: abas Produtos+Criar em `app-gestao.js`; toggle ativo/inativo; botão Excluir soft-delete `dd9a69f`. Reconciliado 2026-07-03) |
+| 027 | Atualização diária gera a IA no Claude Code (Max); Actions vira data-only (`--no-ai`, 1×/dia) | P1 | L | — | DONE (executado+revisado em worktree `advisor/027-ia-claude-code-max`, commits 67b2992..8428aed; revisor re-rodou os done criteria: API path **byte-idêntico**, `--apply-ai` valida schema e aborta sem gravar, `daily.yml` sem chave/1×dia/`--no-ai`, deploy.yml intacto. **MERGED no main @8428aed (2026-07-01)**. ✅ "onde o token vive" resolvido pelo **Plano 043**: `collector/.env` (chave `INSTAGRAM_ACCESS_TOKEN`) — token local confirmado FRESCO 2026-07-03 (`ig_api.profile()`=coletivo_emaus). ⚠️ operador ainda deve manter o **secret `INSTAGRAM_ACCESS_TOKEN` do GitHub Actions** em dia para a coleta diária) |
 | 028 | Unificar "Loja Integrada" dentro da "Gestão" — shell de abas (Clientes principal + Vendas) | P1 | M | — | DONE (executado+revisado em worktree `advisor/028-unificar-loja-gestao`, commits fd3913b+5476856; revisão adversarial 3 lentes/19 checks limpos: 2 achados corrigidos — gate somente-leitura pro `analitico` no funil `postWrite` + aba Criar oculta, e copy de papéis em `admin.php:94/136`; 6 achados refutados. Testado localmente pelo operador (login dev + LI ao vivo). **MERGED no main @5476856 (2026-07-01)**) |
 | 029 | Aba Clientes ao vivo: Top 20/Atacado/Inativos + ordenação por coluna + fix motoboy | P1 | L | 028, 020, 022 | TODO |
 | 030 | Aba Vendas: "Listar pedidos" ao vivo + ordenação por coluna | P1 | L | 028, 029, 021 | TODO |
@@ -49,6 +111,13 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 | 034 | Ações Pendentes: corrigir atualização + botão Ignorar + "Ações ignoradas" (30d, restaurar) | P2 | M | 028 | TODO |
 | 035 | Estoque como guia de ação: data entrada/reposição, estoque mínimo, parado→conteúdo, validade | P3 | M | 032, 034 | TODO |
 | 036 | Orgânico/Anúncios: corrigir "Retenção de vídeo" e "conteúdos que bombaram" + padronizar 30–40s | P3 | M | 027 | TODO |
+| 037 | Auth: parar desconexão de sessão (HostGator) + blindar bootstrap + diagnóstico | P0 | S | — | **SERVIDOR DONE 2026-07-03** ✅ (fantasma removido, verificado ao vivo); código Parte B em `advisor/037-auth-hardening` (commit 555e35d, php-l+testado, **não mergeado**) |
+| 038 | Consolidar Orgânico+Anúncios numa visão + cortar métricas infladas | P0 | L | — | TODO (plano escrito 2026-07-03) |
+| 039 | UX período: 7/14/30/60/90 + calendário no header geral + cache + mín 7 dias | P1 | M | 004,005,015 | TODO (plano escrito 2026-07-03) |
+| 040 | GA4 no painel: tráfego×conversão (muito visto/pouco vendido) — DESIGN/SPIKE | P1 | L | — | TODO (plano escrito 2026-07-03; depende de acesso GA4, já liberado) |
+| 041 | Gerenciar Preços (update_produto) + filtro de sazonais | P1 | L | 032,035 | TODO (plano escrito 2026-07-03) |
+| 042 | Conteúdo: top-5 retenção (subir `[:3]`→`[:5]`) + mix Monoflow 70/20/10 | P1 | M | 036 | TODO (plano escrito 2026-07-03) |
+| 043 | Autossuficiência: collector/.env única fonte + token IG fresco | P1 | S | — | **DONE em `advisor/043-autossuficiencia-ig-env`** (commit 8bef7fb, verificado, **não mergeado**); operador: atualizar secret IG no Actions |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
 
