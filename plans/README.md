@@ -120,7 +120,7 @@ Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30
 | 043 | Autossuficiência: collector/.env única fonte + token IG fresco | P1 | S | — | **MERGED no main** (2026-07-03); operador: atualizar secret IG no Actions |
 | 044 | Agendar o painel no boot do Mac (PR #1, outro agente) | P2 | S | 045 | TODO (plano trazido do PR #1) |
 | 045 | Separar orgânico REAL × impulsionado cru × anúncio cru NO DADO (spike) | 🟠 alta valor | L | 038 | TODO (importante p/ operador 2026-07-03: dado real por fonte; após 038; começa por spike de API) |
-| 046 | Centralizar segredos: collector/.env única fonte → sync p/ Actions + servidor | P1 | M | — | A ESCREVER (pedido do operador 2026-07-03) |
+| 046 | Centralizar segredos: collector/.env única fonte → sync p/ Actions + servidor | P1 | M | — | **PARCIAL**: metade Actions (`collector/sync_secrets.py`) **MERGED** 2026-07-03 (dry-run testado). Falta metade SERVIDOR (render `painel-config.php` + SFTP) — depende da decisão Step 0 (quais segredos PHP entram no `.env`) |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
 
