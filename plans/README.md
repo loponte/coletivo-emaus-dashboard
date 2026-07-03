@@ -60,6 +60,20 @@ Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30
   (compõe com 032/035).
 - **042** — Conteúdo: lista top-5 retenção + mix Monoflow 70/20/10 (compõe com 036).
 
+### Demandas "por último" (pedido do operador 2026-07-03) — 🟢 baixa prioridade
+- **044** — Agendamento do painel no **boot do Mac**: um LaunchAgent (`RunAtLoad`) que roda a
+  geração de IA do painel ao ligar/logar a máquina, sem custo de API (Claude Code Max). ⚠️ o
+  passo de aprovação humano antes do push é a trava — decidir "gera e para" (recomendado) vs
+  "gera e sobe sozinho". Depende de **045**; não automatizar a publicação enquanto o orgânico
+  estiver contaminado.
+- **045** — **Separar métricas na coleta: orgânico REAL × impulsionado cru × anúncio cru.**
+  Hoje o `reach` de um post impulsionado entra somado no orgânico (`ig_api.py` pede as
+  métricas **sem** campo de boost; `analyze.py` não distingue) → não temos orgânico real.
+  Plano de **DESIGN/SPIKE**: descobrir como a Graph/Marketing API separa pago × orgânico,
+  marcar cada mídia, e agregar em **3 baldes** (orgânico real / impulsionado cru / anúncio
+  cru). **NÃO é o 038** — o 038 só junta a *visão* e limpa a *vanity da tela*; o 045
+  descontamina o *número* no *dado*. São complementares; 045 vem **depois** do 038.
+
 ### Autocontenção (pedido do operador 2026-07-03)
 - Único acoplamento do dashboard a arquivos **fora** da pasta: o collector lê
   `../claude-instagram/.env` como **fallback** de credenciais do Instagram. Mas
@@ -118,6 +132,8 @@ Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30
 | 041 | Gerenciar Preços (update_produto) + filtro de sazonais | P1 | L | 032,035 | TODO (plano escrito 2026-07-03) |
 | 042 | Conteúdo: top-5 retenção (subir `[:3]`→`[:5]`) + mix Monoflow 70/20/10 | P1 | M | 036 | TODO (plano escrito 2026-07-03) |
 | 043 | Autossuficiência: collector/.env única fonte + token IG fresco | P1 | S | — | **DONE em `advisor/043-autossuficiencia-ig-env`** (commit 8bef7fb, verificado, **não mergeado**); operador: atualizar secret IG no Actions |
+| 044 | Agendamento do painel no boot do Mac (LaunchAgent `RunAtLoad`, gera IA ao ligar) | 🟢 futuro | S | 045, 027, skill `/painel-atualiza` | TODO — POR ÚLTIMO (plano proposto 2026-07-03) |
+| 045 | Separar métricas na coleta: orgânico REAL × impulsionado cru × anúncio cru | 🟢 futuro | L | 038 (antes) | TODO — POR ÚLTIMO (plano DESIGN/SPIKE 2026-07-03; **≠ 038** — descontamina o dado, não só a UI) |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
 
