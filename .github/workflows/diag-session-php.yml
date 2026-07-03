@@ -53,6 +53,15 @@ jobs:
             'db_exists' => is_file(\$cfg['DB_PATH'] ?? ''),
             'db_dir_writable' => is_writable(dirname(\$cfg['DB_PATH'] ?? '/')),
             'session_id' => \$sid,
+            // resolução de config: quais candidatos existem e têm SESSION_PATH
+            'env_PAINEL_CONFIG' => getenv('PAINEL_CONFIG') ?: '(vazio)',
+            'cand_inc_path' => __DIR__ . '/inc/painel-config.php',
+            'cand_inc_exists' => is_file(__DIR__ . '/inc/painel-config.php'),
+            'cand_inc_has_session_path' => is_file(__DIR__ . '/inc/painel-config.php') ? (strpos(file_get_contents(__DIR__ . '/inc/painel-config.php'), 'SESSION_PATH') !== false) : null,
+            'cand_home_path' => dirname(__DIR__) . '/painel-config.php',
+            'cand_home_exists' => is_file(dirname(__DIR__) . '/painel-config.php'),
+            'cand_home_has_session_path' => is_file(dirname(__DIR__) . '/painel-config.php') ? (strpos(file_get_contents(dirname(__DIR__) . '/painel-config.php'), 'SESSION_PATH') !== false) : null,
+            'cand_docroot_dirname' => dirname(\$_SERVER['DOCUMENT_ROOT'] ?? '') . '/painel-config.php',
           ], JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES);
           PHP
           echo "arquivo diag criado ($(wc -c < _sessdiag.php) bytes)"
@@ -74,6 +83,6 @@ jobs:
           lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP cls -la painel-data/sessions/; bye"
           echo "== 4) remover o arquivo diag (sempre) =="
           lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP rm public_html/_sessdiag.php; bye"
-          echo "== 5) confirmar remoção =="
-          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP cls -la public_html/_sessdiag.php; bye"
+          echo "== 5) confirmar remoção (No such file = removido OK) =="
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP cls -la public_html/_sessdiag.php; bye" || true
           echo "DIAG-PHP FIM"
