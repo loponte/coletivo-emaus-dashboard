@@ -44,6 +44,11 @@ jobs:
           LOJA_APP_KEY: ${{ secrets.LOJA_APP_KEY }}
           ADS_ACCESS_TOKEN: ${{ secrets.ADS_ACCESS_TOKEN }}
           ADS_ACCOUNT_ID: ${{ secrets.ADS_ACCOUNT_ID }}
+          # GA4 (Plano 040): tráfego × vendas por produto. Tolerante: ausentes → ga4.json fica
+          # "aguardando" e o último cross bom é preservado. GA4_SA_JSON_B64 = base64 do JSON da
+          # conta de serviço (via sync_secrets.py --apply); o coletor decodifica em memória.
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+          GA4_SA_JSON_B64: ${{ secrets.GA4_SA_JSON_B64 }}
         run: uv run collect.py --no-ai
 
       # Commit ANTES do refresh: usa o GITHUB_TOKEN nativo (sempre válido no Actions),
@@ -55,7 +60,7 @@ jobs:
         run: |
           git config user.name  "emaus-dashboard-bot"
           git config user.email "bot@coletivoemaus.com"
-          git add web/data/dashboard.json web/data/loja.json web/data/ads.json data/history/ collector/data/loja_cache.json 2>/dev/null || true
+          git add web/data/dashboard.json web/data/loja.json web/data/ads.json web/data/ga4.json data/history/ collector/data/loja_cache.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Sem mudanças para commitar."
           else

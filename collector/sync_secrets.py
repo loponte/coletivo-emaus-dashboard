@@ -19,6 +19,7 @@ Pré-requisito: `gh` autenticado com escopo `repo` (o painel já usa em outros f
 """
 from __future__ import annotations
 
+import base64
 import subprocess
 import sys
 from pathlib import Path
@@ -46,10 +47,31 @@ CONFIG_KEYS = [
     "GOOGLE_CLIENT_ID",
 ]
 
+# GA4 (Plano 040): o run diário headless precisa da propriedade + do JSON da conta de serviço.
+# GA4_PROPERTY_ID vem direto do .env. GA4_SA_JSON_B64 é DERIVADO (base64 do arquivo apontado
+# por GA4_SA_JSON) — ver _derived(): o headless não tem o arquivo, só o base64.
+GA4_KEYS = ["GA4_PROPERTY_ID"]
+
 # Tudo é sincronizado para o Actions (fonte única = collector/.env). Infra (SSH_*/FTP_*) fica fora.
-ACTIONS_KEYS = ROTATING_KEYS + CONFIG_KEYS
+ACTIONS_KEYS = ROTATING_KEYS + CONFIG_KEYS + GA4_KEYS
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
+
+
+def _derived(vals: dict) -> dict:
+    """Segredos DERIVADOS do .env (não são chaves diretas). Hoje: GA4_SA_JSON_B64 = base64 do
+    arquivo apontado por GA4_SA_JSON. Devolve {NOME: valor} pronto para o `gh secret set`."""
+    out: dict = {}
+    sa = (vals.get("GA4_SA_JSON") or "").strip()
+    if sa:
+        p = Path(sa)
+        if not p.is_absolute():
+            p = ENV_PATH.parent / p
+        if p.exists():
+            out["GA4_SA_JSON_B64"] = base64.b64encode(p.read_bytes()).decode("ascii")
+        else:
+            print(f"⚠️  GA4_SA_JSON aponta p/ arquivo inexistente: {p} — GA4_SA_JSON_B64 não será setado")
+    return out
 
 
 def main() -> int:
@@ -63,8 +85,13 @@ def main() -> int:
     present = [k for k in ACTIONS_KEYS if (vals.get(k) or "").strip()]
     missing = [k for k in ACTIONS_KEYS if not (vals.get(k) or "").strip()]
 
+    # {NOME: valor} final a empurrar = chaves diretas do .env + derivadas (ex.: GA4_SA_JSON_B64)
+    to_set = {k: vals[k] for k in present}
+    to_set.update(_derived(vals))
+    names = list(to_set.keys())
+
     print(f"Fonte única: {ENV_PATH}")
-    print(f"Sincronizar para GitHub Actions ({len(present)}): {', '.join(present) or '(nenhuma)'}")
+    print(f"Sincronizar para GitHub Actions ({len(names)}): {', '.join(names) or '(nenhuma)'}")
     if missing:
         print(f"⚠️  ausentes/vazias no .env (NÃO serão tocadas): {', '.join(missing)}")
 
@@ -72,15 +99,15 @@ def main() -> int:
         print("\n[dry-run] nada foi alterado. Rode com --apply para setar no GitHub Actions.")
         return 0
 
-    if not present:
+    if not to_set:
         print("Nada a aplicar (nenhuma chave presente).")
         return 0
 
-    for k in present:
+    for k, v in to_set.items():
         # valor via stdin: não aparece em argv/ps nem em log
         proc = subprocess.run(
             ["gh", "secret", "set", k],
-            input=vals[k],
+            input=v,
             text=True,
             capture_output=True,
         )
@@ -90,7 +117,7 @@ def main() -> int:
             return 2
         print(f"  ✓ {k}")
 
-    print(f"\n{len(present)} secrets sincronizados no GitHub Actions.")
+    print(f"\n{len(to_set)} secrets sincronizados no GitHub Actions.")
     return 0
 
 
