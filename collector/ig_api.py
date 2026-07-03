@@ -1,6 +1,6 @@
 """
 ig_api.py — Wrapper somente-leitura da Instagram Graph API (graph.instagram.com).
-Espelha o padrão de autenticação de claude-instagram/scripts/publish_instagram.py.
+Autentica via Instagram Graph API (graph.facebook.com) com token System User durável.
 Apenas chamadas GET: perfil, insights de conta, mídia + insights, demografia, stories.
 Inclui paginação e backoff respeitando o header x-app-usage / erros de rate-limit.
 """
@@ -14,20 +14,13 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
-# --- Localiza as credenciais reutilizando o .env de claude-instagram -----------
+# --- Credenciais do Instagram: SOMENTE collector/.env (dashboard autossuficiente, Plan 043) ---
 _HERE = Path(__file__).resolve()
-# .../Estrutura/dashboard/collector/ig_api.py  ->  .../Estrutura
-_ESTRUTURA = _HERE.parents[2]
-_ENV_CANDIDATES = [
-    _ESTRUTURA / "claude-instagram" / ".env",
-    _HERE.parent / ".env",
-]
-# claude-instagram/.env é fallback; o collector/.env (dashboard) tem precedência quando
-# preenchido — mantém as credenciais dentro do dashboard (consolidação, 2026-07-01).
-# override=True + collector/.env por último na lista → o valor do dashboard vence.
-for _cand in _ENV_CANDIDATES:
-    if _cand.exists():
-        load_dotenv(_cand, override=True)
+_ENV_FILE = _HERE.parent / ".env"
+# collector/.env é a ÚNICA fonte. Em produção/Actions o arquivo não existe (gitignored) → o
+# coletor usa os secrets do ambiente (OS env), que é o comportamento correto.
+if _ENV_FILE.exists():
+    load_dotenv(_ENV_FILE, override=True)
 
 IG_ID = os.getenv("INSTAGRAM_BUSINESS_ID")
 TOKEN = os.getenv("INSTAGRAM_ACCESS_TOKEN")
@@ -50,7 +43,7 @@ class IGError(RuntimeError):
 def _check_creds() -> None:
     if not IG_ID or not TOKEN:
         raise IGError(
-            "Credenciais não encontradas. Verifique claude-instagram/.env "
+            "Credenciais não encontradas. Verifique collector/.env "
             "(INSTAGRAM_BUSINESS_ID / INSTAGRAM_ACCESS_TOKEN)."
         )
 

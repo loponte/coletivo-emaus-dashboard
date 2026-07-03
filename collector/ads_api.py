@@ -18,10 +18,10 @@ import requests
 from dotenv import load_dotenv
 
 _HERE = Path(__file__).resolve()
-_ESTRUTURA = _HERE.parents[2]
-for _cand in (_HERE.parent / ".env", _ESTRUTURA / "claude-instagram" / ".env"):
-    if _cand.exists():
-        load_dotenv(_cand, override=False)
+# collector/.env é a ÚNICA fonte (Plan 043); override=False → secrets do ambiente vencem (Actions).
+_ENV_FILE = _HERE.parent / ".env"
+if _ENV_FILE.exists():
+    load_dotenv(_ENV_FILE, override=False)
 
 TOKEN = os.getenv("ADS_ACCESS_TOKEN")
 _ACCT = (os.getenv("ADS_ACCOUNT_ID") or "").replace("act_", "").strip()
