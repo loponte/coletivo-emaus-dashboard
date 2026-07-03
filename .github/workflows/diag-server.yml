@@ -1,0 +1,53 @@
+name: Diagnóstico do servidor (sessão + banco)
+
+# Manual. Inspeciona o estado do servidor ACIMA do docroot via SFTP (mesma chave do
+# deploy). Não toca em segredos nem no código público. Ações:
+#  - lista painel-data/ (o banco app.sqlite mora aqui)
+#  - lista painel-data/sessions/ (os arquivos sess_* provam que a sessão persiste no
+#    save_path próprio; se estiver vazia/ausente, a sessão está caindo no /tmp compartilhado)
+#  - cria painel-data/sessions/ se faltar (idempotente) e testa escrita (put + rm)
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SFTP diag (painel-data + sessions + banco)
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_HOST:-}" ]; then echo "::error::SSH_HOST não configurado"; exit 1; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
+          # fail-exit no: lftp segue mesmo se um cls falhar (ex. sessions/ ainda não existe)
+          CP="set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25; set cmd:fail-exit no;"
+          echo "writetest $(date -u +%FT%TZ)" > wtest.txt
+
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP
+            echo '===== 1) painel-data/ (banco app.sqlite vive aqui) =====';
+            cls -la painel-data/;
+            echo '===== 2) painel-data/sessions/ ANTES (sess_* = sessão persistindo no path próprio) =====';
+            cls -la painel-data/sessions/;
+            echo '===== 3) criar sessions/ se faltar + permissao =====';
+            mkdir -pf painel-data/sessions;
+            chmod 700 painel-data/sessions;
+            echo '===== 4) teste de escrita (put + rm) =====';
+            put wtest.txt -o painel-data/sessions/.wtest;
+            cls -la painel-data/sessions/;
+            rm painel-data/sessions/.wtest;
+            echo '===== 5) DEPOIS =====';
+            cls -la painel-data/sessions/;
+            bye"
+          echo 'DIAG OK'
