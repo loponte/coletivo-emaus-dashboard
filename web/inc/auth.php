@@ -15,7 +15,21 @@ function boot_session(): void {
   $spath = (string)($cfg['SESSION_PATH'] ?? '');
   if ($spath !== '') {
     if (!is_dir($spath)) @mkdir($spath, 0700, true);
-    if (is_dir($spath) && is_writable($spath)) session_save_path($spath);
+    if (is_dir($spath) && is_writable($spath)) {
+      session_save_path($spath);
+    } else {
+      // O save_path próprio NÃO pôde ser aplicado → a sessão vai cair no dir padrão
+      // (compartilhado) e pode ser apagada cedo. NÃO interrompe; só registra 1 linha
+      // em PRIV_DIR para o problema nunca mais ser silencioso (ver Plano 037).
+      $priv = (string)($cfg['PRIV_DIR'] ?? '');
+      if ($priv !== '' && is_dir($priv) && is_writable($priv)) {
+        @file_put_contents($priv . '/session_path_error.log',
+          date('c') . " SESSION_PATH nao aplicado: '$spath'"
+          . " (is_dir=" . (int)is_dir($spath)
+          . " writable=" . (int)(is_dir($spath) && is_writable($spath)) . ")\n",
+          FILE_APPEND);
+      }
+    }
   }
   @ini_set('session.gc_maxlifetime', (string)max($idle, 86400));
 

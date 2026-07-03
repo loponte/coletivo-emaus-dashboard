@@ -92,6 +92,37 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
         </div>
         <p class="text-xs text-slate-500 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
           <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>membro</b> ainda sem páginas (a definir). Cada login exige código no e-mail.</span></p>
+
+        <?php
+          // ---- Diagnóstico de sessão (só caminhos e booleanos — NUNCA segredos) ----
+          $__c   = $GLOBALS['CFG'];
+          $__sp  = (string)($__c['SESSION_PATH'] ?? '');
+          $__eff = (string)session_save_path();
+          $__ok  = ($__sp !== '' && @realpath($__eff) !== false && @realpath($__eff) === @realpath($__sp));
+          $__privW = ($__c['PRIV_DIR'] ?? '') !== '' && is_writable($__c['PRIV_DIR']);
+          $__dbDirW = is_writable(dirname((string)($__c['DB_PATH'] ?? '/')));
+          $__dbEx  = is_file((string)($__c['DB_PATH'] ?? ''));
+          $yn = function(bool $b){ return $b
+            ? '<span class="badge b-loja">sim</span>'
+            : '<span class="badge" style="background:rgba(239,68,68,.18);color:#fca5a5">não</span>'; };
+        ?>
+        <div class="card rounded-2xl p-5">
+          <h2 class="font-display font-bold text-white flex items-center gap-2 mb-1"><i data-lucide="activity" class="w-4 h-4 text-brand-blue"></i> Diagnóstico de sessão</h2>
+          <p class="text-xs text-slate-500 mb-3">Se “path próprio aplicado” estiver <b>não</b>, a sessão pode cair no dir compartilhado e desconectar cedo (ver Plano 037).</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <tbody class="divide-y divide-line">
+                <tr><td class="py-2 pr-4 text-slate-400">Versão do PHP</td><td class="py-2 text-slate-200"><?= h(PHP_VERSION) ?></td></tr>
+                <tr><td class="py-2 pr-4 text-slate-400">SESSION_PATH configurado</td><td class="py-2 text-slate-200 font-mono text-xs break-all"><?= h($__sp !== '' ? $__sp : '(vazio)') ?></td></tr>
+                <tr><td class="py-2 pr-4 text-slate-400">save_path efetivo</td><td class="py-2 text-slate-200 font-mono text-xs break-all"><?= h($__eff) ?></td></tr>
+                <tr><td class="py-2 pr-4 text-slate-400">path próprio aplicado</td><td class="py-2"><?= $yn($__ok) ?></td></tr>
+                <tr><td class="py-2 pr-4 text-slate-400">PRIV_DIR gravável</td><td class="py-2"><?= $yn($__privW) ?></td></tr>
+                <tr><td class="py-2 pr-4 text-slate-400">pasta do banco gravável</td><td class="py-2"><?= $yn($__dbDirW) ?></td></tr>
+                <tr><td class="py-2 pr-4 text-slate-400">banco existe</td><td class="py-2"><?= $yn($__dbEx) ?></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </main>
   </div>
