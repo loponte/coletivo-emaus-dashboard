@@ -71,6 +71,29 @@ validação do estoque". Sendo honesto sobre o que o GA4 dá:
 Essa separação evita a armadilha de esperar do GA4 algo que ele não entrega — e reforça que o
 VALOR do 040 é o **cruzamento** (tráfego GA4 × venda/estoque LI), não o GA4 sozinho.
 
+### ✅ SPIKE EXECUTADO 2026-07-03 (o STOP do mapeamento foi RESOLVIDO)
+
+Credencial validada ao vivo: Service Account `emaus-497218-...json` (em `collector/`, gitignored)
++ **Property ID `328970266`**. A Data API respondeu. Descobertas que fecham o desenho:
+
+1. **Chave de junção = SLUG do produto.** O `pagePath` do GA4 é o slug direto do produto:
+   ex. `/camiseta-boxy-sized-brasil-amarelo`, `/camiseta-boxy-sized-brasil-verde`. Categorias
+   têm slug próprio (`/camisetas-oversized`, `/outlet`, `/colecao-inverno-2026`) e utilitárias
+   também (`/`, `/buscar`, `/carrinho/index`, `/conta/login`). → **casar `pagePath` (sem a `/`)
+   com o `apelido`/URL do produto na Loja Integrada.** O collector já tem os produtos da LI.
+2. **⚠️ GA4 NÃO tem conversão/compra** (`ecommercePurchases`/`itemsPurchased` = **0** em todas
+   as páginas — e-commerce tracking não configurado na loja). → **a VENDA vem da Loja Integrada**
+   (o painel já calcula vendas por produto: Planos 013/014). O "muito visto, pouco vendido" =
+   **views(GA4, por slug) × vendas(LI, por produto)**. NÃO depender de conversão do GA4.
+3. **Canais já vêm separados** (`sessionDefaultChannelGroup`): Paid Social, Organic Search,
+   Direct, Paid Search, Organic Social… — insumo direto para o **Plano 045** (separar pago×orgânico).
+
+**Consequência para a implementação:** o `ga4_api.py` pega **views por `pagePath`** (+ por canal),
+normaliza o slug, e o `ga4_analyze.py`/o cruzamento casa com o produto da LI pelo apelido; a
+coluna "vendido" vem da LI, não do GA4. O STOP de "mapeamento não derivável" **não se aplica
+mais** — o slug resolve. (Opcional futuro: ativar e-commerce tracking na loja — skill
+`analytics-tracking` — para o GA4 também medir a compra; não é pré-requisito.)
+
 ## Current state (o que já existe e o que falta)
 
 ### O lado "vendido" JÁ existe (reusar, não recalcular)
