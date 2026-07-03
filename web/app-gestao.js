@@ -149,13 +149,21 @@ function renderTab() {
    não mede a compra; a venda vem da Loja Integrada. */
 function nBR(n) { return Number(n || 0).toLocaleString('pt-BR'); }
 
+// estoque como texto curto: esgotado (vermelho) fecha a decisão — sem venda por falta de
+// estoque (não é preço); >0 = disponível (aí sim é preço/foto, ou vale anunciar).
+function estTxt(r) {
+  if (r.estoque == null) return '';
+  return r.estoque <= 0
+    ? ' · <span class="text-brand-red font-medium">esgotado</span>'
+    : ' · ' + nBR(r.estoque) + ' em estoque';
+}
 function trafItem(r, i, accent, metricRight) {
   const url = 'https://coletivoemaus.com' + (r.page || '');
   return `<div class="flex items-center gap-3 py-2 border-b border-line/40 last:border-0">
     <span class="text-[11px] text-slate-500 w-5 text-right tnum">${i + 1}</span>
     <div class="min-w-0 flex-1">
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="text-sm text-slate-200 hover:text-brand-blue transition-colors truncate block">${esc(r.nome)}</a>
-      <p class="text-[11px] text-slate-500 tnum">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}</p>
+      <p class="text-[11px] text-slate-500 tnum">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${estTxt(r)}</p>
     </div>
     ${gesTag(metricRight, accent)}
   </div>`;
@@ -213,8 +221,8 @@ function drawTrafego() {
     <details class="card rounded-2xl p-4 mt-3">
       <summary class="cursor-pointer text-sm text-slate-300">Todos os produtos com tráfego (${cross.length}) · por visitas</summary>
       <div class="mt-3 overflow-x-auto"><table class="w-full text-sm">
-        <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th></tr></thead>
-        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-3"><a href="https://coletivoemaus.com${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td></tr>`).join('')}</tbody>
+        <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th><th class="py-1 pr-3 text-right">Estoque</th></tr></thead>
+        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-3"><a href="https://coletivoemaus.com${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr>`).join('')}</tbody>
       </table></div>
     </details>
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;

@@ -74,7 +74,8 @@ def _product_maps(catalog: dict):
     return page_to_prod, basesku_to_page
 
 
-def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_page: dict) -> dict:
+def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_page: dict,
+                  stock_by_page: dict) -> dict:
     # 1) views por página (normalizada)
     views_by_page: dict = {}
     for r in ga4_win.get("pages", []):
@@ -106,7 +107,8 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
         conv = round(sold / views * 100, 2) if views else 0.0   # vendas por 100 visitas (PROXY)
         rows.append({"produto_id": prod["produto_id"], "nome": prod["nome"], "sku": prod["sku"],
                      "ativo": prod["ativo"], "page": page, "views": views, "sold": sold,
-                     "receita": round(s["receita"], 2), "conv_rate": conv})
+                     "receita": round(s["receita"], 2), "conv_rate": conv,
+                     "estoque": int(stock_by_page.get(page, 0))})   # decide preço vs. esgotado
 
     # 4) percentil-RANK (0..1) de views/conv na janela → scores → quadrantes ranqueados+cap
     n = len(rows)
@@ -150,10 +152,27 @@ def analyze(ga4_raw: dict, loja_raw: dict) -> dict:
     catalog = (loja_raw or {}).get("catalog", {}) or {}
     page_to_prod, basesku_to_page = _product_maps(catalog)
     sold = loja_analyze.vendas_por_produto(loja_raw or {})
+
+    # Estoque por PÁGINA de produto (Plano 040 v2): soma o estoque das variações no pai, via
+    # sku → base-sku → page. Fecha a decisão do "muito visto, pouco vendido": com estoque =
+    # revisar preço/foto; esgotado = não vende porque acabou (e não adianta anunciar).
+    stock = (loja_raw or {}).get("stock", {}) or {}
+    stock_by_page: dict = {}
+    for pid, q in stock.items():
+        m = catalog.get(str(pid))
+        if not m:
+            continue
+        page = basesku_to_page.get(_base_sku(m.get("sku") or ""))
+        if page:
+            try:
+                stock_by_page[page] = stock_by_page.get(page, 0) + int(q or 0)
+            except (TypeError, ValueError):
+                pass
+
     ga4_windows = (ga4_raw or {}).get("windows", {}) or {}
     windows = {}
     for label, gw in ga4_windows.items():
-        windows[label] = _cross_window(gw, sold.get(label, {}), page_to_prod, basesku_to_page)
+        windows[label] = _cross_window(gw, sold.get(label, {}), page_to_prod, basesku_to_page, stock_by_page)
     return {
         "windows": windows,
         "cross": windows.get("30d", {}).get("cross", []),   # atalho p/ a janela padrão (jq/front)

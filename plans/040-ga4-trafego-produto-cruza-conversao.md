@@ -128,6 +128,11 @@ Construído e validado ao vivo. Decisões e resultados reais:
   `app-gestao.js`), lendo `api/data.php?f=ga4` (allowlist em `roles.php`: `'ga4'=>'gestao'`).
   Duas listas (revisar preço / jogar como anúncio) + seletor de janela + faixa de canais +
   tabela "todos". Reusa `gesTag`/`C`/`card`. Validado por render headless (screenshot ao operador).
+- **ESTOQUE NO CROSS (v2, pedido do operador)**: cada linha traz o `estoque` (soma das variações
+  no pai, via `stock` da LI que o coletor já pega). É o que **fecha a decisão** do "muito visto,
+  pouco vendido": **com estoque** → preço/foto; **esgotado** → é falta de estoque (não mexer no
+  preço); e no "converte bem, pouco visto" evita **anunciar produto esgotado**. Retoma o item 7
+  original ("GA4 × **estoque**/vendas") que o desenho havia separado.
 - **RUN DIÁRIO HEADLESS PRONTO**: `daily.yml` injeta `GA4_PROPERTY_ID`+`GA4_SA_JSON_B64` no
   collect e commita `ga4.json`; `sync_secrets.py` empurra os dois do `.env` (o B64 derivado do
   JSON da SA) para os Actions secrets — **já sincronizados** (round-trip do base64 validado: o
