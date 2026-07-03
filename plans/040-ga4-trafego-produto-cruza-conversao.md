@@ -38,6 +38,39 @@ falsos positivos em classes CSS `lg-*`/`diag-*`). Esta é uma **frente nova**: o
 projeta o coletor, define **como** casar página GA4 ↔ produto (o ponto que trava tudo), e
 onde as credenciais vivem — **sem** implementar às cegas.
 
+### Skills de referência avaliadas (2026-07-03, indicadas pelo operador)
+
+Duas skills de `davila7/claude-code-templates` foram analisadas e **confirmam o caminho**:
+
+1. **`analytics/google-analytics`** — é praticamente o `ga4_api.py` que este plano propõe:
+   um `ga_client.py` que puxa métricas via a **Google Analytics Data API**, com
+   **Service Account** (`GOOGLE_APPLICATION_CREDENTIALS` = caminho do JSON +
+   `GOOGLE_ANALYTICS_PROPERTY_ID`), deps `google-analytics-data`/`python-dotenv`/`pandas`.
+   Métricas/dimensões que ela usa e que servem AQUI: `sessions`, `screenPageViews`,
+   `conversions`, `ecommercePurchases`, `Traffic Source/Medium`, `pagePath`, `Channel Grouping`.
+   → **Basear `collector/ga4_api.py` neste padrão** (Service Account, read-only). Encurta o spike.
+2. **`business-marketing/analytics-tracking`** — é o lado da INSTRUMENTAÇÃO (o que o site
+   EMITE): funil de e-commerce (`product_viewed`, `add_to_cart`, `checkout_started`,
+   `purchase_completed` com `product_id`/`category`/`price`), UTM, gtag/dataLayer. Relevante
+   porque a qualidade do "onde o tráfego passa até a compra" depende do site emitir esses
+   eventos com `product_id`. ⚠️ **Verificar** o que a **Loja Integrada** permite injetar
+   (GTM/dataLayer/gtag) — plataforma hospedada pode limitar; é um Step do spike.
+
+### Escopo do GA4 — o que ele RESPONDE e o que NÃO responde (esclarecimento 2026-07-03)
+
+O operador pediu ver "onde está passando para a página de compras, ver o cliente, ver a
+validação do estoque". Sendo honesto sobre o que o GA4 dá:
+- ✅ **"Onde passa até a compra"** → SIM: GA4 dá tráfego por `pagePath` (página de produto) +
+  fonte/medium + funil até `purchase`. É o núcleo do 040.
+- ⚠️ **"Ver o cliente"** → GA4 é **anônimo/agregado** (sem PII). Ele NÃO mostra o cliente pelo
+  nome. A **identidade do cliente vem da Loja Integrada** (o painel já tem). A junção é
+  GA4 (tráfego anônimo por produto) × LI (venda + cliente por produto), **não** GA4→nome.
+- ❌ **"Validação de estoque"** → NÃO é GA4. Estoque vem da **Loja Integrada** (Planos 032/035).
+  Não misturar: GA4 = comportamento/tráfego; LI = estoque/cliente/venda.
+
+Essa separação evita a armadilha de esperar do GA4 algo que ele não entrega — e reforça que o
+VALOR do 040 é o **cruzamento** (tráfego GA4 × venda/estoque LI), não o GA4 sozinho.
+
 ## Current state (o que já existe e o que falta)
 
 ### O lado "vendido" JÁ existe (reusar, não recalcular)
