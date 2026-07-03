@@ -15,15 +15,11 @@ import requests
 from dotenv import load_dotenv
 
 _HERE = Path(__file__).resolve()
-_ESTRUTURA = _HERE.parents[2]  # .../Estrutura
-# Carrega .env de várias fontes (sem 'break': agrega; variável já no ambiente tem
-# precedência via override=False — no Actions a ANTHROPIC_API_KEY vem de Secrets).
-for _cand in (
-    _HERE.parent / ".env",                       # collector/.env (local)
-    _ESTRUTURA / "claude-instagram" / ".env",     # credenciais reaproveitadas
-):
-    if _cand.exists():
-        load_dotenv(_cand, override=False)
+# collector/.env é a ÚNICA fonte (Plan 043); override=False → no Actions a ANTHROPIC_API_KEY
+# vem dos Secrets (OS env) e vence.
+_ENV_FILE = _HERE.parent / ".env"
+if _ENV_FILE.exists():
+    load_dotenv(_ENV_FILE, override=False)
 
 # IA: provedor ÚNICO = Claude (Anthropic). Gemini removido (decisão do operador).
 # CLAUDE_MODEL pode sobrescrever; o DEFAULT é sonnet-4-6 (pedido do operador: barato +

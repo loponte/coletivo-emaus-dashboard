@@ -29,12 +29,10 @@ except Exception:
     TZ = timezone(timedelta(hours=-3))
 
 _HERE = Path(__file__).resolve()
-_ESTRUTURA = _HERE.parents[2]
-# Carrega .env do collector e, como reserva, o de claude-instagram (sem 'break':
-# queremos as duas fontes, mas variáveis já definidas no ambiente têm precedência).
-for _cand in (_HERE.parent / ".env", _ESTRUTURA / "claude-instagram" / ".env"):
-    if _cand.exists():
-        load_dotenv(_cand, override=False)
+# collector/.env é a ÚNICA fonte (Plan 043); override=False → secrets do ambiente vencem (Actions).
+_ENV_FILE = _HERE.parent / ".env"
+if _ENV_FILE.exists():
+    load_dotenv(_ENV_FILE, override=False)
 
 API_KEY = os.getenv("LOJA_API_KEY")
 APP_KEY = os.getenv("LOJA_APP_KEY")
