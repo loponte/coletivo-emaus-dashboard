@@ -117,9 +117,22 @@ Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30
 | 040 | GA4 no painel: tráfego×conversão (muito visto/pouco vendido) — DESIGN/SPIKE | P1 | L | — | TODO (plano escrito 2026-07-03; depende de acesso GA4, já liberado) |
 | 041 | Gerenciar Preços (update_produto) + filtro de sazonais | P1 | L | 032,035 | TODO (plano escrito 2026-07-03) |
 | 042 | Conteúdo: top-5 retenção (subir `[:3]`→`[:5]`) + mix Monoflow 70/20/10 | P1 | M | 036 | TODO (plano escrito 2026-07-03) |
-| 043 | Autossuficiência: collector/.env única fonte + token IG fresco | P1 | S | — | **DONE em `advisor/043-autossuficiencia-ig-env`** (commit 8bef7fb, verificado, **não mergeado**); operador: atualizar secret IG no Actions |
+| 043 | Autossuficiência: collector/.env única fonte + token IG fresco | P1 | S | — | **MERGED no main** (2026-07-03); operador: atualizar secret IG no Actions |
+| 044 | Agendar o painel no boot do Mac (PR #1, outro agente) | P2 | S | 045 | TODO (plano trazido do PR #1) |
+| 045 | Separar orgânico REAL × impulsionado cru × anúncio cru NO DADO (spike) | 🟠 alta valor | L | 038 | TODO (importante p/ operador 2026-07-03: dado real por fonte; após 038; começa por spike de API) |
+| 046 | Centralizar segredos: collector/.env única fonte → sync p/ Actions + servidor | P1 | M | — | A ESCREVER (pedido do operador 2026-07-03) |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
+
+> **Reconciliação de planos 2026-07-03 (curador):** 037-B + 043 **MERGED no main** e no ar
+> (auth resolvido, verificado). Planos 038/044/045 do PR #1 (outro agente) trazidos e
+> unificados aqui — 038 ganhou a nota de escopo (não confundir com 045); 045 teve a
+> prioridade de VALOR subida (🟢→🟠) por decisão do operador (dado real por fonte é central
+> p/ o gerenciador de ads). **Poda de worktrees:** `advisor/019` e `advisor/024` removidas
+> (100% na main). `advisor/020` (helper de tag compartilhado) e `advisor/loja-front-021-022`
+> (gráfico por-conteúdo 023) **mantidas** — têm trabalho NÃO-portado. ✅ Verificado: as tags
+> **coloridas** de Clientes/Pedidos (atacado/varejo/inativo/situação/motoboy) **estão vivas
+> na main** (`app-loja.js` 324/370-372/497-498) — podar não as perde.
 
 ## Pendências operacionais (pós-deploy) — 2026-06-29
 

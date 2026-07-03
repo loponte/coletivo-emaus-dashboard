@@ -1,5 +1,12 @@
 # Plan 038: Consolidar Orgânico + Anúncios numa visão só + cortar métricas infladas
 
+> **⚠️ ESCOPO — não confundir com o 045 (esclarecido 2026-07-03).** Este plano (a) junta
+> Orgânico+Anúncios numa *visão* e (b) tira métricas infladas *da UI* (impulsionadas/
+> comentários/compartilhamentos como card-chave). Ele **NÃO** descontamina o número do
+> orgânico: o `reach` de post impulsionado hoje entra somado no orgânico e o 038 não separa
+> isso. **Separar orgânico REAL × impulsionado cru × anúncio cru no DADO é o Plano 045**
+> (design/spike, "por último"). Os dois são complementares.
+>
 > **Executor instructions**: Siga passo a passo, rode cada verificação, e em
 > qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
 > Este plano tem **decisões de produto abertas** (marcadas ⚠️ DECISÃO): pare e
