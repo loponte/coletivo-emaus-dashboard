@@ -36,7 +36,54 @@ MIN_SOLD_IMPULSIONAR = 2  # "converte bem" exige >= 2 vendas (1 venda = conv alt
 TOP_QUADRANT = 20    # cap de cada lista de quadrante (curadoria — o front mostra o topo)
 MIN_VIEWS = 30       # piso de ruído: página de produto com menos views que isto não entra
 
+# Buckets do Jacob (2026-07-06, verbatim). NÃO-exclusivos: um produto pode cair em vários
+# (ex. "Oversized feminino" conta em oversized E feminino). Substring case-insensitive sobre
+# o NOME da categoria e de todos os seus ANCESTRAIS (categoria_pai) — produtos costumam ser
+# marcados com uma categoria-FOLHA (ex. "CAMISETAS" sob "Outlet"), não com o nó de topo, então
+# só o nome próprio da categoria sub-cobre "outlet"/"masculino"/"feminino".
+# Validado contra as 127 categorias reais da LI (2026-07-06):
+#   oversized  ← "Oversized"(10758551) · "Oversized feminino"(10758600) · "Camisetas Oversized"(22992593)
+#   slimfit    ← "Camisetas SlimFit"(22993046)
+#   street     ← "Street"(24167855) · "Camiseta Street"(24167854)
+#   boxsized   ← "Camisetas Boxy sized"(23302875)                              [substring "box"]
+#   masculino  ← "Masculino"(123080, topo) + toda a árvore sob ele (ancestral) [substring "masculin"]
+#   feminino   ← "Feminino"(461006, topo) + toda a árvore sob ele (ancestral)  [substring "feminin"]
+#   outlet     ← "Outlet"(453723, topo) + toda a árvore sob ele (ancestral)
+BUCKETS = {
+    "oversized": ("oversized",),
+    "slimfit":   ("slim",),
+    "street":    ("street",),
+    "boxsized":  ("box",),          # "boxy sized" / "box sized"
+    "masculino": ("masculin",),
+    "feminino":  ("feminin",),
+    "outlet":    ("outlet",),
+}
+
 _SUFFIX = re.compile(r"-[a-z0-9]{1,3}$", re.I)   # sufixo de variação de tamanho: -p/-m/-g/-gg
+
+
+def _cat_bucket_map(categorias: dict) -> dict:
+    """{categoria_id: [buckets]} — resolve cada categoria contra BUCKETS olhando o nome dela
+    e o de todos os ancestrais (categoria_pai encadeado), até 10 níveis (proteção contra ciclo)."""
+    out = {}
+    for cid, c in (categorias or {}).items():
+        names, cur, hops = [], cid, 0
+        while cur and hops < 10:
+            node = (categorias or {}).get(cur)
+            if not node:
+                break
+            names.append((node.get("nome") or "").lower())
+            cur = node.get("pai")
+            hops += 1
+        blob = " ".join(names)
+        out[cid] = [b for b, subs in BUCKETS.items() if any(s in blob for s in subs)]
+    return out
+
+
+def _fallback_buckets(nome: str, page: str) -> list:
+    """Sem categoria mapeada: tenta pelas mesmas substrings no nome/slug do produto (Plano 049)."""
+    blob = (str(nome or "") + " " + str(page or "")).lower()
+    return [b for b, subs in BUCKETS.items() if any(s in blob for s in subs)]
 
 
 def _norm_page(s: str) -> str:
@@ -53,8 +100,11 @@ def _base_sku(sku: str) -> str:
     return _SUFFIX.sub("", sku or "")
 
 
-def _product_maps(catalog: dict):
-    """Do catálogo → (page→produto-pai, base-sku→page). Só produtos-PAI (apelido começa com '/')."""
+def _product_maps(catalog: dict, categorias: dict | None = None):
+    """Do catálogo → (page→produto-pai, base-sku→page). Só produtos-PAI (apelido começa com '/').
+    `cats` (Plano 049): buckets resolvidos via categoria (id→bucket, com ancestrais); sem
+    categoria mapeada, cai no fallback por nome/slug (`cats_fonte`="nome" para auditoria)."""
+    cat_bucket = _cat_bucket_map(categorias or {})
     page_to_prod, basesku_to_page = {}, {}
     for pid, m in catalog.items():
         if not isinstance(m, dict):
@@ -66,8 +116,14 @@ def _product_maps(catalog: dict):
         if not page:
             continue
         nome = (m.get("nome") or "").strip()
+        cats = sorted({b for cid in (m.get("cats") or []) for b in cat_bucket.get(str(cid), [])})
+        cats_fonte = "categoria"
+        if not cats:
+            cats = _fallback_buckets(nome, page)
+            cats_fonte = "nome" if cats else None
         page_to_prod[page] = {"produto_id": str(pid), "nome": nome or "(produto)",
-                              "sku": m.get("sku") or "", "ativo": bool(m.get("ativo"))}
+                              "sku": m.get("sku") or "", "ativo": bool(m.get("ativo")),
+                              "cats": cats, "cats_fonte": cats_fonte}
         base = _base_sku(m.get("sku") or "")
         if base:
             basesku_to_page.setdefault(base, page)
@@ -108,7 +164,8 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
         rows.append({"produto_id": prod["produto_id"], "nome": prod["nome"], "sku": prod["sku"],
                      "ativo": prod["ativo"], "page": page, "views": views, "sold": sold,
                      "receita": round(s["receita"], 2), "conv_rate": conv,
-                     "estoque": int(stock_by_page.get(page, 0))})   # decide preço vs. esgotado
+                     "estoque": int(stock_by_page.get(page, 0)),   # decide preço vs. esgotado
+                     "cats": prod.get("cats") or [], "cats_fonte": prod.get("cats_fonte")})
 
     # 4) percentil-RANK (0..1) de views/conv na janela → scores → quadrantes ranqueados+cap
     n = len(rows)
@@ -141,16 +198,33 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
         "vendas_casadas": sold_mapped,
         "vendas_casadas_pct": round(sold_mapped / sold_items * 100, 1) if sold_items else None,
     }
+
+    # 5) agregado por CATEGORIA/bucket (Plano 049) — NÃO-exclusivo: um produto com 2 buckets
+    # soma nos 2; a soma das categorias pode superar o total de `rows`. Curadoria por Jacob Jun.
+    cats_agg = {}
+    for r in rows:
+        for c in r.get("cats") or []:
+            a = cats_agg.setdefault(c, {"categoria": c, "produtos": 0, "views": 0,
+                                        "sold": 0, "receita": 0.0, "estoque": 0})
+            a["produtos"] += 1; a["views"] += r["views"]; a["sold"] += r["sold"]
+            a["receita"] += r["receita"]; a["estoque"] += r["estoque"]
+    for a in cats_agg.values():
+        a["conv_rate"] = round(a["sold"] / a["views"] * 100, 2) if a["views"] else 0.0
+        a["receita"] = round(a["receita"], 2)
+    categorias_out = sorted(cats_agg.values(), key=lambda a: -a["views"])
+
     return {"cross": rows, "muito_visto_pouco_vendido": mvpv,
             "boa_conversao_pouca_visibilidade": bcpv, "match": match,
-            "channels": ga4_win.get("channels", [])}
+            "categorias": categorias_out, "channels": ga4_win.get("channels", [])}
 
 
 def analyze(ga4_raw: dict, loja_raw: dict) -> dict:
-    """Corpo do ga4.json: windows{cross, quadrantes, canais, match} + um `cross` top-level (30d).
-    Reusa loja_analyze.vendas_por_produto para o 'vendido' (cauda longa, mesma janela)."""
+    """Corpo do ga4.json: windows{cross, quadrantes, canais, match, categorias} + um `cross`
+    top-level (30d). Reusa loja_analyze.vendas_por_produto para o 'vendido' (cauda longa,
+    mesma janela)."""
     catalog = (loja_raw or {}).get("catalog", {}) or {}
-    page_to_prod, basesku_to_page = _product_maps(catalog)
+    categorias = (loja_raw or {}).get("categorias", {}) or {}
+    page_to_prod, basesku_to_page = _product_maps(catalog, categorias)
     sold = loja_analyze.vendas_por_produto(loja_raw or {})
 
     # Estoque por PÁGINA de produto (Plano 040 v2): soma o estoque das variações no pai, via
