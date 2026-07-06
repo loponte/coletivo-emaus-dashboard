@@ -1,10 +1,12 @@
 name: Atualização diária do dashboard
 
 on:
-  schedule:
-    # 1x ao dia: 06:30 BRT (UTC-3) = 09:30 UTC. Data-only (--no-ai): a IA agora é gerada
-    # localmente pelo Claude Code (plano Max) via /painel-atualiza — Plan 027.
-    - cron: "30 9 * * *"
+  # Cron PAUSADO em 06/07: conta GitHub com billing bloqueado ("recent account
+  # payments have failed or your spending limit needs to be increased"). Enquanto
+  # isso, atualização é manual (local, via /painel-atualiza) — GitHub Education
+  # está em análise, essa linha volta quando o billing normalizar.
+  # schedule:
+  #   - cron: "30 9 * * *"
   workflow_dispatch:        # permite rodar manualmente pelo painel do GitHub
 
 permissions:

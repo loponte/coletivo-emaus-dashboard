@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Deploy manual de web/ para a HostGator — mesma lógica do .github/workflows/deploy.yml
+# (SSH+lftp como primário, FTPS como fallback), rodando local no Mac enquanto o
+# GitHub Actions estiver bloqueado por billing (GitHub Education em análise).
+#
+# Credenciais NÃO ficam no repo: lidas de ~/.emaus-deploy/secrets.env (fora do git).
+# Uso: ./deploy/deploy-manual.sh
+
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SECRETS_FILE="$HOME/.emaus-deploy/secrets.env"
+KEY_FILE="$HOME/.emaus-deploy/id_deploy"
+
+if [ ! -f "$SECRETS_FILE" ]; then
+  echo "Erro: $SECRETS_FILE não existe. Crie-o com SSH_HOST/SSH_USER/SSH_PORT/SSH_PASSPHRASE e/ou FTP_SERVER/FTP_USERNAME/FTP_PASSWORD/FTP_DIR." >&2
+  exit 1
+fi
+# shellcheck disable=SC1090
+source "$SECRETS_FILE"
+
+cd "$REPO_ROOT"
+
+if [ -n "${SSH_HOST:-}" ] && [ -f "$KEY_FILE" ]; then
+  echo "==> Deploy via SSH/SFTP (lftp) para $SSH_HOST..."
+  TMP_KEY="$(mktemp)"
+  cleanup() { rm -f "$TMP_KEY"; }
+  trap cleanup EXIT
+
+  cp "$KEY_FILE" "$TMP_KEY"
+  chmod 600 "$TMP_KEY"
+  # Copia sem passphrase (efêmera) — a chave original em ~/.emaus-deploy/id_deploy não é tocada.
+  ssh-keygen -p -P "${SSH_PASSPHRASE:-}" -N "" -f "$TMP_KEY" >/dev/null
+
+  lftp -u "${SSH_USER},"  "sftp://${SSH_HOST}" -e "
+    set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}';
+    set sftp:auto-confirm yes;
+    set net:timeout 25;
+    mirror -R --verbose --ignore-time --no-perms --exclude-glob .git* ./web/ public_html/;
+    bye
+  "
+  echo "==> Deploy via SSH concluído."
+
+elif [ -n "${FTP_SERVER:-}" ]; then
+  echo "==> SSH_HOST/chave ausentes — usando fallback FTPS (lftp) para $FTP_SERVER..."
+  lftp -u "${FTP_USERNAME},${FTP_PASSWORD}" "ftp://${FTP_SERVER}:21" -e "
+    set ssl:verify-certificate no;
+    set ftp:ssl-force true;
+    set ftp:ssl-protect-data true;
+    set net:timeout 20;
+    mirror -R --verbose --no-perms --ignore-time --exclude-glob .git* ./web/ ${FTP_DIR:-/};
+    bye
+  "
+  echo "==> Deploy via FTPS concluído."
+
+else
+  echo "Erro: nem SSH_HOST+chave nem FTP_SERVER configurados em $SECRETS_FILE." >&2
+  exit 1
+fi
