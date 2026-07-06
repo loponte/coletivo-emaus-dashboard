@@ -58,6 +58,12 @@ function db_migrate(PDO $pdo, array $cfg): void {
   $cols = array_column($pdo->query('PRAGMA table_info(fichas)')->fetchAll(), 'name');
   if (!in_array('prioridade', $cols, true)) $pdo->exec("ALTER TABLE fichas ADD COLUMN prioridade INTEGER NOT NULL DEFAULT 3");
 
+  // Plano 053: andamento de produção por ficha. processo é JSON
+  // {"corte":{"done":true,"ts":"...","por":"email"}, ...}; status é derivado
+  // (concluida quando as 6 etapas estão done, senão aberta).
+  if (!in_array('processo', $cols, true)) $pdo->exec("ALTER TABLE fichas ADD COLUMN processo TEXT NOT NULL DEFAULT '{}'");
+  if (!in_array('status',   $cols, true)) $pdo->exec("ALTER TABLE fichas ADD COLUMN status TEXT NOT NULL DEFAULT 'aberta'");
+
   $pdo->exec("CREATE TABLE IF NOT EXISTS audit (
     id     INTEGER PRIMARY KEY,
     ts     TEXT NOT NULL DEFAULT (datetime('now')),

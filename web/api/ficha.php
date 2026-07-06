@@ -4,8 +4,13 @@
    GET  ?action=get&id=...      → ficha completa (payload)
    POST {action:'save', csrf, id?, payload, prioridade?}
    POST {action:'delete', csrf, id}
-   POST {action:'prioridade', csrf, id, prioridade}          → 1=urgente 2=alta 3=normal */
+   POST {action:'prioridade', csrf, id, prioridade}          → 1=urgente 2=alta 3=normal
+   POST {action:'processo', csrf, id, etapa, done}           → marca/desmarca etapa de produção */
 require_once __DIR__ . '/../inc/bootstrap.php';
+
+// Plano 053: etapas canônicas do acompanhamento de produção. Mudou aqui, muda
+// também em ETAPAS (app-ficha.js) — os dois lados precisam bater.
+const FICHA_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque', 'entrega'];
 
 $me = current_user();
 if (!$me) json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
@@ -16,7 +21,24 @@ $method = $_SERVER['REQUEST_METHOD'];
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
   $limit    = max(0, (int)($_GET['limit'] ?? 0));
   $limitSql = $limit > 0 ? " LIMIT $limit" : '';
-  $rows  = db()->query("SELECT id, cliente, nome, ref, created_by, updated_at, prioridade FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
+  try {
+    // json_extract evita puxar o payload inteiro (pode ter imagens em base64) só p/ mostrar a data de entrega.
+    $rows = db()->query("SELECT id, cliente, nome, ref, created_by, updated_at, prioridade, processo, status,
+      json_extract(payload, '\$.vals.data_entrega') AS data_entrega
+      FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
+  } catch (PDOException $e) {
+    // json1 indisponível neste SQLite — decodifica o payload no PHP (Plano 053).
+    $rows = db()->query("SELECT id, cliente, nome, ref, created_by, updated_at, prioridade, processo, status, payload
+      FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
+    foreach ($rows as &$r) {
+      $payload = json_decode($r['payload'] ?: '{}', true);
+      $r['data_entrega'] = $payload['vals']['data_entrega'] ?? null;
+      unset($r['payload']);
+    }
+    unset($r);
+  }
+  foreach ($rows as &$r) $r['processo'] = json_decode($r['processo'] ?: '{}', true) ?: [];
+  unset($r);
   $total = (int)db()->query('SELECT COUNT(*) FROM fichas')->fetchColumn();
   json_out(['ok' => true, 'fichas' => $rows, 'total' => $total]);
 }
@@ -46,6 +68,7 @@ if ($action === 'save') {
 
   $exists = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $exists->execute([$id]);
   if ($exists->fetch()) {
+    // processo/status (andamento de produção) são independentes do conteúdo — não tocamos aqui.
     db()->prepare("UPDATE fichas SET cliente=?, nome=?, ref=?, payload=?, prioridade=?, updated_at=datetime('now') WHERE id=?")
         ->execute([$vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $prioridade, $id]);
   } else {
@@ -70,6 +93,29 @@ if ($action === 'prioridade') {
   db()->prepare("UPDATE fichas SET prioridade=?, updated_at=datetime('now') WHERE id=?")->execute([$pr, $id]);
   audit('ficha_prioridade', $me['email'], "$id $pr");
   json_out(['ok' => true]);
+}
+
+if ($action === 'processo') {
+  $id    = (string)($b['id'] ?? '');
+  $etapa = (string)($b['etapa'] ?? '');
+  $done  = !empty($b['done']);
+  if (!in_array($etapa, FICHA_ETAPAS, true)) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
+
+  $st = db()->prepare('SELECT processo FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
+  if (!$row) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+
+  $p = json_decode($row['processo'] ?: '{}', true) ?: [];
+  if ($done) $p[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => $me['email']];
+  else unset($p[$etapa]);
+
+  $doneCount = 0;
+  foreach (FICHA_ETAPAS as $e) if (!empty($p[$e]['done'])) $doneCount++;
+  $status = ($doneCount === count(FICHA_ETAPAS)) ? 'concluida' : 'aberta';
+
+  db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
+      ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
+  audit('ficha_processo', $me['email'], "$id $etapa " . ($done ? 'ok' : 'off'));
+  json_out(['ok' => true, 'processo' => $p, 'status' => $status]);
 }
 
 json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
