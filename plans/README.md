@@ -171,7 +171,7 @@ trilho da Gestão em paralelo.
 | 048 | Tráfego×Vendas: períodos 7/14/30/60/90 + intervalo por data + sem faixa de canais + mobile | P1 | L | 052, 040 | TODO (plano escrito 2026-07-06, aguardando aprovação) |
 | 049 | Tráfego×Vendas: visão por CATEGORIA (oversized/slimfit/street/boxsized/masc/fem/outlet) | P1 | M | 048 | TODO (plano escrito 2026-07-06, aguardando aprovação) |
 | 050 | Tráfego×Vendas: clique no produto → estoque por variação ao vivo (read-only) | P2 | S | 051, 048, 047 | TODO (plano escrito 2026-07-06, aguardando aprovação) |
-| 051 | Produtos = ESPELHO somente-leitura; saem Estoque/Criar/edição; trava no backend; faxina | P1 | L | — (PRIMEIRO do lote) | TODO (plano escrito 2026-07-06, aguardando aprovação) |
+| 051 | Produtos = ESPELHO somente-leitura; saem Estoque/Criar/edição; trava no backend; faxina | P1 | L | — (PRIMEIRO do lote) | **DONE** (executado+revisado 2026-07-06; worktree `worktree-agent-a3d7cb6c2bd2b2bdb`, commits `b464932..d100121`; validado ao vivo com sessão real: gate 403 nas 5 ações + auditoria, 4 abas, variações read-only via `varTableRO`, paginação com meta, faxina jq=0. Aguardando merge) |
 | 052 | Gestão: abas viram "Seções" na sidebar (desktop) + pills compactas no mobile | P2 | S | 051 | TODO (plano escrito 2026-07-06, aguardando aprovação) |
 | 053 | Ficha: prioridade + processos (corte→…→entrega) ticáveis + 5 últimas + abrir todas | P1 | L | — (independente) | TODO (plano escrito 2026-07-06, aguardando aprovação) |
 
