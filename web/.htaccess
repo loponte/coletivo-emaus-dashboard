@@ -26,6 +26,14 @@ DirectoryIndex index.php index.html
   <FilesMatch "\.json$">
     Header set Cache-Control "no-store, max-age=0"
   </FilesMatch>
+  # JS/CSS: sem no-cache aqui, o navegador guarda a cópia antiga e nem revalida
+  # de novo — sintoma visto em 06/07 (app-gestao.js/app-ficha.js "atrasados" um
+  # deploy inteiro). no-cache = pode guardar, mas SEMPRE revalida com o servidor
+  # (If-Modified-Since/ETag) antes de usar — 304 quando não mudou, arquivo novo
+  # na hora quando mudou.
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
 </IfModule>
 
 # Nunca servir arquivos sensíveis.
