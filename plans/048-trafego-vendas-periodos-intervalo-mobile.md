@@ -229,6 +229,24 @@ da faixa (208). Deixe um comentário de uma linha:
 **Verify**: `grep -n "de onde vem" web/app-gestao.js` → sem matches;
 `jq '.windows["30d"].channels | length' web/data/ga4.json` continua > 0.
 
+### Step 5b: links da loja com `www` (bug relatado pelo operador 2026-07-06)
+
+`https://coletivoemaus.com` (sem `www`) **não carrega** — todo link clicável para
+a loja precisa de `https://www.coletivoemaus.com`. Hoje há exatamente 2 pontos,
+ambos nesta aba: `app-gestao.js:161` (`trafItem`) e `:225` (tabela "Todos").
+Defina uma constante única no topo do arquivo, junto de `GA4_WIN`:
+
+```js
+const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
+```
+
+e use-a nos dois pontos (e em qualquer link novo desta aba). Textos de exibição
+("coletivoemaus.com" como copy no Studio/IA) NÃO são links — não mexer.
+
+**Verify**: `grep -c "https://coletivoemaus.com" web/app-gestao.js` → **0**;
+`grep -c "www.coletivoemaus.com" web/app-gestao.js` → ≥1; clicar num produto da
+aba abre a página real da loja.
+
 ### Step 6: Mobile — a aba inteira legível a 390px
 
 Ajustes cirúrgicos (não redesenhe):
@@ -262,6 +280,7 @@ Sem suíte formal. Gates: `uv run python -c "import ..."`, `node --check`,
 - [ ] `node --check web/app-gestao.js` exit 0
 - [ ] Aba Tráfego: 5 presets + De/Até no topo; presets pré-computados; intervalo recalcula client-side
 - [ ] `grep -n "de onde vem" web/app-gestao.js` sem matches (faixa removida; dado segue no JSON)
+- [ ] Links da loja com `www`: `grep -c "https://coletivoemaus.com" web/app-gestao.js` → 0 (Step 5b)
 - [ ] Screenshot 390px sem estouro horizontal
 - [ ] IA não ganhou janelas novas (`grep -n '"7d", "30d", "90d"' collector/llm.py` inalterado)
 - [ ] `git status` sem arquivos fora do escopo; `plans/README.md` atualizado
