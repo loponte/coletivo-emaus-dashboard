@@ -179,13 +179,17 @@ function estTxt(r) {
 }
 function trafItem(r, i, accent, metricRight) {
   const url = LOJA_URL + (r.page || '');
-  return `<div class="flex items-center flex-wrap gap-2 gap-y-1 py-2 border-b border-line/40 last:border-0">
-    <span class="text-[11px] text-slate-500 w-5 text-right tnum">${i + 1}</span>
-    <div class="min-w-0 flex-1">
-      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.nome)}" class="text-sm text-slate-200 hover:text-brand-blue transition-colors break-words">${esc(r.nome)}</a>
-      <p class="text-[11px] text-slate-500 tnum">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${estTxt(r)}</p>
+  return `<div class="py-2 border-b border-line/40 last:border-0">
+    <div class="flex items-center flex-wrap gap-2 gap-y-1">
+      <button class="gtraf-exp shrink-0 p-1 -ml-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button>
+      <span class="text-[11px] text-slate-500 w-5 text-right tnum">${i + 1}</span>
+      <div class="min-w-0 flex-1">
+        <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.nome)}" class="text-sm text-slate-200 hover:text-brand-blue transition-colors break-words">${esc(r.nome)}</a>
+        <p class="text-[11px] text-slate-500 tnum">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${estTxt(r)}</p>
+      </div>
+      ${gesTag(metricRight, accent)}
     </div>
-    ${gesTag(metricRight, accent)}
+    <div class="gtraf-detail hidden mt-2 pl-6"></div>
   </div>`;
 }
 
@@ -317,12 +321,12 @@ function drawTrafego() {
       <p class="text-[11px] text-slate-500 ml-1 w-full sm:w-auto">visitas do site (GA4) × vendas da Loja, na janela</p>
     </div>
     <div class="grid md:grid-cols-2 gap-3">
-      <div class="card rounded-2xl p-4">
+      <div class="card rounded-2xl p-4 min-w-0">
         <div class="flex items-center gap-2 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 text-brand-amber"></i><h3 class="font-display font-semibold text-white text-sm">Muito visto, pouco vendido</h3></div>
         <p class="text-[11px] text-slate-500 mb-2">Tráfego alto e quase nenhuma venda → revisar preço, foto ou página. Talvez não valha anúncio.</p>
         <div>${mv.length ? mv.map((r, i) => trafItem(r, i, C.amber, r.sold ? ('conv ' + r.conv_rate + '%') : 'sem venda')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
       </div>
-      <div class="card rounded-2xl p-4">
+      <div class="card rounded-2xl p-4 min-w-0">
         <div class="flex items-center gap-2 mb-1"><i data-lucide="rocket" class="w-4 h-4 text-brand-green"></i><h3 class="font-display font-semibold text-white text-sm">Converte bem, pouco visto</h3></div>
         <p class="text-[11px] text-slate-500 mb-2">Vende bem com pouca visita → dar palco / jogar como anúncio.</p>
         <div>${bc.length ? bc.map((r, i) => trafItem(r, i, C.green, 'conv ' + r.conv_rate + '%')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
@@ -331,8 +335,8 @@ function drawTrafego() {
     <details class="card rounded-2xl p-4 mt-3">
       <summary class="cursor-pointer text-sm text-slate-300">Todos os produtos com tráfego (${cross.length}) · por visitas</summary>
       <div class="mt-3 overflow-x-auto"><table class="w-full text-sm min-w-[640px]">
-        <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th><th class="py-1 pr-3 text-right">Estoque</th></tr></thead>
-        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr>`).join('')}</tbody>
+        <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3"></th><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th><th class="py-1 pr-3 text-right">Estoque</th></tr></thead>
+        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr class="border-t border-line/20"><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
       </table></div>
     </details>
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
@@ -347,6 +351,34 @@ function drawTrafego() {
   });
   const clear = $('gtraf-range-clear');
   if (clear) clear.addEventListener('click', () => { GA4_RANGE = null; drawTrafego(); });
+  document.querySelectorAll('.gtraf-exp').forEach((b) => b.addEventListener('click', () => toggleTrafVariacoes(b)));
+  lucide.createIcons();
+}
+
+// Estoque por variação AO VIVO no Tráfego (Plano 050) — leitura pura; cache por produto na sessão da aba.
+const TRAF_VARS = {};   // produto_id -> vars carregadas
+async function toggleTrafVariacoes(btn) {
+  const det = btn.closest('div, td').parentElement.querySelector('.gtraf-detail')
+    || btn.closest('tr').nextElementSibling?.querySelector('.gtraf-detail');
+  if (!det) return;
+  const chev = btn.querySelector('svg, i');   // lucide.createIcons() troca <i data-lucide> por <svg>
+  const open = det.classList.contains('hidden');
+  det.classList.toggle('hidden', !open);
+  chev.style.transform = open ? 'rotate(90deg)' : '';
+  btn.setAttribute('aria-expanded', String(open));
+  if (!open || det.dataset.loaded) return;
+  det.innerHTML = '<p class="text-xs text-slate-500 py-2">Carregando estoque por tamanho…</p>';
+  let vars = TRAF_VARS[btn.dataset.pid];
+  if (!vars) {
+    const pai = await produtoPorSku(btn.dataset.sku);
+    if (pai && pai.filhos && pai.filhos.length) vars = await fetchVariacoes(pai);
+    else if (pai) { const e = await lojaProxy('produto_estoque/' + pai.id).then((j) => (j && j.data) || null).catch(() => null); vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }]; }
+    TRAF_VARS[btn.dataset.pid] = vars || [];
+  }
+  det.innerHTML = (vars && vars.length)
+    ? `<div class="overflow-x-auto">${varTableRO(vars)}</div><p class="text-[11px] text-slate-600 mt-1">estoque ao vivo da Loja Integrada · somente leitura</p>`
+    : '<p class="text-xs text-slate-500 py-2">Não achei as variações desse produto ao vivo.</p>';
+  det.dataset.loaded = '1';
   lucide.createIcons();
 }
 
