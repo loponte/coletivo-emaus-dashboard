@@ -4,6 +4,18 @@
    Salvar/listar: servidor (window.__CSRF) ou localStorage como fallback.
    Carrega DEPOIS de app-shared.js (usa $, buildTopNav, bindShellControls, applyTheme, currentTheme). */
 
+// ---- aba Produção: etapas canônicas do acompanhamento (Plano 053). Mudou aqui,
+// muda também em FICHA_ETAPAS (api/ficha.php) — os dois lados precisam bater. ----
+const ETAPAS = [
+  ['corte',      'Corte',      'scissors'],
+  ['estamparia', 'Estamparia', 'stamp'],
+  ['costura',    'Costura',    'pen-tool'],
+  ['arremate',   'Arremate',   'sparkles'],
+  ['estoque',    'Estoque',    'package'],
+  ['entrega',    'Entrega',    'truck'],
+];
+const PRIO = { 1: ['Urgente', '#ef4444'], 2: ['Alta', '#f59e0b'], 3: ['Normal', '#94a3b8'] };
+
 const CANVAS = { w: 2480, h: 3508 };   // v3 (mesmo tamanho da v2)
 const FZ_LG = 2.32;   // 19,49 pt — textos maiores (só o valor do Cliente, no overlay)
 const FZ_SM = 1.59;   // 13,39 pt — textos menores (todo o resto)
@@ -435,6 +447,156 @@ async function renderSaved() {
   lucide.createIcons();
 }
 
+// ===================== Produção (acompanhamento por etapas) =====================
+let PROD_FICHAS = [];
+let PROD_FILTER = 'todas';   // todas | producao | concluidas
+let PROD_SEARCH = '';
+
+function setMode(mode) {
+  const isProd = mode === 'prod';
+  $('mode-ficha').classList.toggle('bg-brand-blue', !isProd);
+  $('mode-ficha').classList.toggle('text-white', !isProd);
+  $('mode-ficha').classList.toggle('text-slate-400', isProd);
+  $('mode-prod').classList.toggle('bg-brand-blue', isProd);
+  $('mode-prod').classList.toggle('text-white', isProd);
+  $('mode-prod').classList.toggle('text-slate-400', !isProd);
+  $('ficha-pane').classList.toggle('hidden', isProd);
+  $('prod-pane').classList.toggle('hidden', !isProd);
+  if (isProd) loadProd();
+}
+
+async function loadProd() {
+  if (!SRV) { renderProdList(); return; }
+  let d; try { d = await srv('GET', 'api/ficha.php?action=list'); } catch (_) { return; }
+  PROD_FICHAS = d.fichas || [];
+  renderProdList();
+}
+
+function ensureProdShell() {
+  const pane = $('prod-pane'); if (!pane || pane.dataset.shell) return;
+  pane.dataset.shell = '1';
+  pane.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="glass inline-flex p-1 rounded-xl">
+        <button type="button" data-filter="todas" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Todas</button>
+        <button type="button" data-filter="producao" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Em produção</button>
+        <button type="button" data-filter="concluidas" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Concluídas</button>
+      </div>
+      <input id="prod-search" class="inp flex-1 min-w-[160px] max-w-xs" placeholder="Buscar por cliente, nome ou referência..." />
+    </div>
+    <div id="prod-list" class="space-y-3 mt-3"></div>
+  `;
+  document.querySelectorAll('.prod-filter-btn').forEach((b) => {
+    b.addEventListener('click', () => { PROD_FILTER = b.dataset.filter; renderProdList(); });
+  });
+  $('prod-search').addEventListener('input', (e) => { PROD_SEARCH = e.target.value; renderProdList(); });
+}
+
+function fmtWho(por) { return por ? esc(String(por).split('@')[0]) : ''; }
+
+function prodCard(f) {
+  const proc = f.processo || {};
+  const doneCount = ETAPAS.filter(([k]) => proc[k]?.done).length;
+  const concluida = f.status === 'concluida';
+  const nextIdx = ETAPAS.findIndex(([k]) => !proc[k]?.done);
+  const [prioLabel, prioColor] = PRIO[f.prioridade] || PRIO[3];
+
+  const steps = ETAPAS.map(([k, label], i) => {
+    const info = proc[k];
+    const isDone = !!info?.done;
+    const isNext = i === nextIdx && !isDone;
+    const circleCls = isDone
+      ? 'bg-emerald-500 border-emerald-500 text-white'
+      : isNext
+        ? 'border-brand-blue text-brand-blue animate-pulse ring-2 ring-brand-blue/40'
+        : 'border-slate-600 text-slate-500 hover:border-slate-400';
+    const icon = isDone ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : String(i + 1);
+    const who = isDone ? `<span class="text-[9px] text-slate-500 leading-tight text-center">${fmtWho(info.por)}${info.ts ? ' · ' + dmd(info.ts) : ''}</span>` : '';
+    const line = i < ETAPAS.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
+    return `<div class="flex flex-col items-center gap-1 w-16 shrink-0">
+        <button type="button" class="prod-node w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold cursor-pointer ${circleCls}" data-id="${esc(f.id)}" data-etapa="${k}" title="${esc(label)}">${icon}</button>
+        <span class="text-[9px] text-slate-400 text-center leading-tight">${esc(label)}</span>
+        ${who}
+      </div>${line}`;
+  }).join('');
+
+  return `<div class="card rounded-2xl p-4 space-y-3${concluida ? ' opacity-60' : ''}">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <p class="font-display font-semibold text-white truncate">${esc(fichaTitle(f))}</p>
+        <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
+      </div>
+      <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#10b98122' : prioColor + '22'};color:${concluida ? '#10b981' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
+    </div>
+    <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
+    <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / ETAPAS.length * 100)}%"></div></div>
+    <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
+  </div>`;
+}
+
+function renderProdList() {
+  const pane = $('prod-pane'); if (!pane) return;
+  if (!SRV) { pane.innerHTML = '<p class="text-sm text-slate-400 py-10 text-center">Acompanhamento de produção precisa de sessão no servidor.</p>'; return; }
+  ensureProdShell();
+  document.querySelectorAll('.prod-filter-btn').forEach((b) => {
+    const active = b.dataset.filter === PROD_FILTER;
+    b.classList.toggle('bg-brand-blue', active); b.classList.toggle('text-white', active);
+    b.classList.toggle('text-slate-400', !active);
+  });
+
+  let list = PROD_FICHAS.slice();
+  if (PROD_FILTER === 'producao') list = list.filter((f) => f.status !== 'concluida');
+  if (PROD_FILTER === 'concluidas') list = list.filter((f) => f.status === 'concluida');
+  if (PROD_SEARCH) {
+    const q = PROD_SEARCH.toLowerCase();
+    list = list.filter((f) => fichaTitle(f).toLowerCase().includes(q) || (f.ref || '').toLowerCase().includes(q));
+  }
+  list.sort((a, b) => {
+    const aOpen = a.status !== 'concluida', bOpen = b.status !== 'concluida';
+    if (aOpen !== bOpen) return aOpen ? -1 : 1;
+    if (a.prioridade !== b.prioridade) return a.prioridade - b.prioridade;
+    return (b.updated_at || '').localeCompare(a.updated_at || '');
+  });
+
+  $('prod-list').innerHTML = list.length ? list.map(prodCard).join('') : '<p class="text-sm text-slate-500 text-center py-10">Nenhuma ficha encontrada.</p>';
+  document.querySelectorAll('.prod-node').forEach((btn) => {
+    btn.addEventListener('click', () => toggleEtapa(btn.dataset.id, btn.dataset.etapa));
+  });
+  lucide.createIcons();
+  updateProdCount();
+}
+
+function updateProdCount() {
+  const n = PROD_FICHAS.filter((f) => f.status !== 'concluida').length;
+  const el = $('mode-prod-count');
+  if (el) el.textContent = PROD_FICHAS.length ? `(${n})` : '';
+}
+
+// clique num nó de etapa: otimista, reversível (clicar de novo desmarca) — sem confirm().
+async function toggleEtapa(id, etapa) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  const was = !!f.processo?.[etapa]?.done;
+  const done = !was;
+  const snap = JSON.parse(JSON.stringify(f.processo || {}));
+
+  f.processo = f.processo || {};
+  if (done) f.processo[etapa] = { done: true, ts: new Date().toISOString(), por: window.__USER?.email || '' };
+  else delete f.processo[etapa];
+  f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+  renderProdList();
+
+  try {
+    const d = await srv('POST', 'api/ficha.php', { action: 'processo', id, etapa, done });
+    if (!d.ok) throw new Error(d.message || 'erro');
+    f.processo = d.processo; f.status = d.status;
+  } catch (_) {
+    f.processo = snap;
+    f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+    setStatus('Erro ao atualizar etapa.');
+  }
+  renderProdList();
+}
+
 // ===================== nova ficha / reset =====================
 function resetState(clearInputs = true) {
   STATE.brand = 'emaus'; STATE.modelo = 'adulto'; STATE.prioridade = 3;
@@ -485,6 +647,9 @@ function boot() {
   $('btn-pdf')   && $('btn-pdf').addEventListener('click', () => window.print());
   $('btn-save-top') && $('btn-save-top').addEventListener('click', saveFicha);
   $('btn-pdf-top')  && $('btn-pdf-top').addEventListener('click', () => window.print());
+  $('mode-ficha') && $('mode-ficha').addEventListener('click', () => setMode('ficha'));
+  $('mode-prod')  && $('mode-prod').addEventListener('click', () => setMode('prod'));
+  loadProd();   // pré-carrega p/ o contador "Produção (N)" aparecer sem precisar trocar de aba
 
   // shell compartilhado
   buildTopNav('ficha');

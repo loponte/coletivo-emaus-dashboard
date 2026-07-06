@@ -136,6 +136,10 @@
               <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate">Ficha de Produção</h1>
               <p class="text-xs text-slate-400 truncate" id="ficha-status">Nova ficha</p>
             </div>
+            <div class="glass inline-flex p-1 rounded-xl ml-2 sm:ml-4" role="tablist" aria-label="Modo">
+              <button id="mode-ficha" class="mode-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white">Ficha</button>
+              <button id="mode-prod"  class="mode-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Produção <span id="mode-prod-count" class="opacity-70"></span></button>
+            </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
               <!-- ações compactas (mobile/topbar) -->
               <button id="btn-pdf-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Exportar PDF"><i data-lucide="printer" class="w-5 h-5"></i></button>
@@ -147,7 +151,7 @@
         </div>
       </header>
 
-      <div class="px-4 sm:px-8 py-6 grid grid-cols-1 xl:grid-cols-[minmax(360px,440px)_1fr] gap-6 max-w-[1600px] mx-auto items-start">
+      <div id="ficha-pane" class="px-4 sm:px-8 py-6 grid grid-cols-1 xl:grid-cols-[minmax(360px,440px)_1fr] gap-6 max-w-[1600px] mx-auto items-start">
 
         <!-- ===== FORMULÁRIO ===== -->
         <div class="space-y-4 no-print" id="form-pane">
@@ -293,6 +297,9 @@
           </div>
         </div>
       </div>
+
+      <!-- ===== PRODUÇÃO (acompanhamento por etapas) ===== -->
+      <div id="prod-pane" class="hidden px-4 sm:px-8 py-6 max-w-[1100px] mx-auto space-y-3"></div>
     </main>
   </div>
 
