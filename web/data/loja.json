@@ -622,6 +622,12 @@
         "produto_id": "400947692"
       },
       {
+        "nome": "CAMISETA OVERSIZED REVIVAL (OFF WHITE)",
+        "sku": "US2AEG63Y-g",
+        "estoque": 0,
+        "produto_id": "374731801"
+      },
+      {
         "nome": "JAQUETA BOMBER BLACK",
         "sku": "VN97SP72L-g",
         "estoque": 0,
@@ -776,6 +782,13 @@
         "vendas_30d": 4
       },
       {
+        "nome": "CAMISETA OVERSIZED BRASIL",
+        "sku": "WBEGZJ4VA-m",
+        "estoque": 4,
+        "produto_id": "401746486",
+        "vendas_30d": 4
+      },
+      {
         "nome": "CAMISETA OVERSIZED FOUND BY JESUS",
         "sku": "HWX72X8KE-g",
         "estoque": 4,
@@ -801,6 +814,20 @@
         "sku": "REZ5WURXM-m",
         "estoque": 5,
         "produto_id": "401594395",
+        "vendas_30d": 3
+      },
+      {
+        "nome": "CALÇA BAGGY JEANS JESUS IS KING (CHUMBO)",
+        "sku": "V2EHYXQWB-g",
+        "estoque": 2,
+        "produto_id": "399916830",
+        "vendas_30d": 3
+      },
+      {
+        "nome": "CAMISETA OVERSIZED JESUS IS KING (BLACK)",
+        "sku": "BJ6Z8N2DE-g",
+        "estoque": 2,
+        "produto_id": "217609539",
         "vendas_30d": 3
       },
       {
@@ -11618,6 +11645,19 @@
       "ultima_compra": "2026-04-08",
       "total_pedidos": 1,
       "total_gasto": 138.9
+    },
+    {
+      "cliente_id": "39209820",
+      "nome_completo": "Eric Vicente da cruz",
+      "dias_sem_comprar": 10,
+      "inativo": false,
+      "atacado": false,
+      "formas_entrega": [
+        "SEDEX"
+      ],
+      "ultima_compra": "2026-06-23",
+      "total_pedidos": 1,
+      "total_gasto": 138.74
     },
     {
       "cliente_id": "92098383",
@@ -68413,6 +68453,36 @@
       "sku": "JGHHRGF7M-g",
       "preco": 98.0,
       "promo": 68.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED JUDAH (MARMORIZADA)",
+      "sku": "RHGYBPB7G-g",
+      "preco": 198.0,
+      "promo": 88.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED DIVINA PROVISÃO",
+      "sku": "GMRZHJDG5-m",
+      "preco": 188.0,
+      "promo": 131.0
+    },
+    {
+      "nome": "CAMISETA OVERSIZED BRASIL",
+      "sku": "WBEGZJ4VA-m",
+      "preco": 158.0,
+      "promo": 98.0
+    },
+    {
+      "nome": "CAMISETA LAVA PÉS (OFF WHITE)",
+      "sku": "JGHHRGF7M-g",
+      "preco": 98.0,
+      "promo": 68.0
+    },
+    {
+      "nome": "CAMISETA HOLY (DARK)",
+      "sku": "8QFVTY59H-m",
+      "preco": 128.0,
+      "promo": 98.0
     },
     {
       "nome": "CAMISETA OVERSIZED JUDAH (MARMORIZADA)",

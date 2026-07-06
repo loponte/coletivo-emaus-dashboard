@@ -407,6 +407,10 @@
       {
         "date": "2026-07-06",
         "gain": 0
+      },
+      {
+        "date": "2026-07-04",
+        "gain": 0
       }
     ],
     "history_since": "2026-06-07",
@@ -994,7 +998,7 @@
             "views": 13501,
             "engagement": 390,
             "posts": 1,
-            "eng_rate": 4.04
+            "eng_rate": 4.03
           },
           {
             "date": "2026-06-20",
@@ -1426,7 +1430,7 @@
             "shares": 163,
             "avg_watch_time": 7016,
             "duration_s": 70.5,
-            "pct_watched": 10.0,
+            "pct_watched": 9.9,
             "hypothesis": "engajamento dentro do padrão para o formato"
           },
           {
@@ -1827,7 +1831,7 @@
               "shares": 163,
               "avg_watch_time": 7016,
               "duration_s": 70.5,
-              "pct_watched": 10.0,
+              "pct_watched": 9.9,
               "hypothesis": "engajamento dentro do padrão para o formato",
               "watch_s": 7.0
             },
@@ -2120,7 +2124,7 @@
             "views": 14430,
             "engagement": 225,
             "posts": 2,
-            "eng_rate": 2.53
+            "eng_rate": 2.54
           },
           {
             "date": "2026-05-08",
@@ -2272,7 +2276,7 @@
             "views": 57731,
             "engagement": 2937,
             "posts": 1,
-            "eng_rate": 8.47
+            "eng_rate": 8.46
           },
           {
             "date": "2026-06-03",
@@ -2352,7 +2356,7 @@
             "views": 13501,
             "engagement": 390,
             "posts": 1,
-            "eng_rate": 4.04
+            "eng_rate": 4.03
           },
           {
             "date": "2026-06-20",
@@ -2881,7 +2885,7 @@
             "reach": 34686,
             "views": 57731,
             "engagement": 2937,
-            "eng_rate": 8.47,
+            "eng_rate": 8.46,
             "likes": 2382,
             "comments": 19,
             "saved": 144,
@@ -3009,7 +3013,7 @@
             "reach": 34686,
             "views": 57731,
             "engagement": 2937,
-            "eng_rate": 8.47,
+            "eng_rate": 8.46,
             "likes": 2382,
             "comments": 19,
             "saved": 144,
@@ -3053,7 +3057,7 @@
             "reach": 34686,
             "views": 57731,
             "engagement": 2937,
-            "eng_rate": 8.47,
+            "eng_rate": 8.46,
             "likes": 2382,
             "comments": 19,
             "saved": 144,
@@ -3356,6 +3360,28 @@
               "watch_s": 7.1
             },
             {
+              "id": "18080078825439388",
+              "permalink": "https://www.instagram.com/reel/DYPoO2-Aa01/",
+              "thumbnail": "https://scontent-sjc6-1.cdninstagram.com/v/t51.71878-15/694170109_1302245784592423_1728764472398065593_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=101&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=ux8orf7seMkQ7kNvwEop-Ib&_nc_oc=AdoUIP8iTj4zK-PlGMYwAb_tiBjij5sbQwvgkn3qdSAjx0ZOnXlogFCPngi0qK6pXRo&_nc_zt=23&_nc_ht=scontent-sjc6-1.cdninstagram.com&edm=AM6HXa8EAAAA&_nc_gid=0aRoREJb_byApqDlWbQxNg&_nc_tpa=Q5bMBQHuAlAct2MKXXj2o9UKb4e1CM-Tn2_SWHUdO86uGR4zE7UpRyqr_7p2o0UaLIvluQQqEkjF7iNVIw&oh=00_AQDl7P__z3DEKAg2883xnjOGIrS5C9VsEkZdnzpKV2j6IQ&oe=6A4EBE08",
+              "format": "Reels",
+              "timestamp": "2026-05-12T15:51:48+0000",
+              "date_label": "12/05/2026",
+              "caption": "Já teve uma conversa de vc com vc mesmo? Veja o desfecho dessa que aconteceu…",
+              "reach": 7640,
+              "views": 10733,
+              "engagement": 179,
+              "eng_rate": 2.34,
+              "likes": 145,
+              "comments": 7,
+              "saved": 11,
+              "shares": 13,
+              "avg_watch_time": 7146,
+              "duration_s": 89.9,
+              "pct_watched": 7.9,
+              "hypothesis": "engajamento dentro do padrão para o formato",
+              "watch_s": 7.1
+            },
+            {
               "id": "18091352981262370",
               "permalink": "https://www.instagram.com/reel/DYNmB6UphmN/",
               "thumbnail": "https://scontent.cdninstagram.com/v/t51.71878-15/694876891_862495010201522_7623424815590813477_n.jpg?stp=dst-jpg_e35_tt6&_nc_cat=110&ccb=7-5&_nc_sid=18de74&efg=eyJlZmdfdGFnIjoiQ0xJUFMuYmVzdF9pbWFnZV91cmxnZW4uQzMifQ%3D%3D&_nc_ohc=cB48vJgxrM4Q7kNvwElZzgr&_nc_oc=AdrwnQ9TBacnt5BX24NPSFEPxUKlt0m4Hb6Ta6ajFNZjFbzxpKWRvdEUdrxpImpS2ZdE8hJlqU9zmbN9HvsagNQS&_nc_zt=23&_nc_ht=scontent.cdninstagram.com&edm=AM6HXa8EAAAA&_nc_gid=oEc31bj4bPAfVomthX53VA&_nc_tpa=Q5bMBQFd0fp_ap4vcOrciDae-Is7K_1GTfLZ_453o3pH1sgLDlpUofrEFaUz2ZXxLvMsNyrXr6UtwDoVvA&oh=00_AQAXj5WcDrgT2d3FUqSRsjOWnuYCy4J4lnVUfU92rLZP_g&oe=6A51693D",
@@ -3529,7 +3555,7 @@
               "shares": 29,
               "avg_watch_time": 4506,
               "duration_s": 11.8,
-              "pct_watched": 38.2,
+              "pct_watched": 38.1,
               "hypothesis": "engajamento dentro do padrão para o formato",
               "watch_s": 4.5
             }
