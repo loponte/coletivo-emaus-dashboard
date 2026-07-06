@@ -1,5 +1,12 @@
 # Plan 040: GA4 no painel — tráfego por produto cruzado com conversão ("muito visto, pouco vendido") — DESIGN/SPIKE
 
+> **ADENDO 2026-07-06 (lote novo — este plano segue DONE; as evoluções têm planos próprios):**
+> - **Plano 048** — períodos 7/14/30/60/90 + intervalo por data na aba, **remove a
+>   faixa "de onde vem" da UI** (os `channels` continuam no `ga4.json` — insumo do 045)
+>   e conserta a responsividade mobile.
+> - **Plano 049** — visão por CATEGORIA (oversized/slimfit/street/boxsized/masculino/feminino/outlet).
+> - **Plano 050** — clique no produto abre estoque por variação ao vivo (read-only).
+
 > **Executor instructions**: Este é um plano de **DESIGN/SPIKE**, não de implementação
 > cega. O ponto difícil (mapear página GA4 → produto da Loja) tem uma **STOP condition**
 > explícita: se o mapeamento não for derivável sem decisão do operador, **pare e reporte**

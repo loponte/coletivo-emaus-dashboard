@@ -16,6 +16,10 @@
   015 (intervalo custom De/Até) — **todos DONE**. Este plano **consolida e completa** os três.
 - **Category**: feature (UX) + consistência
 - **Planned at**: commit `b170921`, 2026-07-03
+- **Reafirmado 2026-07-06**: o operador pediu de novo "no Orgânico, métricas de
+  7/14/30/60/90 dias lá em cima" — é exatamente este plano (Steps 1-2). Prioridade
+  mantida P1. O período da aba **Tráfego × Vendas** NÃO é daqui — é o Plano 048
+  (arquivos disjuntos: aqui `analyze.py`/páginas; lá `ga4_api.py`/`app-gestao.js`).
 
 ## Why this matters
 
