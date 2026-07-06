@@ -91,11 +91,10 @@ const setBox = (elm, b) => { const p = px2(b); elm.style.left=p.left; elm.style.
 
 const freshCores = () => [0,1,2,3,4].map(() => ({ hex:'', codigo:'' }));
 
-// PENDENTE (Plano 053): o plano pedia um selo "PRIORIDADE: URGENTE" impresso na folha, em
-// {l:1560,t:210,w:460,h:70}. Checado contra a placa v3 (crop de pixels) — a caixa
-// cai em cima do final do título "Ficha de produção" (não há espaço livre naquela
-// linha antes do painel do logo). Selo impresso NÃO implementado; a prioridade
-// segue visível no formulário e na aba Produção. Reabrir só com nova arte/posição.
+// ---- selo de prioridade impresso (RESOLVIDO, Plano 053): a posição do topo colidia
+// com o título da placa; o operador decidiu em 2026-07-06 usar a margem branca
+// inferior — banda confirmada 100% branca por pixel-scan da placa v3. Só imprime ≠ Normal. ----
+const PRIO_BADGE = { l: 240, t: 3396, w: 2000, h: 68 };
 
 // estado atual da ficha em memória
 const STATE = {
@@ -182,6 +181,13 @@ function buildOverlay() {
     t.style.paddingLeft = '0.4cqw';
     sheet.appendChild(t);
   });
+
+  // selo de prioridade (margem branca inferior; conteúdo via applyPrioridade)
+  const prio = document.createElement('div');
+  prio.className = 'ov center'; prio.id = 'ov-prio';
+  setBox(prio, PRIO_BADGE);
+  prio.style.fontSize = '1.8cqh';
+  sheet.appendChild(prio);
 }
 
 // ===================== binding do formulário =====================
@@ -211,6 +217,11 @@ function applyPrioridade(pr) {
   STATE.prioridade = pr;
   document.querySelectorAll('[data-prio]').forEach((b) =>
     b.classList.toggle('active', Number(b.dataset.prio) === pr));
+  // selo impresso: só quando ≠ Normal (● colorido + texto preto, estático — sem dado de usuário)
+  const ov = $('ov-prio');
+  if (ov) ov.innerHTML = (pr === 1 || pr === 2)
+    ? `<span style="color:${PRIO[pr][1]};margin-right:0.5cqw">●</span>PRIORIDADE: ${PRIO[pr][0].toUpperCase()}`
+    : '';
 }
 function applyModelo(modelo) {
   STATE.modelo = modelo;
@@ -387,7 +398,7 @@ async function loadFicha(id) {
   // marca, modelo e prioridade
   applyBrand(d.brand || 'emaus');
   applyModelo(d.modelo || 'adulto');
-  applyPrioridade(d.prioridade || 3);
+  applyPrioridade(Number(d.prioridade) || 3);
   // valores
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
