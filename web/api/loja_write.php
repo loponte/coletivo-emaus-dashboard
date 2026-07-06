@@ -17,6 +17,15 @@ if (!is_array($in)) { http_response_code(400); exit('{"ok":false,"error":"payloa
 $action = (string) ($in['action'] ?? '');
 $live   = !empty($in['live']);
 
+// Decisão do operador 2026-07-06: o painel é ESPELHO — não altera produto/estoque.
+// As ações ficam no código (histórico/reativação consciente), mas são recusadas aqui.
+$PRODUTO_RO = ['set_estoque', 'set_ativo', 'delete_produto', 'create_produto', 'update_produto'];
+if (in_array($action, $PRODUTO_RO, true)) {
+  loja_audit(['user' => $u['email'] ?? $u['role'], 'action' => $action, 'result' => 'blocked_readonly']);
+  http_response_code(403);
+  exit(json_encode(['ok' => false, 'error' => 'Escrita de produto desativada — o painel é espelho da Loja Integrada (decisão 2026-07-06). Altere na própria LI.'], JSON_UNESCAPED_UNICODE));
+}
+
 // monta [method, path, body] por ação. NADA é enviado ainda.
 $req = null;
 if ($action === 'set_estoque') {
