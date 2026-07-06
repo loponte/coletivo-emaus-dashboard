@@ -53,6 +53,11 @@ function db_migrate(PDO $pdo, array $cfg): void {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )");
 
+  // Plano 053: prioridade por ficha (1=urgente 2=alta 3=normal). SQLite não tem
+  // ADD COLUMN IF NOT EXISTS — checa o PRAGMA antes.
+  $cols = array_column($pdo->query('PRAGMA table_info(fichas)')->fetchAll(), 'name');
+  if (!in_array('prioridade', $cols, true)) $pdo->exec("ALTER TABLE fichas ADD COLUMN prioridade INTEGER NOT NULL DEFAULT 3");
+
   $pdo->exec("CREATE TABLE IF NOT EXISTS audit (
     id     INTEGER PRIMARY KEY,
     ts     TEXT NOT NULL DEFAULT (datetime('now')),

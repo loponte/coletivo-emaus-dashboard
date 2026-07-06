@@ -74,8 +74,8 @@
     .ov-cor{ position:absolute; border-radius:50%; border:2px solid #111; background:#fff; }
     .ov-cor.empty{ border-style:dashed; border-color:#c9d0db; }
 
-    /* ====== botões de marca / modelo + swatch de cor (formulário) ====== */
-    .brand-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
+    /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
+    .brand-btn.active, .prio-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
     .modelo-btn.active{ background:rgba(16,185,129,.16); color:#fff; border-color:#10b981; }
     .cor-swatch{ width:34px; height:34px; padding:0; border:1px solid var(--line,rgba(255,255,255,.14));
       border-radius:50%; background:transparent; cursor:pointer; }
@@ -151,6 +151,16 @@
 
         <!-- ===== FORMULÁRIO ===== -->
         <div class="space-y-4 no-print" id="form-pane">
+          <!-- Prioridade -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="flag" class="w-4 h-4 text-brand-red"></i> Prioridade</h3>
+            <div class="grid grid-cols-3 gap-2" id="prio-group">
+              <button type="button" data-prio="1" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">🔴 Urgente</button>
+              <button type="button" data-prio="2" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">🟠 Alta</button>
+              <button type="button" data-prio="3" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">⚪ Normal</button>
+            </div>
+          </div>
+
           <!-- Marca -->
           <div class="card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="bookmark-check" class="w-4 h-4 text-brand-blue"></i> Marca</h3>

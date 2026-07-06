@@ -79,9 +79,15 @@ const setBox = (elm, b) => { const p = px2(b); elm.style.left=p.left; elm.style.
 
 const freshCores = () => [0,1,2,3,4].map(() => ({ hex:'', codigo:'' }));
 
+// ponytail: Plano 053 pedia um selo "PRIORIDADE: URGENTE" impresso na folha, em
+// {l:1560,t:210,w:460,h:70}. Checado contra a placa v3 (crop de pixels) — a caixa
+// cai em cima do final do título "Ficha de produção" (não há espaço livre naquela
+// linha antes do painel do logo). Selo impresso NÃO implementado; a prioridade
+// segue visível no formulário e na aba Produção. Reabrir só com nova arte/posição.
+
 // estado atual da ficha em memória
 const STATE = {
-  brand:'emaus', modelo:'adulto',
+  brand:'emaus', modelo:'adulto', prioridade:3,
   vals:{}, checks:{},
   grade:[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]],
   images:{ frente:null, costas:null },
@@ -189,6 +195,11 @@ function applyBrand(brand) {
   document.querySelectorAll('[data-brand]').forEach((b) =>
     b.classList.toggle('active', b.dataset.brand === brand));
 }
+function applyPrioridade(pr) {
+  STATE.prioridade = pr;
+  document.querySelectorAll('[data-prio]').forEach((b) =>
+    b.classList.toggle('active', Number(b.dataset.prio) === pr));
+}
 function applyModelo(modelo) {
   STATE.modelo = modelo;
   const sizes = SIZE_SETS[modelo] || SIZE_SETS.adulto;
@@ -248,6 +259,9 @@ function bindForm() {
   document.querySelectorAll('[data-brand]').forEach((b) => {
     b.addEventListener('click', () => applyBrand(b.dataset.brand));
   });
+  document.querySelectorAll('[data-prio]').forEach((b) => {
+    b.addEventListener('click', () => applyPrioridade(Number(b.dataset.prio)));
+  });
   document.querySelectorAll('[data-modelo]').forEach((b) => {
     b.addEventListener('click', () => applyModelo(b.dataset.modelo));
   });
@@ -302,7 +316,7 @@ const uid = () => 'f' + Date.now().toString(36) + Math.floor(Math.random()*1e4).
 
 function snapshot() {
   return JSON.parse(JSON.stringify({
-    brand: STATE.brand, modelo: STATE.modelo,
+    brand: STATE.brand, modelo: STATE.modelo, prioridade: STATE.prioridade,
     vals: STATE.vals, checks: STATE.checks, grade: STATE.grade,
     images: STATE.images, cores: STATE.cores,
   }));
@@ -331,7 +345,7 @@ async function getFichaData(id) {
 async function saveFicha() {
   const data = snapshot();
   if (SRV) {
-    let d; try { d = await srv('POST', 'api/ficha.php', { action: 'save', id: CURRENT_ID || undefined, payload: data }); }
+    let d; try { d = await srv('POST', 'api/ficha.php', { action: 'save', id: CURRENT_ID || undefined, payload: data, prioridade: STATE.prioridade }); }
     catch (_) { return; }
     if (!d.ok) { setStatus(d.message || 'Erro ao salvar'); return; }
     CURRENT_ID = d.id;
@@ -350,9 +364,10 @@ async function loadFicha(id) {
   const d = await getFichaData(id);
   if (!d) return;
   resetState(false);
-  // marca e modelo
+  // marca, modelo e prioridade
   applyBrand(d.brand || 'emaus');
   applyModelo(d.modelo || 'adulto');
+  applyPrioridade(d.prioridade || 3);
   // valores
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
@@ -422,7 +437,7 @@ async function renderSaved() {
 
 // ===================== nova ficha / reset =====================
 function resetState(clearInputs = true) {
-  STATE.brand = 'emaus'; STATE.modelo = 'adulto';
+  STATE.brand = 'emaus'; STATE.modelo = 'adulto'; STATE.prioridade = 3;
   STATE.vals = {}; STATE.checks = {};
   STATE.grade = [[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]];
   STATE.images = { frente:null, costas:null };
@@ -437,7 +452,7 @@ function resetState(clearInputs = true) {
     document.querySelectorAll('[data-grid]').forEach((i) => i.value = '');
     document.querySelectorAll('[data-cor-hex]').forEach((i) => i.value = '#ffffff');
     document.querySelectorAll('[data-cor-codigo]').forEach((i) => i.value = '');
-    applyBrand('emaus'); applyModelo('adulto');
+    applyBrand('emaus'); applyModelo('adulto'); applyPrioridade(3);
     fillToday();
   }
   recalcTotals();
@@ -460,6 +475,7 @@ function boot() {
   bindForm();
   applyBrand('emaus');
   applyModelo('adulto');
+  applyPrioridade(3);
   fillToday();
   recalcTotals();
   renderSaved();
