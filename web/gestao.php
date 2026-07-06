@@ -62,7 +62,7 @@
             </div>
             <div class="min-w-0 hidden lg:block">
               <h1 class="font-display text-2xl font-bold text-white">Gestão</h1>
-              <p class="text-xs text-slate-400">Escrita ao vivo na Loja Integrada</p>
+              <p class="text-xs text-slate-400">Espelho ao vivo da Loja Integrada · leitura</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
               <div class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5">
@@ -91,7 +91,7 @@
       </div>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
-        <p class="mt-3">Gestão da Loja Integrada · escrita ao vivo (estoque e produtos)</p>
+        <p class="mt-3">Gestão · Clientes, Vendas e Tráfego×Vendas · produtos em espelho (somente leitura)</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
