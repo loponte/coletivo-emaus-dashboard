@@ -37,8 +37,9 @@ SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
 _API = "https://analyticsdata.googleapis.com/v1beta"
 _TIMEOUT = 60
 
-# Janelas espelham loja_analyze (7/30/90d) — o cross tem de comparar a MESMA janela dos dois lados.
-WINDOWS = {"7d": 7, "30d": 30, "90d": 90}
+# Janelas espelham loja_analyze (7/14/30/60/90d, Plano 048) — o cross tem de comparar a MESMA
+# janela dos dois lados. Janelas novas NÃO disparam IA nova: llm.py itera tuplas fixas ("7d","30d","90d").
+WINDOWS = {"7d": 7, "14d": 14, "30d": 30, "60d": 60, "90d": 90}
 
 
 def _sa_info() -> dict | None:
@@ -149,8 +150,21 @@ def _channels(dr: dict, limit: int = 50) -> list[dict]:
     return [{"channel": dv[0], "sessions": _int(mv[0]), "views": _int(mv[1])} for dv, mv in rows]
 
 
+def _daily_pages(dr: dict, limit: int = 100000) -> list[dict]:
+    """Série diária de views por página (base do intervalo custom, Plano 048). GA4 devolve
+    a data como YYYYMMDD — normaliza para ISO (YYYY-MM-DD)."""
+    rows = _rows(["date", "pagePath"], ["screenPageViews"], dr, limit)
+    out = []
+    for dv, mv in rows:
+        raw_date = dv[0] or ""
+        iso = f"{raw_date[0:4]}-{raw_date[4:6]}-{raw_date[6:8]}" if len(raw_date) == 8 else raw_date
+        out.append({"date": iso, "page_path": dv[1], "views": _int(mv[0])})
+    return out
+
+
 def collect_all(windows: dict | None = None) -> dict:
-    """Views por página + por canal, por janela. Tolerante: sem credencial → awaiting; erro → error."""
+    """Views por página + por canal, por janela, + série diária (90d). Tolerante: sem
+    credencial → awaiting; erro → error."""
     if not has_creds():
         return {"status": "awaiting_credentials",
                 "reason": "Falta GA4_PROPERTY_ID e/ou o JSON da conta de serviço (GA4_SA_JSON/_B64)."}
@@ -160,6 +174,7 @@ def collect_all(windows: dict | None = None) -> dict:
         for label, days in windows.items():
             dr = _date_range(days)
             out["windows"][label] = {"pages": _pages(dr), "channels": _channels(dr)}
+        out["daily"] = _daily_pages(_date_range(90))
     except RuntimeError as exc:
         return {"status": "error", "reason": str(exc)}
     return out
