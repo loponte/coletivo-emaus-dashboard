@@ -4,6 +4,18 @@
    Salvar/listar: servidor (window.__CSRF) ou localStorage como fallback.
    Carrega DEPOIS de app-shared.js (usa $, buildTopNav, bindShellControls, applyTheme, currentTheme). */
 
+// ---- aba Produção: etapas canônicas do acompanhamento (Plano 053). Mudou aqui,
+// muda também em FICHA_ETAPAS (api/ficha.php) — os dois lados precisam bater. ----
+const ETAPAS = [
+  ['corte',      'Corte',      'scissors'],
+  ['estamparia', 'Estamparia', 'stamp'],
+  ['costura',    'Costura',    'pen-tool'],
+  ['arremate',   'Arremate',   'sparkles'],
+  ['estoque',    'Estoque',    'package'],
+  ['entrega',    'Entrega',    'truck'],
+];
+const PRIO = { 1: ['Urgente', '#ef4444'], 2: ['Alta', '#f59e0b'], 3: ['Normal', '#94a3b8'] };
+
 const CANVAS = { w: 2480, h: 3508 };   // v3 (mesmo tamanho da v2)
 const FZ_LG = 2.32;   // 19,49 pt — textos maiores (só o valor do Cliente, no overlay)
 const FZ_SM = 1.59;   // 13,39 pt — textos menores (todo o resto)
@@ -79,9 +91,14 @@ const setBox = (elm, b) => { const p = px2(b); elm.style.left=p.left; elm.style.
 
 const freshCores = () => [0,1,2,3,4].map(() => ({ hex:'', codigo:'' }));
 
+// ---- selo de prioridade impresso (RESOLVIDO, Plano 053): a posição do topo colidia
+// com o título da placa; o operador decidiu em 2026-07-06 usar a margem branca
+// inferior — banda confirmada 100% branca por pixel-scan da placa v3. Só imprime ≠ Normal. ----
+const PRIO_BADGE = { l: 240, t: 3396, w: 2000, h: 68 };
+
 // estado atual da ficha em memória
 const STATE = {
-  brand:'emaus', modelo:'adulto',
+  brand:'emaus', modelo:'adulto', prioridade:3,
   vals:{}, checks:{},
   grade:[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]],
   images:{ frente:null, costas:null },
@@ -164,6 +181,13 @@ function buildOverlay() {
     t.style.paddingLeft = '0.4cqw';
     sheet.appendChild(t);
   });
+
+  // selo de prioridade (margem branca inferior; conteúdo via applyPrioridade)
+  const prio = document.createElement('div');
+  prio.className = 'ov center'; prio.id = 'ov-prio';
+  setBox(prio, PRIO_BADGE);
+  prio.style.fontSize = '1.8cqh';
+  sheet.appendChild(prio);
 }
 
 // ===================== binding do formulário =====================
@@ -188,6 +212,16 @@ function applyBrand(brand) {
   });
   document.querySelectorAll('[data-brand]').forEach((b) =>
     b.classList.toggle('active', b.dataset.brand === brand));
+}
+function applyPrioridade(pr) {
+  STATE.prioridade = pr;
+  document.querySelectorAll('[data-prio]').forEach((b) =>
+    b.classList.toggle('active', Number(b.dataset.prio) === pr));
+  // selo impresso: só quando ≠ Normal (● colorido + texto preto, estático — sem dado de usuário)
+  const ov = $('ov-prio');
+  if (ov) ov.innerHTML = (pr === 1 || pr === 2)
+    ? `<span style="color:${PRIO[pr][1]};margin-right:0.5cqw">●</span>PRIORIDADE: ${PRIO[pr][0].toUpperCase()}`
+    : '';
 }
 function applyModelo(modelo) {
   STATE.modelo = modelo;
@@ -248,6 +282,9 @@ function bindForm() {
   document.querySelectorAll('[data-brand]').forEach((b) => {
     b.addEventListener('click', () => applyBrand(b.dataset.brand));
   });
+  document.querySelectorAll('[data-prio]').forEach((b) => {
+    b.addEventListener('click', () => applyPrioridade(Number(b.dataset.prio)));
+  });
   document.querySelectorAll('[data-modelo]').forEach((b) => {
     b.addEventListener('click', () => applyModelo(b.dataset.modelo));
   });
@@ -302,7 +339,7 @@ const uid = () => 'f' + Date.now().toString(36) + Math.floor(Math.random()*1e4).
 
 function snapshot() {
   return JSON.parse(JSON.stringify({
-    brand: STATE.brand, modelo: STATE.modelo,
+    brand: STATE.brand, modelo: STATE.modelo, prioridade: STATE.prioridade,
     vals: STATE.vals, checks: STATE.checks, grade: STATE.grade,
     images: STATE.images, cores: STATE.cores,
   }));
@@ -319,9 +356,16 @@ async function srv(method, url, body) {
   if (r.status === 401) { location.href = 'login.php'; throw new Error('auth'); }
   return r.json();
 }
-async function listFichas() {
-  if (SRV) { const d = await srv('GET', 'api/ficha.php?action=list'); return (d.fichas || []).map((f) => ({ id: f.id, title: fichaTitle(f), ref: f.ref })); }
-  return loadAll().map((f) => ({ id: f.id, title: f.title, ref: f.ref }));
+// limit omitido → lista completa (usada pelo modal "Todas as fichas" e pela aba Produção).
+async function listFichas(limit) {
+  if (SRV) {
+    const d = await srv('GET', 'api/ficha.php?action=list' + (limit ? '&limit=' + limit : ''));
+    const items = (d.fichas || []).map((f) => ({ id: f.id, title: fichaTitle(f), ref: f.ref, prioridade: f.prioridade, status: f.status, updated_at: f.updated_at }));
+    return { items, total: d.total ?? items.length };
+  }
+  const all = loadAll();
+  const items = (limit ? all.slice(0, limit) : all).map((f) => ({ id: f.id, title: f.title, ref: f.ref, updated_at: f.savedAt }));
+  return { items, total: all.length };
 }
 async function getFichaData(id) {
   if (SRV) { const d = await srv('GET', 'api/ficha.php?action=get&id=' + encodeURIComponent(id)); return d.ficha ? d.ficha.payload : null; }
@@ -331,7 +375,7 @@ async function getFichaData(id) {
 async function saveFicha() {
   const data = snapshot();
   if (SRV) {
-    let d; try { d = await srv('POST', 'api/ficha.php', { action: 'save', id: CURRENT_ID || undefined, payload: data }); }
+    let d; try { d = await srv('POST', 'api/ficha.php', { action: 'save', id: CURRENT_ID || undefined, payload: data, prioridade: STATE.prioridade }); }
     catch (_) { return; }
     if (!d.ok) { setStatus(d.message || 'Erro ao salvar'); return; }
     CURRENT_ID = d.id;
@@ -342,6 +386,7 @@ async function saveFicha() {
     if (i >= 0) arr[i] = entry; else arr.unshift(entry);
     saveAll(arr); CURRENT_ID = entry.id;
   }
+  ALL_FICHAS_CACHE = null;
   renderSaved();
   setStatus('Salva ' + new Date().toLocaleString('pt-BR'));
 }
@@ -350,9 +395,10 @@ async function loadFicha(id) {
   const d = await getFichaData(id);
   if (!d) return;
   resetState(false);
-  // marca e modelo
+  // marca, modelo e prioridade
   applyBrand(d.brand || 'emaus');
   applyModelo(d.modelo || 'adulto');
+  applyPrioridade(Number(d.prioridade) || 3);
   // valores
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
@@ -396,33 +442,217 @@ async function deleteFicha(id, ev) {
   if (SRV) { try { await srv('POST', 'api/ficha.php', { action: 'delete', id }); } catch (_) { return; } }
   else saveAll(loadAll().filter((x) => x.id !== id));
   if (CURRENT_ID === id) { CURRENT_ID = null; setStatus('Nova ficha'); }
+  ALL_FICHAS_CACHE = null;
   renderSaved();
 }
 
+// sidebar: só as 5 últimas (pra retocar rápido) — "Todas as fichas" abre o modal com a lista completa.
 async function renderSaved() {
-  let arr = [];
-  try { arr = await listFichas(); } catch (_) { return; }
+  let items = [], total = 0;
+  try { ({ items, total } = await listFichas(5)); } catch (_) { return; }
   ['saved-list', 'saved-list-m'].forEach((id) => {
     const nav = $(id); if (!nav) return;
     nav.innerHTML = '';
-    if (!arr.length) { nav.innerHTML = '<p class="px-2 text-xs text-slate-500">Nenhuma ficha salva ainda.</p>'; return; }
-    arr.forEach((f) => {
+    if (!items.length) { nav.innerHTML = '<p class="px-2 text-xs text-slate-500">Nenhuma ficha salva ainda.</p>'; return; }
+    items.forEach((f) => {
       const row = document.createElement('div');
       row.className = 'saved-item' + (f.id === CURRENT_ID ? ' active' : '');
       row.innerHTML = `<i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
-        <span class="flex-1 min-w-0 truncate">${f.title}${f.ref ? ` <span class="text-slate-500">· ${f.ref}</span>` : ''}</span>
+        <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
         <button title="Excluir" class="del shrink-0 text-slate-500 hover:text-brand-red"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
       row.addEventListener('click', () => loadFicha(f.id));
       row.querySelector('.del').addEventListener('click', (e) => deleteFicha(f.id, e));
       nav.appendChild(row);
     });
   });
+  document.querySelectorAll('.all-fichas-label').forEach((el) => { el.textContent = `Todas as fichas (${total})`; });
   lucide.createIcons();
+}
+
+// ===================== modal "Todas as fichas" =====================
+let ALL_FICHAS_CACHE = null;
+let MODAL_FICHAS_SEARCH = '';
+
+async function openFichasModal() {
+  $('modal-fichas').classList.remove('hidden');
+  $('modal-fichas-search').value = ''; MODAL_FICHAS_SEARCH = '';
+  if (!ALL_FICHAS_CACHE) { try { ({ items: ALL_FICHAS_CACHE } = await listFichas()); } catch (_) { ALL_FICHAS_CACHE = []; } }
+  renderFichasModal();
+  $('modal-fichas-search').focus();
+}
+function closeFichasModal() { $('modal-fichas').classList.add('hidden'); }
+function renderFichasModal() {
+  const q = MODAL_FICHAS_SEARCH.toLowerCase();
+  const items = (ALL_FICHAS_CACHE || []).filter((f) => !q || f.title.toLowerCase().includes(q) || (f.ref || '').toLowerCase().includes(q));
+  const box = $('modal-fichas-list');
+  box.innerHTML = items.length ? items.map((f) => {
+    const [prioLabel, prioColor] = PRIO[f.prioridade] || [null, null];
+    const statusTxt = f.status ? (f.status === 'concluida' ? 'concluída' : 'aberta') : '';
+    const meta = [statusTxt, f.updated_at ? dmy(f.updated_at) : ''].filter(Boolean).join(' · ');
+    return `<div class="saved-item" data-id="${esc(f.id)}">
+      <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+      <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
+      ${prioLabel ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style="background:${prioColor}22;color:${prioColor}">${prioLabel}</span>` : ''}
+      <span class="text-[10px] text-slate-500 shrink-0 whitespace-nowrap">${meta}</span>
+    </div>`;
+  }).join('') : '<p class="text-xs text-slate-500 px-2">Nenhuma ficha encontrada.</p>';
+  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', () => { loadFicha(row.dataset.id); closeFichasModal(); }));
+  lucide.createIcons();
+}
+
+// ===================== Produção (acompanhamento por etapas) =====================
+let PROD_FICHAS = [];
+let PROD_FILTER = 'todas';   // todas | producao | concluidas
+let PROD_SEARCH = '';
+
+function setMode(mode) {
+  const isProd = mode === 'prod';
+  $('mode-ficha').classList.toggle('bg-brand-blue', !isProd);
+  $('mode-ficha').classList.toggle('text-white', !isProd);
+  $('mode-ficha').classList.toggle('text-slate-400', isProd);
+  $('mode-prod').classList.toggle('bg-brand-blue', isProd);
+  $('mode-prod').classList.toggle('text-white', isProd);
+  $('mode-prod').classList.toggle('text-slate-400', !isProd);
+  $('ficha-pane').classList.toggle('hidden', isProd);
+  $('prod-pane').classList.toggle('hidden', !isProd);
+  if (isProd) loadProd();
+}
+
+async function loadProd() {
+  if (!SRV) { renderProdList(); return; }
+  let d; try { d = await srv('GET', 'api/ficha.php?action=list'); } catch (_) { return; }
+  PROD_FICHAS = d.fichas || [];
+  renderProdList();
+}
+
+function ensureProdShell() {
+  const pane = $('prod-pane'); if (!pane || pane.dataset.shell) return;
+  pane.dataset.shell = '1';
+  pane.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="glass inline-flex p-1 rounded-xl">
+        <button type="button" data-filter="todas" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Todas</button>
+        <button type="button" data-filter="producao" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Em produção</button>
+        <button type="button" data-filter="concluidas" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Concluídas</button>
+      </div>
+      <input id="prod-search" class="inp flex-1 min-w-[160px] max-w-xs" placeholder="Buscar por cliente, nome ou referência..." />
+    </div>
+    <div id="prod-list" class="space-y-3 mt-3"></div>
+  `;
+  document.querySelectorAll('.prod-filter-btn').forEach((b) => {
+    b.addEventListener('click', () => { PROD_FILTER = b.dataset.filter; renderProdList(); });
+  });
+  $('prod-search').addEventListener('input', (e) => { PROD_SEARCH = e.target.value; renderProdList(); });
+}
+
+function fmtWho(por) { return por ? esc(String(por).split('@')[0]) : ''; }
+
+function prodCard(f) {
+  const proc = f.processo || {};
+  const doneCount = ETAPAS.filter(([k]) => proc[k]?.done).length;
+  const concluida = f.status === 'concluida';
+  const nextIdx = ETAPAS.findIndex(([k]) => !proc[k]?.done);
+  const [prioLabel, prioColor] = PRIO[f.prioridade] || PRIO[3];
+
+  const steps = ETAPAS.map(([k, label], i) => {
+    const info = proc[k];
+    const isDone = !!info?.done;
+    const isNext = i === nextIdx && !isDone;
+    const circleCls = isDone
+      ? 'bg-emerald-500 border-emerald-500 text-white'
+      : isNext
+        ? 'border-brand-blue text-brand-blue animate-pulse ring-2 ring-brand-blue/40'
+        : 'border-slate-600 text-slate-500 hover:border-slate-400';
+    const icon = isDone ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : String(i + 1);
+    const who = isDone ? `<span class="text-[9px] text-slate-500 leading-tight text-center">${fmtWho(info.por)}${info.ts ? ' · ' + dmd(info.ts) : ''}</span>` : '';
+    const line = i < ETAPAS.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
+    return `<div class="flex flex-col items-center gap-1 w-16 shrink-0">
+        <button type="button" class="prod-node w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold cursor-pointer ${circleCls}" data-id="${esc(f.id)}" data-etapa="${k}" title="${esc(label)}">${icon}</button>
+        <span class="text-[9px] text-slate-400 text-center leading-tight">${esc(label)}</span>
+        ${who}
+      </div>${line}`;
+  }).join('');
+
+  return `<div class="card rounded-2xl p-4 space-y-3${concluida ? ' opacity-60' : ''}">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <p class="font-display font-semibold text-white truncate">${esc(fichaTitle(f))}</p>
+        <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
+      </div>
+      <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#10b98122' : prioColor + '22'};color:${concluida ? '#10b981' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
+    </div>
+    <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
+    <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / ETAPAS.length * 100)}%"></div></div>
+    <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
+  </div>`;
+}
+
+function renderProdList() {
+  const pane = $('prod-pane'); if (!pane) return;
+  if (!SRV) { pane.innerHTML = '<p class="text-sm text-slate-400 py-10 text-center">Acompanhamento de produção precisa de sessão no servidor.</p>'; return; }
+  ensureProdShell();
+  document.querySelectorAll('.prod-filter-btn').forEach((b) => {
+    const active = b.dataset.filter === PROD_FILTER;
+    b.classList.toggle('bg-brand-blue', active); b.classList.toggle('text-white', active);
+    b.classList.toggle('text-slate-400', !active);
+  });
+
+  let list = PROD_FICHAS.slice();
+  if (PROD_FILTER === 'producao') list = list.filter((f) => f.status !== 'concluida');
+  if (PROD_FILTER === 'concluidas') list = list.filter((f) => f.status === 'concluida');
+  if (PROD_SEARCH) {
+    const q = PROD_SEARCH.toLowerCase();
+    list = list.filter((f) => fichaTitle(f).toLowerCase().includes(q) || (f.ref || '').toLowerCase().includes(q));
+  }
+  list.sort((a, b) => {
+    const aOpen = a.status !== 'concluida', bOpen = b.status !== 'concluida';
+    if (aOpen !== bOpen) return aOpen ? -1 : 1;
+    if (a.prioridade !== b.prioridade) return a.prioridade - b.prioridade;
+    return (b.updated_at || '').localeCompare(a.updated_at || '');
+  });
+
+  $('prod-list').innerHTML = list.length ? list.map(prodCard).join('') : '<p class="text-sm text-slate-500 text-center py-10">Nenhuma ficha encontrada.</p>';
+  document.querySelectorAll('.prod-node').forEach((btn) => {
+    btn.addEventListener('click', () => toggleEtapa(btn.dataset.id, btn.dataset.etapa));
+  });
+  lucide.createIcons();
+  updateProdCount();
+}
+
+function updateProdCount() {
+  const n = PROD_FICHAS.filter((f) => f.status !== 'concluida').length;
+  const el = $('mode-prod-count');
+  if (el) el.textContent = PROD_FICHAS.length ? `(${n})` : '';
+}
+
+// clique num nó de etapa: otimista, reversível (clicar de novo desmarca) — sem confirm().
+async function toggleEtapa(id, etapa) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  const was = !!f.processo?.[etapa]?.done;
+  const done = !was;
+  const snap = JSON.parse(JSON.stringify(f.processo || {}));
+
+  f.processo = f.processo || {};
+  if (done) f.processo[etapa] = { done: true, ts: new Date().toISOString(), por: window.__USER?.email || '' };
+  else delete f.processo[etapa];
+  f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+  renderProdList();
+
+  try {
+    const d = await srv('POST', 'api/ficha.php', { action: 'processo', id, etapa, done });
+    if (!d.ok) throw new Error(d.message || 'erro');
+    f.processo = d.processo; f.status = d.status;
+  } catch (_) {
+    f.processo = snap;
+    f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+    setStatus('Erro ao atualizar etapa.');
+  }
+  renderProdList();
 }
 
 // ===================== nova ficha / reset =====================
 function resetState(clearInputs = true) {
-  STATE.brand = 'emaus'; STATE.modelo = 'adulto';
+  STATE.brand = 'emaus'; STATE.modelo = 'adulto'; STATE.prioridade = 3;
   STATE.vals = {}; STATE.checks = {};
   STATE.grade = [[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]];
   STATE.images = { frente:null, costas:null };
@@ -437,7 +667,7 @@ function resetState(clearInputs = true) {
     document.querySelectorAll('[data-grid]').forEach((i) => i.value = '');
     document.querySelectorAll('[data-cor-hex]').forEach((i) => i.value = '#ffffff');
     document.querySelectorAll('[data-cor-codigo]').forEach((i) => i.value = '');
-    applyBrand('emaus'); applyModelo('adulto');
+    applyBrand('emaus'); applyModelo('adulto'); applyPrioridade(3);
     fillToday();
   }
   recalcTotals();
@@ -460,6 +690,7 @@ function boot() {
   bindForm();
   applyBrand('emaus');
   applyModelo('adulto');
+  applyPrioridade(3);
   fillToday();
   recalcTotals();
   renderSaved();
@@ -469,6 +700,15 @@ function boot() {
   $('btn-pdf')   && $('btn-pdf').addEventListener('click', () => window.print());
   $('btn-save-top') && $('btn-save-top').addEventListener('click', saveFicha);
   $('btn-pdf-top')  && $('btn-pdf-top').addEventListener('click', () => window.print());
+  $('mode-ficha') && $('mode-ficha').addEventListener('click', () => setMode('ficha'));
+  $('mode-prod')  && $('mode-prod').addEventListener('click', () => setMode('prod'));
+  loadProd();   // pré-carrega p/ o contador "Produção (N)" aparecer sem precisar trocar de aba
+
+  $('btn-all-fichas')      && $('btn-all-fichas').addEventListener('click', openFichasModal);
+  $('btn-all-fichas-m')    && $('btn-all-fichas-m').addEventListener('click', openFichasModal);
+  $('modal-fichas-close')  && $('modal-fichas-close').addEventListener('click', closeFichasModal);
+  $('modal-fichas-bg')     && $('modal-fichas-bg').addEventListener('click', closeFichasModal);
+  $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => { MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal(); });
 
   // shell compartilhado
   buildTopNav('ficha');

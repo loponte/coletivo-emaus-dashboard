@@ -74,8 +74,8 @@
     .ov-cor{ position:absolute; border-radius:50%; border:2px solid #111; background:#fff; }
     .ov-cor.empty{ border-style:dashed; border-color:#c9d0db; }
 
-    /* ====== botões de marca / modelo + swatch de cor (formulário) ====== */
-    .brand-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
+    /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
+    .brand-btn.active, .prio-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
     .modelo-btn.active{ background:rgba(16,185,129,.16); color:#fff; border-color:#10b981; }
     .cor-swatch{ width:34px; height:34px; padding:0; border:1px solid var(--line,rgba(255,255,255,.14));
       border-radius:50%; background:transparent; cursor:pointer; }
@@ -123,7 +123,10 @@
         <button id="btn-pdf" class="w-full rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i> Exportar PDF</button>
       </div>
       <p class="px-6 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
-      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1 text-sm" id="saved-list"></nav>
+      <nav class="flex-1 overflow-y-auto px-3 space-y-1 text-sm" id="saved-list"></nav>
+      <div class="px-3 pb-4 pt-1">
+        <button type="button" id="btn-all-fichas" class="all-fichas-btn w-full glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
+      </div>
     </aside>
 
     <!-- ===== MAIN ===== -->
@@ -136,6 +139,10 @@
               <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate">Ficha de Produção</h1>
               <p class="text-xs text-slate-400 truncate" id="ficha-status">Nova ficha</p>
             </div>
+            <div class="glass inline-flex p-1 rounded-xl ml-2 sm:ml-4" role="tablist" aria-label="Modo">
+              <button id="mode-ficha" class="mode-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white">Ficha</button>
+              <button id="mode-prod"  class="mode-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Produção <span id="mode-prod-count" class="opacity-70"></span></button>
+            </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
               <!-- ações compactas (mobile/topbar) -->
               <button id="btn-pdf-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Exportar PDF"><i data-lucide="printer" class="w-5 h-5"></i></button>
@@ -147,10 +154,20 @@
         </div>
       </header>
 
-      <div class="px-4 sm:px-8 py-6 grid grid-cols-1 xl:grid-cols-[minmax(360px,440px)_1fr] gap-6 max-w-[1600px] mx-auto items-start">
+      <div id="ficha-pane" class="px-4 sm:px-8 py-6 grid grid-cols-1 xl:grid-cols-[minmax(360px,440px)_1fr] gap-6 max-w-[1600px] mx-auto items-start">
 
         <!-- ===== FORMULÁRIO ===== -->
         <div class="space-y-4 no-print" id="form-pane">
+          <!-- Prioridade -->
+          <div class="card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="flag" class="w-4 h-4 text-brand-red"></i> Prioridade</h3>
+            <div class="grid grid-cols-3 gap-2" id="prio-group">
+              <button type="button" data-prio="1" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">🔴 Urgente</button>
+              <button type="button" data-prio="2" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">🟠 Alta</button>
+              <button type="button" data-prio="3" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">⚪ Normal</button>
+            </div>
+          </div>
+
           <!-- Marca -->
           <div class="card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="bookmark-check" class="w-4 h-4 text-brand-blue"></i> Marca</h3>
@@ -283,6 +300,9 @@
           </div>
         </div>
       </div>
+
+      <!-- ===== PRODUÇÃO (acompanhamento por etapas) ===== -->
+      <div id="prod-pane" class="hidden px-4 sm:px-8 py-6 max-w-[1100px] mx-auto space-y-3"></div>
     </main>
   </div>
 
@@ -300,7 +320,21 @@
       <div class="my-2 border-t border-line"></div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
       <nav id="saved-list-m" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
+      <button type="button" id="btn-all-fichas-m" class="all-fichas-btn w-full mt-2 glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
     </aside>
+  </div>
+
+  <!-- modal "todas as fichas" -->
+  <div id="modal-fichas" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Todas as fichas">
+    <div id="modal-fichas-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between gap-3">
+        <h3 class="font-display text-lg font-bold text-white">Todas as fichas</h3>
+        <button type="button" id="modal-fichas-close" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="modal-fichas-search" class="inp" placeholder="Buscar por cliente, nome ou referência..." />
+      <div id="modal-fichas-list" class="flex-1 overflow-y-auto space-y-1 text-sm"></div>
+    </div>
   </div>
 
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4 no-print"></div>

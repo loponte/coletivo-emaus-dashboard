@@ -1,10 +1,16 @@
 <?php
 /* api/ficha.php — fichas de produção salvas no servidor (papéis de produção).
-   GET  ?action=list            → metadados de todas as fichas
+   GET  ?action=list[&limit=N]  → metadados das fichas (todas, ou as N mais recentes) + total
    GET  ?action=get&id=...      → ficha completa (payload)
-   POST {action:'save', csrf, id?, payload}
-   POST {action:'delete', csrf, id} */
+   POST {action:'save', csrf, id?, payload, prioridade?}
+   POST {action:'delete', csrf, id}
+   POST {action:'prioridade', csrf, id, prioridade}          → 1=urgente 2=alta 3=normal
+   POST {action:'processo', csrf, id, etapa, done}           → marca/desmarca etapa de produção */
 require_once __DIR__ . '/../inc/bootstrap.php';
+
+// Plano 053: etapas canônicas do acompanhamento de produção. Mudou aqui, muda
+// também em ETAPAS (app-ficha.js) — os dois lados precisam bater.
+const FICHA_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque', 'entrega'];
 
 $me = current_user();
 if (!$me) json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
@@ -13,8 +19,28 @@ if (!role_can($me['role'], 'ficha')) json_out(['ok' => false, 'message' => 'Sem 
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
-  $rows = db()->query('SELECT id, cliente, nome, ref, created_by, updated_at FROM fichas ORDER BY updated_at DESC')->fetchAll();
-  json_out(['ok' => true, 'fichas' => $rows]);
+  $limit    = max(0, (int)($_GET['limit'] ?? 0));
+  $limitSql = $limit > 0 ? " LIMIT $limit" : '';
+  try {
+    // json_extract evita puxar o payload inteiro (pode ter imagens em base64) só p/ mostrar a data de entrega.
+    $rows = db()->query("SELECT id, cliente, nome, ref, created_by, updated_at, prioridade, processo, status,
+      json_extract(payload, '\$.vals.data_entrega') AS data_entrega
+      FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
+  } catch (PDOException $e) {
+    // json1 indisponível neste SQLite — decodifica o payload no PHP (Plano 053).
+    $rows = db()->query("SELECT id, cliente, nome, ref, created_by, updated_at, prioridade, processo, status, payload
+      FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
+    foreach ($rows as &$r) {
+      $payload = json_decode($r['payload'] ?: '{}', true);
+      $r['data_entrega'] = $payload['vals']['data_entrega'] ?? null;
+      unset($r['payload']);
+    }
+    unset($r);
+  }
+  foreach ($rows as &$r) $r['processo'] = json_decode($r['processo'] ?: '{}', true) ?: [];
+  unset($r);
+  $total = (int)db()->query('SELECT COUNT(*) FROM fichas')->fetchColumn();
+  json_out(['ok' => true, 'fichas' => $rows, 'total' => $total]);
 }
 
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'get') {
@@ -38,14 +64,16 @@ if ($action === 'save') {
   $vals = $payload['vals'] ?? [];
   $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
   if (strlen($json) > 8 * 1024 * 1024) json_out(['ok' => false, 'message' => 'Ficha grande demais (imagens muito pesadas).'], 413);
+  $pr = (int)($b['prioridade'] ?? 3); $prioridade = in_array($pr, [1, 2, 3], true) ? $pr : 3;
 
   $exists = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $exists->execute([$id]);
   if ($exists->fetch()) {
-    db()->prepare("UPDATE fichas SET cliente=?, nome=?, ref=?, payload=?, updated_at=datetime('now') WHERE id=?")
-        ->execute([$vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $id]);
+    // processo/status (andamento de produção) são independentes do conteúdo — não tocamos aqui.
+    db()->prepare("UPDATE fichas SET cliente=?, nome=?, ref=?, payload=?, prioridade=?, updated_at=datetime('now') WHERE id=?")
+        ->execute([$vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $prioridade, $id]);
   } else {
-    db()->prepare('INSERT INTO fichas (id, cliente, nome, ref, payload, created_by) VALUES (?,?,?,?,?,?)')
-        ->execute([$id, $vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $me['email']]);
+    db()->prepare('INSERT INTO fichas (id, cliente, nome, ref, payload, created_by, prioridade) VALUES (?,?,?,?,?,?,?)')
+        ->execute([$id, $vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $me['email'], $prioridade]);
   }
   audit('ficha_save', $me['email'], $id);
   json_out(['ok' => true, 'id' => $id]);
@@ -56,6 +84,38 @@ if ($action === 'delete') {
   db()->prepare('DELETE FROM fichas WHERE id=?')->execute([$id]);
   audit('ficha_delete', $me['email'], $id);
   json_out(['ok' => true]);
+}
+
+if ($action === 'prioridade') {
+  $id = (string)($b['id'] ?? '');
+  $pr = (int)($b['prioridade'] ?? 0);
+  if (!in_array($pr, [1, 2, 3], true)) json_out(['ok' => false, 'message' => 'Prioridade inválida.'], 422);
+  db()->prepare("UPDATE fichas SET prioridade=?, updated_at=datetime('now') WHERE id=?")->execute([$pr, $id]);
+  audit('ficha_prioridade', $me['email'], "$id $pr");
+  json_out(['ok' => true]);
+}
+
+if ($action === 'processo') {
+  $id    = (string)($b['id'] ?? '');
+  $etapa = (string)($b['etapa'] ?? '');
+  $done  = !empty($b['done']);
+  if (!in_array($etapa, FICHA_ETAPAS, true)) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
+
+  $st = db()->prepare('SELECT processo FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
+  if (!$row) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+
+  $p = json_decode($row['processo'] ?: '{}', true) ?: [];
+  if ($done) $p[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => $me['email']];
+  else unset($p[$etapa]);
+
+  $doneCount = 0;
+  foreach (FICHA_ETAPAS as $e) if (!empty($p[$e]['done'])) $doneCount++;
+  $status = ($doneCount === count(FICHA_ETAPAS)) ? 'concluida' : 'aberta';
+
+  db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
+      ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
+  audit('ficha_processo', $me['email'], "$id $etapa " . ($done ? 'ok' : 'off'));
+  json_out(['ok' => true, 'processo' => $p, 'status' => $status]);
 }
 
 json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
