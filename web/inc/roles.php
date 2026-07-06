@@ -2,25 +2,26 @@
 /* inc/roles.php — fonte ÚNICA de verdade de papéis × acesso.
    Mexeu aqui, mudou em todo o painel (páginas, menu e proxy de dados). */
 
-const ROLES = ['admin', 'analitico', 'loja', 'membro'];
+const ROLES = ['admin', 'analitico', 'loja', 'social', 'membro'];
 
 const ROLE_LABEL = [
   'admin'     => 'Administrador',
   'analitico' => 'Analítico',
   'loja'      => 'Loja',
+  'social'    => 'Social Media',
   'membro'    => 'Membro',
 ];
 
 // recurso => papéis que podem acessar
 const ACCESS = [
-  'organico' => ['admin', 'analitico'],
-  'anuncios' => ['admin', 'analitico'],
-  'loja'     => ['admin', 'analitico', 'loja'],
-  'gestao'   => ['admin', 'analitico', 'loja'],   // analítico só lê — escrita gated no backend (loja_write.php)
+  'organico' => ['admin', 'analitico', 'social', 'membro'],
+  'anuncios' => ['admin', 'analitico', 'social'],
+  'loja'     => ['admin', 'analitico', 'loja', 'social'],       // leitura (proxy) — social usa no drill-down/snapshot da Gestão
+  'gestao'   => ['admin', 'analitico', 'loja', 'social'],       // analítico/social só leem — escrita gated no backend (loja_write.php); social vê só a aba Tráfego×Vendas (filtro no front)
   'ficha'    => ['admin', 'analitico'],
   'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
   'admin'    => ['admin'],
-  // 'membro' ainda não tem páginas — fica só a tag (decidir depois)
+  // 'membro' vê só o Orgânico (Plano 047)
 ];
 
 // recurso => [arquivo, rótulo, ícone lucide]

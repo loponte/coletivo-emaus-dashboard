@@ -13,7 +13,7 @@ async function api(method, body) {
 }
 
 function badge(role) {
-  const lbl = { admin: 'Administrador', analitico: 'Analítico', loja: 'Loja', membro: 'Membro' }[role] || role;
+  const lbl = { admin: 'Administrador', analitico: 'Analítico', loja: 'Loja', social: 'Social Media', membro: 'Membro' }[role] || role;
   return `<span class="badge b-${role}">${lbl}</span>`;
 }
 function fmtDate(s) { return s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'; }

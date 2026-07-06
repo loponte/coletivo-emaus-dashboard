@@ -26,7 +26,7 @@
 
     <!-- ===== SIDEBAR ===== -->
     <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen">
-      <div class="flex items-center gap-3 px-6 h-20">
+      <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 px-6 h-20 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
           <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
         </div>
@@ -34,7 +34,7 @@
           <p class="font-display font-bold text-white leading-tight">Emaús</p>
           <p class="text-xs text-slate-400 leading-tight">Gestão</p>
         </div>
-      </div>
+      </a>
       <div class="px-3 pt-4 pb-2">
         <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
         <nav class="space-y-1 text-sm" id="topnav"></nav>
@@ -53,25 +53,26 @@
             <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
-            <div class="lg:hidden flex items-center gap-2 min-w-0">
+            <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="lg:hidden flex items-center gap-2 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
               <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-7 h-7 object-contain shrink-0" />
               <div class="leading-tight min-w-0">
                 <p class="font-display font-bold text-white text-sm leading-tight truncate">Emaús</p>
                 <p class="text-[10px] text-slate-400 leading-tight">Gestão</p>
               </div>
-            </div>
+            </a>
             <div class="min-w-0 hidden lg:block">
               <h1 class="font-display text-2xl font-bold text-white">Gestão</h1>
-              <p class="text-xs text-slate-400">Escrita ao vivo na Loja Integrada</p>
+              <p class="text-xs text-slate-400">Espelho ao vivo da Loja Integrada · leitura</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
-              <div class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5">
+              <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início"
+                 class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5 hover:ring-2 hover:ring-brand-blue/30 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
                 <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
                 <div class="leading-tight">
                   <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
                   <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
                 </div>
-              </div>
+              </a>
               <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro">
                 <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
               </button>
@@ -91,7 +92,7 @@
       </div>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
-        <p class="mt-3">Gestão da Loja Integrada · escrita ao vivo (estoque e produtos)</p>
+        <p class="mt-3">Gestão · Clientes, Vendas e Tráfego×Vendas · produtos em espelho (somente leitura)</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>

@@ -13,7 +13,7 @@ $owner = norm_email($GLOBALS['CFG']['OWNER_EMAIL'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'list') {
   $rows = db()->query('SELECT id,email,name,role,active,created_at,last_login FROM users ORDER BY
-                       CASE role WHEN "admin" THEN 0 WHEN "analitico" THEN 1 WHEN "loja" THEN 2 ELSE 3 END, email')->fetchAll();
+                       CASE role WHEN "admin" THEN 0 WHEN "analitico" THEN 1 WHEN "loja" THEN 2 WHEN "social" THEN 3 ELSE 4 END, email')->fetchAll();
   json_out(['ok' => true, 'users' => $rows, 'roles' => ROLES, 'role_label' => ROLE_LABEL, 'owner' => $owner, 'me' => $me['email']]);
 }
 

@@ -35,6 +35,18 @@ def _parse_dt(s):
         return None
 
 
+_NOME_TESTE = re.compile(r"\bteste\b", re.I)
+
+
+def _produto_valido(nome: str, removido: bool = False) -> bool:
+    """Faxina (Plano 032/051): sem nome, nome 'teste' ou removido não sobem pro painel/IA.
+    `removido` tem default False porque o `catalog` (fetch_catalog, sem esse campo) não carrega
+    a flag — só o `_produto_valido` chamado com o objeto CRU da API (que tem 'removido') filtra
+    por ela; os demais pontos filtram só por nome."""
+    n = (nome or "").strip()
+    return bool(n) and not _NOME_TESTE.search(n) and not removido
+
+
 def _seg(uri):
     if not uri:
         return None
@@ -169,7 +181,8 @@ def analyze(raw: dict) -> dict:
         if not meta or not meta.get("ativo"):
             continue
         nome = _nome(pid, meta)
-        if not nome:
+        # catalog (fetch_catalog) não carrega 'removido' — filtra só por nome (Plano 051)
+        if not _produto_valido(nome):
             continue
         base = {"nome": nome, "sku": meta["sku"], "estoque": int(q), "produto_id": pid}
         if pid in sold90:
@@ -308,7 +321,8 @@ def analyze(raw: dict) -> dict:
     produtos_index = [
         {"id": str(pid), "nome": (m.get("nome") or "").strip(), "sku": m.get("sku") or "", "ativo": bool(m.get("ativo"))}
         for pid, m in catalog.items()
-        if isinstance(m, dict) and (m.get("nome") or "").strip() and (m.get("nome") or "").strip() != "(sem nome)"
+        # faxina Plano 032/051 (sem 'removido' no catalog): sem nome/"teste"/"(sem nome)" não sobe
+        if isinstance(m, dict) and _produto_valido(m.get("nome")) and (m.get("nome") or "").strip() != "(sem nome)"
         and "Tamanho:" not in (m.get("nome") or "") and not _is_variacao(m.get("sku") or "")
     ]
 
