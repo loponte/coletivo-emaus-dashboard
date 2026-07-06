@@ -123,7 +123,10 @@
         <button id="btn-pdf" class="w-full rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i> Exportar PDF</button>
       </div>
       <p class="px-6 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
-      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1 text-sm" id="saved-list"></nav>
+      <nav class="flex-1 overflow-y-auto px-3 space-y-1 text-sm" id="saved-list"></nav>
+      <div class="px-3 pb-4 pt-1">
+        <button type="button" id="btn-all-fichas" class="all-fichas-btn w-full glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
+      </div>
     </aside>
 
     <!-- ===== MAIN ===== -->
@@ -317,7 +320,21 @@
       <div class="my-2 border-t border-line"></div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
       <nav id="saved-list-m" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
+      <button type="button" id="btn-all-fichas-m" class="all-fichas-btn w-full mt-2 glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
     </aside>
+  </div>
+
+  <!-- modal "todas as fichas" -->
+  <div id="modal-fichas" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Todas as fichas">
+    <div id="modal-fichas-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between gap-3">
+        <h3 class="font-display text-lg font-bold text-white">Todas as fichas</h3>
+        <button type="button" id="modal-fichas-close" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="modal-fichas-search" class="inp" placeholder="Buscar por cliente, nome ou referência..." />
+      <div id="modal-fichas-list" class="flex-1 overflow-y-auto space-y-1 text-sm"></div>
+    </div>
   </div>
 
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4 no-print"></div>

@@ -345,9 +345,16 @@ async function srv(method, url, body) {
   if (r.status === 401) { location.href = 'login.php'; throw new Error('auth'); }
   return r.json();
 }
-async function listFichas() {
-  if (SRV) { const d = await srv('GET', 'api/ficha.php?action=list'); return (d.fichas || []).map((f) => ({ id: f.id, title: fichaTitle(f), ref: f.ref })); }
-  return loadAll().map((f) => ({ id: f.id, title: f.title, ref: f.ref }));
+// limit omitido → lista completa (usada pelo modal "Todas as fichas" e pela aba Produção).
+async function listFichas(limit) {
+  if (SRV) {
+    const d = await srv('GET', 'api/ficha.php?action=list' + (limit ? '&limit=' + limit : ''));
+    const items = (d.fichas || []).map((f) => ({ id: f.id, title: fichaTitle(f), ref: f.ref, prioridade: f.prioridade, status: f.status, updated_at: f.updated_at }));
+    return { items, total: d.total ?? items.length };
+  }
+  const all = loadAll();
+  const items = (limit ? all.slice(0, limit) : all).map((f) => ({ id: f.id, title: f.title, ref: f.ref, updated_at: f.savedAt }));
+  return { items, total: all.length };
 }
 async function getFichaData(id) {
   if (SRV) { const d = await srv('GET', 'api/ficha.php?action=get&id=' + encodeURIComponent(id)); return d.ficha ? d.ficha.payload : null; }
@@ -368,6 +375,7 @@ async function saveFicha() {
     if (i >= 0) arr[i] = entry; else arr.unshift(entry);
     saveAll(arr); CURRENT_ID = entry.id;
   }
+  ALL_FICHAS_CACHE = null;
   renderSaved();
   setStatus('Salva ' + new Date().toLocaleString('pt-BR'));
 }
@@ -423,27 +431,61 @@ async function deleteFicha(id, ev) {
   if (SRV) { try { await srv('POST', 'api/ficha.php', { action: 'delete', id }); } catch (_) { return; } }
   else saveAll(loadAll().filter((x) => x.id !== id));
   if (CURRENT_ID === id) { CURRENT_ID = null; setStatus('Nova ficha'); }
+  ALL_FICHAS_CACHE = null;
   renderSaved();
 }
 
+// sidebar: só as 5 últimas (pra retocar rápido) — "Todas as fichas" abre o modal com a lista completa.
 async function renderSaved() {
-  let arr = [];
-  try { arr = await listFichas(); } catch (_) { return; }
+  let items = [], total = 0;
+  try { ({ items, total } = await listFichas(5)); } catch (_) { return; }
   ['saved-list', 'saved-list-m'].forEach((id) => {
     const nav = $(id); if (!nav) return;
     nav.innerHTML = '';
-    if (!arr.length) { nav.innerHTML = '<p class="px-2 text-xs text-slate-500">Nenhuma ficha salva ainda.</p>'; return; }
-    arr.forEach((f) => {
+    if (!items.length) { nav.innerHTML = '<p class="px-2 text-xs text-slate-500">Nenhuma ficha salva ainda.</p>'; return; }
+    items.forEach((f) => {
       const row = document.createElement('div');
       row.className = 'saved-item' + (f.id === CURRENT_ID ? ' active' : '');
       row.innerHTML = `<i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
-        <span class="flex-1 min-w-0 truncate">${f.title}${f.ref ? ` <span class="text-slate-500">· ${f.ref}</span>` : ''}</span>
+        <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
         <button title="Excluir" class="del shrink-0 text-slate-500 hover:text-brand-red"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
       row.addEventListener('click', () => loadFicha(f.id));
       row.querySelector('.del').addEventListener('click', (e) => deleteFicha(f.id, e));
       nav.appendChild(row);
     });
   });
+  document.querySelectorAll('.all-fichas-label').forEach((el) => { el.textContent = `Todas as fichas (${total})`; });
+  lucide.createIcons();
+}
+
+// ===================== modal "Todas as fichas" =====================
+let ALL_FICHAS_CACHE = null;
+let MODAL_FICHAS_SEARCH = '';
+
+async function openFichasModal() {
+  $('modal-fichas').classList.remove('hidden');
+  $('modal-fichas-search').value = ''; MODAL_FICHAS_SEARCH = '';
+  if (!ALL_FICHAS_CACHE) { try { ({ items: ALL_FICHAS_CACHE } = await listFichas()); } catch (_) { ALL_FICHAS_CACHE = []; } }
+  renderFichasModal();
+  $('modal-fichas-search').focus();
+}
+function closeFichasModal() { $('modal-fichas').classList.add('hidden'); }
+function renderFichasModal() {
+  const q = MODAL_FICHAS_SEARCH.toLowerCase();
+  const items = (ALL_FICHAS_CACHE || []).filter((f) => !q || f.title.toLowerCase().includes(q) || (f.ref || '').toLowerCase().includes(q));
+  const box = $('modal-fichas-list');
+  box.innerHTML = items.length ? items.map((f) => {
+    const [prioLabel, prioColor] = PRIO[f.prioridade] || [null, null];
+    const statusTxt = f.status ? (f.status === 'concluida' ? 'concluída' : 'aberta') : '';
+    const meta = [statusTxt, f.updated_at ? dmy(f.updated_at) : ''].filter(Boolean).join(' · ');
+    return `<div class="saved-item" data-id="${esc(f.id)}">
+      <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+      <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
+      ${prioLabel ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style="background:${prioColor}22;color:${prioColor}">${prioLabel}</span>` : ''}
+      <span class="text-[10px] text-slate-500 shrink-0 whitespace-nowrap">${meta}</span>
+    </div>`;
+  }).join('') : '<p class="text-xs text-slate-500 px-2">Nenhuma ficha encontrada.</p>';
+  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', () => { loadFicha(row.dataset.id); closeFichasModal(); }));
   lucide.createIcons();
 }
 
@@ -650,6 +692,12 @@ function boot() {
   $('mode-ficha') && $('mode-ficha').addEventListener('click', () => setMode('ficha'));
   $('mode-prod')  && $('mode-prod').addEventListener('click', () => setMode('prod'));
   loadProd();   // pré-carrega p/ o contador "Produção (N)" aparecer sem precisar trocar de aba
+
+  $('btn-all-fichas')      && $('btn-all-fichas').addEventListener('click', openFichasModal);
+  $('btn-all-fichas-m')    && $('btn-all-fichas-m').addEventListener('click', openFichasModal);
+  $('modal-fichas-close')  && $('modal-fichas-close').addEventListener('click', closeFichasModal);
+  $('modal-fichas-bg')     && $('modal-fichas-bg').addEventListener('click', closeFichasModal);
+  $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => { MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal(); });
 
   // shell compartilhado
   buildTopNav('ficha');
