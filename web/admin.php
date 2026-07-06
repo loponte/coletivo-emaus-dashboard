@@ -27,6 +27,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
     .b-admin{ background:rgba(139,92,246,.18); color:#c4b5fd; }
     .b-analitico{ background:rgba(59,130,246,.18); color:#93c5fd; }
     .b-loja{ background:rgba(16,185,129,.18); color:#6ee7b7; }
+    .b-social{ background:rgba(236,72,153,.18); color:#f9a8d4; }
     .b-membro{ background:rgba(148,163,184,.18); color:#cbd5e1; }
   </style>
 </head>
@@ -91,7 +92,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
           </div>
         </div>
         <p class="text-xs text-slate-500 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
-          <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>membro</b> ainda sem páginas (a definir). Cada login exige código no e-mail.</span></p>
+          <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>social</b> vê Orgânico, Anúncios e só a aba Tráfego×Vendas da Gestão · <b>membro</b> só o Orgânico. Cada login exige código no e-mail.</span></p>
 
         <?php
           // ---- Diagnóstico de sessão (só caminhos e booleanos — NUNCA segredos) ----
@@ -165,7 +166,8 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
           <option value="admin">Administrador — vê tudo</option>
           <option value="analitico">Analítico — tudo menos admin</option>
           <option value="loja">Loja — só a página de Gestão</option>
-          <option value="membro">Membro — sem páginas ainda</option>
+          <option value="social">Social Media — Orgânico, Anúncios e Tráfego×Vendas</option>
+          <option value="membro">Membro — só o Orgânico</option>
         </select>
       </label>
       <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="u-active" class="w-4 h-4" checked> Ativo (pode entrar)</label>
