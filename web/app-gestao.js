@@ -99,6 +99,7 @@ async function fetchVariacoes(parentObj) {
 
 async function boot() {
   buildTopNav('gestao');
+  buildGesNav();
   bindShellControls();
   applyTheme(currentTheme(), false);
   setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
@@ -110,22 +111,46 @@ async function boot() {
   lucide.createIcons();
 }
 
+// troca de aba num único ponto: mantém sidebar, drawer e pills mobile sincronizados
+function setGesTab(k) {
+  GES_TAB = k;
+  document.querySelectorAll('.ges-nav-link').forEach((a) => {
+    const on = a.dataset.tab === k;
+    a.classList.toggle('active', on);
+    a.classList.toggle('text-slate-400', !on);
+  });
+  document.querySelectorAll('.ges-btn').forEach((x) => {
+    const on = x.dataset.tab === k;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+  });
+  renderTab();
+}
+
+// popula o bloco "Seções" da sidebar (desktop) e do drawer (mobile) com as abas da Gestão
+function buildGesNav() {
+  [['nav', false], ['nav-mobile', true]].forEach(([cid, isMobile]) => {
+    const nav = $(cid); if (!nav) return;
+    nav.innerHTML = '';
+    GES_TABS.forEach(([k, label, ico]) => {
+      const a = el('a', 'ges-nav-link nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer '
+        + (k === GES_TAB ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60'));
+      a.href = '#'; a.dataset.tab = k;
+      a.addEventListener('click', (e) => { e.preventDefault(); setGesTab(k); if (isMobile) closeDrawer(); });
+      a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
+      nav.appendChild(a);
+    });
+  });
+}
+
 function scaffold() {
   $('content').innerHTML = `
-    <div class="flex gap-1 flex-wrap" id="ges-tabs">
-      ${GES_TABS.map(([k, label, ico]) => `<button data-tab="${k}" class="ges-btn cursor-pointer px-4 py-2 text-sm rounded-lg ${k === GES_TAB ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}"><i data-lucide="${ico}" class="w-4 h-4 inline -mt-0.5 mr-1"></i>${label}</button>`).join('')}
+    <div class="lg:hidden flex gap-1 overflow-x-auto pb-1 -mx-1 px-1" id="ges-tabs">
+      ${GES_TABS.map(([k, label, ico]) => `<button data-tab="${k}" class="ges-btn shrink-0 cursor-pointer px-3.5 py-2 text-sm rounded-lg ${k === GES_TAB ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}"><i data-lucide="${ico}" class="w-4 h-4 inline -mt-0.5 mr-1"></i>${label}</button>`).join('')}
     </div>
     <div id="ges-body" class="mt-2"></div>`;
 }
 function bindTabs() {
-  document.querySelectorAll('.ges-btn').forEach((b) => b.addEventListener('click', () => {
-    GES_TAB = b.dataset.tab;
-    document.querySelectorAll('.ges-btn').forEach((x) => {
-      const on = x.dataset.tab === GES_TAB;
-      x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-    });
-    renderTab();
-  }));
+  document.querySelectorAll('.ges-btn').forEach((b) => b.addEventListener('click', () => setGesTab(b.dataset.tab)));
 }
 function renderTab() {
   if (GES_TAB === 'clientes') { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Clientes — em breve (Plano 029).</p>'; return; }
