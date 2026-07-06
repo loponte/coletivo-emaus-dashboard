@@ -64,7 +64,7 @@ if ($action === 'save') {
   $vals = $payload['vals'] ?? [];
   $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
   if (strlen($json) > 8 * 1024 * 1024) json_out(['ok' => false, 'message' => 'Ficha grande demais (imagens muito pesadas).'], 413);
-  $prioridade = in_array((int)($b['prioridade'] ?? 3), [1, 2, 3], true) ? (int)$b['prioridade'] : 3;
+  $pr = (int)($b['prioridade'] ?? 3); $prioridade = in_array($pr, [1, 2, 3], true) ? $pr : 3;
 
   $exists = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $exists->execute([$id]);
   if ($exists->fetch()) {

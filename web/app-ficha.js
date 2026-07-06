@@ -91,7 +91,7 @@ const setBox = (elm, b) => { const p = px2(b); elm.style.left=p.left; elm.style.
 
 const freshCores = () => [0,1,2,3,4].map(() => ({ hex:'', codigo:'' }));
 
-// ponytail: Plano 053 pedia um selo "PRIORIDADE: URGENTE" impresso na folha, em
+// PENDENTE (Plano 053): o plano pedia um selo "PRIORIDADE: URGENTE" impresso na folha, em
 // {l:1560,t:210,w:460,h:70}. Checado contra a placa v3 (crop de pixels) — a caixa
 // cai em cima do final do título "Ficha de produção" (não há espaço livre naquela
 // linha antes do painel do logo). Selo impresso NÃO implementado; a prioridade
