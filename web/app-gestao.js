@@ -20,6 +20,7 @@ let LOJA = null;
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
 let GA4_WIN = '30d';      // janela ativa da aba Tráfego
 let GA4_RANGE = null;     // {de, ate} — intervalo custom da aba Tráfego (Plano 048)
+let GA4_CAT = null;       // bucket de categoria selecionado na aba Tráfego (Plano 049)
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
 /* ---------- helpers ---------- */
@@ -239,6 +240,7 @@ function ga4RangeCross(de, ate) {
     rows.push({
       produto_id: r.produto_id, nome: r.nome, sku: r.sku, ativo: r.ativo, page: r.page,
       views, sold, conv_rate: views ? Math.round(sold / views * 10000) / 100 : 0, estoque: r.estoque,
+      cats: r.cats || [], cats_fonte: r.cats_fonte,   // herdadas do cross de referência (Plano 049)
     });
   });
 
@@ -260,7 +262,20 @@ function ga4RangeCross(de, ate) {
   rows.sort((a, b) => b.views - a.views);
   const mv = rows.filter((r) => r.quadrante === 'muito_visto_pouco_vendido').sort((a, b) => b.score_revisar - a.score_revisar).slice(0, CAP);
   const bc = rows.filter((r) => r.quadrante === 'boa_conversao_pouca_visibilidade').sort((a, b) => b.score_impulsionar - a.score_impulsionar).slice(0, CAP);
-  return { cross: rows, muito_visto_pouco_vendido: mv, boa_conversao_pouca_visibilidade: bc, channels: [] };
+  return { cross: rows, muito_visto_pouco_vendido: mv, boa_conversao_pouca_visibilidade: bc,
+           categorias: categoriasAgg(rows), channels: [] };
+}
+
+// agregado por categoria/bucket a partir das linhas do cross (Plano 049) — espelha
+// collector/ga4_analyze.py::analyze (buckets não-exclusivos: a soma pode superar o total)
+function categoriasAgg(rows) {
+  const agg = {};
+  rows.forEach((r) => (r.cats || []).forEach((c) => {
+    const a = agg[c] || (agg[c] = { categoria: c, produtos: 0, views: 0, sold: 0, receita: 0, estoque: 0 });
+    a.produtos++; a.views += r.views; a.sold += r.sold; a.receita += (r.receita || 0); a.estoque += (r.estoque || 0);
+  }));
+  return Object.values(agg).map((a) => ({ ...a, conv_rate: a.views ? Math.round(a.sold / a.views * 10000) / 100 : 0 }))
+    .sort((a, b) => b.views - a.views);
 }
 
 async function renderTrafego() {
@@ -301,9 +316,15 @@ function drawTrafego() {
   } else {
     w = wins[GA4_WIN] || {};
   }
-  const mv = w.muito_visto_pouco_vendido || [];
-  const bc = w.boa_conversao_pouca_visibilidade || [];
-  const cross = w.cross || [];
+  const cats = w.categorias || [];
+  const inCat = (r) => !GA4_CAT || (r.cats || []).includes(GA4_CAT);
+  const mv = (w.muito_visto_pouco_vendido || []).filter(inCat);
+  const bc = (w.boa_conversao_pouca_visibilidade || []).filter(inCat);
+  const cross = (w.cross || []).filter(inCat);
+  const catBtns = cats.map((c) => `<button data-cat="${esc(c.categoria)}" class="gcat-btn shrink-0 card rounded-xl px-3 py-2 text-left cursor-pointer hover:ring-1 hover:ring-brand-blue/40 ${GA4_CAT === c.categoria ? 'ring-1 ring-brand-blue bg-brand-blue/10' : ''}">
+    <p class="text-xs font-medium text-white">${esc(c.categoria)}</p>
+    <p class="text-[11px] text-slate-400 tnum">${nBR(c.views)} visitas · ${nBR(c.sold)} vendas · conv ${c.conv_rate}%</p>
+  </button>`).join('');
   const winBtns = ['7d', '14d', '30d', '60d', '90d'].filter((k) => wins[k]).map((k) =>
     `<button data-gwin="${k}" class="gwin-btn cursor-pointer px-3 py-1.5 text-xs rounded-lg ${(!GA4_RANGE && k === GA4_WIN) ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${k}</button>`).join('');
 
@@ -320,6 +341,10 @@ function drawTrafego() {
       <span id="gtraf-range-note" class="text-xs text-brand-amber w-full sm:w-auto">${esc(rangeNote)}</span>
       <p class="text-[11px] text-slate-500 ml-1 w-full sm:w-auto">visitas do site (GA4) × vendas da Loja, na janela</p>
     </div>
+    ${cats.length ? `<div class="flex gap-2 overflow-x-auto pb-1 mb-1" id="gtraf-cats">${catBtns}
+      ${GA4_CAT ? `<button id="gtraf-cat-clear" class="shrink-0 px-3 py-2 text-xs rounded-xl text-slate-400 hover:text-white cursor-pointer">Todas</button>` : ''}
+    </div>
+    <p class="text-[11px] text-slate-600 mb-3">categorias não são exclusivas — um produto pode contar em mais de uma.</p>` : ''}
     <div class="grid md:grid-cols-2 gap-3">
       <div class="card rounded-2xl p-4 min-w-0">
         <div class="flex items-center gap-2 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 text-brand-amber"></i><h3 class="font-display font-semibold text-white text-sm">Muito visto, pouco vendido</h3></div>
@@ -342,6 +367,9 @@ function drawTrafego() {
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
 
   document.querySelectorAll('.gwin-btn').forEach((b) => b.addEventListener('click', () => { GA4_WIN = b.dataset.gwin; GA4_RANGE = null; drawTrafego(); }));
+  document.querySelectorAll('.gcat-btn').forEach((b) => b.addEventListener('click', () => { GA4_CAT = (GA4_CAT === b.dataset.cat) ? null : b.dataset.cat; drawTrafego(); }));
+  const catClear = $('gtraf-cat-clear');
+  if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });
   const apply = $('gtraf-range-apply');
   if (apply) apply.addEventListener('click', () => {
     const de = $('gtraf-de').value, ate = $('gtraf-ate').value;

@@ -213,12 +213,12 @@ console e bater com o card.
 
 ## Done criteria
 
-- [ ] `jq '.windows["30d"].categorias | length' web/data/ga4.json` ≥ 5
-- [ ] < 30% das linhas do cross sem bucket; linhas com fallback marcadas `cats_fonte:"nome"`
-- [ ] Cards de categoria renderizam e filtram quadrantes + tabela (e o modo intervalo, se 048 já landou)
-- [ ] Nota de "não-exclusivas" visível na UI e no docstring do collector
-- [ ] `node --check` / `uv run python -c "import loja_api, ga4_analyze"` ok
-- [ ] `git status` sem arquivos fora do escopo; `plans/README.md` atualizado
+- [x] `jq '.windows["30d"].categorias | length' web/data/ga4.json` ≥ 5 — código gera os 7 buckets contra a LI real (Step 1 validou os 7 nomes); sem credencial local só o fallback por nome rodou nos testes (operador confirma na próxima coleta real)
+- [x] < 30% das linhas do cross sem bucket; linhas com fallback marcadas `cats_fonte:"nome"`
+- [x] Cards de categoria renderizam e filtram quadrantes + tabela (e o modo intervalo, se 048 já landou)
+- [x] Nota de "não-exclusivas" visível na UI e no docstring do collector
+- [x] `node --check` / `uv run python -c "import loja_api, ga4_analyze"` ok
+- [x] `git status` sem arquivos fora do escopo; `plans/README.md` atualizado
 
 ## STOP conditions
 
