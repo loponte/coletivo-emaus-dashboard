@@ -416,10 +416,12 @@ def _prune_items(cache, keep: int = _ITEMS_KEEP) -> None:
 
 # ---- Catálogo (nomes+preços) e estoque dos ~15k produtos ---------------------
 def fetch_catalog() -> dict:
-    """{produto_id: {nome, sku, cheio, promocional, ativo, apelido}} — estável, cacheado.
+    """{produto_id: {nome, sku, cheio, promocional, ativo, apelido, cats}} — estável, cacheado.
     `apelido` é o slug/URL da página do produto na loja (ex. '/camiseta-oversized-brasil');
     variações herdam um apelido lixo — só o produto-pai traz um começando com '/'. É a chave
-    de junção com o `pagePath` do GA4 (Plano 040)."""
+    de junção com o `pagePath` do GA4 (Plano 040). `cats` = ids de categoria do produto na LI
+    (Plano 049) — a LISTA `produto/` já traz `categorias` inline (confirmado 2026-07-06), sem
+    precisar de GET de detalhe por produto."""
     prods = _fetch_all_parallel("produto/")
     precos = _fetch_all_parallel("produto_preco/")
     price_by_pid = {}
@@ -434,8 +436,20 @@ def fetch_catalog() -> dict:
         pr = price_by_pid.get(pid, {})
         cat[pid] = {"nome": p.get("nome") or "(sem nome)", "sku": p.get("sku") or "",
                     "cheio": pr.get("cheio", 0.0), "promocional": pr.get("promocional", 0.0),
-                    "ativo": bool(p.get("ativo")), "apelido": p.get("apelido") or ""}
+                    "ativo": bool(p.get("ativo")), "apelido": p.get("apelido") or "",
+                    "cats": [_last_seg(u) for u in (p.get("categorias") or []) if _last_seg(u)]}
     return cat
+
+
+def fetch_categorias() -> dict:
+    """{categoria_id: {nome, pai}} — árvore de categorias da LI (127 nós, 2026-07-06). Tolerante:
+    falhou → dict vazio (Plano 049 cai no fallback por nome de produto, nunca derruba o pipeline)."""
+    try:
+        rows = _fetch_all_parallel("categoria/")
+    except Exception:
+        return {}
+    return {str(c.get("id")): {"nome": c.get("nome") or "", "pai": _last_seg(c.get("categoria_pai"))}
+            for c in rows if c.get("id") is not None}
 
 
 def fetch_stock() -> dict:
@@ -490,10 +504,19 @@ def collect_all(days: int = RECENT_DAYS, *, max_new_items=None, log=print) -> di
         enrich_items(orders, cache, max_new=max_new_items, log=log)
         _prune_items(cache)
         cat_age = _age_days(cache.get("catalog_synced"))
-        if not cache.get("catalog") or cat_age is None or cat_age >= CATALOG_TTL_DAYS:
-            log("  loja: sincronizando catálogo (nomes+preços de ~15k produtos)...")
+        # invalida o cache também se o catálogo antigo não tiver `cats` (Plano 049) —
+        # sem isso, o campo novo só apareceria depois de o TTL de 7 dias expirar.
+        catalog_sem_cats = bool(cache.get("catalog")) and not any(
+            isinstance(m, dict) and "cats" in m for m in cache["catalog"].values())
+        if not cache.get("catalog") or cat_age is None or cat_age >= CATALOG_TTL_DAYS or catalog_sem_cats:
+            log("  loja: sincronizando catálogo (nomes+preços+categorias de ~15k produtos)...")
             cache["catalog"] = fetch_catalog()
             cache["catalog_synced"] = datetime.now(TZ).isoformat(timespec="seconds")
+        cats_age = _age_days(cache.get("categorias_synced"))
+        if not cache.get("categorias") or cats_age is None or cats_age >= CATALOG_TTL_DAYS:
+            log("  loja: sincronizando árvore de categorias...")
+            cache["categorias"] = fetch_categorias()
+            cache["categorias_synced"] = datetime.now(TZ).isoformat(timespec="seconds")
         _save_cache(cache)
         log("  loja: sincronizando estoque...")
         stock = fetch_stock()
@@ -502,6 +525,7 @@ def collect_all(days: int = RECENT_DAYS, *, max_new_items=None, log=print) -> di
             "orders": orders,
             "items": cache.get("items", {}),
             "catalog": cache.get("catalog", {}),
+            "categorias": cache.get("categorias", {}),
             "stock": stock,
             "counts": {"orders": len(orders), "produtos": len(cache.get("catalog", {})),
                        "estoque": len(stock), "itens_cache": len(cache.get("items", {}))},
