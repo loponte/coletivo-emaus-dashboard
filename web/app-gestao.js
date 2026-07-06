@@ -6,14 +6,16 @@
    backend em api/loja_write.php). Lê via api/loja_proxy.php.
    Limitações da API LI: só filtra por ?ativo= e ?sku= (exato) — nome é IGNORADO. */
 
-const GES_RO = (window.__ROLE === 'analitico'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja)
-const GES_TABS = [
+const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja)
+const GES_TABS_ALL = [
   ['clientes', 'Clientes',        'users'],
   ['vendas',   'Vendas',          'shopping-cart'],
   ['trafego',  'Tráfego × Vendas', 'trending-up'],
   ['produtos', 'Produtos',        'boxes'],
 ];
-let GES_TAB = 'clientes';
+// abas por papel: social só vê o Tráfego×Vendas (decisão do operador 2026-07-06)
+const GES_TABS = (window.__ROLE === 'social') ? GES_TABS_ALL.filter(([k]) => k === 'trafego') : GES_TABS_ALL;
+let GES_TAB = (window.__ROLE === 'social') ? 'trafego' : 'clientes';
 let LOJA = null;
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
 let GA4_WIN = '30d';      // janela ativa da aba Tráfego
