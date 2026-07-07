@@ -291,7 +291,7 @@ async function ensureGa4Daily() {
 }
 
 // Sugestões automáticas do Tráfego×Vendas (regras, sem IA). Calibrável.
-const SUGEST = { estoque_alto: 20, top: 12 };  // "estoque alto" = parado com >= 20 un
+const SUGEST = { estoque_alto: 10, top: 12 };  // "estoque alto" = parado com >= 10 un
 
 function sugestoesTrafego(rows) {
   const est = (r) => (r.estoque == null ? 0 : r.estoque);
