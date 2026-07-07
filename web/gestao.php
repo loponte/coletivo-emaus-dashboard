@@ -39,9 +39,6 @@
         <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
         <nav class="space-y-1 text-sm" id="topnav"></nav>
       </div>
-      <div class="mx-5 my-1 border-t border-line"></div>
-      <p class="px-6 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Seções</p>
-      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1 text-sm" id="nav"></nav>
     </aside>
 
     <!-- ===== MAIN ===== -->
@@ -84,6 +81,8 @@
               </a>
             </div>
           </div>
+          <nav id="ges-menu" aria-label="Seções da Gestão"
+               class="flex gap-1 overflow-x-auto pb-2 -mt-1"></nav>
         </div>
       </header>
 
@@ -116,9 +115,6 @@
       </div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
       <nav id="topnav-mobile" class="space-y-1 text-sm pr-1"></nav>
-      <div class="my-2 border-t border-line"></div>
-      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Seções</p>
-      <nav id="nav-mobile" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
     </aside>
   </div>
 

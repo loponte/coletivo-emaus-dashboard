@@ -104,58 +104,46 @@ async function fetchVariacoes(parentObj) {
 
 async function boot() {
   buildTopNav('gestao');
-  buildGesNav();
+  buildGesMenu();
   bindShellControls();
   applyTheme(currentTheme(), false);
   setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
   loadIdentity();
   try { const r = await fetch('api/data.php?f=loja', { cache: 'no-store' }); if (r.ok) LOJA = await r.json(); } catch (_) {}
   scaffold();
-  bindTabs();
   renderTab();
   lucide.createIcons();
 }
 
-// troca de aba num único ponto: mantém sidebar, drawer e pills mobile sincronizados
+// troca de aba num único ponto: mantém o menu do header sincronizado
 function setGesTab(k) {
   GES_TAB = k;
-  document.querySelectorAll('.ges-nav-link').forEach((a) => {
-    const on = a.dataset.tab === k;
-    a.classList.toggle('active', on);
-    a.classList.toggle('text-slate-400', !on);
-  });
   document.querySelectorAll('.ges-btn').forEach((x) => {
     const on = x.dataset.tab === k;
-    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+    x.classList.toggle('bg-brand-blue', on);
+    x.classList.toggle('text-white', on);
+    x.classList.toggle('text-slate-400', !on);
   });
   renderTab();
 }
 
-// popula o bloco "Seções" da sidebar (desktop) e do drawer (mobile) com as abas da Gestão
-function buildGesNav() {
-  [['nav', false], ['nav-mobile', true]].forEach(([cid, isMobile]) => {
-    const nav = $(cid); if (!nav) return;
-    nav.innerHTML = '';
-    GES_TABS.forEach(([k, label, ico]) => {
-      const a = el('a', 'ges-nav-link nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer '
-        + (k === GES_TAB ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60'));
-      a.href = '#'; a.dataset.tab = k;
-      a.addEventListener('click', (e) => { e.preventDefault(); setGesTab(k); if (isMobile) closeDrawer(); });
-      a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
-      nav.appendChild(a);
-    });
+// popula o menu de abas no header (visível em todas as larguras, rolável no mobile)
+function buildGesMenu() {
+  const nav = $('ges-menu'); if (!nav) return;
+  nav.innerHTML = '';
+  GES_TABS.forEach(([k, label, ico]) => {
+    const b = el('button',
+      'ges-btn shrink-0 cursor-pointer px-3.5 py-2 text-sm rounded-lg '
+      + (k === GES_TAB ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'));
+    b.dataset.tab = k;
+    b.addEventListener('click', () => setGesTab(k));
+    b.innerHTML = `<i data-lucide="${ico}" class="w-4 h-4 inline -mt-0.5 mr-1"></i>${label}`;
+    nav.appendChild(b);
   });
 }
 
 function scaffold() {
-  $('content').innerHTML = `
-    <div class="lg:hidden flex gap-1 overflow-x-auto pb-1 -mx-1 px-1" id="ges-tabs">
-      ${GES_TABS.map(([k, label, ico]) => `<button data-tab="${k}" class="ges-btn shrink-0 cursor-pointer px-3.5 py-2 text-sm rounded-lg ${k === GES_TAB ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}"><i data-lucide="${ico}" class="w-4 h-4 inline -mt-0.5 mr-1"></i>${label}</button>`).join('')}
-    </div>
-    <div id="ges-body" class="mt-2"></div>`;
-}
-function bindTabs() {
-  document.querySelectorAll('.ges-btn').forEach((b) => b.addEventListener('click', () => setGesTab(b.dataset.tab)));
+  $('content').innerHTML = `<div id="ges-body" class="mt-2"></div>`;
 }
 function renderTab() {
   if (GES_TAB === 'clientes') { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Clientes — em breve (Plano 029).</p>'; return; }
@@ -289,6 +277,58 @@ async function renderTrafego() {
   drawTrafego();
 }
 
+// carrega a série diária sob demanda (Plano 058) — ga4.json não traz mais `daily`;
+// só busca ga4_daily.json quando o usuário usa o intervalo custom.
+async function ensureGa4Daily() {
+  if (GA4 && Array.isArray(GA4.daily) && GA4.daily.length) return true;
+  try {
+    const r = await fetch('api/data.php?f=ga4_daily', { cache: 'no-store' });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (GA4) GA4.daily = (j && j.daily) || [];
+    return !!(GA4 && GA4.daily && GA4.daily.length);
+  } catch (_) { return false; }
+}
+
+// Sugestões automáticas do Tráfego×Vendas (regras, sem IA). Calibrável.
+const SUGEST = { estoque_alto: 10, top: 12 };  // "estoque alto" = parado com >= 10 un
+
+function sugestoesTrafego(rows) {
+  const est = (r) => (r.estoque == null ? 0 : r.estoque);
+  const mv = rows.filter((r) => r.quadrante === 'muito_visto_pouco_vendido');
+  // 1) Repor (gap): esgotado + muita visita → a venda trava por falta de estoque
+  const repor = rows.filter((r) => est(r) <= 0)
+    .sort((a, b) => b.views - a.views).slice(0, SUGEST.top);
+  // 2) Promoção: muito visto/pouco vendido COM estoque alto parado → girar
+  const promocao = mv.filter((r) => est(r) >= SUGEST.estoque_alto)
+    .sort((a, b) => est(b) - est(a)).slice(0, SUGEST.top);
+  // 3) Preço/página: muito visto/pouco vendido com estoque normal (baixo/médio)
+  const preco = mv.filter((r) => est(r) > 0 && est(r) < SUGEST.estoque_alto)
+    .sort((a, b) => (b.score_revisar || 0) - (a.score_revisar || 0)).slice(0, SUGEST.top);
+  return { repor, promocao, preco };
+}
+
+function sugRow(r, i) {
+  const url = LOJA_URL + (r.page || '');
+  const est = (r.estoque == null) ? ''
+    : (r.estoque <= 0 ? '<span class="text-brand-red font-medium">esgotado</span>'
+                      : nBR(r.estoque) + ' em estoque');
+  return `<div class="flex items-center gap-2 py-1.5 border-b border-line/40 last:border-0">
+    <span class="text-[11px] text-slate-500 w-5 text-right tnum shrink-0">${i + 1}</span>
+    <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 text-sm text-slate-200 hover:text-brand-blue break-words">${esc(r.nome)}</a>
+    <span class="text-[11px] text-slate-500 tnum shrink-0 text-right">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${est ? ' · ' + est : ''}</span>
+  </div>`;
+}
+
+function sugBloco(titulo, hint, icone, cor, rows) {
+  return `<div class="mb-4 last:mb-0">
+    <div class="flex items-center gap-2 mb-0.5"><i data-lucide="${icone}" class="w-4 h-4" style="color:${cor}"></i>
+      <h4 class="font-display font-semibold text-white text-sm">${titulo} <span class="text-slate-500 font-normal">(${rows.length})</span></h4></div>
+    <p class="text-[11px] text-slate-500 mb-1.5">${hint}</p>
+    <div>${rows.length ? rows.map(sugRow).join('') : '<p class="text-sm text-slate-500 py-2">Nada nesta janela.</p>'}</div>
+  </div>`;
+}
+
 function drawTrafego() {
   const d = GA4 || {};
   if (d.status !== 'ok') {
@@ -300,10 +340,9 @@ function drawTrafego() {
   }
   const wins = d.windows || {};
   if (!wins[GA4_WIN]) GA4_WIN = Object.keys(wins)[0] || '30d';
-  const hasDaily = Array.isArray(d.daily) && d.daily.length > 0;
   let rangeNote = '';
   let w;
-  if (GA4_RANGE && hasDaily) {
+  if (GA4_RANGE && Array.isArray(d.daily) && d.daily.length) {
     let { de, ate } = GA4_RANGE;
     const days = d.daily.map((r) => r.d).sort();
     const min = days[0], max = days[days.length - 1];
@@ -327,17 +366,18 @@ function drawTrafego() {
   </button>`).join('');
   const winBtns = ['7d', '14d', '30d', '60d', '90d'].filter((k) => wins[k]).map((k) =>
     `<button data-gwin="${k}" class="gwin-btn cursor-pointer px-3 py-1.5 text-xs rounded-lg ${(!GA4_RANGE && k === GA4_WIN) ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${k}</button>`).join('');
+  const sug = sugestoesTrafego(cross);
 
   $('ges-body').innerHTML = `
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${winBtns}</div>
-      ${hasDaily ? `<div class="flex items-center gap-2 text-sm flex-wrap">
+      <div class="flex items-center gap-2 text-sm flex-wrap">
         <input id="gtraf-de" type="date" value="${esc(GA4_RANGE?.de || '')}" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
         <span class="text-slate-500">→</span>
         <input id="gtraf-ate" type="date" value="${esc(GA4_RANGE?.ate || '')}" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
         <button id="gtraf-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
         <button id="gtraf-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white ${GA4_RANGE ? '' : 'hidden'}">Limpar</button>
-      </div>` : ''}
+      </div>
       <span id="gtraf-range-note" class="text-xs text-brand-amber w-full sm:w-auto">${esc(rangeNote)}</span>
       <p class="text-[11px] text-slate-500 ml-1 w-full sm:w-auto">visitas do site (GA4) × vendas da Loja, na janela</p>
     </div>
@@ -345,6 +385,7 @@ function drawTrafego() {
       ${GA4_CAT ? `<button id="gtraf-cat-clear" class="shrink-0 px-3 py-2 text-xs rounded-xl text-slate-400 hover:text-white cursor-pointer">Todas</button>` : ''}
     </div>
     <p class="text-[11px] text-slate-600 mb-3">categorias não são exclusivas — um produto pode contar em mais de uma.</p>` : ''}
+    <h3 class="font-display font-semibold text-white text-sm mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões</h3>
     <div class="grid md:grid-cols-2 gap-3">
       <div class="card rounded-2xl p-4 min-w-0">
         <div class="flex items-center gap-2 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 text-brand-amber"></i><h3 class="font-display font-semibold text-white text-sm">Muito visto, pouco vendido</h3></div>
@@ -357,11 +398,23 @@ function drawTrafego() {
         <div>${bc.length ? bc.map((r, i) => trafItem(r, i, C.green, 'conv ' + r.conv_rate + '%')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
       </div>
     </div>
+    <details open class="card rounded-2xl p-4 mt-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="lightbulb" class="w-4 h-4 text-brand-amber"></i>O que fazer
+        <span class="text-[11px] text-slate-500 font-normal ml-1">sugestões automáticas · tráfego × vendas × estoque, na janela</span>
+      </summary>
+      <div class="mt-3">
+        ${sugBloco('Repor estoque', 'Muita procura e esgotado — a venda trava por falta de estoque, não por preço.', 'package', C.red, sug.repor)}
+        ${sugBloco('Sugerir promoção', 'Estoque alto parado com muita visita e pouca saída — girar com promoção.', 'tag', C.amber, sug.promocao)}
+        ${sugBloco('Revisar preço / página', 'Muito visto, pouco vendido, com estoque — provável preço, foto ou página.', 'pencil', C.blue, sug.preco)}
+        <!-- espaço p/ crescer: novos blocos de sugestão entram aqui -->
+      </div>
+    </details>
     <details class="card rounded-2xl p-4 mt-3">
       <summary class="cursor-pointer text-sm text-slate-300">Todos os produtos com tráfego (${cross.length}) · por visitas</summary>
       <div class="mt-3 overflow-x-auto"><table class="w-full text-sm min-w-[640px]">
         <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3"></th><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th><th class="py-1 pr-3 text-right">Estoque</th></tr></thead>
-        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr class="border-t border-line/20"><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
+        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
       </table></div>
     </details>
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
@@ -371,10 +424,14 @@ function drawTrafego() {
   const catClear = $('gtraf-cat-clear');
   if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });
   const apply = $('gtraf-range-apply');
-  if (apply) apply.addEventListener('click', () => {
+  if (apply) apply.addEventListener('click', async () => {
     const de = $('gtraf-de').value, ate = $('gtraf-ate').value;
     if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
     if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
+    apply.textContent = 'Carregando…'; apply.disabled = true;
+    const ok = await ensureGa4Daily();
+    apply.textContent = 'Aplicar'; apply.disabled = false;
+    if (!ok) { alert('Não consegui carregar o histórico diário do tráfego.'); return; }
     GA4_RANGE = { de, ate }; drawTrafego();
   });
   const clear = $('gtraf-range-clear');
