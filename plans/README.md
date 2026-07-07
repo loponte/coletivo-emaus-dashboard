@@ -117,6 +117,40 @@ trilho da Gestão em paralelo.
 
 ---
 
+## 🔄 Lote 2026-07-07 (pedidos do operador 07/07) — AGUARDANDO APROVAÇÃO
+
+Gerados pela skill `improve` contra o commit `de7ae3e`. Fonte: mensagem do operador
+(07/07) + 2 prints (faixa de intervalo recortada em 08/04; linha vazia ao expandir
+variações). **Nenhum código foi tocado** — só planos.
+
+### Mapa: pedido → plano
+| Pedido do operador | Plano | Observação |
+|---|---|---|
+| "o menu, sair da parte de seção e ir pra cima, no header como um menu; tirar a escrita de 'seções', vão ser páginas" | **055** | **reverte o 052** — abas voltam pro header; sidebar fica só com "Páginas" |
+| "na parte de baixo, ao abrir os estoques das variáveis, cria uma linha a mais" | **056** | bug visual na tabela "Todos os produtos" (`<tr>` de detalhe com `border-t` + Preflight collapse) |
+| "duas seções: uma das conversões, outra abaixo com âncora, aberta, fecha ao clicar (vamos crescer embaixo)" + "o Claude sugerir promoções p/ estoque alto muito visto/pouca saída, ver gaps de estoque p/ repor" | **057** | Conversões → "O que fazer" (accordion aberto) → tabela. Sugestões por **regra determinística** (decisão do operador 07/07: sem IA, sempre fresco, cobre o intervalo custom) |
+| "a data só pega a partir de 08.04… tirar essa limitação, senão o calendário é inútil" | **058** | limitação é do DADO (GA4 daily=90d **e** pedidos RECENT_DAYS=95). Estende ambos p/ **1 ano** (decisão do operador); série diária vira arquivo próprio carregado **sob demanda** |
+
+### Decisões tomadas com o operador (2026-07-07, via AskUserQuestion)
+1. **Alcance do calendário = 1 ano** (não 6 meses nem "máximo"); série diária em
+   arquivo próprio `ga4_daily.json` carregado só no uso do intervalo (mitiga peso).
+2. **Sugestões = regras automáticas** (client-side, sobre o cross que já traz
+   tráfego×vendas×estoque) — não IA/Claude. Texto do Claude fica como evolução.
+3. **Layout do Tráfego×Vendas**: Sugestões ("O que fazer") é a 2ª seção colapsável
+   aberta; a tabela "Todos os produtos" segue por último.
+
+### Ordem recomendada do lote (055/056/057/058 tocam `web/app-gestao.js`)
+**055 → 056 → 057 → 058**, um de cada vez (não paralelize os do trilho da Gestão).
+056 (bug) antes de 057 (que reestrutura o mesmo `drawTrafego` e **preserva** o fix).
+058 depois de 057 (ambos mexem no `drawTrafego`/inputs de intervalo).
+
+### Consequência no que já existia
+- **052 → SUPERADO pelo 055**: o operador reverteu a decisão de pôr as abas na
+  sidebar ("Seções"); voltam a ser um menu no header. O 052 continua DONE no
+  histórico, mas seu efeito visual é desfeito pelo 055.
+
+---
+
 ## Ordem de execução & status
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
@@ -172,8 +206,14 @@ trilho da Gestão em paralelo.
 | 049 | Tráfego×Vendas: visão por CATEGORIA (oversized/slimfit/street/boxsized/masc/fem/outlet) | P1 | M | 048 | **DONE** (executado+confirmado com dados reais 2026-07-06; collector: `fetch_catalog` grava `cats` (ids de categoria, já vem na LISTA `produto/`, sem GET extra) + `fetch_categorias()` cacheia a árvore; `ga4_analyze` resolve id→bucket com ancestrais + fallback por nome/slug (`cats_fonte`), agregado `categorias` não-exclusivo por janela. Front: cards de categoria em `drawTrafego()` entre o período e os quadrantes, clique filtra quadrantes+tabela (`GA4_CAT`), botão "Todas" limpa, nota de não-exclusividade, funciona também no modo intervalo custom (048). Validado via Playwright (1280px e 390px, sem estouro). Coleta real rodada (`collect.py --only-loja --only-ga4 --no-ai`): **7 buckets** na janela 30d (masculino 194 produtos/39.159 visitas, outlet 80/23.796, oversized 79/15.157, boxsized 15/11.407, feminino 52/10.062, slimfit 44/5.548, street 17/2.528), só **2,9%** do cross sem bucket (1 produto via fallback por nome) — bem abaixo do teto de 30%. `node --check`/`import loja_api, ga4_analyze` OK) |
 | 050 | Tráfego×Vendas: clique no produto → estoque por variação ao vivo (read-only) | P2 | S | 051, 048, 047 | **DONE** (executado 2026-07-06; chevron nos quadrantes e na tabela "Todos", reusa `varTableRO`/`produtoPorSku`/`fetchVariacoes` do 051, cache `TRAF_VARS` por produto/sessão. Validado ao vivo via Playwright com sessão real (admin) e o proxy da Loja em produção: expandiu grade real de 2 produtos (tamanhos/SKU/estoque/status), confirmado 0 chamadas novas ao reabrir (cache), zero `postWrite` novo. Fix de overflow mobile: `min-w-0` nos cards do grid (a tabela de variação sem isso estourava a largura em 390px — corrigido e reconferido). Aguardando merge) |
 | 051 | Produtos = ESPELHO somente-leitura; saem Estoque/Criar/edição; trava no backend; faxina | P1 | L | — (PRIMEIRO do lote) | **DONE** (executado+revisado 2026-07-06; worktree `worktree-agent-a3d7cb6c2bd2b2bdb`, commits `b464932..d100121`; validado ao vivo com sessão real: gate 403 nas 5 ações + auditoria, 4 abas, variações read-only via `varTableRO`, paginação com meta, faxina jq=0. Aguardando merge) |
-| 052 | Gestão: abas viram "Seções" na sidebar (desktop) + pills compactas no mobile | P2 | S | 051 | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a68c17d4072a5f686` = 051+052 empilhados, commit `00165aa`; validado com Playwright logado em 1280px e 390px. Aguardando merge) |
+| 052 | Gestão: abas viram "Seções" na sidebar (desktop) + pills compactas no mobile | P2 | S | 051 | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a68c17d4072a5f686` = 051+052 empilhados, commit `00165aa`; validado com Playwright logado em 1280px e 390px. Aguardando merge) — ⚠️ **SUPERADO pelo 055** (operador 2026-07-07 reverteu: abas voltam pro header) |
 | 053 | Ficha: prioridade + processos (corte→…→entrega) ticáveis + 5 últimas + abrir todas | P1 | L | — (independente) | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a9461cdf8f8193c8f`, commits `644c3af..bdd4c47`; 1 REVISE na revisão: save sem prioridade gravava 0 — corrigido e verificado. Selo impresso RESOLVIDO (decisão do operador 06/07: margem branca inferior — banda y∈[3350,3495] medida por pixel-scan; commit `b7a82ff`, render conferido: Urgente/Alta imprimem `● PRIORIDADE: …`, Normal não imprime). Aguardando merge) |
+| 054 | Ficha/Produção: (A) clicar no título do card abre popup da ficha (folha A4 read-only) + (B) observação por etapa + (C) data da etapa editável | P1 | M | 053 (no `main`) | **DONE (código)** (executado+revisado 2026-07-07 no worktree `worktree-agent-aa954003020381094`, commits `2884d8c`→`b7edc20`→`a007d3a` sobre `de7ae3e`). Sem migração — `obs`/data no JSON `processo`; ação nova `etapa_meta` (whitelist+`checkdate`+guard "só data se done"+obs≤500+audit, sob CSRF/RBAC já existentes); `processo` preserva `obs` ao desmarcar; `buildOverlay(sheet,pfx,interactive)` parametrizado + `paintSheet` read-only p/ o `#modal-peek`; popover `#modal-etapa` (data editável só se concluída + observação). **1 REVISE na revisão** (corrigido+reconferido): `paintSheet` vazava `vals`/`checks`/`cores` da ficha anterior entre previews sucessivos (overlay reusado via `PEEK_BUILT`, sem reset) → bloco de limpeza no topo (`a007d3a`). Escopo limpo (só os 3 arquivos), `php -l`×2 + `node --check` ok (re-rodados pelo revisor). UX (skill ui-ux-pro-max): aria-label + cursor-pointer nos botões-ícone. **Validação visual ao vivo FEITA 2026-07-07** (Playwright no worktree servido c/ DB descartável + 2 fichas semeadas, admin dev-login; nenhum toque no `.painel-data` real): preview A4 read-only renderiza (cores/grade/etiquetas/prioridade, `container-type:size` OK), **fix do vazamento confirmado** (abrir ficha A→B não herda nada), marca/modelo condicionais (WALK+infantil vs Emaús+adulto), popover data+obs (data só em etapa concluída, dica em pendente), **`etapa_meta` round-trip persistiu no DB + audit `ficha_etapa_meta`**, obs em etapa pendente grava `{"obs":…}` sem `done`, mobile 390px sem estouro horizontal, 0 erros de console. **APROVADO — aguardando só o merge (decisão do operador).** |
+
+| 055 | Gestão: abas viram menu no header (tira "Seções" da sidebar) — reverte o 052 | P2 | M | — (trilho Gestão 055–058) | **DONE (código)** (executado+revisado 2026-07-07; worktree `agent-aca55c472cb21f98b`, commit `e8877c1`; done criteria re-rodados pelo revisor: greps limpos, `php -l`/`node --check` ok, escopo só `gestao.php`+`app-gestao.js`. **Pendente:** validação visual desktop/mobile logado. Aguardando merge) |
+| 056 | Tráfego×Vendas: sumir a linha vazia extra ao expandir variações na tabela | P2 | S | — (rode antes do 057) | **DONE (código)** (executado+revisado 2026-07-07; commit `5818611`; Step 1 aplicado — `<tr>` de detalhe sem `border-line/20`; Step 3 (fix robusto) NÃO foi preciso pela causa-raiz (tr sem borda + td `display:none` colapsa). **Pendente:** confirmar visualmente que a faixa sumiu; se persistir, aplicar Step 3 do plano. Aguardando merge) |
+| 057 | Tráfego×Vendas: seções (Conversões → "O que fazer" accordion → tabela) + sugestões por regra | P1 | M | 056 | **DONE (código)** (executado+revisado 2026-07-07; commit `33c186a`; `sugestoesTrafego`/`sugRow`/`sugBloco` + 3 seções; **preserva** o fix do 056; `node --check` ok, ordem confirmada por grep. **Pendente:** validação visual (abrir/fechar, recalcular por janela/categoria/intervalo, mobile). Aguardando merge) |
+| 058 | Tráfego×Vendas: calendário cobre 1 ano (série diária em `ga4_daily.json`, sob demanda) | P1 | L | 057 | **DONE (código, Steps 1-6)** (executado+revisado 2026-07-07; commits `4b16a50`+`aa24493`; GA4 365d + pedidos 365d/keep 6000 + `pages_90d`→`page_to_prod` + `ga4_daily.json` separado (`pop` antes do `**body`) + `roles.php` + front sob demanda (`ensureGa4Daily`, funciona antes E depois da recoleta); imports Python + `php -l` + `node --check` ok. **Pendente do operador:** Step 7 = coleta real (`collect.py --only-ga4 --no-ai`) + conferir `ga4_daily.json`/calendário antes de 08/04. Aguardando merge) |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
 
