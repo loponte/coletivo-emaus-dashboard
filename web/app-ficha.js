@@ -682,6 +682,15 @@ function setPeekImage(pfx, key, dataUrl) {
 function paintSheet(pfx, d) {
   d = d || {};
   const g = (id) => $(pfx + id);
+  // Plano 054: limpa tudo antes de pintar — o overlay do #pk-sheet é construído
+  // uma vez (PEEK_BUILT) e reusado a cada openPeek; sem isso, campos ausentes no
+  // payload atual retêm o valor do preview anterior (vals/checks/cores).
+  Object.keys(VALUES).forEach((k) => { const el = g('ov-' + k); if (el) el.textContent = ''; });
+  Object.keys(CHECKS).forEach((k) => { const x = g('ovx-' + k); if (x) x.classList.remove('on'); });
+  [0, 1, 2, 3, 4].forEach((i) => {
+    const circ = g('ovcor-' + i); if (circ) { circ.style.background = '#fff'; circ.classList.add('empty'); }
+    const cod  = g('ovcod-' + i); if (cod) cod.textContent = '';
+  });
   const src = LOGO_SRC[d.brand] || LOGO_SRC.emaus;
   ['header', 'tagless'].forEach((k) => { const el = g('ovlogo-' + k); if (el) el.style.backgroundImage = `url('${src}')`; });
   const sizes = SIZE_SETS[d.modelo] || SIZE_SETS.adulto;
