@@ -41,6 +41,8 @@ _TIMEOUT = 60
 # janela dos dois lados. Janelas novas NÃO disparam IA nova: llm.py itera tuplas fixas ("7d","30d","90d").
 WINDOWS = {"7d": 7, "14d": 14, "30d": 30, "60d": 60, "90d": 90}
 
+DAILY_LOOKBACK_DAYS = 365   # série diária p/ o intervalo custom (Plano 058); antes: 90
+
 
 def _sa_info() -> dict | None:
     """Carrega o dict da conta de serviço de GA4_SA_JSON (caminho) ou GA4_SA_JSON_B64."""
@@ -174,7 +176,7 @@ def collect_all(windows: dict | None = None) -> dict:
         for label, days in windows.items():
             dr = _date_range(days)
             out["windows"][label] = {"pages": _pages(dr), "channels": _channels(dr)}
-        out["daily"] = _daily_pages(_date_range(90))
+        out["daily"] = _daily_pages(_date_range(DAILY_LOOKBACK_DAYS))
     except RuntimeError as exc:
         return {"status": "error", "reason": str(exc)}
     return out
