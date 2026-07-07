@@ -1,5 +1,30 @@
 # Plan 029: Aba Clientes (principal da Gestão) — render ao vivo, recortes Top 20/Atacado/Inativos, ordenação por coluna
 
+> **🔁 Reancoragem 2026-07-07 (v2 — contra o main `c9ee66b`, verificada ao vivo)** — Escrito contra
+> `e4142c9`. Uma reancoragem v1 (contra `de7ae3e`) ficou **obsoleta**: falava em "052 Seções na
+> sidebar", mas o **Plano 055 reverteu isso** — as abas da Gestão hoje são um **menu no header**
+> (`buildGesMenu` → `#ges-menu`/`.ges-btn`, `app-gestao.js:130-142`). O que muda para você:
+> - **Ponto de inserção:** substitua o placeholder do ramo `clientes` em `renderTab()`
+>   (`app-gestao.js:148`: "Clientes — em breve (Plano 029)"). O dispatch por aba **não mudou**.
+> - **Fonte de dados:** `LOJA.clientes` = **1156** clientes no snapshot (`api/data.php?f=loja`, já
+>   carregado no `boot()`). O proxy `cliente/` **continua não liberado** (`loja_proxy.php:13` só tem
+>   `produto/produto_estoque/produto_preco/pedido/marca/categoria`) → use o snapshot, como manda o
+>   Step 1. Confirmado ao vivo (não tente liberar o proxy).
+> - **Recorte "Atacado" (decisão do operador 07-07):** hoje só **2 de 1156** clientes têm
+>   `atacado=true`. Causa-raiz confirmada: `collector/loja_analyze.py:217,239` define atacado =
+>   "algum pedido via **motoboy**", e a loja migrou p/ SEDEX/PAC/Uber (só 2 pedidos motoboy restam).
+>   **Decisão:** **mantenha** o recorte lendo `c.atacado` + **nota discreta** quando vier vazio/pouco;
+>   a correção da ORIGEM é o **Plano 059** (collector). NÃO invente heurística no front. Referência:
+>   Inativos=**309**, Top 20 por `total_gasto` desc.
+> - **Helpers a portar** (não existem em app-gestao/app-shared): `cliUrl`/`liLink` (link pro painel LI;
+>   `app-loja.js:22-23`; `LI_BASE='https://app.lojaintegrada.com.br/painel'`, só id numérico) e o
+>   estado `CLI_FILTER/CLI_PER/CLI_PAGE` (`app-loja.js:29-31`). `esc/nf/brl/dmy/el/$` já vêm de
+>   `app-shared.js`; `gesTag(txt,hex)` já existe em `app-gestao.js:26`.
+> - **Estilo (padrão NOVO da Gestão, NÃO o da `loja.php` velha):** cards `rounded-2xl`, `gesTag` para
+>   pílulas, tabela dentro de `overflow-x-auto` com `min-w-[…]`; consistência visual com Produtos/Tráfego.
+> - **Helper de ordenação:** não existe no main (grep `sortRows/sortableTh/bindSort` = vazio) → crie
+>   em `app-shared.js` como planejado; o **Plano 030 reusa**. Neste ciclo 029 e 030 vão **juntos**.
+
 > **Executor instructions**: Siga passo a passo, rode cada verificação, e em
 > qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
 >

@@ -22,6 +22,11 @@ let GA4_WIN = '30d';      // janela ativa da aba Tráfego (7/14/30/60/90d — se
 let GA4_CAT = null;       // bucket de categoria selecionado na aba Tráfego (Plano 049)
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
+// Links pro painel da Loja Integrada (portado de app-loja.js — Planos 029/030). Só linka id numérico.
+const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
+const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id}/detalhar` : null;
+const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
+
 /* ---------- helpers ---------- */
 function gesTag(text, hex) {
   return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium" style="background:${hex}22;color:${hex};border:1px solid ${hex}55">${esc(text)}</span>`;
@@ -145,10 +150,344 @@ function scaffold() {
   $('content').innerHTML = `<div id="ges-body" class="mt-2"></div>`;
 }
 function renderTab() {
-  if (GES_TAB === 'clientes') { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Clientes — em breve (Plano 029).</p>'; return; }
-  if (GES_TAB === 'vendas')   { $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Vendas — em breve (Plano 030).</p>'; return; }
+  if (GES_TAB === 'clientes') return renderClientes();
+  if (GES_TAB === 'vendas')   return renderVendas();
   if (GES_TAB === 'trafego') return renderTrafego();
   if (GES_TAB === 'produtos') return renderProdutos();
+}
+
+/* ====================== CLIENTES (Plano 029) — snapshot LOJA.clientes, somente leitura ======================
+   A base de tudo (reunião nº 5). Recortes Todos/Top 20/Atacado/Inativos, ordenação por coluna
+   (helper compartilhado sortRows/sortableTh/bindSort em app-shared.js) e paginação. O proxy não
+   libera `cliente`, então a lista vem do snapshot do collector (api/data.php?f=loja). */
+let CLI_FILTER = 'todos';
+let CLI_PER = 25;
+let CLI_PAGE = 1;
+let CLI_SORT = { key: null, dir: -1 };
+let CLI_BUSCA = '';
+// accessors numéricos p/ ordenar (o caso da reunião é "Total gasto")
+const CLI_ACC = {
+  dias_sem_comprar: (c) => Number(c.dias_sem_comprar || 0),
+  total_pedidos: (c) => Number(c.total_pedidos || 0),
+  total_gasto: (c) => Number(c.total_gasto || 0),
+};
+
+function clientesAll() { return (LOJA && LOJA.clientes) || []; }
+function clientesFiltrados() {
+  let rows = clientesAll();
+  if (CLI_BUSCA) {
+    const q = CLI_BUSCA.toLowerCase();
+    rows = rows.filter((c) => String(c.nome_completo || '').toLowerCase().includes(q));
+  }
+  if (CLI_FILTER === 'top20') return [...rows].sort((a, b) => (b.total_gasto || 0) - (a.total_gasto || 0)).slice(0, 20);
+  if (CLI_FILTER === 'atacado') return rows.filter((c) => !!c.atacado);   // flag da LI (origem corrige no Plano 059)
+  if (CLI_FILTER === 'inativos') return rows.filter((c) => c.inativo);
+  return rows;
+}
+
+// Shell da aba: recortes + busca + export. Montado ao entrar na aba; a tabela redesenha em drawClientes.
+function renderClientes() {
+  const recortes = [['todos', 'Todos'], ['top20', 'Top 20'], ['atacado', 'Atacado'], ['inativos', 'Inativos']];
+  const recBtns = recortes.map(([k, label]) =>
+    `<button data-cli="${k}" class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg ${k === CLI_FILTER ? 'bg-brand-blue text-white' : 'text-slate-400'}">${label}</button>`).join('');
+  $('ges-body').innerHTML = `
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Clientes</h3>
+        <span id="cli-count" class="text-[11px] text-slate-500"></span>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center mb-3">
+        <div class="flex gap-1" id="cli-filtros">${recBtns}</div>
+        <input id="cli-busca" value="${esc(CLI_BUSCA)}" placeholder="buscar por nome" class="flex-1 min-w-[180px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="cli-export" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
+      </div>
+      <div id="cli-nota"></div>
+      <div class="overflow-x-auto"><div id="cli-table"></div></div>
+      <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
+    </div>`;
+  document.querySelectorAll('#cli-filtros .cli-btn').forEach((b) => b.addEventListener('click', () => {
+    CLI_FILTER = b.dataset.cli; CLI_PAGE = 1;
+    document.querySelectorAll('#cli-filtros .cli-btn').forEach((x) => {
+      const on = x.dataset.cli === CLI_FILTER;
+      x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+    });
+    drawClientes();
+  }));
+  const busca = $('cli-busca');
+  if (busca) busca.addEventListener('input', () => { CLI_BUSCA = busca.value.trim(); CLI_PAGE = 1; drawClientes(); });
+  const exp = $('cli-export');
+  if (exp) exp.addEventListener('click', exportClientesCSV);
+  drawClientes();
+  lucide.createIcons();
+}
+
+function drawClientes() {
+  const all = clientesFiltrados();
+  const total = all.length;
+  if ($('cli-count')) $('cli-count').textContent = `· ${nf(total)} no filtro`;
+  // nota discreta: a flag atacado marca pouquíssimos clientes hoje (origem quebrada — Plano 059)
+  const nota = $('cli-nota');
+  if (nota) nota.innerHTML = (CLI_FILTER === 'atacado')
+    ? '<p class="text-[11px] text-slate-500 mb-2">Poucos clientes marcados como atacado — a classificação vem da Loja Integrada. Correção da origem no Plano 059.</p>'
+    : '';
+  const rows = sortRows(all, CLI_SORT, CLI_ACC);
+  const noPage = CLI_FILTER === 'top20';                 // Top 20 são 20 — não pagina
+  const pages = noPage ? 1 : Math.max(1, Math.ceil(total / CLI_PER));
+  if (CLI_PAGE > pages) CLI_PAGE = pages;
+  const slice = noPage ? rows : rows.slice((CLI_PAGE - 1) * CLI_PER, CLI_PAGE * CLI_PER);
+  const tbl = $('cli-table');
+  if (!slice.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Nenhum cliente no filtro.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
+  const body = slice.map((c) => `<tr class="border-t border-line">
+    <td class="py-2 pr-4 text-white">${liLink(cliUrl(c.cliente_id), esc(c.nome_completo || '—'))}</td>
+    <td class="py-2 pr-4">${c.atacado ? gesTag('Atacado', C.amber) : gesTag('Varejo', C.slate)}</td>
+    <td class="py-2 pr-4">${c.inativo ? gesTag('inativo', C.red) : gesTag('ativo', C.green)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.dias_sem_comprar)} dias</td>
+    <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
+    <td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td></tr>`).join('');
+  tbl.innerHTML = `<table class="w-full text-sm min-w-[680px]">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
+      <th class="pb-2 pr-4 font-medium">Situação</th>${sortableTh('Sem comprar', 'dias_sem_comprar', CLI_SORT)}
+      <th class="pb-2 pr-4 font-medium">Última compra</th>${sortableTh('Pedidos', 'total_pedidos', CLI_SORT)}
+      ${sortableTh('Total gasto', 'total_gasto', CLI_SORT)}</tr></thead><tbody>${body}</tbody></table>`;
+  bindSort(tbl, CLI_SORT, drawClientes);
+  drawCliPager(noPage ? 1 : pages);
+}
+
+function drawCliPager(pages) {
+  const wrap = $('cli-pager'); if (!wrap) return;
+  if (pages <= 1) { wrap.innerHTML = ''; return; }
+  const btn = (label, page, on, dis) =>
+    `<button class="cli-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
+  const span = 9;
+  let start = Math.max(1, CLI_PAGE - Math.floor(span / 2));
+  let end = Math.min(pages, start + span);
+  start = Math.max(1, end - span);
+  let html = btn('‹', CLI_PAGE - 1, false, CLI_PAGE === 1);
+  if (start > 1) html += btn('1', 1, CLI_PAGE === 1, false) + '<span class="text-slate-600 px-1">…</span>';
+  for (let p = start; p <= end; p++) html += btn(String(p), p, p === CLI_PAGE, false);
+  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, CLI_PAGE === pages, false);
+  html += btn('›', CLI_PAGE + 1, false, CLI_PAGE === pages);
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.cli-page[data-page]').forEach((b) =>
+    b.addEventListener('click', () => { CLI_PAGE = parseInt(b.dataset.page, 10); drawClientes(); }));
+}
+
+// Exporta os clientes do FILTRO atual para CSV (Excel pt-BR: BOM UTF-8 + ';'). Portado de app-loja.js.
+function exportClientesCSV() {
+  const rows = clientesFiltrados();
+  const cols = [
+    ['Cliente', (c) => c.nome_completo || ''],
+    ['Tipo', (c) => (c.atacado ? 'Atacado' : 'Varejo')],
+    ['Situação', (c) => (c.inativo ? 'Inativo' : 'Ativo')],
+    ['Forma de entrega', (c) => (c.formas_entrega || []).join(' / ')],
+    ['Dias sem comprar', (c) => (c.dias_sem_comprar ?? '')],
+    ['Última compra', (c) => dmy(c.ultima_compra)],
+    ['Pedidos', (c) => (c.total_pedidos ?? '')],
+    ['Total gasto (R$)', (c) => (c.total_gasto ?? 0).toFixed(2).replace('.', ',')],
+  ];
+  const csvEsc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const head = cols.map((c) => csvEsc(c[0])).join(';');
+  const bodyCsv = rows.map((c) => cols.map(([, f]) => csvEsc(f(c))).join(';')).join('\r\n');
+  const csv = '﻿' + head + '\r\n' + bodyCsv;       // BOM + CRLF
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `clientes-${CLI_FILTER}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ====================== VENDAS (Plano 030) — "Listar pedidos" ao vivo, somente leitura ======================
+   Sem sub-abas (a "Criar pedido"/Plano 031 foi REJEITADA — o painel é espelho 100% leitura). Tabela com
+   as colunas da própria Loja Integrada (Nº · Data · Cliente · Situação · Envio · Pagamento · Total · Itens),
+   11 filtros, ordenação por coluna e detalhe do pedido (snapshot) ao clicar na linha. */
+const PED_F = { numero: '', de: '', ate: '', email: '', situacao: '', forma_pagamento: '', forma_envio: '', cep: '', rastreamento: '', sku: '', cupom: '', utm: '' };
+let PED_PER = 25;
+let PED_PAGE = 1;
+let PED_SORT = { key: null, dir: -1 };
+let PED_EXPANDED = null;   // numero do pedido com detalhe aberto
+const PED_ACC = { numero: (p) => Number(p.numero || 0), total: (p) => Number(p.total || 0), data: (p) => String(p.data || '') };
+const PED_BIND = [['pf-numero', 'numero'], ['pf-de', 'de'], ['pf-ate', 'ate'], ['pf-email', 'email'],
+  ['pf-situacao', 'situacao'], ['pf-forma_pagamento', 'forma_pagamento'], ['pf-forma_envio', 'forma_envio'],
+  ['pf-cep', 'cep'], ['pf-rastreamento', 'rastreamento'], ['pf-sku', 'sku'], ['pf-cupom', 'cupom'], ['pf-utm', 'utm']];
+
+function pedidosAll() { return (LOJA && LOJA.pedidos) || []; }
+function pedidosFiltrados() {
+  const f = PED_F;
+  const inc = (v, q) => String(v == null ? '' : v).toLowerCase().includes(q.toLowerCase());
+  return pedidosAll().filter((p) => {
+    if (f.numero && !inc(p.numero, f.numero)) return false;
+    const d = String(p.data || '').slice(0, 10);
+    if (f.de && (!d || d < f.de)) return false;
+    if (f.ate && (!d || d > f.ate)) return false;
+    if (f.email && !inc(p.email, f.email)) return false;
+    if (f.situacao && p.situacao !== f.situacao) return false;
+    if (f.forma_pagamento && p.forma_pagamento !== f.forma_pagamento) return false;
+    if (f.forma_envio && p.forma_envio !== f.forma_envio) return false;
+    if (f.cep && !inc(String(p.cep || '').replace(/\D/g, ''), f.cep.replace(/\D/g, ''))) return false;
+    if (f.rastreamento && !inc(p.rastreamento, f.rastreamento)) return false;
+    if (f.sku && !(p.skus || []).some((s) => inc(s, f.sku))) return false;
+    if (f.cupom && !inc(p.cupom, f.cupom)) return false;
+    if (f.utm && !inc(p.utm_campaign, f.utm)) return false;
+    return true;
+  });
+}
+
+// Popula os <select> de Situação/Forma de pagamento/Forma de envio com os valores distintos.
+function fillPedidoSelects() {
+  const distinct = (key) => [...new Set(pedidosAll().map((p) => p[key]).filter(Boolean))]
+    .sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
+  [['pf-situacao', 'situacao'], ['pf-forma_pagamento', 'forma_pagamento'], ['pf-forma_envio', 'forma_envio']].forEach(([id, key]) => {
+    const sel = $(id); if (!sel) return;
+    sel.innerHTML = '<option value="">Todas</option>' + distinct(key).map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    if (PED_F[key]) sel.value = PED_F[key];
+  });
+}
+
+// Ramo `vendas` → direto na listagem (sem sub-abas; Plano 031 rejeitado).
+function renderVendas() { return renderListarPedidos(); }
+
+function renderListarPedidos() {
+  const inp = (id, ph, type) => `<input id="${id}"${type ? ` type="${type}"` : ''} value="${esc(PED_F[PED_BIND.find(([i]) => i === id)[1]])}" placeholder="${esc(ph)}" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">`;
+  const sel = (id) => `<select id="${id}" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue"></select>`;
+  $('ges-body').innerHTML = `
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="shopping-cart" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Vendas</h3>
+        <span id="ped-count" class="text-[11px] text-slate-500"></span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-3">
+        ${inp('pf-numero', 'Nº do pedido')}
+        ${inp('pf-de', 'De', 'date')}
+        ${inp('pf-ate', 'Até', 'date')}
+        ${inp('pf-email', 'E-mail')}
+        ${sel('pf-situacao')}
+        ${sel('pf-forma_pagamento')}
+        ${sel('pf-forma_envio')}
+        ${inp('pf-cep', 'CEP')}
+        ${inp('pf-rastreamento', 'Rastreamento')}
+        ${inp('pf-sku', 'SKU')}
+        ${inp('pf-cupom', 'Cupom')}
+        ${inp('pf-utm', 'Campanha (UTM)')}
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="ped-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white text-sm">Limpar</button>
+        <span class="text-[11px] text-slate-500">clique numa linha para ver o detalhe (snapshot · somente leitura)</span>
+      </div>
+    </div>
+    <div class="card rounded-2xl p-2 sm:p-4 mt-3">
+      <div class="overflow-x-auto"><div id="ped-table"></div></div>
+      <div id="ped-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
+    </div>`;
+  fillPedidoSelects();
+  PED_BIND.forEach(([id, key]) => {
+    const e = $(id); if (!e) return;
+    const ev = (e.tagName === 'SELECT' || e.type === 'date') ? 'change' : 'input';
+    e.addEventListener(ev, () => { PED_F[key] = e.value.trim(); PED_PAGE = 1; drawPedidos(); });
+  });
+  const clr = $('ped-clear');
+  if (clr) clr.addEventListener('click', () => {
+    Object.keys(PED_F).forEach((k) => { PED_F[k] = ''; });
+    PED_BIND.forEach(([id]) => { const e = $(id); if (e) e.value = ''; });
+    PED_PAGE = 1; drawPedidos();
+  });
+  drawPedidos();
+  lucide.createIcons();
+}
+
+function rowPedido(p) {
+  const itens = (p.itens || []).map((i) => `${i.qtd}× ${esc(i.nome || i.sku || '—')}`).join(' · ');
+  const motoboy = String(p.forma_envio || '').toLowerCase() === 'motoboy';
+  const num = String(p.numero ?? '');
+  const expanded = num !== '' && PED_EXPANDED === num;
+  const main = `<tr class="ped-row border-t border-line align-top cursor-pointer hover:bg-ink-700/30" data-num="${esc(num)}">
+    <td class="py-2 pr-4 text-white tnum">${esc(p.numero ?? '—')}</td>
+    <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data)}</td>
+    <td class="py-2 pr-4 text-white">${liLink(cliUrl(p.cliente_id), esc(p.cliente_nome || '—'))}<br><span class="text-[11px] text-slate-500">${esc(p.email || '')}</span></td>
+    <td class="py-2 pr-4">${gesTag(p.situacao || '—', C.slate)}</td>
+    <td class="py-2 pr-4 text-slate-300">${motoboy ? gesTag(p.forma_envio, C.amber) : esc(p.forma_envio || '—')}</td>
+    <td class="py-2 pr-4 text-slate-400">${esc(p.forma_pagamento || '—')}</td>
+    <td class="py-2 pr-4 text-white tnum whitespace-nowrap">${brl(p.total)}</td>
+    <td class="py-2 text-[11px] text-slate-500 max-w-[260px] truncate" title="${itens}">${itens}</td></tr>`;
+  if (!expanded) return main;
+  return main + `<tr class="bg-ink-700/20"><td colspan="8" class="px-3 pb-3 pt-1">${detalhePedido(p)}</td></tr>`;
+}
+
+// Detalhe read-only do snapshot: itens completos + destino/cupom/utm/rastreamento (Plano 030 Step 3, sem proxy).
+function detalhePedido(p) {
+  const itens = (p.itens || []);
+  const linhas = itens.length
+    ? itens.map((i) => `<div class="flex items-center gap-2 py-1 border-b border-line/40 last:border-0">
+        <span class="text-slate-400 tnum w-8 shrink-0">${nf(i.qtd)}×</span>
+        <span class="text-slate-200 flex-1 min-w-0 break-words">${esc(i.nome || i.sku || '—')}</span>
+        <span class="text-[11px] text-slate-500 shrink-0">${esc(i.sku || '')}</span>
+        <span class="text-slate-300 tnum whitespace-nowrap shrink-0">${brl(i.subtotal)}</span>
+      </div>`).join('')
+    : '<p class="text-xs text-slate-500">Sem itens no snapshot.</p>';
+  const meta = [];
+  const local = [p.cidade, p.estado].filter(Boolean).join(' / ');
+  if (local) meta.push(['Destino', local]);
+  if (p.cep) meta.push(['CEP', p.cep]);
+  if (p.rastreamento) meta.push(['Rastreamento', p.rastreamento]);
+  if (p.cupom) meta.push(['Cupom', p.cupom]);
+  if (p.utm_campaign) meta.push(['Campanha', p.utm_campaign]);
+  const metaHtml = meta.map(([k, v]) => `<span class="text-[11px] text-slate-500 mr-3"><span class="text-slate-600">${k}:</span> ${esc(v)}</span>`).join('');
+  return `<div class="rounded-xl bg-ink-700/40 p-3">
+    <div class="mb-2">${linhas}</div>
+    ${metaHtml ? `<div class="flex flex-wrap">${metaHtml}</div>` : ''}
+    <p class="text-[11px] text-slate-600 mt-2">detalhe do snapshot · somente leitura</p>
+  </div>`;
+}
+
+function drawPedidos() {
+  const all = sortRows(pedidosFiltrados(), PED_SORT, PED_ACC);
+  const total = all.length;
+  if ($('ped-count')) $('ped-count').textContent = `· ${nf(total)} no filtro`;
+  const pages = Math.max(1, Math.ceil(total / PED_PER));
+  if (PED_PAGE > pages) PED_PAGE = pages;
+  const slice = all.slice((PED_PAGE - 1) * PED_PER, PED_PAGE * PED_PER);
+  const tbl = $('ped-table');
+  if (!slice.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Nenhum pedido no filtro.</p>'; if ($('ped-pager')) $('ped-pager').innerHTML = ''; return; }
+  const body = slice.map(rowPedido).join('');
+  tbl.innerHTML = `<table class="w-full text-sm min-w-[920px]">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      ${sortableTh('Nº', 'numero', PED_SORT)}${sortableTh('Data', 'data', PED_SORT)}
+      <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Situação</th>
+      <th class="pb-2 pr-4 font-medium">Envio</th><th class="pb-2 pr-4 font-medium">Pagamento</th>
+      ${sortableTh('Total', 'total', PED_SORT)}<th class="pb-2 font-medium">Itens</th></tr></thead>
+    <tbody>${body}</tbody></table>`;
+  tbl.querySelectorAll('.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;                 // não intercepta o link do cliente
+    const n = tr.dataset.num;
+    PED_EXPANDED = (PED_EXPANDED === n) ? null : n;
+    drawPedidos();
+  }));
+  bindSort(tbl, PED_SORT, drawPedidos);
+  drawPedPager(pages);
+  lucide.createIcons();
+}
+
+function drawPedPager(pages) {
+  const wrap = $('ped-pager'); if (!wrap) return;
+  if (pages <= 1) { wrap.innerHTML = ''; return; }
+  const btn = (label, page, on, dis) =>
+    `<button class="ped-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
+  const span = 9;
+  let start = Math.max(1, PED_PAGE - Math.floor(span / 2));
+  let end = Math.min(pages, start + span);
+  start = Math.max(1, end - span);
+  let html = btn('‹', PED_PAGE - 1, false, PED_PAGE === 1);
+  if (start > 1) html += btn('1', 1, PED_PAGE === 1, false) + '<span class="text-slate-600 px-1">…</span>';
+  for (let p = start; p <= end; p++) html += btn(String(p), p, p === PED_PAGE, false);
+  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, PED_PAGE === pages, false);
+  html += btn('›', PED_PAGE + 1, false, PED_PAGE === pages);
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.ped-page[data-page]').forEach((b) =>
+    b.addEventListener('click', () => { PED_PAGE = parseInt(b.dataset.page, 10); drawPedidos(); }));
 }
 
 /* ============ TRÁFEGO × VENDAS (GA4 × Loja — Plano 040) ============
