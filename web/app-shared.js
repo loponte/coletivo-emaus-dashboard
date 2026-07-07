@@ -156,6 +156,37 @@ function awaitingCard(opts) {
     </div>`;
 }
 
+// ---------- ordenação de tabela reusável (Planos 029/030) ----------
+// Cabeçalho clicável compartilhado entre Clientes e Vendas na Gestão.
+// state: { key: string|null, dir: 1|-1 }  (dir 1 = crescente, -1 = decrescente)
+function sortRows(rows, state, accessors) {
+  if (!state.key) return rows;
+  const get = accessors[state.key] || ((r) => r[state.key]);
+  return [...rows].sort((a, b) => {
+    const va = get(a), vb = get(b);
+    const na = typeof va === 'number', nb = typeof vb === 'number';
+    const cmp = (na && nb) ? (va - vb)
+      : String(va ?? '').localeCompare(String(vb ?? ''), 'pt-BR', { numeric: true });
+    return cmp * state.dir;
+  });
+}
+// th clicável: label + seta conforme o estado. onclick chama toggleSort + re-render (via bindSort).
+function sortableTh(label, key, state) {
+  const active = state.key === key;
+  const arrow = active ? (state.dir === -1 ? ' ↓' : ' ↑') : '';
+  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white" data-sort="${key}">${esc(label)}${arrow}</th>`;
+}
+function bindSort(container, state, onChange) {
+  if (!container) return;
+  container.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+    const k = th.dataset.sort;
+    if (state.key !== k) { state.key = k; state.dir = -1; }        // 1º clique: decrescente
+    else if (state.dir === -1) state.dir = 1;                       // 2º: crescente
+    else { state.key = null; state.dir = -1; }                      // 3º: limpa
+    onChange();
+  }));
+}
+
 // ---------- Chart.js helpers ----------
 // Barras: no DARK vira gradiente vertical/horizontal neon; no LIGHT mantém sólido (sem regressão).
 function _isLight() { return document.documentElement.classList.contains('light'); }

@@ -1,5 +1,24 @@
 # Plan 030: Aba Vendas — "Listar pedidos" ao vivo + ordenação por coluna
 
+> **🔁 Reancoragem 2026-07-07 (v2 — contra o main `c9ee66b`, verificada ao vivo)** — Escrito contra
+> `e4142c9`. A v1 (contra `de7ae3e`) falava em "052 sidebar"; o **Plano 055 reverteu** — abas viraram
+> menu no **header** (`#ges-menu`). O que muda:
+> - **A sub-aba "Criar pedido" está CANCELADA** (Plano 031 → **REJECTED**, decisão do operador 07-07:
+>   painel é espelho 100% leitura; pedidos criam-se só na própria LI). A aba Vendas é **só "Listar
+>   pedidos"** — **NÃO** monte o mini-shell de sub-abas nem o stub "Criar" do Step 1; vá direto ao
+>   `renderListarPedidos()` no ramo `vendas` (`app-gestao.js:149`).
+> - **Ponto de inserção:** substitua o placeholder do ramo `vendas` em `renderTab()` (`:149`).
+> - **Dados:** `LOJA.pedidos` = **1273** pedidos no snapshot; campos confirmados ao vivo:
+>   `numero/data/total/situacao/cliente_nome/cliente_id/email/forma_envio/forma_pagamento/
+>   rastreamento/cep/cidade/estado/cupom/utm_campaign/skus[]/itens[]` (item: `nome/sku/qtd/subtotal/produto_id`).
+> - **Proxy:** `pedido` **está liberado** (`loja_proxy.php:13`) → o detalhe ao vivo (Step 3) é viável.
+> - **Helper de ordenação** (`sortRows/sortableTh/bindSort`): criado pelo **029** em `app-shared.js`.
+>   Neste ciclo 029 e 030 são implementados **juntos** (mesmo executor, mesmo arquivo `app-gestao.js`).
+> - **Helpers a portar:** `cliUrl`/`liLink` (`app-loja.js:22-23`) e o estado `PED_F/PED_PER/PED_PAGE`
+>   (`app-loja.js:33-35`). Colunas idênticas à LI: **Nº · Data · Cliente · Situação · Envio ·
+>   Pagamento · Total · Itens**. "Motoboy" pinta âmbar (`app-loja.js:492,498`).
+> - **Estilo:** padrão NOVO da Gestão (cards `rounded-2xl`, `gesTag`), não o da `loja.php`.
+
 > **Executor instructions**: Siga passo a passo, rode cada verificação, e em
 > qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
 >
