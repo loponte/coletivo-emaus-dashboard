@@ -217,10 +217,14 @@ function sugRow(r, i) {
   const est = (r.estoque == null) ? ''
     : (r.estoque <= 0 ? '<span class="text-brand-red font-medium">esgotado</span>'
                       : nBR(r.estoque) + ' em estoque');
-  return `<div class="flex items-center gap-2 py-1.5 border-b border-line/40 last:border-0">
-    <span class="text-[11px] text-slate-500 w-5 text-right tnum shrink-0">${i + 1}</span>
-    <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 text-sm text-slate-200 hover:text-brand-blue break-words">${esc(r.nome)}</a>
-    <span class="text-[11px] text-slate-500 tnum shrink-0 text-right">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${est ? ' · ' + est : ''}</span>
+  return `<div class="py-1.5 border-b border-line/40 last:border-0">
+    <div class="flex items-center gap-2">
+      <button class="gtraf-exp shrink-0 p-1 -ml-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button>
+      <span class="text-[11px] text-slate-500 w-5 text-right tnum shrink-0">${i + 1}</span>
+      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 text-sm text-slate-200 hover:text-brand-blue break-words">${esc(r.nome)}</a>
+      <span class="text-[11px] text-slate-500 tnum shrink-0 text-right">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${est ? ' · ' + est : ''}</span>
+    </div>
+    <div class="gtraf-detail hidden mt-2 pl-7"></div>
   </div>`;
 }
 
