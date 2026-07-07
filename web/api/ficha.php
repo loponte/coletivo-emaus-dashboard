@@ -105,8 +105,14 @@ if ($action === 'processo') {
   if (!$row) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
 
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
-  if ($done) $p[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => $me['email']];
-  else unset($p[$etapa]);
+  $prev = is_array($p[$etapa] ?? null) ? $p[$etapa] : [];
+  if ($done) {
+    $p[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => $me['email']];
+    if (!empty($prev['obs'])) $p[$etapa]['obs'] = $prev['obs'];
+  } else {
+    if (!empty($prev['obs'])) $p[$etapa] = ['obs' => $prev['obs']];
+    else unset($p[$etapa]);
+  }
 
   $doneCount = 0;
   foreach (FICHA_ETAPAS as $e) if (!empty($p[$e]['done'])) $doneCount++;
@@ -115,6 +121,53 @@ if ($action === 'processo') {
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
   audit('ficha_processo', $me['email'], "$id $etapa " . ($done ? 'ok' : 'off'));
+  json_out(['ok' => true, 'processo' => $p, 'status' => $status]);
+}
+
+if ($action === 'etapa_meta') {
+  // Plano 054: grava observação e/ou corrige a data de uma etapa. Data só vale
+  // para etapa já concluída (done). Observação vale para qualquer etapa.
+  $id    = (string)($b['id'] ?? '');
+  $etapa = (string)($b['etapa'] ?? '');
+  if (!in_array($etapa, FICHA_ETAPAS, true)) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
+
+  $st = db()->prepare('SELECT processo FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
+  if (!$row) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+
+  $p   = json_decode($row['processo'] ?: '{}', true) ?: [];
+  $cur = is_array($p[$etapa] ?? null) ? $p[$etapa] : [];
+
+  // data (opcional): 'YYYY-MM-DD'. Só aplica se a etapa está concluída.
+  if (array_key_exists('data', $b)) {
+    $data = trim((string)$b['data']);
+    if ($data !== '') {
+      if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $data, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1]))
+        json_out(['ok' => false, 'message' => 'Data inválida.'], 422);
+      if (empty($cur['done']))
+        json_out(['ok' => false, 'message' => 'Só dá para datar uma etapa já concluída.'], 422);
+      $cur['ts'] = $data . 'T12:00:00+00:00';
+    }
+  }
+
+  // observação (opcional). Vazio limpa a observação.
+  if (array_key_exists('texto', $b)) {
+    $texto = trim((string)$b['texto']);
+    if (mb_strlen($texto) > 500) json_out(['ok' => false, 'message' => 'Observação muito longa (máx. 500).'], 422);
+    if ($texto === '') unset($cur['obs']);
+    else $cur['obs'] = $texto;
+  }
+
+  // etapa sem 'done' e sem 'obs' → remove a chave; senão grava.
+  if (empty($cur['done']) && empty($cur['obs'])) unset($p[$etapa]);
+  else $p[$etapa] = $cur;
+
+  $doneCount = 0;
+  foreach (FICHA_ETAPAS as $e) if (!empty($p[$e]['done'])) $doneCount++;
+  $status = ($doneCount === count(FICHA_ETAPAS)) ? 'concluida' : 'aberta';
+
+  db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
+      ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
+  audit('ficha_etapa_meta', $me['email'], "$id $etapa");
   json_out(['ok' => true, 'processo' => $p, 'status' => $status]);
 }
 
