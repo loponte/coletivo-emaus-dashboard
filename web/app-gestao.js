@@ -277,6 +277,19 @@ async function renderTrafego() {
   drawTrafego();
 }
 
+// carrega a série diária sob demanda (Plano 058) — ga4.json não traz mais `daily`;
+// só busca ga4_daily.json quando o usuário usa o intervalo custom.
+async function ensureGa4Daily() {
+  if (GA4 && Array.isArray(GA4.daily) && GA4.daily.length) return true;
+  try {
+    const r = await fetch('api/data.php?f=ga4_daily', { cache: 'no-store' });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (GA4) GA4.daily = (j && j.daily) || [];
+    return !!(GA4 && GA4.daily && GA4.daily.length);
+  } catch (_) { return false; }
+}
+
 // Sugestões automáticas do Tráfego×Vendas (regras, sem IA). Calibrável.
 const SUGEST = { estoque_alto: 20, top: 12 };  // "estoque alto" = parado com >= 20 un
 
@@ -327,10 +340,9 @@ function drawTrafego() {
   }
   const wins = d.windows || {};
   if (!wins[GA4_WIN]) GA4_WIN = Object.keys(wins)[0] || '30d';
-  const hasDaily = Array.isArray(d.daily) && d.daily.length > 0;
   let rangeNote = '';
   let w;
-  if (GA4_RANGE && hasDaily) {
+  if (GA4_RANGE && Array.isArray(d.daily) && d.daily.length) {
     let { de, ate } = GA4_RANGE;
     const days = d.daily.map((r) => r.d).sort();
     const min = days[0], max = days[days.length - 1];
@@ -359,13 +371,13 @@ function drawTrafego() {
   $('ges-body').innerHTML = `
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${winBtns}</div>
-      ${hasDaily ? `<div class="flex items-center gap-2 text-sm flex-wrap">
+      <div class="flex items-center gap-2 text-sm flex-wrap">
         <input id="gtraf-de" type="date" value="${esc(GA4_RANGE?.de || '')}" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
         <span class="text-slate-500">→</span>
         <input id="gtraf-ate" type="date" value="${esc(GA4_RANGE?.ate || '')}" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
         <button id="gtraf-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
         <button id="gtraf-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white ${GA4_RANGE ? '' : 'hidden'}">Limpar</button>
-      </div>` : ''}
+      </div>
       <span id="gtraf-range-note" class="text-xs text-brand-amber w-full sm:w-auto">${esc(rangeNote)}</span>
       <p class="text-[11px] text-slate-500 ml-1 w-full sm:w-auto">visitas do site (GA4) × vendas da Loja, na janela</p>
     </div>
@@ -412,10 +424,14 @@ function drawTrafego() {
   const catClear = $('gtraf-cat-clear');
   if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });
   const apply = $('gtraf-range-apply');
-  if (apply) apply.addEventListener('click', () => {
+  if (apply) apply.addEventListener('click', async () => {
     const de = $('gtraf-de').value, ate = $('gtraf-ate').value;
     if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
     if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
+    apply.textContent = 'Carregando…'; apply.disabled = true;
+    const ok = await ensureGa4Daily();
+    apply.textContent = 'Aplicar'; apply.disabled = false;
+    if (!ok) { alert('Não consegui carregar o histórico diário do tráfego.'); return; }
     GA4_RANGE = { de, ate }; drawTrafego();
   });
   const clear = $('gtraf-range-clear');
