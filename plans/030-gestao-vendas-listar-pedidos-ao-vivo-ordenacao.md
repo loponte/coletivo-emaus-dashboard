@@ -1,5 +1,18 @@
 # Plan 030: Aba Vendas — "Listar pedidos" ao vivo + ordenação por coluna
 
+> **🔁 Reancoragem 2026-07-07 (ler antes do drift check)** — Escrito contra `e4142c9`; o main
+> hoje é `de7ae3e` com **051/052/047 já landados** → o drift check vai divergir em `app-gestao.js`,
+> **esperado, não é STOP.** Ajustes:
+> - **A sub-aba "Criar pedido" foi CANCELADA** (Plano 031 → REJECTED em 07-07: painel é espelho
+>   100% leitura). A aba Vendas fica **só "Listar pedidos"** — remova o mini-shell de sub-abas e
+>   o stub de "Criar" (Step 1); vá direto ao `renderListarPedidos()`.
+> - **Navegação (052):** abas viraram Seções na sidebar; o ramo `vendas` é o placeholder
+>   `app-gestao.js:162` ("Vendas — em breve (Plano 030)"). É ele que você substitui.
+> - **Papéis (047):** Vendas é seção de **admin/loja** — respeite o gating existente.
+> - **Proxy:** `pedido` **está** liberado (`loja_proxy.php:13`) → o detalhe ao vivo (Step 3) é viável.
+> - **Helper de ordenação** (`sortRows/sortableTh/bindSort`): criado pelo 029; se o 029 não
+>   landou antes, é STOP (como já dito abaixo).
+
 > **Executor instructions**: Siga passo a passo, rode cada verificação, e em
 > qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
 >

@@ -1,5 +1,12 @@
 # Plan 031: Aba Vendas — "Criar pedido" gravando na Loja Integrada (preview → confirma → grava)
 
+> **❌ REJECTED 2026-07-07** — Decisão do operador: o painel é **espelho 100% leitura**;
+> criar pedido é escrita e foi **cancelado** (pedidos criam-se só na própria Loja Integrada).
+> Coerente com 051 (produtos read-only), 032 (superseded) e 041 (blocked). **Não implementar.**
+> Consequência: a sub-aba "Criar pedido" some do Plano 030 (a aba Vendas fica só "Listar").
+> Se um dia reabrir, exige decisão explícita — hoje `loja_write.php` só trata as 5 ações de
+> produto (todas 403); criar pedido seria uma ação nova, a ser adicionada de propósito.
+
 > **Executor instructions**: Este plano **grava na Loja Integrada de PRODUÇÃO**.
 > Toda escrita é preview (dry-run) → confirma → grava. Siga passo a passo, rode cada
 > verificação, e em qualquer "STOP condition" pare e reporte. Ao terminar, atualize

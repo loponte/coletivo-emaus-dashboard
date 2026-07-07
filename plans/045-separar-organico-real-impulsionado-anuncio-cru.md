@@ -1,5 +1,10 @@
 # Plan 045: Separar métricas na coleta — orgânico REAL × impulsionado cru × anúncio cru
 
+> **📍 Estado 2026-07-07** — Confirmado AUSENTE no código: `ig_api.py:301-302` coleta
+> `reach,views,likes,comments,saved,shares,total_interactions` **sem breakdown organic/paid**;
+> `analyze.py` consome o `reach` total sem separar fonte. O spike do Step 1 (como a Meta separa
+> pago × orgânico) **ainda não foi feito** — este plano segue como design/spike. Fazer depois do 038.
+
 > **Atualização 2026-07-03 (operador → curador):** o operador reforçou que **ESTA
 > separação é importante** — ter dado REAL de cada fonte (orgânico real · impulsionado
 > cru · anúncio cru), separado E podendo ser somado, é necessidade central para o

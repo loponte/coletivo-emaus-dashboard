@@ -9,6 +9,53 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🔄 Reconciliação 2026-07-07 (curador — "o que ainda não fizemos + o que atualizar")
+
+Pedido do operador (07-07): *"quais planos passados não fizemos ainda? … se tiver algo
+que eu falei nos planos seguintes que seja mais atualizado, temos que atualizar."*
+Cruzei o **código real do `main`** (commit `de7ae3e`) contra este índice — que estava com
+**drift** — e contra o que foi pedido em planos mais recentes. **Nenhum código foi tocado.**
+
+### Drift corrigido (o índice dizia errado)
+- **Lote 07-06 (047→053) JÁ ESTÁ no `main`** — não "aguardando merge" (git: `b464932`…`6dceb16`).
+- **037 está 100% DONE** — a Parte B (blindagem de sessão) está viva em `web/inc/auth.php:15-34`
+  (aplica `SESSION_PATH`, cria o dir, loga falha citando o Plano 037). Não é "não mergeado".
+- **044 está DONE como artefato** — `automation/com.emaus.dashboard.daily.plist` (`RunAtLoad`) +
+  `run_daily.sh` no main. Pendência é só OPERACIONAL (`launchctl load`); roda só a COLETA, o
+  **deploy segue manual** (billing do Actions bloqueado).
+- **040 e 046 estão no main** (040 não é mais "falta merge").
+
+### Decisão nova (07-07)
+- **031 (Criar pedido) → REJECTED.** O operador confirmou: o painel é **espelho 100% leitura**;
+  pedidos criam-se só na própria LI. Coerente com 051/032/041. A sub-aba "Criar" some do Plano 030.
+
+### Os planos que REALMENTE faltam (verificados no código, não no índice)
+| Plano | Estado real | O que planos SEGUINTES já mudaram nele (aplicar ao executar) |
+|---|---|---|
+| **029** Clientes ao vivo | placeholder "em breve" (`app-gestao.js:161`) | Navegação virou **Seções na sidebar** (052) + **papéis** (047). Proxy não libera `cliente` → usa snapshot (já previsto). Helper de ordenação ainda não existe → cria como planejado |
+| **030** Vendas listar | placeholder (`app-gestao.js:162`) | Idem 029. `pedido` **liberado** no proxy → ao vivo OK. **Sem sub-aba "Criar"** (031 REJECTED). Depende do helper do 029 |
+| **031** Criar pedido | ausente | **REJECTED** (07-07) |
+| **033** Metas de venda | ausente | — |
+| **034** Ações + "Ignorar" | ausente | — |
+| **035** Estoque guia de ação | ausente | **Reescopar p/ LEITURA**: o 051 tornou produto/estoque read-only; a escrita morre, sobram os sinais (parado→conteúdo, validade, mínimo) |
+| **036** retenção/bombaram/30-40s | **quase todo feito** | Retenção (`pct_watched`) e "bombaram" já corrigidos no main. **Só falta padronizar 30-40s.** Fazer junto do 042 |
+| **038** consolidar + cortar infladas | ausente (2 páginas) | O "cortar infladas" é só de tela — o **045 corrige o número por baixo**. 038 antes, 045 depois. Respeitar RBAC (047: `social` vê só Tráfego×Vendas) |
+| **039** período no header | parcial (falta o núcleo) | **Reusar o 048** (5 presets + De/Até já provados no Tráfego×Vendas). Orgânico ainda só tem 3 presets (7/30/90). Reafirmado 07-06 |
+| **042** top-5 + Monoflow | ausente (ainda `[:3]` em `analyze.py:291,294`) | Mesmo arquivo do 036 → fazer juntos |
+| **045** separar real×impulsionado no dado | ausente (é spike) | Valor 🟠; completa o 038; começa por spike de API |
+| **020** helper de tag compartilhado | não portado (pills inline) | minor (refactor de reuso) |
+| **023** gráfico por-conteúdo | não portado (miniaturas só em cards) | minor |
+
+**Não fazer:** **032** (SUPERSEDED pelo 051) · **041** (BLOCKED — painel não altera preço) · **031** (REJECTED 07-07).
+
+### Ordem sugerida a partir daqui
+1. **Gestão ao vivo (leitura):** 029 → 030 (fecha a aposentadoria da `loja.php`).
+2. **Conteúdo (1 arquivo, `analyze.py`):** 036 (só o 30-40s) + 042 juntos.
+3. **Orgânico/Anúncios:** 039 (reusa 048) → 038 → 045 (spike).
+4. **Backlog:** 033, 034, 035 (reescopado), 020/023 (minor).
+
+---
+
 ## 🔄 Reconciliação 2026-07-03 (Planejamento Consolidado 30/06 + 02/07)
 
 Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30/06 e
@@ -151,29 +198,29 @@ trilho da Gestão em paralelo.
 | 028 | Unificar "Loja Integrada" dentro da "Gestão" — shell de abas (Clientes principal + Vendas) | P1 | M | — | DONE (executado+revisado em worktree `advisor/028-unificar-loja-gestao`, commits fd3913b+5476856; revisão adversarial 3 lentes/19 checks limpos: 2 achados corrigidos — gate somente-leitura pro `analitico` no funil `postWrite` + aba Criar oculta, e copy de papéis em `admin.php:94/136`; 6 achados refutados. Testado localmente pelo operador (login dev + LI ao vivo). **MERGED no main @5476856 (2026-07-01)**) |
 | 029 | Aba Clientes ao vivo: Top 20/Atacado/Inativos + ordenação por coluna + fix motoboy | P1 | L | 028, 020, 022 | TODO |
 | 030 | Aba Vendas: "Listar pedidos" ao vivo + ordenação por coluna | P1 | L | 028, 029, 021 | TODO |
-| 031 | Aba Vendas: "Criar pedido" gravando na LI (preview→confirma→grava) | P2 | L | 030, 024 | TODO |
+| 031 | Aba Vendas: "Criar pedido" gravando na LI (preview→confirma→grava) | P2 | L | 030, 024 | **REJECTED** (decisão do operador 2026-07-07: painel é espelho 100% leitura; pedidos criam-se só na própria LI. Coerente com 051/032/041. A sub-aba "Criar" do Plano 030 é removida) |
 | 032 | Estoque e Produtos carregando AO VIVO + faxina de dados (sem nome/teste) | P2 | M | 024, 025, 026 | **SUPERSEDED** (absorvido pelo 051 — espelho read-only, 2026-07-06) |
 | 033 | Sistema de Metas de Venda: cards pré-gerados (histórico 4 anos + estoque, semanal, ações→tarefas) | P2 | L | 027, 019 | TODO |
 | 034 | Ações Pendentes: corrigir atualização + botão Ignorar + "Ações ignoradas" (30d, restaurar) | P2 | M | 028 | TODO |
 | 035 | Estoque como guia de ação: data entrada/reposição, estoque mínimo, parado→conteúdo, validade | P3 | M | 032, 034 | TODO |
 | 036 | Orgânico/Anúncios: corrigir "Retenção de vídeo" e "conteúdos que bombaram" + padronizar 30–40s | P3 | M | 027 | TODO |
-| 037 | Auth: parar desconexão de sessão (HostGator) + blindar bootstrap + diagnóstico | P0 | S | — | **SERVIDOR DONE 2026-07-03** ✅ (fantasma removido, verificado ao vivo); código Parte B em `advisor/037-auth-hardening` (commit 555e35d, php-l+testado, **não mergeado**) |
+| 037 | Auth: parar desconexão de sessão (HostGator) + blindar bootstrap + diagnóstico | P0 | S | — | **DONE 2026-07-07** ✅ (servidor corrigido 07-03; **Parte B TAMBÉM no main**: blindagem defensiva em `web/inc/auth.php:15-34` — aplica `SESSION_PATH`, cria o dir se preciso, e loga falha em `PRIV_DIR/session_path_error.log` citando o Plano 037. O índice anterior dizia "não mergeado" — drift corrigido na varredura 07-07) |
 | 038 | Consolidar Orgânico+Anúncios numa visão + cortar métricas infladas | P0 | L | — | TODO (plano escrito 2026-07-03) |
 | 039 | UX período: 7/14/30/60/90 + calendário no header geral + cache + mín 7 dias | P1 | M | 004,005,015 | TODO (plano escrito 2026-07-03) |
-| 040 | GA4 no painel: tráfego×conversão (muito visto/pouco vendido) | P1 | L | — | **DONE** (2026-07-03; ga4_api+ga4_analyze+run_ga4, cross real 214/30d, join por apelido 94,6%, calibrado por percentil-rank+score, aba Tráfego×Vendas na Gestão, headless no daily.yml + secrets sincronizados; falta só merge p/ main) |
+| 040 | GA4 no painel: tráfego×conversão (muito visto/pouco vendido) | P1 | L | — | **DONE** (2026-07-03; ga4_api+ga4_analyze+run_ga4, cross real 214/30d, join por apelido 94,6%, calibrado por percentil-rank+score, aba Tráfego×Vendas na Gestão, headless no daily.yml + secrets sincronizados; **MERGED no main** — Plano 040 v2 fechou estoque no cross, `f7d2ba1`) |
 | 041 | Gerenciar Preços (update_produto) + filtro de sazonais | P1 | L | 032,035 | **BLOCKED** (decisão 2026-07-06: painel não altera produto/preço — reativar só com decisão explícita) |
 | 042 | Conteúdo: top-5 retenção (subir `[:3]`→`[:5]`) + mix Monoflow 70/20/10 | P1 | M | 036 | TODO (plano escrito 2026-07-03) |
 | 043 | Autossuficiência: collector/.env única fonte + token IG fresco | P1 | S | — | **MERGED no main** (2026-07-03); operador: atualizar secret IG no Actions |
-| 044 | Agendar o painel no boot do Mac (PR #1, outro agente) | P2 | S | 045 | TODO (plano trazido do PR #1) |
+| 044 | Agendar o painel no boot do Mac (PR #1, outro agente) | P2 | S | 045 | **DONE (artefato) 2026-07-07** — `automation/com.emaus.dashboard.daily.plist` (`RunAtLoad` + ~06:30) + `automation/run_daily.sh` (renova token IG + roda o collector) estão no main. Pendência OPERACIONAL: confirmar `launchctl load` na máquina. ⚠️ roda só a COLETA; o **deploy segue manual** (billing do Actions bloqueado) |
 | 045 | Separar orgânico REAL × impulsionado cru × anúncio cru NO DADO (spike) | 🟠 alta valor | L | 038 | TODO (importante p/ operador 2026-07-03: dado real por fonte; após 038; começa por spike de API) |
 | 046 | Centralizar segredos: collector/.env única fonte → sync p/ Actions + servidor | P1 | M | — | **DONE 2026-07-03** (opção A). `collector/.env` = fonte única (12 segredos); `sync_secrets.py --apply` → 10 secrets no Actions; workflow `sync-config` patchou o servidor (5 chaves, php-l+health OK). Editar segredo = 1 lugar + 1 comando + 1 workflow |
-| 047 | Papéis: Social Media (Orgânico+Anúncios+só Tráfego×Vendas), Membro vê Orgânico, foto→home | P1 | M | — (coordenar c/ 048–052) | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a1dbb134306a49c65` = 051+052+047 empilhados, commits `e37ed3f..bffe5a8`; matriz de papéis validada via curl+Playwright com usuários reais; `app-admin.js` tinha mapa de papéis hardcoded — corrigido conforme previsto no plano. Aguardando merge) |
-| 048 | Tráfego×Vendas: períodos 7/14/30/60/90 + intervalo por data + sem faixa de canais + mobile | P1 | L | 052, 040 | **DONE** (executado 2026-07-06; collector com janelas 14d/60d + série diária `daily` restrita ao cross de 90d; front com 5 presets + De/Até client-side replicando `_cross_window`, faixa "de onde vem" removida, links da loja com `www`, mobile validado a 390px sem estouro horizontal via Playwright com sessão real. Sem credencial GA4 local — não validado com coleta real; operador deve rodar `collect.py --only-ga4 --no-ai` e conferir `jq '.windows\|keys'`/`.daily\|length`/tamanho do JSON antes do deploy. Aguardando merge) |
+| 047 | Papéis: Social Media (Orgânico+Anúncios+só Tráfego×Vendas), Membro vê Orgânico, foto→home | P1 | M | — (coordenar c/ 048–052) | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a1dbb134306a49c65` = 051+052+047 empilhados, commits `e37ed3f..bffe5a8`; matriz de papéis validada via curl+Playwright com usuários reais; `app-admin.js` tinha mapa de papéis hardcoded — corrigido conforme previsto no plano. **MERGED no main 2026-07-06** (`e37ed3f..bffe5a8`)) |
+| 048 | Tráfego×Vendas: períodos 7/14/30/60/90 + intervalo por data + sem faixa de canais + mobile | P1 | L | 052, 040 | **DONE** (executado 2026-07-06; collector com janelas 14d/60d + série diária `daily` restrita ao cross de 90d; front com 5 presets + De/Até client-side replicando `_cross_window`, faixa "de onde vem" removida, links da loja com `www`, mobile validado a 390px sem estouro horizontal via Playwright com sessão real. Sem credencial GA4 local — não validado com coleta real; operador deve rodar `collect.py --only-ga4 --no-ai` e conferir `jq '.windows\|keys'`/`.daily\|length`/tamanho do JSON antes do deploy. **MERGED no main 2026-07-06** (`f4d7762`)) |
 | 049 | Tráfego×Vendas: visão por CATEGORIA (oversized/slimfit/street/boxsized/masc/fem/outlet) | P1 | M | 048 | **DONE** (executado+confirmado com dados reais 2026-07-06; collector: `fetch_catalog` grava `cats` (ids de categoria, já vem na LISTA `produto/`, sem GET extra) + `fetch_categorias()` cacheia a árvore; `ga4_analyze` resolve id→bucket com ancestrais + fallback por nome/slug (`cats_fonte`), agregado `categorias` não-exclusivo por janela. Front: cards de categoria em `drawTrafego()` entre o período e os quadrantes, clique filtra quadrantes+tabela (`GA4_CAT`), botão "Todas" limpa, nota de não-exclusividade, funciona também no modo intervalo custom (048). Validado via Playwright (1280px e 390px, sem estouro). Coleta real rodada (`collect.py --only-loja --only-ga4 --no-ai`): **7 buckets** na janela 30d (masculino 194 produtos/39.159 visitas, outlet 80/23.796, oversized 79/15.157, boxsized 15/11.407, feminino 52/10.062, slimfit 44/5.548, street 17/2.528), só **2,9%** do cross sem bucket (1 produto via fallback por nome) — bem abaixo do teto de 30%. `node --check`/`import loja_api, ga4_analyze` OK) |
-| 050 | Tráfego×Vendas: clique no produto → estoque por variação ao vivo (read-only) | P2 | S | 051, 048, 047 | **DONE** (executado 2026-07-06; chevron nos quadrantes e na tabela "Todos", reusa `varTableRO`/`produtoPorSku`/`fetchVariacoes` do 051, cache `TRAF_VARS` por produto/sessão. Validado ao vivo via Playwright com sessão real (admin) e o proxy da Loja em produção: expandiu grade real de 2 produtos (tamanhos/SKU/estoque/status), confirmado 0 chamadas novas ao reabrir (cache), zero `postWrite` novo. Fix de overflow mobile: `min-w-0` nos cards do grid (a tabela de variação sem isso estourava a largura em 390px — corrigido e reconferido). Aguardando merge) |
-| 051 | Produtos = ESPELHO somente-leitura; saem Estoque/Criar/edição; trava no backend; faxina | P1 | L | — (PRIMEIRO do lote) | **DONE** (executado+revisado 2026-07-06; worktree `worktree-agent-a3d7cb6c2bd2b2bdb`, commits `b464932..d100121`; validado ao vivo com sessão real: gate 403 nas 5 ações + auditoria, 4 abas, variações read-only via `varTableRO`, paginação com meta, faxina jq=0. Aguardando merge) |
-| 052 | Gestão: abas viram "Seções" na sidebar (desktop) + pills compactas no mobile | P2 | S | 051 | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a68c17d4072a5f686` = 051+052 empilhados, commit `00165aa`; validado com Playwright logado em 1280px e 390px. Aguardando merge) |
-| 053 | Ficha: prioridade + processos (corte→…→entrega) ticáveis + 5 últimas + abrir todas | P1 | L | — (independente) | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a9461cdf8f8193c8f`, commits `644c3af..bdd4c47`; 1 REVISE na revisão: save sem prioridade gravava 0 — corrigido e verificado. Selo impresso RESOLVIDO (decisão do operador 06/07: margem branca inferior — banda y∈[3350,3495] medida por pixel-scan; commit `b7a82ff`, render conferido: Urgente/Alta imprimem `● PRIORIDADE: …`, Normal não imprime). Aguardando merge) |
+| 050 | Tráfego×Vendas: clique no produto → estoque por variação ao vivo (read-only) | P2 | S | 051, 048, 047 | **DONE** (executado 2026-07-06; chevron nos quadrantes e na tabela "Todos", reusa `varTableRO`/`produtoPorSku`/`fetchVariacoes` do 051, cache `TRAF_VARS` por produto/sessão. Validado ao vivo via Playwright com sessão real (admin) e o proxy da Loja em produção: expandiu grade real de 2 produtos (tamanhos/SKU/estoque/status), confirmado 0 chamadas novas ao reabrir (cache), zero `postWrite` novo. Fix de overflow mobile: `min-w-0` nos cards do grid (a tabela de variação sem isso estourava a largura em 390px — corrigido e reconferido). **MERGED no main 2026-07-06** (`5179ded`)) |
+| 051 | Produtos = ESPELHO somente-leitura; saem Estoque/Criar/edição; trava no backend; faxina | P1 | L | — (PRIMEIRO do lote) | **DONE** (executado+revisado 2026-07-06; worktree `worktree-agent-a3d7cb6c2bd2b2bdb`, commits `b464932..d100121`; validado ao vivo com sessão real: gate 403 nas 5 ações + auditoria, 4 abas, variações read-only via `varTableRO`, paginação com meta, faxina jq=0. **MERGED no main 2026-07-06** (`b464932..d100121`)) |
+| 052 | Gestão: abas viram "Seções" na sidebar (desktop) + pills compactas no mobile | P2 | S | 051 | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a68c17d4072a5f686` = 051+052 empilhados, commit `00165aa`; validado com Playwright logado em 1280px e 390px. **MERGED no main 2026-07-06**) |
+| 053 | Ficha: prioridade + processos (corte→…→entrega) ticáveis + 5 últimas + abrir todas | P1 | L | — (independente) | **DONE** (executado+revisado 2026-07-06; branch `worktree-agent-a9461cdf8f8193c8f`, commits `644c3af..bdd4c47`; 1 REVISE na revisão: save sem prioridade gravava 0 — corrigido e verificado. Selo impresso RESOLVIDO (decisão do operador 06/07: margem branca inferior — banda y∈[3350,3495] medida por pixel-scan; commit `b7a82ff`, render conferido: Urgente/Alta imprimem `● PRIORIDADE: …`, Normal não imprime). **MERGED no main 2026-07-06** (`644c3af..bdd4c47`, `b7a82ff`)) |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
 

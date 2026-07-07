@@ -1,7 +1,10 @@
 # Plan 036: Orgânico & Anúncios — corrigir "Retenção de vídeo" e "conteúdos que bombaram" (não atualizam) + padronizar 30–40s
 
-> **Executor instructions**: Siga passo a passo, rode cada verificação, e em
-> qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
+> **📍 Estado 2026-07-07 — quase todo feito.** No main já estão: **Retenção** ranqueada por
+> `pct_watched` (`analyze.py:104-110,284-291`; front `app-organico.js:412-451`) e **"conteúdos que
+> bombaram"** por score factual (`collect.py:421-452`). **Falta só a padronização de 30–40s** —
+> não há nenhum clamp/bucket de duração (a `duration_s` é usada crua). Ao pegar este plano, foque
+> nessa parte e **faça junto do Plano 042** (mesmo arquivo `analyze.py`; o 042 é o top-5 + Monoflow).
 >
 > **Drift check (rode primeiro)**:
 > `cd dashboard && git diff --stat e4142c9..HEAD -- web/app-organico.js web/app-anuncios.js collector/llm.py collector/analyze.py`

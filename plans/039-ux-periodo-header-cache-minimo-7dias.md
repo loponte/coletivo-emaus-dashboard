@@ -1,5 +1,12 @@
 # Plan 039: UX de período unificado — seletor 7/14/30/60/90 + calendário no header geral + cache + mínimo 7 dias
 
+> **📍 Estado + reuso 2026-07-07** — Ainda por fazer: o Orgânico (`index.php:74-78,103-107`) segue
+> só com **3 presets (7/30/90)** e o intervalo custom vive dentro da seção, não no header; o
+> `app-shared.js:135` diz explicitamente "NÃO liga seletor de período — é por página". **Reuse o
+> Plano 048 (já no main):** ele implementou os **5 presets 7/14/30/60/90 + De/Até** no Tráfego×Vendas
+> (`app-gestao.js:328`, inputs `gtraf-de/gtraf-ate/gtraf-range-apply`). Copie esse mecanismo já provado
+> em vez de reinventar. Reafirmado pelo operador em 06-07 ("Orgânico com 7/14/30/60/90 lá em cima").
+
 > **Executor instructions**: Siga passo a passo, rode cada verificação, e em
 > qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
 >

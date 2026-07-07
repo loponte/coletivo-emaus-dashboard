@@ -1,5 +1,21 @@
 # Plan 029: Aba Clientes (principal da Gestão) — render ao vivo, recortes Top 20/Atacado/Inativos, ordenação por coluna
 
+> **🔁 Reancoragem 2026-07-07 (ler antes do drift check)** — Este plano foi escrito contra
+> `e4142c9`; o main hoje é `de7ae3e` e os Planos **051/052/047 já landaram**, então o drift
+> check VAI acusar muita diferença em `app-gestao.js` — **isso é esperado, não é STOP.** O que
+> mudou e você deve honrar:
+> - **Navegação (052):** as abas viraram **Seções na sidebar** (`buildGesNav`, `app-gestao.js:135-148`).
+>   O dispatch por aba **continua** o mesmo — o ramo `clientes` do render é hoje o placeholder
+>   `app-gestao.js:161` ("Clientes — em breve (Plano 029)"). É esse placeholder que você substitui.
+> - **Papéis (047):** existem `admin/analitico/loja/social/membro` (`web/inc/roles.php:5`). Clientes
+>   é seção de **admin/loja** — respeite o gating existente; não exponha a `social`/`membro`.
+> - **Proxy:** `loja_proxy.php:13` ainda **não** libera `cliente` (só produto/pedido/…) → render
+>   do **snapshot `LOJA.clientes`** por padrão, como o Step 1 já manda. Confirmado.
+> - **Helper de ordenação:** **não existe** ainda no main (grep `sortRows/data-sort` = vazio) →
+>   você cria em `app-shared.js` como planejado.
+> - **`loja.php`/`app-loja.js`** estão APOSENTADOS mas ainda no repo (`roles.php:31`: "apagar só
+>   depois dos Planos 029/030"). São sua fonte de referência para portar a lógica.
+
 > **Executor instructions**: Siga passo a passo, rode cada verificação, e em
 > qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
 >
