@@ -277,6 +277,45 @@ async function renderTrafego() {
   drawTrafego();
 }
 
+// Sugestões automáticas do Tráfego×Vendas (regras, sem IA). Calibrável.
+const SUGEST = { estoque_alto: 20, top: 12 };  // "estoque alto" = parado com >= 20 un
+
+function sugestoesTrafego(rows) {
+  const est = (r) => (r.estoque == null ? 0 : r.estoque);
+  const mv = rows.filter((r) => r.quadrante === 'muito_visto_pouco_vendido');
+  // 1) Repor (gap): esgotado + muita visita → a venda trava por falta de estoque
+  const repor = rows.filter((r) => est(r) <= 0)
+    .sort((a, b) => b.views - a.views).slice(0, SUGEST.top);
+  // 2) Promoção: muito visto/pouco vendido COM estoque alto parado → girar
+  const promocao = mv.filter((r) => est(r) >= SUGEST.estoque_alto)
+    .sort((a, b) => est(b) - est(a)).slice(0, SUGEST.top);
+  // 3) Preço/página: muito visto/pouco vendido com estoque normal (baixo/médio)
+  const preco = mv.filter((r) => est(r) > 0 && est(r) < SUGEST.estoque_alto)
+    .sort((a, b) => (b.score_revisar || 0) - (a.score_revisar || 0)).slice(0, SUGEST.top);
+  return { repor, promocao, preco };
+}
+
+function sugRow(r, i) {
+  const url = LOJA_URL + (r.page || '');
+  const est = (r.estoque == null) ? ''
+    : (r.estoque <= 0 ? '<span class="text-brand-red font-medium">esgotado</span>'
+                      : nBR(r.estoque) + ' em estoque');
+  return `<div class="flex items-center gap-2 py-1.5 border-b border-line/40 last:border-0">
+    <span class="text-[11px] text-slate-500 w-5 text-right tnum shrink-0">${i + 1}</span>
+    <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 text-sm text-slate-200 hover:text-brand-blue break-words">${esc(r.nome)}</a>
+    <span class="text-[11px] text-slate-500 tnum shrink-0 text-right">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${est ? ' · ' + est : ''}</span>
+  </div>`;
+}
+
+function sugBloco(titulo, hint, icone, cor, rows) {
+  return `<div class="mb-4 last:mb-0">
+    <div class="flex items-center gap-2 mb-0.5"><i data-lucide="${icone}" class="w-4 h-4" style="color:${cor}"></i>
+      <h4 class="font-display font-semibold text-white text-sm">${titulo} <span class="text-slate-500 font-normal">(${rows.length})</span></h4></div>
+    <p class="text-[11px] text-slate-500 mb-1.5">${hint}</p>
+    <div>${rows.length ? rows.map(sugRow).join('') : '<p class="text-sm text-slate-500 py-2">Nada nesta janela.</p>'}</div>
+  </div>`;
+}
+
 function drawTrafego() {
   const d = GA4 || {};
   if (d.status !== 'ok') {
@@ -315,6 +354,7 @@ function drawTrafego() {
   </button>`).join('');
   const winBtns = ['7d', '14d', '30d', '60d', '90d'].filter((k) => wins[k]).map((k) =>
     `<button data-gwin="${k}" class="gwin-btn cursor-pointer px-3 py-1.5 text-xs rounded-lg ${(!GA4_RANGE && k === GA4_WIN) ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${k}</button>`).join('');
+  const sug = sugestoesTrafego(cross);
 
   $('ges-body').innerHTML = `
     <div class="flex flex-wrap items-center gap-2 mb-3">
@@ -333,6 +373,7 @@ function drawTrafego() {
       ${GA4_CAT ? `<button id="gtraf-cat-clear" class="shrink-0 px-3 py-2 text-xs rounded-xl text-slate-400 hover:text-white cursor-pointer">Todas</button>` : ''}
     </div>
     <p class="text-[11px] text-slate-600 mb-3">categorias não são exclusivas — um produto pode contar em mais de uma.</p>` : ''}
+    <h3 class="font-display font-semibold text-white text-sm mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões</h3>
     <div class="grid md:grid-cols-2 gap-3">
       <div class="card rounded-2xl p-4 min-w-0">
         <div class="flex items-center gap-2 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 text-brand-amber"></i><h3 class="font-display font-semibold text-white text-sm">Muito visto, pouco vendido</h3></div>
@@ -345,6 +386,18 @@ function drawTrafego() {
         <div>${bc.length ? bc.map((r, i) => trafItem(r, i, C.green, 'conv ' + r.conv_rate + '%')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
       </div>
     </div>
+    <details open class="card rounded-2xl p-4 mt-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="lightbulb" class="w-4 h-4 text-brand-amber"></i>O que fazer
+        <span class="text-[11px] text-slate-500 font-normal ml-1">sugestões automáticas · tráfego × vendas × estoque, na janela</span>
+      </summary>
+      <div class="mt-3">
+        ${sugBloco('Repor estoque', 'Muita procura e esgotado — a venda trava por falta de estoque, não por preço.', 'package', C.red, sug.repor)}
+        ${sugBloco('Sugerir promoção', 'Estoque alto parado com muita visita e pouca saída — girar com promoção.', 'tag', C.amber, sug.promocao)}
+        ${sugBloco('Revisar preço / página', 'Muito visto, pouco vendido, com estoque — provável preço, foto ou página.', 'pencil', C.blue, sug.preco)}
+        <!-- espaço p/ crescer: novos blocos de sugestão entram aqui -->
+      </div>
+    </details>
     <details class="card rounded-2xl p-4 mt-3">
       <summary class="cursor-pointer text-sm text-slate-300">Todos os produtos com tráfego (${cross.length}) · por visitas</summary>
       <div class="mt-3 overflow-x-auto"><table class="w-full text-sm min-w-[640px]">
