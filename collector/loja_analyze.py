@@ -214,10 +214,13 @@ def analyze(raw: dict) -> dict:
             break
 
     # CLIENTES (Plan 010) — agrega TODOS os clientes da janela coletada, com flags
-    # 'inativo' (>= INACTIVE_DAYS sem comprar) e 'atacado' (algum pedido via motoboy).
-    def _is_motoboy(f):
-        return bool(f) and "motoboy" in str(f).lower()
-    last, spend, cnt, name, atacado, formas = {}, {}, {}, {}, {}, {}
+    # 'inativo' (>= INACTIVE_DAYS sem comprar) e 'atacado' (VOLUME DE COMPRA — Plano 059).
+    # A heurística antiga (atacado = pedido via "motoboy") morreu: a loja migrou p/
+    # SEDEX/PAC/Uber e ela marcava só 2/1156. Agora atacado = >= ATACADO_MIN_PECAS peças
+    # acumuladas na janela (soma das qtd dos itens, sem cancelados) — decisão provisória
+    # do operador 2026-07-07. Ajustar o limiar aqui recalibra o recorte em toda a Gestão.
+    ATACADO_MIN_PECAS = 6
+    last, spend, cnt, name, pecas, formas = {}, {}, {}, {}, {}, {}
     for o in orders:
         if o.get("cancelado"):
             continue
@@ -235,8 +238,7 @@ def analyze(raw: dict) -> dict:
         f = slim.get("forma_entrega")
         if f:
             formas.setdefault(cid, set()).add(f)
-            if _is_motoboy(f):
-                atacado[cid] = True
+        pecas[cid] = pecas.get(cid, 0.0) + sum(float(it.get("qtd") or 0) for it in (slim.get("itens") or []))
     clientes = []
     for cid, l in last.items():
         dias = (now - l).days
@@ -245,7 +247,7 @@ def analyze(raw: dict) -> dict:
             "nome_completo": name.get(cid, "(cliente)"),
             "dias_sem_comprar": dias,
             "inativo": dias >= INACTIVE_DAYS,
-            "atacado": bool(atacado.get(cid)),
+            "atacado": pecas.get(cid, 0) >= ATACADO_MIN_PECAS,
             "formas_entrega": sorted(formas.get(cid, [])),
             "ultima_compra": l.strftime("%Y-%m-%d"),
             "total_pedidos": cnt.get(cid, 1),

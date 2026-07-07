@@ -1003,7 +1003,7 @@
       "nome_completo": "Isaac Borges Viana",
       "dias_sem_comprar": 35,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "SEDEX"
       ],
@@ -1029,7 +1029,7 @@
       "nome_completo": "Reinaldo Cassiano Da Silva",
       "dias_sem_comprar": 5,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC",
         "SEDEX"
@@ -1043,7 +1043,7 @@
       "nome_completo": "Krishna hannay de gouveia",
       "dias_sem_comprar": 6,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC",
         "SEDEX"
@@ -1057,7 +1057,7 @@
       "nome_completo": "Elizeu Eliel",
       "dias_sem_comprar": 15,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "Frete Fixo 20 - Centro oeste",
         "PAC"
@@ -1084,7 +1084,7 @@
       "nome_completo": "Mônica de Avila Pinheiro Rodrigues",
       "dias_sem_comprar": 35,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -1097,7 +1097,7 @@
       "nome_completo": "Letícia Thais Henrique de Oliveira ",
       "dias_sem_comprar": 30,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -1150,7 +1150,7 @@
       "nome_completo": "CARLOS ANTONIO SANTOS GUIMARAES",
       "dias_sem_comprar": 10,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -1163,7 +1163,7 @@
       "nome_completo": "Rodrigo Domingos",
       "dias_sem_comprar": 37,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "Retirar na Loja Física Poá (SP)",
         "SEDEX"
@@ -1177,7 +1177,7 @@
       "nome_completo": "Marcello Pereira Machado",
       "dias_sem_comprar": 15,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -1203,7 +1203,7 @@
       "nome_completo": "Melquizedeque Ribeiro",
       "dias_sem_comprar": 74,
       "inativo": true,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -1216,7 +1216,7 @@
       "nome_completo": "Luiz Renato Reina Martinelli ",
       "dias_sem_comprar": 40,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "Retirar na Loja Física Poá (SP)"
       ],
@@ -1229,7 +1229,7 @@
       "nome_completo": "Italo Mendes de Matos",
       "dias_sem_comprar": 49,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "Retirar na Loja Física Poá (SP)",
         "SEDEX"
@@ -1243,7 +1243,7 @@
       "nome_completo": "Bianka Dos Santos",
       "dias_sem_comprar": 88,
       "inativo": true,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "SEDEX"
       ],
@@ -1256,7 +1256,7 @@
       "nome_completo": "Fabiano Córdova Guimarães ",
       "dias_sem_comprar": 19,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -1335,7 +1335,7 @@
       "nome_completo": "Juliana martinelli de Abreu ",
       "dias_sem_comprar": 48,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -1454,7 +1454,7 @@
       "nome_completo": "Felipe  Oliveira ",
       "dias_sem_comprar": 42,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "SEDEX"
       ],
@@ -1701,7 +1701,7 @@
       "nome_completo": "Isabelly Gomes da Silva",
       "dias_sem_comprar": 49,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "PAC"
       ],
@@ -2997,7 +2997,7 @@
       "nome_completo": "Rodrigo Figueiredo de Arruda",
       "dias_sem_comprar": 48,
       "inativo": false,
-      "atacado": false,
+      "atacado": true,
       "formas_entrega": [
         "SEDEX"
       ],

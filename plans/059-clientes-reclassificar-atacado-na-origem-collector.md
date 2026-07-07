@@ -1,5 +1,13 @@
 # Plan 059: Reclassificar "atacado" na origem (collector) — a heurística "motoboy" morreu
 
+> **✅ IMPLEMENTADO 2026-07-07** — Decisão do operador: critério = **VOLUME DE COMPRA** (por
+> enquanto). Implementado como **atacado = ≥ 6 peças acumuladas** na janela (soma das `qtd` dos
+> itens, pedidos não cancelados). Constante `ATACADO_MIN_PECAS = 6` em `collector/loja_analyze.py`
+> (laço de CLIENTES) — ajustar o número recalibra o recorte em toda a Gestão. Resultado no snapshot
+> atual: **2 → 20** clientes atacado (1,7%). O Step 0 (spike) abaixo fica como registro; o critério
+> escolhido foi o "volume por peças" (não CNPJ). Reavaliar quando o operador quiser afinar (ex.:
+> combinar com valor gasto, ou usar CNPJ do cadastro se a API expuser).
+
 > **Executor instructions**: Este plano tem um **Step 0 de spike** que decide o critério. **PARE
 > ao fim do Step 0 e confirme o critério com o operador** antes de implementar o Step 1 — a
 > definição de "atacado" é decisão de negócio (marca), não técnica. Ao terminar, atualize
