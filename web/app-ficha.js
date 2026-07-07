@@ -108,13 +108,12 @@ let CURRENT_ID = null;
 const LS_KEY = 'walk_fichas_v1';
 
 // ===================== construção do overlay =====================
-function buildOverlay() {
-  const sheet = $('sheet');
+function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
 
   for (const [k, b] of Object.entries(VALUES)) {
     const d = document.createElement('div');
     d.className = 'ov' + (k==='total1'||k==='total2' ? ' num' : (b.a==='center' ? ' center' : ''));
-    d.id = 'ov-' + k;
+    d.id = pfx + 'ov-' + k;
     setBox(d, b);
     d.style.fontSize = b.fz + 'cqh';
     if (b.a === 'left') d.style.paddingLeft = '0.4cqw';
@@ -123,7 +122,7 @@ function buildOverlay() {
 
   for (const [k, b] of Object.entries(CHECKS)) {
     const x = document.createElement('div');
-    x.className = 'ov-x'; x.id = 'ovx-' + k; x.textContent = '✕';
+    x.className = 'ov-x'; x.id = pfx + 'ovx-' + k; x.textContent = '✕';
     setBox(x, b);
     x.style.fontSize = (b.h / CANVAS.h * 100 * 0.85) + 'cqh';
     sheet.appendChild(x);
@@ -132,7 +131,7 @@ function buildOverlay() {
   // grade: linha de tamanhos (linha 0)
   for (let c = 0; c < GRID.cols; c++) {
     const d = document.createElement('div');
-    d.className = 'ov num'; d.id = 'ovsize-' + c;
+    d.className = 'ov num'; d.id = pfx + 'ovsize-' + c;
     setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0, w: GRID.cw, h: GRID.rh });
     d.style.fontSize = FZ_SM + 'cqh';
     sheet.appendChild(d);
@@ -142,7 +141,7 @@ function buildOverlay() {
   for (let r = 0; r < GRID.rows; r++) {
     for (let c = 0; c < GRID.cols; c++) {
       const d = document.createElement('div');
-      d.className = 'ov num'; d.id = `ovg-${r}-${c}`;
+      d.className = 'ov num'; d.id = pfx + `ovg-${r}-${c}`;
       setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0 + (r+1)*GRID.rh, w: GRID.cw, h: GRID.rh });
       d.style.fontSize = FZ_SM + 'cqh';
       sheet.appendChild(d);
@@ -152,17 +151,19 @@ function buildOverlay() {
   // imagens (frente/costas)
   for (const [k, b] of Object.entries(IMAGES)) {
     const d = document.createElement('div');
-    d.className = 'ov-img'; d.id = 'ovimg-' + k;
+    d.className = 'ov-img'; d.id = pfx + 'ovimg-' + k;
     setBox(d, b);
-    d.innerHTML = `<div class="ph"><i data-lucide="image-plus" style="width:5cqh;height:5cqh"></i><span>${k}</span></div>`;
-    d.addEventListener('click', () => document.querySelector(`[data-img="${k}"]`).click());
+    if (interactive) {
+      d.innerHTML = `<div class="ph"><i data-lucide="image-plus" style="width:5cqh;height:5cqh"></i><span>${k}</span></div>`;
+      d.addEventListener('click', () => document.querySelector(`[data-img="${k}"]`).click());
+    }
     sheet.appendChild(d);
   }
 
   // logos (marca)
   for (const [k, b] of Object.entries(LOGOS)) {
     const d = document.createElement('div');
-    d.className = 'ov-logo'; d.id = 'ovlogo-' + k;
+    d.className = 'ov-logo'; d.id = pfx + 'ovlogo-' + k;
     setBox(d, b);
     sheet.appendChild(d);
   }
@@ -170,12 +171,12 @@ function buildOverlay() {
   // cores (círculo + código)
   CORES.forEach((r, i) => {
     const c = document.createElement('div');
-    c.className = 'ov-cor empty'; c.id = 'ovcor-' + i;
+    c.className = 'ov-cor empty'; c.id = pfx + 'ovcor-' + i;
     setBox(c, r.circle);
     sheet.appendChild(c);
 
     const t = document.createElement('div');
-    t.className = 'ov'; t.id = 'ovcod-' + i;
+    t.className = 'ov'; t.id = pfx + 'ovcod-' + i;
     setBox(t, r.codigo);
     t.style.fontSize = FZ_SM + 'cqh';
     t.style.paddingLeft = '0.4cqw';
@@ -184,7 +185,7 @@ function buildOverlay() {
 
   // selo de prioridade (margem branca inferior; conteúdo via applyPrioridade)
   const prio = document.createElement('div');
-  prio.className = 'ov center'; prio.id = 'ov-prio';
+  prio.className = 'ov center'; prio.id = pfx + 'ov-prio';
   setBox(prio, PRIO_BADGE);
   prio.style.fontSize = '1.8cqh';
   sheet.appendChild(prio);
@@ -565,18 +566,21 @@ function prodCard(f) {
         : 'border-slate-600 text-slate-500 hover:border-slate-400';
     const icon = isDone ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : String(i + 1);
     const who = isDone ? `<span class="text-[9px] text-slate-500 leading-tight text-center">${fmtWho(info.por)}${info.ts ? ' · ' + dmd(info.ts) : ''}</span>` : '';
+    const hasObs = !!(info && info.obs);
+    const edit = `<button type="button" class="prod-edit text-[9px] inline-flex items-center gap-0.5 leading-tight cursor-pointer ${hasObs ? 'text-brand-amber hover:text-amber-300' : 'text-slate-600 hover:text-slate-300'}" data-id="${esc(f.id)}" data-etapa="${k}" aria-label="Editar data e observação da etapa ${esc(label)}" title="${hasObs ? esc(info.obs) : 'Adicionar data / observação'}"><i data-lucide="${hasObs ? 'sticky-note' : 'pencil'}" class="w-2.5 h-2.5"></i>${hasObs ? 'obs' : ''}</button>`;
     const line = i < ETAPAS.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
     return `<div class="flex flex-col items-center gap-1 w-16 shrink-0">
         <button type="button" class="prod-node w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold cursor-pointer ${circleCls}" data-id="${esc(f.id)}" data-etapa="${k}" title="${esc(label)}">${icon}</button>
         <span class="text-[9px] text-slate-400 text-center leading-tight">${esc(label)}</span>
         ${who}
+        ${edit}
       </div>${line}`;
   }).join('');
 
   return `<div class="card rounded-2xl p-4 space-y-3${concluida ? ' opacity-60' : ''}">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <p class="font-display font-semibold text-white truncate">${esc(fichaTitle(f))}</p>
+        <button type="button" class="prod-peek block max-w-full truncate text-left font-display font-semibold text-white hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}" title="Ver a ficha">${esc(fichaTitle(f))}</button>
         <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
       </div>
       <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#10b98122' : prioColor + '22'};color:${concluida ? '#10b981' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
@@ -615,6 +619,12 @@ function renderProdList() {
   document.querySelectorAll('.prod-node').forEach((btn) => {
     btn.addEventListener('click', () => toggleEtapa(btn.dataset.id, btn.dataset.etapa));
   });
+  document.querySelectorAll('.prod-peek').forEach((btn) => {
+    btn.addEventListener('click', () => openPeek(btn.dataset.id));
+  });
+  document.querySelectorAll('.prod-edit').forEach((btn) => {
+    btn.addEventListener('click', () => openEtapaModal(btn.dataset.id, btn.dataset.etapa));
+  });
   lucide.createIcons();
   updateProdCount();
 }
@@ -633,8 +643,15 @@ async function toggleEtapa(id, etapa) {
   const snap = JSON.parse(JSON.stringify(f.processo || {}));
 
   f.processo = f.processo || {};
-  if (done) f.processo[etapa] = { done: true, ts: new Date().toISOString(), por: window.__USER?.email || '' };
-  else delete f.processo[etapa];
+  const prevObs = f.processo[etapa] && f.processo[etapa].obs;
+  if (done) {
+    f.processo[etapa] = { done: true, ts: new Date().toISOString(), por: window.__USER?.email || '' };
+    if (prevObs) f.processo[etapa].obs = prevObs;
+  } else if (prevObs) {
+    f.processo[etapa] = { obs: prevObs };
+  } else {
+    delete f.processo[etapa];
+  }
   f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
   renderProdList();
 
@@ -648,6 +665,118 @@ async function toggleEtapa(id, etapa) {
     setStatus('Erro ao atualizar etapa.');
   }
   renderProdList();
+}
+
+// ---- preview read-only (Plano 054): pinta um payload salvo numa folha própria
+// (#pk-sheet), sem mexer no STATE/editor. Reusa VALUES/CHECKS/GRID/… (módulo). ----
+let PEEK_BUILT = false;
+function buildPeekOverlay() {
+  if (PEEK_BUILT) return;
+  buildOverlay($('pk-sheet'), 'pk-', false);
+  PEEK_BUILT = true;
+}
+function setPeekImage(pfx, key, dataUrl) {
+  const ov = $(pfx + 'ovimg-' + key);
+  if (ov) { ov.style.backgroundImage = dataUrl ? `url('${dataUrl}')` : ''; ov.classList.toggle('filled', !!dataUrl); }
+}
+function paintSheet(pfx, d) {
+  d = d || {};
+  const g = (id) => $(pfx + id);
+  // Plano 054: limpa tudo antes de pintar — o overlay do #pk-sheet é construído
+  // uma vez (PEEK_BUILT) e reusado a cada openPeek; sem isso, campos ausentes no
+  // payload atual retêm o valor do preview anterior (vals/checks/cores).
+  Object.keys(VALUES).forEach((k) => { const el = g('ov-' + k); if (el) el.textContent = ''; });
+  Object.keys(CHECKS).forEach((k) => { const x = g('ovx-' + k); if (x) x.classList.remove('on'); });
+  [0, 1, 2, 3, 4].forEach((i) => {
+    const circ = g('ovcor-' + i); if (circ) { circ.style.background = '#fff'; circ.classList.add('empty'); }
+    const cod  = g('ovcod-' + i); if (cod) cod.textContent = '';
+  });
+  const src = LOGO_SRC[d.brand] || LOGO_SRC.emaus;
+  ['header', 'tagless'].forEach((k) => { const el = g('ovlogo-' + k); if (el) el.style.backgroundImage = `url('${src}')`; });
+  const sizes = SIZE_SETS[d.modelo] || SIZE_SETS.adulto;
+  sizes.forEach((s, c) => { const el = g('ovsize-' + c); if (el) el.textContent = s; });
+  Object.entries(d.vals || {}).forEach(([k, v]) => {
+    const el = g('ov-' + k);
+    if (el) el.textContent = (k === 'data' || k === 'data_entrega') ? fmtDate(v) : v;
+  });
+  Object.entries(d.checks || {}).forEach(([k, on]) => { const x = g('ovx-' + k); if (x) x.classList.toggle('on', !!on); });
+  const grade = d.grade || [[], []];
+  for (let r = 0; r < GRID.rows; r++) {
+    let sum = 0, any = false;
+    for (let c = 0; c < GRID.cols; c++) {
+      const n = grade[r] ? grade[r][c] : null;
+      if (n != null && n !== '') { sum += Number(n) || 0; any = true; }
+      const cell = g(`ovg-${r}-${c}`); if (cell) cell.textContent = (n != null && n !== '') ? n : '';
+    }
+    const tot = g('ov-total' + (r + 1)); if (tot) tot.textContent = any ? String(sum) : '';
+  }
+  (d.cores || []).forEach((c, i) => {
+    if (i > 4) return;
+    const circ = g('ovcor-' + i);
+    if (circ) { const has = !!c.hex; circ.style.background = has ? c.hex : '#fff'; circ.classList.toggle('empty', !has); }
+    const cod = g('ovcod-' + i); if (cod) cod.textContent = c.codigo || '';
+  });
+  setPeekImage(pfx, 'frente', d.images && d.images.frente || null);
+  setPeekImage(pfx, 'costas', d.images && d.images.costas || null);
+  const pr = Number(d.prioridade) || 3;
+  const ov = g('ov-prio');
+  if (ov) ov.innerHTML = (pr === 1 || pr === 2)
+    ? `<span style="color:${PRIO[pr][1]};margin-right:0.5cqw">●</span>PRIORIDADE: ${PRIO[pr][0].toUpperCase()}`
+    : '';
+}
+
+// abre o popup com a folha A4 da ficha salva (read-only), sem sair da aba Produção.
+async function openPeek(id) {
+  const f = PROD_FICHAS.find((x) => x.id === id);
+  $('modal-peek-title').textContent = f ? fichaTitle(f) : 'Ficha';
+  $('modal-peek-meta').textContent = f
+    ? [f.ref, f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : ''].filter(Boolean).join(' · ')
+    : '';
+  $('modal-peek').classList.remove('hidden');           // remove ANTES de construir (container-type:size precisa de layout)
+  const wrap = $('modal-peek-sheet-wrap'); if (wrap) wrap.classList.add('opacity-40');
+  let payload = null;
+  try { payload = await getFichaData(id); } catch (_) { /* deixa a folha vazia */ }
+  buildPeekOverlay();
+  paintSheet('pk-', payload || {});
+  if (wrap) wrap.classList.remove('opacity-40');
+  lucide.createIcons();
+}
+function closePeek() { $('modal-peek').classList.add('hidden'); }
+
+// ---- popover de etapa (Plano 054): data editável (só se concluída) + observação ----
+let ETAPA_EDIT = null;   // { id, etapa }
+function openEtapaModal(id, etapa) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  const info = (f.processo || {})[etapa] || {};
+  const label = (ETAPAS.find(([k]) => k === etapa) || [null, etapa])[1];
+  const done = !!info.done;
+  ETAPA_EDIT = { id, etapa };
+  $('modal-etapa-title').textContent = label;
+  $('modal-etapa-datewrap').classList.toggle('hidden', !done);
+  $('modal-etapa-date').value = done ? String(info.ts || '').slice(0, 10) : '';
+  $('modal-etapa-hint').textContent = done ? '' : 'Marque a etapa como concluída para poder datar.';
+  $('modal-etapa-obs').value = info.obs || '';
+  $('modal-etapa').classList.remove('hidden');
+  lucide.createIcons();
+  $('modal-etapa-obs').focus();
+}
+function closeEtapaModal() { $('modal-etapa').classList.add('hidden'); ETAPA_EDIT = null; }
+async function saveEtapaModal() {
+  if (!ETAPA_EDIT) return;
+  const { id, etapa } = ETAPA_EDIT;
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) { closeEtapaModal(); return; }
+  const done = !!(f.processo && f.processo[etapa] && f.processo[etapa].done);
+  const body = { action: 'etapa_meta', id, etapa, texto: $('modal-etapa-obs').value };
+  if (done) body.data = $('modal-etapa-date').value;
+  try {
+    const d = await srv('POST', 'api/ficha.php', body);
+    if (!d.ok) throw new Error(d.message || 'erro');
+    f.processo = d.processo; f.status = d.status;
+    closeEtapaModal();
+    renderProdList();
+  } catch (e) {
+    setStatus('Erro ao salvar a etapa.' + (e && e.message ? ' (' + e.message + ')' : ''));
+  }
 }
 
 // ===================== nova ficha / reset =====================
@@ -708,6 +837,12 @@ function boot() {
   $('btn-all-fichas-m')    && $('btn-all-fichas-m').addEventListener('click', openFichasModal);
   $('modal-fichas-close')  && $('modal-fichas-close').addEventListener('click', closeFichasModal);
   $('modal-fichas-bg')     && $('modal-fichas-bg').addEventListener('click', closeFichasModal);
+  $('modal-peek-close') && $('modal-peek-close').addEventListener('click', closePeek);
+  $('modal-peek-bg')    && $('modal-peek-bg').addEventListener('click', closePeek);
+  $('modal-etapa-close')  && $('modal-etapa-close').addEventListener('click', closeEtapaModal);
+  $('modal-etapa-bg')     && $('modal-etapa-bg').addEventListener('click', closeEtapaModal);
+  $('modal-etapa-cancel') && $('modal-etapa-cancel').addEventListener('click', closeEtapaModal);
+  $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
   $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => { MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal(); });
 
   // shell compartilhado

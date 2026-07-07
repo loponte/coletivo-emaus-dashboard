@@ -337,6 +337,49 @@
     </div>
   </div>
 
+  <!-- Plano 054: preview read-only da ficha (a partir do card de Produção) -->
+  <div id="modal-peek" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Ficha">
+    <div id="modal-peek-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-md p-5 space-y-3 max-h-[92vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="modal-peek-title" class="font-display text-base font-bold text-white truncate">Ficha</h3>
+          <p id="modal-peek-meta" class="text-[11px] text-slate-400 truncate"></p>
+        </div>
+        <button type="button" id="modal-peek-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="modal-peek-sheet-wrap" class="overflow-y-auto transition-opacity">
+        <div class="ficha-sheet" id="pk-sheet">
+          <img class="plate" src="assets/ficha_walk_2026v3_plate.png" alt="Ficha de produção" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plano 054: editar etapa (data + observação) -->
+  <div id="modal-etapa" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Editar etapa">
+    <div id="modal-etapa-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="modal-etapa-title" class="font-display text-lg font-bold text-white">Etapa</h3>
+        <button type="button" id="modal-etapa-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="modal-etapa-datewrap">
+        <label class="lbl" for="modal-etapa-date">Data em que foi concluída</label>
+        <input type="date" id="modal-etapa-date" class="inp" />
+      </div>
+      <p id="modal-etapa-hint" class="text-[11px] text-slate-500"></p>
+      <div>
+        <label class="lbl" for="modal-etapa-obs">Observação</label>
+        <textarea id="modal-etapa-obs" rows="3" maxlength="500" class="inp" style="resize:none" placeholder="Ex.: faltou linha preta, cliente pediu ajuste na estamparia…"></textarea>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="modal-etapa-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
+        <button type="button" id="modal-etapa-save" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4 no-print"></div>
 
   <?php nav_script($me); ?>
