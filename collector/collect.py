@@ -36,7 +36,6 @@ DASHBOARD_JSON = WEB_DATA / "dashboard.json"
 LOJA_JSON = WEB_DATA / "loja.json"
 ADS_JSON = WEB_DATA / "ads.json"
 GA4_JSON = WEB_DATA / "ga4.json"       # tráfego do site (GA4) × vendas da Loja (Plano 040)
-GA4_DAILY_JSON = WEB_DATA / "ga4_daily.json"   # série diária p/ o intervalo custom (Plano 058)
 MEDIA_CACHE = CACHE / "media_insights.json"
 
 try:
@@ -380,11 +379,6 @@ def run_ga4(no_ai: bool = False, loja_raw: dict | None = None) -> None:
             loja_raw = lr if lr.get("status") == "ok" else {}   # sem Loja: cross vazio, canais seguem
         import ga4_analyze
         body = ga4_analyze.analyze(ga4_raw, loja_raw or {})
-        daily = body.pop("daily", [])   # sai do ga4.json (leve); vai p/ arquivo próprio, sob demanda
-        _write_json(GA4_DAILY_JSON, {
-            "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
-            "status": "ok", "daily": daily,
-        })
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
             "status": "ok", "reason": None,

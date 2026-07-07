@@ -45,9 +45,9 @@ _last_call = [0.0]
 # pedido (imutáveis → busca incremental: só pedidos novos) e o catálogo
 # nomes+preços de ~15k produtos (estável → recarrega no máx. 1x/semana).
 CACHE_PATH = _HERE.parent / "data" / "loja_cache.json"
-RECENT_DAYS = 365         # antes 95 — o intervalo custom do Tráfego precisa das vendas antigas (Plano 058)
+RECENT_DAYS = 95          # janela de pedidos coberta (cobre 90d com folga)
 CATALOG_TTL_DAYS = 7      # catálogo recarrega no máximo 1x por semana
-_ITEMS_KEEP = 6000        # antes 4000 — ~13 pedidos/dia × 365 ≈ 4,9k, com folga
+_ITEMS_KEEP = 4000        # poda do cache de itens: mantém os N pedidos mais recentes
 _SESSION = requests.Session()   # reuso de conexão p/ as buscas paralelas
 
 

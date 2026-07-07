@@ -248,19 +248,9 @@ def analyze(ga4_raw: dict, loja_raw: dict) -> dict:
     for label, gw in ga4_windows.items():
         windows[label] = _cross_window(gw, sold.get(label, {}), page_to_prod, basesku_to_page, stock_by_page)
 
-    # Série diária (Planos 048/058) — base do intervalo custom. Restrita a páginas de
-    # PRODUTO (todo o catálogo casado), não só ao cross de 90d, p/ cobrir 1 ano de datas.
-    prod_pages = set(page_to_prod.keys())
-    daily = []
-    for r in (ga4_raw or {}).get("daily", []) or []:
-        pg = _norm_page(r.get("page_path"))
-        if pg in prod_pages and int(r.get("views") or 0) > 0:
-            daily.append({"d": r.get("date"), "p": pg, "v": int(r.get("views") or 0)})
-
     return {
         "windows": windows,
         "cross": windows.get("30d", {}).get("cross", []),   # atalho p/ a janela padrão (jq/front)
-        "daily": daily,
         "catalogo_paginas": len(page_to_prod),
         "cortes": {"pv_hi": PV_HI, "pv_lo": PV_LO, "pc_hi": PC_HI, "pc_lo": PC_LO,
                    "min_sold_impulsionar": MIN_SOLD_IMPULSIONAR, "top_quadrante": TOP_QUADRANT,
