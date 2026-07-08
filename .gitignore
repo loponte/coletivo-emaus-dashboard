@@ -9,6 +9,10 @@ collector/*service-account*.json
 *-service-account.json
 gcp-*.json
 
+# Clientes e Pedidos (exports manuais da Loja Integrada — PII, nunca versionar)
+collector/*.csv
+collector/*.xlsx
+
 # Auth do painel — segredos e banco (ficam fora do docroot em produção)
 .painel-config*.php
 .painel-data/
