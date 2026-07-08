@@ -6,15 +6,23 @@
    backend em api/loja_write.php). Lê via api/loja_proxy.php.
    Limitações da API LI: só filtra por ?ativo= e ?sku= (exato) — nome é IGNORADO. */
 
-const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja)
+const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || window.__ROLE === 'vendedor'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja — vendedor NUNCA entra nessa lista, ver Plano 064/Current state)
 const GES_TABS_ALL = [
   ['clientes', 'Clientes',        'users'],
   ['vendas',   'Vendas',          'shopping-cart'],
   ['trafego',  'Tráfego × Vendas', 'trending-up'],
   ['produtos', 'Produtos',        'boxes'],
 ];
-// abas por papel: social só vê o Tráfego×Vendas (decisão do operador 2026-07-06)
-const GES_TABS = (window.__ROLE === 'social') ? GES_TABS_ALL.filter(([k]) => k === 'trafego') : GES_TABS_ALL;
+// abas por papel: social só vê Tráfego×Vendas (2026-07-06); vendedor só vê
+// Clientes&Vendas + Produtos (reunião 2026-07-08, Plano 064) — nem um nem
+// outro veem as outras abas da Gestão.
+const ROLE_GES_TABS = {
+  social:   (k) => k === 'trafego',
+  vendedor: (k) => k === 'clientes' || k === 'vendas' || k === 'produtos',
+};
+const GES_TABS = ROLE_GES_TABS[window.__ROLE]
+  ? GES_TABS_ALL.filter(([k]) => ROLE_GES_TABS[window.__ROLE](k))
+  : GES_TABS_ALL;
 let GES_TAB = (window.__ROLE === 'social') ? 'trafego' : 'clientes';
 let LOJA = null;
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
