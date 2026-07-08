@@ -2,7 +2,7 @@
 /* inc/roles.php — fonte ÚNICA de verdade de papéis × acesso.
    Mexeu aqui, mudou em todo o painel (páginas, menu e proxy de dados). */
 
-const ROLES = ['admin', 'analitico', 'loja', 'social', 'membro'];
+const ROLES = ['admin', 'analitico', 'loja', 'social', 'membro', 'vendedor'];
 
 const ROLE_LABEL = [
   'admin'     => 'Administrador',
@@ -10,18 +10,19 @@ const ROLE_LABEL = [
   'loja'      => 'Loja',
   'social'    => 'Social Media',
   'membro'    => 'Membro',
+  'vendedor'  => 'Vendedor',
 ];
 
 // recurso => papéis que podem acessar
 const ACCESS = [
   'organico' => ['admin', 'analitico', 'social', 'membro'],
   'anuncios' => ['admin', 'analitico', 'social'],
-  'loja'     => ['admin', 'analitico', 'loja', 'social'],       // leitura (proxy) — social usa no drill-down/snapshot da Gestão
-  'gestao'   => ['admin', 'analitico', 'loja', 'social'],       // analítico/social só leem — escrita gated no backend (loja_write.php); social vê só a aba Tráfego×Vendas (filtro no front)
+  'loja'     => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // leitura (proxy) — social usa no drill-down; vendedor usa no mirror de estoque (Produtos)
+  'gestao'   => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // social vê só Tráfego×Vendas; vendedor vê só Clientes&Vendas+Produtos (filtro no front, Plano 064)
   'ficha'    => ['admin', 'analitico'],
   'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
   'admin'    => ['admin'],
-  // 'membro' vê só o Orgânico (Plano 047)
+  // 'membro' vê só o Orgânico (Plano 047); 'vendedor' vê só Clientes&Vendas+Produtos dentro da Gestão (Plano 064)
 ];
 
 // recurso => [arquivo, rótulo, ícone lucide]
