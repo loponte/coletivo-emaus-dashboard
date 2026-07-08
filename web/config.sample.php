@@ -19,6 +19,7 @@ return [
   'DATA_DIR' => '/home3/anto0449/public_html/data',          // JSONs do dashboard (lidos pelo proxy)
   'PRIV_DIR' => '/home3/anto0449/painel-data',               // logs/uso interno
   'FICHA_DIR'=> '/home3/anto0449/painel-data/fichas',        // fichas salvas (fase do cutover)
+  'CLIENTES_DB_PATH' => '/home3/anto0449/painel-data/clientes.sqlite',  // banco de clientes/pedidos (Plano 060/061) — escrito só pelo coletor Python; PHP só lê
 
   // Sessão
   'SESSION_NAME'     => 'PAINELSID',
