@@ -319,6 +319,14 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
             print(f"  loja: {raw.get('status')} — {raw.get('reason')}")
             return
         body = loja_analyze.analyze(raw)
+        try:
+            import clientes_db
+            conn = clientes_db.connect()
+            n = clientes_db.upsert_from_raw(conn, raw)
+            conn.close()
+            print(f"  clientes_db: {n} pedidos upsertados em {clientes_db.DB_PATH}")
+        except Exception as exc:
+            print(f"  [clientes_db] upsert pulado: {exc}", file=sys.stderr)
         if emit_to is not None:
             import llm
             p, s, cp = llm.build_loja(body)

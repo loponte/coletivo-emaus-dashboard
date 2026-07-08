@@ -534,6 +534,27 @@ def collect_all(days: int = RECENT_DAYS, *, max_new_items=None, log=print) -> di
         return {"status": "error", "reason": str(exc)}
 
 
+def sync_recent_orders(days: int) -> dict:
+    """Sincronização LEVE (Plano 060): só pedidos recentes + itens (cache
+    incremental) — SEM catálogo/estoque/categorias. Existe para manter um banco
+    de clientes/pedidos fresco com alta frequência (a cada poucos minutos),
+    sem o custo de collect_all() completo (que também sincroniza ~15k produtos
+    e estoque, e é usado 1x/dia pela coleta pesada). Tolerante: sem auth ->
+    'awaiting_credentials'; erro de rede -> 'error' (não derruba o chamador)."""
+    probe = probe_auth(verbose=False)
+    if not probe.get("ok"):
+        return {"status": "awaiting_credentials", "reason": probe.get("detail")}
+    try:
+        cache = _load_cache()
+        orders = recent_orders(days)
+        enrich_items(orders, cache, log=lambda *a: None)
+        _prune_items(cache)
+        _save_cache(cache)
+        return {"status": "ok", "orders": orders, "items": cache.get("items", {})}
+    except LojaError as exc:
+        return {"status": "error", "reason": str(exc)}
+
+
 if __name__ == "__main__":
     import argparse
     _ap = argparse.ArgumentParser()
