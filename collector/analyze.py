@@ -13,7 +13,7 @@ try:
 except Exception:  # fallback se tzdata não estiver presente
     _TZ = timezone(timedelta(hours=-3))
 
-WINDOWS = {"7d": 7, "30d": 30, "90d": 90}
+WINDOWS = {"7d": 7, "14d": 14, "30d": 30, "60d": 60, "90d": 90}
 WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 
 
