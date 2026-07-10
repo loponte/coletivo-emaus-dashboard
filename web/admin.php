@@ -92,7 +92,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
           </div>
         </div>
         <p class="text-xs text-slate-500 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
-          <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>social</b> vê Orgânico, Anúncios e só a aba Tráfego×Vendas da Gestão · <b>membro</b> só o Orgânico. Cada login exige código no e-mail.</span></p>
+          <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>social</b> vê Orgânico, Anúncios e só a aba Tráfego×Vendas da Gestão · <b>membro</b> só o Orgânico · <b>vendedor</b> só Clientes &amp; Vendas e Produtos da Gestão. Cada login exige código no e-mail.</span></p>
 
         <?php
           // ---- Diagnóstico de sessão (só caminhos e booleanos — NUNCA segredos) ----
@@ -168,6 +168,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
           <option value="loja">Loja — só a página de Gestão</option>
           <option value="social">Social Media — Orgânico, Anúncios e Tráfego×Vendas</option>
           <option value="membro">Membro — só o Orgânico</option>
+          <option value="vendedor">Vendedor — só Clientes &amp; Vendas e Produtos (Gestão)</option>
         </select>
       </label>
       <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="u-active" class="w-4 h-4" checked> Ativo (pode entrar)</label>
