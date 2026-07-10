@@ -9,6 +9,7 @@
 const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || window.__ROLE === 'vendedor'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja — vendedor NUNCA entra nessa lista, ver Plano 064/Current state)
 const GES_TABS_ALL = [
   ['clientes', 'Clientes & Vendas', 'users'],
+  ['metas',    'Metas',             'target'],
   ['trafego',  'Tráfego × Vendas',  'trending-up'],
   ['produtos', 'Produtos',         'boxes'],
 ];
@@ -158,8 +159,228 @@ function scaffold() {
 }
 function renderTab() {
   if (GES_TAB === 'clientes') return renderClientes();
+  if (GES_TAB === 'metas') return renderMetas();
   if (GES_TAB === 'trafego') return renderTrafego();
   if (GES_TAB === 'produtos') return renderProdutos();
+}
+
+/* ====================== METAS (Plano 069) — Sistema de Metas determinístico (api/metas.php).
+   3 sub-abas: Metas (dia/semana/mês vs realizado) · Top clientes (10/15/20) · Perfil do cliente
+   (ticket médio geral/estado/cidade). UM fetch em api/metas.php (cacheado em METAS_DATA); Top
+   clientes reusa api/clientes.php?recorte=top&n=. O front NUNCA soma receita — só divide a meta e
+   compara com o realizado do endpoint (que já exclui cancelado/pendente/estorno). ====================== */
+let METAS_DATA = null;        // cache do fetch único de api/metas.php
+let METAS_SUB = 'metas';      // metas | top | perfil
+let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
+const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (por operador, localStorage)
+const METAS_SEM_MES = 4.345;  // semanas médias por mês
+
+const metaAnualBase = () => (METAS_DATA ? (METAS_DATA.meta_anual_base || 0) : 0);
+function metaAnualOverride() { const v = parseFloat(localStorage.getItem(METAS_KEY) || ''); return (isFinite(v) && v > 0) ? v : null; }
+const metaAnual = () => (metaAnualOverride() ?? metaAnualBase());
+
+async function renderMetas() {
+  $('ges-body').innerHTML = `
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="target" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Metas</h3>
+        <span class="text-[11px] text-slate-500">· números do banco, sem IA — só faturamento pago</span>
+      </div>
+      <div class="flex gap-1 flex-wrap">
+        <button data-msub="metas"  class="msub-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Metas</button>
+        <button data-msub="top"    class="msub-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Top clientes</button>
+        <button data-msub="perfil" class="msub-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Perfil do cliente</button>
+      </div>
+    </div>
+    <div id="metas-body" class="mt-3"></div>`;
+  document.querySelectorAll('.msub-btn').forEach((b) => b.addEventListener('click', () => { METAS_SUB = b.dataset.msub; paintMetasSubBtns(); drawMetasSub(); }));
+  paintMetasSubBtns();
+  lucide.createIcons();
+
+  if (METAS_DATA) { drawMetasSub(); return; }
+  $('metas-body').innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
+  const j = await fetch('api/metas.php', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  if (GES_TAB !== 'metas' || !$('metas-body')) return;   // trocou de aba enquanto carregava
+  if (!j || j.ok === false) {
+    const awaiting = j && j.status === 'awaiting';
+    $('metas-body').innerHTML = `<div class="card rounded-2xl p-4"><p class="text-sm ${awaiting ? 'text-slate-500' : 'text-brand-red'} py-2">${awaiting ? 'Banco de clientes ainda não publicado no servidor.' : 'Não consegui carregar as metas agora.'}</p></div>`;
+    return;
+  }
+  METAS_DATA = j;
+  drawMetasSub();
+}
+
+function paintMetasSubBtns() {
+  document.querySelectorAll('.msub-btn').forEach((x) => {
+    const on = x.dataset.msub === METAS_SUB;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+  });
+}
+
+function drawMetasSub() {
+  if (METAS_SUB === 'top') return metasSubTop();
+  if (METAS_SUB === 'perfil') return metasSubPerfil();
+  return metasSubMetas();
+}
+
+// selo adiantado/atrasado: compara realizado com a fatia da meta esperada até agora (pró-rata).
+function metaSelo(realizado, esperado) {
+  const diff = realizado - esperado;
+  const pct = esperado > 0 ? (diff / esperado * 100) : 0;
+  const ok = diff >= 0;
+  const cor = ok ? C.green : (realizado >= esperado * 0.9 ? C.amber : C.red);
+  const sinal = diff >= 0 ? '+' : '−';
+  return gesTag(`${ok ? 'adiantado' : 'atrasado'} ${sinal}${brl(Math.abs(diff))} · ${sinal}${Math.abs(pct).toFixed(0)}%`, cor);
+}
+
+function metaCard(titulo, meta, realizado, esperado, contexto) {
+  return `<div class="card rounded-2xl p-4">
+    <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">${esc(titulo)}</div>
+    <div class="text-2xl font-display font-semibold text-white tnum">${brl(realizado)}</div>
+    <div class="text-[12px] text-slate-400 mt-0.5">meta ${brl(meta)}${contexto ? ' · ' + esc(contexto) : ''}</div>
+    <div class="mt-2">${metaSelo(realizado, esperado)}</div>
+  </div>`;
+}
+
+function metasSubMetas() {
+  const d = METAS_DATA, rz = d.realizado;
+  const diasMes = rz.dias_no_mes || 30, diaMes = rz.dia_do_mes || 1;
+  const anual = metaAnual();
+  const mMes = anual / 12, mSem = mMes / METAS_SEM_MES, mDia = mMes / diasMes;
+  // pró-rata até agora: mês = dia_do_mes/dias_no_mes; semana = dia da semana (seg→dom) /7; dia = meta cheia.
+  const diaSemana = ((new Date().getDay() + 6) % 7) + 1;   // seg=1 … dom=7
+  const espMes = mMes * (diaMes / diasMes);
+  const espSem = mSem * (diaSemana / 7);
+  const espDia = mDia;
+
+  // série anual em barras CSS (gestao.php não carrega Chart.js — mkChart quebraria).
+  const anos = d.serie_anual || [];
+  const maxRec = Math.max(1, ...anos.map((a) => a.receita));
+  const barras = anos.map((a) => `<div class="flex items-center gap-2 text-[12px]">
+      <span class="w-10 shrink-0 text-slate-400 tnum">${esc(a.ano)}</span>
+      <div class="flex-1 min-w-0 bg-ink-700/60 rounded"><div class="h-4 rounded bg-brand-blue" style="width:${Math.max(2, a.receita / maxRec * 100)}%"></div></div>
+      <span class="w-24 shrink-0 text-right text-slate-300 tnum">${brl(a.receita)}</span>
+    </div>`).join('');
+
+  const ovr = metaAnualOverride();
+  $('metas-body').innerHTML = `
+    <div class="card rounded-2xl p-4 mb-3 border border-brand-blue/25">
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="text-sm text-slate-300">Meta anual (R$)</label>
+        <input id="meta-anual-in" type="number" min="0" step="1000" value="${ovr != null ? ovr : ''}" placeholder="${nf(metaAnualBase())}" class="w-40 bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="meta-anual-reset" class="cursor-pointer px-3 py-1.5 rounded-lg text-slate-400 hover:text-white text-sm">usar base (últimos 12 meses)</button>
+        <span class="text-[11px] text-slate-500">base derivada: ${brl(metaAnualBase())}/ano · usando ${brl(anual)}</span>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+      ${metaCard('Hoje', mDia, rz.dia.receita, espDia, `${nf(rz.dia.pedidos)} pedidos`)}
+      ${metaCard('Esta semana', mSem, rz.semana.receita, espSem, `${nf(rz.semana.pedidos)} pedidos`)}
+      ${metaCard('Este mês', mMes, rz.mes.receita, espMes, `dia ${diaMes}/${diasMes} · ${nf(rz.mes.pedidos)} pedidos`)}
+    </div>
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Como a meta se divide</div>
+      <p class="text-sm text-slate-300">Meta anual ${brl(anual)} ÷ 12 = <strong class="text-white">${brl(mMes)}/mês</strong> · ÷ ${METAS_SEM_MES} = <strong class="text-white">${brl(mSem)}/semana</strong> · ÷ ${diasMes} dias = <strong class="text-white">${brl(mDia)}/dia</strong>.</p>
+      <p class="text-[12px] text-slate-500 mt-1">O selo compara o realizado com a fatia da meta esperada até agora (mês: dia ${diaMes} de ${diasMes}; a meta do dia é o alvo cheio do dia corrente).</p>
+    </div>
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex items-center gap-2 mb-2"><i data-lucide="bar-chart-3" class="w-4 h-4 text-brand-blue"></i><h4 class="font-display font-semibold text-white text-sm">Faturamento por ano (média do ano)</h4></div>
+      <div class="space-y-1.5">${barras || '<p class="text-sm text-slate-500">Sem dados.</p>'}</div>
+    </div>
+    <div class="card rounded-2xl p-4">
+      <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Contexto de sazonalidade</div>
+      <p class="text-sm text-slate-300">Out/Nov/Dez são os meses fortes; Jan/Fev os mais fracos. Dentro do mês, a 1ª dezena (dias 1–10) costuma vender mais que a 2ª (11–20), e essa mais que a 3ª (21–30). Considere isso ao ler o "atrasado" no começo do mês.</p>
+    </div>`;
+  const inp = $('meta-anual-in');
+  inp.addEventListener('change', () => {
+    const v = parseFloat(inp.value);
+    if (isFinite(v) && v > 0) localStorage.setItem(METAS_KEY, String(Math.round(v)));
+    else localStorage.removeItem(METAS_KEY);
+    metasSubMetas();
+  });
+  $('meta-anual-reset').addEventListener('click', () => { localStorage.removeItem(METAS_KEY); metasSubMetas(); });
+  lucide.createIcons();
+}
+
+function metasSubTop() {
+  $('metas-body').innerHTML = `
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
+        <h4 class="font-display font-semibold text-white text-sm">Top clientes — quem mais gastou</h4>
+        <span class="ml-auto flex gap-1">
+          ${[10, 15, 20].map((n) => `<button data-topn="${n}" class="topn-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400">${n}</button>`).join('')}
+        </span>
+      </div>
+      <div id="metas-top-table"><p class="text-sm text-slate-500 py-2">Carregando…</p></div>
+    </div>`;
+  document.querySelectorAll('.topn-btn').forEach((b) => b.addEventListener('click', () => { METAS_TOP_N = +b.dataset.topn; paintTopNBtns(); fetchMetasTop(); }));
+  paintTopNBtns();
+  lucide.createIcons();
+  fetchMetasTop();
+}
+
+function paintTopNBtns() {
+  document.querySelectorAll('.topn-btn').forEach((x) => {
+    const on = +x.dataset.topn === METAS_TOP_N;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+  });
+}
+
+async function fetchMetasTop() {
+  const box = $('metas-top-table'); if (!box) return;
+  const j = await fetch(`api/clientes.php?recorte=top&n=${METAS_TOP_N}&sort=total_gasto&dir=desc`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  if (!box.isConnected) return;
+  if (!j || j.ok === false) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar agora.</p>'; return; }
+  const rows = j.rows || [];
+  if (!rows.length) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados suficientes.</p>'; return; }
+  const body = rows.map((c, i) => `<tr class="border-t border-line">
+    <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
+    <td class="py-2 pr-4 text-white min-w-0"><div class="min-w-0">${esc(c.nome || '—')}${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}</div></td>
+    <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
+    <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
+  box.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
+      <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
+      <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function metasSubPerfil() {
+  const t = METAS_DATA.ticket_medio, g = t.geral;
+  const estRows = (t.por_estado || []).map((e) => `<tr class="border-t border-line">
+    <td class="py-2 pr-4 text-white">${esc(e.estado)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(e.ticket)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${nf(e.pedidos)}</td>
+    <td class="py-2 text-slate-400 tnum whitespace-nowrap">${brl(e.receita)}</td></tr>`).join('');
+  const cidRows = (t.por_cidade || []).map((c) => `<tr class="border-t border-line">
+    <td class="py-2 pr-4 text-white">${esc(c.cidade)}${c.estado ? ` <span class="text-slate-500">/ ${esc(c.estado)}</span>` : ''}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.ticket)}</td>
+    <td class="py-2 text-slate-300 tnum">${nf(c.pedidos)}</td></tr>`).join('');
+
+  $('metas-body').innerHTML = `
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Ticket médio geral</div><div class="text-2xl font-display font-semibold text-white tnum">${brl(g.ticket)}</div></div>
+      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Pedidos pagos</div><div class="text-2xl font-display font-semibold text-white tnum">${nf(g.pedidos)}</div></div>
+      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Faturamento total</div><div class="text-2xl font-display font-semibold text-white tnum">${brl(g.receita)}</div></div>
+    </div>
+    <p class="text-[12px] text-slate-500 mb-3">ticket médio = faturamento pago ÷ nº de pedidos pagos (exclui cancelado e pendente).</p>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div class="card rounded-2xl p-4">
+        <h4 class="font-display font-semibold text-white text-sm mb-2">Por estado</h4>
+        <div class="overflow-x-auto"><table class="w-full text-sm">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500"><th class="pb-2 pr-4 font-medium">UF</th><th class="pb-2 pr-4 font-medium">Ticket médio</th><th class="pb-2 pr-4 font-medium">Pedidos</th><th class="pb-2 font-medium">Faturamento</th></tr></thead>
+          <tbody>${estRows || '<tr><td class="py-2 text-slate-500" colspan="4">Sem dados.</td></tr>'}</tbody></table></div>
+      </div>
+      <div class="card rounded-2xl p-4">
+        <h4 class="font-display font-semibold text-white text-sm mb-2">Por cidade (top 30)</h4>
+        <div class="overflow-x-auto"><table class="w-full text-sm">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500"><th class="pb-2 pr-4 font-medium">Cidade / UF</th><th class="pb-2 pr-4 font-medium">Ticket médio</th><th class="pb-2 font-medium">Pedidos</th></tr></thead>
+          <tbody>${cidRows || '<tr><td class="py-2 text-slate-500" colspan="3">Sem dados.</td></tr>'}</tbody></table></div>
+      </div>
+    </div>`;
+  lucide.createIcons();
 }
 
 /* ====================== CLIENTES & VENDAS (Plano 062) — banco local (api/clientes.php), ao vivo, com drilldown ======================
