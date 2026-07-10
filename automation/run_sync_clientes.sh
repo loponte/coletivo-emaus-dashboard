@@ -4,7 +4,7 @@
 set -uo pipefail
 export PATH="/Users/mac/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Library/Frameworks/Python.framework/Versions/3.9/bin"
 
-DASH="/Users/mac/Documents/Emaus/Estrutura/dashboard"
+DASH="/Users/mac/Documents/Emaus/Dashboard"
 COLLECTOR="$DASH/collector"
 LOG="$DASH/automation/sync_clientes.log"
 UV="$(command -v uv || echo /Users/mac/.local/bin/uv)"

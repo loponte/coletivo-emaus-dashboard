@@ -7,8 +7,8 @@ set -uo pipefail
 # PATHs explícitos (launchd roda com ambiente mínimo)
 export PATH="/Users/mac/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Library/Frameworks/Python.framework/Versions/3.9/bin"
 
-DASH="/Users/mac/Documents/Emaús/Estrutura/dashboard"
-IG_SCRIPTS="/Users/mac/Documents/Emaús/Estrutura/claude-instagram/scripts"
+DASH="/Users/mac/Documents/Emaus/Dashboard"
+IG_SCRIPTS="/Users/mac/Documents/Emaus/Estrutura/claude-instagram/scripts"
 COLLECTOR="$DASH/collector"
 LOG="$DASH/automation/last_run.log"
 REFRESH_MARK="$DASH/automation/.last_refresh"
