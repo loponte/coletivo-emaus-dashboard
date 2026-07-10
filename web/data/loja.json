@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-07-10T18:12:50-03:00",
+  "generated_at": "2026-07-10T18:22:32-03:00",
   "status": "ok",
   "reason": null,
   "account": {
@@ -10286,7 +10286,7 @@
     {
       "cliente_id": "92562890",
       "nome_completo": "BRUNA LAIS PEREIRA DA SILVA",
-      "dias_sem_comprar": 28,
+      "dias_sem_comprar": 29,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -11821,7 +11821,7 @@
     {
       "cliente_id": "91262463",
       "nome_completo": "Bruna carla Lima paraiso ",
-      "dias_sem_comprar": 69,
+      "dias_sem_comprar": 70,
       "inativo": true,
       "atacado": false,
       "formas_entrega": [
@@ -13420,7 +13420,7 @@
     {
       "cliente_id": "88221673",
       "nome_completo": "Joao Pedro Quirino da Silva",
-      "dias_sem_comprar": 52,
+      "dias_sem_comprar": 53,
       "inativo": false,
       "atacado": false,
       "formas_entrega": [
@@ -88170,5 +88170,259 @@
       "ativo": false
     }
   ],
-  "ai": null
+  "ai": {
+    "por_janela": {
+      "7d": {
+        "diagnostico": {
+          "funcionando": [
+            "88 pedidos e R$16.888,62 de receita na semana, com 131 itens vendidos; camisetas oversized/street puxam o volume (BRASIL 4un, TETELESTAI 3un/R$564, STREET ENCONTRADO 3un, ENCONTRADO BROWN 3un, GOOD NEWS CARAMELO 3un, BOXY BRASIL VERDE 3un).",
+            "Peças de alto valor entraram no top de receita da semana: TETELESTAI (R$564), JAQUETA FEMININA BLACK (R$498) e JAQUETA BOMBER HALLELUJAH BRANCA (R$398) — o público aceita ticket alto.",
+            "SACOLA EMAÚS (3un) e BONÉ JESUS COPY STICKERS (2un) seguem como itens de entrada/add-on, bons para elevar itens por pedido."
+          ],
+          "travando": [
+            "Ticket médio caiu para R$191,92, abaixo dos R$236,48 dos últimos 30d — a semana vendeu menos jaqueta/moletom (peça cara) e mais camiseta avulsa.",
+            "Recompra de apenas 2%: quase todo pedido é cliente novo, sem reaproveitar a base.",
+            "Ruptura em heróis de venda: BOXY BRASIL VERDE (g), GOOD NEWS CARAMELO (g) e VILA NAZARÉ (m) aparecem no top de vendas E estão zerados; BRASIL (g) está com estoque 1, ENCONTRADO BROWN (g) 1 e STREET ENCONTRADO (m) 1 — vendendo e prestes a acabar.",
+            "~20 SKUs de estoque parado (JESUS FLOW 132un; ESPERANÇA DA GLÓRIA, FAVELA, GOD IS NOT DEAD, ALIANÇA, ISAÍAS 53, JONAS, DAVI com 123un cada) sem giro, capital preso."
+          ],
+          "maior_gap": "Ruptura justamente nos produtos que mais vendem: peças do top da semana já estão zeradas ou com 1 unidade (BOXY BRASIL VERDE g e GOOD NEWS CARAMELO g zerados; BRASIL g e ENCONTRADO BROWN g com estoque 1). Cada dia sem reposição é venda perdida no item de maior giro."
+        },
+        "recomendacoes": [
+          {
+            "acao": "Repor com urgência OVERSIZED BRASIL tam G (WBEGZJ4VA-g): estoque 1 e 5 vendas em 30d.",
+            "justificativa": "Foi o mais vendido da semana (4un) e está com apenas 1 unidade — zera em horas se não repor.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor BOXY SIZED BRASIL VERDE tam G (7DKASEKNT-g), hoje zerado.",
+            "justificativa": "Vendeu 3un na semana (R$297) mesmo já zerado; é a linha campeã da loja e está sem estoque no tamanho mais procurado.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor GOOD NEWS CARAMELO tam G (7HPRT3PB5-g), zerado.",
+            "justificativa": "Vendeu 3un na semana (R$204) e consta como estoque zerado — demanda ativa sem produto.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor ENCONTRADO BROWN tam G (M4WF34AYX-g) e STREET ENCONTRADO tam M (MECP8YHRH-m), ambos com estoque 1.",
+            "justificativa": "Cada um vendeu 3un na semana e tem 4 vendas em 30d — só 1 unidade em estoque, ruptura iminente.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor OVERSIZED REVIVAL (OFF WHITE): tam M (US2AEG63Y-m) com estoque 2 e tam G (US2AEG63Y-g) zerado.",
+            "justificativa": "Peça de R$188 com 5 vendas em 30d; entrou no top de receita da semana (R$376) e está prestes a zerar em todos os tamanhos.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor JESUS KING OF KINGS tam G (UHGC3ZJHM-g, estoque 3) e tam M (UHGC3ZJHM-m, estoque 2).",
+            "justificativa": "Giro alto (5 e 4 vendas em 30d) com estoque mínimo — repor antes de virar ruptura.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Reativar os 5 clientes inativos de maior ticket via WhatsApp/cupom: Bianka (R$858,33, atacado, 92d), Laudimar (R$817,95, 83d), João eremith Neto (R$696, 73d), Matheus Sanches (R$652, 74d) e Kaleb (R$603,48, 65d).",
+            "justificativa": "Recompra de só 2% na semana; são clientes de 1 pedido de alto valor parados há mais de 2 meses — dinheiro na mesa.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Elevar o ticket médio com combos e destaque de peça cara: empurrar jaquetas bomber (R$398-498) e moletons (R$298) em kit 'camiseta + moletom'.",
+            "justificativa": "Ticket caiu para R$191,92 na semana (vs R$236,48 em 30d); jaquetas e moletons já apareceram no top de receita e sustentam o valor do pedido.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Repor TETELESTAI: tam GG (MCS73PJ7S-gg) com estoque 1 e tam P (MCS73PJ7S-p) com estoque 5.",
+            "justificativa": "Foi a maior receita da semana (R$564, 3un), mas o GG já está com 1 unidade.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Repor BONÉ JESUS COPY STICKERS (FWEHFV9UD), estoque 2.",
+            "justificativa": "Vendeu 2un na semana e tem 4 em 30d; é add-on barato que aumenta itens por pedido.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Repor VILA NAZARÉ tam M (4E72NGRBX-m), zerado.",
+            "justificativa": "Vendeu 2un na semana (R$256 no top de receita) mesmo já zerado.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Recriar os KITS SURPRESA (2 e 3 camisetas) usando o estoque parado como recheio.",
+            "justificativa": "Os kits oficiais estão zerados (7XKSDA6T2, JDH26KUEB) e são item de entrada de alto giro; recheá-los com peças paradas (JESUS FLOW, FAVELA, ALIANÇA etc.) libera capital e cria produto de venda.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Iniciar liquidação do estoque parado DTG (JESUS FLOW 132un; ESPERANÇA, FAVELA, GOD IS NOT DEAD, ALIANÇA com 123un cada) via cupom ou promoção.",
+            "justificativa": "São ~20 SKUs sem giro com 99-132 unidades cada — capital imobilizado que não aparece em nenhuma venda da semana.",
+            "impacto": "baixo"
+          }
+        ]
+      },
+      "30d": {
+        "diagnostico": {
+          "funcionando": [
+            "334 pedidos, R$78.985,01 de receita e ticket médio de R$236,48 (o mais alto das três janelas), com 502 itens vendidos.",
+            "Linha BOXY SIZED BRASIL é a campeã: VERDE somou 30un nos tamanhos (g 12/R$1849, gg 9/R$1602, m 9/R$1602) e AMARELO g (7/R$1147) e AZUL-OFF g (7/R$1217) também no top.",
+            "Peças de alto valor sustentam a receita: JAQUETA BOMBER HALLELUJAH AZUL (5un/R$1890), MOLETOM METANOIA (R$1490 no g e no p) e JAQUETA BOMBER BLACK m (R$1192).",
+            "OVERSIZED METANOIA g (8un/R$1314) e JESUS KING OF KINGS g (5un/R$711) confirmam demanda por oversized temáticos."
+          ],
+          "travando": [
+            "Os próprios campeões estão zerando: BOXY VERDE (g), BOXY AMARELO (g) e BOXY AZUL-OFF (g) — top de vendas E de receita do mês — constam como estoque zerado.",
+            "Recompra ainda baixa (4%): a base compra e não volta.",
+            "Reposição atrasada em giro alto: BRASIL g (estoque 1/5 vendas), REVIVAL OFF WHITE m (2/5), JESUS KING g (3/5), ENCONTRADO BROWN g (1/4) e STREET ENCONTRADO m (1/4).",
+            "Estoque parado pesado: ~20 SKUs DTG com 99-132un parados (JESUS FLOW 132; ESPERANÇA, FAVELA, GOD IS NOT DEAD, ALIANÇA, ISAÍAS 53, JONAS, DAVI com 123 cada)."
+          ],
+          "maior_gap": "Ruptura da linha BOXY SIZED BRASIL — a maior geradora de volume e receita do mês (VERDE, AMARELO e AZUL-OFF) está zerada nos tamanhos-chave. Repor é a alavanca #1 de faturamento."
+        },
+        "recomendacoes": [
+          {
+            "acao": "Repor URGENTE BOXY SIZED BRASIL VERDE em todos os tamanhos e restaurar o tam G zerado (7DKASEKNT-g).",
+            "justificativa": "VERDE vendeu 30un no mês (g 12/R$1849, gg 9, m 9), somando R$5.053, e o tamanho mais forte (g) está zerado.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor BOXY SIZED BRASIL AMARELO g (XFD5ABLPZ-g) e AZUL-OFF g (K57582BXB-g), ambos zerados.",
+            "justificativa": "AMARELO g vendeu 7un/R$1147 e AZUL-OFF g 7un/R$1217 no mês, ambos no top de vendas e agora sem estoque.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor REVIVAL OFF WHITE: tam M (US2AEG63Y-m, estoque 2) e tam G (US2AEG63Y-g, zerado).",
+            "justificativa": "Vendeu 5un no mês/R$940 (15un em 90d), peça de R$188 e prestes a zerar em todos os tamanhos.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor BRASIL g (WBEGZJ4VA-g, estoque 1/5 vendas) e JESUS KING OF KINGS g/M (estoque 3 e 2, com 5 e 4 vendas).",
+            "justificativa": "Giro alto e estoque mínimo — ruptura iminente em oversized que estão no top de vendas do mês.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor OVERSIZED METANOIA g (QX39R6DVP-g) e reforçar a linha METANOIA.",
+            "justificativa": "OVERSIZED METANOIA g vendeu 8un/R$1314 e os MOLETONS METANOIA lideram a receita (R$1490 no g e no p) — linha em alta no mês.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Reabastecer/reforçar as JAQUETAS BOMBER (HALLELUJAH AZUL 5un/R$1890, BLACK m R$1192).",
+            "justificativa": "São o topo da receita do mês e sustentam o ticket médio de R$236,48, o maior das três janelas.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Reativar clientes inativos de alto ticket (Bianka R$858, Laudimar R$817, João R$696, Matheus R$652, Kaleb R$603 — 65 a 92 dias sem comprar).",
+            "justificativa": "Recompra de só 4% no mês; são clientes de 1 pedido de alto valor parados — resgate com cupom/WhatsApp.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor GOOD NEWS CARAMELO g (7HPRT3PB5-g), zerado.",
+            "justificativa": "Vendeu 6un/R$428 no mês e está sem estoque no tamanho principal.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Repor MOLETOM METANOIA e MOLETOM REVIVAL (Revival zerado nos tamanhos g/gg).",
+            "justificativa": "Moletons metanoia estão no top de receita (R$1490) e o Revival aparece zerado — peça de ticket alto para a estação fria.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Recriar/repor os KITS SURPRESA (2 e 3 camisetas), hoje zerados, usando o estoque parado como recheio.",
+            "justificativa": "Foram grande volume no trimestre e estão sem estoque; recheá-los com SKUs parados libera capital e recria produto de entrada.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Repor ENCONTRADO BROWN g (M4WF34AYX-g, 1/4) e STREET ENCONTRADO m (MECP8YHRH-m, 1/4).",
+            "justificativa": "Estoque 1 com 4 vendas em 30d cada — repor antes de zerar.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Rodar liquidação do estoque parado DTG (99-132un) via cupom ou kit.",
+            "justificativa": "~20 SKUs (JESUS FLOW 132; ESPERANÇA, FAVELA, GOD IS NOT DEAD, ALIANÇA 123 cada) sem qualquer venda no mês — liberar capital preso.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Montar programa de 2º pedido com cupom pós-entrega para atacar os 4% de recompra.",
+            "justificativa": "334 pedidos no mês com só 4% de recompra — uma régua simples de pós-venda tem alto potencial de receita incremental.",
+            "impacto": "baixo"
+          }
+        ]
+      },
+      "90d": {
+        "diagnostico": {
+          "funcionando": [
+            "1.199 pedidos e R$266.881,47 de receita no trimestre; ticket médio R$222,59 e recompra subindo para 9% (vs 4% em 30d).",
+            "Dois motores claros: KITS SURPRESA (3 SURPRESA m e g 40un cada/R$3960; 2 SURPRESA g 40un/R$2720) e a linha BOXY SIZED BRASIL (AMARELO g 36un/R$6889, VERDE g 35un/R$6183, AMARELO m 29/R$5742, VERDE m 29/R$5262).",
+            "Alto valor com volume: MOLETOM REVIVAL m (11un/R$3278), JAQUETA BOMBER BLACK m e g (10un/R$2980 cada) e REVIVAL OFF WHITE m (15un/R$2820).",
+            "SACOLA EMAÚS (21un) confirma add-on recorrente que ajuda itens por pedido."
+          ],
+          "travando": [
+            "Os dois motores estão zerados: 3 SURPRESA (g/p), 2 SURPRESA (g) e BOXY AMARELO g / VERDE g — campeões de receita do trimestre — sem estoque.",
+            "Recompra ainda em 9%: base de 1.199 pedidos pouco reaproveitada, e clientes de alto ticket ficam inativos (5 com R$603-858 parados há 65-92 dias).",
+            "Capital preso em ~20 SKUs DTG parados (99-132un cada) que não aparecem em nenhum top de venda do trimestre."
+          ],
+          "maior_gap": "Os dois maiores geradores de receita de 90 dias — kits SURPRESA e linha BOXY SIZED BRASIL — estão zerados. Sem reposição imediata, o faturamento do próximo ciclo cai na origem."
+        },
+        "recomendacoes": [
+          {
+            "acao": "Repor os KITS SURPRESA (2 e 3 camisetas), recompondo o recheio com o estoque parado.",
+            "justificativa": "Campeões de volume (3 SURPRESA m e g com 40un cada; 2 SURPRESA g 40un) e hoje zerados; recheá-los com SKUs DTG parados resolve dois problemas de uma vez.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor BOXY SIZED BRASIL AMARELO em todos os tamanhos, priorizando o tam G zerado (XFD5ABLPZ-g).",
+            "justificativa": "Maior receita do trimestre: AMARELO g 36un/R$6889, m 29/R$5742, gg 14/R$2772 — e o g está zerado.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor BOXY SIZED BRASIL VERDE em todos os tamanhos, priorizando o tam G zerado (7DKASEKNT-g).",
+            "justificativa": "2ª maior receita: VERDE g 35un/R$6183, m 29/R$5262, gg 19/R$3482 — e o g está zerado.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor REVIVAL OFF WHITE m (US2AEG63Y-m, estoque 2) e MOLETOM REVIVAL (tamanhos g/gg/m zerados).",
+            "justificativa": "REVIVAL OFF WHITE m vendeu 15un/R$2820 e MOLETOM REVIVAL m 11un/R$3278 no trimestre; ambos com estoque zerado ou mínimo.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Reforçar as JAQUETAS BOMBER BLACK (m e g), com o tam G (VN97SP72L-g) zerado.",
+            "justificativa": "Cada tamanho vendeu 10un/R$2980 no trimestre; é peça de alto ticket que sustenta a receita, e o g está sem estoque.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Estruturar reativação da base: campanha de 2º pedido + resgate dos 5 inativos de alto ticket (Bianka R$858, Laudimar R$817, João R$696, Matheus R$652, Kaleb R$603).",
+            "justificativa": "Recompra de só 9% sobre 1.199 pedidos; a maior alavanca sem custo de mídia é fazer a base já conquistada comprar de novo.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Repor as variações da linha campeã: BOXY AZUL-OFF g (K57582BXB-g) e GOOD NEWS CARAMELO g (7HPRT3PB5-g), ambos zerados.",
+            "justificativa": "Fazem parte do carro-chefe BOXY/street e aparecem zerados apesar da demanda consistente no trimestre.",
+            "impacto": "alto"
+          },
+          {
+            "acao": "Manter em estoque a linha METANOIA (oversized + moletom) antes do próximo pico de demanda.",
+            "justificativa": "Metanoia aparece forte na janela de 30d (oversized 8un/R$1314; moletom R$1490) — garantir estoque evita repetir a ruptura dos campeões.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Implantar régua de pós-venda (cupom + WhatsApp) para subir a recompra acima dos 9%.",
+            "justificativa": "A recompra cresce de 2% (7d) para 9% (90d), mostrando que há retorno natural; uma régua ativa acelera esse número sobre 1.199 pedidos.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Repor JESUS KING OF KINGS e BRASIL, hoje em estoque baixo (1 a 3 unidades).",
+            "justificativa": "Oversized de giro alto que aparecem no estoque baixo com giro comprovado — manter disponíveis protege o volume.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Usar a SACOLA EMAÚS (21un/trimestre) como brinde ou upsell para elevar itens por pedido.",
+            "justificativa": "Add-on recorrente e barato; oferecê-lo no checkout aumenta itens por pedido e ajuda o ticket médio de R$222,59.",
+            "impacto": "médio"
+          },
+          {
+            "acao": "Liquidar o estoque parado DTG (~20 SKUs com 99-132un: JESUS FLOW 132; ESPERANÇA, FAVELA, GOD IS NOT DEAD, ALIANÇA, ISAÍAS 53, JONAS, DAVI 123 cada) via promoção ou kit.",
+            "justificativa": "Nenhum desses SKUs aparece no top de venda do trimestre — é capital imobilizado que precisa girar.",
+            "impacto": "baixo"
+          },
+          {
+            "acao": "Padronizar reposição por curva ABC com alerta de estoque mínimo para os SKUs campeões (Boxy Brasil, Surpresa, Revival).",
+            "justificativa": "Poucos SKUs carregam a maior parte da receita do trimestre e são justamente os que zeram — alerta de mínimo evita ruptura recorrente.",
+            "impacto": "baixo"
+          }
+        ]
+      }
+    },
+    "_source": "claude:code-max"
+  }
 }
