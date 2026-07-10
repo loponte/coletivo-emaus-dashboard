@@ -24,6 +24,10 @@ collector/.venv/
 **/__pycache__/
 *.pyc
 
+# Clientes e Pedidos
+collector/*.csv
+collector/*.xlsx
+
 # Estado interno do coletor (não público)
 data/cache/
 data/dashboard.json          # artefato antigo (agora canônico em web/data/)
@@ -37,7 +41,10 @@ automation/.last_refresh
 
 # Worktrees locais do Claude (não versionar)
 .claude/worktrees/
+.claude
+.playwright-mcp
 
+plans
 # Backup físico local do single-page (snapshot; também há tag pre-multipage + branch backup/single-page)
 _backup_singlepage/
 

@@ -18,7 +18,7 @@ Login por **código no e-mail (OTP) + papéis (RBAC)**.
 - **Local (dev):** é PHP, então precisa do servidor do PHP (não serve como
   estático) e de um `painel-config.php` acima do docroot:
   ```bash
-  cd "/Users/mac/Documents/Emaus/Estrutura/dashboard"
+  cd "/Users/mac/Documents/Emaus/Dashboard"
   php -S localhost:8100 -t web        # requer painel-config.php configurado
   # abra http://localhost:8100/index.php
   ```
