@@ -355,6 +355,40 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
     return None
 
 
+def backfill_pedidos(desde: str | None = None, ate: str | None = None, batch: int = 500) -> int:
+    """Backfill ÚNICO do histórico completo de pedidos no banco de clientes (Plano 065).
+    Ao contrário do fluxo diário (recent_orders 95d), varre `pedido/` até `desde` (None = até
+    o 1º pedido da loja) e faz upsert no banco durável — SEM podar o cache JSON (usa um cache
+    local próprio). Processa em lotes (commit por lote → retomável) e loga a faixa de datas.
+    Só-leitura na LI; idempotente no banco. NÃO entra no daily — rodar à mão uma vez."""
+    import loja_api
+    import clientes_db
+    probe = loja_api.probe_auth(verbose=False)
+    if not probe.get("ok"):
+        print(f"  backfill: {probe.get('detail')}", file=sys.stderr)
+        return 0
+    orders = loja_api.orders_since(desde, ate)
+    print(f"  backfill: {len(orders)} pedidos encontrados "
+          f"(desde={desde or 'início'} · ate={ate or 'hoje'})")
+    conn = clientes_db.connect()
+    total = com_itens = 0
+    datas: list[str] = []
+    for i in range(0, len(orders), batch):
+        lote = orders[i:i + batch]
+        cache_local = {"items": {}}   # NÃO o cache JSON podado — destino é o banco durável
+        loja_api.enrich_items(lote, cache_local, workers=6, log=lambda *a: None)
+        raw = {"orders": lote, "items": cache_local["items"]}
+        total += clientes_db.upsert_from_raw(conn, raw)   # upsert_from_raw commita → retomável
+        com_itens += len(cache_local["items"])
+        datas += [o["data"] for o in lote if o.get("data")]
+        print(f"  backfill: lote {i // batch + 1} — {total} pedidos upsertados até agora")
+    conn.close()
+    if datas:
+        print(f"  backfill: faixa de datas {min(datas)[:10]} .. {max(datas)[:10]}")
+    print(f"  backfill: OK — {total} pedidos ({com_itens} com itens) em {clientes_db.DB_PATH}")
+    return total
+
+
 def run_ga4(no_ai: bool = False, loja_raw: dict | None = None) -> None:
     """Cruza tráfego do site (GA4) × vendas da Loja por produto (Plano 040). Somente leitura,
     tolerante. Escreve ga4.json. `loja_raw`: se passado (o que run_loja já buscou), evita
@@ -645,10 +679,21 @@ def main() -> int:
     ap.add_argument("--only-ads", action="store_true", help="coleta só os Anúncios")
     ap.add_argument("--only-ga4", action="store_true", help="coleta só o GA4 × Loja (Plano 040)")
     ap.add_argument("--probe-loja", action="store_true", help="só testa a autenticação da Loja e sai")
+    ap.add_argument("--backfill-pedidos", action="store_true",
+                    help="backfill ÚNICO do histórico completo de pedidos no banco (Plano 065) — "
+                         "sem o cutoff de 95d; use com --desde/--ate. NÃO faz parte do daily")
+    ap.add_argument("--desde", metavar="YYYY-MM-DD",
+                    help="piso de data p/ --backfill-pedidos (default: até o 1º pedido da loja)")
+    ap.add_argument("--ate", metavar="YYYY-MM-DD",
+                    help="teto de data p/ --backfill-pedidos (default: hoje)")
     args = ap.parse_args()
 
     if args.apply_ai:
         return apply_ai(args.apply_ai)
+
+    if args.backfill_pedidos:
+        backfill_pedidos(args.desde, args.ate)
+        return 0
 
     if args.emit_ai:
         args.no_ai = True   # --emit-ai nunca chama a API — só despeja os prompts

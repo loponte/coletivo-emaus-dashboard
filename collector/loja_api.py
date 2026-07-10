@@ -329,6 +329,61 @@ def recent_orders(days: int = RECENT_DAYS, max_pages: int = 240) -> list:
     return out
 
 
+def _parse_bound(s):
+    """Aceita 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS' ou datetime → datetime TZ-aware, ou None.
+    _parse_iso() só aceita o formato com hora; o backfill (065) recebe datas puras da CLI."""
+    if s is None:
+        return None
+    if isinstance(s, datetime):
+        return s if s.tzinfo else s.replace(tzinfo=TZ)
+    txt = str(s)[:19]
+    for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(txt, fmt).replace(tzinfo=TZ)
+        except ValueError:
+            continue
+    return None
+
+
+def orders_since(desde=None, ate=None, max_pages: int = 5000) -> list:
+    """Igual a recent_orders, mas o cutoff é a data `desde` (None = vai até o 1º pedido da
+    loja). Usado SÓ pelo backfill histórico (Plano 065) — o fluxo diário segue com
+    recent_orders(95d). `ate` (opcional): PULA pedidos com data > ate (não para, só filtra).
+    ponytail: cópia do corpo de recent_orders com o cutoff fixo trocado por piso/teto."""
+    piso = _parse_bound(desde)   # None = sem piso (varre até o 1º pedido)
+    teto = _parse_bound(ate)     # None = sem teto (começa do mais recente)
+    out, offset = [], 0
+    for _ in range(max_pages):
+        data = _get_json("pedido/", {"limit": 50, "offset": offset, "order_by": "-data_criacao"})
+        objs = (data or {}).get("objects") or []
+        if not objs:
+            break
+        stop = False
+        for o in objs:
+            dt = _parse_iso(o.get("data_criacao"))
+            if piso and dt and dt < piso:
+                stop = True; break
+            if teto and dt and dt > teto:
+                continue   # ainda acima da janela (mais novo que 'ate'): pula sem parar
+            sit = o.get("situacao") or {}
+            out.append({
+                "numero": o.get("numero"),
+                "resource_uri": o.get("resource_uri"),
+                "data": o.get("data_criacao"),
+                "total": _num(o.get("valor_total")),
+                "subtotal": _num(o.get("valor_subtotal")),
+                "desconto": _num(o.get("valor_desconto")),
+                "cliente": o.get("cliente"),
+                "situacao": sit.get("nome"),
+                "cancelado": bool(sit.get("cancelado")),
+                "final": bool(sit.get("final")),
+            })
+        if stop or len(objs) < 50:
+            break
+        offset += 50
+    return out
+
+
 def _order_items(resource_uri):
     """Detalhe do pedido (via resource_uri, que usa o NÚMERO, não o id) → itens slim.
     Item de pedido é imutável, então isto é cacheado uma vez por pedido."""
