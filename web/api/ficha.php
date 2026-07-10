@@ -107,7 +107,7 @@ if ($action === 'processo') {
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
   $prev = is_array($p[$etapa] ?? null) ? $p[$etapa] : [];
   if ($done) {
-    $p[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => $me['email']];
+    $p[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => (trim((string)($me['name'] ?? '')) ?: $me['email'])];
     if (!empty($prev['obs'])) $p[$etapa]['obs'] = $prev['obs'];
   } else {
     if (!empty($prev['obs'])) $p[$etapa] = ['obs' => $prev['obs']];

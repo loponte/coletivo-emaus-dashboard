@@ -192,7 +192,18 @@
           <div class="card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="shirt" class="w-4 h-4 text-brand-cyan"></i> Produto</h3>
             <div class="grid grid-cols-2 gap-3">
-              <label class="block"><span class="lbl">Modelagem</span><input data-bind="modelagem" class="inp" /></label>
+              <label class="block"><span class="lbl">Modelagem</span>
+                <input data-bind="modelagem" list="modelagem-opts" class="inp" placeholder="escolha ou digite" />
+                <datalist id="modelagem-opts">
+                  <option value="Oversized"></option>
+                  <option value="Boxy sized"></option>
+                  <option value="Street"></option>
+                  <option value="Slim fit"></option>
+                  <option value="Raglan"></option>
+                  <option value="Plus size"></option>
+                  <option value="Essentials (tech modal)"></option>
+                </datalist>
+              </label>
               <label class="block"><span class="lbl">Cor do tecido</span><input data-bind="cor_tecido" class="inp" /></label>
               <label class="block"><span class="lbl">Tipo de malha</span><input data-bind="tipo_malha" class="inp" /></label>
               <label class="block"><span class="lbl">Largura</span><input data-bind="largura" class="inp" /></label>

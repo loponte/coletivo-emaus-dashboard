@@ -580,7 +580,10 @@ function prodCard(f) {
   return `<div class="card rounded-2xl p-4 space-y-3${concluida ? ' opacity-60' : ''}">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <button type="button" class="prod-peek block max-w-full truncate text-left font-display font-semibold text-white hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}" title="Ver a ficha">${esc(fichaTitle(f))}</button>
+        <button type="button" class="prod-peek inline-flex items-center gap-1 max-w-full text-left font-display font-semibold text-white hover:text-brand-blue hover:underline decoration-dotted underline-offset-2 cursor-pointer" data-id="${esc(f.id)}" title="Clique para abrir a ficha">
+          <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0 text-brand-blue"></i>
+          <span class="truncate">${esc(fichaTitle(f))}</span>
+        </button>
         <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
       </div>
       <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#10b98122' : prioColor + '22'};color:${concluida ? '#10b981' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
@@ -645,7 +648,7 @@ async function toggleEtapa(id, etapa) {
   f.processo = f.processo || {};
   const prevObs = f.processo[etapa] && f.processo[etapa].obs;
   if (done) {
-    f.processo[etapa] = { done: true, ts: new Date().toISOString(), por: window.__USER?.email || '' };
+    f.processo[etapa] = { done: true, ts: new Date().toISOString(), por: window.__USER?.name || window.__USER?.email || '' };
     if (prevObs) f.processo[etapa].obs = prevObs;
   } else if (prevObs) {
     f.processo[etapa] = { obs: prevObs };
