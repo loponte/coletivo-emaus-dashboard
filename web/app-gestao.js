@@ -166,12 +166,12 @@ function renderTab() {
    Fusão de Clientes+Vendas (reunião 2026-07-08): clique no cliente expande os pedidos dele
    (número+data); clique num pedido expande os itens. Nada filtra localmente — cada mudança de
    filtro/página/ordenação chama fetchClientes() no servidor (banco local SQLite, Plano 060/061). */
-let CLI_RECORTE = 'lista';        // 'lista' | 'top20' | 'atacado' — SEM rótulo "Todos" na UI
+let CLI_RECORTE = 'lista';        // 'lista' | 'atacado' — Top 20 virou seção própria (Plano 066), não é mais recorte
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
 let CLI_DE = null;                // 'YYYY-MM-DD' ou null (null = usa o mínimo disponível)
 let CLI_ATE = null;               // idem, teto
-let CLI_SORT = { key: 'total_gasto', dir: -1 };   // reusa a FORMA do helper de app-shared.js
+let CLI_SORT = { key: 'ultima_compra', dir: -1 };   // default: mais recente primeiro (Plano 066); reusa a FORMA do helper de app-shared.js
 let CLI_PER = 25;
 let CLI_PAGE = 1;
 let CLI_RANGE = { min: null, max: null };   // preenchido pelo 1º fetch (limites reais do banco)
@@ -191,7 +191,7 @@ async function fetchClientes() {
   drawClientesTable();
   const qs = new URLSearchParams({
     recorte: CLI_RECORTE,
-    sort: CLI_SORT.key || 'total_gasto',
+    sort: CLI_SORT.key || 'ultima_compra',
     dir: CLI_SORT.dir === 1 ? 'asc' : 'desc',
     per: String(CLI_PER),
     page: String(CLI_PAGE),
@@ -272,7 +272,6 @@ function renderClientes() {
       </div>
       <div class="flex flex-wrap gap-2 items-center mb-3">
         <div class="flex gap-1">
-          <button id="cli-rec-top20" data-cli="top20" class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Top 20</button>
           <button id="cli-rec-atacado" data-cli="atacado" class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Atacado</button>
         </div>
         <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-slate-400 cursor-pointer select-none">
@@ -282,9 +281,16 @@ function renderClientes() {
         <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[220px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="cli-export" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
       </div>
-      <p class="text-[11px] text-slate-500 mb-2">clique num cliente para ver os pedidos dele (número + data); clique num pedido para ver os itens</p>
+      <p class="text-[11px] text-slate-500 mb-2">clique no cliente para <strong class="text-slate-400 font-medium">abrir a lista de pedidos</strong> (nº + data); clique num pedido para ver os <strong class="text-slate-400 font-medium">produtos</strong></p>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
+    </div>
+    <div class="card rounded-2xl p-4 mt-3">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Top 20 — quem mais gastou</h3>
+      </div>
+      <div id="cli-top20"></div>
     </div>`;
 
   document.querySelectorAll('.cli-btn').forEach((b) => b.addEventListener('click', () => {
@@ -317,6 +323,30 @@ function renderClientes() {
 
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
+  fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
+}
+
+// Seção Top 20 (Plano 066): read-only, sem drilldown, imune ao filtro corrente da lista.
+// Busca própria em recorte=top&n=20 por total_gasto desc — não reusa CLI_ROWS.
+async function fetchTop20() {
+  const el = $('cli-top20'); if (!el) return;
+  const j = await fetch('api/clientes.php?recorte=top&n=20&sort=total_gasto&dir=desc', { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (!el.isConnected) return;
+  if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 20 agora.</p>'; return; }
+  const rows = j.rows || [];
+  if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados suficientes.</p>'; return; }
+  const body = rows.map((c, i) => `<tr class="border-t border-line">
+    <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
+    <td class="py-2 pr-4 text-white min-w-0"><div class="min-w-0">${esc(c.nome || '—')}${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}</div></td>
+    <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
+    <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
+  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
+      <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
+      <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 // Redesenha SÓ tabela+pager+contagem (o shell/calendário/botões já estão montados).
@@ -339,12 +369,18 @@ function drawClientesTable(estado) {
     const motivo = c.atacado_pj ? 'Pessoa jurídica' : (c.atacado_volume ? 'Volume ≥ 6 peças no período' : '');
     return atacado ? `<span title="${esc(motivo)}">${gesTag('Atacado', C.amber)}</span>` : gesTag('Varejo', C.slate);
   };
+  // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
+  const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
+  const liDe = (c) => {
+    const cu = cliUrl(c.cliente_id);
+    return (podeLinkLI && cu) ? ' ' + liLink(cu, '<i data-lucide="external-link" class="w-3 h-3 inline text-slate-600 hover:text-brand-cyan"></i>') : '';
+  };
+  // desktop: tabela (hidden md:table) — 1 linha por cliente, drilldown em <tr> extra
   const body = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
-    const cu = cliUrl(c.cliente_id);
-    const li = (podeLinkLI && cu) ? ' ' + liLink(cu, '<i data-lucide="external-link" class="w-3 h-3 inline text-slate-600 hover:text-brand-cyan"></i>') : '';
+    const li = liDe(c);
     const main = `<tr class="cli-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
-      <td class="py-2 pr-4 text-white">${esc(c.nome || '—')}${li}<br><span class="text-[11px] text-slate-500">${esc(c.email || '')}</span></td>
+      <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li}<br><span class="text-[11px] text-slate-500">${esc(c.email || '')}</span></div></td>
       <td class="py-2 pr-4">${tipoTag(c)}</td>
       <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
@@ -354,7 +390,33 @@ function drawClientesTable(estado) {
     if (!aberto) return main;
     return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}</td></tr>`;
   }).join('');
-  tbl.innerHTML = `<table class="w-full text-sm min-w-[720px]">
+  // mobile: cards (md:hidden) — mesma fonte (CLI_ROWS), pares rótulo→valor em grid 2 col.
+  const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
+  const cards = CLI_ROWS.map((c) => {
+    const aberto = CLI_EXPANDED === c.cliente_id;
+    const li = liDe(c);
+    const card = `<div class="cli-row cursor-pointer rounded-xl border p-3 ${aberto ? 'border-brand-blue/40 bg-ink-700/20 rounded-b-none' : 'border-line'}" data-cid="${c.cliente_id}">
+      <div class="flex items-start gap-2">
+        <i data-lucide="chevron-right" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
+        <div class="min-w-0 flex-1">
+          <div class="text-white break-words">${esc(c.nome || '—')}${li}</div>
+          ${c.email ? `<div class="text-[11px] text-slate-500 break-words">${esc(c.email)}</div>` : ''}
+          <div class="mt-1">${tipoTag(c)}</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
+        ${par('Local', esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—'))}
+        ${par('Sem comprar', diasTxt(c))}
+        ${par('Última compra', dmy(c.ultima_compra))}
+        ${par('Pedidos', nf(c.total_pedidos))}
+        ${par('Total gasto', brl(c.total_gasto))}
+      </div>
+    </div>`;
+    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}</div>` : '';
+    return `<div class="mb-2">${card}${drill}</div>`;
+  }).join('');
+  tbl.innerHTML = `<div class="md:hidden">${cards}</div>
+    <table class="hidden md:table w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
       <th class="pb-2 pr-4 font-medium">Local</th>${sortableTh('Sem comprar', 'dias_sem_comprar', CLI_SORT)}
@@ -407,7 +469,7 @@ function pedidosDoClienteHtml(cid) {
   const rows = pedidos.map((p) => {
     const aberto = CLI_PED_EXPANDED === p.numero;
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
-      <td class="py-1.5 pr-4 text-white tnum">${esc(p.numero)}</td>
+      <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i> ${esc(p.numero)}</td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
       <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}</td>
       <td class="py-1.5 text-slate-300 tnum whitespace-nowrap">${brl(p.valor_total)}</td></tr>`;
@@ -480,7 +542,7 @@ async function exportClientesCSV() {
   const per = 200;
   for (let page = 1; page <= 200; page++) {           // teto de segurança: 200×200 = 40.000 linhas
     const qs = new URLSearchParams({
-      recorte: CLI_RECORTE, sort: CLI_SORT.key || 'total_gasto',
+      recorte: CLI_RECORTE, sort: CLI_SORT.key || 'ultima_compra',
       dir: CLI_SORT.dir === 1 ? 'asc' : 'desc', per: String(per), page: String(page),
     });
     if (CLI_INATIVO) qs.set('inativo', '1');

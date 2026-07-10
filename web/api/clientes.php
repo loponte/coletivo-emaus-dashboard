@@ -48,7 +48,7 @@ $SORT_COLS = [
   'nome' => 'c.nome', 'total_gasto' => 'total_gasto', 'total_pedidos' => 'total_pedidos',
   'ultima_compra' => 'ultima_compra', 'dias_sem_comprar' => 'dias_sem_comprar',
 ];
-$sort = $SORT_COLS[$_GET['sort'] ?? ''] ?? 'total_gasto';
+$sort = $SORT_COLS[$_GET['sort'] ?? ''] ?? 'ultima_compra';
 $dir  = (strtolower((string)($_GET['dir'] ?? 'desc')) === 'asc') ? 'ASC' : 'DESC';
 $per  = max(1, min(200, (int)($_GET['per'] ?? 25)));
 $page = max(1, (int)($_GET['page'] ?? 1));
@@ -57,8 +57,12 @@ $offset = ($page - 1) * $per;
 $de  = trim((string)($_GET['de']  ?? '')); $de  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)  ? $de  : null;
 $ate = trim((string)($_GET['ate'] ?? '')); $ate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ate) ? $ate : null;
 $busca   = trim((string)($_GET['busca'] ?? ''));
-$recorte = (string)($_GET['recorte'] ?? 'lista');   // lista | top20 | atacado
+$recorte = (string)($_GET['recorte'] ?? 'lista');   // lista | top | top20 | atacado
 $inativoOnly = !empty($_GET['inativo']);            // filtro INDEPENDENTE — compõe (AND) com qualquer recorte
+// Top N (Plano 066; reusado pelo 069): recorte=top&n=10|15|20; `top20` é alias fixo de n=20.
+$isTop = ($recorte === 'top' || $recorte === 'top20');
+$n = ($recorte === 'top20') ? 20
+   : (in_array((int)($_GET['n'] ?? 20), [10, 15, 20], true) ? (int)$_GET['n'] : 20);
 
 $params = [':de' => $de, ':ate' => $ate];
 
@@ -127,8 +131,8 @@ $selectCols = "
        ELSE CAST(julianday('now') - julianday(agg.ultima_compra) AS INTEGER) END AS dias_sem_comprar
 ";
 $rowsSql = $cte . "SELECT " . $selectCols . $joinTail . " ORDER BY $sort $dir ";
-if ($recorte === 'top20') {
-  $rowsSql .= " LIMIT 20 ";
+if ($isTop) {
+  $rowsSql .= " LIMIT $n ";   // $n é inteiro validado do whitelist [10,15,20] — seguro interpolar
 } else {
   $rowsSql .= " LIMIT :per OFFSET :offset ";
   $params[':per'] = $per;
