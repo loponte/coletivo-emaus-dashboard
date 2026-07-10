@@ -92,3 +92,47 @@ jobs:
           mirror -R --verbose --no-perms --ignore-time --exclude-glob .git* ./web/ ${FTP_DIR:-/}
           bye
           LFTP
+
+      # ── BACKSTOP do clientes.sqlite (rede de segurança do webhook) ─────────────────
+      # O webhook (Plano 063) já mantém pedidos+clientes+itens em TEMPO REAL no servidor.
+      # Este passo é a REDE: o collect.py acima já reprocessou os últimos 95d em
+      # collector/data/clientes.sqlite; aqui a gente MESCLA isso no banco do servidor via
+      # deploy/merge-clientes.sql (add-missing) — preenche qualquer evento que o webhook
+      # tenha perdido (LI/servidor fora do ar), SEM apagar o que ele gravou (merge, não put).
+      # Idempotente e seguro de rodar todo dia. DESLIGADO junto com o cron (billing).
+      # PARA ATIVAR: (1) descomente este passo e o `schedule` no topo; (2) garanta o secret
+      # CLIENTES_DB_REMOTE_PATH no Actions (via `python collector/sync_secrets.py --apply`).
+      # - name: Backstop — merge do clientes.sqlite no servidor (FTPS)
+      #   if: ${{ always() && env.FTP_SERVER != '' }}
+      #   env:
+      #     FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      #     FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      #     CLIENTES_DB_REMOTE_PATH: ${{ secrets.CLIENTES_DB_REMOTE_PATH }}
+      #   run: |
+      #     sudo apt-get update -qq && sudo apt-get install -y -qq lftp sqlite3
+      #     LOCAL="collector/data/clientes.sqlite"
+      #     : "${CLIENTES_DB_REMOTE_PATH:?defina o secret CLIENTES_DB_REMOTE_PATH}"
+      #     [ -f "$LOCAL" ] || { echo "sem $LOCAL (collect.py não gerou) — pulando backstop"; exit 0; }
+      #     # baixa o clientes.sqlite atual do servidor
+      #     lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER:21" <<LFTP
+      #     set ssl:verify-certificate no
+      #     set ftp:ssl-force true
+      #     set ftp:ssl-protect-data true
+      #     set net:timeout 60
+      #     get "$CLIENTES_DB_REMOTE_PATH" -o server.sqlite
+      #     bye
+      #     LFTP
+      #     # mescla o local (add-missing) e valida a integridade antes de subir
+      #     { echo "ATTACH '$LOCAL' AS loc;"; cat deploy/merge-clientes.sql; } | sqlite3 server.sqlite
+      #     [ "$(sqlite3 server.sqlite 'PRAGMA integrity_check;' | head -1)" = "ok" ] \
+      #       || { echo "integridade do banco mesclado falhou — abortando"; exit 1; }
+      #     # sobe o mesclado
+      #     lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER:21" <<LFTP
+      #     set ssl:verify-certificate no
+      #     set ftp:ssl-force true
+      #     set ftp:ssl-protect-data true
+      #     set net:timeout 60
+      #     put server.sqlite -o "$CLIENTES_DB_REMOTE_PATH"
+      #     bye
+      #     LFTP
+      #     echo "Backstop: clientes.sqlite mesclado no servidor (webhook preservado)."
