@@ -12,7 +12,7 @@ import collect
 #    com objetos crus do jeito que a API devolve.
 _STUB_OBJS = [
     {"codigo": "260799412914149", "ativo": True, "quantidade": "50", "quantidade_usada": "1"},  # voucher Fidelizar Mais
-    {"codigo": "IGOR10", "ativo": True, "quantidade": "1", "quantidade_usada": "0"},
+    {"codigo": "IGOR10", "ativo": True, "quantidade": "1", "quantidade_usada": "0", "quantidade_por_cliente": "100.0"},
     {"codigo": "10WIL", "ativo": True, "quantidade": "10.0", "quantidade_usada": "3"},           # cupom real, começa com dígito
     {"codigo": "", "ativo": True, "quantidade": "5", "quantidade_usada": "0"},                    # sem código
 ]
@@ -60,4 +60,10 @@ assert conteudo == '{"status": "ok", "cupons": ["preexistente"]}', \
     f"cupons.json pré-existente foi sobrescrito numa falha — deveria ficar intacto: {conteudo!r}"
 print("OK: falha no catálogo não derruba a coleta (cupons.json anterior intacto)")
 
-print("OK", "test_cupons: 3/3 checks")
+# 4) 'quantidade_por_cliente' também vem como string decimal ('100.0') — mesmo cuidado
+#    do check 2, agora pro campo novo que alimenta a detecção de cadastro invertido.
+igor = next(c for c in cupons if c["codigo"] == "IGOR10")
+assert igor["por_cliente"] == 100, igor
+print("OK: 'quantidade_por_cliente' decimal (string) parseada sem ValueError")
+
+print("OK", "test_cupons: 4/4 checks")

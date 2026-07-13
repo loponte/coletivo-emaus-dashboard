@@ -83,13 +83,26 @@ foreach ($INFLU as $p) {
 $hoje = gmdate('Y-m-d');
 $vencido = function (?string $v) use ($hoje) { return $v && substr($v, 0, 10) < $hoje; };
 $travando = function (array $c) { return !empty($c['ativo']) && (int)($c['restante'] ?? 0) <= 5; };
+// A LI tem dois campos de limite bem diferentes: 'restante' (= quantidade) é o saldo
+// TOTAL de usos que sobram no cupom inteiro; 'por_cliente' (= quantidade_por_cliente) é
+// quantas vezes CADA cliente pode usá-lo. Cadastro correto: total alto, por_cliente=1
+// (ex. RAPHA10: 99/1). Cadastro invertido: total baixíssimo e por_cliente MAIOR que o
+// total (ex. IGOR10: 1/100) — incoerente, o cupom acaba antes de 1 cliente esgotar a
+// cota dele. 'usada == 0' exclui cupom antigo em esgotamento natural (não é inversão,
+// é fim de saldo: MURILO10 tem 3/10 mas já usou 17 vezes).
+$invertido = function (array $c) { return (int)($c['usos_li'] ?? 0) === 0 && (int)($c['por_cliente'] ?? 0) > (int)($c['restante'] ?? 0); };
 
-// --- alertas: só de cupom de influenciador que está no catálogo e ativo ---
+// --- alertas: só de cupom de influenciador que está no catálogo e ativo.
+// 'invertido' tem prioridade sobre 'teto' — um cupom com cadastro trocado não deve
+// também gerar alerta de teto (seria o mesmo problema contado duas vezes). ---
 $alertas = [];
 foreach ($cod2pessoa as $cod => $pessoa) {
   $c = $CAT[$cod] ?? null;
   if (!$c || empty($c['ativo'])) continue;
-  if ($travando($c)) {
+  if ($invertido($c)) {
+    $alertas[] = ['tipo' => 'invertido', 'codigo' => $cod, 'influenciador' => $pessoa,
+                   'quantidade' => (int)($c['restante'] ?? 0), 'por_cliente' => (int)($c['por_cliente'] ?? 0)];
+  } elseif ($travando($c)) {
     $alertas[] = ['tipo' => 'teto', 'codigo' => $cod, 'influenciador' => $pessoa, 'restante' => (int)$c['restante']];
   } elseif ($vencido($c['validade'] ?? null)) {
     $alertas[] = ['tipo' => 'vencido', 'codigo' => $cod, 'influenciador' => $pessoa, 'validade' => $c['validade']];

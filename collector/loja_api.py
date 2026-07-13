@@ -548,6 +548,7 @@ def fetch_cupons() -> list:
             "validade": c.get("validade"),                  # ISO ou None
             "usos_li": int(_num(c.get("quantidade_usada"))),
             "restante": int(_num(c.get("quantidade"))),     # usos que ainda cabem
+            "por_cliente": int(_num(c.get("quantidade_por_cliente"))),   # usos permitidos por CLIENTE
             "criado_em": c.get("data_criacao"),
         })
     return out
