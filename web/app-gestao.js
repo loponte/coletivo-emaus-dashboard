@@ -422,7 +422,12 @@ function cupChip(c) {
 }
 
 function rankBarra(receita, maxRec) {
-  return `<div class="h-2 rounded bg-brand-blue/15"><div class="h-2 rounded bg-brand-blue" style="width:${Math.max(2, (receita || 0) / maxRec * 100)}%"></div></div>`;
+  // O piso de 2% só vale QUEM FATUROU: ele existe p/ a barra não sumir numa receita
+  // pequena, mas aplicado a receita 0 pintaria um segmento azul para as ~24 pessoas
+  // com R$ 0,00 (a maior parte da tabela em 30d). Faturou 0 = barra 0; o trilho
+  // (bg-brand-blue/15) continua lá, mostrando "tem barra aqui, está vazia".
+  const pct = receita > 0 ? Math.max(2, receita / maxRec * 100) : 0;
+  return `<div class="h-2 rounded bg-brand-blue/15"><div class="h-2 rounded bg-brand-blue" style="width:${pct}%"></div></div>`;
 }
 
 function drawCupons() {
@@ -511,7 +516,10 @@ function drawCupons() {
     </div>`;
   }).join('');
 
-  // ranking geral — colunas próprias (não são as do rank de pessoa).
+  // ranking geral — colunas próprias (não são as do rank de pessoa). "Cancelados" precisa
+  // estar aqui: o endpoint traz cupom com 0 usos que teve cancelamento (HAVING usos > 0 OR
+  // cancelados > 0 — proposital, o cancelado é informação de negócio). Sem a coluna, um
+  // ALAN15 com 0 usos e R$ 0,00 lê como bug em vez de "atraiu comprador que cancelou".
   const cupomRows = cupons.map((c, i) => `<tr class="border-t border-line">
     <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
     <td class="py-2 pr-4 text-white">${esc(c.codigo)}</td>
@@ -519,6 +527,7 @@ function drawCupons() {
     <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(c.usos)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.receita)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.ticket)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(c.cancelados)}</td>
     <td class="py-2 text-slate-400 whitespace-nowrap">${dmy(c.ultimo_uso)}</td>
   </tr>`).join('');
 
@@ -551,12 +560,12 @@ function drawCupons() {
         <i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i>
         <h4 class="font-display font-semibold text-white text-sm">Cupons mais usados</h4>
       </div>
-      ${cupons.length ? `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[640px]">
+      ${cupons.length ? `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
           <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
             <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cupom</th>
             <th class="pb-2 pr-4 font-medium">Tipo</th><th class="pb-2 pr-4 font-medium text-right">Usos</th>
             <th class="pb-2 pr-4 font-medium">Receita</th><th class="pb-2 pr-4 font-medium">Ticket</th>
-            <th class="pb-2 font-medium">Último uso</th>
+            <th class="pb-2 pr-4 font-medium text-right">Cancelados</th><th class="pb-2 font-medium">Último uso</th>
           </tr></thead><tbody>${cupomRows}</tbody></table></div>`
         : '<p class="text-sm text-slate-500 py-2">Nenhum cupom usado nessa janela.</p>'}
     </div>`;
