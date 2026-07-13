@@ -446,28 +446,37 @@ function drawCupons() {
     `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
 
   // faixa de alerta — só renderiza se houver alerta. Copy derivada do dado (§0.5): nunca fixa.
-  // Os DOIS blocos são independentes e cada título conta SÓ a sua categoria: contar
-  // teto+vencido junto no título de "vão travar" faz o card mentir (o número contradiz os
+  // Os TRÊS blocos são independentes e cada título conta SÓ a sua categoria: contar
+  // categorias juntas no mesmo título faz o card mentir (o número contradiz os
   // chips logo abaixo, e "3 vão travar" com zero travando é simplesmente falso).
+  // 'invertido' (cadastro trocado na LI) vem primeiro — é o mais grave e o mais acionável.
+  const invAlerts = alertas.filter((a) => a.tipo === 'invertido');
   const tetoAlerts = alertas.filter((a) => a.tipo === 'teto');
   const vencAlerts = alertas.filter((a) => a.tipo === 'vencido');
-  const t = tetoAlerts.length, v = vencAlerts.length;
-  // sem nenhum travando, o card é só de vencidos → âmbar, não o vermelho de "travando".
+  const inv = invAlerts.length, t = tetoAlerts.length, v = vencAlerts.length;
+  // sem nenhum travando/invertido, o card é só de vencidos → âmbar, não o vermelho de urgência.
   // Classe INTEIRA nos dois ramos (nunca `border-brand-${cor}/40`): o Tailwind Play CDN gera
   // CSS a partir das classes que vê, e um nome montado por interpolação é frágil de propósito.
-  const cardCor = t
+  const cardCor = (inv || t)
     ? 'border-brand-red/40 bg-gradient-to-r from-brand-red/10 to-transparent'
     : 'border-brand-amber/40 bg-gradient-to-r from-brand-amber/10 to-transparent';
   const alertaHtml = alertas.length ? `
     <div class="card rounded-2xl p-4 mb-3 border ${cardCor}">
-      ${t ? `
+      ${inv ? `
       <div class="flex items-center gap-2 mb-1">
+        <i data-lucide="arrow-left-right" class="w-4 h-4 text-brand-red"></i>
+        <h4 class="font-display font-medium text-brand-red text-sm">${inv} ${inv === 1 ? 'cupom está' : 'cupons estão'} com os campos invertidos na Loja Integrada.</h4>
+      </div>
+      <div class="flex flex-wrap gap-1 mt-2">${invAlerts.map((a) => gesTag(`${esc(a.codigo)} — total ${a.quantidade}, por cliente ${a.por_cliente}`, C.red)).join('')}</div>
+      <p class="text-[12px] text-slate-400 mt-2">Está trocado: o total de usos do cupom é menor que o limite por cliente. Deve ser o contrário — total alto, 1 por cliente, como no RAPHA10. Do jeito que está, o primeiro seguidor que comprar zera o cupom para todos.</p>` : ''}
+      ${t ? `
+      <div class="flex items-center gap-2 mb-1 ${inv ? 'mt-3' : ''}">
         <i data-lucide="alert-triangle" class="w-4 h-4 text-brand-red"></i>
         <h4 class="font-display font-medium text-brand-red text-sm">${t} ${t === 1 ? 'cupom' : 'cupons'} de influenciador ${t === 1 ? 'vai' : 'vão'} travar em breve.</h4>
       </div>
       <div class="flex flex-wrap gap-1 mt-2">${tetoAlerts.map((a) => gesTag(`${esc(a.codigo)} — ${a.restante === 1 ? 'resta 1 uso' : `restam ${a.restante} usos`}`, C.red)).join('')}</div>` : ''}
       ${v ? `
-      <div class="flex items-center gap-2 mb-1 ${t ? 'mt-3' : ''}">
+      <div class="flex items-center gap-2 mb-1 ${(inv || t) ? 'mt-3' : ''}">
         <i data-lucide="calendar-x" class="w-4 h-4 text-brand-amber"></i>
         <h4 class="font-display font-medium text-brand-amber text-sm">${v} ${v === 1 ? 'cupom' : 'cupons'} de influenciador ${v === 1 ? 'está vencido' : 'estão vencidos'}.</h4>
       </div>
