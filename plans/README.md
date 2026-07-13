@@ -154,6 +154,60 @@ Gestão; a aba Tráfego×Vendas usa só os presets 7/14/30/60/90d.
 
 ---
 
+## 🔄 Lote 2026-07-10 (improve deep — pedidos do operador + 2 transcrições) — EXECUTADO E REVISADO (aguardando merge)
+
+> **Execução 2026-07-10 (improve execute):** os 5 planos foram executados por subagentes num
+> worktree isolado (`.claude/worktrees/lote-10-07`, branch **`worktree-lote-10-07`**), um commit
+> por plano, e **revisados pelo curador** (escopo + diff + portões estáticos + auditoria de SQL/testes).
+> **Todos APROVADOS.** Diff total: 11 arquivos, +582/-20. `main` não foi tocado; nada mergeado (decisão
+> do operador). Verificações **estáticas** rodaram (PHP `php -l` 4/4, JS `node --check` 3/3, Py imports);
+> as **live/visuais** (API da LI, coleta IG, sessão logada, Playwright) são **operator-gated** — sem
+> `.env`/dev-login no sandbox — e estão listadas por plano nas linhas de status abaixo.
+
+
+Gerados contra o commit `7f624cb`. Fontes: mensagem do operador (10/07) + `direcionamento1.txt`
+(perfil do cliente / ticket médio) + `reuniao wpp.txt` (metas: média do ano ÷ dia; top 10/15/20)
++ 9 prints do painel ao vivo. **Nenhum código foi tocado** — só planos. O estado real do painel
+hoje reflete os Planos **060–064** (mergeados no `main`, sem arquivo em `plans/`): banco SQLite de
+clientes (`collector/clientes_db.py`), `api/clientes.php`, fusão Clientes&Vendas (Plano 062),
+webhook de pedidos (063) e RBAC vendedor (064). Os bugs abaixo foram investigados contra esse
+código vivo (não contra os planos 029/030 antigos, que foram superados).
+
+### Mapa: pedido/bug → plano
+| Pedido / bug do operador | Causa-raiz (no código) | Plano |
+|---|---|---|
+| Clientes pré-2020 sem produtos/data · Maria Beatrice "sem produto" (na LI tem) · Atacado pré-2020 só com o nome | Seed do banco (`clientes_db.py`) só cobre **2020-09-20→hoje** (48.873 pedidos); a API só puxa 95d. Pré-2020 nunca entrou no banco | **065** |
+| Top 20 começa pelo mais caro (quer o mais recente) + separar Top 20 numa seção abaixo dos gerais + lista clicável mais intuitiva + responsivo no celular | `api/clientes.php` ordena por `total_gasto` por padrão; `CLI_SORT` default = `total_gasto`; tabela `min-w-[720px]` estoura a 390px; sem chevrons de disclosure | **066** |
+| Aba Orgânica só tem 7/30/90 (quer 7/14/30/60/90) | `analyze.py:16` `WINDOWS={"7d","30d","90d"}` + botões em `index.php:75-77` | **067** |
+| Produção: quem marcou aparece como e-mail (quer o nome, ex. Cibele=financeiro) + indicativo de clicável no nome da ficha + Modelagem vira lista (oversized/boxy sized/street/slim fit/raglan/plus size/essentials tech modal) | `api/ficha.php:110` grava `por=$me['email']`; `ficha.php:195` modelagem é `<input>` de texto | **068** |
+| Metas: abas Top 10/15/20 + metas diária/semanal/mensal + ticket médio por estado/cidade (perfil do cliente) | Plano 033 (TODO) só previa cards mensais por IA; sem abas, sem diária, sem ticket por UF/cidade | **069** (estende/supera 033) |
+| CRM próprio + provador virtual | — | **futuro** (itens 11/15 do planejamento; o operador pediu para deixar p/ depois) |
+
+### Consequências no que já existia
+- **033 → SUPERSEDED no front pelo 069**: a meta vira **determinística** (números do banco +
+  divisão), coerente com a decisão do operador de 07/07 (sugestões por regra, sem IA). A parte de
+  collector/série do 033 é reaproveitada pela lógica do 069; a narrativa/ações por IA fica como
+  evolução opcional.
+- **039 (UX período no header + cache)**: segue TODO. O **067** entrega só o recorte pedido agora
+  (presets 7/14/30/60/90 na página Orgânico); o calendário-no-header segue no 039.
+- **059 (atacado por volume ≥6 peças)**: continua DONE, mas só "acende" para clientes pré-2020
+  **depois** do backfill do 065 (hoje eles têm 0 peças no banco).
+
+### Ordem recomendada do lote
+**065** (dado — destrava tudo) → depois **066**, **067**, **068** em paralelo (arquivos disjuntos:
+Clientes/front, Orgânico, Ficha) → **069** por último (usa a série histórica do 065 e o
+`recorte=top&n=` do 066). Não paralelize 066 e 069 (ambos tocam `app-gestao.js`).
+
+### Decisões assumidas (confirmar na execução)
+1. **Backfill (065)** tenta primeiro o **re-export completo** do xlsx (mais barato, traz itens);
+   API só como fallback. Se a LI recusar histórico → meta usa só o que veio, sem inventar.
+2. **Meta (069)** é **derivada do histórico** (média do ano ÷ períodos) com override manual em
+   `localStorage` (por operador). Meta compartilhada = evolução.
+3. **Faturamento** em Metas = **só pago** (exclui cancelado E pendente) — invariante do 019/033.
+4. **Aba Metas (069)** visível a admin/analitico/loja; oculta a social/vendedor.
+
+---
+
 ## Ordem de execução & status
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
@@ -190,7 +244,7 @@ Gestão; a aba Tráfego×Vendas usa só os presets 7/14/30/60/90d.
 | 030 | Aba Vendas: "Listar pedidos" ao vivo + ordenação por coluna | P1 | L | 028, 029, 021 | **DONE (código, validado) 2026-07-07** — executado + revisado + **validado no navegador** (Playwright 1280px/390px): `renderListarPedidos` em `app-gestao.js` (8 colunas Nº·Data·Cliente·Situação·Envio·Pagamento·Total·Itens, 12 filtros + Limpar, ordenação por coluna, detalhe do pedido expansível read-only do snapshot); 1.273 pedidos; motoboy âmbar; sem overflow mobile; 0 erro de console. **Só "Listar pedidos"** (sub-aba "Criar" removida — 031 REJECTED). Reusa o helper de ordenação do 029. branch `feat/gestao-clientes-vendas` → **aguardando merge+deploy** |
 | 031 | Aba Vendas: "Criar pedido" gravando na LI (preview→confirma→grava) | P2 | L | 030, 024 | **REJECTED** (decisão do operador 2026-07-07: painel é espelho 100% leitura; pedidos criam-se só na própria LI. Coerente com 051/032/041. A sub-aba "Criar" sai do Plano 030) |
 | 032 | Estoque e Produtos carregando AO VIVO + faxina de dados (sem nome/teste) | P2 | M | 024, 025, 026 | **SUPERSEDED** (absorvido pelo 051 — espelho read-only, 2026-07-06) |
-| 033 | Sistema de Metas de Venda: cards pré-gerados (histórico 4 anos + estoque, semanal, ações→tarefas) | P2 | L | 027, 019 | TODO |
+| 033 | Sistema de Metas de Venda: cards pré-gerados (histórico 4 anos + estoque, semanal, ações→tarefas) | P2 | L | 027, 019 | **SUPERSEDED no front pelo 069** (2026-07-10): a meta vira determinística (números do banco + divisão), sem chat/IA. A narrativa/ações por IA do 033 fica como evolução opcional; a série histórica é coberta pelo 065 |
 | 034 | Ações Pendentes: corrigir atualização + botão Ignorar + "Ações ignoradas" (30d, restaurar) | P2 | M | 028 | TODO |
 | 035 | Estoque como guia de ação: data entrada/reposição, estoque mínimo, parado→conteúdo, validade | P3 | M | 032, 034 | TODO |
 | 036 | Orgânico/Anúncios: corrigir "Retenção de vídeo" e "conteúdos que bombaram" + padronizar 30–40s | P3 | M | 027 | TODO |
@@ -218,8 +272,20 @@ Gestão; a aba Tráfego×Vendas usa só os presets 7/14/30/60/90d.
 | 057 | Tráfego×Vendas: seções (Conversões → "O que fazer" accordion → tabela) + sugestões por regra | P1 | M | 056 | **DONE** (executado+revisado+**MERGED no main** 2026-07-07, commit `cad9e78` + calibração `965fef9` (`estoque_alto` 20→10); validado visualmente com dados reais — as 3 sugestões (Repor/Promoção/Revisar preço) renderizam corretamente) |
 | 058 | Tráfego×Vendas: calendário cobre 1 ano (série diária em `ga4_daily.json`, sob demanda) | P1 | L | 057 | **REVERTIDO** (2026-07-07). Foi executado, revisado e mergeado; a coleta real rodou e confirmou tecnicamente que o GA4 retém 1 ano inteiro (365 dias sem gaps) e os 6.740 pedidos vieram sem erro. Mas o operador decidiu, após ver o resultado, **tirar a opção de calendário por completo** — não só limitar a 90d: *"não está dando certo, precisamos ver o que precisamos ver de imediato nessa página."* Revertido no mesmo dia: `RECENT_DAYS`/`_ITEMS_KEEP`/`DAILY_LOOKBACK_DAYS` voltaram ao original; `_daily_pages`, `ga4RangeCross`, `ga4PageInfo`, `categoriasAgg`, `ensureGa4Daily` e toda a UI de intervalo (De/Até/Aplicar/Limpar) foram removidos (não só desativados) — sem código morto. A aba Tráfego×Vendas fica só com os presets 7/14/30/60/90d (Plano 048, que segue DONE). |
 | 059 | Clientes: reclassificar "atacado" na origem (collector) — a heurística "motoboy" morreu (2/1156) | P3 | S | — | **DONE 2026-07-07** — critério escolhido pelo operador: **volume de compra** = `atacado` se ≥ **6 peças** acumuladas na janela (`ATACADO_MIN_PECAS` em `collector/loja_analyze.py`). Snapshot recomputado (mesmo critério) e publicado: **2 → 20** clientes atacado. Front do 029 inalterado (já lê `c.atacado`). |
+| 065 | Backfill do histórico completo de pedidos (pré-2020) no banco de clientes | P0 | M | — | **DONE (código, revisado) 2026-07-10** — commit `255ac68`: `loja_api.orders_since(desde,ate,max_pages)` (espelha `recent_orders` com piso/teto), `collect.py --backfill-pedidos/--desde/--ate` (lotes de 500, reusa `enrich_items`+`upsert_from_raw`, sem podar), `test_backfill.py` passa (idempotência real). Escopo limpo (3 arquivos, +146). **Operator-gated (a rodar pelo operador)**: `cd collector && uv run collect.py --backfill-pedidos --desde 2013-01-01` (precisa `collector/.env`) → conferir #16/#17 e `MIN(data)<2020-09-20` → deploy do `clientes.sqlite`. Preferir Step 0 (re-export completo do xlsx + re-seed) se possível — muito mais barato. Aguardando merge |
+| 066 | Clientes & Vendas: lista por mais recente + Top 20 em seção própria + drilldown com chevrons + mobile | P1 | M | (065 p/ dado) | **DONE (código, revisado) 2026-07-10** — commit `7d0e21c`: `CLI_SORT` default → `ultima_compra` (NULL cai no fim), Top 20 vira card fixo abaixo (imune ao filtro), chevrons nos 2 níveis, cards `md:hidden`+tabela `hidden md:table`, `recorte=top&n=10\|15\|20` no backend (reusado pelo 069). Escopo limpo (2 arquivos, +81/-15). Nota menor: 2 condicionais mortas de `top20` (sempre false, inócuas). **Operator-gated**: Playwright 390/1280px + endpoint logado. Aguardando merge |
+| 067 | Orgânico: seletor 7/14/30/60/90 (hoje só 7/30/90) | P1 | S | — | **DONE (código, revisado) 2026-07-10** — commit `00cfa88`: `analyze.py` `WINDOWS` += 14d/60d, 10 botões (5 desktop + 5 mobile) em `index.php` com classes idênticas ao vizinho; `app-organico.js` intacto (buildNav lê todos os `.period-btn`). Escopo limpo (2 arquivos). **Operator-gated**: `collect.py` do orgânico (sem creds IG) p/ regenerar `dashboard.json` + `jq` das janelas. Aguardando merge |
+| 068 | Ficha: nome do usuário (não e-mail) na produção + modelagem vira lista + afordância de clicável | P1 | S | — | **DONE (código, revisado) 2026-07-10** — commit `98961f0`: `api/ficha.php:110` grava `$me['name']` (fallback e-mail); `app-ficha.js:648` otimista usa `__USER.name` (já injetado por `inc/guard.php` — no-op no ficha.php); modelagem `<input list>` com as 7 opções; ícone+underline no `prod-peek`. Escopo limpo (3 arquivos, +18/-4). **Operator-gated**: round-trip da etapa logado + dropdown no navegador. Aguardando merge |
+| 069 | Aba Metas: sub-abas Top 10/15/20 + metas diária/semanal/mensal + ticket médio por estado/cidade | P1 | L | 065, 066 (Step 4) | **DONE (código, revisado) 2026-07-10** — commit `3b1c2a4`: novo `api/metas.php` (série anual/mensal, ticket médio geral/UF/cidade, realizado dia/semana/mês, meta base 12m — **filtro `{PAGA}` em TODOS os 7 agregados**, SQL 100% estática); nova aba na Gestão (oculta a social/vendedor) com 3 sub-abas; front NUNCA soma receita (só divide a meta). **SUPERSEDE o front do 033**. Escopo limpo (2 arquivos, +332). **SQL auditado contra o banco real** (48.873 pedidos): filtro de pago corrigido pelo executor (pegou "Pagamento devolvido/chargeback" que meu default deixaria passar) — série anual/ticket batem. Barra CSS em vez de Chart.js (gestao.php não carrega Chart.js). **Operator-gated**: endpoint logado + Playwright. Aguardando merge |
+| 070 | Metas › aba **Cupons**: mais usados + rank de influenciadores (IGOR10, PAULIN10, RAPHA10…) + alerta de cupom prestes a travar | P1 | M | 069 (aba Metas), 065 (backfill que trouxe cupom de 2013-2020) | **DONE (código, revisado) 2026-07-13** — worktree `agent-a179eed1a4560f242`, commits `875c6fe` + `fc85c19`. Escopo limpo (8 arquivos). Endpoint exercitado de verdade pelo revisor (bootstrap stubado no worktree, arquivo real): `ok:true`, 26 pessoas no rank, Rapha 1 uso/R$ 372,60, **zero lixo numérico**, e na janela `tudo` aparecem SMART5/QUERO10/DRI5/MURILO10 — prova de que o filtro **por origem** preservou 2013-2020. **2 REVISEs aplicados**: (1) a faixa de alerta somava teto+vencido no título ("17 cupons vão travar" com 6 travando e 11 vencidos) → contadores independentes + card âmbar quando só há vencidos; (2) achados **no navegador**: a barra de receita pintava 2% para as 24 pessoas com R$ 0,00 (piso `Math.max(2,…)` aplicado a receita zero) → agora `receita > 0 ? Math.max(2,…) : 0`; e o ranking geral mostrava `ALAN15` com 0 usos sem explicação → coluna **Cancelados** adicionada (ele está lá por ter 1 cancelamento). O executor achou um erro do plano ("cupoms" → "cupons"), corrigido nos dois. Commits `875c6fe` → `fc85c19` → `a65aac5`. **VALIDADO NO NAVEGADOR (Playwright)**: 1440px e 375px, zero erro no console, sem scroll horizontal, botões 44px, 26 cards no mobile; janela `Tudo` exibe SMART5/QUERO10/DRI5/MURILO10 (prova visual do filtro por origem). Surpresa do dado real: **MURILO10 também está travando** (restante=3), além dos 5 previstos → são **6** cupons a arrumar na LI. **Operator-gated**: merge. Aguardando merge. — pedido do operador. Novo `api/cupons.php` + 4ª sub-aba; catálogo `/cupom/` da LI (11.429 cupons, endpoint que ninguém usava) vira `web/data/cupons.json`; registro curado `web/inc/influenciadores.json` (26 pessoas pré-populadas). **Escopo fechado pelo operador: sem backfill** — "puxar em tempo real desse último mês adiante". ⚠ 3 armadilhas que o plano documenta e que quebram o painel se ignoradas: (a) cupom existe onde `origem <> 'seed'` — filtro **por origem, nunca por data** (um clamp em 05/04/2026 apagaria 559 usos reais de 2013-2020: SMART5=147, QUERO10=96); (b) descartar só código **100% numérico** (voucher Fidelizar Mais, 90% do catálogo) — "começa com dígito" apagaria `10WIL`/`377OFF`; (c) `web/data/cupons.json` **precisa entrar no `git add` do `daily.yml:65`** (lista fixa), senão nunca chega em produção |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
+
+> **🚨 Achado operacional do Plano 070 (2026-07-13) — não é código, é ação na Loja Integrada:**
+> `IGOR10`, `PAULIN10`, `ZAMPARO10`, `KELVIN10` e `JESUS10` (criados em 11/07) foram cadastrados
+> com **`quantidade = 1`** — cada um trava no primeiro seguidor que comprar. `RAPHA10` (06/07) tem
+> 100; o padrão da casa é 100–200 (`ESTHER10` = 200, `BLACK10` = 200). Corrigir na LI **antes de
+> divulgar a campanha**. O alerta na tela (Passo 4a do plano) existe para isso não se repetir.
 
 > **Reconciliação de planos 2026-07-03 (curador):** 037-B + 043 **MERGED no main** e no ar
 > (auth resolvido, verificado). Planos 038/044/045 do PR #1 (outro agente) trazidos e
