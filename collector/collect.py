@@ -36,6 +36,7 @@ DASHBOARD_JSON = WEB_DATA / "dashboard.json"
 LOJA_JSON = WEB_DATA / "loja.json"
 ADS_JSON = WEB_DATA / "ads.json"
 GA4_JSON = WEB_DATA / "ga4.json"       # tráfego do site (GA4) × vendas da Loja (Plano 040)
+CUPONS_JSON = WEB_DATA / "cupons.json"   # catálogo de cupons da LI (Plano 070)
 MEDIA_CACHE = CACHE / "media_insights.json"
 
 try:
@@ -304,6 +305,25 @@ def _write_status(path: Path, status: str, reason: str | None) -> None:
     })
 
 
+def _write_cupons() -> None:
+    """Escreve web/data/cupons.json (catálogo de cupons da LI, Plano 070). Tolerante: se a
+    API de cupons falhar, NUNCA derruba a coleta da Loja — mantém o catálogo anterior no ar.
+    Extraída de run_loja() para ser testável isoladamente (collector/test_cupons.py), sem
+    precisar simular loja_api.collect_all()/clientes_db (rede + escrita real)."""
+    try:
+        import loja_api
+        cupons = loja_api.fetch_cupons()
+        if cupons:
+            _write_json(CUPONS_JSON, {
+                "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
+                "status": "ok",
+                "cupons": cupons,
+            })
+            print(f"  cupons: {len(cupons)} no catálogo -> {CUPONS_JSON.name}")
+    except Exception as exc:
+        print(f"  [cupons] catálogo pulado (mantido o anterior): {exc}", file=sys.stderr)
+
+
 def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
     """Coleta da Loja Integrada (somente leitura, tolerante a falha). Escreve loja.json.
     Nunca levanta exceção: sem credencial → status awaiting; erro → preserva o último bom.
@@ -327,6 +347,7 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
             print(f"  clientes_db: {n} pedidos upsertados em {clientes_db.DB_PATH}")
         except Exception as exc:
             print(f"  [clientes_db] upsert pulado: {exc}", file=sys.stderr)
+        _write_cupons()
         if emit_to is not None:
             import llm
             p, s, cp = llm.build_loja(body)

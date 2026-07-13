@@ -170,10 +170,12 @@ function renderTab() {
    clientes reusa api/clientes.php?recorte=top&n=. O front NUNCA soma receita — só divide a meta e
    compara com o realizado do endpoint (que já exclui cancelado/pendente/estorno). ====================== */
 let METAS_DATA = null;        // cache do fetch único de api/metas.php
-let METAS_SUB = 'metas';      // metas | top | perfil
+let METAS_SUB = 'metas';      // metas | top | perfil | cupons
 let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
 const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (por operador, localStorage)
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
+let CUP_JAN = '30';            // janela da sub-aba Cupons: 30 | 90 | tudo (Plano 070)
+let CUP_DATA = null;           // cache do fetch de api/cupons.php — PRÓPRIO, fora de METAS_DATA (trocar janela refaz o fetch)
 
 const metaAnualBase = () => (METAS_DATA ? (METAS_DATA.meta_anual_base || 0) : 0);
 function metaAnualOverride() { const v = parseFloat(localStorage.getItem(METAS_KEY) || ''); return (isFinite(v) && v > 0) ? v : null; }
@@ -188,9 +190,10 @@ async function renderMetas() {
         <span class="text-[11px] text-slate-500">· números do banco, sem IA — só faturamento pago</span>
       </div>
       <div class="flex gap-1 flex-wrap">
-        <button data-msub="metas"  class="msub-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Metas</button>
-        <button data-msub="top"    class="msub-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Top clientes</button>
-        <button data-msub="perfil" class="msub-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Perfil do cliente</button>
+        <button data-msub="metas"  class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Metas</button>
+        <button data-msub="top"    class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Top clientes</button>
+        <button data-msub="perfil" class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Perfil do cliente</button>
+        <button data-msub="cupons" class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Cupons</button>
       </div>
     </div>
     <div id="metas-body" class="mt-3"></div>`;
@@ -221,6 +224,7 @@ function paintMetasSubBtns() {
 function drawMetasSub() {
   if (METAS_SUB === 'top') return metasSubTop();
   if (METAS_SUB === 'perfil') return metasSubPerfil();
+  if (METAS_SUB === 'cupons') return metasSubCupons();
   return metasSubMetas();
 }
 
@@ -380,6 +384,193 @@ function metasSubPerfil() {
           <tbody>${cidRows || '<tr><td class="py-2 text-slate-500" colspan="3">Sem dados.</td></tr>'}</tbody></table></div>
       </div>
     </div>`;
+  lucide.createIcons();
+}
+
+/* ---- Cupons (Plano 070): cupons mais usados + rank de influenciadores (api/cupons.php).
+   Estado PRÓPRIO (CUP_JAN/CUP_DATA), fora de METAS_DATA — trocar a janela refaz o fetch.
+   FRONTEIRA DE DADOS: cupom só existe nos pedidos onde origem <> 'seed' — o ranking cobre
+   2013-2020 (backfill) e 05/04/2026 em diante; os pedidos importados de planilha (2021 a
+   04/2026) NÃO têm cupom registrado (ver api/cupons.php e Plano 070 §0.1). */
+function metasSubCupons() {
+  fetchCupons();
+}
+
+async function fetchCupons() {
+  const box = $('metas-body'); if (!box) return;
+  const jan = CUP_JAN;
+  box.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
+  const j = await fetch(`api/cupons.php?janela=${jan}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  // guarda de corrida: o await volta depois de trocar de aba/janela (idioma de :204 e :333)
+  if (GES_TAB !== 'metas' || METAS_SUB !== 'cupons' || jan !== CUP_JAN || !box.isConnected) return;
+  if (!j || j.ok === false) {
+    const awaiting = j && j.status === 'awaiting';
+    box.innerHTML = `<div class="card rounded-2xl p-4"><p class="text-sm ${awaiting ? 'text-slate-500' : 'text-brand-red'} py-2">${awaiting ? 'Banco de clientes ainda não publicado no servidor.' : 'Não consegui carregar os cupons agora.'}</p></div>`;
+    return;
+  }
+  CUP_DATA = j;
+  drawCupons();
+}
+
+// ponytail: sem paintCwinBtns() separada — fetchCupons() (código do Plano 070) reescreve
+// #metas-body inteiro a cada troca de janela (mesmo idioma de metasSubMetas()), então o
+// estado ativo do botão já sai certo no template de drawCupons() abaixo.
+
+// Chip de um cupom dentro da linha do influenciador — carrega o estado (usos + alerta).
+function cupChip(c) {
+  return gesTag(`${esc(c.codigo)} · ${nf(c.usos)} uso${c.usos === 1 ? '' : 's'}`, c.alerta ? C.red : C.slate);
+}
+
+function rankBarra(receita, maxRec) {
+  // O piso de 2% só vale QUEM FATUROU: ele existe p/ a barra não sumir numa receita
+  // pequena, mas aplicado a receita 0 pintaria um segmento azul para as ~24 pessoas
+  // com R$ 0,00 (a maior parte da tabela em 30d). Faturou 0 = barra 0; o trilho
+  // (bg-brand-blue/15) continua lá, mostrando "tem barra aqui, está vazia".
+  const pct = receita > 0 ? Math.max(2, receita / maxRec * 100) : 0;
+  return `<div class="h-2 rounded bg-brand-blue/15"><div class="h-2 rounded bg-brand-blue" style="width:${pct}%"></div></div>`;
+}
+
+function drawCupons() {
+  const box = $('metas-body'); if (!box) return;
+  const d = CUP_DATA;
+  const alertas = d.alertas || [];
+  const rank = d.rank_influenciadores || [];
+  const cupons = d.cupons || [];
+  const maxRec = Math.max(1, ...rank.map((r) => r.receita || 0));   // o mesmo Math.max(1,…) de :259 — guarda contra maxRec=0 (NaN%)
+
+  const winBtns = [['30', '30d'], ['90', '90d'], ['tudo', 'Tudo']].map(([k, label]) =>
+    `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
+
+  // faixa de alerta — só renderiza se houver alerta. Copy derivada do dado (§0.5): nunca fixa.
+  // Os DOIS blocos são independentes e cada título conta SÓ a sua categoria: contar
+  // teto+vencido junto no título de "vão travar" faz o card mentir (o número contradiz os
+  // chips logo abaixo, e "3 vão travar" com zero travando é simplesmente falso).
+  const tetoAlerts = alertas.filter((a) => a.tipo === 'teto');
+  const vencAlerts = alertas.filter((a) => a.tipo === 'vencido');
+  const t = tetoAlerts.length, v = vencAlerts.length;
+  // sem nenhum travando, o card é só de vencidos → âmbar, não o vermelho de "travando".
+  // Classe INTEIRA nos dois ramos (nunca `border-brand-${cor}/40`): o Tailwind Play CDN gera
+  // CSS a partir das classes que vê, e um nome montado por interpolação é frágil de propósito.
+  const cardCor = t
+    ? 'border-brand-red/40 bg-gradient-to-r from-brand-red/10 to-transparent'
+    : 'border-brand-amber/40 bg-gradient-to-r from-brand-amber/10 to-transparent';
+  const alertaHtml = alertas.length ? `
+    <div class="card rounded-2xl p-4 mb-3 border ${cardCor}">
+      ${t ? `
+      <div class="flex items-center gap-2 mb-1">
+        <i data-lucide="alert-triangle" class="w-4 h-4 text-brand-red"></i>
+        <h4 class="font-display font-medium text-brand-red text-sm">${t} ${t === 1 ? 'cupom' : 'cupons'} de influenciador ${t === 1 ? 'vai' : 'vão'} travar em breve.</h4>
+      </div>
+      <div class="flex flex-wrap gap-1 mt-2">${tetoAlerts.map((a) => gesTag(`${esc(a.codigo)} — ${a.restante === 1 ? 'resta 1 uso' : `restam ${a.restante} usos`}`, C.red)).join('')}</div>` : ''}
+      ${v ? `
+      <div class="flex items-center gap-2 mb-1 ${t ? 'mt-3' : ''}">
+        <i data-lucide="calendar-x" class="w-4 h-4 text-brand-amber"></i>
+        <h4 class="font-display font-medium text-brand-amber text-sm">${v} ${v === 1 ? 'cupom' : 'cupons'} de influenciador ${v === 1 ? 'está vencido' : 'estão vencidos'}.</h4>
+      </div>
+      <div class="flex flex-wrap gap-1 mt-2">${vencAlerts.map((a) => gesTag(`${esc(a.codigo)} — vencido em ${dmy(a.validade)}`, C.amber)).join('')}</div>` : ''}
+      <p class="text-[12px] text-slate-400 mt-2">Ajuste o limite de uso / a validade no painel da Loja Integrada antes de divulgar.</p>
+    </div>` : '';
+
+  // rank de influenciadores — desktop (tabela larga: precisa de wrapper + min-w, senão
+  // overflow-x:clip do theme.css corta em silêncio) e mobile (cards).
+  const rankRowsDesktop = rank.map((r, i) => {
+    const semUso = r.usos === 0;
+    const chips = (r.cupons || []).map(cupChip).join(' ');
+    return `<tr class="border-t border-line">
+      <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
+      <td class="py-2 pr-4 min-w-0">
+        <div class="${semUso ? 'text-slate-500' : 'text-white'}">${esc(r.nome)}${r.instagram ? ` <span class="text-slate-500">@${esc(r.instagram)}</span>` : ''}${r.confirmar ? ' ' + gesTag('a confirmar', C.slate) : ''}${semUso ? ' ' + gesTag('sem uso ainda', C.slate) : ''}</div>
+        <div class="flex flex-wrap gap-1 mt-1">${chips}</div>
+      </td>
+      <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(r.usos)}</td>
+      <td class="py-2 pr-4 w-[140px]">
+        <div class="text-[12px] text-slate-300 tnum mb-0.5 whitespace-nowrap">${brl(r.receita)}</div>
+        ${rankBarra(r.receita, maxRec)}
+      </td>
+      <td class="py-2 pr-4 text-slate-300 tnum text-right whitespace-nowrap">${brl(r.ticket)}</td>
+      <td class="py-2 text-slate-300 tnum text-right">${nf(r.cancelados)}</td>
+    </tr>`;
+  }).join('');
+
+  const rankCardsMobile = rank.map((r, i) => {
+    const semUso = r.usos === 0;
+    const chips = (r.cupons || []).map(cupChip).join(' ');
+    return `<div class="rounded-xl border border-line p-3 mb-2">
+      <div class="flex items-start gap-2">
+        <span class="text-[11px] text-slate-500 tnum shrink-0">#${i + 1}</span>
+        <div class="min-w-0 flex-1">
+          <div class="${semUso ? 'text-slate-500' : 'text-white'} break-words">${esc(r.nome)}${r.instagram ? ` <span class="text-slate-500">@${esc(r.instagram)}</span>` : ''}</div>
+          <div class="flex flex-wrap gap-1 mt-1">${chips}${r.confirmar ? ' ' + gesTag('a confirmar', C.slate) : ''}${semUso ? ' ' + gesTag('sem uso ainda', C.slate) : ''}</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
+        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Usos</div><div class="text-slate-300 tnum">${nf(r.usos)}</div></div>
+        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Ticket</div><div class="text-slate-300 tnum">${brl(r.ticket)}</div></div>
+        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Cancelados</div><div class="text-slate-300 tnum">${nf(r.cancelados)}</div></div>
+        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Desconto dado</div><div class="text-slate-300 tnum">${brl(r.desconto)}</div></div>
+      </div>
+      <div class="mt-2">
+        <div class="text-right text-[12px] text-slate-300 tnum mb-0.5">${brl(r.receita)}</div>
+        ${rankBarra(r.receita, maxRec)}
+      </div>
+    </div>`;
+  }).join('');
+
+  // ranking geral — colunas próprias (não são as do rank de pessoa). "Cancelados" precisa
+  // estar aqui: o endpoint traz cupom com 0 usos que teve cancelamento (HAVING usos > 0 OR
+  // cancelados > 0 — proposital, o cancelado é informação de negócio). Sem a coluna, um
+  // ALAN15 com 0 usos e R$ 0,00 lê como bug em vez de "atraiu comprador que cancelou".
+  const cupomRows = cupons.map((c, i) => `<tr class="border-t border-line">
+    <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
+    <td class="py-2 pr-4 text-white">${esc(c.codigo)}</td>
+    <td class="py-2 pr-4">${c.is_influencer ? gesTag('influenciador', C.violet) : gesTag('campanha', C.slate)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(c.usos)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.receita)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.ticket)}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(c.cancelados)}</td>
+    <td class="py-2 text-slate-400 whitespace-nowrap">${dmy(c.ultimo_uso)}</td>
+  </tr>`).join('');
+
+  box.innerHTML = `
+    ${alertaHtml}
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Janela">${winBtns}</div>
+      </div>
+      <p class="text-[12px] text-slate-400 mt-2">Cupom não existe nos pedidos importados de planilha (2021 a 04/2026). O ranking cobre 2013–2020 e de 05/04/2026 em diante.</p>
+    </div>
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex items-center gap-2 mb-3 flex-wrap">
+        <i data-lucide="star" class="w-4 h-4 text-brand-violet"></i>
+        <h4 class="font-display font-semibold text-white text-sm">Rank de influenciadores</h4>
+        ${d.catalogo_em ? `<span class="text-[11px] text-slate-500">· catálogo de ${dmy(d.catalogo_em)}</span>` : ''}
+      </div>
+      ${rank.length ? `
+        <div class="md:hidden">${rankCardsMobile}</div>
+        <div class="overflow-x-auto"><table class="hidden md:table w-full text-sm min-w-[900px]">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+            <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Influenciador</th>
+            <th class="pb-2 pr-4 font-medium text-right">Usos</th><th class="pb-2 pr-4 font-medium">Receita</th>
+            <th class="pb-2 pr-4 font-medium text-right">Ticket</th><th class="pb-2 font-medium text-right">Cancelados</th>
+          </tr></thead><tbody>${rankRowsDesktop}</tbody></table></div>`
+        : '<p class="text-sm text-slate-500 py-2">Nenhum influenciador no registro.</p>'}
+    </div>
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i>
+        <h4 class="font-display font-semibold text-white text-sm">Cupons mais usados</h4>
+      </div>
+      ${cupons.length ? `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+            <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cupom</th>
+            <th class="pb-2 pr-4 font-medium">Tipo</th><th class="pb-2 pr-4 font-medium text-right">Usos</th>
+            <th class="pb-2 pr-4 font-medium">Receita</th><th class="pb-2 pr-4 font-medium">Ticket</th>
+            <th class="pb-2 pr-4 font-medium text-right">Cancelados</th><th class="pb-2 font-medium">Último uso</th>
+          </tr></thead><tbody>${cupomRows}</tbody></table></div>`
+        : '<p class="text-sm text-slate-500 py-2">Nenhum cupom usado nessa janela.</p>'}
+    </div>`;
+
+  document.querySelectorAll('.cwin-btn').forEach((b) => b.addEventListener('click', () => { CUP_JAN = b.dataset.cwin; fetchCupons(); }));
   lucide.createIcons();
 }
 
