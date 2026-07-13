@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-07-13T16:04:50-03:00",
+  "generated_at": "2026-07-13T16:20:12-03:00",
   "status": "ok",
   "cupons": [
     {
@@ -2307,6 +2307,18 @@
       "criado_em": "2020-05-12T12:57:17.535554"
     },
     {
+      "codigo": "PONTOSRESGATADO",
+      "descricao": "Cliente usou o cupom numa compra que foi cancelada",
+      "valor": 21.1,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2020-11-30T23:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2020-05-13T18:10:11.018106"
+    },
+    {
       "codigo": "THIAGOPONTOS",
       "descricao": "Pontos resgatado",
       "valor": 13.2,
@@ -3195,6 +3207,54 @@
       "criado_em": "2021-07-23T09:19:44.729538"
     },
     {
+      "codigo": "USKZNDBY4",
+      "descricao": "diferença da troca da cliente",
+      "valor": 30.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2021-12-31T00:00:00",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2021-05-12T15:56:47.441442"
+    },
+    {
+      "codigo": "ZGKTC2E8G",
+      "descricao": "Cupom de diferença de valor pago a mais.",
+      "valor": 9.4,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2021-12-31T00:00:00",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2021-08-09T15:33:48.231629"
+    },
+    {
+      "codigo": "COLORS",
+      "descricao": "PROMOÇÃO GRUPO VIP.",
+      "valor": 30.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2021-05-16T00:00:00",
+      "usos_li": 2,
+      "restante": 98,
+      "por_cliente": 1,
+      "criado_em": "2021-05-13T11:20:27.707578"
+    },
+    {
+      "codigo": "RENATA25",
+      "descricao": "Cliente se sentiu ofendida com o atendimento e para não perder a cliente foi gerado esse cupom pra ela.",
+      "valor": 25.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2021-12-31T00:00:00",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2021-05-24T14:33:43.960437"
+    },
+    {
       "codigo": "TF8U97GPY",
       "descricao": "CLIENTE QUE O TOM CANCELOU O PEDIDO",
       "valor": 40.0,
@@ -3361,6 +3421,30 @@
       "restante": 0,
       "por_cliente": 1,
       "criado_em": "2021-06-29T14:58:01.494185"
+    },
+    {
+      "codigo": "4F524QJ2S",
+      "descricao": "cliente teve a compra cancelada com o cupom do fidelizar",
+      "valor": 40.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2021-12-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2021-07-30T11:12:27.931742"
+    },
+    {
+      "codigo": "EMAUSVIPS",
+      "descricao": "Cliente de Pós venda",
+      "valor": 15.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2021-12-31T00:00:00",
+      "usos_li": 30,
+      "restante": 170,
+      "por_cliente": 3,
+      "criado_em": "2020-03-07T12:37:08.648932"
     },
     {
       "codigo": "TROCA65573",
@@ -4609,6 +4693,102 @@
       "restante": 0,
       "por_cliente": 1,
       "criado_em": "2022-08-16T14:03:20.890831"
+    },
+    {
+      "codigo": "VITOR654",
+      "descricao": "o cliente quer uma camiseta maior.",
+      "valor": 88.2,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2026-12-26T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-07-21T10:44:24.058813"
+    },
+    {
+      "codigo": "BRUNA083",
+      "descricao": "CLIENTE QUIS TROCAR A CAMISETA POR OUTRA ESTAMPA",
+      "valor": 98.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2022-12-17T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-08-01T14:28:34.738842"
+    },
+    {
+      "codigo": "DANIEL10398",
+      "descricao": "O cliente quer trocar o moletom dele por outro moletom maior.",
+      "valor": 178.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2022-12-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-08-02T13:07:56.718571"
+    },
+    {
+      "codigo": "NATHAN14",
+      "descricao": "O CLIENTE COMPROU MAS VAI QUERER FAZER UM VALE PRESENTE",
+      "valor": 118.28,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2022-12-23T00:00:00",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2022-07-29T15:48:01.302476"
+    },
+    {
+      "codigo": "GABRIEL098",
+      "descricao": "o cliente quer trocar a camiseta dele porque outra de maior valor",
+      "valor": 88.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2022-12-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-08-02T14:44:01.292034"
+    },
+    {
+      "codigo": "KAYO37906",
+      "descricao": "Troca de tamanho pedido 37906",
+      "valor": 98.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2025-08-01T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-08-03T13:01:07.926798"
+    },
+    {
+      "codigo": "MAISFAMILIA",
+      "descricao": "POD CAST",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2027-07-31T00:00:00",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2022-08-02T15:57:03.140477"
+    },
+    {
+      "codigo": "ROMULO4567",
+      "descricao": "ROMULO4567",
+      "valor": 88.2,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-03-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-08-31T10:25:05.580498"
     },
     {
       "codigo": "SANTIAGO423",
@@ -6313,6 +6493,102 @@
       "restante": 1,
       "por_cliente": 1,
       "criado_em": "2022-12-29T16:41:15.815405"
+    },
+    {
+      "codigo": "THIAGO789",
+      "descricao": "cliente vai querer trocar os produtos dele",
+      "valor": 169.8,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2025-02-05T00:00:00",
+      "usos_li": 1,
+      "restante": 999998,
+      "por_cliente": 0,
+      "criado_em": "2022-12-12T09:17:53.30073"
+    },
+    {
+      "codigo": "RENAN4589",
+      "descricao": "cliente quer trocar a calça dele, por favor",
+      "valor": 141.45,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-02-29T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-12-27T11:54:41.141294"
+    },
+    {
+      "codigo": "ERIKA098",
+      "descricao": "CLIENTE TENTOU USAR O CUPOM AGORA E NÃO DEU CERTO",
+      "valor": 79.2,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-10-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-12-13T14:39:11.198529"
+    },
+    {
+      "codigo": "JULIANA867",
+      "descricao": "CLIENTE ESTÁ TROCANDO UM VESTIDO",
+      "valor": 72.8,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-01-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-01-10T11:37:31.929059"
+    },
+    {
+      "codigo": "LUANA357",
+      "descricao": "cliente comprou pro marido dela porém o mesmo quer trocar o tamanho",
+      "valor": 98.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2025-01-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-01-26T10:28:28.510379"
+    },
+    {
+      "codigo": "FABRICIO457",
+      "descricao": "cliente ganhou de presente mas quer trocar o produto",
+      "valor": 88.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-11-29T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2022-12-27T13:52:17.338088"
+    },
+    {
+      "codigo": "AURELIANO352JG",
+      "descricao": "cliente quer trocar o tamanho",
+      "valor": 236.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-01-31T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-07-25T15:49:07.393477"
+    },
+    {
+      "codigo": "PATHY4357",
+      "descricao": "cliente comprou a calça do marido dela mas ela está trocando",
+      "valor": 143.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-07-31T00:00:00",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-01-02T16:48:19.390327"
     },
     {
       "codigo": "SIXEL5790",
@@ -8175,6 +8451,102 @@
       "criado_em": "2023-07-08T13:47:24.013464"
     },
     {
+      "codigo": "LEANDRO457JF",
+      "descricao": "cliente quer trocar o tamanho",
+      "valor": 108.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-02-29T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-07-19T15:03:40.53157"
+    },
+    {
+      "codigo": "RAIZA56J",
+      "descricao": "cliente quer trocar o tamanho",
+      "valor": 298.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-11-30T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-06-12T15:42:17.026004"
+    },
+    {
+      "codigo": "VINICIUS14H8",
+      "descricao": "cliente ta trocando o produto",
+      "valor": 345.8,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-11-30T23:59:59",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2023-07-19T15:55:33.282074"
+    },
+    {
+      "codigo": "SALOMAO",
+      "descricao": "SALOMÃO DO REGUE",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2023-08-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2023-07-08T18:12:08.40949"
+    },
+    {
+      "codigo": "KEVYN637K",
+      "descricao": "cliente quer trocar o tamanho",
+      "valor": 138.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-12-28T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-07-24T17:46:00.000886"
+    },
+    {
+      "codigo": "VICTOR2145K",
+      "descricao": "CLIENTE TA TROCANDO O TAMANHO",
+      "valor": 138.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-06-30T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-08-01T11:48:25.050282"
+    },
+    {
+      "codigo": "JOHNATAN2545J",
+      "descricao": "cliente quer trocar o produto",
+      "valor": 376.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-11-30T23:59:59",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2023-07-28T16:55:42.094393"
+    },
+    {
+      "codigo": "ANDRE24J",
+      "descricao": "CLIENTE QUER TROCAR O TAMANHO",
+      "valor": 336.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-01-26T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-06-28T17:43:42.570154"
+    },
+    {
       "codigo": "RUBENS1247K",
       "descricao": "cliente quer trocar o tamanho",
       "valor": 188.0,
@@ -8499,6 +8871,78 @@
       "criado_em": "2023-09-05T16:12:31.189413"
     },
     {
+      "codigo": "FABIO457J",
+      "descricao": "CLIENTE QUER TROCAR O TAMANHO",
+      "valor": 108.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-11-30T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-09-05T16:45:55.163837"
+    },
+    {
+      "codigo": "MARCELO436346J",
+      "descricao": "CLIENTE QUER TROCAR OS TAMANHOS",
+      "valor": 236.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-11-30T23:59:59",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2023-09-05T17:07:28.487551"
+    },
+    {
+      "codigo": "ANDRE25J",
+      "descricao": "CLIENTE QUER TROCAR O TAMANHO",
+      "valor": 158.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-12-30T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-09-05T17:55:40.408549"
+    },
+    {
+      "codigo": "MARCELO5365K",
+      "descricao": "CLIENTE QUER TROCAR O TAMANHO",
+      "valor": 236.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-12-31T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-09-05T17:30:57.754516"
+    },
+    {
+      "codigo": "ANDREZA1354J",
+      "descricao": "CLIENTE QUER TROCAR O TAMANHO DO PRODUTO",
+      "valor": 78.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-12-31T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-09-18T17:30:55.069289"
+    },
+    {
+      "codigo": "48225TROCA",
+      "descricao": "48225TROCA",
+      "valor": 178.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-09-28T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-08-28T16:52:01.656098"
+    },
+    {
       "codigo": "LUCAS15BEMVINDO",
       "descricao": "cliente ganhou um cupom de 15% de desconto mas não conseguiu usar",
       "valor": 15.0,
@@ -8593,6 +9037,54 @@
       "restante": 0,
       "por_cliente": 1,
       "criado_em": "2023-09-28T16:35:18.922802"
+    },
+    {
+      "codigo": "DANIELFHKY",
+      "descricao": "CLIENTE TA TROCANDO O TAMANHO",
+      "valor": 108.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-12-29T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-09-30T13:20:42.986367"
+    },
+    {
+      "codigo": "PONTOSFIDELIZARR",
+      "descricao": "CLIENTE TEVE PEDIDO CANCELADO DEVIDO ERRO NO CARTAO",
+      "valor": 40.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-10-31T23:59:59",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2023-10-12T10:53:33.28679"
+    },
+    {
+      "codigo": "PONTOSFIDELIZAR",
+      "descricao": "RESGATE DE PONTOS",
+      "valor": 30.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": null,
+      "usos_li": 2,
+      "restante": 0,
+      "por_cliente": 2,
+      "criado_em": "2023-10-06T11:11:12.501224"
+    },
+    {
+      "codigo": "VALEPRESENTEDIOGO",
+      "descricao": "VALEPRESENTEDIOGO",
+      "valor": 98.0,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2023-12-30T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2023-11-30T08:44:15.101557"
     },
     {
       "codigo": "PAULOTROCA386",
@@ -9769,6 +10261,42 @@
       "restante": 0,
       "por_cliente": 1,
       "criado_em": "2024-08-16T16:34:55.050621"
+    },
+    {
+      "codigo": "CATIA57265",
+      "descricao": "troca cátia",
+      "valor": 127.73,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2025-12-31T23:59:59",
+      "usos_li": 2,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2024-08-26T12:04:57.656385"
+    },
+    {
+      "codigo": "VALEPRESENTE58270",
+      "descricao": "VALE PRESENTE 58270",
+      "valor": 121.61,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2024-12-31T23:59:59",
+      "usos_li": 1,
+      "restante": 0,
+      "por_cliente": 1,
+      "criado_em": "2024-09-19T11:50:43.933177"
+    },
+    {
+      "codigo": "VOUCHER59512",
+      "descricao": "Voucher 59512",
+      "valor": 98.0,
+      "tipo": "fixo",
+      "ativo": false,
+      "validade": "2025-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2024-11-13T14:12:27.831093"
     },
     {
       "codigo": "ESTORNODOFRETE61072",

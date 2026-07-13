@@ -49,6 +49,7 @@ RECENT_DAYS = 95          # janela de pedidos coberta (cobre 90d com folga)
 CATALOG_TTL_DAYS = 7      # catálogo recarrega no máximo 1x por semana
 _ITEMS_KEEP = 4000        # poda do cache de itens: mantém os N pedidos mais recentes
 _SESSION = requests.Session()   # reuso de conexão p/ as buscas paralelas
+_PAGE_RETRY_SLEEP = 4     # backoff entre rodadas de re-tentativa de página (_fetch_all_parallel); o teste zera
 
 
 class LojaError(RuntimeError):
@@ -277,21 +278,50 @@ def _get_json(path_or_url, params: dict | None = None, *, tries: int = 3):
 
 def _fetch_all_parallel(path: str, *, page: int = 50, workers: int = 8) -> list:
     """Busca TODOS os objetos de um endpoint paginado (estilo Tastypie) em paralelo
-    por offset — usado para o catálogo/estoque de ~15k produtos."""
+    por offset — usado para o catálogo/estoque de ~15k produtos e p/ os cupons.
+
+    NUNCA devolve resultado truncado em silêncio. A LI derruba requisições sob
+    concorrência: _get_json() devolve None ao esgotar as tentativas dele, e a versão
+    antiga virava isso em `[]` — a página inteira sumia SEM ERRO (medido: 3 rodadas
+    contra o total_count de /cupom/ deram 11181, 11681 e 11631 objetos de 11681; o
+    cupons.json commitado perdeu 44 cupons assim). Aqui a página que falha é
+    RE-TENTADA, e se ainda faltar a função LEVANTA — os chamadores (collect.run_loja
+    / collect._write_cupons) têm blindagem `except Exception` e preservam o último
+    JSON bom, o que é infinitamente melhor que sobrescrevê-lo com dado incompleto.
+    """
     first = _get_json(path, {"limit": page, "offset": 0})
     if not isinstance(first, dict):
         return []
     total = int((first.get("meta") or {}).get("total_count") or 0)
-    objs = list(first.get("objects") or [])
-    offsets = list(range(page, total, page))
-    if offsets:
-        def work(off):
-            d = _get_json(path, {"limit": page, "offset": off})
-            return (d or {}).get("objects") or []
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            for chunk in ex.map(work, offsets):
-                objs.extend(chunk)
-    return objs
+    pages = {0: list(first.get("objects") or [])}
+    faltando = list(range(page, total, page))
+
+    def work(off):
+        d = _get_json(path, {"limit": page, "offset": off})
+        objs = (d or {}).get("objects")
+        # página com offset < total NUNCA vem legitimamente vazia — [] aqui é falha,
+        # não fim de lista. Devolve None p/ o offset entrar na re-tentativa.
+        return off, (objs if objs else None)
+
+    for rodada in range(3):
+        if not faltando:
+            break
+        if rodada:
+            time.sleep(_PAGE_RETRY_SLEEP * rodada)   # respira: a falha é de carga
+        # a falha é POR CONCORRÊNCIA — insistir com os mesmos 8 workers só repete o
+        # erro. A re-tentativa vai com paralelismo baixo, de propósito.
+        w = workers if rodada == 0 else 2
+        with ThreadPoolExecutor(max_workers=w) as ex:
+            for off, objs in ex.map(work, faltando):
+                if objs is not None:
+                    pages[off] = objs
+        faltando = [o for o in faltando if o not in pages]
+
+    if faltando:
+        got = sum(len(v) for v in pages.values())
+        raise LojaError(f"/{path}: {len(faltando)} página(s) falharam após 3 rodadas "
+                        f"({got}/{total} objetos) — abortado para não ingerir dado truncado")
+    return [o for off in sorted(pages) for o in pages[off]]
 
 
 # ---- Pedidos (nível-pedido) + itens (detalhe, cache incremental) -------------
