@@ -437,18 +437,33 @@ function drawCupons() {
     `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
 
   // faixa de alerta — só renderiza se houver alerta. Copy derivada do dado (§0.5): nunca fixa.
+  // Os DOIS blocos são independentes e cada título conta SÓ a sua categoria: contar
+  // teto+vencido junto no título de "vão travar" faz o card mentir (o número contradiz os
+  // chips logo abaixo, e "3 vão travar" com zero travando é simplesmente falso).
   const tetoAlerts = alertas.filter((a) => a.tipo === 'teto');
   const vencAlerts = alertas.filter((a) => a.tipo === 'vencido');
-  const n = alertas.length;
-  const alertaHtml = n ? `
-    <div class="card rounded-2xl p-4 mb-3 border border-brand-red/40 bg-gradient-to-r from-brand-red/10 to-transparent">
+  const t = tetoAlerts.length, v = vencAlerts.length;
+  // sem nenhum travando, o card é só de vencidos → âmbar, não o vermelho de "travando".
+  // Classe INTEIRA nos dois ramos (nunca `border-brand-${cor}/40`): o Tailwind Play CDN gera
+  // CSS a partir das classes que vê, e um nome montado por interpolação é frágil de propósito.
+  const cardCor = t
+    ? 'border-brand-red/40 bg-gradient-to-r from-brand-red/10 to-transparent'
+    : 'border-brand-amber/40 bg-gradient-to-r from-brand-amber/10 to-transparent';
+  const alertaHtml = alertas.length ? `
+    <div class="card rounded-2xl p-4 mb-3 border ${cardCor}">
+      ${t ? `
       <div class="flex items-center gap-2 mb-1">
         <i data-lucide="alert-triangle" class="w-4 h-4 text-brand-red"></i>
-        <h4 class="font-display font-medium text-brand-red text-sm">${n} cupom${n === 1 ? '' : 's'} de influenciador ${n === 1 ? 'vai' : 'vão'} travar em breve.</h4>
+        <h4 class="font-display font-medium text-brand-red text-sm">${t} ${t === 1 ? 'cupom' : 'cupons'} de influenciador ${t === 1 ? 'vai' : 'vão'} travar em breve.</h4>
       </div>
-      <div class="flex flex-wrap gap-1 mt-2">${tetoAlerts.map((a) => gesTag(`${esc(a.codigo)} — ${a.restante === 1 ? 'resta 1 uso' : `restam ${a.restante} usos`}`, C.red)).join('')}</div>
-      ${vencAlerts.length ? `<div class="flex flex-wrap gap-1 mt-2">${vencAlerts.map((a) => gesTag(`${esc(a.codigo)} — vencido em ${dmy(a.validade)}`, C.amber)).join('')}</div>` : ''}
-      <p class="text-[12px] text-slate-400 mt-2">Aumente o limite de uso no painel da Loja Integrada antes de divulgar.</p>
+      <div class="flex flex-wrap gap-1 mt-2">${tetoAlerts.map((a) => gesTag(`${esc(a.codigo)} — ${a.restante === 1 ? 'resta 1 uso' : `restam ${a.restante} usos`}`, C.red)).join('')}</div>` : ''}
+      ${v ? `
+      <div class="flex items-center gap-2 mb-1 ${t ? 'mt-3' : ''}">
+        <i data-lucide="calendar-x" class="w-4 h-4 text-brand-amber"></i>
+        <h4 class="font-display font-medium text-brand-amber text-sm">${v} ${v === 1 ? 'cupom' : 'cupons'} de influenciador ${v === 1 ? 'está vencido' : 'estão vencidos'}.</h4>
+      </div>
+      <div class="flex flex-wrap gap-1 mt-2">${vencAlerts.map((a) => gesTag(`${esc(a.codigo)} — vencido em ${dmy(a.validade)}`, C.amber)).join('')}</div>` : ''}
+      <p class="text-[12px] text-slate-400 mt-2">Ajuste o limite de uso / a validade no painel da Loja Integrada antes de divulgar.</p>
     </div>` : '';
 
   // rank de influenciadores — desktop (tabela larga: precisa de wrapper + min-w, senão
