@@ -291,7 +291,14 @@ def _fetch_all_parallel(path: str, *, page: int = 50, workers: int = 8) -> list:
     """
     first = _get_json(path, {"limit": page, "offset": 0})
     if not isinstance(first, dict):
-        return []
+        # A 1ª página FALHOU (_get_json esgotou as tentativas dele) — devolver [] aqui é
+        # o MESMO bug das páginas sumindo em silêncio, só que pior: fetch_catalog() e
+        # fetch_stock() não têm guarda contra lista vazia e leriam a loja como se não
+        # tivesse produto nenhum. Atenção à distinção: coleção legitimamente VAZIA volta
+        # como dict com total_count=0 e segue o fluxo normal, devolvendo [] SEM erro.
+        raise LojaError(f"/{path}: a primeira página não veio "
+                        f"({'sem resposta' if first is None else type(first).__name__}) "
+                        "— abortado para não ingerir uma coleção vazia como se fosse real")
     total = int((first.get("meta") or {}).get("total_count") or 0)
     pages = {0: list(first.get("objects") or [])}
     faltando = list(range(page, total, page))

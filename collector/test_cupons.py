@@ -109,4 +109,31 @@ finally:
     loja_api._PAGE_RETRY_SLEEP = _orig_sleep
 print("OK: página que falha é re-tentada; se não voltar, levanta (nunca trunca em silêncio)")
 
-print("OK", "test_cupons: 5/5 checks")
+# 6) a PRIMEIRA página é o mesmo bug com outra roupa: `if not isinstance(first, dict):
+#    return []` devolvia lista vazia calada quando _get_json falhava no offset 0. Em
+#    /cupom/ isso é inofensivo (_write_cupons só grava `if cupons:`), mas fetch_catalog()
+#    e fetch_stock() NÃO têm essa guarda — engoliriam [] e leriam a loja como se ela não
+#    tivesse produto nenhum. Falha de rede tem que LEVANTAR; coleção legitimamente vazia
+#    (total_count=0) tem que continuar devolvendo [] sem erro. São coisas diferentes.
+loja_api._PAGE_RETRY_SLEEP = 0
+try:
+    # 6a) 1ª página falhou (rede) → levanta, nunca devolve [].
+    loja_api._get_json = lambda *a, **k: None
+    try:
+        vazio = loja_api._fetch_all_parallel("produto/", page=50, workers=8)
+    except RuntimeError as exc:              # LojaError herda de RuntimeError
+        assert "produto/" in str(exc), exc
+    else:
+        raise AssertionError(f"1ª página falhou e devolveu {vazio!r} em SILÊNCIO — "
+                             "fetch_catalog/fetch_stock leriam a loja como se estivesse vazia")
+
+    # 6b) coleção LEGITIMAMENTE vazia (total_count=0) → [] normal, SEM levantar.
+    loja_api._get_json = lambda *a, **k: {"meta": {"total_count": 0}, "objects": []}
+    assert loja_api._fetch_all_parallel("cupom/", page=50, workers=8) == [], \
+        "coleção vazia de verdade não pode levantar — só a FALHA levanta"
+finally:
+    loja_api._get_json = _orig_get_json
+    loja_api._PAGE_RETRY_SLEEP = _orig_sleep
+print("OK: 1ª página que falha levanta; coleção vazia de verdade segue devolvendo []")
+
+print("OK", "test_cupons: 6/6 checks")
