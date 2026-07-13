@@ -436,7 +436,11 @@ function drawCupons() {
   const alertas = d.alertas || [];
   const rank = d.rank_influenciadores || [];
   const cupons = d.cupons || [];
-  const maxRec = Math.max(1, ...rank.map((r) => r.receita || 0));   // o mesmo Math.max(1,…) de :259 — guarda contra maxRec=0 (NaN%)
+  // separa quem vendeu (payload já vem ordenado por receita desc — só cortamos nos 10
+  // primeiros) de quem ainda não vendeu (sem corte, vira o bloco "Ainda sem venda" abaixo).
+  const venderam = rank.filter((r) => r.receita > 0).slice(0, 10);
+  const semVenda = rank.filter((r) => r.receita === 0);
+  const maxRec = Math.max(1, ...venderam.map((r) => r.receita || 0));   // o mesmo Math.max(1,…) de :259 — guarda contra maxRec=0 (NaN%)
 
   const winBtns = [['30', '30d'], ['90', '90d'], ['tudo', 'Tudo']].map(([k, label]) =>
     `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
@@ -473,7 +477,7 @@ function drawCupons() {
 
   // rank de influenciadores — desktop (tabela larga: precisa de wrapper + min-w, senão
   // overflow-x:clip do theme.css corta em silêncio) e mobile (cards).
-  const rankRowsDesktop = rank.map((r, i) => {
+  const rankRowsDesktop = venderam.map((r, i) => {
     const semUso = r.usos === 0;
     const chips = (r.cupons || []).map(cupChip).join(' ');
     return `<tr class="border-t border-line">
@@ -492,7 +496,7 @@ function drawCupons() {
     </tr>`;
   }).join('');
 
-  const rankCardsMobile = rank.map((r, i) => {
+  const rankCardsMobile = venderam.map((r, i) => {
     const semUso = r.usos === 0;
     const chips = (r.cupons || []).map(cupChip).join(' ');
     return `<div class="rounded-xl border border-line p-3 mb-2">
@@ -531,6 +535,21 @@ function drawCupons() {
     <td class="py-2 text-slate-400 whitespace-nowrap">${dmy(c.ultimo_uso)}</td>
   </tr>`).join('');
 
+  // "Ainda sem venda" — destaque em sequência: primeiro quem tem cupom prestes a travar
+  // (alerta:true), depois os demais na ordem em que vieram do payload (filter preserva ordem).
+  const semVendaOrdenado = [
+    ...semVenda.filter((p) => (p.cupons || []).some((c) => c.alerta)),
+    ...semVenda.filter((p) => !(p.cupons || []).some((c) => c.alerta)),
+  ];
+  const semVendaRows = semVendaOrdenado.map((p) => {
+    const temAlerta = (p.cupons || []).some((c) => c.alerta);
+    const chips = (p.cupons || []).map(cupChip).join(' ');
+    return `<div class="flex flex-wrap items-center gap-2 py-2 border-t border-line ${temAlerta ? 'border-l-2 border-l-brand-red pl-2' : ''}">
+      <span class="text-slate-300">${esc(p.nome)}${p.confirmar ? ' ' + gesTag('a confirmar', C.slate) : ''}</span>
+      ${chips}
+    </div>`;
+  }).join('');
+
   box.innerHTML = `
     ${alertaHtml}
     <div class="card rounded-2xl p-4 mb-3">
@@ -545,7 +564,7 @@ function drawCupons() {
         <h4 class="font-display font-semibold text-white text-sm">Rank de influenciadores</h4>
         ${d.catalogo_em ? `<span class="text-[11px] text-slate-500">· catálogo de ${dmy(d.catalogo_em)}</span>` : ''}
       </div>
-      ${rank.length ? `
+      ${venderam.length ? `
         <div class="md:hidden">${rankCardsMobile}</div>
         <div class="overflow-x-auto"><table class="hidden md:table w-full text-sm min-w-[900px]">
           <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
@@ -553,8 +572,17 @@ function drawCupons() {
             <th class="pb-2 pr-4 font-medium text-right">Usos</th><th class="pb-2 pr-4 font-medium">Receita</th>
             <th class="pb-2 pr-4 font-medium text-right">Ticket</th><th class="pb-2 font-medium text-right">Cancelados</th>
           </tr></thead><tbody>${rankRowsDesktop}</tbody></table></div>`
-        : '<p class="text-sm text-slate-500 py-2">Nenhum influenciador no registro.</p>'}
+        : '<p class="text-sm text-slate-500 py-2">Nenhum influenciador vendeu nessa janela ainda.</p>'}
     </div>
+    ${semVenda.length ? `
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex items-center gap-2 mb-2 flex-wrap">
+        <i data-lucide="user-plus" class="w-4 h-4 text-slate-400"></i>
+        <h4 class="font-display font-semibold text-white text-sm">Ainda sem venda</h4>
+        <span class="text-[11px] text-slate-500">· ${semVenda.length} influenciador${semVenda.length === 1 ? '' : 'es'}</span>
+      </div>
+      ${semVendaRows}
+    </div>` : ''}
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i>
