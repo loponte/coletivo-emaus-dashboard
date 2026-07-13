@@ -1,0 +1,32 @@
+{
+  "_nota": "Registro curado — quem é influenciador (Plano 070). Um influenciador pode ter vários cupons (ALAN5/ALAN10/ALAN15 = mesmo Alan). Cupom que NÃO estiver aqui é tratado como campanha/institucional e aparece só no ranking geral. Códigos em MAIÚSCULA. Os marcados com \"confirmar\": true foram inferidos do catálogo da LI em 2026-07-13 e ainda não foram confirmados pelo operador.",
+  "influenciadores": [
+    { "nome": "Igor",     "instagram": "", "cupons": ["IGOR10"] },
+    { "nome": "Paulin",   "instagram": "", "cupons": ["PAULIN10"] },
+    { "nome": "Zamparo",  "instagram": "", "cupons": ["ZAMPARO10"] },
+    { "nome": "Kelvin",   "instagram": "", "cupons": ["KELVIN10"] },
+    { "nome": "Jesus",    "instagram": "", "cupons": ["JESUS10"] },
+    { "nome": "Rapha",    "instagram": "", "cupons": ["RAPHA10"] },
+
+    { "nome": "Esther",   "instagram": "", "cupons": ["ESTHER10"],                     "confirmar": true },
+    { "nome": "Alan",     "instagram": "", "cupons": ["ALAN5", "ALAN10", "ALAN15"],    "confirmar": true },
+    { "nome": "Larissa",  "instagram": "", "cupons": ["LARIS10", "LARIS15", "LARIS20"], "confirmar": true },
+    { "nome": "Margo",    "instagram": "", "cupons": ["MARGO5", "MARGO10", "MARGO15"], "confirmar": true },
+    { "nome": "Gustavo",  "instagram": "", "cupons": ["GUSTAVO10"],                    "confirmar": true },
+    { "nome": "Gio",      "instagram": "", "cupons": ["GIO10"],                        "confirmar": true },
+    { "nome": "Alva",     "instagram": "", "cupons": ["ALVA10"],                       "confirmar": true },
+    { "nome": "Mano",     "instagram": "", "cupons": ["MANO10"],                       "confirmar": true },
+    { "nome": "MDJ",      "instagram": "", "cupons": ["MDJ10"],                        "confirmar": true },
+    { "nome": "Larie",    "instagram": "", "cupons": ["LARIE10"],                      "confirmar": true },
+    { "nome": "Dora",     "instagram": "", "cupons": ["DORA10"],                       "confirmar": true },
+    { "nome": "Eliane",   "instagram": "", "cupons": ["ELIANE10"],                     "confirmar": true },
+    { "nome": "Bella",    "instagram": "", "cupons": ["BELLA10"],                      "confirmar": true },
+    { "nome": "Vitoria",  "instagram": "", "cupons": ["VITORIA10"],                    "confirmar": true },
+    { "nome": "Tavares",  "instagram": "", "cupons": ["TAVARES10"],                    "confirmar": true },
+    { "nome": "Gabriel",  "instagram": "", "cupons": ["GABRIEL10"],                    "confirmar": true },
+    { "nome": "Akio",     "instagram": "", "cupons": ["AKIO10"],                       "confirmar": true },
+    { "nome": "Pedrinho", "instagram": "", "cupons": ["PEDRINHO10"],                   "confirmar": true },
+    { "nome": "Dri",      "instagram": "", "cupons": ["DRI5"],                          "confirmar": true },
+    { "nome": "Murilo",   "instagram": "", "cupons": ["MURILO10"],                      "confirmar": true }
+  ]
+}

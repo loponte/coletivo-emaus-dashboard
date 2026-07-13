@@ -62,7 +62,7 @@ jobs:
         run: |
           git config user.name  "emaus-dashboard-bot"
           git config user.email "bot@coletivoemaus.com"
-          git add web/data/dashboard.json web/data/loja.json web/data/ads.json web/data/ga4.json data/history/ collector/data/loja_cache.json 2>/dev/null || true
+          git add web/data/dashboard.json web/data/loja.json web/data/ads.json web/data/ga4.json web/data/cupons.json data/history/ collector/data/loja_cache.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Sem mudanças para commitar."
           else

@@ -1,0 +1,152 @@
+<?php
+/* api/cupons.php — ranking de cupons e de influenciadores (Plano 070).
+   SOMENTE LEITURA. Mesma guarda de papel e mesmo filtro "pago" de api/metas.php.
+
+   FRONTEIRA DE DADOS: pedidos.cupom só é preenchido onde origem <> 'seed' (API/webhook).
+   Os pedidos importados de planilha (origem='seed', 2021 → 2026-04-04) têm cupom NULL.
+   O filtro é POR ORIGEM, NUNCA por data: há 559 pedidos com cupom em 2013-2020 (backfill
+   do Plano 065) que um clamp de data jogaria fora. */
+require_once __DIR__ . '/../inc/bootstrap.php';
+require_once __DIR__ . '/../inc/clientes_db.php';
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+$u = current_user();
+if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
+if (!role_can($u['role'], 'gestao')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+
+$pdo = clientes_db();
+if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }
+
+$PAGA = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'";
+
+// não-numérico (o voucher do Fidelizar Mais é 100% dígito) — roda no valor TRIMADO
+$NAO_NUM = "NOT (trim(cupom) GLOB '[0-9]*' AND NOT trim(cupom) GLOB '*[^0-9]*')";
+
+$jan = $_GET['janela'] ?? '30';
+if (!in_array($jan, ['30', '90', 'tudo'], true)) $jan = '30';
+// -3 hours: date('now') do SQLite é UTC; o painel é America/Sao_Paulo.
+$de = ($jan === 'tudo')
+  ? '2000-01-01'
+  : $pdo->query("SELECT date('now','-3 hours','-" . (int)$jan . " days') AS d")->fetch()['d'];
+
+$st = $pdo->prepare("
+  SELECT upper(trim(cupom)) AS codigo,
+         SUM(CASE WHEN $PAGA THEN 1 ELSE 0 END)                AS usos,
+         SUM(CASE WHEN $PAGA THEN valor_total    ELSE 0 END)   AS receita,
+         SUM(CASE WHEN $PAGA THEN valor_desconto ELSE 0 END)   AS desconto,
+         SUM(CASE WHEN cancelado = 1 THEN 1 ELSE 0 END)        AS cancelados,
+         MAX(substr(data_criacao,1,10))                        AS ultimo_uso
+  FROM pedidos
+  WHERE origem <> 'seed'
+    AND cupom IS NOT NULL AND trim(cupom) <> ''
+    AND $NAO_NUM
+    AND upper(trim(cupom)) NOT LIKE '%VALEPRESENTE%'
+    AND data_criacao >= :de
+  GROUP BY codigo
+  HAVING usos > 0 OR cancelados > 0
+  ORDER BY usos DESC, receita DESC
+");
+$st->execute([':de' => $de]);
+
+$agg = [];
+foreach ($st as $r) {
+  $usos = (int)$r['usos'];
+  $agg[$r['codigo']] = [
+    'codigo'     => $r['codigo'],
+    'usos'       => $usos,
+    'receita'    => (float)$r['receita'],
+    'desconto'   => (float)$r['desconto'],
+    'ticket'     => $usos > 0 ? (float)$r['receita'] / $usos : 0.0,   // nunca /0
+    'cancelados' => (int)$r['cancelados'],
+    'ultimo_uso' => $r['ultimo_uso'],
+  ];
+}
+
+// --- catálogo da LI (web/data/cupons.json). Ausente => catálogo vazio, NÃO erro. ---
+$base = $GLOBALS['CFG']['DATA_DIR'] ?? '';
+if ($base === '' || !is_dir($base)) $base = dirname(__DIR__) . '/data';
+$cat = @json_decode((string)@file_get_contents(rtrim($base, '/') . '/cupons.json'), true);
+$catalogo_em = $cat['generated_at'] ?? null;
+$CAT = [];
+foreach (($cat['cupons'] ?? []) as $c) { $CAT[strtoupper($c['codigo'])] = $c; }
+
+// --- registro curado (web/inc/influenciadores.json). Ausente => rank vazio. ---
+$reg = @json_decode((string)@file_get_contents(__DIR__ . '/../inc/influenciadores.json'), true);
+$INFLU = $reg['influenciadores'] ?? [];
+
+$cod2pessoa = [];
+foreach ($INFLU as $p) {
+  foreach (($p['cupons'] ?? []) as $cod) { $cod2pessoa[strtoupper($cod)] = $p['nome']; }
+}
+
+$hoje = gmdate('Y-m-d');
+$vencido = function (?string $v) use ($hoje) { return $v && substr($v, 0, 10) < $hoje; };
+$travando = function (array $c) { return !empty($c['ativo']) && (int)($c['restante'] ?? 0) <= 5; };
+
+// --- alertas: só de cupom de influenciador que está no catálogo e ativo ---
+$alertas = [];
+foreach ($cod2pessoa as $cod => $pessoa) {
+  $c = $CAT[$cod] ?? null;
+  if (!$c || empty($c['ativo'])) continue;
+  if ($travando($c)) {
+    $alertas[] = ['tipo' => 'teto', 'codigo' => $cod, 'influenciador' => $pessoa, 'restante' => (int)$c['restante']];
+  } elseif ($vencido($c['validade'] ?? null)) {
+    $alertas[] = ['tipo' => 'vencido', 'codigo' => $cod, 'influenciador' => $pessoa, 'validade' => $c['validade']];
+  }
+}
+
+// --- rank por PESSOA (soma os cupons dela). Pessoa com 0 usos APARECE. ---
+$rank = [];
+foreach ($INFLU as $p) {
+  $row = ['nome' => $p['nome'], 'instagram' => $p['instagram'] ?? '',
+          'confirmar' => !empty($p['confirmar']),
+          'usos' => 0, 'receita' => 0.0, 'desconto' => 0.0, 'ticket' => 0.0,
+          'cancelados' => 0, 'cupons' => []];
+  foreach (($p['cupons'] ?? []) as $cod) {
+    $cod = strtoupper($cod);
+    $a = $agg[$cod] ?? ['usos' => 0, 'receita' => 0.0, 'desconto' => 0.0, 'cancelados' => 0];
+    $c = $CAT[$cod] ?? [];
+    $row['usos']       += (int)$a['usos'];
+    $row['receita']    += (float)$a['receita'];
+    $row['desconto']   += (float)$a['desconto'];
+    $row['cancelados'] += (int)$a['cancelados'];
+    $row['cupons'][] = [
+      'codigo'   => $cod,
+      'usos'     => (int)$a['usos'],
+      'receita'  => (float)$a['receita'],
+      'ativo'    => !empty($c['ativo']),
+      'restante' => isset($c['restante']) ? (int)$c['restante'] : null,
+      'alerta'   => $c ? $travando($c) : false,
+    ];
+  }
+  $row['ticket'] = $row['usos'] > 0 ? $row['receita'] / $row['usos'] : 0.0;
+  $rank[] = $row;
+}
+usort($rank, fn($a, $b) => [$b['receita'], $b['usos']] <=> [$a['receita'], $a['usos']]);
+
+// --- ranking geral: tudo que teve uso na janela, com o estado do catálogo ---
+$cupons = [];
+foreach ($agg as $cod => $a) {
+  $c = $CAT[$cod] ?? [];
+  $cupons[] = $a + [
+    'ativo'         => !empty($c['ativo']),
+    'validade'      => $c['validade'] ?? null,
+    'restante'      => isset($c['restante']) ? (int)$c['restante'] : null,
+    'usos_li'       => isset($c['usos_li']) ? (int)$c['usos_li'] : null,
+    'valor'         => $c['valor'] ?? null,
+    'tipo'          => $c['tipo'] ?? null,
+    'is_influencer' => isset($cod2pessoa[$cod]),
+  ];
+}
+
+json_out([
+  'ok'                   => true,
+  'janela'               => $jan,
+  'de'                   => $de,
+  'catalogo_em'          => $catalogo_em,     // null se cupons.json ausente
+  'alertas'              => $alertas,
+  'rank_influenciadores' => $rank,
+  'cupons'               => $cupons,
+  'gerado_em'            => gmdate('c'),
+]);

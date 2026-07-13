@@ -522,6 +522,37 @@ def fetch_stock() -> dict:
     return stock
 
 
+def fetch_cupons() -> list:
+    """Catálogo de cupons da LI (endpoint /cupom/). O banco de pedidos só enxerga cupom
+    que JÁ vendeu; o catálogo traz também os que ainda não venderam — e o `quantidade`
+    (usos RESTANTES, decrementa a cada uso), que alimenta o alerta de cupom prestes a
+    travar (Plano 070).
+
+    Descarta código PURAMENTE numérico: 90% do catálogo são vouchers automáticos do
+    "Fidelizar Mais" (um por cliente, ex.: '260799412914149'). NÃO descarte "começa com
+    dígito" — '10WIL', '377OFF' e '6919FRETE' são cupons reais.
+
+    NOTA: /cupom/ quebra com limit=200 (HTTP 400) — mantenha page=50.
+    """
+    out = []
+    for c in _fetch_all_parallel("cupom/", page=50, workers=8):
+        cod = str(c.get("codigo") or "").strip()
+        if not cod or cod.isdigit():
+            continue
+        out.append({
+            "codigo": cod.upper(),
+            "descricao": (c.get("descricao") or "").strip()[:120],
+            "valor": _num(c.get("valor")),
+            "tipo": c.get("tipo"),                          # 'porcentagem' | 'fixo'
+            "ativo": bool(c.get("ativo")),
+            "validade": c.get("validade"),                  # ISO ou None
+            "usos_li": int(_num(c.get("quantidade_usada"))),
+            "restante": int(_num(c.get("quantidade"))),     # usos que ainda cabem
+            "criado_em": c.get("data_criacao"),
+        })
+    return out
+
+
 # ---- Cache committado --------------------------------------------------------
 def _load_cache() -> dict:
     try:
