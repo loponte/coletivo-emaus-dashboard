@@ -36,7 +36,7 @@ if [ -n "${SSH_HOST:-}" ] && [ -f "$KEY_FILE" ]; then
     set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}';
     set sftp:auto-confirm yes;
     set net:timeout 25;
-    mirror -R --verbose --ignore-time --no-perms --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/;
+    mirror -R --verbose --ignore-time --transfer-all --no-perms --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/;
     bye
   "
   echo "==> Deploy via SSH concluído."
@@ -48,7 +48,7 @@ elif [ -n "${FTP_SERVER:-}" ]; then
     set ftp:ssl-force true;
     set ftp:ssl-protect-data true;
     set net:timeout 20;
-    mirror -R --verbose --no-perms --ignore-time --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/};
+    mirror -R --verbose --no-perms --ignore-time --transfer-all --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/};
     bye
   "
   echo "==> Deploy via FTPS concluído."
