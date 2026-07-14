@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-07-13T16:20:12-03:00",
+  "generated_at": "2026-07-14T13:55:49-03:00",
   "status": "ok",
   "cupons": [
     {
@@ -5247,6 +5247,54 @@
       "criado_em": "2022-10-31T14:31:50.99641"
     },
     {
+      "codigo": "JULIA10",
+      "descricao": "JULIA10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2026-07-13T13:49:49.444018"
+    },
+    {
+      "codigo": "LUIZ10",
+      "descricao": "LUIZ10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2026-07-13T13:50:53.199789"
+    },
+    {
+      "codigo": "IGOR10",
+      "descricao": "IGOR10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2026-07-11T14:42:01.658765"
+    },
+    {
+      "codigo": "PAULIN10",
+      "descricao": "PAULIN10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2026-07-11T14:42:59.434044"
+    },
+    {
       "codigo": "RONAN35679",
       "descricao": "cliente quer trocar o tamanho",
       "valor": 216.0,
@@ -5259,6 +5307,18 @@
       "criado_em": "2023-08-30T12:35:41.321313"
     },
     {
+      "codigo": "ZAMPARO10",
+      "descricao": "ZAMPARO10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2026-07-11T14:46:08.263568"
+    },
+    {
       "codigo": "ANTONIO5468",
       "descricao": "CLIENTE ESTÁ TROCANDO TODO O PEDIDO DELE POR NUMERAÇÃO MAIOR",
       "valor": 632.7,
@@ -5269,6 +5329,18 @@
       "restante": 0,
       "por_cliente": 1,
       "criado_em": "2022-12-20T09:54:18.284594"
+    },
+    {
+      "codigo": "JESUS10",
+      "descricao": "JESUS10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2026-07-11T14:48:25.397014"
     },
     {
       "codigo": "BIEL100",
@@ -12711,42 +12783,6 @@
       "criado_em": "2025-12-09T07:58:52.985305"
     },
     {
-      "codigo": "ZAMPARO10",
-      "descricao": "ZAMPARO10",
-      "valor": 10.0,
-      "tipo": "porcentagem",
-      "ativo": true,
-      "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 1,
-      "por_cliente": 100,
-      "criado_em": "2026-07-11T14:46:08.263568"
-    },
-    {
-      "codigo": "IGOR10",
-      "descricao": "IGOR10",
-      "valor": 10.0,
-      "tipo": "porcentagem",
-      "ativo": true,
-      "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 1,
-      "por_cliente": 100,
-      "criado_em": "2026-07-11T14:42:01.658765"
-    },
-    {
-      "codigo": "PAULIN10",
-      "descricao": "PAULIN10",
-      "valor": 10.0,
-      "tipo": "porcentagem",
-      "ativo": true,
-      "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 1,
-      "por_cliente": 100,
-      "criado_em": "2026-07-11T14:42:59.434044"
-    },
-    {
       "codigo": "KELVIN10",
       "descricao": "KELVIN10",
       "valor": 10.0,
@@ -12754,21 +12790,9 @@
       "ativo": true,
       "validade": "2026-12-31T23:59:59",
       "usos_li": 0,
-      "restante": 1,
-      "por_cliente": 100,
+      "restante": 100,
+      "por_cliente": 1,
       "criado_em": "2026-07-11T14:47:06.228453"
-    },
-    {
-      "codigo": "JESUS10",
-      "descricao": "JESUS10",
-      "valor": 10.0,
-      "tipo": "porcentagem",
-      "ativo": true,
-      "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 1,
-      "por_cliente": 100,
-      "criado_em": "2026-07-11T14:48:25.397014"
     },
     {
       "codigo": "VALEPRESENTE68275",
@@ -12963,18 +12987,6 @@
       "criado_em": "2026-01-15T15:26:41.248352"
     },
     {
-      "codigo": "JULIA10",
-      "descricao": "JULIA10",
-      "valor": 10.0,
-      "tipo": "porcentagem",
-      "ativo": true,
-      "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 1,
-      "por_cliente": 100,
-      "criado_em": "2026-07-13T13:49:49.444018"
-    },
-    {
       "codigo": "LUIIZ10",
       "descricao": "10%",
       "valor": 10.0,
@@ -12985,18 +12997,6 @@
       "restante": 986,
       "por_cliente": 1,
       "criado_em": "2020-10-08T11:40:56.802968"
-    },
-    {
-      "codigo": "LUIZ10",
-      "descricao": "LUIZ10",
-      "valor": 10.0,
-      "tipo": "porcentagem",
-      "ativo": true,
-      "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 1,
-      "por_cliente": 100,
-      "criado_em": "2026-07-13T13:50:53.199789"
     },
     {
       "codigo": "CUPOM68332",
@@ -13425,8 +13425,8 @@
       "tipo": "porcentagem",
       "ativo": true,
       "validade": "2027-06-30T23:59:59",
-      "usos_li": 2409,
-      "restante": 2624,
+      "usos_li": 2410,
+      "restante": 2623,
       "por_cliente": 1,
       "criado_em": "2020-03-07T12:35:19.272957"
     },
