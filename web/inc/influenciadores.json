@@ -7,6 +7,7 @@
     { "nome": "Kelvin",   "instagram": "", "cupons": ["KELVIN10"] },
     { "nome": "Jesus",    "instagram": "", "cupons": ["JESUS10"] },
     { "nome": "Rapha",    "instagram": "", "cupons": ["RAPHA10"] },
+    { "nome": "Julia",    "instagram": "", "cupons": ["JULIA10"] },
 
     { "nome": "Esther",   "instagram": "", "cupons": ["ESTHER10"],                     "confirmar": true },
     { "nome": "Alan",     "instagram": "", "cupons": ["ALAN5", "ALAN10", "ALAN15"],    "confirmar": true },
