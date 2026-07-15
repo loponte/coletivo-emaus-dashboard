@@ -29,6 +29,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
     .b-loja{ background:rgba(16,185,129,.18); color:#6ee7b7; }
     .b-social{ background:rgba(236,72,153,.18); color:#f9a8d4; }
     .b-membro{ background:rgba(148,163,184,.18); color:#cbd5e1; }
+    .b-ficha{ background:rgba(245,158,11,.18); color:#fcd34d; }
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
@@ -92,7 +93,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
           </div>
         </div>
         <p class="text-xs text-slate-500 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
-          <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>social</b> vê Orgânico, Anúncios e só a aba Tráfego×Vendas da Gestão · <b>membro</b> só o Orgânico · <b>vendedor</b> só Clientes &amp; Vendas e Produtos da Gestão. Cada login exige código no e-mail.</span></p>
+          <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>social</b> vê Orgânico, Anúncios e só a aba Tráfego×Vendas da Gestão · <b>membro</b> só o Orgânico · <b>vendedor</b> só Clientes &amp; Vendas e Produtos da Gestão · <b>ficha</b> só a Ficha Técnica e Produção. Cada login exige código no e-mail.</span></p>
 
         <?php
           // ---- Diagnóstico de sessão (só caminhos e booleanos — NUNCA segredos) ----
@@ -169,6 +170,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
           <option value="social">Social Media — Orgânico, Anúncios e Tráfego×Vendas</option>
           <option value="membro">Membro — só o Orgânico</option>
           <option value="vendedor">Vendedor — só Clientes &amp; Vendas e Produtos (Gestão)</option>
+          <option value="ficha">Ficha Técnica — só a Ficha e Produção</option>
         </select>
       </label>
       <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="u-active" class="w-4 h-4" checked> Ativo (pode entrar)</label>
