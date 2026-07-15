@@ -162,17 +162,15 @@ grupo(10, 'filtrarSaida valida saída contra o catálogo', () => {
 });
 
 // --- 11. crise: dispara em frase de luto, não dispara em pergunta comercial neutra ---
-grupo(11, 'ehCrise reconhece luto e não reconhece pergunta neutra', () => {
+grupo(11, 'ehCrise: luto/perda dispara; comercial neutro e "perdi meu pedido" NÃO', () => {
   assert.equal(ehCrise('quero uma camiseta'), false);
   assert.equal(ehCrise('minha mãe faleceu essa semana'), true);
-
-  // ACHADO (não é falha de asserção, é aviso): o próprio exemplo do "Test plan" do plano 071
-  // ("perdi meu pai" → true) NÃO bate no regex CRISE dado verbatim no Step 9a — a lista de
-  // gatilhos não tem "perd*"/"perda". Reportado no NOTES do executor; não alterei o regex
-  // (código de segurança dado verbatim, não é chamada minha reescrever sem sinal do operador).
-  if (!ehCrise('perdi meu pai essa semana')) {
-    console.log('     aviso: "perdi meu pai" (exemplo do Test Plan) não dispara ehCrise() — ver NOTES do executor');
-  }
+  // gap fechado 2026-07-15 (antes era só aviso): "perdi meu pai" agora dispara (Test Plan #11).
+  assert.equal(ehCrise('perdi meu pai essa semana'), true, '"perdi meu pai" deveria disparar crise');
+  assert.equal(ehCrise('perdi minha avó'), true, 'perda de pessoa deveria disparar');
+  // e NÃO pode disparar em perda COMERCIAL (falso-positivo que queimaria a conversa):
+  assert.equal(ehCrise('perdi meu pedido'), false, '"perdi meu pedido" não é crise');
+  assert.equal(ehCrise('perdi o rastreio do pedido'), false, 'perda comercial não é crise');
 });
 
 // --- 12. persistência: round-trip + corte por contagem E por chars ---
