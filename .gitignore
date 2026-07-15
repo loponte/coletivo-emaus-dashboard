@@ -65,3 +65,10 @@ web/ficha-preview.html
 collector/data/ai_prompts.json
 collector/data/ai_answers.json
 collector/data/_emit_run.log
+
+# Bot de WhatsApp (plano 071) — deps, sessão do WhatsApp, banco/log e workdir do CLI
+whatsapp-bot/node_modules/
+whatsapp-bot/auth/
+whatsapp-bot/data/
+whatsapp-bot/cli-workdir/
+**/creds.json
