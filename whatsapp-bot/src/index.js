@@ -1,5 +1,5 @@
 import { makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers,
-         jidDecode } from '@whiskeysockets/baileys';
+         jidDecode, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -156,16 +156,32 @@ let tentativas = 0;
 
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  let version;   // undefined → baileys usa a embutida (fallback offline); embutida velha = WA rejeita registro novo
+  try { ({ version } = await fetchLatestBaileysVersion()); }
+  catch { console.error('não deu pra buscar a versão do WA Web — usando a embutida'); }
+  console.log('wa web:', (version ?? ['embutida']).join('.'));
   const sock = makeWASocket({
     auth: state,
+    version,
     browser: Browsers.macOS('Desktop'),
     markOnlineOnConnect: false,   // default TRUE: número online 24/7 é o tell de bot mais óbvio
     syncFullHistory: false,
   });
   sock.ev.on('creds.update', saveCreds);   // SEM ISSO: QR novo a cada restart
 
+  let pareamentoPedido = false;
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-    if (qr) qrcode.generate(qr, { small: true });
+    if (qr) {
+      qrcode.generate(qr, { small: true });
+      if (process.env.BOT_PAREAMENTO && !pareamentoPedido && !state.creds.registered) {
+        pareamentoPedido = true;
+        sock.requestPairingCode(process.env.BOT_PAREAMENTO.replace(/\D/g, ''))
+          .then(c => console.log(`código de pareamento: ${c.match(/.{1,4}/g).join('-')}\n` +
+            'no celular: WhatsApp → Aparelhos conectados → Conectar um aparelho → ' +
+            '"Conectar com número de telefone"'))
+          .catch(e => console.error('pareamento por número falhou:', e?.message));
+      }
+    }
     if (connection === 'open') {
       NOSSO_NUMERO = jidDecode(sock.user.id).user;
       tentativas = 0;
