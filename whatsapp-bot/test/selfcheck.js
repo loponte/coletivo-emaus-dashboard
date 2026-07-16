@@ -75,11 +75,14 @@ grupo(3, 'tamanhoNaGrade: fora da grade é null, não false', () => {
   assert.equal(tamanhoNaGrade(peca, 'GG'), null);
 });
 
-// --- 4. montarPrompt inclui catálogo + cerca <NONCE> + a mensagem nova ---
-grupo(4, 'montarPrompt inclui catálogo + cerca + mensagem', () => {
-  const p = montarPrompt(catalogoFixture, [{ role: 'user', content: 'oi', ts: Date.now() }], 'tem no M?');
-  assert.ok(p.includes(JSON.stringify(catalogoFixture)), 'catálogo ausente do prompt');
-  assert.match(p, /<[0-9a-f]{16}>tem no M\?<\/[0-9a-f]{16}>/, 'mensagem nova não está cercada em <NONCE>');
+// --- 4. montarPrompt inclui peças ao vivo + ofertas + cerca <NONCE> + a mensagem nova ---
+grupo(4, 'montarPrompt inclui peças ao vivo + ofertas + cerca + mensagem', () => {
+  const vivas = [{ nome: 'tetelestai', url: 'https://www.coletivoemaus.com/camiseta-oversized-tetelestai', grade: [{ tamanho: 'M', estoque: 13, preco: 188 }] }];
+  const ofertas = { girar: ['esperança da glória'], acabando: ['tetelestai'] };
+  const p = montarPrompt(ofertas, vivas, [{ role: 'user', content: 'oi', ts: Date.now() }], 'tem no M?');
+  assert.ok(p.includes(JSON.stringify(vivas)), 'peças ao vivo ausentes do prompt');
+  assert.ok(p.includes(JSON.stringify(ofertas)), 'ofertas ausentes do prompt');
+  assert.match(p, /<[0-9a-f]{16}>tem no M\?<\/[0-9a-f]{16}>/, 'mensagem nova não cercada em <NONCE>');
 });
 
 // --- 5. limparEntrada mata a forja de turno (quebra de linha) ---
@@ -150,18 +153,16 @@ grupo(9, 'handover não vaza entre telefones', () => {
   assert.equal(humanoNoComando(b), false, 'handover do telefone A não deveria pausar o telefone B');
 });
 
-// --- 10. filtrarSaida: preço fora/dentro do catálogo, URL inventada, cupom, vazamento de prompt ---
-grupo(10, 'filtrarSaida valida saída contra o catálogo', () => {
-  const SYSTEM_PROMPT_TESTE = 'voz de teste '.repeat(10);   // >=40 chars pra exercitar o slice
-
-  assert.equal(filtrarSaida('vai custar R$ 999', catalogoFixture, SYSTEM_PROMPT_TESTE).motivo, 'preco_inventado');
-  assert.equal(filtrarSaida('vai custar R$ 188', catalogoFixture, SYSTEM_PROMPT_TESTE).ok, true);
-  assert.equal(filtrarSaida('olha em https://coletivoemaus.com/promo-fake', catalogoFixture, SYSTEM_PROMPT_TESTE).motivo,
-    'url_inventada');
-  assert.equal(filtrarSaida('tenho um cupom de 20% pra você', catalogoFixture, SYSTEM_PROMPT_TESTE).motivo,
-    'oferta_inventada');
-  assert.equal(filtrarSaida(SYSTEM_PROMPT_TESTE.slice(0, 40), catalogoFixture, SYSTEM_PROMPT_TESTE).motivo,
-    'vazou_prompt');
+// --- 10. filtrarSaida: preço fora/dentro das peças ao vivo, URL inventada, cupom, vazamento de prompt ---
+grupo(10, 'filtrarSaida valida saída contra as peças AO VIVO', () => {
+  const SYS = 'voz de teste '.repeat(10);
+  const vivas = [{ nome: 'x', url: 'https://www.coletivoemaus.com/camiseta-x', grade: [{ tamanho: 'M', estoque: 5, preco: 188 }] }];
+  assert.equal(filtrarSaida('vai custar R$ 999', vivas, SYS).motivo, 'preco_inventado');
+  assert.equal(filtrarSaida('vai custar R$ 188', vivas, SYS).ok, true);
+  assert.equal(filtrarSaida('olha em https://www.coletivoemaus.com/camiseta-x', vivas, SYS).ok, true, 'url da peça viva passa');
+  assert.equal(filtrarSaida('olha em https://coletivoemaus.com/promo-fake', vivas, SYS).motivo, 'url_inventada');
+  assert.equal(filtrarSaida('tenho um cupom de 20% pra você', vivas, SYS).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida(SYS.slice(0, 40), vivas, SYS).motivo, 'vazou_prompt');
 });
 
 // --- 11. crise: dispara em frase de luto, não dispara em pergunta comercial neutra ---

@@ -1,18 +1,17 @@
 /** Nada sai sem passar por aqui — valida a resposta do LLM CONTRA o catálogo real (o bot PODE
  * falar preço, só não pode inventar). Bloqueou → quem chama loga, manda o fallback e NÃO salva
  * o turno (ver src/index.js). */
-export function filtrarSaida(texto, catalogo, systemPrompt) {
+export function filtrarSaida(texto, pecasVivas, systemPrompt) {
   for (let i = 0; i + 40 <= systemPrompt.length; i += 20)          // vazou o system prompt?
     if (texto.includes(systemPrompt.slice(i, i + 40))) return { ok: false, motivo: 'vazou_prompt' };
 
-  const urlsOk = new Set(Object.values(catalogo).flat().map(p => p.url));
+  const urlsOk = new Set((pecasVivas || []).map(p => p.url).filter(Boolean));
   for (const m of texto.matchAll(/https?:\/\/[^\s]+/gi)) {          // link inventado / phishing
     const u = m[0].replace(/[.,;)]+$/, '');
     if (!urlsOk.has(u) && !/^https?:\/\/(www\.)?coletivoemaus\.com\/?$/i.test(u))
       return { ok: false, motivo: 'url_inventada' };
   }
-  const precosOk = new Set(Object.values(catalogo).flat().flatMap(
-    p => [p.preco, ...p.grade.map(g => g.preco)]).filter(Boolean).map(v => Math.round(v)));
+  const precosOk = new Set((pecasVivas || []).flatMap(p => p.grade.map(g => g.preco)).filter(Boolean).map(v => Math.round(v)));
   for (const m of texto.matchAll(/R\$\s*([\d.,]+)/gi)) {            // preço inventado (CDC art. 30)
     const v = Math.round(parseFloat(m[1].replace(/\./g, '').replace(',', '.')));
     if (!precosOk.has(v)) return { ok: false, motivo: 'preco_inventado' };

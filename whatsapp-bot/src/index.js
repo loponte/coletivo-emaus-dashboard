@@ -12,7 +12,8 @@ import { ehCrise, tratarCrise } from './crise.js';
 import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
-import { iniciarRefresh } from './loja_viva.js';
+import { pecaViva } from './loja_viva.js';
+import { carregarIndice, acharPecas } from './catalogo_vivo.js';
 import { comTravaPorChave } from './trava.js';
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
@@ -31,22 +32,19 @@ const DEBOUNCE_MS   = Number(process.env.BOT_DEBOUNCE_MS   || 6000);
 const PENSAR_MIN_MS = Number(process.env.BOT_PENSAR_MIN_MS ?? 2000);
 const PENSAR_MAX_MS = Number(process.env.BOT_PENSAR_MAX_MS ?? 6000);
 
-// --- catálogo (Step 2) ---
-const CATALOGO_PATH = path.join(import.meta.dirname, '..', 'data', 'catalogo.json');
-function carregarCatalogo() {
-  if (!fs.existsSync(CATALOGO_PATH)) {
-    console.error(`catálogo não encontrado em ${CATALOGO_PATH} — rode ` +
-      '"cd collector && uv run python export_catalogo_bot.py > ../whatsapp-bot/data/catalogo.json" antes.');
-    process.exit(1);
-  }
-  // gerado_em fica de fora do objeto usado pelo bot: guarda.filtrarSaida faz
-  // Object.values(catalogo).flat() esperando só arrays de peça (Step 9b) — misturar a string
-  // quebraria o `.grade.map` ali dentro.
-  const { gerado_em, ...catalogo } = JSON.parse(fs.readFileSync(CATALOGO_PATH, 'utf8'));
-  return catalogo;
+// --- índice de nomes do painel (loja.json) + ofertas; variações/estoque vêm AO VIVO por peça (082/083) ---
+const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
+let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [];
+function recarregarIndice() {
+  const r = carregarIndice(LOJA_JSON);
+  INDICE = r.index; OFERTA_GIRAR = r.girar; OFERTA_ACABANDO = r.acabando;
 }
-const catalogo = carregarCatalogo();
-iniciarRefresh(catalogo, logar);   // estoque da grade ao vivo, in-place (073) — prompt e guarda leem o mesmo objeto
+if (!fs.existsSync(LOJA_JSON)) {
+  console.error(`loja.json não encontrado em ${LOJA_JSON} — é o mesmo arquivo do painel, gerado pelo collector.`);
+  process.exit(1);
+}
+recarregarIndice();
+setInterval(() => { try { recarregarIndice(); } catch {} }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
 
 // --- limites (Step 9c) — o CLI consome a MESMA cota do plano Max que o operador usa pra trabalhar ---
 const MAX_MSG_HORA = 30;
@@ -127,19 +125,24 @@ async function gerarEEnviarInterno(tel, sock) {
 
   const jid = jidDe(tel);
   const t0 = Date.now();
+  // qual(is) peça(s) o cliente citou? (mensagem atual + o que o bot acabou de falar, pro follow-up "tem no M?")
+  const ultimoBot = historicoAnterior.filter(m => m.role === 'assistant').at(-1)?.content || '';
+  const nomeadas = acharPecas(ultimo.content + ' ' + ultimoBot, INDICE);
+  const pecasVivas = (await Promise.all(nomeadas.map(n => pecaViva(n.id)))).filter(Boolean);  // ao vivo, 1-3 GETs/peça
+
   let resposta;
   try {
-    resposta = await responder(catalogo, historicoAnterior, ultimo.content);   // 3-8s no real
+    resposta = await responder({ girar: OFERTA_GIRAR, acabando: OFERTA_ACABANDO }, pecasVivas, historicoAnterior, ultimo.content);
   } catch (e) {
     logarAlto({ evento: 'erro_cli', telefone: tel, erro: String(e) });
     return;
   }
-  // absorve a latência do CLI num delay humano de "viu e tá pensando" (2-6s), em vez de somar
+  // absorve a latência (busca ao vivo + CLI) num delay humano de "viu e tá pensando" (2-6s)
   await sleep(Math.max(0, (PENSAR_MIN_MS + Math.random() * (PENSAR_MAX_MS - PENSAR_MIN_MS)) - (Date.now() - t0)));
 
-  if (humanoNoComando(tel)) { logar({ telefone: tel, bloqueado: 'humano_assumiu' }); return; }   // re-checagem colada no envio
+  if (humanoNoComando(tel)) { logar({ telefone: tel, bloqueado: 'humano_assumiu' }); return; }
 
-  const veredito = filtrarSaida(resposta, catalogo, SYSTEM_PROMPT);
+  const veredito = filtrarSaida(resposta, pecasVivas, SYSTEM_PROMPT);
   if (!veredito.ok) {
     logarAlto({ evento: 'bloqueado_saida', telefone: tel, motivo: veredito.motivo, texto: resposta });
     await enviarHumanizado(sock, jid, null, MSG_FALLBACK_BLOQUEIO);
