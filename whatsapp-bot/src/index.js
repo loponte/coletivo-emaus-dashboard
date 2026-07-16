@@ -13,7 +13,7 @@ import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
 import { pecaViva } from './loja_viva.js';
-import { carregarIndice, acharPecas } from './catalogo_vivo.js';
+import { carregarIndice, acharPecas, acharCategoria } from './catalogo_vivo.js';
 import { comTravaPorChave } from './trava.js';
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
@@ -34,10 +34,10 @@ const PENSAR_MAX_MS = Number(process.env.BOT_PENSAR_MAX_MS ?? 6000);
 
 // --- índice de nomes do painel (loja.json) + ofertas; variações/estoque vêm AO VIVO por peça (082/083) ---
 const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
-let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [];
+let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [], CATEGORIAS = {};
 function recarregarIndice() {
   const r = carregarIndice(LOJA_JSON);
-  INDICE = r.index; OFERTA_GIRAR = r.girar; OFERTA_ACABANDO = r.acabando;
+  INDICE = r.index; OFERTA_GIRAR = r.girar; OFERTA_ACABANDO = r.acabando; CATEGORIAS = r.categorias;
 }
 if (!fs.existsSync(LOJA_JSON)) {
   console.error(`loja.json não encontrado em ${LOJA_JSON} — é o mesmo arquivo do painel, gerado pelo collector.`);
@@ -129,10 +129,12 @@ async function gerarEEnviarInterno(tel, sock) {
   const ultimoBot = historicoAnterior.filter(m => m.role === 'assistant').at(-1)?.content || '';
   const nomeadas = acharPecas(ultimo.content + ' ' + ultimoBot, INDICE);
   const pecasVivas = (await Promise.all(nomeadas.map(n => pecaViva(n.id)))).filter(Boolean);  // ao vivo, 1-3 GETs/peça
+  // nenhuma peça nomeada mas pediu um TIPO (ex.: "tem moletom?") → oferece as estampas da categoria
+  const categoria = nomeadas.length ? null : acharCategoria(ultimo.content, CATEGORIAS);
 
   let resposta;
   try {
-    resposta = await responder({ girar: OFERTA_GIRAR, acabando: OFERTA_ACABANDO }, pecasVivas, historicoAnterior, ultimo.content);
+    resposta = await responder({ girar: OFERTA_GIRAR, acabando: OFERTA_ACABANDO, categoria }, pecasVivas, historicoAnterior, ultimo.content);
   } catch (e) {
     logarAlto({ evento: 'erro_cli', telefone: tel, erro: String(e) });
     return;

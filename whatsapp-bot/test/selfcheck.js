@@ -15,7 +15,7 @@ import {
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { cicloEstoque } from '../src/loja_viva.js';
 import { comTravaPorChave } from '../src/trava.js';
-import { montarIndice, acharPecas } from '../src/catalogo_vivo.js';
+import { montarIndice, acharPecas, acharCategoria } from '../src/catalogo_vivo.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -76,13 +76,16 @@ grupo(3, 'tamanhoNaGrade: fora da grade é null, não false', () => {
 });
 
 // --- 4. montarPrompt inclui peças ao vivo + ofertas + cerca <NONCE> + a mensagem nova ---
-grupo(4, 'montarPrompt inclui peças ao vivo + ofertas + cerca + mensagem', () => {
+grupo(4, 'montarPrompt inclui peças ao vivo + ofertas + categoria + cerca + mensagem', () => {
   const vivas = [{ nome: 'tetelestai', url: 'https://www.coletivoemaus.com/camiseta-oversized-tetelestai', grade: [{ tamanho: 'M', estoque: 13, preco: 188 }] }];
   const ofertas = { girar: ['esperança da glória'], acabando: ['tetelestai'] };
   const p = montarPrompt(ofertas, vivas, [{ role: 'user', content: 'oi', ts: Date.now() }], 'tem no M?');
   assert.ok(p.includes(JSON.stringify(vivas)), 'peças ao vivo ausentes do prompt');
-  assert.ok(p.includes(JSON.stringify(ofertas)), 'ofertas ausentes do prompt');
+  assert.ok(p.includes(JSON.stringify({ girar: ofertas.girar, acabando: ofertas.acabando })), 'ofertas ausentes do prompt');
   assert.match(p, /<[0-9a-f]{16}>tem no M\?<\/[0-9a-f]{16}>/, 'mensagem nova não cercada em <NONCE>');
+  // canal de categoria: quando o cliente pede um tipo, os nomes das estampas entram no prompt
+  const pc = montarPrompt({ girar: [], acabando: [], categoria: { categoria: 'moletom', nomes: ['MOLETOM OVERSIZED REVIVAL'] } }, [], [], 'tem moletom?');
+  assert.ok(pc.includes('MOLETOM OVERSIZED REVIVAL') && /CATEGORIA "moletom"/.test(pc), 'canal de categoria ausente do prompt');
 });
 
 // --- 5. limparEntrada mata a forja de turno (quebra de linha) ---
@@ -324,18 +327,21 @@ grupo(16, 'comTravaPorChave: mesma chave serializa+coalesce, chaves diferentes c
 });
 
 // --- 17. catálogo ao vivo (082): índice do loja.json + casador nome→id ---
-grupo(17, 'montarIndice filtra ativos/genéricos; acharPecas casa por token distintivo', () => {
+grupo(17, 'montarIndice: ativos/genéricos/categorias; acharPecas e acharCategoria', () => {
   const loja = {
     produtos_index: [
       { id: '1', nome: 'CAMISETA OVERSIZED TETELESTAI', sku: 'A', ativo: true },
       { id: '2', nome: 'CAMISETA STREET TETELESTAI',    sku: 'B', ativo: true },
       { id: '3', nome: 'CAMISETA ESPERANÇA DA GLÓRIA',  sku: 'C', ativo: true },
       { id: '4', nome: 'CAMISETA BLESSED (INATIVA)',    sku: 'D', ativo: false },  // inativo → fora
+      { id: '5', nome: 'MOLETOM OVERSIZED REVIVAL',     sku: 'E', ativo: true },
+      { id: '6', nome: 'CALÇA ALFAIATARIA (PRETA)',     sku: 'F', ativo: true },
+      { id: '7', nome: 'MOLETOM ETERNITY (INATIVO)',    sku: 'G', ativo: false },  // inativo → fora da categoria
     ],
     estoque: { parado: [{ nome: 'CAMISETA ESPERANÇA DA GLÓRIA' }], baixo: [{ nome: 'CAMISETA OVERSIZED TETELESTAI' }] },
   };
-  const { index, girar, acabando } = montarIndice(loja);
-  assert.equal(index.length, 3, 'só os 3 ativos entram no índice');
+  const { index, girar, acabando, categorias } = montarIndice(loja);
+  assert.equal(index.length, 5, 'só os 5 ativos entram no índice');
   assert.deepEqual(girar, ['CAMISETA ESPERANÇA DA GLÓRIA']);
   assert.deepEqual(acabando, ['CAMISETA OVERSIZED TETELESTAI']);
 
@@ -347,9 +353,21 @@ grupo(17, 'montarIndice filtra ativos/genéricos; acharPecas casa por token dist
   const r2 = acharPecas('quero a tetelestai', index, 2);
   assert.equal(r2.length, 2); assert.deepEqual(r2.map(x => x.id).sort(), ['1', '2']);
 
-  // genérico não casa nada (evita falso-positivo)
+  // genérico/tipo puro não casa peça específica (evita falso-positivo)
   assert.equal(acharPecas('quero uma camiseta', index).length, 0);
   assert.equal(acharPecas('oi, tudo bem?', index).length, 0);
+
+  // categorias: só ativos; camiseta fica de fora (cai no fluxo girar/acabando)
+  assert.deepEqual(categorias.moletom, ['MOLETOM OVERSIZED REVIVAL'], 'moletom ativo entra; inativo não');
+  assert.deepEqual(categorias.calca, ['CALÇA ALFAIATARIA (PRETA)']);
+  assert.ok(!categorias.camiseta, 'camiseta não vira categoria');
+
+  // acharCategoria: casa o TIPO (com plural/acento), null quando não cita categoria conhecida
+  assert.deepEqual(acharCategoria('vocês têm moletom?', categorias), { categoria: 'moletom', nomes: ['MOLETOM OVERSIZED REVIVAL'] });
+  assert.equal(acharCategoria('quero moletons novos', categorias).categoria, 'moletom', 'plural casa');
+  assert.equal(acharCategoria('tem calça?', categorias).categoria, 'calca', 'acento casa');
+  assert.equal(acharCategoria('quero uma camiseta', categorias), null, 'camiseta não é categoria ofertável aqui');
+  assert.equal(acharCategoria('oi, tudo bem?', categorias), null);
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

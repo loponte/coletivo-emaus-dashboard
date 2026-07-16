@@ -77,8 +77,23 @@ const _tamanho = o => {                               // igual ao painel (app-ge
 };
 const _preco = o => o?.preco_cheio ?? o?.preco_promocional ?? null;
 
+// cache curto por id: numa conversa o cliente volta na MESMA peça vários turnos, e cada
+// pecaViva = 5-9 GETs na LI (~100/min de teto). Sem isso, refetch a cada mensagem estoura o
+// rate-limit → produtoLI devolve null → o bot "não acha" peça que existe. TTL curto: estoque
+// pode mudar, 60s é fresco o bastante. ponytail: só cacheia sucesso; null re-tenta no próximo turno.
+const _cachePeca = new Map();
+const PECA_TTL_MS = Number(process.env.BOT_PECA_TTL_MS || 60_000);
+
 // dado o id do PAI, monta {nome, url, grade:[{tamanho, estoque, preco}]} ao vivo. null se falhar.
 export async function pecaViva(id) {
+  const c = _cachePeca.get(String(id));
+  if (c && c.expira > Date.now()) return c.valor;
+  const valor = await _pecaVivaBusca(id);
+  if (valor) _cachePeca.set(String(id), { valor, expira: Date.now() + PECA_TTL_MS });
+  return valor;
+}
+
+async function _pecaVivaBusca(id) {
   const pai = await produtoLI(id);
   if (!pai) return null;
   const url = pai.apelido ? LOJA_URL + pai.apelido : null;
