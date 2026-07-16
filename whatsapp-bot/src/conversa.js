@@ -203,6 +203,8 @@ export async function responder(catalogo, historico, mensagemNova) {
   const args = ['-p', '--safe-mode', '--tools', '', '--strict-mcp-config',
                 '--no-session-persistence',
                 '--system-prompt', VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR,
+                '--model', process.env.BOT_MODEL || 'claude-sonnet-5',
+                '--effort', process.env.BOT_EFFORT || 'high',
                 '--output-format', 'text'];
   return new Promise((ok, fail) => {
     // `--tools` é VARIÁDICO: prompt como argumento posicional depois dele faz o CLI engolir
