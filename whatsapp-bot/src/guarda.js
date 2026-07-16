@@ -33,15 +33,3 @@ export function tamanhoNaGrade(peca, tamanho) {
   const alvo = String(tamanho).toUpperCase();
   return peca.grade.find(g => g.tamanho === alvo) ?? null;
 }
-
-const _norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
-
-/** nome (do marcador) → url da imagem no catálogo. null se não casar ou peça sem imagem. */
-export function fotoDoCatalogo(catalogo, nome) {
-  const alvo = _norm(nome);
-  if (!alvo) return null;
-  const pecas = Object.values(catalogo).flat();
-  for (const p of pecas) if (p.imagem && _norm(p.nome) === alvo) return p.imagem;          // exato
-  for (const p of pecas) if (p.imagem && (_norm(p.nome).includes(alvo) || alvo.includes(_norm(p.nome)))) return p.imagem;  // contém
-  return null;
-}

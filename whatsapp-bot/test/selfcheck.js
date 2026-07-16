@@ -7,7 +7,7 @@ import path from 'node:path';
 import { montarPrompt, limparEntrada } from '../src/conversa.js';
 import { telefoneDe, classificar } from '../src/mensagem.js';
 import { numeroPermitido } from '../src/allowlist.js';
-import { filtrarSaida, tamanhoNaGrade, fotoDoCatalogo } from '../src/guarda.js';
+import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
 import { ehCrise } from '../src/crise.js';
 import {
   registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS,
@@ -319,22 +319,6 @@ grupo(16, 'comTravaPorChave: mesma chave serializa+coalesce, chaves diferentes c
   assert.equal(chamadasNoVoo16, 1, '2ª chamada da mesma chave durante o voo deveria ser coalescida (não invocar fn)');
   assert.equal(chamadasPosReexec16, 2, 'ao terminar o voo, a chamada coalescida deveria disparar 1 re-execução');
   assert.equal(maxDuasChaves16, 2, 'chaves diferentes deveriam rodar em paralelo (não é lock global)');
-});
-
-// --- 17. foto do produto (080): casa nome→imagem (fail-closed) e prompt não vaza a url da imagem ---
-grupo(17, 'fotoDoCatalogo casa por nome/fail-closed; montarPrompt não vaza a url da imagem', () => {
-  const cat = {
-    girar:    [{ nome: 'esperança da glória', url: 'u1', preco: 1, imagem: 'https://cdn.awsli.com.br/x/1.jpg', grade: [] }],
-    acabando: [{ nome: 'tetelestai', url: 'u2', preco: 1, grade: [] }],   // SEM imagem
-  };
-  assert.equal(fotoDoCatalogo(cat, 'Esperança da Glória'), 'https://cdn.awsli.com.br/x/1.jpg', 'casa ignorando caixa/acento');
-  assert.equal(fotoDoCatalogo(cat, 'esperanca da gloria'), 'https://cdn.awsli.com.br/x/1.jpg', 'casa sem acento');
-  assert.equal(fotoDoCatalogo(cat, 'tetelestai'), null, 'peça sem imagem → null');
-  assert.equal(fotoDoCatalogo(cat, 'peça inexistente'), null, 'desconhecida → null');
-
-  const prompt = montarPrompt(cat, [], 'oi');
-  assert.ok(!prompt.includes('cdn.awsli.com.br'), 'a url da imagem NÃO pode ir pro prompt do modelo');
-  assert.ok(prompt.includes('esperança da glória'), 'o resto do catálogo (nome) continua no prompt');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { classificar } from './mensagem.js';
 import { numeroPermitido } from './allowlist.js';
 import { responder, limparEntrada, VOZ_LOPONTE, INSTRUCOES_SDR } from './conversa.js';
-import { filtrarSaida, MSG_FALLBACK_BLOQUEIO, fotoDoCatalogo } from './guarda.js';
+import { filtrarSaida, MSG_FALLBACK_BLOQUEIO } from './guarda.js';
 import { ehCrise, tratarCrise } from './crise.js';
 import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
@@ -139,14 +139,6 @@ async function gerarEEnviarInterno(tel, sock) {
 
   if (humanoNoComando(tel)) { logar({ telefone: tel, bloqueado: 'humano_assumiu' }); return; }   // re-checagem colada no envio
 
-  // [foto: nome] (080) → mostra a imagem do catálogo; fail-closed (desconhecida/sem imagem → sem foto)
-  let imagemUrl = null;
-  const mFoto = resposta.match(/\[foto:\s*([^\]]+)\]/i);
-  if (mFoto) {
-    imagemUrl = fotoDoCatalogo(catalogo, mFoto[1]);
-    resposta = resposta.replace(/\[foto:[^\]]*\]/gi, '').replace(/\n{3,}/g, '\n\n').trim();
-  }
-
   const veredito = filtrarSaida(resposta, catalogo, SYSTEM_PROMPT);
   if (!veredito.ok) {
     logarAlto({ evento: 'bloqueado_saida', telefone: tel, motivo: veredito.motivo, texto: resposta });
@@ -154,7 +146,7 @@ async function gerarEEnviarInterno(tel, sock) {
     return;   // não salva o turno bloqueado
   }
 
-  await enviarHumanizado(sock, jid, null, resposta, imagemUrl);
+  await enviarHumanizado(sock, jid, null, resposta);
   salvarTurno(tel, 'assistant', resposta);
   logar({ telefone: tel, direcao: 'bot', texto: resposta });
   talvezAgendarNudge(sock, tel);
