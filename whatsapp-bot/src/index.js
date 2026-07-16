@@ -1,0 +1,259 @@
+import { makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers,
+         jidDecode, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
+import qrcode from 'qrcode-terminal';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { classificar } from './mensagem.js';
+import { numeroPermitido } from './allowlist.js';
+import { responder, limparEntrada, VOZ_LOPONTE, INSTRUCOES_SDR } from './conversa.js';
+import { filtrarSaida, MSG_FALLBACK_BLOQUEIO } from './guarda.js';
+import { ehCrise, tratarCrise } from './crise.js';
+import { enviarHumanizado } from './humano.js';
+import { enviar } from './enviar.js';
+import { logar, logarAlto } from './log.js';
+import { pecaViva } from './loja_viva.js';
+import { carregarIndice, acharPecas, acharCategoria } from './catalogo_vivo.js';
+import { comTravaPorChave } from './trava.js';
+import {
+  carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
+  nudgeJaEnviado, marcarNudgeEnviado,
+} from './persistencia.js';
+import {
+  humanoNoComando, assumirHumano, rearmarRetomadas, agendarNudge, cancelarNudge,
+} from './handover.js';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
+const SYSTEM_PROMPT = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+
+// --- ritmo (075): knobs por env pra teste; defaults = produção ---
+const DEBOUNCE_MS   = Number(process.env.BOT_DEBOUNCE_MS   || 6000);
+const PENSAR_MIN_MS = Number(process.env.BOT_PENSAR_MIN_MS ?? 2000);
+const PENSAR_MAX_MS = Number(process.env.BOT_PENSAR_MAX_MS ?? 6000);
+
+// --- índice de nomes do painel (loja.json) + ofertas; variações/estoque vêm AO VIVO por peça (082/083) ---
+const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
+let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [], CATEGORIAS = {};
+function recarregarIndice() {
+  const r = carregarIndice(LOJA_JSON);
+  INDICE = r.index; OFERTA_GIRAR = r.girar; OFERTA_ACABANDO = r.acabando; CATEGORIAS = r.categorias;
+}
+if (!fs.existsSync(LOJA_JSON)) {
+  console.error(`loja.json não encontrado em ${LOJA_JSON} — é o mesmo arquivo do painel, gerado pelo collector.`);
+  process.exit(1);
+}
+recarregarIndice();
+setInterval(() => { try { recarregarIndice(); } catch {} }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
+
+// --- limites (Step 9c) — o CLI consome a MESMA cota do plano Max que o operador usa pra trabalhar ---
+const MAX_MSG_HORA = 30;
+const MAX_CLI_DIA = 200;
+const msgsPorTelefone = new Map();          // ponytail: em memória, reseta no restart — ok pro protótipo
+const chamadasCliDia = { dia: null, contagem: 0 };
+
+function excedeuLimiteTelefone(tel) {
+  const agora = Date.now();
+  const lista = (msgsPorTelefone.get(tel) ?? []).filter(t => agora - t < 60 * 60_000);
+  lista.push(agora);
+  msgsPorTelefone.set(tel, lista);
+  return lista.length > MAX_MSG_HORA;
+}
+
+function excedeuLimiteCliDia() {
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (chamadasCliDia.dia !== hoje) { chamadasCliDia.dia = hoje; chamadasCliDia.contagem = 0; }
+  chamadasCliDia.contagem += 1;
+  return chamadasCliDia.contagem > MAX_CLI_DIA;
+}
+
+// --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
+const jidPorTelefone = new Map();
+const jidDe = tel => jidPorTelefone.get(tel) ??
+  (tel.startsWith('lid:') ? `${tel.slice(4)}@lid` : `${tel}@s.whatsapp.net`);
+
+// --- debounce (Step 10): 3 mensagens em 5s viram 1 chamada só ---
+const debounces = new Map();   // telefone -> Timeout
+function cancelarDebounce(tel) {
+  const t = debounces.get(tel);
+  if (t) { clearTimeout(t); debounces.delete(tel); }
+}
+function agendar(sock, r) {
+  const textoLimpo = limparEntrada(r.texto);
+  salvarTurno(r.telefone, 'user', textoLimpo);   // acumula já — sobrevive a crash no meio da janela
+  cancelarDebounce(r.telefone);
+  const t = setTimeout(() => {
+    debounces.delete(r.telefone);
+    gerarEEnviar(r.telefone, sock).catch(e =>
+      logarAlto({ evento: 'erro_processar', telefone: r.telefone, erro: String(e) }));
+  }, DEBOUNCE_MS);
+  debounces.set(r.telefone, t);
+}
+
+// --- nudge de conversa (Step 8, exceção 2026-07-15) — 1x por conversa, guardas duras ---
+const SO_SAUDACAO = /^\s*(oi+|ol[áa]|opa|e\s*a[íi]|bom\s*dia|boa\s*tarde|boa\s*noite|tudo\s*bem\??|tudo\s*bom\??|td\s*bem\??)\s*[!?.…]*\s*$/i;
+const NUDGE_TEXTO = 'e aí, como posso te ajudar?';
+
+function talvezAgendarNudge(sock, tel) {
+  if (nudgeJaEnviado(tel) || travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
+  const mensagensCliente = carregarHistorico(tel).filter(m => m.role === 'user');
+  if (mensagensCliente.length !== 1 || !SO_SAUDACAO.test(mensagensCliente[0].content)) return;
+
+  agendarNudge(tel, async telAgendado => {
+    if (nudgeJaEnviado(telAgendado) || travadoPorCrise(telAgendado) || estaOptOut(telAgendado) ||
+        humanoNoComando(telAgendado)) return;
+    const aindaSoUmaSaudacao = carregarHistorico(telAgendado).filter(m => m.role === 'user').length === 1;
+    if (!aindaSoUmaSaudacao) return;   // cliente já falou de novo → não é mais "ficou quieto"
+
+    await enviarHumanizado(sock, jidDe(telAgendado), null, NUDGE_TEXTO);
+    salvarTurno(telAgendado, 'assistant', NUDGE_TEXTO);
+    marcarNudgeEnviado(telAgendado);
+    logar({ telefone: telAgendado, direcao: 'bot', tipo: 'nudge', texto: NUDGE_TEXTO });
+  });
+}
+
+// --- núcleo: gera 1 resposta cobrindo tudo que está pendurado no histórico (debounce OU retomada) ---
+async function gerarEEnviarInterno(tel, sock) {
+  if (travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
+
+  const hist = carregarHistorico(tel);
+  const ultimo = hist[hist.length - 1];
+  if (!ultimo || ultimo.role !== 'user') return;   // nada de cliente pendurado — não manda nada sozinho
+  const historicoAnterior = hist.slice(0, -1);
+
+  if (excedeuLimiteCliDia()) { logarAlto({ evento: 'limite_cli_dia', telefone: tel }); return; }
+
+  const jid = jidDe(tel);
+  const t0 = Date.now();
+  // qual(is) peça(s) o cliente citou? (mensagem atual + o que o bot acabou de falar, pro follow-up "tem no M?")
+  const ultimoBot = historicoAnterior.filter(m => m.role === 'assistant').at(-1)?.content || '';
+  const nomeadas = acharPecas(ultimo.content + ' ' + ultimoBot, INDICE);
+  const pecasVivas = (await Promise.all(nomeadas.map(n => pecaViva(n.id)))).filter(Boolean);  // ao vivo, 1-3 GETs/peça
+  // nenhuma peça nomeada mas pediu um TIPO (ex.: "tem moletom?") → oferece as estampas da categoria
+  const categoria = nomeadas.length ? null : acharCategoria(ultimo.content, CATEGORIAS);
+
+  let resposta;
+  try {
+    resposta = await responder({ girar: OFERTA_GIRAR, acabando: OFERTA_ACABANDO, categoria }, pecasVivas, historicoAnterior, ultimo.content);
+  } catch (e) {
+    logarAlto({ evento: 'erro_cli', telefone: tel, erro: String(e) });
+    return;
+  }
+  // absorve a latência (busca ao vivo + CLI) num delay humano de "viu e tá pensando" (2-6s)
+  await sleep(Math.max(0, (PENSAR_MIN_MS + Math.random() * (PENSAR_MAX_MS - PENSAR_MIN_MS)) - (Date.now() - t0)));
+
+  if (humanoNoComando(tel)) { logar({ telefone: tel, bloqueado: 'humano_assumiu' }); return; }
+
+  const veredito = filtrarSaida(resposta, pecasVivas, SYSTEM_PROMPT);
+  if (!veredito.ok) {
+    logarAlto({ evento: 'bloqueado_saida', telefone: tel, motivo: veredito.motivo, texto: resposta });
+    await enviarHumanizado(sock, jid, null, MSG_FALLBACK_BLOQUEIO);
+    return;   // não salva o turno bloqueado
+  }
+
+  await enviarHumanizado(sock, jid, null, resposta);
+  salvarTurno(tel, 'assistant', resposta);
+  logar({ telefone: tel, direcao: 'bot', texto: resposta });
+  talvezAgendarNudge(sock, tel);
+}
+
+// 1 geração em voo por telefone; o que chegar no meio é coalescido numa passada extra (077)
+const gerarEEnviar = comTravaPorChave(gerarEEnviarInterno);
+
+function retomar(sock, tel) {
+  return gerarEEnviar(tel, sock).catch(e =>
+    logarAlto({ evento: 'erro_retomada', telefone: tel, erro: String(e) }));
+}
+
+// --- conexão (Step 10) ---
+const AUTH_DIR = path.join(import.meta.dirname, '..', 'auth');
+const INICIO = Date.now();
+let NOSSO_NUMERO = null;
+let tentativas = 0;
+
+async function start() {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  let version;   // undefined → baileys usa a embutida (fallback offline); embutida velha = WA rejeita registro novo
+  try { ({ version } = await fetchLatestBaileysVersion()); }
+  catch { console.error('não deu pra buscar a versão do WA Web — usando a embutida'); }
+  console.log('wa web:', (version ?? ['embutida']).join('.'));
+  const sock = makeWASocket({
+    auth: state,
+    version,
+    browser: Browsers.macOS('Desktop'),
+    markOnlineOnConnect: false,   // default TRUE: número online 24/7 é o tell de bot mais óbvio
+    syncFullHistory: false,
+  });
+  sock.ev.on('creds.update', saveCreds);   // SEM ISSO: QR novo a cada restart
+
+  let pareamentoPedido = false;
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      qrcode.generate(qr, { small: true });
+      if (process.env.BOT_PAREAMENTO && !pareamentoPedido && !state.creds.registered) {
+        pareamentoPedido = true;
+        sock.requestPairingCode(process.env.BOT_PAREAMENTO.replace(/\D/g, ''))
+          .then(c => console.log(`código de pareamento: ${c.match(/.{1,4}/g).join('-')}\n` +
+            'no celular: WhatsApp → Aparelhos conectados → Conectar um aparelho → ' +
+            '"Conectar com número de telefone"'))
+          .catch(e => console.error('pareamento por número falhou:', e?.message));
+      }
+    }
+    if (connection === 'open') {
+      NOSSO_NUMERO = jidDecode(sock.user.id).user;
+      tentativas = 0;
+      console.log('conectado');
+      rearmarRetomadas(tel => retomar(sock, tel));   // 1×: timers em memória não sobrevivem a restart
+    }
+    if (connection === 'close') {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      if (code === DisconnectReason.loggedOut) {
+        console.error('deslogado: apague auth/ e reescaneie');
+        process.exit(1);
+      }
+      setTimeout(start, Math.min(2 ** ++tentativas * 1000, 60_000));   // backoff: reconnect em loop é vetor de ban
+    }
+  });
+
+  sock.ev.on('messages.upsert', async ({ messages }) => {   // `type` IGNORADO de propósito (Step 7)
+    for (const msg of messages) {
+      const r = classificar(msg, INICIO, NOSSO_NUMERO);
+      if (r.tipo === 'ignorar') continue;
+      if (!numeroPermitido(r.telefone)) { logar({ ...r, ignorada: true }); continue; }   // ANTES da bifurcação
+      // chat @lid só entra pra identidade lid: (075) — identidade telefônica segue no caminho comprovado @s.whatsapp.net
+      if (msg.key.remoteJid && (!msg.key.remoteJid.endsWith('@lid') || r.telefone.startsWith('lid:')))
+        jidPorTelefone.set(r.telefone, msg.key.remoteJid);
+
+      if (r.tipo === 'humano') {
+        cancelarNudge(r.telefone);   // o Lucas assumiu — nudge automático não faz mais sentido aqui
+        assumirHumano(r, cancelarDebounce, tel => retomar(sock, tel));
+        continue;
+      }
+      if (travadoPorCrise(r.telefone)) continue;
+      if (estaOptOut(r.telefone)) continue;
+      if (/^\s*(apagar|sair|parar|stop)\s*$/i.test(r.texto ?? '')) {
+        cancelarDebounce(r.telefone); cancelarNudge(r.telefone);
+        apagar(r.telefone);
+        continue;
+      }
+      if (humanoNoComando(r.telefone)) {           // Lucas no comando: ACUMULA, não responde
+        salvarTurno(r.telefone, 'user', r.texto ?? '[mídia]');
+        continue;
+      }
+      if (excedeuLimiteTelefone(r.telefone)) { logarAlto({ evento: 'limite_msg_hora', telefone: r.telefone }); continue; }
+      if (ehCrise(r.texto ?? '')) {                 // 9a: roda ANTES do LLM
+        cancelarDebounce(r.telefone); cancelarNudge(r.telefone);
+        salvarTurno(r.telefone, 'user', limparEntrada(r.texto ?? ''));
+        await tratarCrise(sock, jidDe(r.telefone), r.telefone);
+        continue;
+      }
+      if (!r.texto) { await enviar(sock, msg.key.remoteJid, MSG_SEM_AUDIO); continue; }  // áudio: pede escrito
+      agendar(sock, r);
+    }
+  });
+
+  return sock;
+}
+
+manutencaoBoot();   // poda msgs_bot/msgs_vistas (>2 dias) + retenção 90 dias, uma vez no boot
+start();
