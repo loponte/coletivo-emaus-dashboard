@@ -169,6 +169,8 @@ fs.mkdirSync(CLI_WORKDIR, { recursive: true });   // execFile({cwd}) exige que j
 const ENV_LIMPO = { ...process.env };
 delete ENV_LIMPO.ANTHROPIC_API_KEY;
 delete ENV_LIMPO.ANTHROPIC_AUTH_TOKEN;
+delete ENV_LIMPO.LOJA_API_KEY;    // cinturão (073): se vier exportada no shell, o CLI não herda
+delete ENV_LIMPO.LOJA_APP_KEY;
 
 export const NONCE = randomBytes(8).toString('hex');   // cerca de dado não-confiável
 export const MAX_ENTRADA = 1000;

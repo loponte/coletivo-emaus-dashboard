@@ -12,6 +12,7 @@ import { ehCrise, tratarCrise } from './crise.js';
 import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
+import { iniciarRefresh } from './loja_viva.js';
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
   nudgeJaEnviado, marcarNudgeEnviado,
@@ -39,6 +40,7 @@ function carregarCatalogo() {
   return catalogo;
 }
 const catalogo = carregarCatalogo();
+iniciarRefresh(catalogo, logar);   // estoque da grade ao vivo, in-place (073) — prompt e guarda leem o mesmo objeto
 
 // --- limites (Step 9c) — o CLI consome a MESMA cota do plano Max que o operador usa pra trabalhar ---
 const MAX_MSG_HORA = 30;

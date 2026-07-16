@@ -13,6 +13,7 @@ import {
   registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS,
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
+import { cicloEstoque } from '../src/loja_viva.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -186,6 +187,19 @@ grupo(12, 'persistência: round-trip, corte por contagem e por chars', () => {
   const total = hist.reduce((s, m) => s + m.content.length, 0);
   assert.ok(total <= MAX_HIST_CHARS, `corte por chars deveria manter total <= ${MAX_HIST_CHARS}, veio ${total}`);
   assert.equal(hist.at(-1).content, 'y'.repeat(3000), 'deveria manter a mensagem mais recente');
+});
+
+// --- 13. estoque ao vivo (073): cicloEstoque atualiza in-place, pula sem id, falha preserva ---
+// grupo() é síncrono → resolve os ciclos com top-level await ANTES e asserta dentro do grupo.
+const cat13 = { girar: [{ grade: [{ id: '1', estoque: 5 }, { sku: 'x' }] }], acabando: [] };
+const r13ok = await cicloEstoque(cat13, { fetchFn: async () => 9, espacoMs: 0 });
+const r13null = await cicloEstoque(cat13, { fetchFn: async () => null, espacoMs: 0 });
+grupo(13, 'cicloEstoque: in-place, item sem id pulado, falha preserva snapshot', () => {
+  assert.equal(cat13.girar[0].grade[0].estoque, 9, 'estoque deveria ter sido atualizado IN-PLACE pra 9');
+  assert.deepEqual(cat13.girar[0].grade[1], { sku: 'x' }, 'item sem id deveria ficar intocado');
+  assert.deepEqual(r13ok, { itens: 2, atualizados: 1, falhas: 0 });
+  assert.deepEqual(r13null, { itens: 2, atualizados: 0, falhas: 1 }, 'fetch null = falha, não atualização');
+  assert.equal(cat13.girar[0].grade[0].estoque, 9, 'falha deveria PRESERVAR o valor anterior');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

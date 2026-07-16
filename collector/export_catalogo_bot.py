@@ -25,12 +25,12 @@ def montar() -> dict:
             continue
         filhos = [(pid, m) for pid, m in membros if (m.get("sku") or "") != base and m.get("ativo")]
         if filhos:
-            grade = [{"tamanho": _tam(m["sku"], base), "sku": m["sku"],
+            grade = [{"tamanho": _tam(m["sku"], base), "sku": m["sku"], "id": pid,
                       "estoque": int(stock.get(pid, 0) or 0), "preco": m.get("cheio") or 0.0}
                      for pid, m in filhos]
         else:  # boné, sacola: produto sem variação. Sem isso, some do catálogo.
             pid_pai = next(pid for pid, m in membros if m is pai)
-            grade = [{"tamanho": "ÚNICO", "sku": base,
+            grade = [{"tamanho": "ÚNICO", "sku": base, "id": pid_pai,
                       "estoque": int(stock.get(pid_pai, 0) or 0), "preco": pai.get("cheio") or 0.0}]
         grade.sort(key=lambda g: ORDEM.get(g["tamanho"], 50))
 

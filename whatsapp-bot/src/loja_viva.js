@@ -1,0 +1,57 @@
+// Estoque ao vivo da Loja Integrada — SOMENTE LEITURA (só GET, por construção).
+// Espelha o painel: produto_estoque/<id> (app-gestao.js:103-115) e a leitura
+// de quantidade de qtdDe (app-gestao.js:60). Auth = web/inc/loja_client.php:13.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const BASE = 'https://api.awsli.com.br/v1';
+const ENV_LOJA = process.env.LOJA_ENV ||
+  path.join(import.meta.dirname, '..', '..', 'collector', '.env');
+
+function lerCredencial() {          // parse mínimo, SEM poluir process.env
+  try {
+    const txt = fs.readFileSync(ENV_LOJA, 'utf8');
+    const pega = k => txt.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]?.trim().replace(/^["']|["']$/g, '');
+    const api = pega('LOJA_API_KEY'), app = pega('LOJA_APP_KEY');
+    if (!api) return null;
+    return { Authorization: app ? `chave_api ${api} aplicacao ${app}` : `chave_api ${api}` };
+  } catch { return null; }
+}
+
+export async function estoqueDe(id, headers) {   // → número ou null (erro/timeout)
+  try {
+    const r = await fetch(`${BASE}/produto_estoque/${id}`, { headers, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const q = j.quantidade_disponivel ?? j.estoque_quantidade ?? j.quantidade;
+    return q == null ? null : Number(q);
+  } catch { return null; }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Percorre TODAS as grades e atualiza item.estoque IN-PLACE. O prompt e o
+// filtro de saída leem o mesmo objeto → enxergam o estoque novo sem replumbing.
+export async function cicloEstoque(catalogo, { fetchFn = estoqueDe, espacoMs = 800, headers } = {}) {
+  const itens = Object.values(catalogo).flat().flatMap(p => p.grade);
+  let atualizados = 0, falhas = 0;
+  for (const g of itens) {
+    if (!g.id) continue;                         // snapshot antigo sem id: pula sem quebrar
+    const q = await fetchFn(g.id, headers);
+    if (q == null) falhas++;
+    else if (q !== g.estoque) { g.estoque = q; atualizados++; }
+    if (espacoMs) await sleep(espacoMs);         // ~75 req/min, abaixo dos ~100/min da LI
+  }
+  return { itens: itens.length, atualizados, falhas };
+}
+
+export function iniciarRefresh(catalogo, logar, intervaloMin = Number(process.env.ESTOQUE_REFRESH_MIN || 10)) {
+  const headers = lerCredencial();
+  if (!headers) { logar({ evento: 'estoque_vivo_off', motivo: `sem LOJA_API_KEY em ${ENV_LOJA}` }); return; }
+  const roda = async () => {
+    const r = await cicloEstoque(catalogo, { headers }).catch(e => ({ erro: String(e) }));
+    logar({ evento: 'estoque_refresh', ...r });
+    setTimeout(roda, intervaloMin * 60_000).unref?.();
+  };
+  roda();                                        // 1º ciclo já no boot
+}
