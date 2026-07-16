@@ -26,6 +26,9 @@ const IGNORAR = { tipo: 'ignorar' };
 // cliente falou 1x no processo atual; persistir no sqlite se um dia doer.
 const telefonePorLid = new Map();
 
+// 075: quando o WA não manda senderPn (privacidade), o próprio LID vira a identidade da conversa.
+const identidadeLid = jid => { const d = jidDecode(jid); return d?.user ? `lid:${d.user}` : null; };
+
 /** NÃO recebe o `type` do upsert de propósito (ver bug acima). NOSSO_NUMERO vem de sock.user.id no boot. */
 export function classificar(msg, inicioMs, NOSSO_NUMERO) {
   const { key } = msg;
@@ -34,9 +37,11 @@ export function classificar(msg, inicioMs, NOSSO_NUMERO) {
   const jid = key.remoteJid || '';
   if (isJidGroup(jid) || isJidBroadcast(jid) || isJidNewsletter(jid)) return IGNORAR;   // só 1:1
   const ehLid = jid.endsWith('@lid');
-  // fromMe em chat @lid: senderPn é o NOSSO número — o telefone da conversa só
-  // é conhecido se o cliente já falou antes (mapa). Sem mapa → fail-closed.
-  const telefone = (key.fromMe && ehLid) ? (telefonePorLid.get(jid) ?? null) : telefoneDe(key);
+  // fromMe em chat @lid: senderPn é o NOSSO número — o telefone da conversa vem do mapa
+  // (cliente já falou antes). Sem telefone em NENHUM ramo → identidade lid:<id> (075).
+  const telefone = (key.fromMe && ehLid)
+    ? (telefonePorLid.get(jid) ?? identidadeLid(jid))
+    : (telefoneDe(key) ?? (ehLid ? identidadeLid(jid) : null));
   if (!telefone) { logar({ evento: 'sem_telefone', jid, id: key.id, fromMe: !!key.fromMe }); return IGNORAR; }
   if (!key.fromMe && ehLid) telefonePorLid.set(jid, telefone);
   const texto = TEXTO[getContentType(msg.message)]?.(msg.message)?.trim() || null;

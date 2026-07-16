@@ -25,6 +25,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
 const SYSTEM_PROMPT = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
 
+// --- ritmo (075): knobs por env pra teste; defaults = produção ---
+const DEBOUNCE_MS   = Number(process.env.BOT_DEBOUNCE_MS   || 6000);
+const PENSAR_MIN_MS = Number(process.env.BOT_PENSAR_MIN_MS ?? 2000);
+const PENSAR_MAX_MS = Number(process.env.BOT_PENSAR_MAX_MS ?? 6000);
+
 // --- catálogo (Step 2) ---
 const CATALOGO_PATH = path.join(import.meta.dirname, '..', 'data', 'catalogo.json');
 function carregarCatalogo() {
@@ -65,7 +70,8 @@ function excedeuLimiteCliDia() {
 
 // --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
 const jidPorTelefone = new Map();
-const jidDe = tel => jidPorTelefone.get(tel) ?? `${tel}@s.whatsapp.net`;
+const jidDe = tel => jidPorTelefone.get(tel) ??
+  (tel.startsWith('lid:') ? `${tel.slice(4)}@lid` : `${tel}@s.whatsapp.net`);
 
 // --- debounce (Step 10): 3 mensagens em 5s viram 1 chamada só ---
 const debounces = new Map();   // telefone -> Timeout
@@ -81,7 +87,7 @@ function agendar(sock, r) {
     debounces.delete(r.telefone);
     gerarEEnviar(sock, r.telefone).catch(e =>
       logarAlto({ evento: 'erro_processar', telefone: r.telefone, erro: String(e) }));
-  }, 6000);
+  }, DEBOUNCE_MS);
   debounces.set(r.telefone, t);
 }
 
@@ -128,7 +134,7 @@ async function gerarEEnviar(sock, tel) {
     return;
   }
   // absorve a latência do CLI num delay humano de "viu e tá pensando" (2-6s), em vez de somar
-  await sleep(Math.max(0, (2000 + Math.random() * 4000) - (Date.now() - t0)));
+  await sleep(Math.max(0, (PENSAR_MIN_MS + Math.random() * (PENSAR_MAX_MS - PENSAR_MIN_MS)) - (Date.now() - t0)));
 
   if (humanoNoComando(tel)) { logar({ telefone: tel, bloqueado: 'humano_assumiu' }); return; }   // re-checagem colada no envio
 
@@ -205,7 +211,9 @@ async function start() {
       const r = classificar(msg, INICIO, NOSSO_NUMERO);
       if (r.tipo === 'ignorar') continue;
       if (!numeroPermitido(r.telefone)) { logar({ ...r, ignorada: true }); continue; }   // ANTES da bifurcação
-      if (msg.key.remoteJid && !msg.key.remoteJid.endsWith('@lid')) jidPorTelefone.set(r.telefone, msg.key.remoteJid);  // @lid nunca: envio incerto no 6.7.23; jidDe cai no <tel>@s.whatsapp.net
+      // chat @lid só entra pra identidade lid: (075) — identidade telefônica segue no caminho comprovado @s.whatsapp.net
+      if (msg.key.remoteJid && (!msg.key.remoteJid.endsWith('@lid') || r.telefone.startsWith('lid:')))
+        jidPorTelefone.set(r.telefone, msg.key.remoteJid);
 
       if (r.tipo === 'humano') {
         cancelarNudge(r.telefone);   // o Lucas assumiu — nudge automático não faz mais sentido aqui
