@@ -1,11 +1,31 @@
 """Snapshot de catálogo pro bot de WhatsApp: só o que ele pode oferecer.
 Reusa fetch_catalog()/fetch_stock() do collector — não chama endpoint novo."""
-import json, re
+import json, re, urllib.request
 from loja_api import fetch_catalog, fetch_stock
 
 LOJA_URL = "https://www.coletivoemaus.com"     # COM www (app-gestao.js:31: sem www não carrega)
 VAR = re.compile(r"-[a-z0-9]{1,3}$", re.I)     # MESMO regex de loja_analyze.py:319 / app-gestao.js:52
 ORDEM = {"PP": 0, "P": 1, "M": 2, "G": 3, "GG": 4, "XG": 5, "XGG": 6, "U": 9, "ÚNICO": 9}
+
+# Imagem do produto: vem do CDN da LI, só na PÁGINA (a API produto/ não traz).
+# Caminho /produto/ distingue da logo (/logo/). Normaliza o tamanho pra 620x1000 (bom no zap).
+R_IMG = re.compile(
+    r'cdn\.awsli\.com\.br/\d+x\d+/(\d+/\d+/produto/\d+/[^"\'\s?]+\.(?:jpg|jpeg|png|webp))', re.I)
+
+def imagem_url_do_html(html):
+    """Extrai a 1ª imagem de produto do HTML da página. Pura/testável. None se não achar."""
+    m = R_IMG.search(html or "")
+    return f"https://cdn.awsli.com.br/620x1000/{m.group(1)}" if m else None
+
+def imagem_da_pagina(url):
+    """GET na página do produto → URL da imagem no CDN. Tolerante: qualquer erro → None."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            html = r.read().decode("utf-8", "replace")
+        return imagem_url_do_html(html)
+    except Exception:
+        return None
 
 def _base(sku): return VAR.sub("", sku or "")
 def _tam(sku, base): return sku[len(base) + 1:].upper() if sku and len(sku) > len(base) else "ÚNICO"
@@ -53,8 +73,11 @@ if __name__ == "__main__":
             if b in pecas and b not in vistos and any(g["estoque"] > 0 for g in pecas[b]["grade"]):
                 vistos.add(b); out.append(pecas[b])
         return out[:8]
+    girar, acabando = baldes("parado"), baldes("baixo")
+    for p in girar + acabando:
+        p["imagem"] = imagem_da_pagina(p["url"])   # None se a página não devolver foto
     print(json.dumps({
         "gerado_em": loja["generated_at"],
-        "girar":    baldes("parado"),   # muito estoque + zero venda 90d = "mais estoque"/"pouca venda"
-        "acabando": baldes("baixo"),    # vende e está acabando
+        "girar":    girar,     # muito estoque + zero venda 90d
+        "acabando": acabando,  # vende e está acabando
     }, ensure_ascii=False, indent=1))
