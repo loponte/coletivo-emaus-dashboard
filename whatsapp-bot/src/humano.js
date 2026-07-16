@@ -1,4 +1,4 @@
-import { enviar } from './enviar.js';
+import { enviar, enviarImagem } from './enviar.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Step 10: sleep proporcional (~22 chars/s); knobs por env pra teste (075), defaults = produção
@@ -30,9 +30,16 @@ export function quebrarMensagem(texto) {
 /** Sequência anti-tell (Step 10): marca como lida → por parte: "digitando..." → sleep
  * proporcional ao tamanho → "pausado" → enviar() → no fim, "indisponível". markOnlineOnConnect
  * já é false no makeWASocket (Step 10) — aqui cobre o resto: leitura, digitação, delay, textão. */
-export async function enviarHumanizado(sock, jid, msgKey, texto) {
+export async function enviarHumanizado(sock, jid, msgKey, texto, imagemUrl = null) {
   if (msgKey) await sock.readMessages([msgKey]).catch(() => {});
+  if (imagemUrl) {
+    await sock.sendPresenceUpdate('composing', jid).catch(() => {});
+    await sleep(DIGITACAO_MIN_MS);                    // um tiquinho, como quem anexa a foto
+    await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+    await enviarImagem(sock, jid, imagemUrl, null).catch(() => {});   // foto quebrou? segue no texto
+  }
   for (const parte of quebrarMensagem(texto)) {
+    if (!parte.trim()) continue;                      // texto vazio (ex.: só veio [foto:]) → só a imagem
     await sock.sendPresenceUpdate('composing', jid).catch(() => {});
     await sleep(Math.min(DIGITACAO_MAX_MS, Math.max(DIGITACAO_MIN_MS, (parte.length / CHARS_POR_SEGUNDO) * 1000)));
     await sock.sendPresenceUpdate('paused', jid).catch(() => {});
