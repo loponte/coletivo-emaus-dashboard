@@ -1,6 +1,7 @@
 import { getContentType, isJidGroup, isJidBroadcast, isJidNewsletter,
          jidDecode, jidNormalizedUser } from '@whiskeysockets/baileys';
 import { foiOBotQueEnviou, jaProcessada } from './persistencia.js';
+import { logar } from './log.js';
 
 const TEXTO = {
   conversation:        m => m.conversation,
@@ -9,9 +10,9 @@ const TEXTO = {
   videoMessage:        m => m.videoMessage?.caption,
 };
 
-/** Telefone só-dígitos, ou null → fail-closed. remoteJidAlt = o telefone quando remoteJid é @lid. */
+/** Telefone só-dígitos, ou null → fail-closed. senderPn/participantPn = o telefone quando remoteJid é @lid (baileys 6.7.23). */
 export function telefoneDe(key) {
-  for (const jid of [key.remoteJid, key.remoteJidAlt]) {
+  for (const jid of [key.remoteJid, key.remoteJidAlt, key.senderPn, key.participantPn]) {
     if (!jid) continue;
     const d = jidDecode(jidNormalizedUser(jid));
     if (d && (d.server === 's.whatsapp.net' || d.server === 'c.us')) return d.user.replace(/\D/g, '');
@@ -21,6 +22,10 @@ export function telefoneDe(key) {
 
 const IGNORAR = { tipo: 'ignorar' };
 
+// ponytail: mapa em memória, reinício zera — handover em chat @lid só funciona depois que o
+// cliente falou 1x no processo atual; persistir no sqlite se um dia doer.
+const telefonePorLid = new Map();
+
 /** NÃO recebe o `type` do upsert de propósito (ver bug acima). NOSSO_NUMERO vem de sock.user.id no boot. */
 export function classificar(msg, inicioMs, NOSSO_NUMERO) {
   const { key } = msg;
@@ -28,8 +33,12 @@ export function classificar(msg, inicioMs, NOSSO_NUMERO) {
   if (jaProcessada(key.id)) return IGNORAR;               // re-entrega (retry/fila): não duplica turno
   const jid = key.remoteJid || '';
   if (isJidGroup(jid) || isJidBroadcast(jid) || isJidNewsletter(jid)) return IGNORAR;   // só 1:1
-  const telefone = telefoneDe(key);
-  if (!telefone) return IGNORAR;
+  const ehLid = jid.endsWith('@lid');
+  // fromMe em chat @lid: senderPn é o NOSSO número — o telefone da conversa só
+  // é conhecido se o cliente já falou antes (mapa). Sem mapa → fail-closed.
+  const telefone = (key.fromMe && ehLid) ? (telefonePorLid.get(jid) ?? null) : telefoneDe(key);
+  if (!telefone) { logar({ evento: 'sem_telefone', jid, id: key.id, fromMe: !!key.fromMe }); return IGNORAR; }
+  if (!key.fromMe && ehLid) telefonePorLid.set(jid, telefone);
   const texto = TEXTO[getContentType(msg.message)]?.(msg.message)?.trim() || null;
   const tsMs = Number(msg.messageTimestamp || 0) * 1000;
 

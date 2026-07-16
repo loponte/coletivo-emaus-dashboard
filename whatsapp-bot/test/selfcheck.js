@@ -202,5 +202,44 @@ grupo(13, 'cicloEstoque: in-place, item sem id pulado, falha preserva snapshot',
   assert.equal(cat13.girar[0].grade[0].estoque, 9, 'falha deveria PRESERVAR o valor anterior');
 });
 
+// --- 14. chat @lid (074): senderPn identifica o cliente; fromMe usa o mapa; lid frio ignora ---
+grupo(14, 'classificar em chat @lid: senderPn, mapa fromMe, lid frio, regressão chat comum', () => {
+  const NOSSO_NUMERO = '5511977097519';
+  const INICIO = Date.now() - 1000;
+  const agora = () => Math.floor(Date.now() / 1000);
+  const FONE = '5511913494981';
+
+  // 1. cliente em chat lid: telefone vem do senderPn
+  const rLid = classificar({
+    key: { remoteJid: '123@lid', fromMe: false, id: msgId('LID1'), senderPn: `${FONE}@s.whatsapp.net` },
+    message: { conversation: 'oi' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rLid.tipo, 'cliente', 'cliente em chat @lid deveria classificar como cliente');
+  assert.equal(rLid.telefone, FONE, 'telefone deveria vir do senderPn');
+
+  // 2. fromMe no MESMO chat lid (não registrado como eco) → humano com o telefone mapeado
+  const rHum = classificar({
+    key: { remoteJid: '123@lid', fromMe: true, id: msgId('LID2') },
+    message: { conversation: 'deixa comigo' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rHum.tipo, 'humano', 'fromMe em chat lid conhecido deveria virar humano');
+  assert.equal(rHum.telefone, FONE, 'telefone do humano deveria vir do mapa lid→telefone');
+
+  // 3. fromMe em chat lid DESCONHECIDO → fail-closed
+  const rFrio = classificar({
+    key: { remoteJid: '999@lid', fromMe: true, id: msgId('LID3') },
+    message: { conversation: 'oi' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rFrio.tipo, 'ignorar', 'fromMe em chat lid frio deveria ser ignorado');
+
+  // 4. regressão: cliente em chat comum segue funcionando
+  const rComum = classificar({
+    key: { remoteJid: `${FONE}@s.whatsapp.net`, fromMe: false, id: msgId('LID4') },
+    message: { conversation: 'oi' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rComum.tipo, 'cliente', 'chat comum deveria seguir classificando como cliente');
+  assert.equal(rComum.telefone, FONE);
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');

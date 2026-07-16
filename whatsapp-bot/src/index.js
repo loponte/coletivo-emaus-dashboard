@@ -205,7 +205,7 @@ async function start() {
       const r = classificar(msg, INICIO, NOSSO_NUMERO);
       if (r.tipo === 'ignorar') continue;
       if (!numeroPermitido(r.telefone)) { logar({ ...r, ignorada: true }); continue; }   // ANTES da bifurcação
-      if (msg.key.remoteJid) jidPorTelefone.set(r.telefone, msg.key.remoteJid);
+      if (msg.key.remoteJid && !msg.key.remoteJid.endsWith('@lid')) jidPorTelefone.set(r.telefone, msg.key.remoteJid);  // @lid nunca: envio incerto no 6.7.23; jidDe cai no <tel>@s.whatsapp.net
 
       if (r.tipo === 'humano') {
         cancelarNudge(r.telefone);   // o Lucas assumiu — nudge automático não faz mais sentido aqui
