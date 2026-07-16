@@ -2,8 +2,15 @@
  * falar preço, só não pode inventar). Bloqueou → quem chama loga, manda o fallback e NÃO salva
  * o turno (ver src/index.js). */
 export function filtrarSaida(texto, pecasVivas, systemPrompt) {
-  for (let i = 0; i + 40 <= systemPrompt.length; i += 20)          // vazou o system prompt?
-    if (texto.includes(systemPrompt.slice(i, i + 40))) return { ok: false, motivo: 'vazou_prompt' };
+  // vazou o system prompt? Policia só as REGRAS (antes dos few-shots) e ignora URLs. O bot imita
+  // os exemplos DE PROPÓSITO, e o link do produto compartilha prefixo com a URL do few-shot
+  // ("…coletivoemaus.com/camiseta-oversized-…") — sem isso, o filtro bloqueava respostas boas.
+  // A URL já é validada logo abaixo (urlsOk).
+  const semUrl = s => String(s).replace(/https?:\/\/\S+/gi, ' ');
+  const regras = semUrl(systemPrompt.split('EXEMPLOS (few-shot')[0]);
+  const saida = semUrl(texto);
+  for (let i = 0; i + 40 <= regras.length; i += 20)
+    if (saida.includes(regras.slice(i, i + 40))) return { ok: false, motivo: 'vazou_prompt' };
 
   const urlsOk = new Set((pecasVivas || []).map(p => p.url).filter(Boolean));
   for (const m of texto.matchAll(/https?:\/\/[^\s]+/gi)) {          // link inventado / phishing

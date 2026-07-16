@@ -166,6 +166,10 @@ grupo(10, 'filtrarSaida valida saída contra as peças AO VIVO', () => {
   assert.equal(filtrarSaida('olha em https://coletivoemaus.com/promo-fake', vivas, SYS).motivo, 'url_inventada');
   assert.equal(filtrarSaida('tenho um cupom de 20% pra você', vivas, SYS).motivo, 'oferta_inventada');
   assert.equal(filtrarSaida(SYS.slice(0, 40), vivas, SYS).motivo, 'vazou_prompt');
+  // regressão: o link do produto compartilha prefixo com a URL do few-shot — NÃO é vazamento
+  const SYSex = 'regras do bot aqui, blá blá.\n\nEXEMPLOS (few-shot)\nBot: olha: https://www.coletivoemaus.com/camiseta-oversized-tetelestai';
+  const vivaM = [{ nome: 'metanoia', url: 'https://www.coletivoemaus.com/camiseta-oversized-metanoia', grade: [{ tamanho: 'M', estoque: 5, preco: 188 }] }];
+  assert.equal(filtrarSaida('tem sim, no m restam 5, sai por 188. https://www.coletivoemaus.com/camiseta-oversized-metanoia', vivaM, SYSex).ok, true, 'link de produto com prefixo do few-shot não é vazamento');
 });
 
 // --- 11. crise: dispara em frase de luto, não dispara em pergunta comercial neutra ---
