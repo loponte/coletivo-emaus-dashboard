@@ -15,6 +15,7 @@ import {
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { cicloEstoque } from '../src/loja_viva.js';
 import { comTravaPorChave } from '../src/trava.js';
+import { montarIndice, acharPecas } from '../src/catalogo_vivo.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -319,6 +320,35 @@ grupo(16, 'comTravaPorChave: mesma chave serializa+coalesce, chaves diferentes c
   assert.equal(chamadasNoVoo16, 1, '2ª chamada da mesma chave durante o voo deveria ser coalescida (não invocar fn)');
   assert.equal(chamadasPosReexec16, 2, 'ao terminar o voo, a chamada coalescida deveria disparar 1 re-execução');
   assert.equal(maxDuasChaves16, 2, 'chaves diferentes deveriam rodar em paralelo (não é lock global)');
+});
+
+// --- 17. catálogo ao vivo (082): índice do loja.json + casador nome→id ---
+grupo(17, 'montarIndice filtra ativos/genéricos; acharPecas casa por token distintivo', () => {
+  const loja = {
+    produtos_index: [
+      { id: '1', nome: 'CAMISETA OVERSIZED TETELESTAI', sku: 'A', ativo: true },
+      { id: '2', nome: 'CAMISETA STREET TETELESTAI',    sku: 'B', ativo: true },
+      { id: '3', nome: 'CAMISETA ESPERANÇA DA GLÓRIA',  sku: 'C', ativo: true },
+      { id: '4', nome: 'CAMISETA BLESSED (INATIVA)',    sku: 'D', ativo: false },  // inativo → fora
+    ],
+    estoque: { parado: [{ nome: 'CAMISETA ESPERANÇA DA GLÓRIA' }], baixo: [{ nome: 'CAMISETA OVERSIZED TETELESTAI' }] },
+  };
+  const { index, girar, acabando } = montarIndice(loja);
+  assert.equal(index.length, 3, 'só os 3 ativos entram no índice');
+  assert.deepEqual(girar, ['CAMISETA ESPERANÇA DA GLÓRIA']);
+  assert.deepEqual(acabando, ['CAMISETA OVERSIZED TETELESTAI']);
+
+  // nome distintivo casa (mesmo com acento/caixa diferente na mensagem)
+  const r1 = acharPecas('vc tem a esperança da gloria?', index);
+  assert.equal(r1.length, 1); assert.equal(r1[0].id, '3');
+
+  // "tetelestai" casa as duas variantes (só a estampa é distintiva) → o bot desambigua
+  const r2 = acharPecas('quero a tetelestai', index, 2);
+  assert.equal(r2.length, 2); assert.deepEqual(r2.map(x => x.id).sort(), ['1', '2']);
+
+  // genérico não casa nada (evita falso-positivo)
+  assert.equal(acharPecas('quero uma camiseta', index).length, 0);
+  assert.equal(acharPecas('oi, tudo bem?', index).length, 0);
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
