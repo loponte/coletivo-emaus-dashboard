@@ -14,6 +14,7 @@ import {
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { cicloEstoque } from '../src/loja_viva.js';
+import { comTravaPorChave } from '../src/trava.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -272,6 +273,52 @@ grupo(15, 'classificar em chat @lid sem senderPn: identidade lid:<id>, telefone 
   }, INICIO, NOSSO_NUMERO);
   assert.equal(rComPn.tipo, 'cliente');
   assert.equal(rComPn.telefone, '5511913494981', 'com senderPn a identidade deveria ser o telefone');
+});
+
+// --- 16. trava por chave (077): mesma chave nunca roda 2x concorrente; coalescida re-executa 1x ---
+function deferido16() { let abrir; const p = new Promise(r => { abrir = r; }); return { p, abrir }; }
+
+// (a) mesma chave: 2ª chamada durante o voo é coalescida (não invoca fn), e ao
+//     terminar a 1ª dispara UMA re-execução. maxAtivos nunca passa de 1.
+const chamadasA16 = [];
+let ativosA16 = 0, maxAtivosA16 = 0;
+const portasA16 = [];
+const travaA16 = comTravaPorChave(async chave => {
+  chamadasA16.push(chave);
+  ativosA16++; maxAtivosA16 = Math.max(maxAtivosA16, ativosA16);
+  const d = deferido16(); portasA16.push(d);
+  await d.p;
+  ativosA16--;
+});
+const cA1 = travaA16('A');            // entra em voo, pendura em portasA16[0]
+const cA2 = travaA16('A');            // MESMA chave em voo → coalescida (não invoca fn)
+await cA2;                             // a coalescida resolve na hora (return undefined)
+const chamadasNoVoo16 = chamadasA16.length;   // deve ser 1 (só cA1 rodou)
+portasA16[0].abrir();                 // libera cA1 → finally re-executa 1x (reexecutar tinha 'A')
+await cA1;
+const chamadasPosReexec16 = chamadasA16.length;   // deve ser 2 (a re-execução rodou)
+if (portasA16[1]) portasA16[1].abrir();           // libera a re-execução pra não deixar pendurada
+
+// (b) chaves DIFERENTES rodam em paralelo (a trava não é um lock global).
+let ativosB16 = 0, maxAtivosB16 = 0;
+const portasB16 = [];
+const travaB16 = comTravaPorChave(async () => {
+  ativosB16++; maxAtivosB16 = Math.max(maxAtivosB16, ativosB16);
+  const d = deferido16(); portasB16.push(d);
+  await d.p;
+  ativosB16--;
+});
+const b1 = travaB16('X');             // em voo
+const b2 = travaB16('Y');             // chave diferente → concorrente
+const maxDuasChaves16 = maxAtivosB16; // deve ser 2
+portasB16[0].abrir(); portasB16[1].abrir();
+await Promise.all([b1, b2]);
+
+grupo(16, 'comTravaPorChave: mesma chave serializa+coalesce, chaves diferentes concorrem', () => {
+  assert.equal(maxAtivosA16, 1, 'mesma chave NUNCA deveria ter 2 execuções em voo ao mesmo tempo');
+  assert.equal(chamadasNoVoo16, 1, '2ª chamada da mesma chave durante o voo deveria ser coalescida (não invocar fn)');
+  assert.equal(chamadasPosReexec16, 2, 'ao terminar o voo, a chamada coalescida deveria disparar 1 re-execução');
+  assert.equal(maxDuasChaves16, 2, 'chaves diferentes deveriam rodar em paralelo (não é lock global)');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

@@ -13,6 +13,7 @@ import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
 import { iniciarRefresh } from './loja_viva.js';
+import { comTravaPorChave } from './trava.js';
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
   nudgeJaEnviado, marcarNudgeEnviado,
@@ -85,7 +86,7 @@ function agendar(sock, r) {
   cancelarDebounce(r.telefone);
   const t = setTimeout(() => {
     debounces.delete(r.telefone);
-    gerarEEnviar(sock, r.telefone).catch(e =>
+    gerarEEnviar(r.telefone, sock).catch(e =>
       logarAlto({ evento: 'erro_processar', telefone: r.telefone, erro: String(e) }));
   }, DEBOUNCE_MS);
   debounces.set(r.telefone, t);
@@ -114,7 +115,7 @@ function talvezAgendarNudge(sock, tel) {
 }
 
 // --- núcleo: gera 1 resposta cobrindo tudo que está pendurado no histórico (debounce OU retomada) ---
-async function gerarEEnviar(sock, tel) {
+async function gerarEEnviarInterno(tel, sock) {
   if (travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
 
   const hist = carregarHistorico(tel);
@@ -151,8 +152,11 @@ async function gerarEEnviar(sock, tel) {
   talvezAgendarNudge(sock, tel);
 }
 
+// 1 geração em voo por telefone; o que chegar no meio é coalescido numa passada extra (077)
+const gerarEEnviar = comTravaPorChave(gerarEEnviarInterno);
+
 function retomar(sock, tel) {
-  return gerarEEnviar(sock, tel).catch(e =>
+  return gerarEEnviar(tel, sock).catch(e =>
     logarAlto({ evento: 'erro_retomada', telefone: tel, erro: String(e) }));
 }
 
