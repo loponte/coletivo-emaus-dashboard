@@ -95,6 +95,10 @@ const freshCores = () => [0,1,2,3,4].map(() => ({ hex:'', codigo:'' }));
 // inferior — banda confirmada 100% branca por pixel-scan da placa v3. Só imprime ≠ Normal. ----
 const PRIO_BADGE = { l: 240, t: 3396, w: 2000, h: 68 };
 
+// QR da OP (Plano 104): faixa branca acima do CNPJ (canto inferior-direito da
+// placa v3). COORDENADA CALIBRÁVEL — ajuste medindo na placa se precisar.
+const QR_BOX = { l: 1970, t: 2730, w: 280, h: 280 };
+
 // estado atual da ficha em memória
 const STATE = {
   brand:'emaus', modelo:'adulto', prioridade:3,
@@ -104,7 +108,19 @@ const STATE = {
   cores: freshCores(),
 };
 let CURRENT_ID = null;
+let CURRENT_OP_URL = null;
 const LS_KEY = 'walk_fichas_v1';
+
+// desenha (ou limpa) o QR num overlay pfx ('' = folha principal, 'pk-' = peek).
+function renderQR(pfx, url) {
+  const box = $(pfx + 'ov-qr'); if (!box) return;
+  if (!url || typeof qrcode === 'undefined') { box.innerHTML = ''; return; }
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(url); qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch (_) { box.innerHTML = ''; }
+}
 
 // ===================== construção do overlay =====================
 function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
@@ -188,6 +204,12 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
   setBox(prio, PRIO_BADGE);
   prio.style.fontSize = '1.8cqh';
   sheet.appendChild(prio);
+
+  // QR da OP (vazio até renderQR receber a URL assinada do servidor)
+  const qr = document.createElement('div');
+  qr.className = 'ov-qr'; qr.id = pfx + 'ov-qr';
+  setBox(qr, QR_BOX);
+  sheet.appendChild(qr);
 }
 
 // ===================== binding do formulário =====================
@@ -368,8 +390,8 @@ async function listFichas(limit) {
   return { items, total: all.length };
 }
 async function getFichaData(id) {
-  if (SRV) { const d = await srv('GET', 'api/ficha.php?action=get&id=' + encodeURIComponent(id)); return d.ficha ? d.ficha.payload : null; }
-  const f = loadAll().find((x) => x.id === id); return f ? f.data : null;
+  if (SRV) { const d = await srv('GET', 'api/ficha.php?action=get&id=' + encodeURIComponent(id)); return d.ficha ? { payload: d.ficha.payload, op_url: d.ficha.op_url || null } : null; }
+  const f = loadAll().find((x) => x.id === id); return f ? { payload: f.data, op_url: null } : null;
 }
 
 async function saveFicha() {
@@ -379,6 +401,8 @@ async function saveFicha() {
     catch (_) { return; }
     if (!d.ok) { setStatus(d.message || 'Erro ao salvar'); return; }
     CURRENT_ID = d.id;
+    CURRENT_OP_URL = d.op_url || null;
+    renderQR('', CURRENT_OP_URL);
   } else {
     const arr = loadAll();
     const entry = { id: CURRENT_ID || uid(), title: fichaTitle(STATE.vals), ref: STATE.vals.ref || '', savedAt: new Date().toISOString(), data };
@@ -391,8 +415,17 @@ async function saveFicha() {
   setStatus('Salva ' + new Date().toLocaleString('pt-BR'));
 }
 
+// Exportar PDF: numa ficha nova ainda não salva não há id → não há link → não há
+// QR. Salva primeiro (que gera o QR) e só então imprime. window.print() é síncrono.
+async function exportPDF() {
+  if (SRV && !CURRENT_ID) { await saveFicha(); }
+  window.print();
+}
+
 async function loadFicha(id) {
-  const d = await getFichaData(id);
+  const g = await getFichaData(id);
+  if (!g) return;
+  const d = g.payload;
   if (!d) return;
   resetState(false);
   // marca, modelo e prioridade
@@ -429,6 +462,8 @@ async function loadFicha(id) {
   setImage('frente', d.images?.frente || null);
   setImage('costas', d.images?.costas || null);
   CURRENT_ID = id;
+  CURRENT_OP_URL = g.op_url;
+  renderQR('', CURRENT_OP_URL);
   renderSaved();
   setStatus('Ficha carregada');
 }
@@ -736,10 +771,11 @@ async function openPeek(id) {
     : '';
   $('modal-peek').classList.remove('hidden');           // remove ANTES de construir (container-type:size precisa de layout)
   const wrap = $('modal-peek-sheet-wrap'); if (wrap) wrap.classList.add('opacity-40');
-  let payload = null;
-  try { payload = await getFichaData(id); } catch (_) { /* deixa a folha vazia */ }
+  let peek = null;
+  try { peek = await getFichaData(id); } catch (_) { /* deixa a folha vazia */ }
   buildPeekOverlay();
-  paintSheet('pk-', payload || {});
+  paintSheet('pk-', peek?.payload || {});
+  renderQR('pk-', peek?.op_url || null);
   if (wrap) wrap.classList.remove('opacity-40');
   lucide.createIcons();
 }
@@ -803,7 +839,7 @@ function resetState(clearInputs = true) {
   }
   recalcTotals();
 }
-function newFicha() { resetState(true); CURRENT_ID = null; renderSaved(); setStatus('Nova ficha'); }
+function newFicha() { resetState(true); CURRENT_ID = null; CURRENT_OP_URL = null; renderQR('', null); renderSaved(); setStatus('Nova ficha'); }
 
 const setStatus = (t) => { const s = $('ficha-status'); if (s) s.textContent = t; };
 
@@ -828,9 +864,9 @@ function boot() {
 
   $('btn-new')   && $('btn-new').addEventListener('click', newFicha);
   $('btn-save')  && $('btn-save').addEventListener('click', saveFicha);
-  $('btn-pdf')   && $('btn-pdf').addEventListener('click', () => window.print());
+  $('btn-pdf')   && $('btn-pdf').addEventListener('click', exportPDF);
   $('btn-save-top') && $('btn-save-top').addEventListener('click', saveFicha);
-  $('btn-pdf-top')  && $('btn-pdf-top').addEventListener('click', () => window.print());
+  $('btn-pdf-top')  && $('btn-pdf-top').addEventListener('click', exportPDF);
   $('mode-ficha') && $('mode-ficha').addEventListener('click', () => setMode('ficha'));
   $('mode-prod')  && $('mode-prod').addEventListener('click', () => setMode('prod'));
   loadProd();   // pré-carrega p/ o contador "Produção (N)" aparecer sem precisar trocar de aba

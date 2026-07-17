@@ -24,6 +24,16 @@ return [
                                // gerar com: openssl rand -hex 32 — mesmo valor cadastrado via
                                // collector/registrar_webhook.py (--token). NUNCA comitar o valor real.
 
+  // OP / QR da ficha (Plano 104).
+  // Segredo p/ assinar o link do QR — gere com: openssl rand -hex 32
+  'OP_TOKEN_SECRET' => '',
+  // Base do link que o QR abre. RECOMENDADO: o subdomínio op.painelemaus.site
+  // (o Plano 105 o cria no cPanel apontando pro mesmo docroot). Isso isola o
+  // cookie de sessão do painel — que é host-only (domain='' em inc/auth.php:38) —
+  // da página pública do chão de fábrica. op.php responde nos DOIS hosts, então
+  // o link do domínio principal também funciona como fallback.
+  'OP_BASE_URL' => 'https://op.painelemaus.site/op.php',
+
   // Sessão
   'SESSION_NAME'     => 'PAINELSID',
   'SESSION_IDLE'     => 24 * 3600,   // expira após 24h sem uso

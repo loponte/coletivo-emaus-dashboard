@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
   <style>
@@ -73,6 +74,11 @@
     .ov-logo{ position:absolute; background:center/contain no-repeat; pointer-events:none; }
     .ov-cor{ position:absolute; border-radius:50%; border:2px solid #111; background:#fff; }
     .ov-cor.empty{ border-style:dashed; border-color:#c9d0db; }
+
+    /* QR da OP (Plano 104): quadrado branco acima do CNPJ; imprime junto da folha. */
+    .ov-qr{ position:absolute; background:#fff; display:flex; align-items:center; justify-content:center; }
+    .ov-qr svg{ width:100%; height:100%; display:block; }
+    .ov-qr:empty{ display:none; }   /* sem link → não desenha nada */
 
     /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
     .brand-btn.active, .prio-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
