@@ -14,6 +14,7 @@ if (!in_array($u['role'], ['admin', 'loja'], true)) { http_response_code(403); e
 
 $in = json_decode(file_get_contents('php://input'), true);
 if (!is_array($in)) { http_response_code(400); exit('{"ok":false,"error":"payload inválido"}'); }
+if (!csrf_check($in['csrf'] ?? '')) json_out(['ok' => false, 'message' => 'Token inválido. Recarregue a página.'], 403);
 $action = (string) ($in['action'] ?? '');
 $live   = !empty($in['live']);
 

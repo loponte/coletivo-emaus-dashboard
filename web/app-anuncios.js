@@ -617,6 +617,7 @@ function showAdStructure() {
     permalink: AD_DRAFT.permalink || null, copy: $('am-copy').value, link: $('am-link').value,
     daily_budget: Number($('am-budget').value) || 30, days: Number($('am-days').value) || 7,
     objective: 'OUTCOME_TRAFFIC', status: 'PAUSED', live: 0,   // nunca publica — só preview
+    csrf: window.__CSRF,
   };
   const r = $('am-result'); r.classList.remove('hidden');
   r.className = 'text-sm rounded-lg p-3 bg-ink-700/60 text-slate-300';

@@ -17,6 +17,7 @@ if (!role_can($u['role'], 'anuncios')) { http_response_code(403); exit('{"ok":fa
 
 $in = json_decode(file_get_contents('php://input'), true);
 if (!is_array($in)) { http_response_code(400); exit('{"ok":false,"error":"payload inválido"}'); }
+if (!csrf_check($in['csrf'] ?? '')) json_out(['ok' => false, 'message' => 'Token inválido. Recarregue a página.'], 403);
 
 const GRAPH      = 'https://graph.facebook.com/v21.0';
 const AD_ACCOUNT = 'act_911844302202037';   // Coletivo Emaús Campanha

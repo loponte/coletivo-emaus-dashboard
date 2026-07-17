@@ -17,7 +17,7 @@ $u = $st->fetch();
 if (!$u) { audit('otp_start_unknown', $email); json_out($uniform); }   // não revela
 
 [$ok, $code] = otp_issue($email);
-if (!$ok) json_out(['ok' => false, 'message' => 'Muitos pedidos de código. Aguarde alguns minutos.'], 429);
+if (!$ok) { audit('otp_rate_limited', $email); json_out($uniform); }
 
 $sent = send_otp_email($email, $code);
 audit($sent ? 'otp_sent' : 'otp_send_fail', $email);

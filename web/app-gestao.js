@@ -65,7 +65,7 @@ function postWrite(body) {
     alert('Seu papel é somente leitura — alterações são feitas pelos papéis admin/loja.');
     return Promise.resolve({ ok: false, error: 'somente leitura', status: 403 });
   }
-  return fetch('api/loja_write.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  return fetch('api/loja_write.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, csrf: window.__CSRF }) })
     .then((r) => r.json()).catch(() => null);
 }
 async function lojaProxy(path) {
