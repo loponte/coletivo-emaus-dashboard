@@ -397,6 +397,23 @@
     </div>
   </div>
 
+  <!-- Plano 106: aviso de ficha não salva ao trocar/criar ficha -->
+  <div id="modal-leave" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ficha não salva">
+    <div id="modal-leave-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center gap-2">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-brand-amber"></i>
+        <h3 class="font-display text-lg font-bold text-white">Ficha não salva</h3>
+      </div>
+      <p class="text-sm text-slate-400">Você tem alterações não salvas nesta ficha. Se sair, elas se perdem.</p>
+      <div class="flex flex-col gap-2">
+        <button type="button" id="modal-leave-save" class="rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar e continuar</button>
+        <button type="button" id="modal-leave-discard" class="glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white cursor-pointer">Sair sem salvar</button>
+        <button type="button" id="modal-leave-cancel" class="rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:text-white cursor-pointer">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4 no-print"></div>
 
   <?php nav_script($me); ?>

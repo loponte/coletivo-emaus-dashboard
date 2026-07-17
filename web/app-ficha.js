@@ -122,6 +122,86 @@ function renderQR(pfx, url) {
   } catch (_) { box.innerHTML = ''; }
 }
 
+// ---- Plano 106: rascunho automático + aviso ao sair sem salvar ----
+const DRAFT_KEY = 'walk_ficha_draft_v1';   // ≠ LS_KEY (que é o array de fichas salvas)
+let DIRTY = false;
+let BOOTED = false;
+let DRAFT_TIMER = null;
+let LEAVE_PROCEED = null;
+
+function markDirty() {
+  if (!BOOTED) return;
+  DIRTY = true;
+  clearTimeout(DRAFT_TIMER);
+  DRAFT_TIMER = setTimeout(saveDraft, 1000);
+}
+function saveDraft() {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: CURRENT_ID, snap: snapshot(), at: Date.now() })); } catch (_) {}
+}
+function clearDraft() {
+  DIRTY = false; clearTimeout(DRAFT_TIMER);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+}
+
+function closeLeave() { const m = $('modal-leave'); if (m) m.classList.add('hidden'); }
+function guardLeave(proceed) {
+  if (!DIRTY) { proceed(); return; }
+  LEAVE_PROCEED = proceed;
+  const m = $('modal-leave'); if (m) m.classList.remove('hidden'); else proceed();
+}
+
+// aplica um snapshot (mesma forma de snapshot()) no formulário/overlay.
+// espelha o corpo de loadFicha de propósito, p/ não acoplar ao Plano 104.
+function applyPayload(d) {
+  if (!d) return;
+  resetState(false);
+  applyBrand(d.brand || 'emaus');
+  applyModelo(d.modelo || 'adulto');
+  applyPrioridade(Number(d.prioridade) || 3);
+  Object.entries(d.vals || {}).forEach(([k, v]) => {
+    const inp = document.querySelector(`[data-bind="${k}"]`);
+    const isDate = (k === 'data' || k === 'data_entrega');
+    if (inp) inp.value = isDate ? toISO(v) : v;
+    applyValue(k, isDate ? toISO(v) : v);
+  });
+  Object.entries(d.checks || {}).forEach(([k, on]) => {
+    const c = document.querySelector(`[data-check="${k}"]`); if (c) c.checked = !!on; applyCheck(k, !!on);
+  });
+  STATE.grade = d.grade || STATE.grade;
+  document.querySelectorAll('[data-grid]').forEach((inp) => {
+    const [r, c] = inp.dataset.grid.split('-').map(Number);
+    inp.value = (STATE.grade[r] && STATE.grade[r][c] != null) ? STATE.grade[r][c] : '';
+  });
+  recalcTotals();
+  (d.cores || []).forEach((c, i) => {
+    if (i > 4) return;
+    STATE.cores[i] = { hex: c.hex || '', codigo: c.codigo || '' };
+    const h = document.querySelector(`[data-cor-hex="${i}"]`);    if (h) h.value = c.hex || '#ffffff';
+    const k = document.querySelector(`[data-cor-codigo="${i}"]`); if (k) k.value = c.codigo || '';
+    applyCor(i, {});
+  });
+  setImage('frente', d.images?.frente || null);
+  setImage('costas', d.images?.costas || null);
+}
+
+function offerRestore() {
+  let d; try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) { d = null; }
+  if (!d || !d.snap) return;
+  const when = d.at ? new Date(d.at).toLocaleString('pt-BR') : '';
+  const bar = document.createElement('div');
+  bar.className = 'fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-4 sm:w-96 z-40 lg-strong rounded-2xl p-4 flex items-center gap-3 no-print';
+  bar.innerHTML = `<i data-lucide="history" class="w-5 h-5 text-brand-blue shrink-0"></i>
+    <p class="flex-1 text-xs text-slate-300">Rascunho não salvo${when ? ' de ' + esc(when) : ''}. Restaurar?</p>
+    <button id="draft-restore" class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Restaurar</button>
+    <button id="draft-discard" class="glass rounded-lg px-2.5 py-1.5 text-xs text-slate-300 hover:text-white cursor-pointer">Descartar</button>`;
+  document.body.appendChild(bar);
+  if (window.lucide) lucide.createIcons();
+  $('draft-restore').addEventListener('click', () => {
+    applyPayload(d.snap); CURRENT_ID = d.id || null; DIRTY = true; bar.remove(); setStatus('Rascunho restaurado (não salvo)');
+  });
+  $('draft-discard').addEventListener('click', () => { clearDraft(); bar.remove(); });
+}
+
 // ===================== construção do overlay =====================
 function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
 
@@ -410,6 +490,7 @@ async function saveFicha() {
     if (i >= 0) arr[i] = entry; else arr.unshift(entry);
     saveAll(arr); CURRENT_ID = entry.id;
   }
+  clearDraft();
   ALL_FICHAS_CACHE = null;
   renderSaved();
   setStatus('Salva ' + new Date().toLocaleString('pt-BR'));
@@ -495,7 +576,7 @@ async function renderSaved() {
       row.innerHTML = `<i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
         <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
         <button title="Excluir" class="del shrink-0 text-slate-500 hover:text-brand-red"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
-      row.addEventListener('click', () => loadFicha(f.id));
+      row.addEventListener('click', () => guardLeave(() => { clearDraft(); loadFicha(f.id); }));
       row.querySelector('.del').addEventListener('click', (e) => deleteFicha(f.id, e));
       nav.appendChild(row);
     });
@@ -531,7 +612,7 @@ function renderFichasModal() {
       <span class="text-[10px] text-slate-500 shrink-0 whitespace-nowrap">${meta}</span>
     </div>`;
   }).join('') : '<p class="text-xs text-slate-500 px-2">Nenhuma ficha encontrada.</p>';
-  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', () => { loadFicha(row.dataset.id); closeFichasModal(); }));
+  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', () => guardLeave(() => { clearDraft(); loadFicha(row.dataset.id); closeFichasModal(); })));
   lucide.createIcons();
 }
 
@@ -862,7 +943,7 @@ function boot() {
   recalcTotals();
   renderSaved();
 
-  $('btn-new')   && $('btn-new').addEventListener('click', newFicha);
+  $('btn-new')   && $('btn-new').addEventListener('click', () => guardLeave(() => { clearDraft(); newFicha(); }));
   $('btn-save')  && $('btn-save').addEventListener('click', saveFicha);
   $('btn-pdf')   && $('btn-pdf').addEventListener('click', exportPDF);
   $('btn-save-top') && $('btn-save-top').addEventListener('click', saveFicha);
@@ -883,10 +964,24 @@ function boot() {
   $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
   $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => { MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal(); });
 
+  // Plano 106: marca "sujo" em qualquer interação no formulário
+  const fp = $('form-pane');
+  if (fp) { ['input', 'change', 'click'].forEach((ev) => fp.addEventListener(ev, markDirty)); }
+
+  window.addEventListener('beforeunload', (e) => { if (DIRTY) { e.preventDefault(); e.returnValue = ''; } });
+
+  $('modal-leave-save')    && $('modal-leave-save').addEventListener('click', async () => { await saveFicha(); closeLeave(); const fn = LEAVE_PROCEED; LEAVE_PROCEED = null; fn && fn(); });
+  $('modal-leave-discard') && $('modal-leave-discard').addEventListener('click', () => { clearDraft(); closeLeave(); const fn = LEAVE_PROCEED; LEAVE_PROCEED = null; fn && fn(); });
+  $('modal-leave-cancel')  && $('modal-leave-cancel').addEventListener('click', () => { closeLeave(); LEAVE_PROCEED = null; });
+  $('modal-leave-bg')      && $('modal-leave-bg').addEventListener('click', () => { closeLeave(); LEAVE_PROCEED = null; });
+
   // shell compartilhado
   buildTopNav('ficha');
   bindShellControls();
   applyTheme(currentTheme(), false);
   lucide.createIcons();
+
+  BOOTED = true;
+  offerRestore();
 }
 document.addEventListener('DOMContentLoaded', boot);
