@@ -28,6 +28,7 @@ header('Cache-Control: no-store');
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
 if (!role_can($u['role'], 'gestao')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+if (!gestao_sub_can($u['role'], 'metas')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }
@@ -75,17 +76,17 @@ foreach ($pdo->query("
   $por_cidade[] = ['estado' => $r['estado'], 'cidade' => $r['cidade'], 'ticket' => (float)$r['ticket'], 'receita' => (float)$r['receita'], 'pedidos' => (int)$r['pedidos']];
 }
 
-// --- realizado no período corrente (via date('now')/strftime do SQLite) ---
+// --- realizado no período corrente (via date('now','-3 hours')/strftime do SQLite) ---
 $rz = $pdo->query("
   SELECT
-    SUM(CASE WHEN substr(data_criacao,1,10)=date('now')                              THEN valor_total ELSE 0 END) AS dia_receita,
-    SUM(CASE WHEN substr(data_criacao,1,10)=date('now')                              THEN 1           ELSE 0 END) AS dia_pedidos,
-    SUM(CASE WHEN date(data_criacao) >= date('now','weekday 0','-6 days')            THEN valor_total ELSE 0 END) AS semana_receita,
-    SUM(CASE WHEN date(data_criacao) >= date('now','weekday 0','-6 days')            THEN 1           ELSE 0 END) AS semana_pedidos,
-    SUM(CASE WHEN substr(data_criacao,1,7)=strftime('%Y-%m','now')                   THEN valor_total ELSE 0 END) AS mes_receita,
-    SUM(CASE WHEN substr(data_criacao,1,7)=strftime('%Y-%m','now')                   THEN 1           ELSE 0 END) AS mes_pedidos,
-    strftime('%d','now')                                        AS dia_do_mes,
-    strftime('%d','now','start of month','+1 month','-1 day')   AS dias_no_mes
+    SUM(CASE WHEN substr(data_criacao,1,10)=date('now','-3 hours')                              THEN valor_total ELSE 0 END) AS dia_receita,
+    SUM(CASE WHEN substr(data_criacao,1,10)=date('now','-3 hours')                              THEN 1           ELSE 0 END) AS dia_pedidos,
+    SUM(CASE WHEN date(data_criacao) >= date('now','-3 hours','weekday 0','-6 days')            THEN valor_total ELSE 0 END) AS semana_receita,
+    SUM(CASE WHEN date(data_criacao) >= date('now','-3 hours','weekday 0','-6 days')            THEN 1           ELSE 0 END) AS semana_pedidos,
+    SUM(CASE WHEN substr(data_criacao,1,7)=strftime('%Y-%m','now','-3 hours')                   THEN valor_total ELSE 0 END) AS mes_receita,
+    SUM(CASE WHEN substr(data_criacao,1,7)=strftime('%Y-%m','now','-3 hours')                   THEN 1           ELSE 0 END) AS mes_pedidos,
+    strftime('%d','now','-3 hours')                             AS dia_do_mes,
+    strftime('%d','now','-3 hours','start of month','+1 month','-1 day')   AS dias_no_mes
   FROM pedidos WHERE $PAGA
 ")->fetch();
 $realizado = [
@@ -97,7 +98,7 @@ $realizado = [
 ];
 
 // --- base da meta anual: receita paga dos últimos 12 meses ---
-$mb = $pdo->query("SELECT SUM(valor_total) AS receita, COUNT(*) AS pedidos FROM pedidos WHERE $PAGA AND data_criacao >= date('now','-12 months')")->fetch();
+$mb = $pdo->query("SELECT SUM(valor_total) AS receita, COUNT(*) AS pedidos FROM pedidos WHERE $PAGA AND data_criacao >= date('now','-3 hours','-12 months')")->fetch();
 $meta_anual_base = (float)$mb['receita'];
 
 json_out([

@@ -26,6 +26,19 @@ const ACCESS = [
   // 'membro' vê só o Orgânico (Plano 047); 'vendedor' vê só Clientes&Vendas+Produtos dentro da Gestão (Plano 064); 'ficha' vê só a Ficha Técnica (Plano 072)
 ];
 
+// Sub-recursos da Gestão: o recorte que o front aplica (ROLE_GES_TABS,
+// app-gestao.js) TAMBÉM vale aqui. social = só tráfego; vendedor = clientes+produtos.
+const GESTAO_SUB = [
+  'clientes' => ['admin', 'analitico', 'loja', 'vendedor'],
+  'metas'    => ['admin', 'analitico', 'loja'],
+  'cupons'   => ['admin', 'analitico', 'loja'],
+  'ga4'      => ['admin', 'analitico', 'loja', 'social'],
+];
+
+function gestao_sub_can(string $role, string $sub): bool {
+  return in_array($role, GESTAO_SUB[$sub] ?? [], true);
+}
+
 // recurso => [arquivo, rótulo, ícone lucide]
 const PAGE_META = [
   'organico' => ['index.php',    'Orgânico',       'gauge'],

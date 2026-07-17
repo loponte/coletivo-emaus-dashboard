@@ -476,7 +476,7 @@ function fillPedidoSelects() {
   [['pf-situacao', 'situacao'], ['pf-forma_pagamento', 'forma_pagamento'], ['pf-forma_envio', 'forma_envio']].forEach(([id, key]) => {
     const sel = $(id); if (!sel) return;
     sel.innerHTML = '<option value="">Todas</option>'
-      + distinct(key).map((v) => `<option value="${String(v).replace(/"/g, '&quot;')}">${v}</option>`).join('');
+      + distinct(key).map((v) => `<option value="${String(v).replace(/"/g, '&quot;')}">${esc(v)}</option>`).join('');
   });
 }
 

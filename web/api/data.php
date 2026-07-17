@@ -12,6 +12,9 @@ $res = DATA_FILES[$f] ?? null;
 if (!$res || !role_can($u['role'], $res)) {
   http_response_code(403); header('Content-Type: application/json'); exit('{"error":"forbidden"}');
 }
+if ($f === 'ga4' && !gestao_sub_can($u['role'], 'ga4')) {
+  http_response_code(403); header('Content-Type: application/json'); exit('{"error":"forbidden"}');
+}
 
 // DATA_DIR do config; se não existir (ex.: docroot de domínio adicional), cai no <docroot>/data.
 $base = $GLOBALS['CFG']['DATA_DIR'] ?? '';
@@ -21,4 +24,5 @@ if (!is_file($path)) { http_response_code(404); header('Content-Type: applicatio
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
+header('X-Snapshot-Mtime: ' . (string) filemtime($path));
 readfile($path);
