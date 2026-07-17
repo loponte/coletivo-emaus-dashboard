@@ -424,5 +424,28 @@ grupo(20, 'filtrarSaida: fala de identidade sancionada passa; vazamento real de 
     'vazamento real das regras ainda deveria ser bloqueado');
 });
 
+// --- 21. papo solto + desbaratinada (093): seção nova, few-shots novos, falas passam na guarda ---
+grupo(21, 'INSTRUCOES_SDR: PAPO SOLTO + few-shots 14/15 presentes; falas novas passam na guarda; sem link novo', () => {
+  assert.ok(INSTRUCOES_SDR.includes('PAPO SOLTO'), 'seção PAPO SOLTO deveria existir em INSTRUCOES_SDR');
+  assert.ok(INSTRUCOES_SDR.includes('nunca a mesma frase duas vezes'), 'regra de não repetir a ponte deveria existir');
+  assert.ok(INSTRUCOES_SDR.includes('14) papo solto sustentado'), 'few-shot 14 deveria existir');
+  assert.ok(INSTRUCOES_SDR.includes('15) cliente seguiu no papo'), 'few-shot 15 deveria existir');
+
+  const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+  const falasNovas = [
+    'tá covarde kkkk ontem à noite nem ventilador resolvia.',
+    'pois é... aproveita que você tá aqui, me conta: você curte mais camiseta ou moletom? te indico umas que têm a ver.',
+    'justo, reclamar do calor também é lazer.',
+    'qualquer coisa tô por aqui.',
+  ];
+  for (const f of falasNovas)
+    assert.equal(filtrarSaida(f, [], SP).ok, true, `fala do few-shot novo bloqueada pela guarda: ${f}`);
+
+  // trava o número de referências a coletivoemaus.com — a seção/few-shots novos não deveriam
+  // acrescentar link nenhum (contado ANTES da edição do 093, no commit do 092).
+  const nLinks = (INSTRUCOES_SDR.match(/coletivoemaus\.com/g) || []).length;
+  assert.equal(nLinks, 5, 'PAPO SOLTO/few-shots novos não deveriam adicionar referência a coletivoemaus.com');
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
