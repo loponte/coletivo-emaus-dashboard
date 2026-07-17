@@ -28,8 +28,16 @@ export function filtrarSaida(texto, pecasVivas, systemPrompt) {
     const v = Math.round(parseFloat(m[1].replace(/\./g, '').replace(',', '.')));
     if (!precosOk.has(v)) return { ok: false, motivo: 'preco_inventado' };
   }
-  if (/\b(cupom|desconto|%\s*off|promo(ção|cional))\b/i.test(texto))  // o bot NUNCA cria oferta
-    return { ok: false, motivo: 'oferta_inventada' };
+  // Oferta: o ÚNICO desconto real é o bemvindo15 (15% na primeira compra — operador 2026-07-17,
+  // cupom conferido no catálogo da LI). Fala de cupom/desconto só passa citando ele, e sem
+  // NENHUM percentual diferente de 15. Qualquer outro cupom/percentual segue sendo invenção.
+  // ponytail: percentual por extenso ("vinte por cento") passa batido — teto conhecido; o prompt
+  // não ensina percentuais por extenso e o preço numérico é validado acima.
+  if (/\b(cupom|desconto|%\s*off|promo(ção|cional))\b/i.test(texto)) {
+    const citaOficial = /bemvindo15/i.test(texto);
+    const outroPct = [...texto.matchAll(/(\d{1,3})\s*%/g)].some(m => m[1] !== '15');
+    if (!citaOficial || outroPct) return { ok: false, motivo: 'oferta_inventada' };
+  }
   if (texto.length > 600) return { ok: false, motivo: 'longo_demais' };
   return { ok: true };
 }

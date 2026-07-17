@@ -447,5 +447,35 @@ grupo(21, 'INSTRUCOES_SDR: PAPO SOLTO + few-shots 14/15 presentes; falas novas p
   assert.equal(nLinks, 5, 'PAPO SOLTO/few-shots novos não deveriam adicionar referência a coletivoemaus.com');
 });
 
+// --- 22. cupom bemvindo15 (101): guarda sanciona SÓ ele, prompt/few-shots presentes ---
+grupo(22, 'guarda sanciona só o bemvindo15 a 15%; prompt e few-shots do cupom presentes', () => {
+  const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+
+  assert.equal(filtrarSaida('se for sua primeira compra, o cupom bemvindo15 te dá 15%', [], SP).ok, true);
+  assert.equal(filtrarSaida('tenho um cupom de 20% pra você', [], SP).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida('usa o cupom NATAL10 que dá 10%', [], SP).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida('o cupom bemvindo15 dá 30% de desconto', [], SP).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida('fazemos por 20% off no pix', [], SP).motivo, 'oferta_inventada');
+
+  assert.ok(INSTRUCOES_SDR.includes('CUPOM DE PRIMEIRA COMPRA'), 'seção CUPOM DE PRIMEIRA COMPRA deveria existir');
+  assert.ok(INSTRUCOES_SDR.includes('bemvindo15'), 'bemvindo15 deveria estar no prompt');
+  assert.ok(INSTRUCOES_SDR.includes('16) cliente decidiu'), 'few-shot 16 deveria existir');
+  assert.ok(INSTRUCOES_SDR.includes('17) cliente resistente'), 'few-shot 17 deveria existir');
+
+  const falasNovas = [
+    'desconto eu não invento aqui não... agora, se for sua primeira compra com a gente, aí tem: o cupom bemvindo15 dá 15%.',
+    'se já for cliente, o preço da página é o preço mesmo.',
+    'boa escolha! e se for sua primeira compra com a gente, usa o cupom bemvindo15 no fechamento, dá 15% de desconto.',
+    'de boa, sem pressa... só uma coisa: se for sua primeira compra, o cupom bemvindo15 te dá 15%.',
+    'qualquer coisa tô por aqui.',
+  ];
+  for (const f of falasNovas)
+    assert.equal(filtrarSaida(f, [], SP).ok, true, `fala do few-shot novo bloqueada pela guarda: ${f}`);
+
+  // grupo 21 segue intacto: seção/few-shots do cupom não adicionam link novo
+  const nLinks = (INSTRUCOES_SDR.match(/coletivoemaus\.com/g) || []).length;
+  assert.equal(nLinks, 5, 'seção/few-shots do cupom não deveriam adicionar referência a coletivoemaus.com');
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
