@@ -149,5 +149,8 @@ $rows = $rowsSt->fetchAll();
 
 $range = $pdo->query("SELECT MIN(substr(data_criacao,1,10)) AS mn, MAX(substr(data_criacao,1,10)) AS mx FROM pedidos WHERE cancelado = 0")->fetch();
 
+$wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHERE origem = 'webhook'")->fetch();
+
 json_out(['ok' => true, 'total' => $total, 'rows' => $rows, 'page' => $page, 'per' => $per,
-          'range' => ['min' => $range['mn'] ?? null, 'max' => $range['mx'] ?? null, 'de' => $de, 'ate' => $ate]]);
+          'range' => ['min' => $range['mn'] ?? null, 'max' => $range['mx'] ?? null, 'de' => $de, 'ate' => $ate],
+          'webhook' => ['ultimo' => $wh['ult'] ?? null, 'total' => (int)($wh['n'] ?? 0)]]);

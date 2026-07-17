@@ -39,6 +39,15 @@ const aiLabel = (src) => { src = String(src || ''); return src.startsWith('claud
 const dmy = (iso) => { if (!iso) return '—'; const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; };
 const dmd = (iso) => { if (!iso) return ''; const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}` : iso; };
 
+// Badge de frescor: ts em ms → "dados de Xmin/h/d atrás", âmbar >24h, vermelho >48h.
+function frescorBadge(tsMs, rotulo = 'dados') {
+  if (!tsMs) return '';
+  const h = (Date.now() - tsMs) / 3_600_000;
+  const idade = h < 1 ? `${Math.round(h * 60)}min` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`;
+  const cor = h > 48 ? 'text-red-400' : h > 24 ? 'text-amber-400' : 'text-slate-500';
+  return `<span class="text-[11px] ${cor}">${rotulo} de ${idade} atrás</span>`;
+}
+
 function deltaBadge(v) {
   if (v == null) return '<span class="text-slate-500 text-xs">— sem base anterior</span>';
   const up = v >= 0;

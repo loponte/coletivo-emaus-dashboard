@@ -24,4 +24,5 @@ if (!is_file($path)) { http_response_code(404); header('Content-Type: applicatio
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
+header('X-Snapshot-Mtime: ' . (string) filemtime($path));
 readfile($path);

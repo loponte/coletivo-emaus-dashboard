@@ -25,6 +25,7 @@ const GES_TABS = ROLE_GES_TABS[window.__ROLE]
   : GES_TABS_ALL;
 let GES_TAB = (window.__ROLE === 'social') ? 'trafego' : 'clientes';
 let LOJA = null;
+let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapshot-Mtime, Plano 096)
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
 let GA4_WIN = '30d';      // janela ativa da aba Tráfego (7/14/30/60/90d — sem intervalo custom, operador 2026-07-07)
 let GA4_CAT = null;       // bucket de categoria selecionado na aba Tráfego (Plano 049)
@@ -121,7 +122,10 @@ async function boot() {
   applyTheme(currentTheme(), false);
   setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
   loadIdentity();
-  try { const r = await fetch('api/data.php?f=loja', { cache: 'no-store' }); if (r.ok) LOJA = await r.json(); } catch (_) {}
+  try {
+    const r = await fetch('api/data.php?f=loja', { cache: 'no-store' });
+    if (r.ok) { LOJA = await r.json(); LOJA_MTIME = Number(r.headers.get('X-Snapshot-Mtime') || 0) * 1000; }
+  } catch (_) {}
   scaffold();
   renderTab();
   lucide.createIcons();
@@ -631,6 +635,7 @@ let CLI_FETCH_SEQ = 0;            // descarta resposta desatualizada (2 fetches 
 let CLI_EXPANDED = null;          // cliente_id com os pedidos abertos (só 1 por vez)
 let CLI_PED_EXPANDED = null;      // número do pedido aberto DENTRO do cliente expandido (só 1 por vez)
 const CLI_PEDIDOS_CACHE = new Map();   // cliente_id -> pedidos[] já buscados (evita refetch ao reabrir)
+let CLI_WEBHOOK = null;           // { ultimo, total } do webhook — frescor ao vivo (Plano 096)
 let _cliBuscaTimer = null;
 
 async function fetchClientes() {
@@ -663,6 +668,13 @@ async function fetchClientes() {
   }
   CLI_ROWS = j.rows || [];
   CLI_TOTAL = j.total || 0;
+  CLI_WEBHOOK = j.webhook || null;
+  const whBadge = $('cli-webhook-badge');
+  if (whBadge) {
+    whBadge.innerHTML = (CLI_WEBHOOK && CLI_WEBHOOK.total === 0)
+      ? '<span class="text-amber-400">pedidos ao vivo via webhook · webhook ainda sem pedidos gravados</span>'
+      : `pedidos ao vivo via webhook · último ${frescorBadge(CLI_WEBHOOK ? Date.parse(CLI_WEBHOOK.ultimo + 'Z') : 0, 'pedido')}`;
+  }
   if (CLI_RANGE.min == null && j.range) {
     CLI_RANGE = j.range;
     const de = $('cli-de'), ate = $('cli-ate');
@@ -731,6 +743,7 @@ function renderClientes() {
         <button id="cli-export" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
       </div>
       <p class="text-[11px] text-slate-500 mb-2">clique no cliente para <strong class="text-slate-400 font-medium">abrir a lista de pedidos</strong> (nº + data); clique num pedido para ver os <strong class="text-slate-400 font-medium">produtos</strong></p>
+      <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
     </div>
@@ -1242,6 +1255,7 @@ function renderProdutos() {
         <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Recarregar</button>
         ${gesTag('espelho ao vivo · somente leitura', C.cyan)}
+        ${frescorBadge(LOJA_MTIME, 'catálogo')}
       </div>
       <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel da própria LI. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para ver o estoque por tamanho.</p>
     </div>
