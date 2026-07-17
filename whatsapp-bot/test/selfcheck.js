@@ -15,7 +15,7 @@ import {
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { cicloEstoque } from '../src/loja_viva.js';
 import { comTravaPorChave } from '../src/trava.js';
-import { montarIndice, acharPecas, acharCategoria } from '../src/catalogo_vivo.js';
+import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '../src/catalogo_vivo.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -372,6 +372,40 @@ grupo(17, 'montarIndice: ativos/genéricos/categorias; acharPecas e acharCategor
   assert.equal(acharCategoria('tem calça?', categorias).categoria, 'calca', 'acento casa');
   assert.equal(acharCategoria('quero uma camiseta', categorias), null, 'camiseta não é categoria ofertável aqui');
   assert.equal(acharCategoria('oi, tudo bem?', categorias), null);
+});
+
+// --- 18. peça ativa da conversa (088): a última que o CLIENTE nomeou manda; bot só desempata ---
+grupo(18, 'pecaAtivaDaConversa: última peça do cliente; bot só quando cliente nunca nomeou', () => {
+  const { index } = montarIndice({
+    produtos_index: [
+      { id: '1', nome: 'CAMISETA OVERSIZED METANOIA', sku: 'A', ativo: true },
+      { id: '2', nome: 'MOLETOM OVERSIZED REVIVAL',   sku: 'B', ativo: true },
+    ],
+    estoque: {},
+  });
+
+  // regressão do bug real (16/07): cliente citou metanoia lá atrás, DEPOIS pediu a revival; a
+  // fala do bot ainda cita metanoia. O "m" solto tem que resolver pra REVIVAL.
+  const hist = [
+    { role: 'user', content: 'tem metanoia?' },
+    { role: 'assistant', content: 'tenho sim, a metanoia tá esgotada agora' },
+    { role: 'user', content: 'e o moletom revival?' },
+    { role: 'assistant', content: 'a revival tem sim, é mais grossa que a metanoia' },
+  ];
+  const r = pecaAtivaDaConversa(hist, index);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].id, '2', 'o "m" solto deveria resolver pra revival, a última que o CLIENTE nomeou');
+
+  // cliente nunca nomeou nada, o bot ofereceu → a fala do bot desempata
+  const histBot = [
+    { role: 'user', content: 'oi, quero um presente' },
+    { role: 'assistant', content: 'tenho o moletom oversized revival, quer ver?' },
+  ];
+  assert.equal(pecaAtivaDaConversa(histBot, index)[0]?.id, '2', 'sem peça do cliente, a fala do bot desempata');
+
+  // conversa sem peça nenhuma → vazio (e histórico vazio não explode)
+  assert.deepEqual(pecaAtivaDaConversa([{ role: 'user', content: 'oi, tudo bem?' }], index), []);
+  assert.deepEqual(pecaAtivaDaConversa([], index), []);
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

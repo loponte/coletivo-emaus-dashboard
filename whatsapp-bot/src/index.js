@@ -13,7 +13,7 @@ import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
 import { pecaViva } from './loja_viva.js';
-import { carregarIndice, acharPecas, acharCategoria } from './catalogo_vivo.js';
+import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from './catalogo_vivo.js';
 import { comTravaPorChave } from './trava.js';
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
@@ -125,12 +125,16 @@ async function gerarEEnviarInterno(tel, sock) {
 
   const jid = jidDe(tel);
   const t0 = Date.now();
-  // qual(is) peça(s) o cliente citou? (mensagem atual + o que o bot acabou de falar, pro follow-up "tem no M?")
-  const ultimoBot = historicoAnterior.filter(m => m.role === 'assistant').at(-1)?.content || '';
-  const nomeadas = acharPecas(ultimo.content + ' ' + ultimoBot, INDICE);
-  const pecasVivas = (await Promise.all(nomeadas.map(n => pecaViva(n.id)))).filter(Boolean);  // ao vivo, 1-3 GETs/peça
-  // nenhuma peça nomeada mas pediu um TIPO (ex.: "tem moletom?") → oferece as estampas da categoria
+  // qual(is) peça(s) estão na mesa? prioridade: (1) o que o cliente nomeou AGORA; (2) pediu um
+  // TIPO agora ("tem moletom?") → modo categoria, sem arrastar peça velha; (3) a peça ATIVA da
+  // conversa (a última que o CLIENTE nomeou — fala do bot só desempata). Antes, um "m" solto
+  // grudava na peça que o BOT citou por último e o bot respondia produto errado (088).
+  const nomeadas = acharPecas(ultimo.content, INDICE);
   const categoria = nomeadas.length ? null : acharCategoria(ultimo.content, CATEGORIAS);
+  const ativas = nomeadas.length ? nomeadas
+    : categoria ? []
+    : pecaAtivaDaConversa(historicoAnterior, INDICE);
+  const pecasVivas = (await Promise.all(ativas.map(n => pecaViva(n.id)))).filter(Boolean);  // ao vivo, 1-3 GETs/peça
 
   let resposta;
   try {

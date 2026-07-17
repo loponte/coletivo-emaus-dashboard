@@ -61,3 +61,17 @@ export function acharCategoria(texto, categorias, max = 6) {
     if (toks.has(cat) && categorias[cat].length) return { categoria: cat, nomes: categorias[cat].slice(0, max) };
   return null;
 }
+
+/** A peça ATIVA da conversa, pra quando a mensagem atual não nomeia nada (ex.: "m", "quero essa").
+ *  A última mensagem do CLIENTE que nomeia peça manda — a intenção é dele; a fala do bot só
+ *  desempata quando o cliente nunca nomeou nada (ex.: escolheu de uma lista que o bot ofereceu).
+ *  O histórico já vem podado (20 registros) — varrer tudo é barato. */
+export function pecaAtivaDaConversa(historico, index, max = 2) {
+  const users = (historico || []).filter(m => m.role === 'user');
+  for (let i = users.length - 1; i >= 0; i--) {
+    const achadas = acharPecas(users[i].content, index, max);
+    if (achadas.length) return achadas;
+  }
+  const bot = (historico || []).filter(m => m.role === 'assistant').at(-1);
+  return bot ? acharPecas(bot.content, index, max) : [];
+}
