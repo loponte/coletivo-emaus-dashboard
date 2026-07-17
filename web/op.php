@@ -59,7 +59,7 @@
         </div>
 
         <p id="msg" class="hidden text-sm"></p>
-        <button id="confirmar" class="btn-primary" disabled>Confirmar</button>
+        <button id="confirmar" class="btn-primary">Confirmar</button>
       </div>
 
       <div id="success" class="hidden text-center space-y-3 py-4">
@@ -87,7 +87,6 @@
 
     function showMsg(t) { const m = $('msg'); m.textContent = t; m.className = 'text-sm text-brand-amber'; m.classList.remove('hidden'); }
     function clearMsg() { $('msg').classList.add('hidden'); }
-    function syncConfirm() { $('confirmar').disabled = !(selSetor && selEnc); }
 
     function pickSetor(k) {
       selSetor = k; selEnc = null;
@@ -97,9 +96,9 @@
       $('enc-wrap').classList.remove('hidden');
       $('encarregado').querySelector('.opt-btn').addEventListener('click', (e) => {
         selEnc = e.currentTarget.dataset.enc;
-        e.currentTarget.classList.add('active'); clearMsg(); syncConfirm();
+        e.currentTarget.classList.add('active'); clearMsg();
       });
-      clearMsg(); syncConfirm();
+      clearMsg();
       if (window.lucide) lucide.createIcons();
     }
 
