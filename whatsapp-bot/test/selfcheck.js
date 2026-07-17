@@ -1,8 +1,6 @@
 // Self-check do bot — SEM rede, SEM WhatsApp, SEM CLI real (plano 071, "Test plan").
 // node test/selfcheck.js  → todos os grupos "OK", exit 0.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { montarPrompt, limparEntrada } from '../src/conversa.js';
 import { telefoneDe, classificar } from '../src/mensagem.js';
@@ -13,7 +11,6 @@ import {
   registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS,
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
-import { cicloEstoque } from '../src/loja_viva.js';
 import { comTravaPorChave } from '../src/trava.js';
 import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '../src/catalogo_vivo.js';
 
@@ -44,7 +41,7 @@ const catalogoFixture = {
 };
 
 // --- 1. catálogo: url em www.coletivoemaus.com, grade não-vazia, nenhum "zerado" (estoque>0) ---
-grupo(1, 'catálogo (fixture + real, se existir)', () => {
+grupo(1, 'catálogo (fixture)', () => {
   function validar(pecas) {
     for (const p of Object.values(pecas).flat()) {
       assert.ok(p.url.startsWith('https://www.coletivoemaus.com/'), `url inválida em ${p.nome}: ${p.url}`);
@@ -53,14 +50,9 @@ grupo(1, 'catálogo (fixture + real, se existir)', () => {
     }
   }
   validar(catalogoFixture);
-  const CATALOGO_PATH = path.join(import.meta.dirname, '..', 'data', 'catalogo.json');
-  if (fs.existsSync(CATALOGO_PATH)) {
-    const { gerado_em, ...real } = JSON.parse(fs.readFileSync(CATALOGO_PATH, 'utf8'));
-    validar(real);
-  }
 });
 
-// --- 2. TAM(sku) — mesma convenção "-<tamanho>" do parser do collector (export_catalogo_bot.py) ---
+// --- 2. TAM(sku) — mesma convenção "-<tamanho>" do _tamanho de loja_viva.js (e do painel) ---
 grupo(2, 'TAM(sku) extrai o sufixo de tamanho', () => {
   const TAM = sku => (sku.match(/-([a-z0-9]{1,3})$/i)?.[1] ?? '').toUpperCase();
   assert.equal(TAM('MCS73PJ7S-p'), 'P');
@@ -197,19 +189,6 @@ grupo(12, 'persistência: round-trip, corte por contagem e por chars', () => {
   const total = hist.reduce((s, m) => s + m.content.length, 0);
   assert.ok(total <= MAX_HIST_CHARS, `corte por chars deveria manter total <= ${MAX_HIST_CHARS}, veio ${total}`);
   assert.equal(hist.at(-1).content, 'y'.repeat(3000), 'deveria manter a mensagem mais recente');
-});
-
-// --- 13. estoque ao vivo (073): cicloEstoque atualiza in-place, pula sem id, falha preserva ---
-// grupo() é síncrono → resolve os ciclos com top-level await ANTES e asserta dentro do grupo.
-const cat13 = { girar: [{ grade: [{ id: '1', estoque: 5 }, { sku: 'x' }] }], acabando: [] };
-const r13ok = await cicloEstoque(cat13, { fetchFn: async () => 9, espacoMs: 0 });
-const r13null = await cicloEstoque(cat13, { fetchFn: async () => null, espacoMs: 0 });
-grupo(13, 'cicloEstoque: in-place, item sem id pulado, falha preserva snapshot', () => {
-  assert.equal(cat13.girar[0].grade[0].estoque, 9, 'estoque deveria ter sido atualizado IN-PLACE pra 9');
-  assert.deepEqual(cat13.girar[0].grade[1], { sku: 'x' }, 'item sem id deveria ficar intocado');
-  assert.deepEqual(r13ok, { itens: 2, atualizados: 1, falhas: 0 });
-  assert.deepEqual(r13null, { itens: 2, atualizados: 0, falhas: 1 }, 'fetch null = falha, não atualização');
-  assert.equal(cat13.girar[0].grade[0].estoque, 9, 'falha deveria PRESERVAR o valor anterior');
 });
 
 // --- 14. chat @lid (074): senderPn identifica o cliente; fromMe usa o mapa; lid frio vira lid: (075) ---

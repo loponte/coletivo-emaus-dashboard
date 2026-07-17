@@ -30,34 +30,6 @@ export async function estoqueDe(id, headers) {   // → número ou null (erro/ti
   } catch { return null; }
 }
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-// Percorre TODAS as grades e atualiza item.estoque IN-PLACE. O prompt e o
-// filtro de saída leem o mesmo objeto → enxergam o estoque novo sem replumbing.
-export async function cicloEstoque(catalogo, { fetchFn = estoqueDe, espacoMs = 800, headers } = {}) {
-  const itens = Object.values(catalogo).flat().flatMap(p => p.grade);
-  let atualizados = 0, falhas = 0;
-  for (const g of itens) {
-    if (!g.id) continue;                         // snapshot antigo sem id: pula sem quebrar
-    const q = await fetchFn(g.id, headers);
-    if (q == null) falhas++;
-    else if (q !== g.estoque) { g.estoque = q; atualizados++; }
-    if (espacoMs) await sleep(espacoMs);         // ~75 req/min, abaixo dos ~100/min da LI
-  }
-  return { itens: itens.length, atualizados, falhas };
-}
-
-export function iniciarRefresh(catalogo, logar, intervaloMin = Number(process.env.ESTOQUE_REFRESH_MIN || 10)) {
-  const headers = lerCredencial();
-  if (!headers) { logar({ evento: 'estoque_vivo_off', motivo: `sem LOJA_API_KEY em ${ENV_LOJA}` }); return; }
-  const roda = async () => {
-    const r = await cicloEstoque(catalogo, { headers }).catch(e => ({ erro: String(e) }));
-    logar({ evento: 'estoque_refresh', ...r });
-    setTimeout(roda, intervaloMin * 60_000).unref?.();
-  };
-  roda();                                        // 1º ciclo já no boot
-}
-
 async function produtoLI(id) {                       // GET produto/<id> → objeto do produto | null
   if (!CRED) return null;
   try {
