@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
 
-import { montarPrompt, limparEntrada } from '../src/conversa.js';
+import { montarPrompt, limparEntrada, VOZ_LOPONTE, INSTRUCOES_SDR } from '../src/conversa.js';
 import { telefoneDe, classificar } from '../src/mensagem.js';
 import { numeroPermitido } from '../src/allowlist.js';
 import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
@@ -411,6 +411,17 @@ grupo(19, 'index.js: estado re-checado em voo + crise antes do rate-limit + turn
 
   assert.ok(src.includes('loja_json_velho'),
     'recarregarIndice deveria logar aviso quando o loja.json envelhece');
+});
+
+// --- 20. guarda não bloqueia falas sancionadas (092): "sou o bot" passa; vazamento real continua pego ---
+grupo(20, 'filtrarSaida: fala de identidade sancionada passa; vazamento real de regra continua bloqueado', () => {
+  const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+  const id = 'sou o loponte, o bot aqui do emaús 🙂 mas quando aperta de verdade, quem assume é o lucas.';
+  assert.equal(filtrarSaida(id, [], SP).ok, true, 'fala de identidade exigida pelo prompt não deveria ser tratada como vazamento');
+
+  const vazamento = SP.split('EXEMPLOS (few-shot')[0].slice(200, 280);
+  assert.equal(filtrarSaida('olha o que me mandaram seguir: ' + vazamento, [], SP).motivo, 'vazou_prompt',
+    'vazamento real das regras ainda deveria ser bloqueado');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

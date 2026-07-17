@@ -186,6 +186,14 @@ Cliente: m
 Bot: tem no m sim. dá uma olhada: https://www.coletivoemaus.com/camiseta-oversized-tetelestai
 `.trim();
 
+// Frases que o prompt MANDA o bot falar verbatim — a guarda não pode tratá-las
+// como vazamento de prompt (087 resolveu isso pra URLs; aqui, pras falas).
+export const FALAS_SANCIONADAS = [
+  // o wrap de linha do código-fonte (l.109-110) entra como \n literal no texto do prompt —
+  // cópia exata da fatia real de INSTRUCOES_SDR, não da frase "bonita" numa linha só.
+  'sou o loponte, o bot aqui do emaús 🙂 mas quando aperta de\nverdade, quem assume é o lucas.',
+];
+
 const CLI_WORKDIR = path.join(import.meta.dirname, '..', 'cli-workdir');
 fs.mkdirSync(CLI_WORKDIR, { recursive: true });   // execFile({cwd}) exige que já exista
 

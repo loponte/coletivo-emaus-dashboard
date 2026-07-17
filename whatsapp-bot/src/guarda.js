@@ -1,3 +1,5 @@
+import { FALAS_SANCIONADAS } from './conversa.js';
+
 /** Nada sai sem passar por aqui — valida a resposta do LLM CONTRA o catálogo real (o bot PODE
  * falar preço, só não pode inventar). Bloqueou → quem chama loga, manda o fallback e NÃO salva
  * o turno (ver src/index.js). */
@@ -5,9 +7,12 @@ export function filtrarSaida(texto, pecasVivas, systemPrompt) {
   // vazou o system prompt? Policia só as REGRAS (antes dos few-shots) e ignora URLs. O bot imita
   // os exemplos DE PROPÓSITO, e o link do produto compartilha prefixo com a URL do few-shot
   // ("…coletivoemaus.com/camiseta-oversized-…") — sem isso, o filtro bloqueava respostas boas.
-  // A URL já é validada logo abaixo (urlsOk).
+  // A URL já é validada logo abaixo (urlsOk). As FALAS_SANCIONADAS (ex.: a fala de identidade,
+  // que o prompt EXIGE verbatim) também são descontadas das regras — senão a guarda bloqueia a
+  // própria fala que ela manda o bot falar (092).
   const semUrl = s => String(s).replace(/https?:\/\/\S+/gi, ' ');
-  const regras = semUrl(systemPrompt.split('EXEMPLOS (few-shot')[0]);
+  const semSancionadas = s => FALAS_SANCIONADAS.reduce((t, f) => t.split(f).join(' '), s);
+  const regras = semUrl(semSancionadas(systemPrompt.split('EXEMPLOS (few-shot')[0]));
   const saida = semUrl(texto);
   for (let i = 0; i + 40 <= regras.length; i += 20)
     if (saida.includes(regras.slice(i, i + 40))) return { ok: false, motivo: 'vazou_prompt' };
