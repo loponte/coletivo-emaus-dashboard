@@ -5,27 +5,32 @@
     <key>Label</key>
     <string>com.emaus.dashboard.daily</string>
 
+    <!-- O SCRIPT roda de ~/Library/Application Support (fora do ~/Documents): o launchd
+         não consegue executar/escrever dentro do ~/Documents por causa do TCC do macOS.
+         O install.sh copia os scripts pra cá. A coleta em si (collect.py no ~/Documents)
+         é coberta pelo Full Disk Access do /bin/bash. -->
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/mac/Documents/Emaus/Dashboard/automation/run_daily.sh</string>
+        <string>/Users/mac/Library/Application Support/emaus-automation/run_daily.sh</string>
     </array>
 
-    <!-- Dispara todo dia às 06:30. Se o Mac estiver dormindo, roda no próximo wake. -->
+    <!-- 3 horários pra pegar o Mac acordado em algum deles (06:30 sozinho falhava:
+         laptop desligado à noite não recupera o disparo perdido). A trava "1 sucesso
+         por dia" em run_daily.sh faz só o 1º que pegar realmente coletar. -->
     <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key>
-        <integer>6</integer>
-        <key>Minute</key>
-        <integer>30</integer>
-    </dict>
+    <array>
+        <dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
 
     <key>RunAtLoad</key>
     <false/>
 
     <key>StandardOutPath</key>
-    <string>/Users/mac/Documents/Emaus/Dashboard/automation/launchd.out.log</string>
+    <string>/Users/mac/Library/Application Support/emaus-automation/launchd.out.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/mac/Documents/Emaus/Dashboard/automation/launchd.err.log</string>
+    <string>/Users/mac/Library/Application Support/emaus-automation/launchd.err.log</string>
 </dict>
 </plist>

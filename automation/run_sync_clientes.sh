@@ -6,7 +6,10 @@ export PATH="/Users/mac/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sb
 
 DASH="/Users/mac/Documents/Emaus/Dashboard"
 COLLECTOR="$DASH/collector"
-LOG="$DASH/automation/sync_clientes.log"
+# logs fora do ~/Documents (TCC bloqueia o launchd de escrever lá). Ver run_daily.sh.
+STATE_DIR="$HOME/Library/Application Support/emaus-automation"
+mkdir -p "$STATE_DIR"
+LOG="$STATE_DIR/sync_clientes.log"
 UV="$(command -v uv || echo /Users/mac/.local/bin/uv)"
 
 ts() { date "+%Y-%m-%d %H:%M:%S"; }

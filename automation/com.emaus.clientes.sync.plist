@@ -5,10 +5,12 @@
     <key>Label</key>
     <string>com.emaus.clientes.sync</string>
 
+    <!-- Script roda de ~/Library/Application Support (fora do ~/Documents / TCC).
+         Ver com.emaus.dashboard.daily.plist e automation/install.sh. -->
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/mac/Documents/Emaus/Dashboard/automation/run_sync_clientes.sh</string>
+        <string>/Users/mac/Library/Application Support/emaus-automation/run_sync_clientes.sh</string>
     </array>
 
     <!-- Roda a cada 600s (10min) enquanto o Mac estiver ligado/acordado. -->
@@ -19,8 +21,8 @@
     <true/>
 
     <key>StandardOutPath</key>
-    <string>/Users/mac/Documents/Emaus/Dashboard/automation/sync_clientes.out.log</string>
+    <string>/Users/mac/Library/Application Support/emaus-automation/sync_clientes.out.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/mac/Documents/Emaus/Dashboard/automation/sync_clientes.err.log</string>
+    <string>/Users/mac/Library/Application Support/emaus-automation/sync_clientes.err.log</string>
 </dict>
 </plist>
