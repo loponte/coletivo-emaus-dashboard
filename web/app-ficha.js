@@ -12,7 +12,6 @@ const ETAPAS = [
   ['costura',    'Costura',    'pen-tool'],
   ['arremate',   'Arremate',   'sparkles'],
   ['estoque',    'Estoque',    'package'],
-  ['entrega',    'Entrega',    'truck'],
 ];
 const PRIO = { 1: ['Urgente', '#ef4444'], 2: ['Alta', '#f59e0b'], 3: ['Normal', '#94a3b8'] };
 

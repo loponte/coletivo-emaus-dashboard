@@ -10,7 +10,7 @@ require_once __DIR__ . '/../inc/bootstrap.php';
 
 // Plano 053: etapas canônicas do acompanhamento de produção. Mudou aqui, muda
 // também em ETAPAS (app-ficha.js) — os dois lados precisam bater.
-const FICHA_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque', 'entrega'];
+const FICHA_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
 
 $me = current_user();
 if (!$me) json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
