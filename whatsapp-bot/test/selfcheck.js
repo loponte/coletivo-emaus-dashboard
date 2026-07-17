@@ -1,6 +1,9 @@
 // Self-check do bot — SEM rede, SEM WhatsApp, SEM CLI real (plano 071, "Test plan").
 // node test/selfcheck.js  → todos os grupos "OK", exit 0.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import url from 'node:url';
 
 import { montarPrompt, limparEntrada } from '../src/conversa.js';
 import { telefoneDe, classificar } from '../src/mensagem.js';
@@ -385,6 +388,29 @@ grupo(18, 'pecaAtivaDaConversa: última peça do cliente; bot só quando cliente
   // conversa sem peça nenhuma → vazio (e histórico vazio não explode)
   assert.deepEqual(pecaAtivaDaConversa([{ role: 'user', content: 'oi, tudo bem?' }], index), []);
   assert.deepEqual(pecaAtivaDaConversa([], index), []);
+});
+
+// --- 19. index.js (091): estado re-checado em voo, crise antes do rate-limit, turno limpo, boot resiliente ---
+grupo(19, 'index.js: estado re-checado em voo + crise antes do rate-limit + turno limpo + boot resiliente', () => {
+  const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
+
+  assert.ok(src.includes('travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)'),
+    'pós-CLI deveria re-checar crise/opt-out/handover, não só handover (BOT-01)');
+
+  const iCrise = src.indexOf('if (ehCrise(');
+  const iLimite = src.indexOf('if (excedeuLimiteTelefone(');
+  assert.ok(iCrise > -1 && iLimite > -1 && iCrise < iLimite,
+    'ehCrise deveria rodar ANTES de excedeuLimiteTelefone no handler (BOT-05)');
+
+  assert.ok(src.includes("salvarTurno(r.telefone, 'user', r.texto ? limparEntrada(r.texto) : '[mídia]')"),
+    'turno acumulado no caminho "humano no comando" deveria passar por limparEntrada (BOT-02)');
+
+  assert.ok(src.includes('loja.json inválido/corrompido'),
+    'boot deveria ter try/catch com mensagem clara pra loja.json corrompido (BOT-06)');
+
+  assert.ok(src.includes('loja_json_velho'),
+    'recarregarIndice deveria logar aviso quando o loja.json envelhece');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

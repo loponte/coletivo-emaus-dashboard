@@ -38,12 +38,15 @@ let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [], CATEGORIAS = {};
 function recarregarIndice() {
   const r = carregarIndice(LOJA_JSON);
   INDICE = r.index; OFERTA_GIRAR = r.girar; OFERTA_ACABANDO = r.acabando; CATEGORIAS = r.categorias;
+  const idadeH = (Date.now() - fs.statSync(LOJA_JSON).mtimeMs) / 3_600_000;
+  if (idadeH > 48) logarAlto({ evento: 'loja_json_velho', idade_horas: Math.round(idadeH) });
 }
 if (!fs.existsSync(LOJA_JSON)) {
   console.error(`loja.json não encontrado em ${LOJA_JSON} — é o mesmo arquivo do painel, gerado pelo collector.`);
   process.exit(1);
 }
-recarregarIndice();
+try { recarregarIndice(); }
+catch (e) { console.error(`loja.json inválido/corrompido em ${LOJA_JSON}: ${e.message}`); process.exit(1); }
 setInterval(() => { try { recarregarIndice(); } catch {} }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
 
 // --- limites (Step 9c) — o CLI consome a MESMA cota do plano Max que o operador usa pra trabalhar ---
@@ -146,7 +149,10 @@ async function gerarEEnviarInterno(tel, sock) {
   // absorve a latência (busca ao vivo + CLI) num delay humano de "viu e tá pensando" (2-6s)
   await sleep(Math.max(0, (PENSAR_MIN_MS + Math.random() * (PENSAR_MAX_MS - PENSAR_MIN_MS)) - (Date.now() - t0)));
 
-  if (humanoNoComando(tel)) { logar({ telefone: tel, bloqueado: 'humano_assumiu' }); return; }
+  if (travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) {
+    logar({ telefone: tel, bloqueado: 'estado_mudou_em_voo' });
+    return;
+  }
 
   const veredito = filtrarSaida(resposta, pecasVivas, SYSTEM_PROMPT);
   if (!veredito.ok) {
@@ -241,16 +247,16 @@ async function start() {
         continue;
       }
       if (humanoNoComando(r.telefone)) {           // Lucas no comando: ACUMULA, não responde
-        salvarTurno(r.telefone, 'user', r.texto ?? '[mídia]');
+        salvarTurno(r.telefone, 'user', r.texto ? limparEntrada(r.texto) : '[mídia]');
         continue;
       }
-      if (excedeuLimiteTelefone(r.telefone)) { logarAlto({ evento: 'limite_msg_hora', telefone: r.telefone }); continue; }
       if (ehCrise(r.texto ?? '')) {                 // 9a: roda ANTES do LLM
         cancelarDebounce(r.telefone); cancelarNudge(r.telefone);
         salvarTurno(r.telefone, 'user', limparEntrada(r.texto ?? ''));
         await tratarCrise(sock, jidDe(r.telefone), r.telefone);
         continue;
       }
+      if (excedeuLimiteTelefone(r.telefone)) { logarAlto({ evento: 'limite_msg_hora', telefone: r.telefone }); continue; }
       if (!r.texto) { await enviar(sock, msg.key.remoteJid, MSG_SEM_AUDIO); continue; }  // áudio: pede escrito
       agendar(sock, r);
     }
