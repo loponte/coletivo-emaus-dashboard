@@ -447,27 +447,27 @@ grupo(21, 'INSTRUCOES_SDR: PAPO SOLTO + few-shots 14/15 presentes; falas novas p
   assert.equal(nLinks, 5, 'PAPO SOLTO/few-shots novos não deveriam adicionar referência a coletivoemaus.com');
 });
 
-// --- 22. cupom bemvindo15 (101): guarda sanciona SÓ ele, prompt/few-shots presentes ---
-grupo(22, 'guarda sanciona só o bemvindo15 a 15%; prompt e few-shots do cupom presentes', () => {
+// --- 22. cupom lop10 (102): guarda sanciona SÓ ele, prompt/few-shots presentes ---
+grupo(22, 'guarda sanciona só o lop10 a 10%; prompt e few-shots do cupom presentes', () => {
   const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
 
-  assert.equal(filtrarSaida('se for sua primeira compra, o cupom bemvindo15 te dá 15%', [], SP).ok, true);
+  assert.equal(filtrarSaida('usa o meu cupom lop10, ele dá 10% de desconto em qualquer produto', [], SP).ok, true);
   assert.equal(filtrarSaida('tenho um cupom de 20% pra você', [], SP).motivo, 'oferta_inventada');
   assert.equal(filtrarSaida('usa o cupom NATAL10 que dá 10%', [], SP).motivo, 'oferta_inventada');
-  assert.equal(filtrarSaida('o cupom bemvindo15 dá 30% de desconto', [], SP).motivo, 'oferta_inventada');
-  assert.equal(filtrarSaida('fazemos por 20% off no pix', [], SP).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida('o cupom lop10 dá 30% de desconto', [], SP).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida('se for sua primeira compra, o cupom bemvindo15 te dá 15%', [], SP).motivo, 'oferta_inventada');
 
-  assert.ok(INSTRUCOES_SDR.includes('CUPOM DE PRIMEIRA COMPRA'), 'seção CUPOM DE PRIMEIRA COMPRA deveria existir');
-  assert.ok(INSTRUCOES_SDR.includes('bemvindo15'), 'bemvindo15 deveria estar no prompt');
+  assert.ok(INSTRUCOES_SDR.includes('CUPOM LOP10'), 'seção CUPOM LOP10 deveria existir');
+  assert.ok(INSTRUCOES_SDR.includes('lop10'), 'lop10 deveria estar no prompt');
+  assert.ok(!INSTRUCOES_SDR.includes('bemvindo15'), 'bemvindo15 não deveria mais estar no prompt');
+  assert.ok(!INSTRUCOES_SDR.includes('CUPOM DE PRIMEIRA COMPRA'), 'seção antiga não deveria mais existir');
   assert.ok(INSTRUCOES_SDR.includes('16) cliente decidiu'), 'few-shot 16 deveria existir');
   assert.ok(INSTRUCOES_SDR.includes('17) cliente resistente'), 'few-shot 17 deveria existir');
 
   const falasNovas = [
-    'desconto eu não invento aqui não... agora, se for sua primeira compra com a gente, aí tem: o cupom bemvindo15 dá 15%.',
-    'se já for cliente, o preço da página é o preço mesmo.',
-    'boa escolha! e se for sua primeira compra com a gente, usa o cupom bemvindo15 no fechamento, dá 15% de desconto.',
-    'de boa, sem pressa... só uma coisa: se for sua primeira compra, o cupom bemvindo15 te dá 15%.',
-    'qualquer coisa tô por aqui.',
+    'consigo sim: usa o meu cupom lop10 na finalização, ele dá 10% de desconto em qualquer produto do site.',
+    'boa! aproveita para usar o meu cupom lop10 na finalização do pedido para ter 10% de desconto... funciona em qualquer produto!!',
+    'de boa, sem pressa... só uma coisa: esqueci de te falar que você pode usar o meu cupom lop10, ele dá 10% de desconto em qualquer produto do site. qualquer coisa tô por aqui!!',
   ];
   for (const f of falasNovas)
     assert.equal(filtrarSaida(f, [], SP).ok, true, `fala do few-shot novo bloqueada pela guarda: ${f}`);
