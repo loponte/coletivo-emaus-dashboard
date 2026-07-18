@@ -29,10 +29,6 @@ const VALUES = {
   cor_tecido:   { l:447,  t:1830, w:403,  h:52, fz:FZ_SM, a:'left' },
   tipo_malha:   { l:522,  t:1915, w:330,  h:54, fz:FZ_SM, a:'left' },
   largura:      { l:377,  t:1997, w:475,  h:54, fz:FZ_SM, a:'left' },
-  corte:        { l:446,  t:2867, w:740,  h:48, fz:FZ_SM, a:'left' },
-  estamparia:   { l:581,  t:2935, w:605,  h:52, fz:FZ_SM, a:'left' },
-  costura:      { l:500,  t:3005, w:686,  h:48, fz:FZ_SM, a:'left' },
-  arremate:     { l:536,  t:3073, w:650,  h:48, fz:FZ_SM, a:'left' },
   data_entrega: { l:1270, t:3222, w:690,  h:54, fz:FZ_SM, a:'left' },
   total1:       { l:2085, t:2444, w:200,  h:56, fz:FZ_SM, a:'left' },
   total2:       { l:2085, t:2563, w:200,  h:56, fz:FZ_SM, a:'left' },
@@ -97,7 +93,9 @@ const PRIO_BADGE = { l: 240, t: 3396, w: 2000, h: 68 };
 
 // QR da OP (Plano 104): faixa branca acima do CNPJ (canto inferior-direito da
 // placa v3). COORDENADA CALIBRÁVEL — ajuste medindo na placa se precisar.
-const QR_BOX = { l: 1970, t: 2730, w: 280, h: 280 };
+const QR_BOX = { l: 1030, t: 2700, w: 420, h: 420 };   // centralizado no papel + maior (mais fácil de escanear)
+// cobre "Retiradas" (rótulos gravados na placa) — o acompanhamento agora é pelo QR/scan
+const RET_COVER = { l: 160, t: 2755, w: 560, h: 400 };
 
 // estado atual da ficha em memória
 const STATE = {
@@ -284,6 +282,12 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
   setBox(prio, PRIO_BADGE);
   prio.style.fontSize = '1.8cqh';
   sheet.appendChild(prio);
+
+  // cobre a seção "Retiradas" da placa (removida — o acompanhamento é pelo QR/scan)
+  const covRet = document.createElement('div');
+  covRet.className = 'ov-cover'; covRet.id = pfx + 'ov-cover-ret';
+  setBox(covRet, RET_COVER);
+  sheet.appendChild(covRet);
 
   // QR da OP (vazio até renderQR receber a URL assinada do servidor)
   const qr = document.createElement('div');
