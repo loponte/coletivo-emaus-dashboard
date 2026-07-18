@@ -79,6 +79,8 @@
     .ov-qr{ position:absolute; background:#fff; display:flex; align-items:center; justify-content:center; }
     .ov-qr svg{ width:100%; height:100%; display:block; }
     .ov-qr:empty{ display:none; }   /* sem link → não desenha nada */
+    /* cobre a seção "Retiradas" da placa (removida — o QR/scan faz esse papel) */
+    .ov-cover{ position:absolute; background:#fff; }
 
     /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
     .brand-btn.active, .prio-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
@@ -266,12 +268,8 @@
           <!-- Produção / acabamento -->
           <div class="card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="scissors" class="w-4 h-4 text-brand-violet"></i> Produção</h3>
-            <div class="grid grid-cols-2 gap-3">
-              <label class="block"><span class="lbl">Corte</span><input data-bind="corte" class="inp" /></label>
-              <label class="block"><span class="lbl">Costura</span><input data-bind="costura" class="inp" /></label>
-              <label class="block"><span class="lbl">Estamparia</span><input data-bind="estamparia" class="inp" /></label>
-              <label class="block"><span class="lbl">Arremate</span><input data-bind="arremate" class="inp" /></label>
-              <label class="block col-span-2"><span class="lbl">Data de entrega</span><input data-bind="data_entrega" type="date" class="inp" /></label>
+            <div class="grid grid-cols-1 gap-3">
+              <label class="block"><span class="lbl">Data de entrega</span><input data-bind="data_entrega" type="date" class="inp" /></label>
             </div>
             <div class="flex gap-4 pt-1" id="proc-group">
               <label class="chk"><input type="checkbox" data-check="dtf"><span>DTF</span></label>
