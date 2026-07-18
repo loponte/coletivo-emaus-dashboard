@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
   <style>
@@ -73,6 +74,11 @@
     .ov-logo{ position:absolute; background:center/contain no-repeat; pointer-events:none; }
     .ov-cor{ position:absolute; border-radius:50%; border:2px solid #111; background:#fff; }
     .ov-cor.empty{ border-style:dashed; border-color:#c9d0db; }
+
+    /* QR da OP (Plano 104): quadrado branco acima do CNPJ; imprime junto da folha. */
+    .ov-qr{ position:absolute; background:#fff; display:flex; align-items:center; justify-content:center; }
+    .ov-qr svg{ width:100%; height:100%; display:block; }
+    .ov-qr:empty{ display:none; }   /* sem link → não desenha nada */
 
     /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
     .brand-btn.active, .prio-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
@@ -387,6 +393,23 @@
       <div class="flex items-center justify-end gap-2">
         <button type="button" id="modal-etapa-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
         <button type="button" id="modal-etapa-save" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plano 106: aviso de ficha não salva ao trocar/criar ficha -->
+  <div id="modal-leave" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ficha não salva">
+    <div id="modal-leave-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center gap-2">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-brand-amber"></i>
+        <h3 class="font-display text-lg font-bold text-white">Ficha não salva</h3>
+      </div>
+      <p class="text-sm text-slate-400">Você tem alterações não salvas nesta ficha. Se sair, elas se perdem.</p>
+      <div class="flex flex-col gap-2">
+        <button type="button" id="modal-leave-save" class="rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar e continuar</button>
+        <button type="button" id="modal-leave-discard" class="glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white cursor-pointer">Sair sem salvar</button>
+        <button type="button" id="modal-leave-cancel" class="rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:text-white cursor-pointer">Cancelar</button>
       </div>
     </div>
   </div>

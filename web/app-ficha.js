@@ -12,7 +12,6 @@ const ETAPAS = [
   ['costura',    'Costura',    'pen-tool'],
   ['arremate',   'Arremate',   'sparkles'],
   ['estoque',    'Estoque',    'package'],
-  ['entrega',    'Entrega',    'truck'],
 ];
 const PRIO = { 1: ['Urgente', '#ef4444'], 2: ['Alta', '#f59e0b'], 3: ['Normal', '#94a3b8'] };
 
@@ -96,6 +95,10 @@ const freshCores = () => [0,1,2,3,4].map(() => ({ hex:'', codigo:'' }));
 // inferior — banda confirmada 100% branca por pixel-scan da placa v3. Só imprime ≠ Normal. ----
 const PRIO_BADGE = { l: 240, t: 3396, w: 2000, h: 68 };
 
+// QR da OP (Plano 104): faixa branca acima do CNPJ (canto inferior-direito da
+// placa v3). COORDENADA CALIBRÁVEL — ajuste medindo na placa se precisar.
+const QR_BOX = { l: 1970, t: 2730, w: 280, h: 280 };
+
 // estado atual da ficha em memória
 const STATE = {
   brand:'emaus', modelo:'adulto', prioridade:3,
@@ -105,7 +108,99 @@ const STATE = {
   cores: freshCores(),
 };
 let CURRENT_ID = null;
+let CURRENT_OP_URL = null;
 const LS_KEY = 'walk_fichas_v1';
+
+// desenha (ou limpa) o QR num overlay pfx ('' = folha principal, 'pk-' = peek).
+function renderQR(pfx, url) {
+  const box = $(pfx + 'ov-qr'); if (!box) return;
+  if (!url || typeof qrcode === 'undefined') { box.innerHTML = ''; return; }
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(url); qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch (_) { box.innerHTML = ''; }
+}
+
+// ---- Plano 106: rascunho automático + aviso ao sair sem salvar ----
+const DRAFT_KEY = 'walk_ficha_draft_v1';   // ≠ LS_KEY (que é o array de fichas salvas)
+let DIRTY = false;
+let BOOTED = false;
+let DRAFT_TIMER = null;
+let LEAVE_PROCEED = null;
+
+function markDirty() {
+  if (!BOOTED) return;
+  DIRTY = true;
+  clearTimeout(DRAFT_TIMER);
+  DRAFT_TIMER = setTimeout(saveDraft, 1000);
+}
+function saveDraft() {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: CURRENT_ID, snap: snapshot(), at: Date.now() })); } catch (_) {}
+}
+function clearDraft() {
+  DIRTY = false; clearTimeout(DRAFT_TIMER);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+}
+
+function closeLeave() { const m = $('modal-leave'); if (m) m.classList.add('hidden'); }
+function guardLeave(proceed) {
+  if (!DIRTY) { proceed(); return; }
+  LEAVE_PROCEED = proceed;
+  const m = $('modal-leave'); if (m) m.classList.remove('hidden'); else proceed();
+}
+
+// aplica um snapshot (mesma forma de snapshot()) no formulário/overlay.
+// espelha o corpo de loadFicha de propósito, p/ não acoplar ao Plano 104.
+function applyPayload(d) {
+  if (!d) return;
+  resetState(false);
+  applyBrand(d.brand || 'emaus');
+  applyModelo(d.modelo || 'adulto');
+  applyPrioridade(Number(d.prioridade) || 3);
+  Object.entries(d.vals || {}).forEach(([k, v]) => {
+    const inp = document.querySelector(`[data-bind="${k}"]`);
+    const isDate = (k === 'data' || k === 'data_entrega');
+    if (inp) inp.value = isDate ? toISO(v) : v;
+    applyValue(k, isDate ? toISO(v) : v);
+  });
+  Object.entries(d.checks || {}).forEach(([k, on]) => {
+    const c = document.querySelector(`[data-check="${k}"]`); if (c) c.checked = !!on; applyCheck(k, !!on);
+  });
+  STATE.grade = d.grade || STATE.grade;
+  document.querySelectorAll('[data-grid]').forEach((inp) => {
+    const [r, c] = inp.dataset.grid.split('-').map(Number);
+    inp.value = (STATE.grade[r] && STATE.grade[r][c] != null) ? STATE.grade[r][c] : '';
+  });
+  recalcTotals();
+  (d.cores || []).forEach((c, i) => {
+    if (i > 4) return;
+    STATE.cores[i] = { hex: c.hex || '', codigo: c.codigo || '' };
+    const h = document.querySelector(`[data-cor-hex="${i}"]`);    if (h) h.value = c.hex || '#ffffff';
+    const k = document.querySelector(`[data-cor-codigo="${i}"]`); if (k) k.value = c.codigo || '';
+    applyCor(i, {});
+  });
+  setImage('frente', d.images?.frente || null);
+  setImage('costas', d.images?.costas || null);
+}
+
+function offerRestore() {
+  let d; try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) { d = null; }
+  if (!d || !d.snap) return;
+  const when = d.at ? new Date(d.at).toLocaleString('pt-BR') : '';
+  const bar = document.createElement('div');
+  bar.className = 'fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-4 sm:w-96 z-40 lg-strong rounded-2xl p-4 flex items-center gap-3 no-print';
+  bar.innerHTML = `<i data-lucide="history" class="w-5 h-5 text-brand-blue shrink-0"></i>
+    <p class="flex-1 text-xs text-slate-300">Rascunho não salvo${when ? ' de ' + esc(when) : ''}. Restaurar?</p>
+    <button id="draft-restore" class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Restaurar</button>
+    <button id="draft-discard" class="glass rounded-lg px-2.5 py-1.5 text-xs text-slate-300 hover:text-white cursor-pointer">Descartar</button>`;
+  document.body.appendChild(bar);
+  if (window.lucide) lucide.createIcons();
+  $('draft-restore').addEventListener('click', () => {
+    applyPayload(d.snap); CURRENT_ID = d.id || null; DIRTY = true; bar.remove(); setStatus('Rascunho restaurado (não salvo)');
+  });
+  $('draft-discard').addEventListener('click', () => { clearDraft(); bar.remove(); });
+}
 
 // ===================== construção do overlay =====================
 function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
@@ -189,6 +284,12 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
   setBox(prio, PRIO_BADGE);
   prio.style.fontSize = '1.8cqh';
   sheet.appendChild(prio);
+
+  // QR da OP (vazio até renderQR receber a URL assinada do servidor)
+  const qr = document.createElement('div');
+  qr.className = 'ov-qr'; qr.id = pfx + 'ov-qr';
+  setBox(qr, QR_BOX);
+  sheet.appendChild(qr);
 }
 
 // ===================== binding do formulário =====================
@@ -369,8 +470,8 @@ async function listFichas(limit) {
   return { items, total: all.length };
 }
 async function getFichaData(id) {
-  if (SRV) { const d = await srv('GET', 'api/ficha.php?action=get&id=' + encodeURIComponent(id)); return d.ficha ? d.ficha.payload : null; }
-  const f = loadAll().find((x) => x.id === id); return f ? f.data : null;
+  if (SRV) { const d = await srv('GET', 'api/ficha.php?action=get&id=' + encodeURIComponent(id)); return d.ficha ? { payload: d.ficha.payload, op_url: d.ficha.op_url || null } : null; }
+  const f = loadAll().find((x) => x.id === id); return f ? { payload: f.data, op_url: null } : null;
 }
 
 async function saveFicha() {
@@ -380,6 +481,8 @@ async function saveFicha() {
     catch (_) { return; }
     if (!d.ok) { setStatus(d.message || 'Erro ao salvar'); return; }
     CURRENT_ID = d.id;
+    CURRENT_OP_URL = d.op_url || null;
+    renderQR('', CURRENT_OP_URL);
   } else {
     const arr = loadAll();
     const entry = { id: CURRENT_ID || uid(), title: fichaTitle(STATE.vals), ref: STATE.vals.ref || '', savedAt: new Date().toISOString(), data };
@@ -387,13 +490,23 @@ async function saveFicha() {
     if (i >= 0) arr[i] = entry; else arr.unshift(entry);
     saveAll(arr); CURRENT_ID = entry.id;
   }
+  clearDraft();
   ALL_FICHAS_CACHE = null;
   renderSaved();
   setStatus('Salva ' + new Date().toLocaleString('pt-BR'));
 }
 
+// Exportar PDF: numa ficha nova ainda não salva não há id → não há link → não há
+// QR. Salva primeiro (que gera o QR) e só então imprime. window.print() é síncrono.
+async function exportPDF() {
+  if (SRV && !CURRENT_ID) { await saveFicha(); }
+  window.print();
+}
+
 async function loadFicha(id) {
-  const d = await getFichaData(id);
+  const g = await getFichaData(id);
+  if (!g) return;
+  const d = g.payload;
   if (!d) return;
   resetState(false);
   // marca, modelo e prioridade
@@ -430,6 +543,8 @@ async function loadFicha(id) {
   setImage('frente', d.images?.frente || null);
   setImage('costas', d.images?.costas || null);
   CURRENT_ID = id;
+  CURRENT_OP_URL = g.op_url;
+  renderQR('', CURRENT_OP_URL);
   renderSaved();
   setStatus('Ficha carregada');
 }
@@ -461,7 +576,7 @@ async function renderSaved() {
       row.innerHTML = `<i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
         <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
         <button title="Excluir" class="del shrink-0 text-slate-500 hover:text-brand-red"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
-      row.addEventListener('click', () => loadFicha(f.id));
+      row.addEventListener('click', () => guardLeave(() => { clearDraft(); loadFicha(f.id); }));
       row.querySelector('.del').addEventListener('click', (e) => deleteFicha(f.id, e));
       nav.appendChild(row);
     });
@@ -497,7 +612,7 @@ function renderFichasModal() {
       <span class="text-[10px] text-slate-500 shrink-0 whitespace-nowrap">${meta}</span>
     </div>`;
   }).join('') : '<p class="text-xs text-slate-500 px-2">Nenhuma ficha encontrada.</p>';
-  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', () => { loadFicha(row.dataset.id); closeFichasModal(); }));
+  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', () => guardLeave(() => { clearDraft(); loadFicha(row.dataset.id); closeFichasModal(); })));
   lucide.createIcons();
 }
 
@@ -737,10 +852,11 @@ async function openPeek(id) {
     : '';
   $('modal-peek').classList.remove('hidden');           // remove ANTES de construir (container-type:size precisa de layout)
   const wrap = $('modal-peek-sheet-wrap'); if (wrap) wrap.classList.add('opacity-40');
-  let payload = null;
-  try { payload = await getFichaData(id); } catch (_) { /* deixa a folha vazia */ }
+  let peek = null;
+  try { peek = await getFichaData(id); } catch (_) { /* deixa a folha vazia */ }
   buildPeekOverlay();
-  paintSheet('pk-', payload || {});
+  paintSheet('pk-', peek?.payload || {});
+  renderQR('pk-', peek?.op_url || null);
   if (wrap) wrap.classList.remove('opacity-40');
   lucide.createIcons();
 }
@@ -804,7 +920,7 @@ function resetState(clearInputs = true) {
   }
   recalcTotals();
 }
-function newFicha() { resetState(true); CURRENT_ID = null; renderSaved(); setStatus('Nova ficha'); }
+function newFicha() { resetState(true); CURRENT_ID = null; CURRENT_OP_URL = null; renderQR('', null); renderSaved(); setStatus('Nova ficha'); }
 
 const setStatus = (t) => { const s = $('ficha-status'); if (s) s.textContent = t; };
 
@@ -827,11 +943,11 @@ function boot() {
   recalcTotals();
   renderSaved();
 
-  $('btn-new')   && $('btn-new').addEventListener('click', newFicha);
+  $('btn-new')   && $('btn-new').addEventListener('click', () => guardLeave(() => { clearDraft(); newFicha(); }));
   $('btn-save')  && $('btn-save').addEventListener('click', saveFicha);
-  $('btn-pdf')   && $('btn-pdf').addEventListener('click', () => window.print());
+  $('btn-pdf')   && $('btn-pdf').addEventListener('click', exportPDF);
   $('btn-save-top') && $('btn-save-top').addEventListener('click', saveFicha);
-  $('btn-pdf-top')  && $('btn-pdf-top').addEventListener('click', () => window.print());
+  $('btn-pdf-top')  && $('btn-pdf-top').addEventListener('click', exportPDF);
   $('mode-ficha') && $('mode-ficha').addEventListener('click', () => setMode('ficha'));
   $('mode-prod')  && $('mode-prod').addEventListener('click', () => setMode('prod'));
   loadProd();   // pré-carrega p/ o contador "Produção (N)" aparecer sem precisar trocar de aba
@@ -848,10 +964,24 @@ function boot() {
   $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
   $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => { MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal(); });
 
+  // Plano 106: marca "sujo" em qualquer interação no formulário
+  const fp = $('form-pane');
+  if (fp) { ['input', 'change', 'click'].forEach((ev) => fp.addEventListener(ev, markDirty)); }
+
+  window.addEventListener('beforeunload', (e) => { if (DIRTY) { e.preventDefault(); e.returnValue = ''; } });
+
+  $('modal-leave-save')    && $('modal-leave-save').addEventListener('click', async () => { await saveFicha(); closeLeave(); const fn = LEAVE_PROCEED; LEAVE_PROCEED = null; fn && fn(); });
+  $('modal-leave-discard') && $('modal-leave-discard').addEventListener('click', () => { clearDraft(); closeLeave(); const fn = LEAVE_PROCEED; LEAVE_PROCEED = null; fn && fn(); });
+  $('modal-leave-cancel')  && $('modal-leave-cancel').addEventListener('click', () => { closeLeave(); LEAVE_PROCEED = null; });
+  $('modal-leave-bg')      && $('modal-leave-bg').addEventListener('click', () => { closeLeave(); LEAVE_PROCEED = null; });
+
   // shell compartilhado
   buildTopNav('ficha');
   bindShellControls();
   applyTheme(currentTheme(), false);
   lucide.createIcons();
+
+  BOOTED = true;
+  offerRestore();
 }
 document.addEventListener('DOMContentLoaded', boot);

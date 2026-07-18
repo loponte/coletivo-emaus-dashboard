@@ -10,7 +10,20 @@ require_once __DIR__ . '/../inc/bootstrap.php';
 
 // Plano 053: etapas canônicas do acompanhamento de produção. Mudou aqui, muda
 // também em ETAPAS (app-ficha.js) — os dois lados precisam bater.
-const FICHA_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque', 'entrega'];
+const FICHA_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
+
+/** URL pública da OP para o QR. Retorna null se o segredo não estiver
+    configurado — a ficha segue funcionando sem QR até o operador setar
+    OP_TOKEN_SECRET/OP_BASE_URL no painel-config.php (Plano 104). */
+function op_url(string $id): ?string {
+  $cfg    = $GLOBALS['CFG'] ?? [];
+  $secret = (string)($cfg['OP_TOKEN_SECRET'] ?? '');
+  $base   = (string)($cfg['OP_BASE_URL'] ?? '');
+  if ($secret === '' || $base === '' || $id === '') return null;
+  $t = substr(hash_hmac('sha256', $id, $secret), 0, 20);   // 80 bits, inadivinhável
+  $sep = (strpos($base, '?') === false) ? '?' : '&';
+  return $base . $sep . 'id=' . rawurlencode($id) . '&t=' . $t;
+}
 
 $me = current_user();
 if (!$me) json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
@@ -48,6 +61,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'get') {
   $st = db()->prepare('SELECT * FROM fichas WHERE id=?'); $st->execute([$id]); $f = $st->fetch();
   if (!$f) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
   $f['payload'] = json_decode($f['payload'], true);
+  $f['op_url']  = op_url($f['id']);
   json_out(['ok' => true, 'ficha' => $f]);
 }
 
@@ -76,7 +90,7 @@ if ($action === 'save') {
         ->execute([$id, $vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $me['email'], $prioridade]);
   }
   audit('ficha_save', $me['email'], $id);
-  json_out(['ok' => true, 'id' => $id]);
+  json_out(['ok' => true, 'id' => $id, 'op_url' => op_url($id)]);
 }
 
 if ($action === 'delete') {
