@@ -90,7 +90,15 @@
 
     function pickSetor(k) {
       selSetor = k; selEnc = null;
-      document.querySelectorAll('#setores .opt-btn').forEach((b) => b.classList.toggle('active', b.dataset.k === k));
+      document.querySelectorAll('#setores .opt-btn').forEach((b) => {
+        const active = b.dataset.k === k;
+        const done = b.dataset.done === '1';
+        b.classList.toggle('active', active);
+        const ico = document.createElement('i');
+        ico.setAttribute('data-lucide', active ? 'circle-dot' : (done ? 'check-circle-2' : 'circle'));
+        ico.className = 'w-4 h-4 ' + (active ? 'text-brand-blue' : (done ? 'text-emerald-400' : 'text-slate-500'));
+        b.firstElementChild.replaceWith(ico);
+      });
       const nome = ENC[k] || '';
       $('encarregado').innerHTML = `<button type="button" class="opt-btn" data-enc="${nome}"><i data-lucide="user" class="w-4 h-4"></i>${nome}</button>`;
       $('enc-wrap').classList.remove('hidden');
@@ -111,7 +119,7 @@
         (d.op.ref ? `<p class="text-xs text-slate-500">Ref: ${d.op.ref}</p>` : '');
       $('setores').innerHTML = SETORES.map(([k, label]) => {
         const done = d.op.etapas?.[k]?.done;
-        return `<button type="button" class="opt-btn" data-k="${k}">
+        return `<button type="button" class="opt-btn" data-k="${k}" data-done="${done ? '1' : '0'}">
           <i data-lucide="${done ? 'check-circle-2' : 'circle'}" class="w-4 h-4 ${done ? 'text-emerald-400' : 'text-slate-500'}"></i>
           <span class="flex-1">${label}</span>${done ? '<span class="text-[11px] text-emerald-400">feito</span>' : ''}</button>`;
       }).join('');
