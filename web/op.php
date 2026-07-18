@@ -100,7 +100,8 @@
         b.firstElementChild.replaceWith(ico);
       });
       const nome = ENC[k] || '';
-      $('encarregado').innerHTML = `<button type="button" class="opt-btn" data-enc="${nome}"><i data-lucide="user" class="w-4 h-4"></i>${nome}</button>`;
+      selEnc = nome;   // auto-seleciona o responsável do setor
+      $('encarregado').innerHTML = `<button type="button" class="opt-btn active" data-enc="${nome}"><i data-lucide="user" class="w-4 h-4"></i>${nome}</button>`;
       $('enc-wrap').classList.remove('hidden');
       $('encarregado').querySelector('.opt-btn').addEventListener('click', (e) => {
         selEnc = e.currentTarget.dataset.enc;
