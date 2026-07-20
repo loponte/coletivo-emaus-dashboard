@@ -47,7 +47,15 @@ const _tamanho = o => {                               // igual ao painel (app-ge
   const s = String(o?.sku || ''); const i = s.lastIndexOf('-');
   return i >= 0 ? s.slice(i + 1).toUpperCase() : 'ÚNICO';
 };
-const _preco = o => o?.preco_cheio ?? o?.preco_promocional ?? null;
+// preço de VENDA: o promocional é o que o cliente PAGA; só cai no cheio quando não há promoção.
+// preco_promocional vem null sem promoção (LI, confirmado ao vivo 2026-07-20); o guard > 0 evita
+// cotar R$0 se a API mandar 0. Anunciar o cheio numa peça em promoção é oferta enganosa (CDC
+// art. 30) — era o que acontecia com a precedência invertida (121).
+// ponytail: não trata promocional >= cheio (promoção que "encarece" não existe); guard > 0 basta.
+export const _preco = o => {
+  const promo = Number(o?.preco_promocional);
+  return promo > 0 ? promo : (o?.preco_cheio ?? null);
+};
 
 // cache curto por id: numa conversa o cliente volta na MESMA peça vários turnos, e cada
 // pecaViva = 5-9 GETs na LI (~100/min de teto). Sem isso, refetch a cada mensagem estoura o
