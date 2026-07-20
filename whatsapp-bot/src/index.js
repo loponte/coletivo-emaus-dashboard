@@ -27,6 +27,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
 const SYSTEM_PROMPT = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
 
+// Rede de segurança: os caminhos conhecidos são tratados um a um, mas o node 24 mata o
+// processo em QUALQUER rejeição solta e o bot não tem supervisor pra reerguer — morrer é
+// sempre pior que seguir degradado, porque a falha vira silêncio total e ninguém percebe.
+// Loga alto e continua (114). ponytail: se um dia houver supervisor (launchd/pm2), inverter
+// isto pra sair com código != 0 e deixar o supervisor reiniciar limpo.
+process.on('unhandledRejection', e => logarAlto({ evento: 'rejeicao_nao_tratada', erro: String(e) }));
+process.on('uncaughtException',  e => logarAlto({ evento: 'excecao_nao_tratada', erro: String(e) }));
+
 // --- ritmo (075): knobs por env pra teste; defaults = produção ---
 const DEBOUNCE_MS   = Number(process.env.BOT_DEBOUNCE_MS   || 6000);
 const PENSAR_MIN_MS = Number(process.env.BOT_PENSAR_MIN_MS ?? 2000);
@@ -104,6 +112,9 @@ function talvezAgendarNudge(sock, tel) {
   if (mensagensCliente.length !== 1 || !SO_SAUDACAO.test(mensagensCliente[0].content)) return;
 
   agendarNudge(tel, async telAgendado => {
+    // timer descarta a promise (handover.js) — sem este catch, uma falha de envio no nudge
+    // derrubava o processo inteiro (114)
+    try {
     if (nudgeJaEnviado(telAgendado) || travadoPorCrise(telAgendado) || estaOptOut(telAgendado) ||
         humanoNoComando(telAgendado)) return;
     const aindaSoUmaSaudacao = carregarHistorico(telAgendado).filter(m => m.role === 'user').length === 1;
@@ -113,6 +124,9 @@ function talvezAgendarNudge(sock, tel) {
     salvarTurno(telAgendado, 'assistant', NUDGE_TEXTO);
     marcarNudgeEnviado(telAgendado);
     logar({ telefone: telAgendado, direcao: 'bot', tipo: 'nudge', texto: NUDGE_TEXTO });
+    } catch (e) {
+      logarAlto({ evento: 'erro_nudge', telefone: tel, erro: String(e) });
+    }
   });
 }
 
@@ -222,12 +236,19 @@ async function start() {
         console.error('deslogado: apague auth/ e reescaneie');
         process.exit(1);
       }
-      setTimeout(start, Math.min(2 ** ++tentativas * 1000, 60_000));   // backoff: reconnect em loop é vetor de ban
+      // arrow + catch: setTimeout(start,...) passava args do timer pro start e descartava a
+      // promise — falha na reconexão matava o processo justo quando já estava instável (114)
+      setTimeout(() => { start().catch(e => logarAlto({ evento: 'erro_reconexao', erro: String(e) })); },
+                 Math.min(2 ** ++tentativas * 1000, 60_000));   // backoff: reconnect em loop é vetor de ban
     }
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {   // `type` IGNORADO de propósito (Step 7)
     for (const msg of messages) {
+      // handler async: o EventEmitter do baileys descarta a promise, então uma rejeição sem
+      // tratamento aqui dentro subia sem handler e o node 24 matava o processo — bot sumia
+      // sem log (114). try por MENSAGEM: uma ruim não leva o lote junto.
+      try {
       const r = classificar(msg, INICIO, NOSSO_NUMERO);
       if (r.tipo === 'ignorar') continue;
       if (!numeroPermitido(r.telefone)) {
@@ -271,6 +292,9 @@ async function start() {
       if (excedeuLimiteTelefone(r.telefone)) { logarAlto({ evento: 'limite_msg_hora', telefone: r.telefone }); continue; }
       if (!r.texto) { await enviar(sock, msg.key.remoteJid, MSG_SEM_AUDIO); continue; }  // áudio: pede escrito
       agendar(sock, r);
+      } catch (e) {
+        logarAlto({ evento: 'erro_upsert', erro: String(e) });
+      }
     }
   });
 
@@ -278,4 +302,5 @@ async function start() {
 }
 
 manutencaoBoot();   // poda msgs_bot/msgs_vistas (>2 dias) + retenção 90 dias, uma vez no boot
-start();
+const arranque = start();   // variável em vez de `start().catch(...)` solto: uma linha começando
+arranque.catch(e => { console.error('falha no boot:', e); process.exit(1); });   // literalmente com "start()" colidiria com o grep que prova que não sobrou chamada nua (114)

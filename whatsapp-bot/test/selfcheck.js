@@ -502,5 +502,20 @@ grupo(24, 'guarda: negação honesta de promoção passa; cupom/código inventad
   assert.equal(filtrarSaida('usa o meu cupom lop10, ele dá 10% de desconto em qualquer produto', [], SP).ok, true);
 });
 
+// --- 25. index.js: rejeição não tratada não derruba mais o processo (114) ---
+grupo(25, 'index.js: rede de segurança contra rejeição não tratada + caminhos A/B/C tratados', () => {
+  const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
+
+  assert.ok(src.includes("process.on('unhandledRejection'"), 'deveria registrar handler de unhandledRejection');
+  assert.ok(src.includes("process.on('uncaughtException'"), 'deveria registrar handler de uncaughtException');
+
+  assert.ok(!/^start\(\);\s*$/m.test(src), 'não deveria sobrar chamada nua start() sem .catch');
+
+  assert.ok(src.includes('erro_upsert'), 'caminho A (handler de mensagens) deveria logar erro_upsert');
+  assert.ok(src.includes('erro_nudge'), 'caminho B (callback do nudge) deveria logar erro_nudge');
+  assert.ok(src.includes('erro_reconexao'), 'caminho C (reconexão) deveria logar erro_reconexao');
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
