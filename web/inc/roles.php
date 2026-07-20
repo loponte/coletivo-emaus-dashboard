@@ -33,6 +33,7 @@ const GESTAO_SUB = [
   'metas'    => ['admin', 'analitico', 'loja'],
   'cupons'   => ['admin', 'analitico', 'loja'],
   'ga4'      => ['admin', 'analitico', 'loja', 'social'],
+  'processos' => ['admin', 'analitico', 'loja'],   // Plano 111: relatórios de produção
 ];
 
 function gestao_sub_can(string $role, string $sub): bool {
