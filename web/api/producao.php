@@ -13,8 +13,11 @@ const PROD_SIZE_SETS = [
 
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
-if (!role_can($u['role'], 'gestao'))            { http_response_code(403); exit('{"ok":false,"error":"role"}'); }
-if (!gestao_sub_can($u['role'], 'processos'))   { http_response_code(403); exit('{"ok":false,"error":"sub"}'); }
+// Plano 116: o Painel Geral (recurso 'painel') usa o mesmo endpoint que a aba
+// Processos da Gestão (sub-recurso 'processos'). Basta ter UM dos dois.
+$podePainel    = role_can($u['role'], 'painel');
+$podeProcessos = role_can($u['role'], 'gestao') && gestao_sub_can($u['role'], 'processos');
+if (!$podePainel && !$podeProcessos) { http_response_code(403); exit('{"ok":false,"error":"role"}'); }
 
 /** valida YYYY-MM-DD; devolve null se inválida */
 function prod_dia(?string $s): ?string {
@@ -119,6 +122,102 @@ if ($porFicha) {
   usort($ops, fn($a, $b) => strcmp((string)$b['updated_at'], (string)$a['updated_at']));
 }
 
+// ---- Plano 116: resumo do Painel Geral (só com ?resumo=1) ----
+$resumo = null;
+if (($_GET['resumo'] ?? '') === '1') {
+  $hoje = date('Y-m-d');
+
+  $st = db()->prepare('SELECT etapa, SUM(qtd) q FROM producao_apontamentos WHERE dia=? GROUP BY etapa');
+  $st->execute([$hoje]);
+  $hojeSetor = array_fill_keys(PROD_ETAPAS, 0);
+  foreach ($st->fetchAll() as $r) if (isset($hojeSetor[$r['etapa']])) $hojeSetor[$r['etapa']] = (int)$r['q'];
+
+  $fichas = db()->query("SELECT id, cliente, nome, ref, status, prioridade, processo, payload, updated_at FROM fichas")->fetchAll();
+
+  $acc = [];
+  foreach (db()->query('SELECT ficha_id, etapa, SUM(qtd) q FROM producao_apontamentos GROUP BY ficha_id, etapa')->fetchAll() as $r) {
+    $acc[$r['ficha_id']][$r['etapa']] = (int)$r['q'];
+  }
+
+  $emProducao = 0; $atrasadas = 0; $finalizadasHoje = 0; $pecasEmProducao = 0;
+  $metaDia = array_fill_keys(PROD_ETAPAS, 0);
+  $mapa    = array_fill_keys(PROD_ETAPAS, []);
+  $abertos = [];
+
+  foreach ($fichas as $f) {
+    $p = json_decode($f['processo'] ?: '{}', true) ?: [];
+    $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
+    // data_entrega vive no payload; decodificada no PHP (SQLite do HostGator pode não ter json1).
+    $entrega = $payload['vals']['data_entrega'] ?? null;
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$entrega)) $entrega = null;
+
+    $metaTotal = 0;
+    foreach (($payload['grade'] ?? []) as $linha) {
+      foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) $metaTotal += (int)$v; }
+    }
+    if ($metaTotal === 0) $metaTotal = (int)($acc[$f['id']]['corte'] ?? 0);
+
+    if ($f['status'] === 'concluida') {
+      $tsEstoque = $p['estoque']['ts'] ?? null;
+      if ($tsEstoque && substr((string)$tsEstoque, 0, 10) === $hoje) $finalizadasHoje++;
+      continue;
+    }
+
+    $emProducao++;
+    $pecasEmProducao += $metaTotal;
+
+    $etapaAtual = null;
+    foreach (PROD_ETAPAS as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
+    $coluna = $etapaAtual ?? 'corte';
+
+    $vencida = ($entrega !== null && $entrega < $hoje);
+    if ($vencida) $atrasadas++;
+
+    // META DO DIA — derivada das fichas em aberto e do prazo. Para cada setor que
+    // ainda não cumpriu a meta, rateia o que falta pelos dias corridos até a entrega.
+    // Ficha vencida ou que entrega hoje => divisor 1. Ficha SEM data de entrega não
+    // entra na meta (mas conta em "em produção").
+    if ($entrega !== null && $metaTotal > 0) {
+      $dias = (int)floor((strtotime($entrega) - strtotime($hoje)) / 86400);
+      if ($dias < 1) $dias = 1;
+      foreach (PROD_ETAPAS as $e) {
+        $falta = $metaTotal - (int)($acc[$f['id']][$e] ?? 0);
+        if ($falta > 0) $metaDia[$e] += (int)ceil($falta / $dias);
+      }
+    }
+
+    $item = [
+      'id' => $f['id'],
+      'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
+      'etapa' => $coluna, 'meta' => $metaTotal,
+      'feito' => (int)($acc[$f['id']][$coluna] ?? 0),
+      'entrega' => $entrega, 'atrasada' => $vencida,
+      'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
+    ];
+    $mapa[$coluna][] = $item;
+    $abertos[] = $item;
+  }
+
+  usort($abertos, function ($a, $b) {
+    if ($a['atrasada'] !== $b['atrasada']) return $a['atrasada'] ? -1 : 1;
+    if ($a['prioridade'] !== $b['prioridade']) return $a['prioridade'] <=> $b['prioridade'];
+    return strcmp((string)($a['entrega'] ?? '9999'), (string)($b['entrega'] ?? '9999'));
+  });
+
+  $resumo = [
+    'hoje' => $hoje,
+    'produzidas_hoje' => array_sum($hojeSetor),
+    'hoje_setor' => $hojeSetor,
+    'em_producao' => $emProducao,
+    'pecas_em_producao' => $pecasEmProducao,
+    'finalizadas_hoje' => $finalizadasHoje,
+    'atrasadas' => $atrasadas,
+    'meta_dia' => $metaDia,
+    'mapa' => $mapa,
+    'abertos' => array_slice($abertos, 0, 12),
+  ];
+}
+
 json_out([
   'ok' => true, 'de' => $de, 'ate' => $ate,
   'etapas' => PROD_ETAPAS,
@@ -129,4 +228,5 @@ json_out([
   'gargalos' => $gargalos,
   'ops' => $ops,
   'total' => array_sum($porSetor),
+  'resumo' => $resumo,
 ]);
