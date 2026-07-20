@@ -288,7 +288,13 @@ async function start() {
         assumirHumano(r, cancelarDebounce, tel => retomar(sock, tel));
         continue;
       }
-      if (travadoPorCrise(r.telefone)) continue;
+      if (travadoPorCrise(r.telefone)) {
+        // cliente travado por crise mandou mensagem: LOGA (antes sumia em silêncio e o operador
+        // nunca sabia que tinha alguém esperando resposta num número travado). Não responde — a
+        // trava é intencional; só dá visibilidade pro operador atender/soltar. (123)
+        logarAlto({ evento: 'msg_em_crise', telefone: r.telefone, texto: r.texto ?? '[mídia]' });
+        continue;
+      }
       if (estaOptOut(r.telefone)) continue;
       if (/^\s*(apagar|sair|parar|stop)\s*$/i.test(r.texto ?? '')) {
         cancelarDebounce(r.telefone); cancelarNudge(r.telefone);

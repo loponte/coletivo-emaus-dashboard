@@ -12,6 +12,7 @@ import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
 import { ehCrise } from '../src/crise.js';
 import {
   registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS, mapearLid, telefonePorLidSalvo,
+  marcarCrise, travadoPorCrise, soltarCrise,
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
@@ -178,6 +179,17 @@ grupo(11, 'ehCrise: luto/perda dispara; comercial neutro e "perdi meu pedido" N�
   // e NÃO pode disparar em perda COMERCIAL (falso-positivo que queimaria a conversa):
   assert.equal(ehCrise('perdi meu pedido'), false, '"perdi meu pedido" não é crise');
   assert.equal(ehCrise('perdi o rastreio do pedido'), false, 'perda comercial não é crise');
+  // falsos positivos que travavam cliente por engano (123):
+  assert.equal(ehCrise('meu celular morreu'), false, 'aparelho que "morreu" não é crise');
+  assert.equal(ehCrise('to de luto pelo meu time kkkk'), false, 'luto de futebol não é crise');
+  assert.equal(ehCrise('fui no terminal de ônibus'), false, 'terminal de ônibus não é crise');
+  assert.equal(ehCrise('que abuso esse preço'), false, 'abuso de preço não é crise');
+  assert.equal(ehCrise('me bate uma fome agora'), false, '"me bate uma fome" não é crise');
+  // crise real que precisa continuar disparando (123):
+  assert.equal(ehCrise('pensando em suicídio'), true);
+  assert.equal(ehCrise('meu pai morreu ontem'), true, 'morte de pessoa dispara');
+  assert.equal(ehCrise('meu marido me bate'), true, 'violência doméstica dispara');
+  assert.equal(ehCrise('fui estuprada'), true);
 });
 
 // --- 12. persistência: round-trip + corte por contagem E por chars ---
@@ -566,6 +578,15 @@ grupo(27, '_preco: promocional vence quando existe; cheio só sem promoção; gu
   assert.equal(_preco({ preco_cheio: 698, preco_promocional: null }), 698, 'sem promoção (null) deveria cair no cheio');
   assert.equal(_preco({ preco_cheio: 100, preco_promocional: 0 }), 100, 'guard: promocional 0 não é preço, usa o cheio');
   assert.equal(_preco({ preco_cheio: null, preco_promocional: null }), null, 'ambos nulos deveria devolver null');
+});
+
+// --- 28. soltarCrise: release manual da trava de crise (123) ---
+grupo(28, 'soltarCrise: marca e solta a trava (release manual do 123)', () => {
+  const t = tel('CRISE');
+  marcarCrise(t);
+  assert.equal(travadoPorCrise(t), true, 'marcarCrise deveria travar');
+  soltarCrise(t);
+  assert.equal(travadoPorCrise(t), false, 'soltarCrise deveria liberar');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
