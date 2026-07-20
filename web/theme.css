@@ -1,20 +1,22 @@
 /* theme.css — Liquid Glass + aurora + light/dark, compartilhado pelas 3 páginas
    (Orgânico · Anúncios · Loja Integrada). Extraído do index.html sem alterações visuais. */
 :root {
-  --bg: #0a0713; --scroll: #2a2140; --nav-active: #fff; --hairline: rgba(255,255,255,0.07);
-  /* aurora (escuro) — roxo profundo estilo nebulosa (ref Quantix) */
-  --aur-base: #0a0713;
-  --aur-1: rgba(139,92,246,0.52); --aur-2: rgba(34,211,238,0.34);
-  --aur-3: rgba(236,72,153,0.36); --aur-4: rgba(99,102,241,0.40);
-  /* Liquid Glass — escuro roxo-vidro premium */
-  --lg-blur: 20px; --lg-sat: 190%; --lg-bri: 1.12;
-  --lg-fill-a: rgba(190,170,255,0.12); --lg-fill-b: rgba(255,255,255,0.03);
-  --lgst-a: rgba(20,14,38,0.66); --lgst-b: rgba(14,10,28,0.72);
-  --lgs-a: rgba(30,22,52,0.44); --lgs-b: rgba(22,16,40,0.50);
-  --lg-rim-top: rgba(214,200,255,0.60); --lg-rim-bot: rgba(139,92,246,0.10);
-  --lg-sheen: rgba(214,200,255,0.13);
-  --lg-shadow: 0 20px 54px -18px rgba(0,0,0,0.70);
-  --lg-inset: rgba(214,200,255,0.18); --lg-glow: rgba(139,92,246,0.18);
+  /* Plano 118: roxo-escuro minimalista. Fundo quase preto com tom arroxeado;
+     vidro chapado; brilho só onde há significado (nav ativa, alertas). */
+  --bg: #080511; --scroll: #241b38; --nav-active: #fff; --hairline: rgba(255,255,255,0.06);
+  /* aurora — presente, mas discreta: dá profundidade sem competir com os números */
+  --aur-base: #080511;
+  --aur-1: rgba(124,58,237,0.26); --aur-2: rgba(76,29,149,0.20);
+  --aur-3: rgba(139,92,246,0.16); --aur-4: rgba(88,28,135,0.22);
+  /* superfícies — quase opacas, saturação e brilho perto do neutro */
+  --lg-blur: 16px; --lg-sat: 130%; --lg-bri: 1.02;
+  --lg-fill-a: rgba(160,140,220,0.06); --lg-fill-b: rgba(255,255,255,0.02);
+  --lgst-a: rgba(14,10,26,0.86); --lgst-b: rgba(10,7,20,0.90);
+  --lgs-a: rgba(19,14,33,0.82); --lgs-b: rgba(15,11,27,0.86);
+  --lg-rim-top: rgba(190,175,235,0.20); --lg-rim-bot: rgba(139,92,246,0.05);
+  --lg-sheen: rgba(200,185,240,0.04);
+  --lg-shadow: 0 12px 32px -20px rgba(0,0,0,0.80);
+  --lg-inset: rgba(200,185,240,0.07); --lg-glow: rgba(139,92,246,0.07);
   color-scheme: dark;
 }
 html.light {
@@ -63,7 +65,9 @@ body { min-height: 100vh; background: var(--aur-base); }
     radial-gradient(1px 1px   at 7%  46%, rgba(255,255,255,0.6),   transparent);
   animation: twinkle 7s ease-in-out infinite alternate; }
 @keyframes twinkle { from { opacity: .4; } to { opacity: .95; } }
-html.light #stars { display: none; }
+/* Plano 118: estrelas desligadas — o tema minimalista não usa partículas.
+   O markup #stars continua nas páginas (aditivo); só deixa de pintar. */
+#stars { display: none; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
