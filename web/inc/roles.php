@@ -16,6 +16,7 @@ const ROLE_LABEL = [
 
 // recurso => papéis que podem acessar
 const ACCESS = [
+  'painel'   => ['admin', 'analitico', 'loja'],   // Plano 116: produção — quem gerencia a fábrica
   'organico' => ['admin', 'analitico', 'social', 'membro'],
   'anuncios' => ['admin', 'analitico', 'social'],
   'loja'     => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // leitura (proxy) — social usa no drill-down; vendedor usa no mirror de estoque (Produtos)
@@ -42,6 +43,7 @@ function gestao_sub_can(string $role, string $sub): bool {
 
 // recurso => [arquivo, rótulo, ícone lucide]
 const PAGE_META = [
+  'painel'   => ['painel.php',   'Painel Geral',   'layout-dashboard'],   // Plano 116
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
   // 'loja' => ['loja.php', 'Loja Integrada', 'shopping-bag'], — APOSENTADA (Plano 028): unificada na Gestão. ACCESS['loja'] fica (proxy de dados); apagar loja.php só depois dos Planos 029/030.
