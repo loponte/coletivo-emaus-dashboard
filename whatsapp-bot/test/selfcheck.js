@@ -16,6 +16,7 @@ import {
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
 import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '../src/catalogo_vivo.js';
+import { _preco } from '../src/loja_viva.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -556,6 +557,14 @@ grupo(26, 'mapa LID→telefone: round-trip, @lid resolve pro telefone quando map
     message: { conversation: 'aqui o telefone' }, messageTimestamp: agora(),
   }, INICIO, NOSSO_NUMERO);
   assert.equal(telefonePorLidSalvo(lidC), telC, 'classificar deveria aprender o par lidC→telC via senderPn');
+});
+
+// --- 27. _preco (121): promocional é o preço de VENDA, não o cheio (CDC art. 30) ---
+grupo(27, '_preco: promocional vence quando existe; cheio só sem promoção; guard > 0', () => {
+  assert.equal(_preco({ preco_cheio: 158, preco_promocional: 98 }), 98, 'promoção real deveria cotar o promocional');
+  assert.equal(_preco({ preco_cheio: 698, preco_promocional: null }), 698, 'sem promoção (null) deveria cair no cheio');
+  assert.equal(_preco({ preco_cheio: 100, preco_promocional: 0 }), 100, 'guard: promocional 0 não é preço, usa o cheio');
+  assert.equal(_preco({ preco_cheio: null, preco_promocional: null }), null, 'ambos nulos deveria devolver null');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
