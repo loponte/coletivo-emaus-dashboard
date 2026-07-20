@@ -163,12 +163,15 @@ function buildTopNav(active) {
       const box = el('div', 'space-y-0.5' + (dentro ? '' : ' hidden'));
       kids.forEach((k) => box.appendChild(link(k, true)));
 
-      chev.addEventListener('click', (e) => {
+      const toggle = (e) => {
         e.preventDefault(); e.stopPropagation();
         const fechado = box.classList.toggle('hidden');
         chev.setAttribute('data-lucide', fechado ? 'chevron-right' : 'chevron-down');
         if (window.lucide) lucide.createIcons();
-      });
+      };
+      // grupo puro (sem página própria, ex.: Tráfego) → clicar em qualquer ponto da
+      // linha expande; grupo COM href → só a setinha expande, o rótulo navega.
+      (no.href ? chev : head).addEventListener('click', toggle);
 
       wrap.appendChild(head); wrap.appendChild(box);
       nav.appendChild(wrap);

@@ -30,6 +30,7 @@ function panDur(s) {
 async function boot() {
   buildTopNav('painel');
   bindShellControls();
+  setIdentity({ name: 'Coletivo Emaús', sub: 'Painel Geral' });   // logo Emaús local + nome/sub (padrão das outras páginas)
   applyTheme(currentTheme(), false);
   window.__rerender = () => { if (PAN) draw(); };   // repinta gráficos ao trocar tema
   await load();
