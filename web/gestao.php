@@ -82,8 +82,6 @@
               </a>
             </div>
           </div>
-          <nav id="ges-menu" aria-label="Seções da Gestão"
-               class="flex gap-1 overflow-x-auto pb-2 -mt-1"></nav>
         </div>
       </header>
 

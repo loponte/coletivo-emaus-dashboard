@@ -7,24 +7,16 @@
    Limitações da API LI: só filtra por ?ativo= e ?sku= (exato) — nome é IGNORADO. */
 
 const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || window.__ROLE === 'vendedor'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja — vendedor NUNCA entra nessa lista, ver Plano 064/Current state)
-const GES_TABS_ALL = [
-  ['clientes',  'Clientes & Vendas', 'users'],
-  ['metas',     'Metas',             'target'],
-  ['trafego',   'Tráfego × Vendas',  'trending-up'],
-  ['produtos',  'Produtos',          'boxes'],
-  ['processos', 'Processos',         'factory'],   // Plano 111
-];
-// abas por papel: social só vê Tráfego×Vendas (2026-07-06); vendedor só vê
-// Clientes&Vendas + Produtos (reunião 2026-07-08, Plano 064) — nem um nem
-// outro veem as outras abas da Gestão.
-const ROLE_GES_TABS = {
-  social:   (k) => k === 'trafego',
-  vendedor: (k) => k === 'clientes' || k === 'vendas' || k === 'produtos',
-};
-const GES_TABS = ROLE_GES_TABS[window.__ROLE]
-  ? GES_TABS_ALL.filter(([k]) => ROLE_GES_TABS[window.__ROLE](k))
-  : GES_TABS_ALL;
-let GES_TAB = (window.__ROLE === 'social') ? 'trafego' : 'clientes';
+// Plano 117: as abas saíram do topo e viraram itens da sidebar (montados pelo
+// servidor em nav_script → window.__NAV). O front só precisa saber QUAL aba abrir:
+// vem de ?tab= na URL. A lista e o filtro por papel agora vivem em inc/roles.php (GESTAO_TABS).
+const GES_TABS_VALIDAS = ['clientes', 'metas', 'trafego', 'produtos', 'processos'];
+const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
+                     : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
+let GES_TAB = (() => {
+  const t = new URLSearchParams(location.search).get('tab');
+  return GES_TABS_VALIDAS.includes(t) ? t : GES_TAB_PADRAO;
+})();
 let LOJA = null;
 let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapshot-Mtime, Plano 096)
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
@@ -126,8 +118,7 @@ async function fetchVariacoes(parentObj) {
 }
 
 async function boot() {
-  buildTopNav('gestao');
-  buildGesMenu();
+  buildTopNav('gestao:' + GES_TAB);
   bindShellControls();
   applyTheme(currentTheme(), false);
   setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
@@ -141,31 +132,10 @@ async function boot() {
   lucide.createIcons();
 }
 
-// troca de aba num único ponto: mantém o menu do header sincronizado
+// Plano 117: a aba ativa agora é marcada na SIDEBAR (buildTopNav), não em botões do topo.
 function setGesTab(k) {
   GES_TAB = k;
-  document.querySelectorAll('.ges-btn').forEach((x) => {
-    const on = x.dataset.tab === k;
-    x.classList.toggle('bg-brand-blue', on);
-    x.classList.toggle('text-white', on);
-    x.classList.toggle('text-slate-400', !on);
-  });
   renderTab();
-}
-
-// popula o menu de abas no header (visível em todas as larguras, rolável no mobile)
-function buildGesMenu() {
-  const nav = $('ges-menu'); if (!nav) return;
-  nav.innerHTML = '';
-  GES_TABS.forEach(([k, label, ico]) => {
-    const b = el('button',
-      'ges-btn shrink-0 cursor-pointer px-3.5 py-2 text-sm rounded-lg '
-      + (k === GES_TAB ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'));
-    b.dataset.tab = k;
-    b.addEventListener('click', () => setGesTab(k));
-    b.innerHTML = `<i data-lucide="${ico}" class="w-4 h-4 inline -mt-0.5 mr-1"></i>${label}`;
-    nav.appendChild(b);
-  });
 }
 
 function scaffold() {
