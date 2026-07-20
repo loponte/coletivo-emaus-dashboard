@@ -19,15 +19,42 @@ function require_role(string $resource): array {
 }
 
 /** injeta no HTML o contexto de papel p/ o JS (menu ciente de papel + identidade + csrf).
-    Chame logo antes de <script src="app-shared.js">. */
+    Chame logo antes de <script src="app-shared.js">.
+    Plano 117: window.__NAV virou uma ÁRVORE de objetos (antes era array de
+    tuplas [href,label,ico,key]). Cada nó: {href,label,ico,key} para página, ou
+    {label,ico,children:[...]} para grupo. Grupo sem filho permitido é omitido. */
 function nav_script(array $me): void {
+  $role = $me['role'];
+
+  $noPagina = function (string $res) use ($role): ?array {
+    if (!isset(PAGE_META[$res]) || !role_can($role, $res)) return null;
+    [$file, $label, $ico] = PAGE_META[$res];
+    return ['href' => $file, 'label' => $label, 'ico' => $ico, 'key' => $res];
+  };
+
   $nav = [];
-  foreach (pages_for_role($me['role']) as $r) {
-    [$file, $label, $ico] = PAGE_META[$r];
-    $nav[] = [$file, $label, $ico, $r];
+  foreach (NAV_TREE as $item) {
+    if ($item[0] === 'page') {
+      $no = $noPagina($item[1]);
+      if ($no === null) continue;
+      if ($item[1] === 'gestao') {
+        foreach (gestao_tabs_for_role($role) as [$k, $label, $ico]) {
+          $no['children'][] = ['href' => 'gestao.php?tab=' . rawurlencode($k),
+                               'label' => $label, 'ico' => $ico, 'key' => 'gestao:' . $k];
+        }
+      }
+      $nav[] = $no;
+      continue;
+    }
+    [, $label, $ico, $filhos] = $item;
+    $kids = [];
+    foreach ($filhos as $res) { $no = $noPagina($res); if ($no !== null) $kids[] = $no; }
+    if (!$kids) continue;
+    $nav[] = ['label' => $label, 'ico' => $ico, 'children' => $kids];
   }
+
   echo '<script>'
-     . 'window.__ROLE=' . json_encode($me['role'])
+     . 'window.__ROLE=' . json_encode($role)
      . ';window.__NAV='  . json_encode($nav, JSON_UNESCAPED_UNICODE)
      . ';window.__USER=' . json_encode(['name' => $me['name'], 'email' => $me['email']], JSON_UNESCAPED_UNICODE)
      . ';window.__CSRF=' . json_encode(csrf_token())
