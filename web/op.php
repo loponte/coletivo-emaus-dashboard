@@ -53,6 +53,27 @@
           <div id="encarregado"></div>
         </div>
 
+        <div id="qtd-wrap" class="hidden space-y-3">
+          <div class="flex items-baseline justify-between gap-2">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Quantidade produzida hoje</p>
+            <span id="qtd-hint" class="text-[11px] text-slate-500"></span>
+          </div>
+
+          <div id="linha-wrap" class="hidden flex gap-2">
+            <button type="button" class="opt-btn" data-linha="0" style="flex:1;justify-content:center">Linha 1</button>
+            <button type="button" class="opt-btn" data-linha="1" style="flex:1;justify-content:center">Linha 2</button>
+          </div>
+
+          <div id="grade" class="space-y-2"></div>
+
+          <div class="flex items-center justify-between text-sm pt-1">
+            <span class="text-slate-400">Total deste lançamento</span>
+            <span id="qtd-total" class="text-white font-semibold tabular-nums">0</span>
+          </div>
+
+          <p id="excedente" class="hidden text-sm rounded-xl px-3 py-2"></p>
+        </div>
+
         <div class="space-y-2">
           <label for="obs" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Observação (opcional)</label>
           <textarea id="obs" rows="3" maxlength="500" class="inp" style="resize:none" placeholder="Algo a anotar sobre esta etapa…"></textarea>
@@ -76,6 +97,10 @@
     const ID = params.get('id') || '', T = params.get('t') || '';
     let ENC = {};
     let selSetor = null, selEnc = null;
+    // Plano 109: estado da grade de quantidade
+    let OPDATA = null;          // resposta completa de ?action=info
+    let TAMANHOS = [];          // rótulos das 7 colunas (adulto ou infantil)
+    let LINHA = 0;              // qual das 2 linhas da grade está sendo lançada
     const SETORES = [['corte','Corte'],['estamparia','Estamparia'],['costura','Costura'],['arremate','Arremate'],['estoque','Estoque']];
 
     async function api(method, url, body) {
@@ -87,6 +112,85 @@
 
     function showMsg(t) { const m = $('msg'); m.textContent = t; m.className = 'text-sm text-brand-amber'; m.classList.remove('hidden'); }
     function clearMsg() { $('msg').classList.add('hidden'); }
+
+    // Plano 109: escapa texto antes de injetar em HTML.
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+    function metaDe(linha, c) { return Number(OPDATA?.meta?.grade?.[linha]?.[c] ?? 0); }
+    function feitoDe(etapa, linha, c) { return Number(OPDATA?.produzido?.[etapa]?.[linha]?.[c] ?? 0); }
+
+    function drawGrade() {
+      if (!selSetor) { $('qtd-wrap').classList.add('hidden'); return; }
+      $('qtd-wrap').classList.remove('hidden');
+
+      const semMeta = OPDATA?.meta?.origem === 'corte' && selSetor !== 'corte'
+                      && !Object.keys(OPDATA?.meta?.grade || {}).length;
+
+      // dica de contexto
+      if (OPDATA?.meta?.origem === 'corte' && selSetor === 'corte') {
+        $('qtd-hint').textContent = 'produto Emaús — o que você cortar vira a meta';
+      } else if (semMeta) {
+        $('qtd-hint').textContent = 'aguardando o Corte definir a meta';
+      } else {
+        $('qtd-hint').textContent = 'meta · já feito';
+      }
+
+      // seletor de linha só aparece se a ficha usa as 2 linhas da grade
+      const usaDuas = metaDe(1, 0) > 0 || Object.keys(OPDATA?.meta?.grade?.[1] || {}).length > 0;
+      $('linha-wrap').classList.toggle('hidden', !usaDuas);
+      document.querySelectorAll('#linha-wrap .opt-btn').forEach((b) =>
+        b.classList.toggle('active', Number(b.dataset.linha) === LINHA));
+
+      $('grade').innerHTML = TAMANHOS.map((rotulo, c) => {
+        const meta  = metaDe(LINHA, c);
+        const feito = feitoDe(selSetor, LINHA, c);
+        const falta = meta > 0 ? Math.max(0, meta - feito) : 0;
+        const alvo  = meta > 0 ? `${feito}/${meta}` : (feito > 0 ? String(feito) : '—');
+        const cor   = meta > 0 && feito > meta ? 'text-brand-amber'
+                    : (meta > 0 && feito >= meta ? 'text-emerald-400' : 'text-slate-500');
+        return `<div class="flex items-center gap-3">
+          <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">${esc(rotulo)}</span>
+          <span class="w-20 shrink-0 text-xs tabular-nums ${cor}">${esc(alvo)}</span>
+          <input type="number" inputmode="numeric" min="0" max="2000" step="1"
+                 class="inp qtd-inp" data-c="${c}" placeholder="0"
+                 aria-label="Quantidade produzida no tamanho ${esc(rotulo)}"
+                 ${falta > 0 ? `data-falta="${falta}"` : ''} />
+        </div>`;
+      }).join('');
+
+      document.querySelectorAll('.qtd-inp').forEach((i) => i.addEventListener('input', recalcTotal));
+      recalcTotal();
+      drawExcedente();
+    }
+
+    function lerQtds() {
+      const q = new Array(TAMANHOS.length).fill(0);
+      document.querySelectorAll('.qtd-inp').forEach((i) => {
+        const n = parseInt(i.value, 10);
+        q[Number(i.dataset.c)] = Number.isFinite(n) ? n : 0;
+      });
+      return q;
+    }
+
+    function recalcTotal() {
+      $('qtd-total').textContent = String(lerQtds().reduce((a, b) => a + b, 0));
+    }
+
+    // Plano 109: excedente de corte. A meta dos OUTROS setores continua sendo a
+    // da ficha — o excedente é aviso, nunca é somado à meta de ninguém.
+    function drawExcedente() {
+      const ex = Number(OPDATA?.excedente?.total ?? 0);
+      const box = $('excedente');
+      if (ex <= 0) { box.classList.add('hidden'); return; }
+      box.className = 'text-sm rounded-xl px-3 py-2 text-brand-amber';
+      box.style.background = 'rgba(245,158,11,.12)';
+      box.style.border = '1px solid rgba(245,158,11,.35)';
+      box.textContent = selSetor === 'corte'
+        ? `Você cortou ${ex} peça${ex > 1 ? 's' : ''} além da meta da ficha. Está registrado.`
+        : `O Corte fez ${ex} peça${ex > 1 ? 's' : ''} a mais. Sua meta continua a da ficha.`;
+      box.classList.remove('hidden');
+    }
 
     function pickSetor(k) {
       selSetor = k; selEnc = null;
@@ -108,6 +212,13 @@
         e.currentTarget.classList.add('active'); clearMsg();
       });
       clearMsg();
+      LINHA = 0;
+      drawGrade();
+      if (!$('linha-wrap').dataset.bound) {
+        $('linha-wrap').dataset.bound = '1';
+        document.querySelectorAll('#linha-wrap .opt-btn').forEach((b) =>
+          b.addEventListener('click', () => { LINHA = Number(b.dataset.linha); drawGrade(); }));
+      }
       if (window.lucide) lucide.createIcons();
     }
 
@@ -115,6 +226,8 @@
       const d = await api('GET', `api/op.php?action=info&id=${encodeURIComponent(ID)}&t=${encodeURIComponent(T)}`);
       if (!d.ok) { $('op-meta').innerHTML = `<span class="text-brand-red">${d.message || 'Link inválido.'}</span>`; return; }
       ENC = d.op.encarregados || {};
+      OPDATA = d.op;
+      TAMANHOS = d.op.tamanhos || ['PP','P','M','G','GG','XG','XG2'];
       const title = [d.op.cliente, d.op.nome].filter(Boolean).join(' · ') || 'OP';
       $('op-meta').innerHTML = `<p class="text-white font-semibold">${title}</p>` +
         (d.op.ref ? `<p class="text-xs text-slate-500">Ref: ${d.op.ref}</p>` : '');
@@ -132,13 +245,37 @@
     $('confirmar').addEventListener('click', async () => {
       if (!selSetor) return showMsg('Escolha o setor.');
       if (!selEnc)   return showMsg('Confirme o encarregado.');
+
+      const qtds  = lerQtds();
+      const soma  = qtds.reduce((a, b) => a + b, 0);
+      const obs   = $('obs').value;
       $('confirmar').disabled = true;
-      const d = await api('POST', 'api/op.php', { action: 'confirmar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, obs: $('obs').value });
+
+      // 1) marca que chegou (comportamento original — sempre acontece)
+      const d = await api('POST', 'api/op.php', { action: 'confirmar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, obs });
       if (!d.ok) { showMsg(d.message || 'Erro ao confirmar.'); $('confirmar').disabled = false; return; }
+
+      // 2) lança a quantidade do dia, se digitada. Zero é válido: o encarregado
+      //    pode só estar marcando que a peça chegou nele.
+      let apontou = null;
+      if (soma > 0) {
+        apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, linha: LINHA, qtds, obs });
+        if (!apontou.ok) {
+          showMsg((apontou.message || 'Erro ao lançar a quantidade.') + ' A chegada foi registrada.');
+          $('confirmar').disabled = false;
+          return;
+        }
+      }
+
       $('form').classList.add('hidden');
       const hoje = new Date().toLocaleDateString('pt-BR');
-      $('success-text').textContent = `Etapa ${SETORES.find(([k]) => k === d.etapa)?.[1] || d.etapa} confirmada por ${d.encarregado}`;
-      $('success-sub').textContent = d.status === 'concluida' ? `OP concluída em ${hoje} — segue para o estoque.` : `Registrado em ${hoje}.`;
+      const nomeSetor = SETORES.find(([k]) => k === d.etapa)?.[1] || d.etapa;
+      $('success-text').textContent = apontou
+        ? `${nomeSetor}: ${apontou.total} peça${apontou.total > 1 ? 's' : ''} lançada${apontou.total > 1 ? 's' : ''} por ${d.encarregado}`
+        : `Etapa ${nomeSetor} confirmada por ${d.encarregado}`;
+      $('success-sub').textContent = d.status === 'concluida'
+        ? `OP concluída em ${hoje} — segue para o estoque.`
+        : `Registrado em ${hoje}.`;
       $('success').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     });
