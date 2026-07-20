@@ -72,6 +72,12 @@
           </div>
 
           <p id="excedente" class="hidden text-sm rounded-xl px-3 py-2"></p>
+
+          <div id="confere-wrap" class="hidden space-y-3">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Conferência do estoque</p>
+            <div id="confere" class="space-y-1.5"></div>
+            <p id="confere-veredito" class="text-sm rounded-xl px-3 py-2"></p>
+          </div>
         </div>
 
         <div class="space-y-2">
@@ -159,9 +165,13 @@
         </div>`;
       }).join('');
 
-      document.querySelectorAll('.qtd-inp').forEach((i) => i.addEventListener('input', recalcTotal));
+      document.querySelectorAll('.qtd-inp').forEach((i) => i.addEventListener('input', () => {
+        recalcTotal();
+        if (selSetor === 'estoque') drawConferePrevia();   // Plano 110
+      }));
       recalcTotal();
       drawExcedente();
+      drawConfere();     // Plano 110
     }
 
     function lerQtds() {
@@ -190,6 +200,91 @@
         ? `Você cortou ${ex} peça${ex > 1 ? 's' : ''} além da meta da ficha. Está registrado.`
         : `O Corte fez ${ex} peça${ex > 1 ? 's' : ''} a mais. Sua meta continua a da ficha.`;
       box.classList.remove('hidden');
+    }
+
+    // Plano 110: o que DEVERIA chegar no estoque, por tamanho.
+    // Regra: a referência é a meta (grade da ficha, ou o que o Corte definiu
+    // no caso de produto Emaús). NÃO é o que a Costura fez — se a Costura
+    // errou, o estoque tem que ver a diferença contra o pedido original.
+    function esperadoDe(linha, c) { return metaDe(linha, c); }
+
+    // Plano 110: divergência do estoque por tamanho.
+    // Retorna [{ rotulo, esperado, recebido, dif }] só das linhas com algum dado.
+    function calcDivergencia(linha) {
+      const out = [];
+      for (let c = 0; c < TAMANHOS.length; c++) {
+        const esperado = esperadoDe(linha, c);
+        const recebido = feitoDe('estoque', linha, c);
+        if (esperado === 0 && recebido === 0) continue;
+        out.push({ rotulo: TAMANHOS[c], esperado, recebido, dif: recebido - esperado });
+      }
+      return out;
+    }
+
+    function drawConfere() {
+      const box = $('confere-wrap');
+      // só o Estoque confere
+      if (selSetor !== 'estoque') { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+
+      const linhas = calcDivergencia(LINHA);
+      if (!linhas.length) {
+        $('confere').innerHTML = '<p class="text-sm text-slate-500">Sem quantidade lançada ainda nesta ficha.</p>';
+        $('confere-veredito').className = 'hidden';
+        return;
+      }
+
+      $('confere').innerHTML = linhas.map((l) => {
+        const cor = l.dif === 0 ? 'text-emerald-400' : (l.dif < 0 ? 'text-brand-red' : 'text-brand-amber');
+        const sinal = l.dif === 0 ? 'ok' : (l.dif > 0 ? `+${l.dif}` : String(l.dif));
+        return `<div class="flex items-center gap-3 text-sm">
+          <span class="w-12 shrink-0 font-semibold text-slate-300">${esc(l.rotulo)}</span>
+          <span class="flex-1 tabular-nums text-slate-400">${l.recebido} de ${l.esperado}</span>
+          <span class="w-14 text-right tabular-nums font-semibold ${cor}">${esc(sinal)}</span>
+        </div>`;
+      }).join('');
+
+      const falta  = linhas.reduce((a, l) => a + (l.dif < 0 ? -l.dif : 0), 0);
+      const sobra  = linhas.reduce((a, l) => a + (l.dif > 0 ?  l.dif : 0), 0);
+      const v = $('confere-veredito');
+      if (falta === 0 && sobra === 0) {
+        v.className = 'text-sm rounded-xl px-3 py-2 text-emerald-400';
+        v.style.background = 'rgba(16,185,129,.12)';
+        v.style.border = '1px solid rgba(16,185,129,.35)';
+        v.textContent = 'Quantidade confere com a ficha.';
+      } else {
+        const parte = [];
+        if (falta) parte.push(`faltam ${falta}`);
+        if (sobra) parte.push(`sobram ${sobra}`);
+        v.className = 'text-sm rounded-xl px-3 py-2 text-brand-amber';
+        v.style.background = 'rgba(245,158,11,.12)';
+        v.style.border = '1px solid rgba(245,158,11,.35)';
+        v.textContent = `Divergência: ${parte.join(' e ')} peça(s). Anote o motivo na observação antes de confirmar.`;
+      }
+      v.classList.remove('hidden');
+    }
+
+    // Plano 110: prévia — soma o que já foi lançado com o que está sendo
+    // digitado agora, para a divergência reagir enquanto a Milena preenche.
+    function drawConferePrevia() {
+      const digitado = lerQtds();
+      const linhas = [];
+      for (let c = 0; c < TAMANHOS.length; c++) {
+        const esperado = esperadoDe(LINHA, c);
+        const recebido = feitoDe('estoque', LINHA, c) + (digitado[c] || 0);
+        if (esperado === 0 && recebido === 0) continue;
+        linhas.push({ rotulo: TAMANHOS[c], esperado, recebido, dif: recebido - esperado });
+      }
+      if (!linhas.length) return;
+      $('confere').innerHTML = linhas.map((l) => {
+        const cor = l.dif === 0 ? 'text-emerald-400' : (l.dif < 0 ? 'text-brand-red' : 'text-brand-amber');
+        const sinal = l.dif === 0 ? 'ok' : (l.dif > 0 ? `+${l.dif}` : String(l.dif));
+        return `<div class="flex items-center gap-3 text-sm">
+          <span class="w-12 shrink-0 font-semibold text-slate-300">${esc(l.rotulo)}</span>
+          <span class="flex-1 tabular-nums text-slate-400">${l.recebido} de ${l.esperado}</span>
+          <span class="w-14 text-right tabular-nums font-semibold ${cor}">${esc(sinal)}</span>
+        </div>`;
+      }).join('');
     }
 
     function pickSetor(k) {
