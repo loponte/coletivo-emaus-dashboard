@@ -55,8 +55,14 @@
 
         <div id="qtd-wrap" class="hidden space-y-3">
           <div class="flex items-baseline justify-between gap-2">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Quantidade produzida hoje</p>
+            <p id="qtd-titulo" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Quantidade produzida hoje</p>
             <span id="qtd-hint" class="text-[11px] text-slate-500"></span>
+          </div>
+
+          <!-- Plano Option B: adicionar (padrão) ou corrigir/tirar peças (delta negativo) -->
+          <div id="modo-wrap" class="flex gap-2">
+            <button type="button" class="opt-btn active" data-modo="add" style="flex:1;justify-content:center">Adicionar</button>
+            <button type="button" class="opt-btn" data-modo="tirar" style="flex:1;justify-content:center">Corrigir (tirar)</button>
           </div>
 
           <div id="linha-wrap" class="hidden flex gap-2">
@@ -107,6 +113,7 @@
     let OPDATA = null;          // resposta completa de ?action=info
     let TAMANHOS = [];          // rótulos das 7 colunas (adulto ou infantil)
     let LINHA = 0;              // qual das 2 linhas da grade está sendo lançada
+    let MODO  = 'add';          // 'add' (produzir) | 'tirar' (corrigir p/ baixo, delta negativo)
     const SETORES = [['corte','Corte'],['estamparia','Estamparia'],['costura','Costura'],['arremate','Arremate'],['estoque','Estoque']];
 
     async function api(method, url, body) {
@@ -148,6 +155,12 @@
       document.querySelectorAll('#linha-wrap .opt-btn').forEach((b) =>
         b.classList.toggle('active', Number(b.dataset.linha) === LINHA));
 
+      // modo add/tirar
+      const TIRAR = MODO === 'tirar';
+      document.querySelectorAll('#modo-wrap .opt-btn').forEach((b) =>
+        b.classList.toggle('active', b.dataset.modo === MODO));
+      $('qtd-titulo').textContent = TIRAR ? 'Corrigir — quantas tirar' : 'Quantidade produzida hoje';
+
       $('grade').innerHTML = TAMANHOS.map((rotulo, c) => {
         const meta  = metaDe(LINHA, c);
         const feito = feitoDe(selSetor, LINHA, c);
@@ -155,12 +168,13 @@
         const alvo  = meta > 0 ? `${feito}/${meta}` : (feito > 0 ? String(feito) : '—');
         const cor   = meta > 0 && feito > meta ? 'text-brand-amber'
                     : (meta > 0 && feito >= meta ? 'text-emerald-400' : 'text-slate-500');
+        // tirar: nunca abaixo de 0 → o teto é o que já foi feito; tamanho sem nada feito fica travado
         return `<div class="flex items-center gap-3">
           <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">${esc(rotulo)}</span>
           <span class="w-20 shrink-0 text-xs tabular-nums ${cor}">${esc(alvo)}</span>
-          <input type="number" inputmode="numeric" min="0" max="2000" step="1"
-                 class="inp qtd-inp" data-c="${c}" placeholder="0"
-                 aria-label="Quantidade produzida no tamanho ${esc(rotulo)}"
+          <input type="number" inputmode="numeric" min="0" max="${TIRAR ? feito : 2000}" step="1"
+                 class="inp qtd-inp" data-c="${c}" placeholder="0" ${TIRAR && feito === 0 ? 'disabled' : ''}
+                 aria-label="${TIRAR ? 'Tirar do tamanho' : 'Quantidade produzida no tamanho'} ${esc(rotulo)}"
                  ${falta > 0 ? `data-falta="${falta}"` : ''} />
         </div>`;
       }).join('');
@@ -184,7 +198,8 @@
     }
 
     function recalcTotal() {
-      $('qtd-total').textContent = String(lerQtds().reduce((a, b) => a + b, 0));
+      const s = lerQtds().reduce((a, b) => a + b, 0);
+      $('qtd-total').textContent = (MODO === 'tirar' && s > 0 ? '−' : '') + String(s);
     }
 
     // Plano 109: excedente de corte. A meta dos OUTROS setores continua sendo a
@@ -333,6 +348,8 @@
           <span class="flex-1">${label}</span>${done ? '<span class="text-[11px] text-emerald-400">feito</span>' : ''}</button>`;
       }).join('');
       document.querySelectorAll('#setores .opt-btn').forEach((b) => b.addEventListener('click', () => pickSetor(b.dataset.k)));
+      document.querySelectorAll('#modo-wrap .opt-btn').forEach((b) =>
+        b.addEventListener('click', () => { MODO = b.dataset.modo; drawGrade(); }));
       $('form').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     }
@@ -341,9 +358,10 @@
       if (!selSetor) return showMsg('Escolha o setor.');
       if (!selEnc)   return showMsg('Confirme o encarregado.');
 
-      const qtds  = lerQtds();
-      const soma  = qtds.reduce((a, b) => a + b, 0);
-      const obs   = $('obs').value;
+      const qtds   = lerQtds();
+      const soma   = qtds.reduce((a, b) => a + b, 0);
+      const enviar = MODO === 'tirar' ? qtds.map((x) => -x) : qtds;   // corrigir = delta negativo
+      const obs    = $('obs').value;
       $('confirmar').disabled = true;
 
       // 1) marca que chegou (comportamento original — sempre acontece)
@@ -354,7 +372,7 @@
       //    pode só estar marcando que a peça chegou nele.
       let apontou = null;
       if (soma > 0) {
-        apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, linha: LINHA, qtds, obs });
+        apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, linha: LINHA, qtds: enviar, obs });
         if (!apontou.ok) {
           showMsg((apontou.message || 'Erro ao lançar a quantidade.') + ' A chegada foi registrada.');
           $('confirmar').disabled = false;
@@ -365,8 +383,11 @@
       $('form').classList.add('hidden');
       const hoje = new Date().toLocaleDateString('pt-BR');
       const nomeSetor = SETORES.find(([k]) => k === d.etapa)?.[1] || d.etapa;
+      const nAp = apontou ? Math.abs(apontou.total) : 0, plAp = nAp > 1 ? 's' : '';
       $('success-text').textContent = apontou
-        ? `${nomeSetor}: ${apontou.total} peça${apontou.total > 1 ? 's' : ''} lançada${apontou.total > 1 ? 's' : ''} por ${d.encarregado}`
+        ? (apontou.total < 0
+            ? `${nomeSetor}: ${nAp} peça${plAp} corrigida${plAp} (retirada${plAp}) por ${d.encarregado}`
+            : `${nomeSetor}: ${nAp} peça${plAp} lançada${plAp} por ${d.encarregado}`)
         : `Etapa ${nomeSetor} confirmada por ${d.encarregado}`;
       $('success-sub').textContent = d.status === 'concluida'
         ? `OP concluída em ${hoje} — segue para o estoque.`
