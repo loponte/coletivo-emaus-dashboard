@@ -488,5 +488,19 @@ grupo(23, 'allowlist aceita identidade @lid autorizada e mantém namespaces sepa
   assert.equal(numeroPermitido(null), false, 'fail-closed: null nunca é permitido');
 });
 
+// --- 24. guarda deixa passar negação honesta de promoção, sem afrouxar oferta inventada (113) ---
+grupo(24, 'guarda: negação honesta de promoção passa; cupom/código inventado continua bloqueado', () => {
+  const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+
+  assert.equal(filtrarSaida('não tem promoção rolando agora não', [], SP).ok, true);
+  assert.equal(filtrarSaida('no momento não temos nenhum desconto', [], SP).ok, true);
+  assert.equal(filtrarSaida('promoção fixa a gente não tem', [], SP).ok, true);
+
+  assert.equal(filtrarSaida('usa o cupom PROMO20', [], SP).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida('usa o cupom BLACK50', [], SP).motivo, 'oferta_inventada');
+
+  assert.equal(filtrarSaida('usa o meu cupom lop10, ele dá 10% de desconto em qualquer produto', [], SP).ok, true);
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
