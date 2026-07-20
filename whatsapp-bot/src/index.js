@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { classificar } from './mensagem.js';
-import { numeroPermitido } from './allowlist.js';
+import { numeroPermitido, telefonesDaAllowlist } from './allowlist.js';
 import { responder, limparEntrada, VOZ_LOPONTE, INSTRUCOES_SDR } from './conversa.js';
 import { filtrarSaida, MSG_FALLBACK_BLOQUEIO } from './guarda.js';
 import { ehCrise, tratarCrise } from './crise.js';
@@ -17,7 +17,7 @@ import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from 
 import { comTravaPorChave } from './trava.js';
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
-  nudgeJaEnviado, marcarNudgeEnviado,
+  nudgeJaEnviado, marcarNudgeEnviado, mapearLid,
 } from './persistencia.js';
 import {
   humanoNoComando, assumirHumano, rearmarRetomadas, agendarNudge, cancelarNudge,
@@ -196,6 +196,21 @@ const INICIO = Date.now();
 let NOSSO_NUMERO = null;
 let tentativas = 0;
 
+// Resolve o LID de cada telefone da allowlist e persiste o par (120). Assim uma msg @lid de um
+// número conhecido é reconhecida pelo telefone, mesmo que o WA nunca mande o senderPn.
+async function resolverLidsDaAllowlist(sock) {
+  for (const tel of telefonesDaAllowlist()) {
+    try {
+      const r = await sock.onWhatsApp(tel);
+      const lidJid = r?.[0]?.lid;                       // ex.: "4574307954817@lid"
+      const lidUser = lidJid ? String(lidJid).split('@')[0] : null;
+      if (lidUser) { mapearLid(lidUser, tel); logarAlto({ evento: 'lid_resolvido', telefone: tel, lid: lidUser }); }
+    } catch (e) {
+      logarAlto({ evento: 'erro_resolver_lid', telefone: tel, erro: String(e) });
+    }
+  }
+}
+
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   let version;   // undefined → baileys usa a embutida (fallback offline); embutida velha = WA rejeita registro novo
@@ -229,6 +244,7 @@ async function start() {
       tentativas = 0;
       console.log('conectado');
       rearmarRetomadas(tel => retomar(sock, tel));   // 1×: timers em memória não sobrevivem a restart
+      resolverLidsDaAllowlist(sock).catch(e => logarAlto({ evento: 'erro_resolver_lid', erro: String(e) }));
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS conversas (
 CREATE TABLE IF NOT EXISTS optout      (telefone TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS msgs_bot    (id TEXT PRIMARY KEY, ts INTEGER NOT NULL);  -- ids que o BOT enviou
 CREATE TABLE IF NOT EXISTS msgs_vistas (id TEXT PRIMARY KEY, ts INTEGER NOT NULL);  -- dedupe de re-entrega
+CREATE TABLE IF NOT EXISTS lid_telefone (lid TEXT PRIMARY KEY, telefone TEXT NOT NULL);  -- 120
 `);
 
 const MAX_HIST_REGISTROS = 20;
@@ -68,6 +69,18 @@ export const registrarEnvioDoBot = id => qRegBot.run(id, Date.now());
 export const foiOBotQueEnviou    = id => !!id && !!qEhBot.get(id);
 /** dedupe de ENTREGA: o WhatsApp re-entrega (retry, fila offline). Sem isso a fala do Lucas vira 2 turnos. */
 export const jaProcessada = id => !!id && qVista.run(id, Date.now()).changes === 0;
+
+// --- mapa LID→telefone (120): descobre o telefone canônico de uma identidade @lid.
+// A chave é o `user` do jid @lid (só dígitos, sem o sufixo). O valor é o telefone real.
+const qMapLid = db.prepare(`
+  INSERT INTO lid_telefone (lid, telefone) VALUES (?1, ?2)
+  ON CONFLICT(lid) DO UPDATE SET telefone = ?2
+`);
+const qLid = db.prepare('SELECT telefone FROM lid_telefone WHERE lid = ?');
+/** grava/atualiza o par. `lidUser` = dígitos do @lid; `telefone` = telefone real (só dígitos). */
+export const mapearLid = (lidUser, telefone) => { if (lidUser && telefone) qMapLid.run(lidUser, telefone); };
+/** telefone canônico de um lidUser, ou null se nunca foi resolvido. */
+export const telefonePorLidSalvo = lidUser => (lidUser && qLid.get(lidUser)?.telefone) || null;
 
 // --- handover (Step 8) ---
 const qHumano = db.prepare(`

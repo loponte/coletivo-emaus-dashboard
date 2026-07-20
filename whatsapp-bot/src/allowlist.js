@@ -8,3 +8,8 @@ const norm = s => {
 };
 export const numeroPermitido = tel => !!tel &&
   (process.env.BOT_ALLOWLIST || '').split(',').map(norm).filter(Boolean).includes(norm(tel));
+
+/** Só os TELEFONES da allowlist (descarta entradas lid: literais). Pro boot resolver o LID
+ * de cada um via onWhatsApp (120). */
+export const telefonesDaAllowlist = () =>
+  (process.env.BOT_ALLOWLIST || '').split(',').map(norm).filter(t => t && !t.startsWith('lid:'));

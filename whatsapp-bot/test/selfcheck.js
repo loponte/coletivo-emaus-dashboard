@@ -11,7 +11,7 @@ import { numeroPermitido } from '../src/allowlist.js';
 import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
 import { ehCrise } from '../src/crise.js';
 import {
-  registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS,
+  registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS, mapearLid, telefonePorLidSalvo,
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
@@ -515,6 +515,47 @@ grupo(25, 'index.js: rede de segurança contra rejeição não tratada + caminho
   assert.ok(src.includes('erro_upsert'), 'caminho A (handler de mensagens) deveria logar erro_upsert');
   assert.ok(src.includes('erro_nudge'), 'caminho B (callback do nudge) deveria logar erro_nudge');
   assert.ok(src.includes('erro_reconexao'), 'caminho C (reconexão) deveria logar erro_reconexao');
+});
+
+// --- 26. mapa LID→telefone (120): round-trip, resolução via classificar(), aprendizado via senderPn ---
+grupo(26, 'mapa LID→telefone: round-trip, @lid resolve pro telefone quando mapeado, aprendizado via senderPn', () => {
+  const NOSSO_NUMERO = '5511900000000';
+  const INICIO = Date.now() - 1000;
+  const agora = () => Math.floor(Date.now() / 1000);
+  const lidA = `runA${RUN}`, lidB = `runB${RUN}`, lidC = `runC${RUN}`;
+  const telA = tel('LID26A'), telB = tel('LID26B');
+  // telC vai dentro de um senderPn de verdade → telefoneDe() faz .replace(/\D/g, ''); precisa
+  // ser só dígitos (tel() tem letras do RUN em base36), senão o telefone aprendido não bate
+  // com o esperado. Mesmo motivo pelo qual os grupos 14/15 usam literais numéricos fixos.
+  const telC = `5511977${Date.now().toString().slice(-6)}`;
+
+  // 1. round-trip direto do mapa
+  assert.equal(telefonePorLidSalvo(lidA), null, 'lidUser nunca mapeado deveria devolver null');
+  mapearLid(lidA, telA);
+  assert.equal(telefonePorLidSalvo(lidA), telA);
+
+  // 2. classificar @lid de lidUser NÃO mapeado → identidade lid:<id>
+  const rNaoMapeado = classificar({
+    key: { remoteJid: `${lidB}@lid`, fromMe: false, id: msgId('LID26-1') },
+    message: { conversation: 'oi' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rNaoMapeado.telefone, `lid:${lidB}`, 'lidUser sem mapa deveria cair em lid:<id>');
+
+  // 3. mapear e classificar de novo → identidade vira o telefone
+  mapearLid(lidB, telB);
+  const rMapeado = classificar({
+    key: { remoteJid: `${lidB}@lid`, fromMe: false, id: msgId('LID26-2') },
+    message: { conversation: 'oi de novo' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rMapeado.telefone, telB, 'lidUser mapeado deveria resolver pro telefone');
+
+  // 4. aprendizado: msg @lid que traz o telefone real via senderPn ensina o mapa sozinho
+  assert.equal(telefonePorLidSalvo(lidC), null, 'lidC não deveria estar mapeado antes do aprendizado');
+  classificar({
+    key: { remoteJid: `${lidC}@lid`, fromMe: false, id: msgId('LID26-3'), senderPn: `${telC}@s.whatsapp.net` },
+    message: { conversation: 'aqui o telefone' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(telefonePorLidSalvo(lidC), telC, 'classificar deveria aprender o par lidC→telC via senderPn');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
