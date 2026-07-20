@@ -159,8 +159,9 @@ let METAS_SUB = 'metas';      // metas | top | perfil | cupons
 let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
 const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (por operador, localStorage)
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
-let CUP_JAN = '30';            // janela da sub-aba Cupons: 30 | 90 | tudo (Plano 070)
+let CUP_JAN = '30';            // janela da sub-aba Cupons: 7 | 30 | 90 | tudo | custom (Planos 070/119)
 let CUP_DATA = null;           // cache do fetch de api/cupons.php — PRÓPRIO, fora de METAS_DATA (trocar janela refaz o fetch)
+let CUP_DE = null, CUP_ATE = null;   // Plano 119: usados só quando CUP_JAN === 'custom'
 
 const metaAnualBase = () => (METAS_DATA ? (METAS_DATA.meta_anual_base || 0) : 0);
 function metaAnualOverride() { const v = parseFloat(localStorage.getItem(METAS_KEY) || ''); return (isFinite(v) && v > 0) ? v : null; }
@@ -383,11 +384,16 @@ function metasSubCupons() {
 
 async function fetchCupons() {
   const box = $('metas-body'); if (!box) return;
-  const jan = CUP_JAN;
+  const jan = CUP_JAN, cde = CUP_DE, cate = CUP_ATE;
   box.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
-  const j = await fetch(`api/cupons.php?janela=${jan}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  const qs = (jan === 'custom' && cde && cate)
+    ? `de=${encodeURIComponent(cde)}&ate=${encodeURIComponent(cate)}`
+    : `janela=${encodeURIComponent(jan)}`;
+  const j = await fetch(`api/cupons.php?${qs}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
   // guarda de corrida: o await volta depois de trocar de aba/janela (idioma de :204 e :333)
-  if (GES_TAB !== 'metas' || METAS_SUB !== 'cupons' || jan !== CUP_JAN || !box.isConnected) return;
+  // Plano 119: as datas entram na guarda — trocar só o intervalo também invalida a resposta.
+  if (GES_TAB !== 'metas' || METAS_SUB !== 'cupons' || jan !== CUP_JAN
+      || cde !== CUP_DE || cate !== CUP_ATE || !box.isConnected) return;
   if (!j || j.ok === false) {
     const awaiting = j && j.status === 'awaiting';
     box.innerHTML = `<div class="card rounded-2xl p-4"><p class="text-sm ${awaiting ? 'text-slate-500' : 'text-brand-red'} py-2">${awaiting ? 'Banco de clientes ainda não publicado no servidor.' : 'Não consegui carregar os cupons agora.'}</p></div>`;
@@ -427,8 +433,20 @@ function drawCupons() {
   const semVenda = rank.filter((r) => r.receita === 0);
   const maxRec = Math.max(1, ...venderam.map((r) => r.receita || 0));   // o mesmo Math.max(1,…) de :259 — guarda contra maxRec=0 (NaN%)
 
-  const winBtns = [['30', '30d'], ['90', '90d'], ['tudo', 'Tudo']].map(([k, label]) =>
+  // Plano 119: 7/30/90/Tudo + Personalizado
+  const winBtns = [['7', '7d'], ['30', '30d'], ['90', '90d'], ['tudo', 'Tudo'], ['custom', 'Personalizado']].map(([k, label]) =>
     `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
+
+  // Plano 119: campos de data só aparecem na janela personalizada. Os valores vêm
+  // do que o BACKEND aplicou (d.de/d.ate), não do que foi digitado.
+  const cupRange = CUP_JAN === 'custom'
+    ? `<div class="flex flex-wrap items-center gap-2 mt-2">
+         <input type="date" id="cup-de"  value="${esc(CUP_DE  || d.de  || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
+         <span class="text-slate-500 text-sm">até</span>
+         <input type="date" id="cup-ate" value="${esc(CUP_ATE || d.ate || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
+         <button id="cup-go" class="min-h-11 px-3 text-sm rounded-lg bg-brand-blue text-white cursor-pointer">Aplicar</button>
+       </div>`
+    : '';
 
   // faixa de alerta — só renderiza se houver alerta. Copy derivada do dado (§0.5): nunca fixa.
   // Os TRÊS blocos são independentes e cada título conta SÓ a sua categoria: contar
@@ -550,6 +568,7 @@ function drawCupons() {
       <div class="flex flex-wrap items-center gap-2">
         <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Janela">${winBtns}</div>
       </div>
+      ${cupRange}
       <p class="text-[12px] text-slate-400 mt-2">Cupom não existe nos pedidos importados de planilha (2021 a 04/2026). O ranking cobre 2013–2020 e de 05/04/2026 em diante.</p>
     </div>
     <div class="card rounded-2xl p-4 mb-3">
@@ -592,7 +611,22 @@ function drawCupons() {
         : '<p class="text-sm text-slate-500 py-2">Nenhum cupom usado nessa janela.</p>'}
     </div>`;
 
-  document.querySelectorAll('.cwin-btn').forEach((b) => b.addEventListener('click', () => { CUP_JAN = b.dataset.cwin; fetchCupons(); }));
+  // Plano 119: trocar de janela refaz o fetch. 'custom' só dispara ao clicar Aplicar.
+  document.querySelectorAll('.cwin-btn').forEach((b) => b.addEventListener('click', () => {
+    CUP_JAN = b.dataset.cwin;
+    if (CUP_JAN === 'custom') {
+      CUP_DE = CUP_DE || CUP_DATA?.de || null;
+      CUP_ATE = CUP_ATE || CUP_DATA?.ate || null;
+      if (!CUP_DE || !CUP_ATE) { drawCupons(); return; }   // só mostra os campos; espera o Aplicar
+    }
+    fetchCupons();
+  }));
+  const cupGo = $('cup-go');
+  if (cupGo) cupGo.addEventListener('click', () => {
+    const de = $('cup-de').value, ate = $('cup-ate').value;
+    if (!de || !ate) return;
+    CUP_DE = de; CUP_ATE = ate; fetchCupons();
+  });
   lucide.createIcons();
 }
 
