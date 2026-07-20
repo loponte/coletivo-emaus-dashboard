@@ -4,10 +4,12 @@
    e todos os helpers de Chart.js. Cada página carrega este arquivo ANTES do seu app-<página>.js. */
 
 const C = {
-  blue: '#3b82f6', violet: '#8b5cf6', amber: '#f59e0b', pink: '#ec4899',
-  green: '#10b981', red: '#ef4444', cyan: '#22d3ee', slate: '#94a3b8',
-  grid: 'rgba(255,255,255,0.06)', text: '#cbd5e1',
-  tooltipBg: '#0a0f1c', tooltipText: '#e2e8f0',
+  blue: '#60a5fa', violet: '#a78bfa', amber: '#fbbf24', pink: '#f472b6',
+  green: '#34d399', red: '#f87171', cyan: '#67e8f9', slate: '#94a3b8',
+  // Plano 118: tons um passo mais claros que os brand-* porque o fundo ficou
+  // mais escuro — a série do gráfico precisa de contraste contra #080511.
+  grid: 'rgba(255,255,255,0.05)', text: '#c7c2d8',
+  tooltipBg: '#120c24', tooltipText: '#e8e4f2',
 };
 
 const THEME_KEY = 'emaus-theme';
