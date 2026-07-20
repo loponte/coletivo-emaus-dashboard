@@ -240,22 +240,23 @@ grupo(15, 'classificar em chat @lid sem senderPn: identidade lid:<id>, telefone 
   const NOSSO_NUMERO = '5511977097519';
   const INICIO = Date.now() - 1000;
   const agora = () => Math.floor(Date.now() / 1000);
+  const LID_FRIO = `runL15${RUN}`;   // LID único por execução, garantidamente fora do mapa lid→telefone (122)
 
   // 1. cliente em chat lid SEM senderPn (WA não mandou o número) → identidade lid:<id>
   const rCliente = classificar({
-    key: { remoteJid: '4574307954817@lid', fromMe: false, id: msgId('LIDSEM1') },
+    key: { remoteJid: `${LID_FRIO}@lid`, fromMe: false, id: msgId('LIDSEM1') },
     message: { conversation: 'oi' }, messageTimestamp: agora(),
   }, INICIO, NOSSO_NUMERO);
   assert.equal(rCliente.tipo, 'cliente', 'cliente em chat @lid sem senderPn deveria classificar como cliente');
-  assert.equal(rCliente.telefone, 'lid:4574307954817', 'identidade deveria ser lid:<id>');
+  assert.equal(rCliente.telefone, `lid:${LID_FRIO}`, 'identidade deveria ser lid:<id>');
 
   // 2. fromMe no MESMO chat depois → humano com a MESMA identidade
   const rHum = classificar({
-    key: { remoteJid: '4574307954817@lid', fromMe: true, id: msgId('LIDSEM2') },
+    key: { remoteJid: `${LID_FRIO}@lid`, fromMe: true, id: msgId('LIDSEM2') },
     message: { conversation: 'deixa comigo' }, messageTimestamp: agora(),
   }, INICIO, NOSSO_NUMERO);
   assert.equal(rHum.tipo, 'humano', 'fromMe no mesmo chat lid deveria virar humano');
-  assert.equal(rHum.telefone, 'lid:4574307954817', 'humano deveria carregar a MESMA identidade lid');
+  assert.equal(rHum.telefone, `lid:${LID_FRIO}`, 'humano deveria carregar a MESMA identidade lid');
 
   // 3. regressão: chat @lid COM senderPn → telefone tem preferência, não lid:
   const rComPn = classificar({
