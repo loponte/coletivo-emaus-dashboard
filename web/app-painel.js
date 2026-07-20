@@ -1,0 +1,222 @@
+/* app-painel.js — Painel Geral (Plano 116): visão de produção da fábrica.
+   Fonte única: api/producao.php?resumo=1, que agrega producao_apontamentos
+   (Plano 108) e as fichas.
+   CORTADOS por decisão do operador (2026-07-20): Atividades Recentes, Colaboradores.
+   (O ranking de pessoas seria idêntico ao de setores — encarregado é 1:1 do
+   setor, api/op.php:12-18.) */
+
+let PAN = null;
+let PAN_WIN = '7';        // '1' (hoje) | '7' | '30'
+const PAN_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
+const PAN_LABEL = { corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura', arremate: 'Arremate', estoque: 'Estoque' };
+const PAN_COR   = { corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber, estoque: C.pink };
+
+function panRange() {
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hoje = new Date();
+  const de = new Date(hoje); de.setDate(de.getDate() - (Number(PAN_WIN) - 1));
+  return { de: iso(de), ate: iso(hoje) };
+}
+
+function panDur(s) {
+  if (s == null) return '—';
+  if (s < 60) return `${s}s`;
+  const min = Math.round(s / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
+}
+
+async function boot() {
+  buildTopNav('painel');
+  bindShellControls();
+  applyTheme(currentTheme(), false);
+  window.__rerender = () => { if (PAN) draw(); };   // repinta gráficos ao trocar tema
+  await load();
+}
+
+async function load() {
+  const win = PAN_WIN, { de, ate } = panRange();
+  const j = await fetch(`api/producao.php?resumo=1&de=${de}&ate=${ate}`, { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (win !== PAN_WIN) return;                       // guarda de corrida
+  if (!j || j.ok === false) { showError('Não consegui carregar a produção.'); return; }
+  PAN = j;
+  const u = $('updated-at');
+  if (u) u.textContent = 'Atualizado agora · ' + dmy(j.resumo?.hoje);
+  draw();
+}
+
+function draw() {
+  const d = PAN, r = d.resumo || {};
+  const winBtns = [['1', 'Hoje'], ['7', '7 dias'], ['30', '30 dias']].map(([k, label]) =>
+    `<button data-pwin="${k}" class="pwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === PAN_WIN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
+
+  const kpi = (rotulo, valor, sub, ico, cor) => `
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-[11px] uppercase tracking-wider text-slate-500">${esc(rotulo)}</p>
+          <p class="font-display text-3xl font-bold text-white tabular-nums mt-1">${esc(valor)}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">${esc(sub)}</p>
+        </div>
+        <i data-lucide="${ico}" class="w-8 h-8 shrink-0" style="color:${cor}"></i>
+      </div>
+    </div>`;
+
+  $('content').innerHTML = `
+    <div class="flex flex-wrap items-center gap-2 mb-1">
+      <div class="flex gap-1">${winBtns}</div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      ${kpi('Produzidas hoje', nf(r.produzidas_hoje), 'peças apontadas no QR', 'shirt', C.violet)}
+      ${kpi('Em produção', nf(r.em_producao), `${nf(r.pecas_em_producao)} peças em ${nf(r.em_producao)} fichas`, 'loader', C.blue)}
+      ${kpi('Finalizadas hoje', nf(r.finalizadas_hoje), 'fichas concluídas', 'check-circle-2', C.green)}
+      ${kpi('Atrasadas', nf(r.atrasadas), 'passaram da entrega', 'alert-triangle', C.amber)}
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card rounded-2xl p-4">
+        <h4 class="text-sm font-semibold text-white mb-3">Produção por setor</h4>
+        <div class="h-60"><canvas id="pan-setor"></canvas></div>
+      </div>
+      <div class="card rounded-2xl p-4">
+        <h4 class="text-sm font-semibold text-white mb-3">Evolução da produção</h4>
+        <div class="h-60"><canvas id="pan-serie"></canvas></div>
+      </div>
+      <div class="card rounded-2xl p-4">
+        <h4 class="text-sm font-semibold text-white mb-3">Meta do dia</h4>
+        <div id="pan-meta" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card rounded-2xl p-4">
+        <h4 class="text-sm font-semibold text-white mb-3">Tempo médio por setor</h4>
+        <div id="pan-gargalo" class="space-y-2"></div>
+      </div>
+      <div class="card rounded-2xl p-4 lg:col-span-2">
+        <h4 class="text-sm font-semibold text-white mb-3">Pedidos em aberto</h4>
+        <div id="pan-abertos" class="overflow-x-auto"></div>
+      </div>
+    </div>
+
+    <div class="card rounded-2xl p-4">
+      <h4 class="text-sm font-semibold text-white mb-3">Mapa da produção <span class="text-[11px] text-slate-500 font-normal">· em tempo real</span></h4>
+      <div id="pan-mapa" class="grid grid-cols-1 md:grid-cols-5 gap-3"></div>
+    </div>`;
+
+  drawCharts();
+  drawMeta();
+  drawGargalo();
+  drawAbertos();
+  drawMapa();
+
+  document.querySelectorAll('.pwin-btn').forEach((b) =>
+    b.addEventListener('click', () => { PAN_WIN = b.dataset.pwin; load(); }));
+  lucide.createIcons();
+}
+
+function drawCharts() {
+  const d = PAN;
+  mkChart('pan-setor', 'bar', {
+    labels: PAN_ETAPAS.map((e) => PAN_LABEL[e]),
+    datasets: [{ data: PAN_ETAPAS.map((e) => d.por_setor[e] || 0),
+                 backgroundColor: barFillArr(PAN_ETAPAS.map((e) => PAN_COR[e])), borderRadius: 6 }],
+  }, { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: axisX(), y: axisYcat() } });
+
+  mkChart('pan-serie', 'line', {
+    labels: (d.serie || []).map((p) => p.dia.slice(8) + '/' + p.dia.slice(5, 7)),
+    datasets: [{ data: (d.serie || []).map((p) => p.qtd), borderColor: C.blue,
+                 backgroundColor: 'rgba(96,165,250,.12)', fill: true, tension: .35, pointRadius: 3 }],
+  }, { plugins: { legend: { display: false } }, scales: { x: axisXcat(), y: axisY() } });
+}
+
+function drawMeta() {
+  const r = PAN.resumo || {};
+  const meta = r.meta_dia || {}, feito = r.hoje_setor || {};
+  const temMeta = PAN_ETAPAS.some((e) => (meta[e] || 0) > 0);
+  if (!temMeta) {
+    $('pan-meta').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto com data de entrega — sem meta a ratear.</p>';
+    return;
+  }
+  $('pan-meta').innerHTML = PAN_ETAPAS.map((e) => {
+    const alvo = meta[e] || 0, f = feito[e] || 0;
+    const pct = alvo > 0 ? Math.round((f / alvo) * 100) : 0;
+    const cor = pct >= 100 ? C.green : (pct >= 70 ? C.blue : C.amber);
+    return `<div>
+      <div class="flex items-center justify-between text-xs mb-1">
+        <span class="text-slate-300">${esc(PAN_LABEL[e])}</span>
+        <span class="tabular-nums text-slate-400">${nf(f)} / ${nf(alvo)} <span style="color:${cor}">${pct}%</span></span>
+      </div>
+      <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,.07)">
+        <div class="h-full rounded-full" style="width:${Math.min(100, pct)}%;background:${cor}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function drawGargalo() {
+  const g = PAN.gargalos || {};
+  $('pan-gargalo').innerHTML = PAN_ETAPAS.map((e) => {
+    const s = g[e];
+    const cor = s == null ? C.slate : (s < 1800 ? C.green : (s < 7200 ? C.blue : C.amber));
+    return `<div class="flex items-center gap-2.5 text-sm">
+      <span class="w-2 h-2 rounded-full shrink-0" style="background:${cor}"></span>
+      <span class="flex-1 text-slate-300">${esc(PAN_LABEL[e])}</span>
+      <span class="tabular-nums text-slate-400">${esc(panDur(s))}</span>
+    </div>`;
+  }).join('');
+}
+
+function drawAbertos() {
+  const abertos = PAN.resumo?.abertos || [];
+  if (!abertos.length) { $('pan-abertos').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto.</p>'; return; }
+  $('pan-abertos').innerHTML = `<table class="w-full min-w-[560px] text-sm">
+    <thead><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
+      <th class="pb-2 font-medium">Cliente</th><th class="pb-2 font-medium">Fase</th>
+      <th class="pb-2 font-medium text-right">Peças</th><th class="pb-2 font-medium">Entrega</th>
+    </tr></thead><tbody>` +
+    abertos.map((o) => {
+      const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
+      const badge = o.atrasada
+        ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}22;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}22;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
+      return `<tr class="border-t border-line">
+        <td class="py-2 pr-3 text-slate-200 truncate max-w-[220px]">${esc(titulo)}</td>
+        <td class="py-2 pr-3">${badge}</td>
+        <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(o.meta)}</td>
+        <td class="py-2 text-slate-400">${esc(dmy(o.entrega))}</td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+function drawMapa() {
+  const mapa = PAN.resumo?.mapa || {};
+  $('pan-mapa').innerHTML = PAN_ETAPAS.map((e, i) => {
+    const fichas = mapa[e] || [];
+    const cards = fichas.slice(0, 4).map((o) => {
+      const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
+      const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
+      const cor = o.atrasada ? C.red : PAN_COR[e];
+      return `<div class="rounded-xl p-2.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)">
+        <p class="text-xs text-white truncate">${esc(titulo)}</p>
+        <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
+        <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
+          <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>
+        </div>
+      </div>`;
+    }).join('');
+    const extra = fichas.length > 4 ? `<p class="text-[11px] text-slate-500 text-center pt-1">+${fichas.length - 4} ficha${fichas.length - 4 > 1 ? 's' : ''}</p>` : '';
+    return `<div class="space-y-2">
+      <div class="flex items-center justify-between">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${i + 1}. ${esc(PAN_LABEL[e])}</p>
+        <span class="text-[11px] text-slate-500">${fichas.length}</span>
+      </div>
+      ${cards || '<p class="text-[11px] text-slate-600">vazio</p>'}${extra}
+    </div>`;
+  }).join('');
+}
+
+boot();
