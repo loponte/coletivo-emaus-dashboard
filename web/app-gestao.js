@@ -100,6 +100,15 @@ function idxToEstoqueParent(e) {
 function idxToProdutoRow(e) {
   return { produto_id: String(e.id), nome: e.nome, sku: e.sku, ativo: !!e.ativo, comVariacao: true, filhos: [] };
 }
+// como idxToProdutoRow, mas confirma 'ativo' ao vivo — o índice (produtos_index) é
+// snapshot do catálogo cacheado por até 7 dias no collector (CATALOG_TTL_DAYS), e o
+// status pode ter mudado desde a última sincronização.
+async function idxToProdutoRowLive(e) {
+  const row = idxToProdutoRow(e);
+  const o = await produtoPorSku(e.sku).catch(() => null);
+  if (o) row.ativo = !!o.ativo;
+  return row;
+}
 // variações (filhos) de um produto-pai: fetch de cada filho em paralelo
 async function fetchVariacoes(parentObj) {
   const uris = (parentObj && parentObj.filhos) || [];
@@ -1302,7 +1311,11 @@ async function carregarProdutos(reset) {
 async function buscaProdutoSku(q) {
   if (!q) { drawProdutos(PROD_ROWS); return; }
   const m = buscarIndice(q);                              // Enter por NOME (índice) primeiro
-  if (m.length) { drawProdutos(m.map(idxToProdutoRow)); return; }
+  if (m.length) {
+    $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
+    drawProdutos(await Promise.all(m.map(idxToProdutoRowLive)));
+    return;
+  }
   const o = await produtoPorSku(q);                       // senão, SKU exato ao vivo
   if (!o) { $('prod-list').innerHTML = `<p class="text-sm text-slate-500 p-3">Nenhum produto com SKU exato “${esc(q)}”.</p>`; return; }
   drawProdutos([{ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }]);
