@@ -29,15 +29,16 @@ export function filtrarSaida(texto, pecasVivas, systemPrompt) {
     if (!precosOk.has(v)) return { ok: false, motivo: 'preco_inventado' };
   }
   // Oferta: o ÚNICO desconto real é o lop10 (10% em qualquer produto do site — operador
-  // 2026-07-17, cupom conferido ao vivo na LI). Fala de cupom/desconto só passa citando ele, e
-  // sem NENHUM percentual diferente de 10. Qualquer outro cupom/percentual segue sendo invenção.
-  // ponytail: percentual por extenso ("vinte por cento") passa batido — teto conhecido; o prompt
-  // não ensina percentuais por extenso e o preço numérico é validado acima.
-  if (/\b(cupom|desconto|%\s*off|promo(ção|cional))\b/i.test(texto)) {
-    const citaOficial = /lop10/i.test(texto);
-    const outroPct = [...texto.matchAll(/(\d{1,3})\s*%/g)].some(m => m[1] !== '10');
-    if (!citaOficial || outroPct) return { ok: false, motivo: 'oferta_inventada' };
-  }
+  // 2026-07-17, cupom conferido ao vivo na LI). O que bloqueia é a oferta MATERIAL — um
+  // percentual que não é 10, ou um código de cupom que não é o lop10. Falar de promoção sem
+  // percentual e sem código não é oferta, é conversa: a regra antiga exigia citar o lop10 em
+  // QUALQUER frase com a palavra "promoção", então "não tem promoção rolando agora" era
+  // bloqueado e o bot só podia mentir ou ser barrado (113).
+  // ponytail: percentual e código por extenso ("vinte por cento", "cupom natal") passam batidos
+  // — teto conhecido; o prompt não ensina isso e o preço numérico já é validado acima.
+  const outroPct = [...texto.matchAll(/(\d{1,3})\s*%/g)].some(m => m[1] !== '10');
+  const outroCupom = [...texto.matchAll(/\b([a-z]{2,}\d{1,3})\b/gi)].some(m => !/^lop10$/i.test(m[1]));
+  if (outroPct || outroCupom) return { ok: false, motivo: 'oferta_inventada' };
   if (texto.length > 600) return { ok: false, motivo: 'longo_demais' };
   return { ok: true };
 }

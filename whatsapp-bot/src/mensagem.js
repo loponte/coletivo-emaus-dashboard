@@ -1,6 +1,6 @@
 import { getContentType, isJidGroup, isJidBroadcast, isJidNewsletter,
          jidDecode, jidNormalizedUser } from '@whiskeysockets/baileys';
-import { foiOBotQueEnviou, jaProcessada } from './persistencia.js';
+import { foiOBotQueEnviou, jaProcessada, mapearLid, telefonePorLidSalvo } from './persistencia.js';
 import { logar } from './log.js';
 
 const TEXTO = {
@@ -26,8 +26,14 @@ const IGNORAR = { tipo: 'ignorar' };
 // cliente falou 1x no processo atual; persistir no sqlite se um dia doer.
 const telefonePorLid = new Map();
 
-// 075: quando o WA não manda senderPn (privacidade), o próprio LID vira a identidade da conversa.
-const identidadeLid = jid => { const d = jidDecode(jid); return d?.user ? `lid:${d.user}` : null; };
+// 075/120: quando o WA não manda senderPn (privacidade), tenta o telefone canônico já resolvido
+// pro LID (mapa persistido, populado no boot via onWhatsApp da allowlist); só então cai no
+// lid:<id> como identidade própria. Assim um número conhecido que chega por @lid vira o telefone.
+const identidadeLid = jid => {
+  const d = jidDecode(jid);
+  if (!d?.user) return null;
+  return telefonePorLidSalvo(d.user) ?? `lid:${d.user}`;
+};
 
 /** NÃO recebe o `type` do upsert de propósito (ver bug acima). NOSSO_NUMERO vem de sock.user.id no boot. */
 export function classificar(msg, inicioMs, NOSSO_NUMERO) {
@@ -43,7 +49,13 @@ export function classificar(msg, inicioMs, NOSSO_NUMERO) {
     ? (telefonePorLid.get(jid) ?? identidadeLid(jid))
     : (telefoneDe(key) ?? (ehLid ? identidadeLid(jid) : null));
   if (!telefone) { logar({ evento: 'sem_telefone', jid, id: key.id, fromMe: !!key.fromMe }); return IGNORAR; }
-  if (!key.fromMe && ehLid) telefonePorLid.set(jid, telefone);
+  if (!key.fromMe && ehLid) {
+    telefonePorLid.set(jid, telefone);
+    // aprende o par pra sobreviver a restart: se a msg trouxe o telefone real (senderPn) num
+    // chat @lid, grava lidUser→telefone. Da próxima vez que só o @lid vier, resolve sozinho (120).
+    const lidUser = jidDecode(jid)?.user;
+    if (lidUser && !telefone.startsWith('lid:')) mapearLid(lidUser, telefone);
+  }
   const texto = TEXTO[getContentType(msg.message)]?.(msg.message)?.trim() || null;
   const tsMs = Number(msg.messageTimestamp || 0) * 1000;
 

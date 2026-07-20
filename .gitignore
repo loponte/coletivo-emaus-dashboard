@@ -68,7 +68,11 @@ collector/data/_emit_run.log
 
 # Bot de WhatsApp (plano 071) — deps, sessão do WhatsApp, banco/log e workdir do CLI
 whatsapp-bot/node_modules/
-whatsapp-bot/auth/
-whatsapp-bot/data/
+# auth*/ e data*/ com glob, não o nome exato: backup de sessão antes de mexer no pareamento é
+# rotina aqui (ex.: auth.bak-170747), e `whatsapp-bot/auth/` não cobria esses — 95 arquivos de
+# chave Signal ficavam a um `git add -A` de entrar no histórico. data*/ pelo mesmo motivo:
+# transcricao.jsonl tem conversa de cliente com telefone (LGPD). (115)
+whatsapp-bot/auth*/
+whatsapp-bot/data*/
 whatsapp-bot/cli-workdir/
 **/creds.json

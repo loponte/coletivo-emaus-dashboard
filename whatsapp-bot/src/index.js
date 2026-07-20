@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { classificar } from './mensagem.js';
-import { numeroPermitido } from './allowlist.js';
+import { numeroPermitido, telefonesDaAllowlist } from './allowlist.js';
 import { responder, limparEntrada, VOZ_LOPONTE, INSTRUCOES_SDR } from './conversa.js';
 import { filtrarSaida, MSG_FALLBACK_BLOQUEIO } from './guarda.js';
 import { ehCrise, tratarCrise } from './crise.js';
@@ -17,7 +17,7 @@ import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from 
 import { comTravaPorChave } from './trava.js';
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
-  nudgeJaEnviado, marcarNudgeEnviado,
+  nudgeJaEnviado, marcarNudgeEnviado, mapearLid,
 } from './persistencia.js';
 import {
   humanoNoComando, assumirHumano, rearmarRetomadas, agendarNudge, cancelarNudge,
@@ -26,6 +26,14 @@ import {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
 const SYSTEM_PROMPT = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+
+// Rede de segurança: os caminhos conhecidos são tratados um a um, mas o node 24 mata o
+// processo em QUALQUER rejeição solta e o bot não tem supervisor pra reerguer — morrer é
+// sempre pior que seguir degradado, porque a falha vira silêncio total e ninguém percebe.
+// Loga alto e continua (114). ponytail: se um dia houver supervisor (launchd/pm2), inverter
+// isto pra sair com código != 0 e deixar o supervisor reiniciar limpo.
+process.on('unhandledRejection', e => logarAlto({ evento: 'rejeicao_nao_tratada', erro: String(e) }));
+process.on('uncaughtException',  e => logarAlto({ evento: 'excecao_nao_tratada', erro: String(e) }));
 
 // --- ritmo (075): knobs por env pra teste; defaults = produção ---
 const DEBOUNCE_MS   = Number(process.env.BOT_DEBOUNCE_MS   || 6000);
@@ -72,6 +80,7 @@ function excedeuLimiteCliDia() {
 
 // --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
 const jidPorTelefone = new Map();
+const avisadosForaDaLista = new Set();   // 1 aviso de console por identidade por processo (112)
 const jidDe = tel => jidPorTelefone.get(tel) ??
   (tel.startsWith('lid:') ? `${tel.slice(4)}@lid` : `${tel}@s.whatsapp.net`);
 
@@ -103,6 +112,9 @@ function talvezAgendarNudge(sock, tel) {
   if (mensagensCliente.length !== 1 || !SO_SAUDACAO.test(mensagensCliente[0].content)) return;
 
   agendarNudge(tel, async telAgendado => {
+    // timer descarta a promise (handover.js) — sem este catch, uma falha de envio no nudge
+    // derrubava o processo inteiro (114)
+    try {
     if (nudgeJaEnviado(telAgendado) || travadoPorCrise(telAgendado) || estaOptOut(telAgendado) ||
         humanoNoComando(telAgendado)) return;
     const aindaSoUmaSaudacao = carregarHistorico(telAgendado).filter(m => m.role === 'user').length === 1;
@@ -112,6 +124,9 @@ function talvezAgendarNudge(sock, tel) {
     salvarTurno(telAgendado, 'assistant', NUDGE_TEXTO);
     marcarNudgeEnviado(telAgendado);
     logar({ telefone: telAgendado, direcao: 'bot', tipo: 'nudge', texto: NUDGE_TEXTO });
+    } catch (e) {
+      logarAlto({ evento: 'erro_nudge', telefone: tel, erro: String(e) });
+    }
   });
 }
 
@@ -181,6 +196,21 @@ const INICIO = Date.now();
 let NOSSO_NUMERO = null;
 let tentativas = 0;
 
+// Resolve o LID de cada telefone da allowlist e persiste o par (120). Assim uma msg @lid de um
+// número conhecido é reconhecida pelo telefone, mesmo que o WA nunca mande o senderPn.
+async function resolverLidsDaAllowlist(sock) {
+  for (const tel of telefonesDaAllowlist()) {
+    try {
+      const r = await sock.onWhatsApp(tel);
+      const lidJid = r?.[0]?.lid;                       // ex.: "4574307954817@lid"
+      const lidUser = lidJid ? String(lidJid).split('@')[0] : null;
+      if (lidUser) { mapearLid(lidUser, tel); logarAlto({ evento: 'lid_resolvido', telefone: tel, lid: lidUser }); }
+    } catch (e) {
+      logarAlto({ evento: 'erro_resolver_lid', telefone: tel, erro: String(e) });
+    }
+  }
+}
+
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   let version;   // undefined → baileys usa a embutida (fallback offline); embutida velha = WA rejeita registro novo
@@ -214,6 +244,7 @@ async function start() {
       tentativas = 0;
       console.log('conectado');
       rearmarRetomadas(tel => retomar(sock, tel));   // 1×: timers em memória não sobrevivem a restart
+      resolverLidsDaAllowlist(sock).catch(e => logarAlto({ evento: 'erro_resolver_lid', erro: String(e) }));
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
@@ -221,15 +252,33 @@ async function start() {
         console.error('deslogado: apague auth/ e reescaneie');
         process.exit(1);
       }
-      setTimeout(start, Math.min(2 ** ++tentativas * 1000, 60_000));   // backoff: reconnect em loop é vetor de ban
+      // arrow + catch: setTimeout(start,...) passava args do timer pro start e descartava a
+      // promise — falha na reconexão matava o processo justo quando já estava instável (114)
+      setTimeout(() => { start().catch(e => logarAlto({ evento: 'erro_reconexao', erro: String(e) })); },
+                 Math.min(2 ** ++tentativas * 1000, 60_000));   // backoff: reconnect em loop é vetor de ban
     }
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {   // `type` IGNORADO de propósito (Step 7)
     for (const msg of messages) {
+      // handler async: o EventEmitter do baileys descarta a promise, então uma rejeição sem
+      // tratamento aqui dentro subia sem handler e o node 24 matava o processo — bot sumia
+      // sem log (114). try por MENSAGEM: uma ruim não leva o lote junto.
+      try {
       const r = classificar(msg, INICIO, NOSSO_NUMERO);
       if (r.tipo === 'ignorar') continue;
-      if (!numeroPermitido(r.telefone)) { logar({ ...r, ignorada: true }); continue; }   // ANTES da bifurcação
+      if (!numeroPermitido(r.telefone)) {
+        logar({ ...r, ignorada: true });
+        // Rejeição só no jsonl é invisível: 3 mensagens do operador vindas de um chat @lid
+        // morreram aqui em 3 dias sem ninguém ver (112). 1 aviso por identidade por processo
+        // — ponytail: Set em memória, reseta no restart; é o suficiente pra não virar spam.
+        if (!avisadosForaDaLista.has(r.telefone)) {
+          avisadosForaDaLista.add(r.telefone);
+          console.warn(`fora da allowlist: ${r.telefone} — pra autorizar, ` +
+                       `acrescente "${r.telefone}" em BOT_ALLOWLIST no .env e reinicie`);
+        }
+        continue;
+      }
       // chat @lid só entra pra identidade lid: (075) — identidade telefônica segue no caminho comprovado @s.whatsapp.net
       if (msg.key.remoteJid && (!msg.key.remoteJid.endsWith('@lid') || r.telefone.startsWith('lid:')))
         jidPorTelefone.set(r.telefone, msg.key.remoteJid);
@@ -259,6 +308,9 @@ async function start() {
       if (excedeuLimiteTelefone(r.telefone)) { logarAlto({ evento: 'limite_msg_hora', telefone: r.telefone }); continue; }
       if (!r.texto) { await enviar(sock, msg.key.remoteJid, MSG_SEM_AUDIO); continue; }  // áudio: pede escrito
       agendar(sock, r);
+      } catch (e) {
+        logarAlto({ evento: 'erro_upsert', erro: String(e) });
+      }
     }
   });
 
@@ -266,4 +318,5 @@ async function start() {
 }
 
 manutencaoBoot();   // poda msgs_bot/msgs_vistas (>2 dias) + retenção 90 dias, uma vez no boot
-start();
+const arranque = start();   // variável em vez de `start().catch(...)` solto: uma linha começando
+arranque.catch(e => { console.error('falha no boot:', e); process.exit(1); });   // literalmente com "start()" colidiria com o grep que prova que não sobrou chamada nua (114)

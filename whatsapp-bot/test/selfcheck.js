@@ -11,7 +11,7 @@ import { numeroPermitido } from '../src/allowlist.js';
 import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
 import { ehCrise } from '../src/crise.js';
 import {
-  registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS,
+  registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS, mapearLid, telefonePorLidSalvo,
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
@@ -475,6 +475,87 @@ grupo(22, 'guarda sanciona só o lop10 a 10%; prompt e few-shots do cupom presen
   // grupo 21 segue intacto: seção/few-shots do cupom não adicionam link novo
   const nLinks = (INSTRUCOES_SDR.match(/coletivoemaus\.com/g) || []).length;
   assert.equal(nLinks, 5, 'seção/few-shots do cupom não deveriam adicionar referência a coletivoemaus.com');
+});
+
+// --- 23. allowlist: namespaces telefone/lid separados (112) ---
+grupo(23, 'allowlist aceita identidade @lid autorizada e mantém namespaces separados', () => {
+  process.env.BOT_ALLOWLIST = '+55 11 98888-7777, lid:4574307954817';
+  assert.equal(numeroPermitido('5511988887777'), true, 'telefone formatado no .env deveria casar com telefone cru');
+  assert.equal(numeroPermitido('lid:4574307954817'), true, 'lid:... no .env deveria casar com a identidade lid: (o bug desta queixa)');
+  assert.equal(numeroPermitido('4574307954817'), false, 'dígitos crus não deveriam valer por um lid');
+  assert.equal(numeroPermitido('lid:5511988887777'), false, 'lid:<telefone> não deveria casar com esse telefone');
+  assert.equal(numeroPermitido('lid:192977360167143'), false, 'um lid diferente não deveria casar');
+  assert.equal(numeroPermitido(null), false, 'fail-closed: null nunca é permitido');
+});
+
+// --- 24. guarda deixa passar negação honesta de promoção, sem afrouxar oferta inventada (113) ---
+grupo(24, 'guarda: negação honesta de promoção passa; cupom/código inventado continua bloqueado', () => {
+  const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+
+  assert.equal(filtrarSaida('não tem promoção rolando agora não', [], SP).ok, true);
+  assert.equal(filtrarSaida('no momento não temos nenhum desconto', [], SP).ok, true);
+  assert.equal(filtrarSaida('promoção fixa a gente não tem', [], SP).ok, true);
+
+  assert.equal(filtrarSaida('usa o cupom PROMO20', [], SP).motivo, 'oferta_inventada');
+  assert.equal(filtrarSaida('usa o cupom BLACK50', [], SP).motivo, 'oferta_inventada');
+
+  assert.equal(filtrarSaida('usa o meu cupom lop10, ele dá 10% de desconto em qualquer produto', [], SP).ok, true);
+});
+
+// --- 25. index.js: rejeição não tratada não derruba mais o processo (114) ---
+grupo(25, 'index.js: rede de segurança contra rejeição não tratada + caminhos A/B/C tratados', () => {
+  const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.js'), 'utf8');
+
+  assert.ok(src.includes("process.on('unhandledRejection'"), 'deveria registrar handler de unhandledRejection');
+  assert.ok(src.includes("process.on('uncaughtException'"), 'deveria registrar handler de uncaughtException');
+
+  assert.ok(!/^start\(\);\s*$/m.test(src), 'não deveria sobrar chamada nua start() sem .catch');
+
+  assert.ok(src.includes('erro_upsert'), 'caminho A (handler de mensagens) deveria logar erro_upsert');
+  assert.ok(src.includes('erro_nudge'), 'caminho B (callback do nudge) deveria logar erro_nudge');
+  assert.ok(src.includes('erro_reconexao'), 'caminho C (reconexão) deveria logar erro_reconexao');
+});
+
+// --- 26. mapa LID→telefone (120): round-trip, resolução via classificar(), aprendizado via senderPn ---
+grupo(26, 'mapa LID→telefone: round-trip, @lid resolve pro telefone quando mapeado, aprendizado via senderPn', () => {
+  const NOSSO_NUMERO = '5511900000000';
+  const INICIO = Date.now() - 1000;
+  const agora = () => Math.floor(Date.now() / 1000);
+  const lidA = `runA${RUN}`, lidB = `runB${RUN}`, lidC = `runC${RUN}`;
+  const telA = tel('LID26A'), telB = tel('LID26B');
+  // telC vai dentro de um senderPn de verdade → telefoneDe() faz .replace(/\D/g, ''); precisa
+  // ser só dígitos (tel() tem letras do RUN em base36), senão o telefone aprendido não bate
+  // com o esperado. Mesmo motivo pelo qual os grupos 14/15 usam literais numéricos fixos.
+  const telC = `5511977${Date.now().toString().slice(-6)}`;
+
+  // 1. round-trip direto do mapa
+  assert.equal(telefonePorLidSalvo(lidA), null, 'lidUser nunca mapeado deveria devolver null');
+  mapearLid(lidA, telA);
+  assert.equal(telefonePorLidSalvo(lidA), telA);
+
+  // 2. classificar @lid de lidUser NÃO mapeado → identidade lid:<id>
+  const rNaoMapeado = classificar({
+    key: { remoteJid: `${lidB}@lid`, fromMe: false, id: msgId('LID26-1') },
+    message: { conversation: 'oi' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rNaoMapeado.telefone, `lid:${lidB}`, 'lidUser sem mapa deveria cair em lid:<id>');
+
+  // 3. mapear e classificar de novo → identidade vira o telefone
+  mapearLid(lidB, telB);
+  const rMapeado = classificar({
+    key: { remoteJid: `${lidB}@lid`, fromMe: false, id: msgId('LID26-2') },
+    message: { conversation: 'oi de novo' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(rMapeado.telefone, telB, 'lidUser mapeado deveria resolver pro telefone');
+
+  // 4. aprendizado: msg @lid que traz o telefone real via senderPn ensina o mapa sozinho
+  assert.equal(telefonePorLidSalvo(lidC), null, 'lidC não deveria estar mapeado antes do aprendizado');
+  classificar({
+    key: { remoteJid: `${lidC}@lid`, fromMe: false, id: msgId('LID26-3'), senderPn: `${telC}@s.whatsapp.net` },
+    message: { conversation: 'aqui o telefone' }, messageTimestamp: agora(),
+  }, INICIO, NOSSO_NUMERO);
+  assert.equal(telefonePorLidSalvo(lidC), telC, 'classificar deveria aprender o par lidC→telC via senderPn');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
