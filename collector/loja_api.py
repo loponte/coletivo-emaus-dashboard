@@ -43,10 +43,12 @@ _last_call = [0.0]
 
 # Cache COMMITADO (fora de data/cache/, que é gitignored). Guarda os itens de
 # pedido (imutáveis → busca incremental: só pedidos novos) e o catálogo
-# nomes+preços de ~15k produtos (estável → recarrega no máx. 1x/semana).
+# nomes+preços+ativo de ~15k produtos (recarrega 1x/dia — 'ativo' muda a
+# qualquer momento na LI, não é estável como nome/preço; ver bug 2026-07-20:
+# produto reativado ficou "inativo" no painel por até 7 dias com o TTL antigo).
 CACHE_PATH = _HERE.parent / "data" / "loja_cache.json"
 RECENT_DAYS = 95          # janela de pedidos coberta (cobre 90d com folga)
-CATALOG_TTL_DAYS = 7      # catálogo recarrega no máximo 1x por semana
+CATALOG_TTL_DAYS = 1      # catálogo recarrega no máx. 1x/dia (acompanha o estoque, que já é diário)
 _ITEMS_KEEP = 4000        # poda do cache de itens: mantém os N pedidos mais recentes
 _SESSION = requests.Session()   # reuso de conexão p/ as buscas paralelas
 _PAGE_RETRY_SLEEP = 4     # backoff entre rodadas de re-tentativa de página (_fetch_all_parallel); o teste zera

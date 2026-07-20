@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-07-14T13:55:49-03:00",
+  "generated_at": "2026-07-20T11:30:06-03:00",
   "status": "ok",
   "cupons": [
     {
@@ -5329,18 +5329,6 @@
       "restante": 0,
       "por_cliente": 1,
       "criado_em": "2022-12-20T09:54:18.284594"
-    },
-    {
-      "codigo": "JESUS10",
-      "descricao": "JESUS10",
-      "valor": 10.0,
-      "tipo": "porcentagem",
-      "ativo": true,
-      "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 100,
-      "por_cliente": 1,
-      "criado_em": "2026-07-11T14:48:25.397014"
     },
     {
       "codigo": "BIEL100",
@@ -12789,8 +12777,8 @@
       "tipo": "porcentagem",
       "ativo": true,
       "validade": "2026-12-31T23:59:59",
-      "usos_li": 0,
-      "restante": 100,
+      "usos_li": 1,
+      "restante": 99,
       "por_cliente": 1,
       "criado_em": "2026-07-11T14:47:06.228453"
     },
@@ -13347,6 +13335,18 @@
       "criado_em": "2026-03-23T10:56:33.625839"
     },
     {
+      "codigo": "VALEPRESENTE70931",
+      "descricao": "vale presente do pedido 70931",
+      "valor": 293.44,
+      "tipo": "fixo",
+      "ativo": true,
+      "validade": "2030-07-15T23:59:59",
+      "usos_li": 0,
+      "restante": 1,
+      "por_cliente": 1,
+      "criado_em": "2026-07-15T09:18:04.922429"
+    },
+    {
       "codigo": "ALAN5",
       "descricao": "ALAN5",
       "valor": 5.0,
@@ -13419,16 +13419,52 @@
       "criado_em": "2026-06-02T11:07:51.055187"
     },
     {
+      "codigo": "VK10",
+      "descricao": "VK10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 100,
+      "por_cliente": 1,
+      "criado_em": "2026-07-15T14:18:43.166327"
+    },
+    {
+      "codigo": "JESUS10",
+      "descricao": "JESUS10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2026-12-31T23:59:59",
+      "usos_li": 1,
+      "restante": 99,
+      "por_cliente": 1,
+      "criado_em": "2026-07-11T14:48:25.397014"
+    },
+    {
       "codigo": "BEMVINDO15",
       "descricao": "15 % NA PRIMEIRA COMPRA",
       "valor": 15.0,
       "tipo": "porcentagem",
       "ativo": true,
       "validade": "2027-06-30T23:59:59",
-      "usos_li": 2410,
-      "restante": 2623,
+      "usos_li": 2421,
+      "restante": 2612,
       "por_cliente": 1,
       "criado_em": "2020-03-07T12:35:19.272957"
+    },
+    {
+      "codigo": "LOP10",
+      "descricao": "LOP10",
+      "valor": 10.0,
+      "tipo": "porcentagem",
+      "ativo": true,
+      "validade": "2028-12-31T23:59:59",
+      "usos_li": 0,
+      "restante": 999999,
+      "por_cliente": 1,
+      "criado_em": "2026-07-17T14:20:10.369927"
     },
     {
       "codigo": "VALEPRESENTE71179",
