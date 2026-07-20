@@ -84,6 +84,7 @@ async function delUser(u) {
 }
 
 function boot() {
+  buildTopNav('admin');
   $('btn-add').addEventListener('click', () => openModal(null, false));
   $('u-save').addEventListener('click', saveUser);
   $('u-cancel').addEventListener('click', closeModal);

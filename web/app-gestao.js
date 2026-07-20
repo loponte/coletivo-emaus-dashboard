@@ -7,23 +7,16 @@
    Limitações da API LI: só filtra por ?ativo= e ?sku= (exato) — nome é IGNORADO. */
 
 const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || window.__ROLE === 'vendedor'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja — vendedor NUNCA entra nessa lista, ver Plano 064/Current state)
-const GES_TABS_ALL = [
-  ['clientes', 'Clientes & Vendas', 'users'],
-  ['metas',    'Metas',             'target'],
-  ['trafego',  'Tráfego × Vendas',  'trending-up'],
-  ['produtos', 'Produtos',         'boxes'],
-];
-// abas por papel: social só vê Tráfego×Vendas (2026-07-06); vendedor só vê
-// Clientes&Vendas + Produtos (reunião 2026-07-08, Plano 064) — nem um nem
-// outro veem as outras abas da Gestão.
-const ROLE_GES_TABS = {
-  social:   (k) => k === 'trafego',
-  vendedor: (k) => k === 'clientes' || k === 'vendas' || k === 'produtos',
-};
-const GES_TABS = ROLE_GES_TABS[window.__ROLE]
-  ? GES_TABS_ALL.filter(([k]) => ROLE_GES_TABS[window.__ROLE](k))
-  : GES_TABS_ALL;
-let GES_TAB = (window.__ROLE === 'social') ? 'trafego' : 'clientes';
+// Plano 117: as abas saíram do topo e viraram itens da sidebar (montados pelo
+// servidor em nav_script → window.__NAV). O front só precisa saber QUAL aba abrir:
+// vem de ?tab= na URL. A lista e o filtro por papel agora vivem em inc/roles.php (GESTAO_TABS).
+const GES_TABS_VALIDAS = ['clientes', 'metas', 'trafego', 'produtos', 'processos'];
+const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
+                     : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
+let GES_TAB = (() => {
+  const t = new URLSearchParams(location.search).get('tab');
+  return GES_TABS_VALIDAS.includes(t) ? t : GES_TAB_PADRAO;
+})();
 let LOJA = null;
 let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapshot-Mtime, Plano 096)
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
@@ -125,8 +118,7 @@ async function fetchVariacoes(parentObj) {
 }
 
 async function boot() {
-  buildTopNav('gestao');
-  buildGesMenu();
+  buildTopNav('gestao:' + GES_TAB);
   bindShellControls();
   applyTheme(currentTheme(), false);
   setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
@@ -140,31 +132,10 @@ async function boot() {
   lucide.createIcons();
 }
 
-// troca de aba num único ponto: mantém o menu do header sincronizado
+// Plano 117: a aba ativa agora é marcada na SIDEBAR (buildTopNav), não em botões do topo.
 function setGesTab(k) {
   GES_TAB = k;
-  document.querySelectorAll('.ges-btn').forEach((x) => {
-    const on = x.dataset.tab === k;
-    x.classList.toggle('bg-brand-blue', on);
-    x.classList.toggle('text-white', on);
-    x.classList.toggle('text-slate-400', !on);
-  });
   renderTab();
-}
-
-// popula o menu de abas no header (visível em todas as larguras, rolável no mobile)
-function buildGesMenu() {
-  const nav = $('ges-menu'); if (!nav) return;
-  nav.innerHTML = '';
-  GES_TABS.forEach(([k, label, ico]) => {
-    const b = el('button',
-      'ges-btn shrink-0 cursor-pointer px-3.5 py-2 text-sm rounded-lg '
-      + (k === GES_TAB ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'));
-    b.dataset.tab = k;
-    b.addEventListener('click', () => setGesTab(k));
-    b.innerHTML = `<i data-lucide="${ico}" class="w-4 h-4 inline -mt-0.5 mr-1"></i>${label}`;
-    nav.appendChild(b);
-  });
 }
 
 function scaffold() {
@@ -175,6 +146,7 @@ function renderTab() {
   if (GES_TAB === 'metas') return renderMetas();
   if (GES_TAB === 'trafego') return renderTrafego();
   if (GES_TAB === 'produtos') return renderProdutos();
+  if (GES_TAB === 'processos') return renderProcessos();
 }
 
 /* ====================== METAS (Plano 069) — Sistema de Metas determinístico (api/metas.php).
@@ -187,8 +159,9 @@ let METAS_SUB = 'metas';      // metas | top | perfil | cupons
 let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
 const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (por operador, localStorage)
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
-let CUP_JAN = '30';            // janela da sub-aba Cupons: 30 | 90 | tudo (Plano 070)
+let CUP_JAN = '30';            // janela da sub-aba Cupons: 7 | 30 | 90 | tudo | custom (Planos 070/119)
 let CUP_DATA = null;           // cache do fetch de api/cupons.php — PRÓPRIO, fora de METAS_DATA (trocar janela refaz o fetch)
+let CUP_DE = null, CUP_ATE = null;   // Plano 119: usados só quando CUP_JAN === 'custom'
 
 const metaAnualBase = () => (METAS_DATA ? (METAS_DATA.meta_anual_base || 0) : 0);
 function metaAnualOverride() { const v = parseFloat(localStorage.getItem(METAS_KEY) || ''); return (isFinite(v) && v > 0) ? v : null; }
@@ -411,11 +384,16 @@ function metasSubCupons() {
 
 async function fetchCupons() {
   const box = $('metas-body'); if (!box) return;
-  const jan = CUP_JAN;
+  const jan = CUP_JAN, cde = CUP_DE, cate = CUP_ATE;
   box.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
-  const j = await fetch(`api/cupons.php?janela=${jan}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  const qs = (jan === 'custom' && cde && cate)
+    ? `de=${encodeURIComponent(cde)}&ate=${encodeURIComponent(cate)}`
+    : `janela=${encodeURIComponent(jan)}`;
+  const j = await fetch(`api/cupons.php?${qs}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
   // guarda de corrida: o await volta depois de trocar de aba/janela (idioma de :204 e :333)
-  if (GES_TAB !== 'metas' || METAS_SUB !== 'cupons' || jan !== CUP_JAN || !box.isConnected) return;
+  // Plano 119: as datas entram na guarda — trocar só o intervalo também invalida a resposta.
+  if (GES_TAB !== 'metas' || METAS_SUB !== 'cupons' || jan !== CUP_JAN
+      || cde !== CUP_DE || cate !== CUP_ATE || !box.isConnected) return;
   if (!j || j.ok === false) {
     const awaiting = j && j.status === 'awaiting';
     box.innerHTML = `<div class="card rounded-2xl p-4"><p class="text-sm ${awaiting ? 'text-slate-500' : 'text-brand-red'} py-2">${awaiting ? 'Banco de clientes ainda não publicado no servidor.' : 'Não consegui carregar os cupons agora.'}</p></div>`;
@@ -455,8 +433,20 @@ function drawCupons() {
   const semVenda = rank.filter((r) => r.receita === 0);
   const maxRec = Math.max(1, ...venderam.map((r) => r.receita || 0));   // o mesmo Math.max(1,…) de :259 — guarda contra maxRec=0 (NaN%)
 
-  const winBtns = [['30', '30d'], ['90', '90d'], ['tudo', 'Tudo']].map(([k, label]) =>
+  // Plano 119: 7/30/90/Tudo + Personalizado
+  const winBtns = [['7', '7d'], ['30', '30d'], ['90', '90d'], ['tudo', 'Tudo'], ['custom', 'Personalizado']].map(([k, label]) =>
     `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
+
+  // Plano 119: campos de data só aparecem na janela personalizada. Os valores vêm
+  // do que o BACKEND aplicou (d.de/d.ate), não do que foi digitado.
+  const cupRange = CUP_JAN === 'custom'
+    ? `<div class="flex flex-wrap items-center gap-2 mt-2">
+         <input type="date" id="cup-de"  value="${esc(CUP_DE  || d.de  || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
+         <span class="text-slate-500 text-sm">até</span>
+         <input type="date" id="cup-ate" value="${esc(CUP_ATE || d.ate || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
+         <button id="cup-go" class="min-h-11 px-3 text-sm rounded-lg bg-brand-blue text-white cursor-pointer">Aplicar</button>
+       </div>`
+    : '';
 
   // faixa de alerta — só renderiza se houver alerta. Copy derivada do dado (§0.5): nunca fixa.
   // Os TRÊS blocos são independentes e cada título conta SÓ a sua categoria: contar
@@ -578,6 +568,7 @@ function drawCupons() {
       <div class="flex flex-wrap items-center gap-2">
         <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Janela">${winBtns}</div>
       </div>
+      ${cupRange}
       <p class="text-[12px] text-slate-400 mt-2">Cupom não existe nos pedidos importados de planilha (2021 a 04/2026). O ranking cobre 2013–2020 e de 05/04/2026 em diante.</p>
     </div>
     <div class="card rounded-2xl p-4 mb-3">
@@ -620,7 +611,22 @@ function drawCupons() {
         : '<p class="text-sm text-slate-500 py-2">Nenhum cupom usado nessa janela.</p>'}
     </div>`;
 
-  document.querySelectorAll('.cwin-btn').forEach((b) => b.addEventListener('click', () => { CUP_JAN = b.dataset.cwin; fetchCupons(); }));
+  // Plano 119: trocar de janela refaz o fetch. 'custom' só dispara ao clicar Aplicar.
+  document.querySelectorAll('.cwin-btn').forEach((b) => b.addEventListener('click', () => {
+    CUP_JAN = b.dataset.cwin;
+    if (CUP_JAN === 'custom') {
+      CUP_DE = CUP_DE || CUP_DATA?.de || null;
+      CUP_ATE = CUP_ATE || CUP_DATA?.ate || null;
+      if (!CUP_DE || !CUP_ATE) { drawCupons(); return; }   // só mostra os campos; espera o Aplicar
+    }
+    fetchCupons();
+  }));
+  const cupGo = $('cup-go');
+  if (cupGo) cupGo.addEventListener('click', () => {
+    const de = $('cup-de').value, ate = $('cup-ate').value;
+    if (!de || !ate) return;
+    CUP_DE = de; CUP_ATE = ate; fetchCupons();
+  });
   lucide.createIcons();
 }
 
@@ -1378,6 +1384,180 @@ function varTableRO(vars) {
     <tr class="border-t border-line"><td class="py-2 pr-3 text-[11px] text-slate-500" colspan="2">total</td>
       <td class="py-2 pr-3 text-right tnum font-semibold ${tot <= 0 ? 'text-brand-red' : 'text-white'}">${nf(tot)} un</td><td></td></tr>
   </tbody></table>`;
+}
+
+/* ====================== PROCESSOS (Plano 111) — relatórios de produção.
+   Fonte: api/producao.php, que agrega producao_apontamentos (Plano 108).
+   Um fetch por janela; cache próprio. A lista de OPs é compacta e expande ao
+   clicar (a fábrica gera muita ordem — tabela cheia vira rolagem infinita). ====================== */
+let PROC_DATA = null;
+let PROC_WIN  = '30';                 // 'hoje' | '7' | '30' | 'custom'
+let PROC_DE = null, PROC_ATE = null;  // usados só quando PROC_WIN === 'custom'
+const PROC_ABERTAS = new Set();       // ids de OP expandidas
+
+const PROC_LABEL = { corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura', arremate: 'Arremate', estoque: 'Estoque' };
+const PROC_COR   = { corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber, estoque: C.pink };
+
+/** janela ativa → {de, ate} em YYYY-MM-DD (America/Sao_Paulo, igual ao backend) */
+function procRange() {
+  if (PROC_WIN === 'custom' && PROC_DE && PROC_ATE) return { de: PROC_DE, ate: PROC_ATE };
+  const hoje = new Date();
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dias = PROC_WIN === 'hoje' ? 0 : (PROC_WIN === '7' ? 6 : 29);
+  const de = new Date(hoje); de.setDate(de.getDate() - dias);
+  return { de: iso(de), ate: iso(hoje) };
+}
+
+/** segundos → "22 min" / "1h45" / "—" */
+function procDur(s) {
+  if (s == null) return '—';
+  if (s < 60) return `${s}s`;
+  const min = Math.round(s / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
+}
+
+async function renderProcessos() {
+  const box = $('ges-body');
+  box.innerHTML = awaitingCard({ icon: 'factory', title: 'Carregando produção…', message: 'Buscando os apontamentos do período.' });
+  const win = PROC_WIN, { de, ate } = procRange();
+  const j = await fetch(`api/producao.php?de=${de}&ate=${ate}`, { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  // guarda de corrida — descarta resposta velha (padrão de fetchCupons)
+  if (GES_TAB !== 'processos' || win !== PROC_WIN) return;
+  if (!j || j.ok === false) { box.innerHTML = ''; showError('Não consegui carregar a produção.'); return; }
+  PROC_DATA = j;
+  drawProcessos();
+}
+
+function drawProcessos() {
+  const d = PROC_DATA; if (!d) return;
+  const box = $('ges-body');
+  const winBtns = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['custom', 'Personalizado']].map(([k, label]) =>
+    `<button data-pwin="${k}" class="pwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === PROC_WIN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
+
+  const custom = PROC_WIN === 'custom'
+    ? `<div class="flex flex-wrap items-center gap-2 mt-2">
+         <input type="date" id="proc-de"  value="${esc(d.de)}"  class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
+         <span class="text-slate-500 text-sm">até</span>
+         <input type="date" id="proc-ate" value="${esc(d.ate)}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
+         <button id="proc-go" class="min-h-11 px-3 text-sm rounded-lg bg-brand-blue text-white cursor-pointer">Aplicar</button>
+       </div>` : '';
+
+  const cards = d.etapas.map((e) => `
+    <div class="card rounded-2xl p-4">
+      <p class="text-[11px] uppercase tracking-wider text-slate-500">${esc(PROC_LABEL[e] || e)}</p>
+      <p class="font-display text-2xl font-bold text-white tabular-nums mt-1">${nf(d.por_setor[e] || 0)}</p>
+      <p class="text-[11px] text-slate-500 mt-0.5">peças · média ${esc(procDur(d.gargalos[e]))}</p>
+    </div>`).join('');
+
+  box.innerHTML = `
+    <div class="card rounded-2xl p-4 mb-4">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="factory" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Processos</h3>
+        <span class="text-[11px] text-slate-500">· ${nf(d.total)} peças no período</span>
+      </div>
+      <div class="flex gap-1 flex-wrap">${winBtns}</div>
+      ${custom}
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">${cards}</div>
+
+    <div class="grid lg:grid-cols-2 gap-4 mb-4">
+      <div class="card rounded-2xl p-4">
+        <h4 class="text-sm font-semibold text-white mb-3">Produção por setor</h4>
+        <div class="h-64"><canvas id="chart-proc-setor"></canvas></div>
+      </div>
+      <div class="card rounded-2xl p-4">
+        <h4 class="text-sm font-semibold text-white mb-3">Evolução da produção</h4>
+        <div class="h-64"><canvas id="chart-proc-serie"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card rounded-2xl p-4 mb-4">
+      <h4 class="text-sm font-semibold text-white mb-3">Produção por tamanho</h4>
+      <div class="h-72"><canvas id="chart-proc-tam"></canvas></div>
+    </div>
+
+    <div class="card rounded-2xl p-4">
+      <h4 class="text-sm font-semibold text-white mb-3">Ordens de produção <span class="text-[11px] text-slate-500 font-normal">· clique para abrir</span></h4>
+      <div id="proc-ops" class="space-y-1.5"></div>
+    </div>`;
+
+  drawProcCharts();
+  drawProcOps();
+
+  document.querySelectorAll('.pwin-btn').forEach((b) => b.addEventListener('click', () => {
+    PROC_WIN = b.dataset.pwin;
+    if (PROC_WIN === 'custom') { PROC_DE = PROC_DE || d.de; PROC_ATE = PROC_ATE || d.ate; }
+    renderProcessos();
+  }));
+  const go = $('proc-go');
+  if (go) go.addEventListener('click', () => {
+    PROC_DE = $('proc-de').value; PROC_ATE = $('proc-ate').value;
+    if (PROC_DE && PROC_ATE) renderProcessos();
+  });
+  lucide.createIcons();
+}
+
+function drawProcCharts() {
+  const d = PROC_DATA;
+
+  mkChart('chart-proc-setor', 'bar', {
+    labels: d.etapas.map((e) => PROC_LABEL[e] || e),
+    datasets: [{ data: d.etapas.map((e) => d.por_setor[e] || 0),
+                 backgroundColor: barFillArr(d.etapas.map((e) => PROC_COR[e])), borderRadius: 6 }],
+  }, { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: axisX(), y: axisYcat() } });
+
+  mkChart('chart-proc-serie', 'line', {
+    labels: d.serie.map((p) => p.dia.slice(8) + '/' + p.dia.slice(5, 7)),
+    datasets: [{ data: d.serie.map((p) => p.qtd), borderColor: C.blue, backgroundColor: 'rgba(59,130,246,.12)',
+                 fill: true, tension: .35, pointRadius: 3 }],
+  }, { plugins: { legend: { display: false } }, scales: { x: axisXcat(), y: axisY() } });
+
+  const rotulos = [...new Set(d.etapas.flatMap((e) => Object.keys(d.por_tamanho[e] || {})))];
+  mkChart('chart-proc-tam', 'bar', {
+    labels: rotulos,
+    datasets: d.etapas.map((e) => ({
+      label: PROC_LABEL[e] || e,
+      data: rotulos.map((r) => (d.por_tamanho[e] || {})[r] || 0),
+      backgroundColor: barFill(PROC_COR[e]), borderRadius: 4,
+    })),
+  }, { plugins: { legend: { labels: legendLabels() } }, scales: { x: axisXcat(), y: axisY() } });
+}
+
+function drawProcOps() {
+  const d = PROC_DATA, wrap = $('proc-ops');
+  if (!d.ops.length) { wrap.innerHTML = '<p class="text-sm text-slate-500">Nenhum apontamento no período.</p>'; return; }
+
+  wrap.innerHTML = d.ops.map((o) => {
+    const aberta = PROC_ABERTAS.has(o.id);
+    const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
+    const fase = o.status === 'concluida' ? 'Concluída' : (PROC_LABEL[o.etapa_atual] || 'Aberta');
+    const cor  = o.status === 'concluida' ? 'text-emerald-400' : 'text-brand-amber';
+    const det = aberta ? `<div class="px-3 pb-3 pt-1 grid grid-cols-2 sm:grid-cols-5 gap-2">` +
+      d.etapas.map((e) => `<div class="rounded-lg px-2 py-1.5" style="background:rgba(255,255,255,.03)">
+          <p class="text-[10px] uppercase tracking-wider text-slate-500">${esc(PROC_LABEL[e] || e)}</p>
+          <p class="text-sm text-white tabular-nums">${nf(o.produzido[e] || 0)}</p>
+        </div>`).join('') + `</div>` : '';
+    return `<div class="rounded-xl border border-line overflow-hidden">
+      <button type="button" data-op="${esc(o.id)}"
+              class="proc-op-btn w-full min-h-11 flex items-center gap-3 px-3 py-2.5 text-left cursor-pointer hover:bg-white/5">
+        <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-slate-500 shrink-0"></i>
+        <span class="flex-1 min-w-0 text-sm text-slate-200 truncate">${esc(titulo)}</span>
+        <span class="text-[11px] ${cor} shrink-0">${esc(fase)}</span>
+        <span class="text-sm text-white tabular-nums shrink-0 w-16 text-right">${nf(o.total)}</span>
+      </button>${det}</div>`;
+  }).join('');
+
+  document.querySelectorAll('.proc-op-btn').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.op;
+    if (PROC_ABERTAS.has(id)) PROC_ABERTAS.delete(id); else PROC_ABERTAS.add(id);
+    drawProcOps();
+  }));
+  lucide.createIcons();
 }
 
 boot();

@@ -4,23 +4,26 @@
    e todos os helpers de Chart.js. Cada página carrega este arquivo ANTES do seu app-<página>.js. */
 
 const C = {
-  blue: '#3b82f6', violet: '#8b5cf6', amber: '#f59e0b', pink: '#ec4899',
-  green: '#10b981', red: '#ef4444', cyan: '#22d3ee', slate: '#94a3b8',
-  grid: 'rgba(255,255,255,0.06)', text: '#cbd5e1',
-  tooltipBg: '#0a0f1c', tooltipText: '#e2e8f0',
+  blue: '#60a5fa', violet: '#a78bfa', amber: '#fbbf24', pink: '#f472b6',
+  green: '#34d399', red: '#f87171', cyan: '#67e8f9', slate: '#94a3b8',
+  // Plano 118: tons um passo mais claros que os brand-* porque o fundo ficou
+  // mais escuro — a série do gráfico precisa de contraste contra #080511.
+  grid: 'rgba(255,255,255,0.05)', text: '#c7c2d8',
+  tooltipBg: '#120c24', tooltipText: '#e8e4f2',
 };
 
 const THEME_KEY = 'emaus-theme';
 const charts = {};
 
-// Páginas do app (menu entre páginas). [href, rótulo, ícone, chave-ativa]
+// Páginas do app (menu entre páginas), na forma de ÁRVORE (Plano 117).
+// Nó de página: {href,label,ico,key}. Nó de grupo: {label,ico,children:[...]}.
 // Fallback estático. Em produção, cada página injeta window.__NAV (já filtrado por papel via PHP).
 const PAGES = [
-  ['index.php',    'Orgânico',       'gauge',         'organico'],
-  ['anuncios.php', 'Anúncios',       'megaphone',     'anuncios'],
-  ['loja.php',     'Loja Integrada', 'shopping-bag',  'loja'],
-  // ['studio.php', 'Studio',         'palette',       'studio'],  // OCULTO (não usado por ora) — ver inc/roles.php
-  ['ficha.php',    'Ficha Técnica',  'clipboard-list','ficha'],
+  { label: 'Tráfego', ico: 'trending-up', children: [
+    { href: 'index.php',    label: 'Orgânico', ico: 'gauge',     key: 'organico' },
+    { href: 'anuncios.php', label: 'Anúncios', ico: 'megaphone', key: 'anuncios' },
+  ] },
+  { href: 'ficha.php', label: 'Ficha Técnica', ico: 'clipboard-list', key: 'ficha' },
 ];
 
 // ---------- helpers ----------
@@ -120,24 +123,58 @@ function setIdentity(opts) {
 }
 
 // ---------- MENU entre páginas ----------
-// Injeta os links de página (Orgânico/Anúncios/Loja) na sidebar e no drawer.
-// `active` = chave da página atual ('organico' | 'anuncios' | 'loja').
+// Plano 117: sidebar agrupada. `active` = chave da página ('organico','gestao'…)
+// ou 'gestao:<aba>' para marcar uma aba da Gestão. Grupo nasce aberto se contém o ativo.
 function buildTopNav(active) {
-  const pages = (window.__NAV && window.__NAV.length) ? window.__NAV : PAGES;
+  const tree = (window.__NAV && window.__NAV.length) ? window.__NAV : PAGES;
+  const base = 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 min-h-11 transition-colors cursor-pointer ';
+  const off  = 'text-slate-400 hover:text-white hover:bg-ink-700/60';
+
   ['topnav', 'topnav-mobile'].forEach((cid) => {
     const nav = $(cid);
     if (!nav) return;
     nav.innerHTML = '';
-    pages.forEach(([href, label, ico, key]) => {
-      const on = key === active;
-      const a = el('a', 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer '
-        + (on ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60'));
-      a.href = href;
+
+    const link = (no, filho) => {
+      const on = no.key === active;
+      const a = el('a', (filho ? 'nav-link flex items-center gap-2.5 rounded-lg pl-9 pr-3 py-2 min-h-11 transition-colors cursor-pointer text-[13px] ' : base)
+                       + (on ? 'active' : off));
+      a.href = no.href;
       if (cid === 'topnav-mobile') a.addEventListener('click', closeDrawer);
-      a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
-      nav.appendChild(a);
+      a.innerHTML = filho
+        ? `<span>${esc(no.label)}</span>`
+        : `<i data-lucide="${esc(no.ico)}" class="nav-ico w-4 h-4"></i><span>${esc(no.label)}</span>`;
+      return a;
+    };
+
+    tree.forEach((no, i) => {
+      const kids = no.children || [];
+      if (!kids.length) { nav.appendChild(link(no, false)); return; }
+
+      const dentro = no.key === active || kids.some((k) => k.key === active);
+      const wrap = el('div', 'space-y-0.5');
+
+      const head = no.href ? link(no, false) : el('button', base + off + ' w-full text-left');
+      if (!no.href) head.innerHTML = `<i data-lucide="${esc(no.ico)}" class="nav-ico w-4 h-4"></i><span class="flex-1">${esc(no.label)}</span>`;
+      const chev = el('i', 'w-3.5 h-3.5 shrink-0 text-slate-500');
+      chev.setAttribute('data-lucide', dentro ? 'chevron-down' : 'chevron-right');
+      head.appendChild(chev);
+
+      const box = el('div', 'space-y-0.5' + (dentro ? '' : ' hidden'));
+      kids.forEach((k) => box.appendChild(link(k, true)));
+
+      chev.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const fechado = box.classList.toggle('hidden');
+        chev.setAttribute('data-lucide', fechado ? 'chevron-right' : 'chevron-down');
+        if (window.lucide) lucide.createIcons();
+      });
+
+      wrap.appendChild(head); wrap.appendChild(box);
+      nav.appendChild(wrap);
     });
   });
+  if (window.lucide) lucide.createIcons();
 }
 
 // Liga os controles do shell presentes em todas as páginas (hambúrguer, drawer, tema).

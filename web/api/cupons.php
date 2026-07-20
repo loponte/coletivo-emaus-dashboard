@@ -24,12 +24,33 @@ $PAGA = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '
 // não-numérico (o voucher do Fidelizar Mais é 100% dígito) — roda no valor TRIMADO
 $NAO_NUM = "NOT (trim(cupom) GLOB '[0-9]*' AND NOT trim(cupom) GLOB '*[^0-9]*')";
 
-$jan = $_GET['janela'] ?? '30';
-if (!in_array($jan, ['30', '90', 'tudo'], true)) $jan = '30';
-// -3 hours: date('now') do SQLite é UTC; o painel é America/Sao_Paulo.
-$de = ($jan === 'tudo')
-  ? '2000-01-01'
-  : $pdo->query("SELECT date('now','-3 hours','-" . (int)$jan . " days') AS d")->fetch()['d'];
+// Plano 119: janelas 7/30/90/tudo + intervalo personalizado (?de=&ate=).
+// O intervalo tem precedência sobre ?janela= quando as DUAS datas são válidas.
+/** valida YYYY-MM-DD; devolve null se inválida */
+function cup_dia(?string $s): ?string {
+  $s = trim((string)$s);
+  if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $s, $m)) return null;
+  if (!checkdate((int)$m[2], (int)$m[3], (int)$m[1])) return null;
+  return $s;
+}
+
+$cDe  = cup_dia($_GET['de']  ?? null);
+$cAte = cup_dia($_GET['ate'] ?? null);
+
+if ($cDe !== null && $cAte !== null) {
+  if ($cDe > $cAte) { $tmp = $cDe; $cDe = $cAte; $cAte = $tmp; }   // usuário inverteu — conserta
+  $jan = 'custom';
+  $de  = $cDe;
+  $ate = $cAte;
+} else {
+  $jan = $_GET['janela'] ?? '30';
+  if (!in_array($jan, ['7', '30', '90', 'tudo'], true)) $jan = '30';
+  // -3 hours: date('now') do SQLite é UTC; o painel é America/Sao_Paulo.
+  $de = ($jan === 'tudo')
+    ? '2000-01-01'
+    : $pdo->query("SELECT date('now','-3 hours','-" . (int)$jan . " days') AS d")->fetch()['d'];
+  $ate = null;   // sem limite superior nas janelas relativas (comportamento atual)
+}
 
 $st = $pdo->prepare("
   SELECT upper(trim(cupom)) AS codigo,
@@ -44,11 +65,12 @@ $st = $pdo->prepare("
     AND $NAO_NUM
     AND upper(trim(cupom)) NOT LIKE '%VALEPRESENTE%'
     AND data_criacao >= :de
+    AND (:ate IS NULL OR substr(data_criacao,1,10) <= :ate)
   GROUP BY codigo
   HAVING usos > 0 OR cancelados > 0
   ORDER BY usos DESC, receita DESC
 ");
-$st->execute([':de' => $de]);
+$st->execute([':de' => $de, ':ate' => $ate]);
 
 $agg = [];
 foreach ($st as $r) {
@@ -158,6 +180,7 @@ json_out([
   'ok'                   => true,
   'janela'               => $jan,
   'de'                   => $de,
+  'ate'                  => $ate,
   'catalogo_em'          => $catalogo_em,     // null se cupons.json ausente
   'alertas'              => $alertas,
   'rank_influenciadores' => $rank,

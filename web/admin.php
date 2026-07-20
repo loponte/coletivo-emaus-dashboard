@@ -1,8 +1,6 @@
 <?php
 require __DIR__ . '/inc/guard.php';
 $me   = require_role('admin');
-$csrf = csrf_token();
-$nav  = pages_for_role($me['role']);   // recursos visíveis no menu
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
@@ -14,7 +12,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
@@ -46,13 +44,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
       </div>
       <div class="px-3 pt-4 pb-2">
         <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
-        <nav class="space-y-1 text-sm">
-          <?php foreach ($nav as $res): [$file,$label,$ico] = PAGE_META[$res]; $on = $res==='admin'; ?>
-            <a href="<?= h($file) ?>" class="nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer <?= $on ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60' ?>">
-              <i data-lucide="<?= h($ico) ?>" class="nav-ico w-4 h-4"></i><span><?= h($label) ?></span>
-            </a>
-          <?php endforeach; ?>
-        </nav>
+        <nav class="space-y-1 text-sm" id="topnav"></nav>
       </div>
       <div class="mt-auto p-4">
         <a href="api/logout.php" class="glass flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i> Sair</a>
@@ -141,13 +133,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
         <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white" aria-label="Fechar menu"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
-      <nav class="space-y-1 text-sm pr-1">
-        <?php foreach ($nav as $res): [$file,$label,$ico] = PAGE_META[$res]; $on = $res==='admin'; ?>
-          <a href="<?= h($file) ?>" class="nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors cursor-pointer <?= $on ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60' ?>">
-            <i data-lucide="<?= h($ico) ?>" class="nav-ico w-4 h-4"></i><span><?= h($label) ?></span>
-          </a>
-        <?php endforeach; ?>
-      </nav>
+      <nav class="space-y-1 text-sm pr-1" id="topnav-mobile"></nav>
       <div class="mt-auto pt-3 border-t border-line">
         <a href="api/logout.php" class="glass flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i> Sair</a>
       </div>
@@ -182,7 +168,7 @@ $nav  = pages_for_role($me['role']);   // recursos visíveis no menu
     </div>
   </div>
 
-  <script>window.__CSRF = <?= json_encode($csrf) ?>;</script>
+  <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
   <script src="app-admin.js"></script>
 </body>
