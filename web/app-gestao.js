@@ -1433,6 +1433,7 @@ async function renderProcessos() {
 
 function drawProcessos() {
   const d = PROC_DATA; if (!d) return;
+  const box = $('ges-body');
   const winBtns = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['custom', 'Personalizado']].map(([k, label]) =>
     `<button data-pwin="${k}" class="pwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === PROC_WIN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
 
