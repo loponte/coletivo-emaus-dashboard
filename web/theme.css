@@ -134,6 +134,17 @@ html.light .bg-ink-700 { background: #ffffff !important; }
 html.light .bg-ink-600 { background: #e2e8f0 !important; }
 html.light .bg-ink-500 { background: #e2e8f0 !important; }
 html.light .border-line { border-color: rgba(15,23,42,0.10) !important; }
+/* Inputs no claro: a escala ink é fixa (escura), e as utilidades bg-ink-*/opacidade
+   não são re-tintadas 1 a 1 → campos ficavam cinza-escuro sobre card branco.
+   Regra por TAG pega todos (data, busca, número), independente da classe. */
+html.light input:not([type=checkbox]):not([type=radio]),
+html.light textarea, html.light select {
+  background: #ffffff !important; color: #1e293b !important;
+  color-scheme: light; border-color: rgba(15,23,42,0.12) !important;
+}
+html.light input::placeholder, html.light textarea::placeholder { color: #94a3b8 !important; }
+html.light .bg-ink-700\/60 { background: rgba(255,255,255,0.90) !important; }
+html.light .bg-ink-700\/40 { background: rgba(255,255,255,0.80) !important; }
 
 /* ===== Drawer mobile ===== */
 #drawer.hidden { display: none; }
