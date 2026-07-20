@@ -39,7 +39,7 @@ function render_403(array $u): void {
   $home = default_page_for($u['role']);
   echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
      . '<meta name="viewport" content="width=device-width,initial-scale=1">'
-     . '<title>Sem acesso</title><script src="https://cdn.tailwindcss.com"></script>'
+     . '<title>Sem acesso</title><script src="https://cdn.tailwindcss.com/3.4.17"></script>'
      . '<link rel="stylesheet" href="theme.css"></head>'
      . '<body class="dark bg-ink-900 text-slate-200 min-h-screen grid place-items-center font-sans">'
      . '<div class="text-center max-w-md p-8"><div class="text-5xl mb-4">🔒</div>'
