@@ -73,6 +73,32 @@ function db_migrate(PDO $pdo, array $cfg): void {
     ip     TEXT
   )");
 
+  // Plano 108: apontamento de produção — quanto cada setor produziu, por
+  // tamanho, por dia. APPEND-ONLY: cada lançamento é uma linha nova; nada é
+  // sobrescrito. É a fonte dos relatórios e gráficos de produção.
+  //   linha   = 0|1  → qual das 2 linhas da grade da ficha (app-ficha.js: GRID.rows=2)
+  //   tamanho = 0..6 → índice da coluna; o rótulo sai de SIZE_SETS[payload.modelo][tamanho]
+  //   qtd     = peças lançadas NESTE apontamento (incremental, não acumulado).
+  //             Aceita negativo para estorno de digitação errada.
+  //   dia     = 'YYYY-MM-DD' em America/Sao_Paulo, calculado no PHP porque
+  //             datetime('now') do SQLite é UTC (mesma pegadinha de api/cupons.php:29).
+  $pdo->exec("CREATE TABLE IF NOT EXISTS producao_apontamentos (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    ficha_id TEXT NOT NULL,
+    etapa    TEXT NOT NULL,
+    linha    INTEGER NOT NULL DEFAULT 0,
+    tamanho  INTEGER NOT NULL,
+    qtd      INTEGER NOT NULL,
+    por      TEXT NOT NULL,
+    ts       TEXT NOT NULL,
+    dia      TEXT NOT NULL,
+    ip       TEXT,
+    obs      TEXT
+  )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apont_ficha ON producao_apontamentos(ficha_id, etapa)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apont_dia   ON producao_apontamentos(dia)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apont_etapa ON producao_apontamentos(etapa, dia)");
+
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');
   if ($owner !== '') {
