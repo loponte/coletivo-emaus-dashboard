@@ -72,6 +72,7 @@ function excedeuLimiteCliDia() {
 
 // --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
 const jidPorTelefone = new Map();
+const avisadosForaDaLista = new Set();   // 1 aviso de console por identidade por processo (112)
 const jidDe = tel => jidPorTelefone.get(tel) ??
   (tel.startsWith('lid:') ? `${tel.slice(4)}@lid` : `${tel}@s.whatsapp.net`);
 
@@ -229,7 +230,18 @@ async function start() {
     for (const msg of messages) {
       const r = classificar(msg, INICIO, NOSSO_NUMERO);
       if (r.tipo === 'ignorar') continue;
-      if (!numeroPermitido(r.telefone)) { logar({ ...r, ignorada: true }); continue; }   // ANTES da bifurcação
+      if (!numeroPermitido(r.telefone)) {
+        logar({ ...r, ignorada: true });
+        // Rejeição só no jsonl é invisível: 3 mensagens do operador vindas de um chat @lid
+        // morreram aqui em 3 dias sem ninguém ver (112). 1 aviso por identidade por processo
+        // — ponytail: Set em memória, reseta no restart; é o suficiente pra não virar spam.
+        if (!avisadosForaDaLista.has(r.telefone)) {
+          avisadosForaDaLista.add(r.telefone);
+          console.warn(`fora da allowlist: ${r.telefone} — pra autorizar, ` +
+                       `acrescente "${r.telefone}" em BOT_ALLOWLIST no .env e reinicie`);
+        }
+        continue;
+      }
       // chat @lid só entra pra identidade lid: (075) — identidade telefônica segue no caminho comprovado @s.whatsapp.net
       if (msg.key.remoteJid && (!msg.key.remoteJid.endsWith('@lid') || r.telefone.startsWith('lid:')))
         jidPorTelefone.set(r.telefone, msg.key.remoteJid);

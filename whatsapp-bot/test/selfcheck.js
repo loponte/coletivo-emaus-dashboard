@@ -477,5 +477,16 @@ grupo(22, 'guarda sanciona só o lop10 a 10%; prompt e few-shots do cupom presen
   assert.equal(nLinks, 5, 'seção/few-shots do cupom não deveriam adicionar referência a coletivoemaus.com');
 });
 
+// --- 23. allowlist: namespaces telefone/lid separados (112) ---
+grupo(23, 'allowlist aceita identidade @lid autorizada e mantém namespaces separados', () => {
+  process.env.BOT_ALLOWLIST = '+55 11 98888-7777, lid:4574307954817';
+  assert.equal(numeroPermitido('5511988887777'), true, 'telefone formatado no .env deveria casar com telefone cru');
+  assert.equal(numeroPermitido('lid:4574307954817'), true, 'lid:... no .env deveria casar com a identidade lid: (o bug desta queixa)');
+  assert.equal(numeroPermitido('4574307954817'), false, 'dígitos crus não deveriam valer por um lid');
+  assert.equal(numeroPermitido('lid:5511988887777'), false, 'lid:<telefone> não deveria casar com esse telefone');
+  assert.equal(numeroPermitido('lid:192977360167143'), false, 'um lid diferente não deveria casar');
+  assert.equal(numeroPermitido(null), false, 'fail-closed: null nunca é permitido');
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
