@@ -65,6 +65,21 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'get') {
   json_out(['ok' => true, 'ficha' => $f]);
 }
 
+// ---- ajuste manual de quantidade (só admin/analítico) ----
+// GET ?action=producao&id=... → totais produzidos por etapa/tamanho + modelo (p/ o editor da ficha)
+if ($method === 'GET' && ($_GET['action'] ?? '') === 'producao') {
+  if (!in_array($me['role'], ['admin', 'analitico'], true)) json_out(['ok' => false, 'message' => 'Sem permissão.'], 403);
+  $id = (string)($_GET['id'] ?? '');
+  $st = db()->prepare('SELECT etapa, tamanho, SUM(qtd) q FROM producao_apontamentos WHERE ficha_id=? GROUP BY etapa, tamanho');
+  $st->execute([$id]);
+  $prod = [];
+  foreach ($st as $r) $prod[$r['etapa']][(int)$r['tamanho']] = (int)$r['q'];
+  $fr = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $fr->execute([$id]); $f = $fr->fetch();
+  if (!$f) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+  $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
+  json_out(['ok' => true, 'produzido' => $prod, 'modelo' => (($payload['modelo'] ?? 'adulto') === 'infantil' ? 'infantil' : 'adulto')]);
+}
+
 if ($method !== 'POST') json_out(['ok' => false], 405);
 
 $b = body_json();
@@ -183,6 +198,49 @@ if ($action === 'etapa_meta') {
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
   audit('ficha_etapa_meta', $me['email'], "$id $etapa");
   json_out(['ok' => true, 'processo' => $p, 'status' => $status]);
+}
+
+// POST {action:'ajustar', id, etapa, ajustes:{tamanho:delta}, obs?} — grava delta com sinal (piso 0)
+if ($action === 'ajustar') {
+  if (!in_array($me['role'], ['admin', 'analitico'], true)) json_out(['ok' => false, 'message' => 'Sem permissão (só admin/analítico).'], 403);
+  $id      = (string)($b['id'] ?? '');
+  $etapa   = (string)($b['etapa'] ?? '');
+  $ajustes = $b['ajustes'] ?? null;
+  $obs     = trim((string)($b['obs'] ?? ''));
+  if (!in_array($etapa, FICHA_ETAPAS, true)) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
+  if (!is_array($ajustes) || !$ajustes)      json_out(['ok' => false, 'message' => 'Nada para ajustar.'], 422);
+  if (mb_strlen($obs) > 200)                 json_out(['ok' => false, 'message' => 'Motivo muito longo (máx. 200).'], 422);
+
+  $st = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $st->execute([$id]);
+  if (!$st->fetch()) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+
+  // total atual por tamanho nesta etapa (soma de todas as linhas) — p/ o piso 0
+  $cur = [];
+  $q = db()->prepare('SELECT tamanho, SUM(qtd) s FROM producao_apontamentos WHERE ficha_id=? AND etapa=? GROUP BY tamanho');
+  $q->execute([$id, $etapa]);
+  foreach ($q as $r) $cur[(int)$r['tamanho']] = (int)$r['s'];
+
+  $ins = db()->prepare('INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia, ip, obs) VALUES (?,?,0,?,?,?,?,?,?,?)');
+  $por = trim((string)($me['name'] ?? '')) ?: $me['email'];
+  $ts  = gmdate('c'); $dia = date('Y-m-d'); $ip = client_ip();
+  $aplicados = 0;
+  foreach ($ajustes as $c => $delta) {
+    $c = (int)$c; $delta = (int)$delta;
+    if ($c < 0 || $c > 6 || $delta === 0) continue;
+    if (abs($delta) > 5000) json_out(['ok' => false, 'message' => 'Ajuste fora do limite (máx. 5000 por tamanho).'], 422);
+    $atual = $cur[$c] ?? 0;
+    if ($delta < 0 && $atual + $delta < 0) $delta = -$atual;   // piso 0: nunca abaixo de zero
+    if ($delta === 0) continue;
+    $ins->execute([$id, $etapa, $c, $delta, $por, $ts, $dia, $ip, $obs !== '' ? $obs : 'ajuste manual']);
+    $aplicados++;
+  }
+
+  $prod = [];
+  $q2 = db()->prepare('SELECT tamanho, SUM(qtd) s FROM producao_apontamentos WHERE ficha_id=? AND etapa=? GROUP BY tamanho');
+  $q2->execute([$id, $etapa]);
+  foreach ($q2 as $r) $prod[(int)$r['tamanho']] = (int)$r['s'];
+  audit('ficha_ajuste', $me['email'], "$id $etapa aplicados=$aplicados");
+  json_out(['ok' => true, 'etapa' => $etapa, 'aplicados' => $aplicados, 'totais' => $prod]);
 }
 
 json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);

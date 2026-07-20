@@ -453,6 +453,8 @@ function snapshot() {
 
 // Servido via PHP com sessão (window.__CSRF presente) → salva no SERVIDOR; senão localStorage.
 const SRV = !!window.__CSRF;
+// editor manual de quantidade na ficha: só admin/analítico (o backend também barra)
+const PODE_AJUSTAR = SRV && ['admin', 'analitico'].includes(window.__ROLE);
 const fichaTitle = (v) => (((v.cliente || '') + (v.nome ? ' · ' + v.nome : '')).trim()) || 'Sem nome';
 
 async function srv(method, url, body) {
@@ -709,7 +711,10 @@ function prodCard(f) {
     </div>
     <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
     <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / ETAPAS.length * 100)}%"></div></div>
-    <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
+    <div class="flex items-center justify-between">
+      <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
+      ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
+    </div>
   </div>`;
 }
 
@@ -746,6 +751,9 @@ function renderProdList() {
   });
   document.querySelectorAll('.prod-edit').forEach((btn) => {
     btn.addEventListener('click', () => openEtapaModal(btn.dataset.id, btn.dataset.etapa));
+  });
+  document.querySelectorAll('.prod-ajuste').forEach((btn) => {
+    btn.addEventListener('click', () => openAjusteModal(btn.dataset.id));
   });
   lucide.createIcons();
   updateProdCount();
@@ -884,6 +892,63 @@ function openEtapaModal(id, etapa) {
   $('modal-etapa-obs').focus();
 }
 function closeEtapaModal() { $('modal-etapa').classList.add('hidden'); ETAPA_EDIT = null; }
+
+// ---- editor manual de quantidade (só admin/analítico) ----
+let AJUSTE = null;   // { id, modelo, produzido:{etapa:{tamanho:total}} }
+async function openAjusteModal(id) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  $('modal-ajuste-title').textContent = 'Ajustar — ' + fichaTitle(f);
+  $('modal-ajuste-msg').classList.add('hidden');
+  $('modal-ajuste-obs').value = '';
+  $('modal-ajuste-etapa').innerHTML = ETAPAS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
+  $('modal-ajuste-grid').innerHTML = '<p class="text-sm text-slate-500 py-2">Carregando…</p>';
+  $('modal-ajuste').classList.remove('hidden');
+  lucide.createIcons();
+  let d;
+  try { d = await srv('GET', 'api/ficha.php?action=producao&id=' + encodeURIComponent(id)); }
+  catch (_) { d = null; }
+  if (!d || d.ok === false) { $('modal-ajuste-grid').innerHTML = `<p class="text-sm text-brand-red py-2">${esc((d && d.message) || 'Erro ao carregar.')}</p>`; return; }
+  AJUSTE = { id, modelo: d.modelo || 'adulto', produzido: d.produzido || {} };
+  renderAjusteGrid();
+}
+function renderAjusteGrid() {
+  if (!AJUSTE) return;
+  const etapa = $('modal-ajuste-etapa').value;
+  const sizes = SIZE_SETS[AJUSTE.modelo] || SIZE_SETS.adulto;
+  const prod  = AJUSTE.produzido[etapa] || {};
+  $('modal-ajuste-grid').innerHTML = sizes.map((rot, c) => {
+    const atual = Number(prod[c] || 0);
+    return `<div class="flex items-center gap-3">
+      <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">${esc(rot)}</span>
+      <span class="w-16 shrink-0 text-xs tabular-nums text-slate-500">atual ${atual}</span>
+      <input type="number" inputmode="numeric" step="1" class="inp aj-inp" data-c="${c}" placeholder="0 (+ soma, − tira)"
+             aria-label="Ajuste no tamanho ${esc(rot)}" />
+    </div>`;
+  }).join('');
+}
+function closeAjusteModal() { $('modal-ajuste').classList.add('hidden'); AJUSTE = null; }
+async function saveAjuste() {
+  if (!AJUSTE) return;
+  const etapa = $('modal-ajuste-etapa').value;
+  const ajustes = {};
+  document.querySelectorAll('.aj-inp').forEach((i) => {
+    const n = parseInt(i.value, 10);
+    if (Number.isFinite(n) && n !== 0) ajustes[i.dataset.c] = n;
+  });
+  const msg = $('modal-ajuste-msg');
+  if (!Object.keys(ajustes).length) { msg.textContent = 'Digite ao menos um ajuste (+ ou −).'; msg.className = 'text-sm text-brand-amber'; return; }
+  $('modal-ajuste-save').disabled = true;
+  let d;
+  try { d = await srv('POST', 'api/ficha.php', { action: 'ajustar', id: AJUSTE.id, etapa, ajustes, obs: $('modal-ajuste-obs').value }); }
+  catch (_) { d = null; }
+  $('modal-ajuste-save').disabled = false;
+  if (!d || d.ok === false) { msg.textContent = (d && d.message) || 'Erro ao salvar.'; msg.className = 'text-sm text-brand-red'; return; }
+  AJUSTE.produzido[etapa] = d.totais || {};
+  document.querySelectorAll('.aj-inp').forEach((i) => { i.value = ''; });
+  renderAjusteGrid();
+  msg.textContent = `${d.aplicados} ajuste${d.aplicados === 1 ? '' : 's'} salvo${d.aplicados === 1 ? '' : 's'} — registrado no seu nome. O dashboard já reflete.`;
+  msg.className = 'text-sm text-emerald-400';
+}
 async function saveEtapaModal() {
   if (!ETAPA_EDIT) return;
   const { id, etapa } = ETAPA_EDIT;
@@ -966,6 +1031,11 @@ function boot() {
   $('modal-etapa-bg')     && $('modal-etapa-bg').addEventListener('click', closeEtapaModal);
   $('modal-etapa-cancel') && $('modal-etapa-cancel').addEventListener('click', closeEtapaModal);
   $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
+  $('modal-ajuste-close')  && $('modal-ajuste-close').addEventListener('click', closeAjusteModal);
+  $('modal-ajuste-bg')     && $('modal-ajuste-bg').addEventListener('click', closeAjusteModal);
+  $('modal-ajuste-cancel') && $('modal-ajuste-cancel').addEventListener('click', closeAjusteModal);
+  $('modal-ajuste-save')   && $('modal-ajuste-save').addEventListener('click', saveAjuste);
+  $('modal-ajuste-etapa')  && $('modal-ajuste-etapa').addEventListener('change', renderAjusteGrid);
   $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => { MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal(); });
 
   // Plano 106: marca "sujo" em qualquer interação no formulário

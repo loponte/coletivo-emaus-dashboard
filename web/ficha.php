@@ -395,6 +395,32 @@
     </div>
   </div>
 
+  <!-- editor manual de quantidade (só admin/analítico) -->
+  <div id="modal-ajuste" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ajustar quantidade">
+    <div id="modal-ajuste-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="modal-ajuste-title" class="font-display text-lg font-bold text-white">Ajustar quantidade</h3>
+        <button type="button" id="modal-ajuste-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-[11px] text-slate-500">Some (+) ou tira (−) peças por tamanho. Fica registrado quem alterou. Nunca abaixo de 0.</p>
+      <div>
+        <label class="lbl" for="modal-ajuste-etapa">Etapa</label>
+        <select id="modal-ajuste-etapa" class="inp"></select>
+      </div>
+      <div id="modal-ajuste-grid" class="space-y-1.5"></div>
+      <div>
+        <label class="lbl" for="modal-ajuste-obs">Motivo (fica no registro)</label>
+        <input type="text" id="modal-ajuste-obs" maxlength="200" class="inp" placeholder="Ex.: recontagem, peça perdida, erro de apontamento…" />
+      </div>
+      <p id="modal-ajuste-msg" class="hidden text-sm"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="modal-ajuste-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
+        <button type="button" id="modal-ajuste-save" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar ajuste</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Plano 106: aviso de ficha não salva ao trocar/criar ficha -->
   <div id="modal-leave" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ficha não salva">
     <div id="modal-leave-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
