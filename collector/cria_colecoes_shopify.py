@@ -170,6 +170,71 @@ def _produtos_do_grupo(produtos: list, ids_grupo: set) -> int:
     return sum(1 for p in produtos if set(p.get("categorias", [])) & ids_grupo)
 
 
+def _finalizar_campos(ids: list, cats: dict, produtos: list, contagem: dict) -> dict:
+    """ids/n_produtos/descricao_html/url_li de um grupo (ou de um RAMO de um grupo
+    separado por gênero — mesma conta, só muda o conjunto de ids de entrada)."""
+    ids_ordenados = sorted(ids)
+    melhor = max(ids_ordenados, key=lambda i: contagem.get(i, 0))  # id "principal" do grupo/ramo
+    return {
+        "ids": ids_ordenados,
+        "n_produtos": _produtos_do_grupo(produtos, set(ids_ordenados)),
+        "descricao_html": (cats[melhor].get("descricao_html") or "").strip(),
+        "url_li": cats[melhor].get("url_li"),
+    }
+
+
+# ---------------------------------------------------------------------------------
+# Decisão do operador 2026-07-21 nº3: separar por GÊNERO os grupos fundidos que
+# pendurassem a MESMA coleção em Masculino E Feminino ao mesmo tempo (achado no
+# piloto: a calça masculina "Jesus Is King" apareceu na vitrine de Feminino, porque
+# a fusão por slug pendurava "inverno" nos dois pais). Regra, não caso especial: sobe
+# a árvore da LI a partir de cada id do grupo até achar uma das duas ÚNICAS raízes de
+# gênero da loja (Masculino/Feminino — constantes estruturais, não por-grupo); se o
+# grupo tiver ids dos dois lados, separa por PAI IMEDIATO. Um grupo cujos ids não
+# cruzam Masculino/Feminino (ex.: calcas = Masculino+Outlet, camisetas-plus-size =
+# Camisetas+Masculino) não é conflito e continua fundido — Outlet e afins não contam
+# porque não são raiz de gênero.
+# ---------------------------------------------------------------------------------
+GENERO_RAIZES = {"123080": "Masculino", "461006": "Feminino"}
+
+
+def _linhagem_genero(cid: str, cats: dict) -> str | None:
+    visto = set()
+    atual = cid
+    while atual and atual not in visto:
+        if atual in GENERO_RAIZES:
+            return GENERO_RAIZES[atual]
+        visto.add(atual)
+        atual = (cats.get(atual) or {}).get("pai")
+    return None
+
+
+def _tem_conflito_de_genero(ids: list, cats: dict) -> bool:
+    linhagens = {_linhagem_genero(cid, cats) for cid in ids}
+    return "Masculino" in linhagens and "Feminino" in linhagens
+
+
+def _separar_por_ramo(handle: str, titulo_base: str, ids: list, cats: dict, produtos: list, contagem: dict) -> dict:
+    """1 ramo por PAI IMEDIATO distinto entre os ids do grupo. O ramo com mais
+    produto fica com o handle limpo (preserva link/menu já existente); os outros
+    ganham '-<slug-do-pai>'. Ramo cuja categoria é raiz (pai=None) fica com título
+    puro e sem pai; os demais têm o nome do pai emendado no título."""
+    por_pai: dict = defaultdict(list)
+    for cid in ids:
+        por_pai[cats[cid].get("pai")].append(cid)
+
+    ramos = {pai_id: _finalizar_campos(ids_ramo, cats, produtos, contagem) for pai_id, ids_ramo in por_pai.items()}
+    pai_vencedor = max(ramos, key=lambda p: (ramos[p]["n_produtos"], p is None, p or ""))
+
+    novos = {}
+    for pai_id, campos in ramos.items():
+        nome_pai = cats[pai_id]["nome"] if pai_id else None
+        h = handle if pai_id == pai_vencedor else f"{handle}-{slugify(nome_pai) if nome_pai else 'raiz'}"
+        tit = f"{titulo_base} {titulo(nome_pai)}" if nome_pai else titulo_base
+        novos[h] = {"handle": h, "titulo": tit, **campos}
+    return novos
+
+
 def montar_grupos(dados: dict) -> tuple[dict, dict]:
     """Agrupa as categorias ATIVAS por handle (decisões 2/3/4). Devolve
     (grupos, excluidos): grupos = handle -> {titulo, handle, ids, n_produtos,
@@ -208,12 +273,15 @@ def montar_grupos(dados: dict) -> tuple[dict, dict]:
         g["ids"].append(cid)
 
     for g in grupos.values():
-        g["ids"].sort()
-        ids_set = set(g["ids"])
-        g["n_produtos"] = _produtos_do_grupo(produtos, ids_set)
-        melhor = max(g["ids"], key=lambda i: contagem.get(i, 0))  # id "principal" do grupo
-        g["descricao_html"] = (cats[melhor].get("descricao_html") or "").strip()
-        g["url_li"] = cats[melhor].get("url_li")
+        g.update(_finalizar_campos(g["ids"], cats, produtos, contagem))
+
+    # decisão nº3 (ver docstring de _separar_por_ramo): separa quem cruza gênero
+    for handle in list(grupos):
+        g = grupos[handle]
+        if len(g["ids"]) < 2 or not _tem_conflito_de_genero(g["ids"], cats):
+            continue
+        del grupos[handle]
+        grupos.update(_separar_por_ramo(handle, g["titulo"], g["ids"], cats, produtos, contagem))
 
     if OUTLET_HANDLE in grupos:
         raise PlanoError("categoria ativa da LI já reivindica o handle 'outlet' — colide com o grupo especial de promoção")

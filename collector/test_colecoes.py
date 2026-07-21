@@ -235,4 +235,67 @@ for arq in (Path(__file__).parent / "cria_colecoes_shopify.py", Path(__file__).p
         assert nome_proibido not in fonte, f"{arq.name} menciona {nome_proibido} — não pode nem existir no código"
 print("OK: nenhum código/chamada usa productSet, collectionAddProducts ou collectionAddProductsV2")
 
-print("OK", "test_colecoes: 11/11 checks")
+# 12) separação por gênero (decisão do operador 2026-07-21 nº3): achado no piloto —
+#     fundir por slug pendura a MESMA coleção em Masculino E Feminino ao mesmo tempo
+#     (a calça masculina "Jesus Is King" apareceu na vitrine de Feminino). Regra
+#     genérica: sobe a árvore até achar Masculino/Feminino (ids REAIS da LI —
+#     123080/461006, não os ids fictícios "100"/"200" do DADOS lá em cima, por isso
+#     precisa de um fixture próprio); se um grupo cruza os dois, separa por PAI
+#     imediato — sem crave-los-ids do grupo em si, só as 2 raízes de gênero.
+DADOS_GENERO = {
+    "categorias": {
+        "123080": {"nome": "Masculino", "pai": None, "descricao_html": "", "url_li": ""},
+        "461006": {"nome": "Feminino", "pai": None, "descricao_html": "", "url_li": ""},
+        "9000": {"nome": "Outlet", "pai": None, "descricao_html": "", "url_li": ""},  # pai que NÃO vira coleção (0 produto próprio)
+        # (a) conflito real masc/fem -> separa; o de mais produto (fem) fica com o handle limpo
+        "700": {"nome": "Conflito", "pai": "123080", "descricao_html": "", "url_li": ""},
+        "701": {"nome": "Conflito", "pai": "461006", "descricao_html": "", "url_li": ""},
+        # (b) mesmo nome em 2 ramos, mas um deles pendurado num pai que não é gênero
+        # (Outlet) -> NÃO é conflito, continua fundido (feito ao mesmo estilo de
+        # calcas/camisetas-plus-size/biblias/camisetas/acessorios reais, que não mudam)
+        "702": {"nome": "SemConflito", "pai": "123080", "descricao_html": "", "url_li": ""},
+        "703": {"nome": "SemConflito", "pai": "9000", "descricao_html": "", "url_li": ""},
+        # (c) 3 ramos, o RAIZ (pai=None) vence por ter mais produto -> handle limpo E
+        # título puro (sem sufixo) mesmo vencendo; masc/fem perdem, ganham sufixo nos 2
+        "704": {"nome": "Tres Ramos", "pai": "123080", "descricao_html": "", "url_li": ""},
+        "705": {"nome": "Tres Ramos", "pai": "461006", "descricao_html": "", "url_li": ""},
+        "706": {"nome": "Tres Ramos", "pai": None, "descricao_html": "", "url_li": ""},
+    },
+    "produtos": (
+        [{"li_id": "gx1", "categorias": ["123080"]}, {"li_id": "gx2", "categorias": ["461006"]}]
+        + [{"li_id": "gx3", "categorias": ["700"]}]                                            # Conflito-masc: 1
+        + [{"li_id": f"gx{4+i}", "categorias": ["701"]} for i in range(2)]                     # Conflito-fem: 2 (vence)
+        + [{"li_id": f"gx{6+i}", "categorias": ["702"]} for i in range(2)]                     # SemConflito-masc: 2
+        + [{"li_id": "gx8", "categorias": ["703"]}]                                            # SemConflito-outlet: 1
+        + [{"li_id": "gx9", "categorias": ["704"]}]                                            # TresRamos-masc: 1
+        + [{"li_id": f"gx{10+i}", "categorias": ["705"]} for i in range(2)]                    # TresRamos-fem: 2
+        + [{"li_id": f"gx{12+i}", "categorias": ["706"]} for i in range(5)]                    # TresRamos-raiz: 5 (vence)
+    ),
+}
+grupos_genero, _ = cc.montar_grupos(DADOS_GENERO)
+
+# (a) separa, o de mais produto (Conflito-feminino, 2>1) fica com o handle limpo
+assert "conflito" in grupos_genero and "conflito-masculino" in grupos_genero, grupos_genero.keys()
+assert "conflito-feminino" not in grupos_genero, "quem vence fica com o handle LIMPO, não ganha sufixo no handle"
+assert grupos_genero["conflito"]["ids"] == ["701"], grupos_genero["conflito"]
+assert grupos_genero["conflito"]["titulo"] == "Conflito Feminino", grupos_genero["conflito"]["titulo"]
+assert grupos_genero["conflito-masculino"]["ids"] == ["700"]
+assert grupos_genero["conflito-masculino"]["titulo"] == "Conflito Masculino"
+print("OK (a): grupo com pais Masculino/Feminino separa; quem tem mais produto fica com o handle limpo")
+
+# (b) pai que não é raiz de gênero (Outlet) não conta como conflito -> segue fundido
+assert "semconflito" in grupos_genero, grupos_genero.keys()
+assert set(grupos_genero["semconflito"]["ids"]) == {"702", "703"}, grupos_genero["semconflito"]
+assert "semconflito-masculino" not in grupos_genero and "semconflito-outlet" not in grupos_genero
+print("OK (b): grupo com pai que não vira coleção (Outlet) continua fundido, não separa")
+
+# (c) ramo-raiz (pai=None) vence (5 produtos) -> handle limpo E título puro, sem sufixo;
+#     os dois perdedores (masc/fem) ganham sufixo no handle E no título
+assert "tres-ramos" in grupos_genero and "tres-ramos-masculino" in grupos_genero and "tres-ramos-feminino" in grupos_genero
+assert grupos_genero["tres-ramos"]["ids"] == ["706"]
+assert grupos_genero["tres-ramos"]["titulo"] == "Tres Ramos", "ramo-raiz vencedor: título PURO, sem sufixo de gênero"
+assert grupos_genero["tres-ramos-masculino"]["titulo"] == "Tres Ramos Masculino"
+assert grupos_genero["tres-ramos-feminino"]["titulo"] == "Tres Ramos Feminino"
+print("OK (c): ramo-raiz sem pai fica com título puro (mesmo vencendo o handle limpo)")
+
+print("OK", "test_colecoes: 14/14 checks")
