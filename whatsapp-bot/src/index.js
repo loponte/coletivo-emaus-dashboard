@@ -76,7 +76,7 @@ function agendar(sock, r) {
   cancelarDebounce(r.telefone);
   const t = setTimeout(() => {
     debounces.delete(r.telefone);
-    gerarEEnviar(r.telefone, sock).catch(e =>
+    gerarEEnviar(r.telefone, SOCK).catch(e =>
       logarAlto({ evento: 'erro_processar', telefone: r.telefone, erro: String(e) }));
   }, DEBOUNCE_MS);
   debounces.set(r.telefone, t);
@@ -100,7 +100,7 @@ function talvezAgendarNudge(sock, tel) {
     const aindaSoUmaSaudacao = carregarHistorico(telAgendado).filter(m => m.role === 'user').length === 1;
     if (!aindaSoUmaSaudacao) return;   // cliente já falou de novo → não é mais "ficou quieto"
 
-    await enviarHumanizado(sock, jidDe(telAgendado), null, NUDGE_TEXTO);
+    await enviarHumanizado(SOCK, jidDe(telAgendado), null, NUDGE_TEXTO);
     salvarTurno(telAgendado, 'assistant', NUDGE_TEXTO);
     marcarNudgeEnviado(telAgendado);
     logar({ telefone: telAgendado, direcao: 'bot', tipo: 'nudge', texto: NUDGE_TEXTO });
@@ -165,8 +165,8 @@ async function gerarEEnviarInterno(tel, sock) {
 // 1 geração em voo por telefone; o que chegar no meio é coalescido numa passada extra (077)
 const gerarEEnviar = comTravaPorChave(gerarEEnviarInterno);
 
-function retomar(sock, tel) {
-  return gerarEEnviar(tel, sock).catch(e =>
+function retomar(tel) {
+  return gerarEEnviar(tel, SOCK).catch(e =>
     logarAlto({ evento: 'erro_retomada', telefone: tel, erro: String(e) }));
 }
 
@@ -174,6 +174,7 @@ function retomar(sock, tel) {
 const AUTH_DIR = path.join(import.meta.dirname, '..', 'auth');
 const INICIO = Date.now();
 let NOSSO_NUMERO = null;
+let SOCK = null;   // socket CORRENTE: os timers leem daqui em vez de capturar o do momento em que foram armados (126)
 let tentativas = 0;
 
 // Resolve o LID de cada telefone da allowlist e persiste o par (120). Assim uma msg @lid de um
@@ -204,6 +205,7 @@ async function start() {
     markOnlineOnConnect: false,   // default TRUE: número online 24/7 é o tell de bot mais óbvio
     syncFullHistory: false,
   });
+  SOCK = sock;   // reconexão troca o socket; quem disparar depois tem que usar o novo (126)
   sock.ev.on('creds.update', saveCreds);   // SEM ISSO: QR novo a cada restart
 
   let pareamentoPedido = false;
@@ -223,7 +225,7 @@ async function start() {
       NOSSO_NUMERO = jidDecode(sock.user.id).user;
       tentativas = 0;
       console.log('conectado');
-      rearmarRetomadas(tel => retomar(sock, tel));   // 1×: timers em memória não sobrevivem a restart
+      rearmarRetomadas(retomar);   // 1×: timers em memória não sobrevivem a restart
       resolverLidsDaAllowlist(sock).catch(e => logarAlto({ evento: 'erro_resolver_lid', erro: String(e) }));
     }
     if (connection === 'close') {
@@ -265,7 +267,7 @@ async function start() {
 
       if (r.tipo === 'humano') {
         cancelarNudge(r.telefone);   // o Lucas assumiu — nudge automático não faz mais sentido aqui
-        assumirHumano(r, cancelarDebounce, tel => retomar(sock, tel));
+        assumirHumano(r, cancelarDebounce, retomar);
         continue;
       }
       if (travadoPorCrise(r.telefone)) {

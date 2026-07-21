@@ -19,6 +19,7 @@ import { comTravaPorChave } from '../src/trava.js';
 import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '../src/catalogo_vivo.js';
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
+import { quebrarMensagem } from '../src/humano.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -622,6 +623,24 @@ grupo(30, 'limites: rajada não trava pra sempre; teto de 30 respeitado; dia às
   assert.equal(excedeuLimiteCliDia(chaveAntesDaMeiaNoite), false, 'primeira chamada do dia não deveria estourar');
   const chaveDepoisDaMeiaNoite = new Date('2026-07-22T00:02:00Z'); // ainda 21:02 de Brasília, mesmo dia
   assert.equal(excedeuLimiteCliDia(chaveDepoisDaMeiaNoite), false, '21h de Brasília não deveria virar o dia (bug do UTC)');
+});
+
+// --- 31. quebrarMensagem: até 3 bolhas, mas o excedente é JUNTADO, nunca descartado (126) ---
+grupo(31, 'quebrarMensagem: link no fim de 4+ linhas não some; 2 e 3 linhas sem mudança; 6 linhas ok', () => {
+  const r4 = quebrarMensagem('opa, tenho sim\nessa e oversized, cai solta\nfica boa com jeans\nhttps://www.coletivoemaus.com/camiseta-x');
+  assert.equal(r4.length, 3, '4 linhas deveria virar exatamente 3 bolhas');
+  assert.ok(r4.some(b => b.includes('http')), 'o link da última linha não pode sumir');
+
+  const r2 = quebrarMensagem('oi tudo bem\nte ajudo sim');
+  assert.equal(r2.length, 2, '2 linhas não deveria mudar');
+
+  const r3 = quebrarMensagem('oi\nessa e oversized\nhttps://www.coletivoemaus.com/x');
+  assert.equal(r3.length, 3, '3 linhas não deveria mudar');
+  assert.ok(r3.some(b => b.includes('http')), 'link na 3ª linha deveria continuar presente');
+
+  const r6 = quebrarMensagem('a\nb\nc\nd\ne\nhttps://www.coletivoemaus.com/y');
+  assert.equal(r6.length, 3, '6 linhas deveria virar exatamente 3 bolhas');
+  assert.ok(r6.some(b => b.includes('http')), 'link no fim de 6 linhas não pode sumir');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
