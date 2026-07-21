@@ -330,7 +330,38 @@ def _fetch_all_parallel(path: str, *, page: int = 50, workers: int = 8) -> list:
         got = sum(len(v) for v in pages.values())
         raise LojaError(f"/{path}: {len(faltando)} página(s) falharam após 3 rodadas "
                         f"({got}/{total} objetos) — abortado para não ingerir dado truncado")
-    return [o for off in sorted(pages) for o in pages[off]]
+    objs = [o for off in sorted(pages) for o in pages[off]]
+    # Página que volta OK mas com objeto REPETIDO é o outro modo de falha da LI
+    # (ordem instável entre offsets) — o dado some sem erro. Aqui só denunciamos:
+    # levantar quebraria coletas que já convivem com isso. Quem precisa do dado
+    # completo completa com _fetch_por_id (ver fetch_catalog).
+    unicos = {str(o.get("id")) for o in objs if o.get("id") is not None}
+    if unicos and len(unicos) < len(objs):
+        print(f"  [paginação] /{path}: {len(objs)} objetos baixados mas só {len(unicos)} "
+              f"únicos — {len(objs) - len(unicos)} perdidos por ordem instável", file=sys.stderr)
+    return objs
+
+
+def _fetch_por_id(path_fmt: str, ids, *, workers: int = 8) -> dict:
+    """GET individual em paralelo — tapa os buracos que a paginação da LI deixa.
+
+    A paginação por offset de ALGUNS endpoints da LI não tem ordem estável: a
+    página volta com HTTP 200 e objetos VÁLIDOS, só que repetidos, e outros
+    objetos nunca aparecem em offset nenhum. _fetch_all_parallel não pega isso
+    (ela só detecta página que FALHA). Medido em 2026-07-21 contra
+    /produto_preco/: 15.292 objetos baixados, ~10.800 únicos, ~4.500 produtos
+    sem preço — e o conjunto perdido MUDA a cada rodada. Aumentar `page` não
+    resolve (com 100 ainda faltam 3.801; com 200 a API recusa a 1ª página).
+
+    Devolve {id: objeto} só com o que respondeu; id que falhou fica de fora
+    (o chamador decide se isso é fatal).
+    """
+    ids = [str(i) for i in dict.fromkeys(ids)]
+    if not ids:
+        return {}
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        res = ex.map(lambda i: (i, _get_json(path_fmt % i)), ids)
+        return {i: d for i, d in res if isinstance(d, dict)}
 
 
 # ---- Pedidos (nível-pedido) + itens (detalhe, cache incremental) -------------
@@ -524,6 +555,24 @@ def fetch_catalog() -> dict:
         if pid:
             price_by_pid[pid] = {"cheio": _num(pr.get("cheio")),
                                  "promocional": _num(pr.get("promocional"))}
+    # A paginação de /produto_preco/ perde ~30% dos produtos por ordem instável
+    # (medido 2026-07-21: 15.292 baixados, ~10.800 únicos, e o conjunto perdido
+    # muda a cada rodada). Sem isto, ~4.500 produtos ficariam com preço 0,0 e
+    # sumiriam da tabela de preços do painel (loja_analyze.py:208 filtra `if cheio`)
+    # de forma intermitente, sem erro nenhum. O GET individual aceita o id do
+    # PRODUTO no path (produto_preco/<produto_id>/) e devolve o registro certo.
+    faltantes = [str(p.get("id")) for p in prods
+                 if str(p.get("id")) not in price_by_pid and p.get("id") is not None]
+    if faltantes:
+        print(f"  loja: completando preço de {len(faltantes)} produto(s) que a paginação perdeu...",
+              file=sys.stderr)
+        for pid, pr in _fetch_por_id("produto_preco/%s/", faltantes).items():
+            price_by_pid[pid] = {"cheio": _num(pr.get("cheio")),
+                                 "promocional": _num(pr.get("promocional"))}
+        ainda = [p for p in faltantes if p not in price_by_pid]
+        if ainda:
+            print(f"  loja: {len(ainda)} produto(s) seguem sem preço após o GET individual "
+                  f"(ex.: {ainda[:3]})", file=sys.stderr)
     cat = {}
     for p in prods:
         pid = str(p.get("id"))
