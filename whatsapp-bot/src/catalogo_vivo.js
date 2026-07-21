@@ -135,11 +135,12 @@ export function pecaAtivaDaConversa(historico, index, max = 2) {
   const h = historico || [];
   for (let i = h.length - 1; i >= 0; i--) {
     if (h[i].role !== 'user') continue;
-    // cada fala do cliente é lida À LUZ do que o bot tinha acabado de oferecer NAQUELE ponto.
-    // sem isto, o apelido erra de novo aqui e a conversa INTEIRA fica ancorada na peça errada:
-    // o turno seguinte ("camiseta", "m") re-resolve por este caminho e repete o engano (21/07).
-    const botAntes = h.slice(0, i).filter(m => m.role === 'assistant').at(-1)?.content || '';
-    const daOferta = pecaDaUltimaOferta(h[i].content, botAntes, index);
+    // cada fala do cliente é lida à luz das ofertas que existiam ATÉ ALI — e varrendo todas,
+    // não só a fala anterior. Com só a anterior, "o king que me disse" não alcançava a lista do
+    // outlet, a âncora caía na tetelestai, e o LLM ia buscar a king no histórico: link velho →
+    // guarda bloqueia → cliente recebe fallback → cobra → bloqueia de novo. Laço observado 2×
+    // ao vivo em 21/07, com o cliente perguntando "confirmou?".
+    const daOferta = pecaDaOfertaRecente(h[i].content, h.slice(0, i), index);
     if (daOferta.length) return daOferta;
     const achadas = acharPecas(h[i].content, index, max);
     if (achadas.length) return achadas;
