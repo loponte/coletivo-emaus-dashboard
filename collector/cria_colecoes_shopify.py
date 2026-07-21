@@ -537,16 +537,6 @@ mutation($collection: CollectionUpdateInput!) {
 }
 """
 
-MUTATION_MENU_CREATE = """
-mutation($title: String!, $handle: String!, $items: [MenuItemCreateInput!]!) {
-  menuCreate(title: $title, handle: $handle, items: $items) {
-    menu { id handle items { id } }
-    userErrors { field message }
-  }
-}
-"""
-
-
 # ---------------------------------------------------------------------------------
 # Modo --plano (Step 1): zero escrita.
 # ---------------------------------------------------------------------------------
@@ -712,41 +702,149 @@ def _carregar_mapa_gid(grupos: dict) -> dict:
                 break
     faltando = set(grupos) - set(mapa_gid)
     if faltando:
-        raise PlanoError(f"grupos sem gid em {OUTPUT_JSON}: {sorted(faltando)}")
+        # grupo sem id de LI (hoje só Outlet — é condição de preço, não categoria)
+        # não tem entrada no shopify_colecoes.json, que é indexado por li_cat_id.
+        # Busca na loja ao vivo por handle em vez de falhar.
+        existentes = listar_colecoes_existentes()
+        for h in list(faltando):
+            if h in existentes:
+                mapa_gid[h] = existentes[h]["gid"]
+                faltando.discard(h)
+    if faltando:
+        raise PlanoError(f"grupos sem gid em {OUTPUT_JSON} nem na loja: {sorted(faltando)}")
     return mapa_gid
 
 
-def montar_items_menu(grupos: dict, mapa_gid: dict, handles: list, profundidade: int = 1) -> list:
-    if profundidade > 3:
-        raise PlanoError("árvore de menu passou de 3 níveis — Shopify não aceita.")
+def montar_items_menu(grupos: dict, mapa_gid: dict, handles: list, profundidade: int = 1,
+                       achatados: list | None = None) -> list:
+    """Monta os itens do menu NA ORDEM dada em `handles` (quem decide a ordem do
+    nível 1 é o chamador — ver _ordem_nivel1; os filhos de cada item são
+    ordenados alfabeticamente por título aqui mesmo, sem regra especial).
+    Shopify aceita só 3 níveis: um grupo que precisaria de um 4º nível é
+    ACHATADO — os netos entram como IRMÃOS no 3º nível em vez de aninhados
+    (perde profundidade visual, mas NENHUMA categoria é descartada).
+    `achatados` (lista, preenchida por referência) registra o que foi achatado."""
+    if achatados is None:
+        achatados = []
     items = []
-    for h in sorted(handles, key=lambda x: grupos[x]["titulo"]):
+    for h in handles:
         g = grupos[h]
         item = {"title": g["titulo"], "type": "COLLECTION", "resourceId": mapa_gid[h]}
-        if g["filhos"]:
-            item["items"] = montar_items_menu(grupos, mapa_gid, g["filhos"], profundidade + 1)
-        items.append(item)
+        if not g["filhos"]:
+            items.append(item)
+            continue
+        filhos_ordenados = sorted(g["filhos"], key=lambda f: grupos[f]["titulo"])
+        if profundidade < 3:
+            item["items"] = montar_items_menu(grupos, mapa_gid, filhos_ordenados, profundidade + 1, achatados)
+            items.append(item)
+        else:
+            achatados.append((g["titulo"], [grupos[f]["titulo"] for f in filhos_ordenados]))
+            items.append(item)
+            items.extend(montar_items_menu(grupos, mapa_gid, filhos_ordenados, profundidade, achatados))
     return items
 
 
+def _ordem_nivel1(handles: set, grupos: dict) -> list:
+    """Ordem do nível 1 do menu (decisão do operador 2026-07-21): os 5 pais
+    nomeados primeiro, na ordem pedida; o resto dos raízes em ordem alfabética
+    de título; Outlet sempre por último (é o apelo de promoção)."""
+    prioridade = ["masculino", "feminino", "camisetas", "acessorios", "artistas"]
+    primeiro = [h for h in prioridade if h in handles]
+    meio = sorted((h for h in handles if h not in prioridade and h != OUTLET_HANDLE),
+                  key=lambda h: grupos[h]["titulo"])
+    fim = [OUTLET_HANDLE] if OUTLET_HANDLE in handles else []
+    return primeiro + meio + fim
+
+
+def montar_arvore_menu(grupos: dict, mapa_gid: dict) -> tuple[list, list]:
+    """Árvore completa a partir dos grupos que NÃO são filhos de ninguém
+    (raízes) — frontpage/colecoes nunca entram aqui, não são grupos de
+    migração. Devolve (items, achatados)."""
+    e_filho_de_alguem = {h for g in grupos.values() for h in g["filhos"]}
+    raizes = set(grupos) - e_filho_de_alguem
+    achatados: list = []
+    items = montar_items_menu(grupos, mapa_gid, _ordem_nivel1(raizes, grupos), 1, achatados)
+    return items, achatados
+
+
+MAIN_MENU_GID = "gid://shopify/Menu/260429152367"  # "Menu principal" — verificado ao vivo 2026-07-21
+
+MENU_READ_QUERY = """
+query($id: ID!) {
+  menu(id: $id) {
+    id title
+    items {
+      id title type url resourceId
+      items {
+        id title type url resourceId
+        items { id title type url resourceId }
+      }
+    }
+  }
+}
+"""
+
+MUTATION_MENU_UPDATE = """
+mutation($id: ID!, $title: String!, $items: [MenuItemUpdateInput!]!) {
+  menuUpdate(id: $id, title: $title, items: $items) {
+    menu { id handle items { id } }
+    userErrors { field message }
+  }
+}
+"""
+
+
+def _item_para_input(it: dict) -> dict:
+    """Item lido pela API -> MenuItemUpdateInput. Sem 'id': o menuUpdate
+    substitui a lista INTEIRA de qualquer jeito — mesmo princípio 'declara o
+    estado final' usado nas coleções — e o campo 'id' é opcional em
+    MenuItemUpdateInput, então não precisa casar item a item."""
+    novo = {"title": it["title"], "type": it["type"]}
+    if it.get("resourceId"):
+        novo["resourceId"] = it["resourceId"]
+    elif it.get("url"):
+        novo["url"] = it["url"]
+    if it.get("items"):
+        novo["items"] = [_item_para_input(sub) for sub in it["items"]]
+    return novo
+
+
 def modo_menu() -> None:
+    """menuUpdate SUBSTITUI a lista inteira de itens — perder o menu é visível
+    pro cliente na hora. Por isso: lê o menu atual primeiro, preserva (tal
+    como estão) os itens do nível 1 que não apontam pra nenhuma das nossas 62
+    coleções de migração (ex.: 'Coleções' — existe, mas não é migração), e só
+    então escreve a árvore nova + os preservados juntos."""
     dados = carregar_dados()
     grupos, _ = montar_grupos(dados)
     classificar_pai_filho(dados, grupos)
     mapa_gid = _carregar_mapa_gid(grupos)
 
-    e_filho_de_alguem = {h for g in grupos.values() for h in g["filhos"]}
-    raizes = sorted(set(grupos) - e_filho_de_alguem)
-    items = montar_items_menu(grupos, mapa_gid, raizes)
+    atual = shopify_api.executar(MENU_READ_QUERY, {"id": MAIN_MENU_GID}).get("menu")
+    if not atual:
+        raise PlanoError(f"menu {MAIN_MENU_GID} não encontrado — confira o gid antes de escrever.")
+
+    gids_nossos = set(mapa_gid.values())
+    estranhos = [it for it in atual["items"] if it.get("resourceId") not in gids_nossos]
+    print(f"itens do nível 1 do menu atual ({len(atual['items'])}) — "
+          f"{len(estranhos)} preservado(s) por não ser(em) da migração: {[it['title'] for it in estranhos]}")
+
+    items_novos, achatados = montar_arvore_menu(grupos, mapa_gid)
+    if achatados:
+        print(f"!! {len(achatados)} grupo(s) precisaria(m) de um 4º nível — achatado(s) no 3º (nada descartado):")
+        for titulo_pai, titulos_netos in achatados:
+            print(f"   {titulo_pai}: {titulos_netos}")
+
+    items_finais = items_novos + [_item_para_input(it) for it in estranhos]
 
     data = shopify_api.executar(
-        MUTATION_MENU_CREATE,
-        {"title": "Categorias (LI)", "handle": "categorias-li", "items": items},
+        MUTATION_MENU_UPDATE,
+        {"id": MAIN_MENU_GID, "title": atual["title"], "items": items_finais},
     )
-    erros = data["menuCreate"]["userErrors"]
+    erros = data["menuUpdate"]["userErrors"]
     if erros:
-        raise shopify_api.ShopifyError(f"menuCreate: {erros}")
-    print(f"menu criado: {data['menuCreate']['menu']}")
+        raise shopify_api.ShopifyError(f"menuUpdate: {erros}")
+    print(f"menu atualizado: {data['menuUpdate']['menu']}")
 
 
 if __name__ == "__main__":

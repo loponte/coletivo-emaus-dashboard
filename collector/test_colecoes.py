@@ -298,4 +298,47 @@ assert grupos_genero["tres-ramos-masculino"]["titulo"] == "Tres Ramos Masculino"
 assert grupos_genero["tres-ramos-feminino"]["titulo"] == "Tres Ramos Feminino"
 print("OK (c): ramo-raiz sem pai fica com título puro (mesmo vencendo o handle limpo)")
 
-print("OK", "test_colecoes: 14/14 checks")
+# 15) menu: item pré-existente não mapeado (achado ao vivo: 'Coleções', que não é
+#     grupo de migração) é IDENTIFICADO e convertido sem 'id' pro menuUpdate — a
+#     lista inteira é substituída, mas o item continua lá (Plano 133 Step 6) ------
+item_conhecido = {"id": "gid://shopify/MenuItem/1", "title": "Camisetas", "type": "COLLECTION",
+                   "url": "/collections/camisetas", "resourceId": "gid://shopify/Collection/AAA", "items": []}
+item_desconhecido = {"id": "gid://shopify/MenuItem/2", "title": "Coleções", "type": "COLLECTION",
+                      "url": "/collections/colecoes", "resourceId": "gid://shopify/Collection/ZZZ", "items": []}
+gids_nossos_teste = {"gid://shopify/Collection/AAA"}
+estranhos_teste = [it for it in [item_conhecido, item_desconhecido] if it.get("resourceId") not in gids_nossos_teste]
+assert [it["title"] for it in estranhos_teste] == ["Coleções"], estranhos_teste
+convertido = cc._item_para_input(item_desconhecido)
+assert convertido == {"title": "Coleções", "type": "COLLECTION", "resourceId": "gid://shopify/Collection/ZZZ"}, convertido
+assert "id" not in convertido, "MenuItemUpdateInput não deveria levar o id antigo do item preservado"
+print("OK (menu): item pré-existente não mapeado é identificado e convertido sem 'id' (preservado)")
+
+# 16) menu: nunca ultrapassa 3 níveis — um 4º nível vira IRMÃO do 3º (achatado),
+#     nenhuma categoria é descartada ------------------------------------------------
+grupos_menu = {
+    "raiz": {"handle": "raiz", "titulo": "Raiz", "filhos": ["filho"]},
+    "filho": {"handle": "filho", "titulo": "Filho", "filhos": ["neto"]},
+    "neto": {"handle": "neto", "titulo": "Neto", "filhos": ["bisneto"]},
+    "bisneto": {"handle": "bisneto", "titulo": "Bisneto", "filhos": []},
+}
+mapa_gid_menu = {h: f"gid://shopify/Collection/{h}" for h in grupos_menu}
+achatados_teste: list = []
+items_menu = cc.montar_items_menu(grupos_menu, mapa_gid_menu, ["raiz"], 1, achatados_teste)
+
+
+def _profundidade_maxima(items, prof=1):
+    maior = prof
+    for it in items:
+        if it.get("items"):
+            maior = max(maior, _profundidade_maxima(it["items"], prof + 1))
+    return maior
+
+
+assert _profundidade_maxima(items_menu) <= 3, "árvore do menu passou de 3 níveis"
+assert achatados_teste == [("Neto", ["Bisneto"])], achatados_teste
+nivel3 = items_menu[0]["items"][0]["items"]  # raiz -> filho -> [neto, bisneto] (irmãos)
+assert [it["title"] for it in nivel3] == ["Neto", "Bisneto"], nivel3
+assert "items" not in nivel3[0], "item achatado não pode ter 'items' — senão criaria o 4º nível de novo"
+print("OK (menu): 4º nível é achatado como irmão no 3º; nenhuma categoria é descartada")
+
+print("OK", "test_colecoes: 16/16 checks")
