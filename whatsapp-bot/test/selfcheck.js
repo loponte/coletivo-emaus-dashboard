@@ -20,6 +20,7 @@ import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '.
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 import { quebrarMensagem } from '../src/humano.js';
+import { pedePromocao, nomesDaPagina } from '../src/outlet.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -683,6 +684,44 @@ grupo(32, 'opt-out/reativar: round-trip; reativar em quem nunca saiu não quebra
   assert.equal(OUT.test('quero parar de receber'), false, 'frase não dispara, só a palavra sozinha');
   assert.equal(VOLTA.test('voltar'), true);
   assert.equal(VOLTA.test('quero voltar a comprar'), false, 'frase não dispara, só a palavra sozinha');
+});
+
+// --- 33. outlet: gatilho, parse da página e a resposta de promoção PASSANDO pela guarda ---
+grupo(33, 'outlet: gatilho de promoção, parse da listagem, prompt com a lista e guarda não barra a resposta', () => {
+  assert.equal(pedePromocao('o que está em promoção'), true);
+  assert.equal(pedePromocao('tem outlet?'), true);
+  assert.equal(pedePromocao('tá tendo alguma promo?'), true);
+  // "desconto" é a pista do CUPOM (few-shot 7) — desviar aquele fluxo pro outlet quebraria o lop10
+  assert.equal(pedePromocao('faz um desconto pra mim?'), false);
+  assert.equal(pedePromocao('quero a tetelestai no m'), false);
+
+  // o placeholder do tema nunca pode virar peça ofertada
+  const html = `<a><h2 class="nome-produto ">--PRODUTO_NOME--</h2></a>
+                <a><h2 class="nome-produto cor-secundaria">CAMISETA BOXY SIZED EMAÚS 33</h2></a>
+                <a><h2 class="nome-produto">CAMISETA STREET GOOD NEWS (CARAMELO)</h2></a>`;
+  assert.deepEqual(nomesDaPagina(html),
+    ['CAMISETA BOXY SIZED EMAÚS 33', 'CAMISETA STREET GOOD NEWS (CARAMELO)']);
+  assert.equal(nomesDaPagina('<div>sem produto nenhum</div>').length, 0);
+
+  const nomes = ['CAMISETA STREET GOOD NEWS (CARAMELO)', 'CAMISETA BOXY SIZED EMAÚS 33'];
+  const comPromo = montarPrompt({ girar: [], acabando: [], promo: { dias: 30, nomes } }, [], [], 'o que tá em promoção?');
+  assert.ok(comPromo.includes('outlet_mais_vendidos'), 'o bloco do outlet deveria entrar no prompt');
+  assert.ok(comPromo.includes('GOOD NEWS'), 'as peças deveriam aparecer no prompt');
+  assert.ok(comPromo.includes('30 dias'), 'a janela deveria aparecer no prompt');
+  // busca falhou → sem bloco: o bot não pode afirmar promoção sem dado (nem negar)
+  const semPromo = montarPrompt({ girar: [], acabando: [], promo: { dias: 30, nomes: [] } }, [], [], 'promoção?');
+  assert.ok(!semPromo.includes('outlet_mais_vendidos'), 'lista vazia não pode virar bloco no prompt');
+
+  // O QUE MAIS IMPORTA: a resposta boa tem que ATRAVESSAR a guarda. O nome traz dígito
+  // ("emaús 33") e o regex de cupom inventado é /[a-z]{2,}\d{1,3}/ — se um dia colar letra e
+  // número sem espaço, a resposta certa vira fallback e o turno é perdido (foi o estrago do 087).
+  const resposta = 'tem sim, o outlet tá rolando com preço reduzido... das que mais saem lá tem a ' +
+    'good news caramelo e a boxy sized emaús 33.\n\nqual das duas te chamou mais?';
+  assert.deepEqual(filtrarSaida(resposta, [], VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR), { ok: true },
+    'a resposta de outlet não pode ser bloqueada pela guarda');
+  // e o que a guarda AINDA precisa barrar: percentual inventado de desconto
+  assert.equal(filtrarSaida('o outlet tá com 50% off', [], VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR).ok, false,
+    'percentual de desconto inventado tem que continuar bloqueado');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

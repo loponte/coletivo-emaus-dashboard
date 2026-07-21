@@ -14,6 +14,7 @@ import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
 import { pecaViva, TEM_CRED } from './loja_viva.js';
 import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from './catalogo_vivo.js';
+import { pedePromocao, outletMaisVendidos, JANELA_DIAS } from './outlet.js';
 import { comTravaPorChave } from './trava.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia } from './limites.js';   // 125
 import {
@@ -142,10 +143,14 @@ async function gerarEEnviarInterno(tel, sock) {
     : categoria ? []
     : pecaAtivaDaConversa(historicoAnterior, INDICE);
   const pecasVivas = (await Promise.all(ativas.map(n => pecaViva(n.id)))).filter(Boolean);  // ao vivo, 1-3 GETs/peça
+  // perguntou de promoção? o outlet é a promoção real da loja (cache de 30min lá dentro).
+  // [] quando a busca falha → o prompt não recebe o bloco e o bot só diz que vai confirmar.
+  const promo = pedePromocao(ultimo.content)
+    ? { dias: JANELA_DIAS, nomes: await outletMaisVendidos() } : null;
 
   let resposta;
   try {
-    resposta = await responder({ girar: OFERTA_GIRAR, acabando: OFERTA_ACABANDO, categoria }, pecasVivas, historicoAnterior, ultimo.content);
+    resposta = await responder({ girar: OFERTA_GIRAR, acabando: OFERTA_ACABANDO, categoria, promo }, pecasVivas, historicoAnterior, ultimo.content);
   } catch (e) {
     logarAlto({ evento: 'erro_cli', telefone: tel, erro: String(e) });
     return;
