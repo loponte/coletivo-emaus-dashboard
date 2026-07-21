@@ -113,11 +113,18 @@ export function pecaDaUltimaOferta(textoCliente, textoBot, index) {
  *  desempata quando o cliente nunca nomeou nada (ex.: escolheu de uma lista que o bot ofereceu).
  *  O histórico já vem podado (20 registros) — varrer tudo é barato. */
 export function pecaAtivaDaConversa(historico, index, max = 2) {
-  const users = (historico || []).filter(m => m.role === 'user');
-  for (let i = users.length - 1; i >= 0; i--) {
-    const achadas = acharPecas(users[i].content, index, max);
+  const h = historico || [];
+  for (let i = h.length - 1; i >= 0; i--) {
+    if (h[i].role !== 'user') continue;
+    // cada fala do cliente é lida À LUZ do que o bot tinha acabado de oferecer NAQUELE ponto.
+    // sem isto, o apelido erra de novo aqui e a conversa INTEIRA fica ancorada na peça errada:
+    // o turno seguinte ("camiseta", "m") re-resolve por este caminho e repete o engano (21/07).
+    const botAntes = h.slice(0, i).filter(m => m.role === 'assistant').at(-1)?.content || '';
+    const daOferta = pecaDaUltimaOferta(h[i].content, botAntes, index);
+    if (daOferta.length) return daOferta;
+    const achadas = acharPecas(h[i].content, index, max);
     if (achadas.length) return achadas;
   }
-  const bot = (historico || []).filter(m => m.role === 'assistant').at(-1);
+  const bot = h.filter(m => m.role === 'assistant').at(-1);
   return bot ? acharPecas(bot.content, index, max) : [];
 }

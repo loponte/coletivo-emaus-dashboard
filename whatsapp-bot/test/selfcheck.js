@@ -756,6 +756,20 @@ grupo(34, 'pecaDaUltimaOferta: apelido cai na peça ofertada, qualificador desem
   assert.deepEqual(pecaDaUltimaOferta('jesus king', '', idx), [], 'sem fala do bot não inventa peça');
   assert.deepEqual(pecaDaUltimaOferta('oi tudo bem', fala, idx), [], 'conversa sem nome de peça não casa');
   assert.deepEqual(pecaDaUltimaOferta('', fala, idx), [], 'mensagem vazia não casa');
+
+  // A CONTAMINAÇÃO: sem ler cada fala do cliente à luz da oferta daquele ponto, o engano
+  // se repete a cada turno — "camiseta"/"m" re-resolvem por aqui e a conversa INTEIRA fica
+  // presa na peça errada. Histórico igual ao que aconteceu ao vivo em 21/07.
+  const historico = [
+    { role: 'user',      content: 'me fale o que está em promoção' },
+    { role: 'assistant', content: fala },
+    { role: 'user',      content: 'jesus king' },
+    { role: 'assistant', content: 'tenho as duas, a camiseta jesus is king e o moletom jesus is king.' },
+    { role: 'user',      content: 'camiseta' },
+  ];
+  assert.deepEqual(pecaAtivaDaConversa(historico, idx).map(p => p.nome),
+    ['CAMISETA OVERSIZED JESUS KING OF KINGS'],
+    'a conversa tem que voltar pra peça que foi REALMENTE ofertada, não pra que o bot confirmou errado');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
