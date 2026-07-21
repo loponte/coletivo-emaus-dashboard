@@ -47,8 +47,10 @@
 
     <key>EnvironmentVariables</key>
     <dict>
+        <!-- ~/.local/bin: onde mora o CLI `claude`, que o bot spawna em conversa.js.
+             Sem ele o bot conecta normal e só falha na hora de responder ("spawn claude ENOENT"). -->
         <key>PATH</key>
-        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <string>/Users/mac/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     </dict>
 </dict>
 </plist>
