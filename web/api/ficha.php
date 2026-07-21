@@ -27,9 +27,17 @@ function op_url(string $id): ?string {
 
 $me = current_user();
 if (!$me) json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
-if (!role_can($me['role'], 'ficha')) json_out(['ok' => false, 'message' => 'Sem permissão.'], 403);
-
 $method = $_SERVER['REQUEST_METHOD'];
+
+// Guard geral: por padrão, só quem tem o recurso 'ficha' entra em QUALQUER ação.
+// EXCEÇÃO (2026-07-21, decisão do operador): quem enxerga o Painel Geral pode LER
+// UMA ficha para o preview — e só isso. É deliberadamente estreito: vale apenas para
+// GET action=get. Toda escrita (save/delete/prioridade/processo/ajustar) e a listagem
+// continuam exigindo o recurso 'ficha', para o papel 'loja' não ganhar poder de editar
+// nem de varrer o acervo de fichas.
+$podeFicha   = role_can($me['role'], 'ficha');
+$soPreview   = $method === 'GET' && ($_GET['action'] ?? '') === 'get' && role_can($me['role'], 'painel');
+if (!$podeFicha && !$soPreview) json_out(['ok' => false, 'message' => 'Sem permissão.'], 403);
 
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
   $limit    = max(0, (int)($_GET['limit'] ?? 0));

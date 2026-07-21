@@ -200,10 +200,11 @@ function drawAbertos() {
 
 // ---- preview da ficha ao clicar no nome (kanban e Pedidos em aberto) ----
 // A folha é desenhada pelo app-ficha.js, que o painel.php carrega só por causa disto
-// (o boot dele é guardado e não roda aqui). Só mostramos o link para quem tem acesso
-// ao recurso 'ficha': o papel 'loja' enxerga o Painel Geral mas leva 403 em
-// api/ficha.php — oferecer o clique só entregaria um erro na cara dele.
-const PODE_FICHA = ['admin', 'analitico'].includes(window.__ROLE);
+// (o boot dele é guardado e não roda aqui). Todos os papéis que enxergam o Painel
+// Geral podem abrir o preview (decisão do operador 2026-07-21 — o 'loja' entrou).
+// No servidor a permissão é estreita de propósito: api/ficha.php libera só
+// GET action=get para quem tem 'painel'; escrita e listagem seguem exigindo 'ficha'.
+const PODE_FICHA = ['admin', 'analitico', 'loja'].includes(window.__ROLE);
 
 function nomeFicha(o, cls) {
   const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
