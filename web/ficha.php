@@ -15,42 +15,11 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
+  <!-- a FOLHA da ficha (placa + overlay) vive em ficha-sheet.css, compartilhado com
+       o painel.php (preview da ficha no Painel Geral). Aqui ficam só os controles do
+       formulário e o @media print, que apenas SOBRESCREVE as regras da folha. -->
+  <link rel="stylesheet" href="ficha-sheet.css" />
   <style>
-    /* fonte da marca: Helvetica Neue Bold (mesma da ficha), tracking -80 = -0.08em */
-    @font-face{
-      font-family:'HelveticaNeueBold';
-      src:url('assets/fonts/HelveticaNeueBold.otf') format('opentype');
-      font-weight:700; font-style:normal; font-display:swap;
-    }
-    /* ====== FICHA (folha A4 + overlay) ====== */
-    /* A folha usa a PLACA (arte fixa do PSD) como fundo; os campos vivos entram por cima,
-       posicionados em % do canvas 2480×3508 (placa v2). Unidades cqh/cqw escalam tudo junto
-       (tela e impressão), então o texto acompanha o tamanho da folha. */
-    .ficha-sheet{
-      position:relative; container-type:size; background:#fff;
-      width:100%; aspect-ratio:2480/3508;
-      border-radius:6px; overflow:hidden;
-      box-shadow:0 24px 60px -20px rgba(0,0,0,.6);
-    }
-    /* placa = arte fixa do PSD como <img> (sempre imprime, ao contrário de background-image) */
-    .plate{ position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; }
-    .ov{ position:absolute; color:#111;
-         font-family:'HelveticaNeueBold','Helvetica Neue',Helvetica,Arial,sans-serif;
-         font-weight:700; letter-spacing:-0.08em; line-height:1;
-         display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
-    .ov.center{ justify-content:center; }
-    .ov.num{ justify-content:center; }
-    .ov-x{ position:absolute; display:none; align-items:center; justify-content:center;
-           color:#111; font-weight:700; letter-spacing:0; overflow:hidden;
-           font-family:'HelveticaNeueBold','Helvetica Neue',Helvetica,Arial,sans-serif; }
-    .ov-x.on{ display:flex; }
-    /* caixas de imagem (frente/costas) na área branca */
-    .ov-img{ position:absolute; background:#fff center/contain no-repeat; cursor:pointer; }
-    .ov-img .ph{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-                 gap:4px; color:#9aa3b2; font-family:Inter,sans-serif; font-size:2.6cqh; font-weight:600;
-                 border:2px dashed #c9d0db; border-radius:8px; }
-    .ov-img.filled .ph{ display:none; }
-
     /* ====== controles do formulário (tema escuro/claro) ====== */
     .lbl{ display:block; font-size:11px; font-weight:600; color:#94a3b8; margin-bottom:4px; letter-spacing:.01em; }
     .inp{ width:100%; background:rgba(255,255,255,.04); border:1px solid var(--line,rgba(255,255,255,.10));
@@ -69,18 +38,6 @@
     .saved-item{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; cursor:pointer; color:#cbd5e1; }
     .saved-item:hover{ background:rgba(255,255,255,.05); color:#fff; }
     .saved-item.active{ background:rgba(59,130,246,.14); color:#fff; }
-
-    /* ====== overlays novos (v3): logos da marca + círculos de cor ====== */
-    .ov-logo{ position:absolute; background:center/contain no-repeat; pointer-events:none; }
-    .ov-cor{ position:absolute; border-radius:50%; border:2px solid #111; background:#fff; }
-    .ov-cor.empty{ border-style:dashed; border-color:#c9d0db; }
-
-    /* QR da OP (Plano 104): quadrado branco acima do CNPJ; imprime junto da folha. */
-    .ov-qr{ position:absolute; background:#fff; display:flex; align-items:center; justify-content:center; }
-    .ov-qr svg{ width:100%; height:100%; display:block; }
-    .ov-qr:empty{ display:none; }   /* sem link → não desenha nada */
-    /* cobre a seção "Retiradas" da placa (removida — o QR/scan faz esse papel) */
-    .ov-cover{ position:absolute; background:#fff; }
 
     /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
     .brand-btn.active, .prio-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }

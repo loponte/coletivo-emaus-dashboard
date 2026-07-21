@@ -1,0 +1,59 @@
+/* ficha-sheet.css — a FOLHA da ficha técnica (placa + overlay).
+   Extraído do <style> inline do ficha.php em 2026-07-21 para que o PREVIEW da ficha
+   possa ser aberto também no Painel Geral (painel.php), sem duplicar CSS.
+
+   Aqui mora SÓ o que desenha a folha. Continuam no <style> do ficha.php:
+   - os controles do formulário (.lbl/.inp/.chk/#grade-form/.saved-item/.brand-btn/.cor-swatch)
+   - o bloco @media print (que apenas SOBRESCREVE as regras daqui — por isso o PDF
+     segue funcionando: a base vem deste arquivo, os overrides ficam na página).
+
+   Carregado por: ficha.php e painel.php.
+   O caminho da fonte é relativo a este arquivo (web/), igual a antes. */
+
+/* fonte da marca: Helvetica Neue Bold (mesma da ficha), tracking -80 = -0.08em */
+@font-face{
+  font-family:'HelveticaNeueBold';
+  src:url('assets/fonts/HelveticaNeueBold.otf') format('opentype');
+  font-weight:700; font-style:normal; font-display:swap;
+}
+
+/* ====== FICHA (folha A4 + overlay) ====== */
+/* A folha usa a PLACA (arte fixa do PSD) como fundo; os campos vivos entram por cima,
+   posicionados em % do canvas 2480×3508 (placa v2). Unidades cqh/cqw escalam tudo junto
+   (tela e impressão), então o texto acompanha o tamanho da folha. */
+.ficha-sheet{
+  position:relative; container-type:size; background:#fff;
+  width:100%; aspect-ratio:2480/3508;
+  border-radius:6px; overflow:hidden;
+  box-shadow:0 24px 60px -20px rgba(0,0,0,.6);
+}
+/* placa = arte fixa do PSD como <img> (sempre imprime, ao contrário de background-image) */
+.plate{ position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; }
+.ov{ position:absolute; color:#111;
+     font-family:'HelveticaNeueBold','Helvetica Neue',Helvetica,Arial,sans-serif;
+     font-weight:700; letter-spacing:-0.08em; line-height:1;
+     display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
+.ov.center{ justify-content:center; }
+.ov.num{ justify-content:center; }
+.ov-x{ position:absolute; display:none; align-items:center; justify-content:center;
+       color:#111; font-weight:700; letter-spacing:0; overflow:hidden;
+       font-family:'HelveticaNeueBold','Helvetica Neue',Helvetica,Arial,sans-serif; }
+.ov-x.on{ display:flex; }
+/* caixas de imagem (frente/costas) na área branca */
+.ov-img{ position:absolute; background:#fff center/contain no-repeat; cursor:pointer; }
+.ov-img .ph{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+             gap:4px; color:#9aa3b2; font-family:Inter,sans-serif; font-size:2.6cqh; font-weight:600;
+             border:2px dashed #c9d0db; border-radius:8px; }
+.ov-img.filled .ph{ display:none; }
+
+/* ====== overlays v3: logos da marca + círculos de cor ====== */
+.ov-logo{ position:absolute; background:center/contain no-repeat; pointer-events:none; }
+.ov-cor{ position:absolute; border-radius:50%; border:2px solid #111; background:#fff; }
+.ov-cor.empty{ border-style:dashed; border-color:#c9d0db; }
+
+/* QR da OP (Plano 104): quadrado branco acima do CNPJ; imprime junto da folha. */
+.ov-qr{ position:absolute; background:#fff; display:flex; align-items:center; justify-content:center; }
+.ov-qr svg{ width:100%; height:100%; display:block; }
+.ov-qr:empty{ display:none; }   /* sem link → não desenha nada */
+/* cobre a seção "Retiradas" da placa (removida — o QR/scan faz esse papel) */
+.ov-cover{ position:absolute; background:#fff; }

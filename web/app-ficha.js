@@ -856,12 +856,14 @@ function paintSheet(pfx, d) {
 }
 
 // abre o popup com a folha A4 da ficha salva (read-only), sem sair da aba Produção.
-async function openPeek(id) {
+// `rotulo` (opcional) = {titulo, meta} — usado pelo Painel Geral, que carrega este
+// arquivo só pelo preview e NÃO tem o PROD_FICHAS (que só o loadProd() da ficha enche).
+async function openPeek(id, rotulo) {
   const f = PROD_FICHAS.find((x) => x.id === id);
-  $('modal-peek-title').textContent = f ? fichaTitle(f) : 'Ficha';
-  $('modal-peek-meta').textContent = f
+  $('modal-peek-title').textContent = (rotulo && rotulo.titulo) || (f ? fichaTitle(f) : 'Ficha');
+  $('modal-peek-meta').textContent = (rotulo && rotulo.meta) || (f
     ? [f.ref, f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : ''].filter(Boolean).join(' · ')
-    : '';
+    : '');
   $('modal-peek').classList.remove('hidden');           // remove ANTES de construir (container-type:size precisa de layout)
   const wrap = $('modal-peek-sheet-wrap'); if (wrap) wrap.classList.add('opacity-40');
   let peek = null;
@@ -1007,7 +1009,12 @@ function fillToday() {
 }
 
 // ===================== boot =====================
-function boot() {
+// Renomeado de `boot` em 2026-07-21: o painel.php passou a carregar este arquivo
+// (para reusar o PREVIEW da ficha) e o app-painel.js também declara `boot` —
+// duas declarações no escopo global se sobrescreveriam silenciosamente.
+// A guarda abaixo garante que, fora da página da ficha, nada aqui roda.
+function bootFicha() {
+  if (!$('sheet')) return;   // não estamos na Ficha Técnica (ex.: Painel Geral)
   buildOverlay();
   buildGradeForm();
   bindForm();
@@ -1064,4 +1071,4 @@ function boot() {
   BOOTED = true;
   offerRestore();
 }
-document.addEventListener('DOMContentLoaded', boot);
+document.addEventListener('DOMContentLoaded', bootFicha);

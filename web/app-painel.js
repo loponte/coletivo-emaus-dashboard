@@ -32,6 +32,11 @@ async function boot() {
   bindShellControls();
   setIdentity({ name: 'Coletivo Emaús', sub: 'Painel Geral' });   // logo Emaús local + nome/sub (padrão das outras páginas)
   applyTheme(currentTheme(), false);
+  // o app-ficha.js liga estes no bootFicha(), que não roda aqui (guardado) → ligamos nós
+  if (typeof closePeek === 'function') {
+    $('modal-peek-close') && $('modal-peek-close').addEventListener('click', closePeek);
+    $('modal-peek-bg')    && $('modal-peek-bg').addEventListener('click', closePeek);
+  }
   window.__rerender = () => { if (PAN) draw(); };   // repinta gráficos ao trocar tema
   await load();
 }
@@ -180,17 +185,41 @@ function drawAbertos() {
       <th class="pb-2 font-medium text-right">Peças</th><th class="pb-2 font-medium">Entrega</th>
     </tr></thead><tbody>` +
     abertos.map((o) => {
-      const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
       const badge = o.atrasada
         ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}22;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
         : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}22;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
       return `<tr class="border-t border-line">
-        <td class="py-2 pr-3 text-slate-200 truncate max-w-[220px]">${esc(titulo)}</td>
+        <td class="py-2 pr-3 text-slate-200 truncate max-w-[220px]">${nomeFicha(o, 'block w-full text-slate-200 truncate')}</td>
         <td class="py-2 pr-3">${badge}</td>
         <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(o.meta)}</td>
         <td class="py-2 text-slate-400">${esc(dmy(o.entrega))}</td>
       </tr>`;
     }).join('') + '</tbody></table>';
+  bindPeek();
+}
+
+// ---- preview da ficha ao clicar no nome (kanban e Pedidos em aberto) ----
+// A folha é desenhada pelo app-ficha.js, que o painel.php carrega só por causa disto
+// (o boot dele é guardado e não roda aqui). Só mostramos o link para quem tem acesso
+// ao recurso 'ficha': o papel 'loja' enxerga o Painel Geral mas leva 403 em
+// api/ficha.php — oferecer o clique só entregaria um erro na cara dele.
+const PODE_FICHA = ['admin', 'analitico'].includes(window.__ROLE);
+
+function nomeFicha(o, cls) {
+  const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
+  if (!PODE_FICHA) return `<span class="${cls}">${esc(titulo)}</span>`;
+  const meta = [o.ref, o.entrega ? 'entrega ' + dmy(o.entrega) : ''].filter(Boolean).join(' · ');
+  return `<button type="button" class="pan-peek ${cls} text-left hover:underline decoration-dotted underline-offset-2 cursor-pointer"
+    data-id="${esc(o.id)}" data-titulo="${esc(titulo)}" data-meta="${esc(meta)}"
+    title="Ver a ficha">${esc(titulo)}</button>`;
+}
+
+// re-anexado a cada render (innerHTML reescreve tudo)
+function bindPeek() {
+  document.querySelectorAll('.pan-peek').forEach((b) => b.addEventListener('click', () => {
+    if (typeof openPeek !== 'function') return;   // app-ficha.js ausente → não quebra
+    openPeek(b.dataset.id, { titulo: b.dataset.titulo, meta: b.dataset.meta });
+  }));
 }
 
 // colunas do mapa que estão expandidas (ver TODAS as fichas). Mesmo padrão do
@@ -205,11 +234,10 @@ function drawMapa() {
     const fichas = mapa[e] || [];
     const aberta = PAN_MAPA_ABERTAS.has(e);
     const cards = (aberta ? fichas : fichas.slice(0, PAN_MAPA_CAP)).map((o) => {
-      const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
       const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
       const cor = o.atrasada ? C.red : PAN_COR[e];
       return `<div class="rounded-xl p-2.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)">
-        <p class="text-xs text-white truncate">${esc(titulo)}</p>
+        ${nomeFicha(o, 'block w-full text-xs text-white truncate')}
         <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
         <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
           <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>
@@ -237,6 +265,7 @@ function drawMapa() {
     if (PAN_MAPA_ABERTAS.has(et)) PAN_MAPA_ABERTAS.delete(et); else PAN_MAPA_ABERTAS.add(et);
     drawMapa();
   }));
+  bindPeek();
 }
 
 boot();

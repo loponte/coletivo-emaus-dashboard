@@ -15,6 +15,11 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
+  <!-- preview da ficha (clicar no nome no kanban / em Pedidos em aberto):
+       reusa a MESMA folha da Ficha Técnica — CSS compartilhado + app-ficha.js,
+       cujo boot é guardado (bootFicha) e não roda fora da página da ficha. -->
+  <link rel="stylesheet" href="ficha-sheet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 </head>
 <body class="font-sans text-slate-200 antialiased">
   <!-- Aurora animada (fundo que o Liquid Glass refrata) -->
@@ -120,8 +125,28 @@
 
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4"></div>
 
+  <!-- preview da ficha — mesmo markup do ficha.php (o app-ficha.js procura estes ids) -->
+  <div id="modal-peek" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Ficha">
+    <div id="modal-peek-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-md p-5 space-y-3 max-h-[92vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="modal-peek-title" class="font-display text-base font-bold text-white truncate">Ficha</h3>
+          <p id="modal-peek-meta" class="text-[11px] text-slate-400 truncate"></p>
+        </div>
+        <button type="button" id="modal-peek-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="modal-peek-sheet-wrap" class="overflow-y-auto transition-opacity">
+        <div class="ficha-sheet" id="pk-sheet">
+          <img class="plate" src="assets/ficha_walk_2026v3_plate.png" alt="Ficha de produção" />
+        </div>
+      </div>
+    </div>
+  </div>
+
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
+  <script src="app-ficha.js"></script>
   <script src="app-painel.js"></script>
 </body>
 </html>
