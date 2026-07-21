@@ -32,6 +32,10 @@ collector/*.xlsx
 data/cache/
 data/dashboard.json          # artefato antigo (agora canônico em web/data/)
 
+# Mapa li_cat_id -> collection GID gerado por cria_colecoes_shopify.py --colecoes (Plano 133) —
+# estado da loja Shopify, reconstruível a qualquer momento com --confere; não é fonte de verdade.
+collector/data/shopify_colecoes.json
+
 # Logs e marcadores da automação local
 automation/*.log
 automation/.last_refresh
