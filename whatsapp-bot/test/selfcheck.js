@@ -21,6 +21,7 @@ import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 import { quebrarMensagem } from '../src/humano.js';
+import { SO_SAUDACAO, MAX_SAUDACOES, soCumprimentou } from '../src/saudacao.js';
 import { pedePromocao, nomesDaPagina } from '../src/outlet.js';
 
 let falhas = 0;
@@ -942,6 +943,40 @@ grupo(37, 'guarda: preço vale contra a peça CITADA, e número solto também é
     'url_inventada', 'link de fora do snapshot continua bloqueado');
   // a frase é cortada por pontuação + espaço; o "." da URL não pode partir o link no meio
   assert.ok(passa(`a camiseta oversized jesus is king tá 188. dá uma olhada: ${camiseta.url}`, um));
+});
+
+// --- 38. abertura já se oferece; nudge sobrevive à troca de cumprimentos e AVANÇA a conversa ---
+grupo(38, 'abertura: oferece ajuda na 1ª fala; nudge cobre cumprimento devolvido e não se repete', () => {
+  const src = fs.readFileSync(path.join(url.fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'index.js'), 'utf8');
+  const RE = SO_SAUDACAO;   // a regex DE VERDADE, importada — não reconstruída do fonte
+
+  // o cliente devolvendo o cumprimento ainda é conversa parada — antes isso matava o nudge,
+  // porque a condição exigia EXATAMENTE 1 mensagem do cliente
+  for (const t of ['oie', 'oii', 'olá', 'opa', 'bom dia', 'tudo bem e vc?', 'tudo e você?', 'de boa'])
+    assert.ok(RE.test(t), `deveria contar como cumprimento: ${t}`);
+  // quem já disse o que quer NÃO leva nudge
+  for (const t of ['quero uma camiseta', 'tem moletom?', 'oi, quero a tetelestai', 'tudo bem? queria ver preço'])
+    assert.ok(!RE.test(t), `não é cumprimento, não pode virar nudge: ${t}`);
+
+  // a condição do nudge tem que olhar TODAS as mensagens, não só a primeira
+  // a condição real: todas as falas são cumprimento E respeita o teto
+  assert.ok(soCumprimentou([{ content: 'oie' }, { content: 'tudo bem e vc?' }]), 'troca de cumprimentos ainda nudgeia');
+  assert.ok(!soCumprimentou([{ content: 'oie' }, { content: 'quero uma camiseta' }]), 'quem já pediu não leva nudge');
+  assert.ok(!soCumprimentou([]), 'sem mensagem não nudgeia');
+  assert.ok(!soCumprimentou(Array.from({ length: MAX_SAUDACOES + 1 }, () => ({ content: 'oi' }))),
+    'acima do teto de cumprimentos, insistir vira robô');
+
+  // o nudge não pode repetir a pergunta que a abertura já faz
+  const NUDGE = src.match(/const NUDGE_TEXTO = '([^']+)'/)[1];
+  assert.ok(!/como posso te ajudar/i.test(NUDGE),
+    `o nudge não pode repetir a abertura: ${NUDGE}`);
+  assert.match(NUDGE, /pe[çc]a|indique|indicar/i, 'o nudge tem que avançar a conversa (peça ou indicação)');
+
+  // e o prompt tem que mandar abrir JÁ oferecendo, e não devolver "e você?" quando já perguntaram
+  assert.ok(INSTRUCOES_SDR.includes('ABRE JÁ SE OFERECENDO'), 'a regra de abrir se oferecendo deveria existir');
+  assert.ok(INSTRUCOES_SDR.includes('8b)'), 'o few-shot do "tudo bem" junto deveria existir');
+  assert.ok(!/tô bem sim, e você\?/.test(INSTRUCOES_SDR),
+    'a devolução "e você?" saiu de propósito: a vez é do cliente ser atendido');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

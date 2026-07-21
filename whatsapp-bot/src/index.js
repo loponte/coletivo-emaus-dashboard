@@ -17,6 +17,7 @@ import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
          pecaDaOfertaRecente } from './catalogo_vivo.js';
 import { pedePromocao, outletMaisVendidos, JANELA_DIAS } from './outlet.js';
 import { comTravaPorChave } from './trava.js';
+import { soCumprimentou } from './saudacao.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia } from './limites.js';   // 125
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, reativar, travadoPorCrise, manutencaoBoot,
@@ -106,13 +107,14 @@ function agendar(r) {
 }
 
 // --- nudge de conversa (Step 8, exceção 2026-07-15) — 1x por conversa, guardas duras ---
-const SO_SAUDACAO = /^\s*(oi+|ol[áa]|opa|e\s*a[íi]|bom\s*dia|boa\s*tarde|boa\s*noite|tudo\s*bem\??|tudo\s*bom\??|td\s*bem\??)\s*[!?.…]*\s*$/i;
-const NUDGE_TEXTO = 'e aí, como posso te ajudar?';
+const NUDGE_TEXTO = 'tá procurando alguma peça específica ou quer que eu te indique alguma?';
 
 function talvezAgendarNudge(tel) {
   if (nudgeJaEnviado(tel) || travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
   const mensagensCliente = carregarHistorico(tel).filter(m => m.role === 'user');
-  if (mensagensCliente.length !== 1 || !SO_SAUDACAO.test(mensagensCliente[0].content)) return;
+  // ANTES exigia exatamente 1 mensagem: com o bot abrindo já com "como posso te ajudar?", o
+  // cliente costuma responder o cumprimento ("tudo bem e vc?") e o nudge nunca disparava.
+  if (!soCumprimentou(mensagensCliente)) return;
 
   agendarNudge(tel, async telAgendado => {
     // timer descarta a promise (handover.js) — sem este catch, uma falha de envio no nudge
@@ -120,7 +122,7 @@ function talvezAgendarNudge(tel) {
     try {
     if (nudgeJaEnviado(telAgendado) || travadoPorCrise(telAgendado) || estaOptOut(telAgendado) ||
         humanoNoComando(telAgendado)) return;
-    const aindaSoUmaSaudacao = carregarHistorico(telAgendado).filter(m => m.role === 'user').length === 1;
+    const aindaSoUmaSaudacao = soCumprimentou(carregarHistorico(telAgendado).filter(m => m.role === 'user'));
     if (!aindaSoUmaSaudacao) return;   // cliente já falou de novo → não é mais "ficou quieto"
 
     await enviarHumanizado(SOCK, jidDe(telAgendado), null, NUDGE_TEXTO);
