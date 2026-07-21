@@ -449,6 +449,15 @@ grupo(21, 'INSTRUCOES_SDR: PAPO SOLTO + few-shots 14/15 presentes; falas novas p
   assert.ok(INSTRUCOES_SDR.includes('14) papo solto sustentado'), 'few-shot 14 deveria existir');
   assert.ok(INSTRUCOES_SDR.includes('15) cliente seguiu no papo'), 'few-shot 15 deveria existir');
 
+  // O bot ECOAVA o jargão do próprio prompt: "tenho a tetelestai AO VIVO aqui" chegou ao cliente
+  // 2× em 21/07 (o prompt diz "ao vivo" 18×). O operador pediu pra falar só o que tem, sem narrar
+  // o bastidor. Regra ADICIONADA em VOZ_LOPONTE — a voz aprovada não se parafraseia (17/07).
+  // ponytail: é regra de prompt, não bloqueio na guarda. Bloquear custaria o turno inteiro
+  // (fallback + histórico perdido, o estrago do 087) por um deslize cosmético — troca ruim.
+  // O que trava aqui é a regra EXISTIR; o efeito foi medido no CLI (3 cenários, 0 vazamentos).
+  assert.ok(VOZ_LOPONTE.includes('NUNCA NARRE O SEU MECANISMO'), 'a regra anti-jargão deveria existir');
+  assert.ok(/não escreva isso NUNCA/.test(VOZ_LOPONTE), 'a proibição explícita de "ao vivo" deveria existir');
+
   const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
   const falasNovas = [
     'tá covarde kkkk ontem à noite nem ventilador resolvia.',
