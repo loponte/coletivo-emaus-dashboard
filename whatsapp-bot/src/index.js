@@ -14,7 +14,7 @@ import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
 import { pecaViva, TEM_CRED } from './loja_viva.js';
 import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
-         pecaDaUltimaOferta } from './catalogo_vivo.js';
+         pecaDaOfertaRecente } from './catalogo_vivo.js';
 import { pedePromocao, outletMaisVendidos, JANELA_DIAS } from './outlet.js';
 import { comTravaPorChave } from './trava.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia } from './limites.js';   // 125
@@ -138,12 +138,12 @@ async function gerarEEnviarInterno(tel, sock) {
   // TIPO agora ("tem moletom?") → modo categoria, sem arrastar peça velha; (3) a peça ATIVA da
   // conversa (a última que o CLIENTE nomeou — fala do bot só desempata). Antes, um "m" solto
   // grudava na peça que o BOT citou por último e o bot respondia produto errado (088).
-  // o cliente respondeu com o apelido do que o bot ACABOU de oferecer? isso vem antes do
-  // casamento genérico, que nesse caso pega a peça errada (o apelido casa com o nome mais
-  // curto: "jesus king" levava à "jesus is king" no lugar da "jesus king of kings" que o bot
-  // tinha oferecido, ao vivo 21/07). Só resolve quando é inequívoco; senão, fluxo de sempre.
-  const ultimaFalaBot = historicoAnterior.filter(m => m.role === 'assistant').at(-1)?.content || '';
-  const daOferta = pecaDaUltimaOferta(ultimo.content, ultimaFalaBot, INDICE);
+  // o cliente respondeu com o apelido de algo que o bot ofereceu? isso vem antes do casamento
+  // genérico, que nesse caso pega a peça errada (o apelido casa com o nome mais curto: "jesus
+  // king" levava à "jesus is king" no lugar da "jesus king of kings" ofertada, ao vivo 21/07).
+  // Varre as ofertas da mais nova pra mais velha — "o king que me disse" pode ser de 2 turnos
+  // atrás. Só resolve quando é inequívoco; senão, fluxo de sempre.
+  const daOferta = pecaDaOfertaRecente(ultimo.content, historicoAnterior, INDICE);
   const nomeadas = daOferta.length ? daOferta : acharPecas(ultimo.content, INDICE);
   const categoria = nomeadas.length ? null : acharCategoria(ultimo.content, CATEGORIAS);
   const ativas = nomeadas.length ? nomeadas

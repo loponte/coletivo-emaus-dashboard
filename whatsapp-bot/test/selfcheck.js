@@ -17,7 +17,7 @@ import {
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
 import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
-         pecaDaUltimaOferta } from '../src/catalogo_vivo.js';
+         pecaDaUltimaOferta, pecaDaOfertaRecente } from '../src/catalogo_vivo.js';
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 import { quebrarMensagem } from '../src/humano.js';
@@ -727,9 +727,14 @@ grupo(33, 'outlet: gatilho de promoção, parse da listagem, prompt com a lista 
 
 // --- 34. apelido do que o bot ofereceu resolve na peça CERTA (bug ao vivo 21/07) ---
 grupo(34, 'pecaDaUltimaOferta: apelido cai na peça ofertada, qualificador desempata, ambíguo não chuta', () => {
+  // Fixture fiel à loja real: existem A CAMISETA e O MOLETOM "jesus is king" (foi o que o bot
+  // respondeu ao vivo, "tenho as duas"). Isso não é detalhe: com só um deles, a fala
+  // intermediária resolveria sozinha e o passeio pelas ofertas pararia nela — o teste passaria
+  // por artifício da fixture, não porque o código está certo.
   const idx = montarIndice({ produtos_index: [
     { id: '1', nome: 'CAMISETA OVERSIZED JESUS KING OF KINGS', ativo: true },
     { id: '2', nome: 'MOLETOM OVERSIZED JESUS IS KING',        ativo: true },
+    { id: '7', nome: 'CAMISETA OVERSIZED JESUS IS KING',       ativo: true },
     { id: '3', nome: 'CAMISETA STREET TETELESTAI',             ativo: true },
     { id: '4', nome: 'CAMISETA TETELESTAI',                    ativo: true },
     { id: '5', nome: 'CAMISETA OVERSIZED BRASIL',              ativo: true },
@@ -738,8 +743,13 @@ grupo(34, 'pecaDaUltimaOferta: apelido cai na peça ofertada, qualificador desem
   const fala = 'das que mais têm saído de lá: a jesus king of kings, a brasil e a street tetelestai.';
 
   // O BUG: sozinha, acharPecas leva o apelido pro nome mais CURTO (peça que o cliente nem viu).
-  assert.deepEqual(acharPecas('jesus king', idx).map(p => p.nome), ['MOLETOM OVERSIZED JESUS IS KING'],
-    'o bug de origem: o apelido casa com a peça de nome mais curto');
+  // o bug de origem, igualzinho ao que saiu ao vivo: as duas "is king" (nome mais CURTO) casam,
+  // e a "king of kings" — a que foi REALMENTE ofertada — fica de fora.
+  const cru = acharPecas('jesus king', idx).map(p => p.nome);
+  assert.ok(cru.every(n => n.includes('JESUS IS KING')) && cru.length > 0,
+    'o bug de origem: o apelido casa com as peças de nome mais curto');
+  assert.ok(!cru.includes('CAMISETA OVERSIZED JESUS KING OF KINGS'),
+    'o bug de origem: a peça ofertada NÃO casa sozinha');
   // O FIX: dentro do que o bot ofereceu, "jesus king" só pode ser a king of kings.
   assert.deepEqual(pecaDaUltimaOferta('jesus king', fala, idx).map(p => p.nome),
     ['CAMISETA OVERSIZED JESUS KING OF KINGS']);
@@ -770,6 +780,32 @@ grupo(34, 'pecaDaUltimaOferta: apelido cai na peça ofertada, qualificador desem
   assert.deepEqual(pecaAtivaDaConversa(historico, idx).map(p => p.nome),
     ['CAMISETA OVERSIZED JESUS KING OF KINGS'],
     'a conversa tem que voltar pra peça que foi REALMENTE ofertada, não pra que o bot confirmou errado');
+
+  // O CLIENTE VOLTA NUMA OFERTA ANTIGA: "o king que me disse" veio 2 turnos depois da lista.
+  // Olhando só a última fala do bot dá nada, o bot fica sem os dados ao vivo e o LLM inventa
+  // link do histórico — a guarda barra e o cliente leva fallback (foi o que aconteceu ao vivo).
+  const depois = [...historico,
+    { role: 'assistant', content: 'tenho a street tetelestai: pp, p, m e g com estoque, só o gg esgotado.' },
+    { role: 'user',      content: 'puts, eu uso GG' },
+    { role: 'assistant', content: 'ah, poxa, o gg é justamente o que tá esgotado na street tetelestai.' },
+  ];
+  assert.deepEqual(pecaDaOfertaRecente('beleza, o king que me disse, tem GG?', depois, idx).map(p => p.nome),
+    ['CAMISETA OVERSIZED JESUS KING OF KINGS'],
+    'oferta de turnos atrás tem que ser alcançável quando o cliente volta nela');
+  // "que" é distintivo de "DEUS QUE ABRE O MAR": palavra funcional do português colide com nome
+  // de estampa. Se a comparação for contra o catálogo INTEIRO em vez do escopo da oferta, o
+  // token intruso mata o casamento e o cliente leva fallback. Trava isso.
+  const comIntruso = montarIndice({ produtos_index: [
+    { id: '1', nome: 'CAMISETA OVERSIZED JESUS KING OF KINGS', ativo: true },
+    { id: '9', nome: 'CAMISETA OVERSIZED DEUS QUE ABRE O MAR', ativo: true },
+  ] }).index;
+  assert.deepEqual(
+    pecaDaUltimaOferta('beleza, o king que me disse, tem gg?', 'tem a jesus king of kings', comIntruso).map(p => p.nome),
+    ['CAMISETA OVERSIZED JESUS KING OF KINGS'],
+    '"que" não pode contar como token de produto quando a oferta não tem essa peça');
+  // a oferta MAIS NOVA ganha da antiga
+  assert.deepEqual(pecaDaOfertaRecente('tetelestai', depois, idx).map(p => p.nome),
+    ['CAMISETA STREET TETELESTAI']);
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

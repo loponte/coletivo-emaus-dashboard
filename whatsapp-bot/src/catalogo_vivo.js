@@ -93,10 +93,13 @@ export function pecaDaUltimaOferta(textoCliente, textoBot, index) {
   };
   const ofertadas = index.map(p => ({ p, n: quantoFalou(p.nome) })).filter(x => x.n > 0);
   if (!ofertadas.length) return [];
-  // tokens que identificam ALGUMA peça do catálogo — o resto da fala do cliente é ruído
-  // ("quero", "a", "essa") e não pode contar como discordância.
-  const doCatalogo = new Set(index.flatMap(p => p.distintivos));
-  const pedidos = [...new Set(_tokens(textoCliente))].filter(t => doCatalogo.has(t));
+  // Só os tokens que identificam alguma peça DESTA OFERTA — é dentro dela que se desambigua.
+  // Contra o catálogo INTEIRO isto quebrava: "que" é distintivo da "deus QUE abre o mar", então
+  // "beleza, o king que me disse, tem gg?" virava pedidos=[king,que], nenhuma peça tinha as
+  // duas, e o cliente levou fallback (ao vivo 21/07). Palavra funcional do português colide com
+  // nome de estampa — o escopo da oferta é o que separa uma coisa da outra.
+  const daOferta = new Set(ofertadas.flatMap(x => x.p.distintivos));
+  const pedidos = [...new Set(_tokens(textoCliente))].filter(t => daOferta.has(t));
   if (!pedidos.length) return [];
   // desempata DEPOIS de filtrar pelo que o cliente pediu: o máximo tem que ser entre as
   // candidatas dele, não global — senão uma peça de nome longo na mesma oferta ("jesus king of
@@ -106,6 +109,22 @@ export function pecaDaUltimaOferta(textoCliente, textoBot, index) {
   const melhor = Math.max(...casadas.map(x => x.n));
   const finalistas = casadas.filter(x => x.n === melhor);
   return finalistas.length === 1 ? [{ id: finalistas[0].p.id, nome: finalistas[0].p.nome }] : [];
+}
+
+/** O cliente volta numa peça que o bot ofereceu ANTES da última fala — "o king que me disse",
+ *  dois turnos depois da lista do outlet. Olhar só a última fala do bot não acha, e aí o bot
+ *  fica sem os dados ao vivo dela e o LLM vai catar link/estoque no histórico: ao vivo em
+ *  21/07/2026 isso virou "no gg a jesus is king tá com estoque" com link velho, que a guarda
+ *  barrou como url_inventada — o cliente levou o fallback genérico e o turno foi perdido.
+ *  Varre da fala MAIS NOVA pra mais velha e para na primeira que resolve sem ambiguidade:
+ *  a oferta recente ganha da antiga, que é como as pessoas de fato se referem ao que viram. */
+export function pecaDaOfertaRecente(textoCliente, historico, index) {
+  const bots = (historico || []).filter(m => m.role === 'assistant');
+  for (let i = bots.length - 1; i >= 0; i--) {
+    const r = pecaDaUltimaOferta(textoCliente, bots[i].content, index);
+    if (r.length) return r;
+  }
+  return [];
 }
 
 /** A peça ATIVA da conversa, pra quando a mensagem atual não nomeia nada (ex.: "m", "quero essa").
