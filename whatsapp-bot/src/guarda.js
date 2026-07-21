@@ -1,5 +1,35 @@
 import { FALAS_SANCIONADAS } from './conversa.js';
 
+const _tok = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .split(/[^a-z0-9]+/).filter(Boolean);
+
+/** De QUAIS peças do snapshot este trecho está falando. Casa o NOME como frase CONTÍGUA e aceita
+ *  abreviação (qualquer janela do nome), porque o bot escreve "a street tetelestai", nunca o nome
+ *  inteiro em maiúscula. Só as de janela MAIS LONGA ficam: é o que separa a "moletom oversized
+ *  jesus is king" (5 tokens casados) da "camiseta oversized jesus is king" (4, casando só o
+ *  miolo) quando as duas estão no mesmo snapshot — exatamente o par que quebrava a guarda. */
+function citadasNoTrecho(trecho, pecas) {
+  const alvo = _tok(trecho);
+  if (!alvo.length) return [];
+  const contigua = jan => {
+    for (let i = 0; i + jan.length <= alvo.length; i++)
+      if (jan.every((t, j) => alvo[i + j] === t)) return true;
+    return false;
+  };
+  const achadas = [];
+  for (const p of pecas) {
+    const t = _tok(p.nome);
+    let n = 0;
+    for (let i = 0; i < t.length; i++)
+      for (let j = t.length; j - i > n; j--)
+        if (contigua(t.slice(i, j))) { n = j - i; break; }
+    if (n > 0) achadas.push({ p, n });
+  }
+  if (!achadas.length) return [];
+  const melhor = Math.max(...achadas.map(x => x.n));
+  return achadas.filter(x => x.n === melhor).map(x => x.p);
+}
+
 /** Nada sai sem passar por aqui — valida a resposta do LLM CONTRA o catálogo real (o bot PODE
  * falar preço, só não pode inventar). Bloqueou → quem chama loga, manda o fallback e NÃO salva
  * o turno (ver src/index.js). */
@@ -53,15 +83,46 @@ export function filtrarSaida(texto, pecasVivas, systemPrompt) {
   // o preço de venda com o cupom lop10 (10% off) é legítimo: o prompt MANDA oferecer o cupom
   // (few-shot 17) e a pergunta seguinte do cliente é "fica quanto?". Sem isto, o bot era
   // bloqueado justamente na hora de fechar — "com o cupom sai por 88,20" com a grade em 98. (128)
-  const precosOk = new Set((pecasVivas || []).flatMap(p => p.grade.map(g => g.preco)).filter(Boolean)
+  const precosDe = ps => new Set(ps.flatMap(p => p.grade.map(g => g.preco)).filter(Boolean)
     .flatMap(v => [Math.round(v), Math.round(v * 0.9)]));
-  // aceita "R$ 98" E "98 reais" — sem isso, "sai por 250 reais" escapava da checagem e o bot podia
-  // anunciar preço que não existe (CDC art. 30, mesmo risco do 121). (124)
-  // ponytail: preço por extenso ("duzentos e cinquenta") segue passando — teto conhecido, o prompt
-  // não ensina a escrever assim.
-  for (const m of texto.matchAll(/(?:R\$\s*([\d.,]+)|\b([\d.,]+)\s*(?:reais|real))/gi)) {
-    const v = Math.round(parseFloat(String(m[1] ?? m[2]).replace(/\./g, '').replace(',', '.')));
-    if (!precosOk.has(v)) return { ok: false, motivo: 'preco_inventado' };
+  // PREÇO TEM DONO. Antes esta whitelist era GLOBAL: com 2+ peças no snapshot, o preço de uma
+  // aprovava frase sobre a OUTRA. Reproduzido em 21/07 com o catálogo real — cliente diz "jesus
+  // is king", o snapshot vem com o moletom (R$298) e a camiseta (R$188), e "a moletom oversized
+  // jesus is king sai por r$ 188" passava. Anunciar preço menor VINCULA o vendedor (CDC art. 30),
+  // e `acharPecas` já devolve 2 peças por padrão, então isso não era hipótese.
+  // Agora cada frase vale contra a peça que ELA cita; frase sem citação herda a última citada; e
+  // enquanto ninguém foi citado vale o snapshot inteiro. Com 1 peça só — a esmagadora maioria dos
+  // turnos — o resultado é idêntico ao de antes, por construção.
+  // Corta por pontuação SEGUIDA DE ESPAÇO (ou quebra de linha): "." solto parte URL no meio.
+  // ponytail: preço por extenso ("duzentos e cinquenta") segue passando — teto conhecido, o
+  // prompt não ensina a escrever assim. URL continua com whitelist GLOBAL de propósito: trocar
+  // link entre duas peças que já estão na conversa é erro pequeno, e bloquear custa o turno
+  // inteiro (o estrago do 087); link de FORA do snapshot a checagem global já pega.
+  let dono = pecasVivas || [];
+  for (const frase of texto.split(/(?<=[.!?…])\s+|\n+/)) {
+    const citadas = citadasNoTrecho(frase, pecasVivas || []);
+    if (citadas.length) dono = citadas;
+    const precosOk = precosDe(dono);
+    // 3 formas: "R$ 98", "98 reais" (124) e NÚMERO SOLTO depois de verbo de preço. A terceira é
+    // a que faltava e esvaziava a checagem: o bot escreve "sai por 98" e "fica 88,20" o tempo
+    // todo, e sem R$ NADA era conferido — "a moletom sai por 188" (custa 298) passava, e até
+    // "sai por 12345" passava. Só verbo de preço, nunca número solto: "restam 4", "o 38",
+    // "10% de desconto" e "diferença de 140" (verdade, e não está em grade nenhuma) não podem
+    // ser tratados como preço. Medido em 8 respostas reais do bot: 5 capturas, 5 preços, 0 falso
+    // positivo. ponytail: recall parcial de propósito — "é 158" e "em 158" ficam de fora porque
+    // "o tamanho é 38" e "em 3 dias" cairiam junto. Preço por extenso também segue passando.
+    // 2-4 dígitos: a loja vai de 45 a 399, então 4 dígitos já é preço inventado e deve cair.
+    // O lookahead de UNIDADE é obrigatório: sem ele "a entrega fica em 15 dias" virava preço e
+    // bloqueava uma frase honesta — falso positivo custa o turno inteiro (o estrago do 087).
+    const UNID = '(?!\\s*(?:%|dias?|horas?|h\\b|minutos?|semanas?|meses|m[êe]s|anos?|un\\b|unidades?|pe[çc]as?|vezes|x\\b))';
+    const PRECO = new RegExp('(?:R\\$\\s*([\\d.,]+)|\\b([\\d.,]+)\\s*(?:reais|real)|' +
+      '\\b(?:sa[ei]m? por|sai a|custa(?:m|ndo)?|fica(?:m)?(?: em| por)?|t[áa](?: em)?|est[áá](?: em)?|' +
+      'valor de|pre[çc]o de)\\s*R?\\$?\\s*(\\d{2,6}(?:[.,]\\d{1,2})?)\\b' + UNID + ')', 'gi');
+    for (const m of frase.matchAll(PRECO)) {
+      const bruto = m[1] ?? m[2] ?? m[3];
+      const v = Math.round(parseFloat(String(bruto).replace(/\./g, '').replace(',', '.')));
+      if (!precosOk.has(v)) return { ok: false, motivo: 'preco_inventado' };
+    }
   }
   // Oferta: o ÚNICO desconto real é o lop10 (10% em qualquer produto do site — operador
   // 2026-07-17, cupom conferido ao vivo na LI). O que bloqueia é a oferta MATERIAL — um

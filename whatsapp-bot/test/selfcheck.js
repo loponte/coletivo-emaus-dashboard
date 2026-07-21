@@ -897,5 +897,52 @@ grupo(36, 'apagar: intenção detectada ensina o comando; nada é apagado por fr
   assert.ok(VOZ_LOPONTE.includes('VOCÊ NÃO TEM MÃOS'), 'a regra de não fingir ação deveria existir');
 });
 
+// --- 37. preço tem DONO: whitelist global deixava o preço de uma peça aprovar frase sobre outra ---
+grupo(37, 'guarda: preço vale contra a peça CITADA, e número solto também é conferido', () => {
+  // par real do catálogo: o cliente diz "jesus is king" e vêm as DUAS (acharPecas devolve 2)
+  const moletom  = { nome: 'MOLETOM OVERSIZED JESUS IS KING',  url: 'https://www.coletivoemaus.com/moletom-oversized-jesus-is-king',
+                     grade: [{ tamanho: 'M', estoque: 2, preco: 298 }] };
+  const camiseta = { nome: 'CAMISETA OVERSIZED JESUS IS KING', url: 'https://www.coletivoemaus.com/camiseta-oversized-jesus-is-king',
+                     grade: [{ tamanho: 'M', estoque: 3, preco: 188 }] };
+  const dois = [moletom, camiseta], um = [camiseta];
+  const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
+  const bloqueia = (t, v = dois) => filtrarSaida(t, v, SP).motivo === 'preco_inventado';
+  const passa    = (t, v = dois) => filtrarSaida(t, v, SP).ok === true;
+
+  // O BUG: preço da camiseta (188) anunciado na moletom (298). Os dois nomes compartilham
+  // "jesus is king" — só a janela mais longa ("moletom oversized …") separa quem é quem.
+  for (const forma of ['sai por r$ 188', 'custa 188 reais', 'sai por 188', 'fica 188', 'tá em 188'])
+    assert.ok(bloqueia(`a moletom oversized jesus is king ${forma}`),
+      `preço da outra peça deveria bloquear: ${forma}`);
+  // e o preço CERTO de cada uma continua passando, inclusive as duas na mesma resposta
+  assert.ok(passa('a moletom oversized jesus is king tá 298.'));
+  assert.ok(passa('o moletom oversized jesus is king tá 298. a camiseta oversized jesus is king tá 188.'));
+
+  // NÚMERO SOLTO passou a ser conferido: sem isso bastava omitir o "R$" pra furar tudo
+  assert.ok(bloqueia('a camiseta oversized jesus is king sai por 12345', um), '5 dígitos inventados');
+  assert.ok(bloqueia('a camiseta oversized jesus is king custa 1200', um), '4 dígitos inventados');
+  assert.ok(bloqueia('a camiseta oversized jesus is king custa 999', um), '3 dígitos inventados');
+  assert.ok(passa('a camiseta oversized jesus is king sai por 188', um), 'o preço certo tem que passar');
+  assert.ok(passa('com o lop10 fica 169,20', um), 'o preço com o cupom (10% off) tem que passar');
+
+  // FALSO POSITIVO é o que dói (turno + histórico perdidos, o estrago do 087): número que não
+  // é preço não pode bloquear, nem quando vem depois de verbo de preço.
+  for (const t of ['no p tá acabando, restam 4', 'o 38 eu não consigo confirmar',
+                   'com o lop10 fica 10% de desconto', 'a entrega fica em 15 dias',
+                   'sai em 24 horas', 'tem 12 peças no estoque'])
+    assert.ok(passa(t, um), `número que não é preço não pode bloquear: ${t}`);
+
+  // com UMA peça o comportamento é o de sempre — a mudança não pode ter mexido no caso comum
+  assert.ok(passa('a camiseta oversized jesus is king sai por r$ 188', um));
+  assert.ok(bloqueia('a camiseta oversized jesus is king sai por r$ 777', um));
+
+  // a URL segue com whitelist GLOBAL de propósito: link de peça do snapshot passa; de fora, não
+  assert.ok(passa(`olha: ${moletom.url}`), 'link de peça do snapshot tem que passar');
+  assert.equal(filtrarSaida('olha: https://www.coletivoemaus.com/outra-peca-qualquer', dois, SP).motivo,
+    'url_inventada', 'link de fora do snapshot continua bloqueado');
+  // a frase é cortada por pontuação + espaço; o "." da URL não pode partir o link no meio
+  assert.ok(passa(`a camiseta oversized jesus is king tá 188. dá uma olhada: ${camiseta.url}`, um));
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
