@@ -146,6 +146,21 @@ html.light input::placeholder, html.light textarea::placeholder { color: #94a3b8
 html.light .bg-ink-700\/60 { background: rgba(255,255,255,0.90) !important; }
 html.light .bg-ink-700\/40 { background: rgba(255,255,255,0.80) !important; }
 
+/* VARIANTES HOVER no claro. As regras acima re-tintam a classe BASE (.text-white,
+   .bg-ink-700\/60), mas o Tailwind gera a variante como `.hover\:text-white:hover` —
+   outro seletor, que passava batido. Dava dois defeitos ao mesmo tempo: o hover
+   pintava cinza-chumbo por baixo (a escala ink é fixa e escura) e texto BRANCO por
+   cima, invisível assim que o fundo clareasse. São 77 usos de hover:text-white —
+   nenhum sobre fundo colorido, por isso a regra central é segura.
+   Hover = o MESMO azul da seleção (.nav-link.active, rgba(59,130,246,0.18)), só que
+   mais fraco: passar o mouse insinua a seleção, não compete com ela. */
+html.light .hover\:text-white:hover    { color: #0b1220 !important; }
+html.light .hover\:text-slate-300:hover { color: #334155 !important; }
+html.light .hover\:bg-ink-700\/60:hover,
+html.light .hover\:bg-ink-700\/40:hover,
+html.light .hover\:bg-ink-700\/30:hover { background: rgba(59,130,246,0.10) !important; }
+html.light .hover\:bg-white\/5:hover    { background: rgba(59,130,246,0.07) !important; }
+
 /* ===== Drawer mobile ===== */
 #drawer.hidden { display: none; }
 
