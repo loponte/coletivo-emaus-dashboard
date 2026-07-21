@@ -46,7 +46,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 
 import shopify_api
 # reusa titulo()/SIGLAS/MINUSCULAS de cria_colecoes_shopify.py — o operador pediu
@@ -479,19 +479,37 @@ def _ja_feitos() -> set:
     return feitos
 
 
+LIMITE_FALHAS_PCT = 0.05  # decisão do operador 2026-07-21: para se >5% falhar (~15 de 298)
+_CODIGOS_FATAIS_CARGA = ("SHOP_INACTIVE", "ACCESS_DENIED")  # nunca contornar — para na hora
+
+
 def modo_carga(workers: int = 3) -> None:
     """Carga completa. Idempotente: retoma pulando os `ok: true` já logados em
-    CARGA_LOG. Concorrência 2-4 (ThreadPoolExecutor, mesmo padrão de loja_api.py)
-    — esperar_bucket() antes de CADA chamada evita estourar o bucket mesmo em
-    paralelo (o bucket é compartilhado, não por worker)."""
+    CARGA_LOG — inclusive os 3 do piloto, que caem no mesmo caminho de upsert via
+    identifier.customId e não duplicam. Concorrência 2-4 (ThreadPoolExecutor, mesmo
+    padrão de loja_api.py) — esperar_bucket() antes de CADA chamada evita estourar
+    o bucket mesmo em paralelo (o bucket é compartilhado, não por worker). Para
+    (não tenta contornar) se aparecer SHOP_INACTIVE/ACCESS_DENIED, ou se >5% dos
+    produtos falharem."""
     dados = carregar_dados()
-    pendentes = [p for p in dados["produtos"] if str(p["li_id"]) not in _ja_feitos()]
+    ja_feitos = _ja_feitos()
+    pendentes = [p for p in dados["produtos"] if str(p["li_id"]) not in ja_feitos]
+    total = len(dados["produtos"])
+    limite_falhas = max(1, round(total * LIMITE_FALHAS_PCT))
+    print(f"carga: {len(pendentes)} pendente(s) de {total} (já ok antes: {len(ja_feitos)}); "
+          f"para se > {limite_falhas} falha(s) ou SHOP_INACTIVE/ACCESS_DENIED")
+
     garantir_metafield_definition()
 
     lock = Lock()
+    contador = {"ok": 0, "falha": 0}
+    abortar = Event()
+    motivo_fatal = []
     CARGA_LOG.parent.mkdir(parents=True, exist_ok=True)
 
     def _processar(p: dict) -> None:
+        if abortar.is_set():
+            return
         li_id = str(p["li_id"])
         registro = {"li_id": li_id, "handle": p.get("handle"), "horario": datetime.now(timezone.utc).isoformat()}
         try:
@@ -503,29 +521,77 @@ def modo_carga(workers: int = 3) -> None:
             registro.update({"product_id": produto["id"], "ok": True, "userErrors": []})
         except shopify_api.ShopifyError as exc:
             registro.update({"product_id": None, "ok": False, "userErrors": str(exc)})
-        with lock, CARGA_LOG.open("a", encoding="utf-8") as log:
-            log.write(json.dumps(registro, ensure_ascii=False) + "\n")
+            if any(codigo in str(exc) for codigo in _CODIGOS_FATAIS_CARGA):
+                motivo_fatal.append(str(exc))
+                abortar.set()
+        except ValueError as exc:
+            registro.update({"product_id": None, "ok": False, "userErrors": str(exc)})
+
+        with lock:
+            with CARGA_LOG.open("a", encoding="utf-8") as log:
+                log.write(json.dumps(registro, ensure_ascii=False) + "\n")
+            contador["ok" if registro["ok"] else "falha"] += 1
+            if contador["falha"] > limite_falhas:
+                abortar.set()
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(_processar, pendentes))
+
+    print(f"carga: {contador['ok']} ok, {contador['falha']} falha(s) (limite {limite_falhas})")
+    if abortar.is_set():
+        motivo = motivo_fatal[0] if motivo_fatal else f"{contador['falha']} falha(s) passou do limite de {limite_falhas}"
+        raise shopify_api.ShopifyError(f"carga ABORTADA: {motivo}")
 
 
 # ---------------------------------------------------------------------------------
 # Modo --verifica-midia (só leitura; código pronto, NÃO EXECUTADO nesta entrega).
 # ---------------------------------------------------------------------------------
 def modo_verifica_midia() -> None:
+    """Relê o fileStatus de todo mundo já carregado. Produto com mídia FAILED leva
+    UM retry: reenvia o MESMO productSet completo (upsert por identifier.customId,
+    não duplica) — a Shopify tenta baixar a URL de novo. Reporta li_id/handle/URLs
+    de origem de quem sobrar FAILED depois do retry."""
+    dados = carregar_dados()
+    produtos_por_id = {str(p["li_id"]): p for p in dados["produtos"]}
     feitos = sorted(_ja_feitos())
     print(f"conferindo mídia de {len(feitos)} produto(s) já carregado(s)...")
-    problemas = 0
+
+    com_falha = []
+    n_processing = 0
     for li_id in feitos:
         api = reler_produto(li_id)
-        for e in api["media"]["edges"]:
-            n = e["node"]
-            status = n.get("fileStatus")
-            if status not in ("READY",):
-                problemas += 1
-                print(f"  {li_id} ({api['handle']}): mídia {status}")
-    print(f"{problemas} mídia(s) fora de READY" if problemas else "todas as mídias READY")
+        status_ruim = [n.get("fileStatus") for e in api["media"]["edges"] if (n := e["node"]).get("fileStatus") != "READY"]
+        if any(s == "FAILED" for s in status_ruim):
+            com_falha.append(li_id)
+        n_processing += sum(1 for s in status_ruim if s == "PROCESSING")
+
+    if n_processing:
+        print(f"{n_processing} mídia(s) ainda PROCESSING (assíncrono — reconsulte daqui a pouco)")
+    if not com_falha:
+        print("0 mídia FAILED (as READY já estão ok; PROCESSING resolve sozinho)")
+        return
+
+    print(f"{len(com_falha)} produto(s) com mídia FAILED — re-tentando 1x (reenvio do productSet completo)...")
+    ainda_falhando = []
+    for li_id in com_falha:
+        produto = produtos_por_id.get(li_id)
+        if not produto:
+            ainda_falhando.append(li_id)
+            continue
+        criar_produto(montar_chamada(produto))
+        time.sleep(2)  # respiro pro reprocessamento assíncrono antes de reler
+        api = reler_produto(li_id)
+        if any(e["node"].get("fileStatus") == "FAILED" for e in api["media"]["edges"]):
+            ainda_falhando.append(li_id)
+
+    if not ainda_falhando:
+        print("retry resolveu todo mundo — 0 FAILED restante")
+        return
+    print(f"{len(ainda_falhando)} produto(s) AINDA com mídia FAILED após o retry:")
+    for li_id in ainda_falhando:
+        produto = produtos_por_id.get(li_id, {})
+        urls = [img.get("url") for img in (produto.get("imagens") or [])]
+        print(f"  li_id={li_id} handle={produto.get('handle')} urls_originais={urls}")
 
 
 if __name__ == "__main__":
