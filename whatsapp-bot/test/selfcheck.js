@@ -18,6 +18,7 @@ import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
 import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '../src/catalogo_vivo.js';
 import { _preco } from '../src/loja_viva.js';
+import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -601,6 +602,26 @@ grupo(29, 'guarda: domínio nu bloqueado sem falso positivo; preço em "reais" p
   assert.equal(filtrarSaida('vale.muito a pena mesmo', vivas, SYS).ok, true, 'falso positivo medido — não é domínio');
   assert.equal(filtrarSaida('sai por 250 reais', vivas, SYS).motivo, 'preco_inventado');
   assert.equal(filtrarSaida('sai por 98 reais', vivas, SYS).ok, true);
+});
+
+// --- 30. limites: rate limiter não conta a rejeitada; dia da cota no fuso de SP (125) ---
+grupo(30, 'limites: rajada não trava pra sempre; teto de 30 respeitado; dia às 21:01 de SP não vira', () => {
+  _resetLimites();
+  const t0 = 1000000000000;
+  let bloq = 0;
+  for (let i = 0; i < 31; i++) if (excedeuLimiteTelefone('a', t0)) bloq++;
+  assert.equal(bloq, 1, 'rajada de 31 no mesmo instante deveria bloquear exatamente 1');
+  const aceitouDepoisDe61min = !excedeuLimiteTelefone('a', t0 + 61 * 60_000);
+  assert.equal(aceitouDepoisDe61min, true, 'a rejeitada não pode contar — 61min depois deveria voltar a aceitar');
+  _resetLimites();
+  let aceitas = 0;
+  for (let i = 0; i < 40; i++) if (!excedeuLimiteTelefone('b', t0 + i * 1000)) aceitas++;
+  assert.equal(aceitas, 30, 'teto de 30 por hora continua valendo');
+  _resetLimites();
+  const chaveAntesDaMeiaNoite = new Date('2026-07-22T00:01:00Z'); // 21:01 de Brasília
+  assert.equal(excedeuLimiteCliDia(chaveAntesDaMeiaNoite), false, 'primeira chamada do dia não deveria estourar');
+  const chaveDepoisDaMeiaNoite = new Date('2026-07-22T00:02:00Z'); // ainda 21:02 de Brasília, mesmo dia
+  assert.equal(excedeuLimiteCliDia(chaveDepoisDaMeiaNoite), false, '21h de Brasília não deveria virar o dia (bug do UTC)');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

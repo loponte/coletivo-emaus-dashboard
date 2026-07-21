@@ -15,6 +15,7 @@ import { logar, logarAlto } from './log.js';
 import { pecaViva } from './loja_viva.js';
 import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from './catalogo_vivo.js';
 import { comTravaPorChave } from './trava.js';
+import { excedeuLimiteTelefone, excedeuLimiteCliDia } from './limites.js';   // 125
 import {
   carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
   nudgeJaEnviado, marcarNudgeEnviado, mapearLid,
@@ -56,27 +57,6 @@ if (!fs.existsSync(LOJA_JSON)) {
 try { recarregarIndice(); }
 catch (e) { console.error(`loja.json inválido/corrompido em ${LOJA_JSON}: ${e.message}`); process.exit(1); }
 setInterval(() => { try { recarregarIndice(); } catch {} }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
-
-// --- limites (Step 9c) — o CLI consome a MESMA cota do plano Max que o operador usa pra trabalhar ---
-const MAX_MSG_HORA = 30;
-const MAX_CLI_DIA = 200;
-const msgsPorTelefone = new Map();          // ponytail: em memória, reseta no restart — ok pro protótipo
-const chamadasCliDia = { dia: null, contagem: 0 };
-
-function excedeuLimiteTelefone(tel) {
-  const agora = Date.now();
-  const lista = (msgsPorTelefone.get(tel) ?? []).filter(t => agora - t < 60 * 60_000);
-  lista.push(agora);
-  msgsPorTelefone.set(tel, lista);
-  return lista.length > MAX_MSG_HORA;
-}
-
-function excedeuLimiteCliDia() {
-  const hoje = new Date().toISOString().slice(0, 10);
-  if (chamadasCliDia.dia !== hoje) { chamadasCliDia.dia = hoje; chamadasCliDia.contagem = 0; }
-  chamadasCliDia.contagem += 1;
-  return chamadasCliDia.contagem > MAX_CLI_DIA;
-}
 
 // --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
 const jidPorTelefone = new Map();
