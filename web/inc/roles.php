@@ -34,7 +34,11 @@ const GESTAO_SUB = [
   'metas'    => ['admin', 'analitico', 'loja'],
   'cupons'   => ['admin', 'analitico', 'loja'],
   'ga4'      => ['admin', 'analitico', 'loja', 'social'],
-  'processos' => ['admin', 'analitico', 'loja'],   // Plano 111: relatórios de produção
+  // Plano 111. INATIVO E OCULTO desde 2026-07-21 (decisão do operador): a visão de
+  // produção virou a página "Processos" (recurso 'painel'). Lista vazia = some do menu
+  // E bloqueia o acesso — mesmo idioma do ACCESS['studio']. Reativar: ['admin','analitico','loja']
+  // (e devolver 'processos' a GES_TABS_VALIDAS em app-gestao.js).
+  'processos' => [],
 ];
 
 function gestao_sub_can(string $role, string $sub): bool {
@@ -49,7 +53,9 @@ const GESTAO_TABS = [
   ['metas',     'Metas',             'target',      ['admin', 'analitico', 'loja']],
   ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'analitico', 'loja', 'social']],
   ['produtos',  'Produtos',          'boxes',       ['admin', 'analitico', 'loja', 'vendedor']],
-  ['processos', 'Processos',         'factory',     ['admin', 'analitico', 'loja']],
+  // INATIVO E OCULTO (2026-07-21) — virou a página "Processos". Papéis vazios = não
+  // aparece na sidebar. Ver a nota em GESTAO_SUB['processos'] para reativar.
+  ['processos', 'Processos',         'factory',     []],
 ];
 
 /** abas da Gestão visíveis para o papel, na ordem do menu */
@@ -62,12 +68,19 @@ function gestao_tabs_for_role(string $role): array {
 }
 
 // recurso => [arquivo, rótulo, ícone lucide]
+// ⚠️ A ORDEM aqui define só a PÁGINA INICIAL (default_page_for pega a primeira
+// permitida ao papel). A ordem do MENU vive no NAV_TREE, abaixo.
+// 2026-07-21: 'organico' passou para o topo — o operador quer cair no Tráfego/Orgânico
+// ao entrar. Papel sem Orgânico continua caindo na próxima permitida (loja → Gestão,
+// vendedor → Gestão, ficha → Ficha Técnica).
 const PAGE_META = [
-  'painel'   => ['painel.php',   'Painel Geral',   'layout-dashboard'],   // Plano 116
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
   // 'loja' => ['loja.php', 'Loja Integrada', 'shopping-bag'], — APOSENTADA (Plano 028): unificada na Gestão. ACCESS['loja'] fica (proxy de dados); apagar loja.php só depois dos Planos 029/030.
   'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
+  // era "Painel Geral" (Plano 116); renomeado para Processos em 2026-07-21 — o arquivo
+  // continua painel.php (links/favoritos existentes não quebram).
+  'painel'   => ['painel.php',   'Processos',      'factory'],
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
   'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],
@@ -78,9 +91,9 @@ const PAGE_META = [
 // se pelo menos um filho for permitido ao papel. Isto é APRESENTAÇÃO — a
 // permissão continua saindo de ACCESS. PAGE_META NÃO muda de forma.
 const NAV_TREE = [
-  ['page',  'painel'],
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios']],
   ['page',  'gestao'],
+  ['page',  'painel'],   // Processos — logo acima da Ficha Técnica (operador, 2026-07-21)
   ['page',  'ficha'],
   ['page',  'studio'],
   ['page',  'admin'],

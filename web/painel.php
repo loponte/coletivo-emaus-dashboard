@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Emaús · Painel Geral</title>
+  <title>Emaús · Processos</title>
   <link rel="icon" type="image/png" href="assets/emaus-icon-white.png" />
   <link rel="apple-touch-icon" href="assets/emaus-icon-white.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -68,7 +68,7 @@
             </a>
             <!-- desktop: título -->
             <div class="min-w-0 hidden lg:block">
-              <h1 class="font-display text-2xl font-bold text-white">Painel Geral</h1>
+              <h1 class="font-display text-2xl font-bold text-white">Processos</h1>
               <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">

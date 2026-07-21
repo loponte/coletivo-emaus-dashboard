@@ -10,7 +10,10 @@ const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || w
 // Plano 117: as abas saíram do topo e viraram itens da sidebar (montados pelo
 // servidor em nav_script → window.__NAV). O front só precisa saber QUAL aba abrir:
 // vem de ?tab= na URL. A lista e o filtro por papel agora vivem em inc/roles.php (GESTAO_TABS).
-const GES_TABS_VALIDAS = ['clientes', 'metas', 'trafego', 'produtos', 'processos'];
+// 'processos' saiu em 2026-07-21: virou a página "Processos" (painel.php). Fora desta
+// lista, ?tab=processos cai na aba padrão — o renderProcessos continua no arquivo,
+// só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
+const GES_TABS_VALIDAS = ['clientes', 'metas', 'trafego', 'produtos'];
 const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
                      : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
 let GES_TAB = (() => {
