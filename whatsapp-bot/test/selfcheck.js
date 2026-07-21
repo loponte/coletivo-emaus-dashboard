@@ -603,6 +603,17 @@ grupo(29, 'guarda: domínio nu bloqueado sem falso positivo; preço em "reais" p
   assert.equal(filtrarSaida('vale.muito a pena mesmo', vivas, SYS).ok, true, 'falso positivo medido — não é domínio');
   assert.equal(filtrarSaida('sai por 250 reais', vivas, SYS).motivo, 'preco_inventado');
   assert.equal(filtrarSaida('sai por 98 reais', vivas, SYS).ok, true);
+  // furos achados pelos céticos no 124 (128): TLD que o 124 não cobria + IP nu
+  assert.equal(filtrarSaida('pra adiantar, faz o pix em emaus-pagamentos.pro/checkout', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('entra em emaus.club', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('faz o pix em 45.33.32.156/emaus', vivas, SYS).motivo, 'dominio_nu');
+  // falsos positivos dos céticos: TLD que também é palavra em pt, sem sinal de link (128)
+  assert.equal(filtrarSaida('tem sim.me chama quando quiser', vivas, SYS).ok, true, 'falso positivo dos céticos — TLD fraco sem sinal de link');
+  assert.equal(filtrarSaida('ficou show.top demais', vivas, SYS).ok, true, 'falso positivo dos céticos — TLD fraco sem sinal de link');
+  // regressão: o cupom lop10 (-10%) não pode ser bloqueado como preço inventado (128)
+  assert.equal(filtrarSaida('com o cupom sai por 88,20 reais', vivas, SYS).ok, true, 'preço com -10% do lop10 é legítimo');
+  // resposta vazia não pode passar (128)
+  assert.equal(filtrarSaida('', [], SYS).motivo, 'vazio');
 });
 
 // --- 30. limites: rate limiter não conta a rejeitada; dia da cota no fuso de SP (125) ---
