@@ -12,7 +12,7 @@ import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
 import { ehCrise } from '../src/crise.js';
 import {
   registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS, mapearLid, telefonePorLidSalvo,
-  marcarCrise, travadoPorCrise, soltarCrise,
+  marcarCrise, travadoPorCrise, soltarCrise, apagar, estaOptOut, reativar,
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
@@ -641,6 +641,25 @@ grupo(31, 'quebrarMensagem: link no fim de 4+ linhas não some; 2 e 3 linhas sem
   const r6 = quebrarMensagem('a\nb\nc\nd\ne\nhttps://www.coletivoemaus.com/y');
   assert.equal(r6.length, 3, '6 linhas deveria virar exatamente 3 bolhas');
   assert.ok(r6.some(b => b.includes('http')), 'link no fim de 6 linhas não pode sumir');
+});
+
+// --- 32. opt-out tem volta: apagar entra, reativar sai; reativar sem opt-out não quebra (127) ---
+grupo(32, 'opt-out/reativar: round-trip; reativar em quem nunca saiu não quebra; regex só palavra sozinha', () => {
+  const t = tel('OPTOUT');
+  apagar(t);
+  assert.equal(estaOptOut(t), true, 'apagar deveria marcar opt-out');
+  reativar(t);
+  assert.equal(estaOptOut(t), false, 'reativar deveria desfazer o opt-out');
+
+  const t2 = tel('NUNCA-SAIU');
+  reativar(t2);   // nunca deu opt-out — não pode quebrar nem criar estado esquisito
+  assert.equal(estaOptOut(t2), false, 'reativar em quem nunca saiu deveria continuar false');
+
+  const OUT = /^\s*(apagar|sair|parar|stop)\s*$/i, VOLTA = /^\s*voltar\s*$/i;
+  assert.equal(OUT.test('parar'), true);
+  assert.equal(OUT.test('quero parar de receber'), false, 'frase não dispara, só a palavra sozinha');
+  assert.equal(VOLTA.test('voltar'), true);
+  assert.equal(VOLTA.test('quero voltar a comprar'), false, 'frase não dispara, só a palavra sozinha');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

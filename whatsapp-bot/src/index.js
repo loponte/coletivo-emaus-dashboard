@@ -12,12 +12,12 @@ import { ehCrise, tratarCrise } from './crise.js';
 import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
-import { pecaViva } from './loja_viva.js';
+import { pecaViva, TEM_CRED } from './loja_viva.js';
 import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from './catalogo_vivo.js';
 import { comTravaPorChave } from './trava.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia } from './limites.js';   // 125
 import {
-  carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
+  carregarHistorico, salvarTurno, apagar, estaOptOut, reativar, travadoPorCrise, manutencaoBoot,
   nudgeJaEnviado, marcarNudgeEnviado, mapearLid,
 } from './persistencia.js';
 import {
@@ -26,6 +26,8 @@ import {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
+const MSG_OPTOUT = 'beleza, não te mando mais nada por aqui. se um dia mudar de ideia, é só escrever "voltar".';
+const MSG_VOLTOU = 'que bom te ver de volta! me conta, como posso te ajudar?';
 const SYSTEM_PROMPT = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
 
 // Rede de segurança: os caminhos conhecidos são tratados um a um, mas o node 24 mata o
@@ -56,6 +58,13 @@ if (!fs.existsSync(LOJA_JSON)) {
 }
 try { recarregarIndice(); }
 catch (e) { console.error(`loja.json inválido/corrompido em ${LOJA_JSON}: ${e.message}`); process.exit(1); }
+// Sem credencial da Loja Integrada o bot ainda conversa, mas não sabe preço, estoque nem link de
+// NENHUMA peça — responde "deixa eu confirmar" pra sempre. Não derruba o boot (a conversa ainda
+// vale), mas grita, porque antes isso era invisível e só aparecia como reclamação de cliente. (127)
+if (!TEM_CRED) {
+  console.error('ATENÇÃO: sem credencial da Loja Integrada — o bot não vai saber preço, estoque nem link de nenhuma peça.');
+  logarAlto({ evento: 'sem_credencial_loja' });
+}
 setInterval(() => { try { recarregarIndice(); } catch {} }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
 
 // --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
@@ -277,10 +286,26 @@ async function start() {
         logarAlto({ evento: 'msg_em_crise', telefone: r.telefone, texto: r.texto ?? '[mídia]' });
         continue;
       }
-      if (estaOptOut(r.telefone)) continue;
+      if (estaOptOut(r.telefone)) {
+        // quem está em opt-out tem tudo descartado — mas a palavra de retorno precisa ser ouvida
+        // AQUI, senão não há caminho de volta (antes o `continue` matava a mensagem antes de
+        // qualquer checagem, e nada no código removia da tabela optout). (127)
+        if (/^\s*voltar\s*$/i.test(r.texto ?? '')) {
+          reativar(r.telefone);
+          await enviar(sock, msg.key.remoteJid, MSG_VOLTOU);
+          logarAlto({ evento: 'optout_desfeito', telefone: r.telefone });
+        }
+        continue;
+      }
       if (/^\s*(apagar|sair|parar|stop)\s*$/i.test(r.texto ?? '')) {
         cancelarDebounce(r.telefone); cancelarNudge(r.telefone);
+        // confirma ANTES de apagar: o cliente precisa saber que parou de verdade e como voltar.
+        // Antes o bot só emudecia, e quem digitou "sair" por engano perdia o atendimento sem
+        // nunca entender o porquê. Loga alto porque é o único caminho que age no cliente sem
+        // deixar rastro (mesmo argumento do msg_em_crise, plano 123). (127)
+        await enviar(sock, msg.key.remoteJid, MSG_OPTOUT);
         apagar(r.telefone);
+        logarAlto({ evento: 'optout', telefone: r.telefone });
         continue;
       }
       if (humanoNoComando(r.telefone)) {           // Lucas no comando: ACUMULA, não responde

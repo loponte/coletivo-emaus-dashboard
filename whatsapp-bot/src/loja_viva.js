@@ -20,6 +20,10 @@ function lerCredencial() {          // parse mínimo, SEM poluir process.env
 }
 const CRED = lerCredencial();                        // 1× no load; null se não achar .env → pecaViva vira no-op
 
+/** Só o BOOLEANO — nunca exporte nem logue o valor da credencial. Sem ela, pecaViva devolve
+ * null pra tudo e o bot vira educado e inútil; o index avisa alto no boot. (127) */
+export const TEM_CRED = !!CRED;
+
 export async function estoqueDe(id, headers) {   // → número ou null (erro/timeout)
   try {
     const r = await fetch(`${BASE}/produto_estoque/${id}`, { headers, signal: AbortSignal.timeout(10_000) });
