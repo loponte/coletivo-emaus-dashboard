@@ -55,14 +55,8 @@
 
         <div id="qtd-wrap" class="hidden space-y-3">
           <div class="flex items-baseline justify-between gap-2">
-            <p id="qtd-titulo" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Quantidade produzida hoje</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total produzido</p>
             <span id="qtd-hint" class="text-[11px] text-slate-500"></span>
-          </div>
-
-          <!-- Plano Option B: adicionar (padrão) ou corrigir/tirar peças (delta negativo) -->
-          <div id="modo-wrap" class="flex gap-2">
-            <button type="button" class="opt-btn active" data-modo="add" style="flex:1;justify-content:center">Adicionar</button>
-            <button type="button" class="opt-btn" data-modo="tirar" style="flex:1;justify-content:center">Corrigir (tirar)</button>
           </div>
 
           <div id="linha-wrap" class="hidden flex gap-2">
@@ -73,8 +67,8 @@
           <div id="grade" class="space-y-2"></div>
 
           <div class="flex items-center justify-between text-sm pt-1">
-            <span class="text-slate-400">Total deste lançamento</span>
-            <span id="qtd-total" class="text-white font-semibold tabular-nums">0</span>
+            <span class="text-slate-400">Alteração</span>
+            <span id="qtd-total" class="text-white font-semibold tabular-nums">sem alteração</span>
           </div>
 
           <p id="excedente" class="hidden text-sm rounded-xl px-3 py-2"></p>
@@ -113,7 +107,6 @@
     let OPDATA = null;          // resposta completa de ?action=info
     let TAMANHOS = [];          // rótulos das 7 colunas (adulto ou infantil)
     let LINHA = 0;              // qual das 2 linhas da grade está sendo lançada
-    let MODO  = 'add';          // 'add' (produzir) | 'tirar' (corrigir p/ baixo, delta negativo)
     const SETORES = [['corte','Corte'],['estamparia','Estamparia'],['costura','Costura'],['arremate','Arremate'],['estoque','Estoque']];
 
     async function api(method, url, body) {
@@ -170,24 +163,21 @@
       $('linha-wrap').classList.add('hidden');
       LINHA = 0;
 
-      // modo add/tirar
-      const TIRAR = MODO === 'tirar';
-      document.querySelectorAll('#modo-wrap .opt-btn').forEach((b) =>
-        b.classList.toggle('active', b.dataset.modo === MODO));
-      $('qtd-titulo').textContent = TIRAR ? 'Corrigir — quantas tirar' : 'Quantidade produzida hoje';
-
-      const ref   = gradeRef();
-      const falta = meta > 0 ? Math.max(0, meta - feito) : 0;
-      // tirar: teto = o que o setor já tem (nunca abaixo de 0). O servidor também trava.
+      // O campo guarda o TOTAL JÁ SALVO do setor (decisão do operador 2026-07-21):
+      // o encarregado vê o número que está lá, edita pro certo e confirma. Baixar o
+      // número É a correção — por isso não existe mais "adicionar/tirar".
+      // Por baixo continua sendo gravada a DIFERENÇA (append-only): preserva o
+      // histórico de quem/quando mudou e evita um encarregado sobrescrever o outro.
+      const ref = gradeRef();
       $('grade').innerHTML = `
         ${ref ? `<p class="text-[11px] text-slate-500">Grade da ficha (referência): ${esc(ref)}</p>` : ''}
         <div class="flex items-center gap-3">
           <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">Total</span>
-          <input type="number" inputmode="numeric" min="0" max="${TIRAR ? feito : 20000}" step="1"
-                 class="inp qtd-inp" id="qtd-uno" placeholder="0" ${TIRAR && feito === 0 ? 'disabled' : ''}
-                 aria-label="${TIRAR ? 'Quantas peças tirar' : 'Total de peças produzidas'}" />
+          <input type="number" inputmode="numeric" min="0" max="20000" step="1"
+                 class="inp qtd-inp" id="qtd-uno" value="${feito}"
+                 aria-label="Total de peças produzidas neste setor" />
         </div>
-        ${!TIRAR && falta > 0 ? `<p class="text-[11px] text-slate-500">faltam ${falta} para a meta</p>` : ''}`;
+        <p id="qtd-falta" class="text-[11px] text-slate-500"></p>`;
 
       document.querySelectorAll('.qtd-inp').forEach((i) => i.addEventListener('input', () => {
         recalcTotal();
@@ -198,15 +188,24 @@
       drawConfere();     // Plano 110
     }
 
+    /** valor do campo = o TOTAL que o setor passa a ter (absoluto, não delta). */
     function lerQtd() {
       const i = $('qtd-uno');
       const n = i ? parseInt(i.value, 10) : NaN;
-      return Number.isFinite(n) ? n : 0;
+      return Number.isFinite(n) && n >= 0 ? n : 0;
     }
 
+    /** o que será GRAVADO: a diferença entre o que ele digitou e o que já estava salvo. */
+    function delta() { return lerQtd() - feitoSetor(selSetor); }
+
     function recalcTotal() {
-      const s = lerQtd();
-      $('qtd-total').textContent = (MODO === 'tirar' && s > 0 ? '−' : '') + String(s);
+      const d = delta();
+      $('qtd-total').textContent = d === 0 ? 'sem alteração' : (d > 0 ? `+${d}` : String(d));
+      const meta  = metaTotal();
+      const falta = meta > 0 ? meta - lerQtd() : 0;
+      const el = $('qtd-falta');
+      if (el) el.textContent = meta <= 0 ? ''
+        : (falta > 0 ? `faltam ${falta} para a meta` : (falta < 0 ? `${-falta} acima da meta` : 'meta atingida'));
     }
 
     // Plano 109: excedente de corte. A meta dos OUTROS setores continua sendo a
@@ -228,9 +227,10 @@
     // Sem separação por tamanho no QR, comparar por tamanho acusaria a ficha inteira
     // como faltante. A referência continua sendo a META (grade da ficha, ou o que o
     // Corte definiu no produto Emaús) — só que somada. A grade aparece como leitura.
-    function confereNumeros(extra) {
+    /** `recebidoAbs` (opcional) = total recebido a considerar; sem ele, usa o salvo. */
+    function confereNumeros(recebidoAbs) {
       const esperado = metaTotal();
-      const recebido = feitoSetor('estoque') + (extra || 0);
+      const recebido = recebidoAbs == null ? feitoSetor('estoque') : recebidoAbs;
       return { esperado, recebido, dif: recebido - esperado };
     }
 
@@ -276,11 +276,10 @@
       pintaConfere(n);
     }
 
-    // prévia — soma o que já foi lançado com o que está sendo digitado agora,
-    // para a divergência reagir enquanto a Milena preenche.
+    // prévia — o campo já É o total recebido, então a divergência reage direto
+    // ao que a Milena digita, sem somar nada.
     function drawConferePrevia() {
-      const digitado = MODO === 'tirar' ? -lerQtd() : lerQtd();
-      const n = confereNumeros(digitado);
+      const n = confereNumeros(lerQtd());
       if (n.esperado === 0 && n.recebido === 0) return;
       pintaConfere(n);
     }
@@ -331,8 +330,6 @@
           <span class="flex-1">${label}</span>${done ? '<span class="text-[11px] text-emerald-400">feito</span>' : ''}</button>`;
       }).join('');
       document.querySelectorAll('#setores .opt-btn').forEach((b) => b.addEventListener('click', () => pickSetor(b.dataset.k)));
-      document.querySelectorAll('#modo-wrap .opt-btn').forEach((b) =>
-        b.addEventListener('click', () => { MODO = b.dataset.modo; drawGrade(); }));
       $('form').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     }
@@ -341,8 +338,8 @@
       if (!selSetor) return showMsg('Escolha o setor.');
       if (!selEnc)   return showMsg('Confirme o encarregado.');
 
-      const soma   = lerQtd();
-      const enviar = MODO === 'tirar' ? -soma : soma;   // corrigir = delta negativo
+      // o campo é o TOTAL; gravamos a diferença contra o que já estava salvo
+      const enviar = delta();
       const obs    = $('obs').value;
       $('confirmar').disabled = true;
 
@@ -350,10 +347,10 @@
       const d = await api('POST', 'api/op.php', { action: 'confirmar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, obs });
       if (!d.ok) { showMsg(d.message || 'Erro ao confirmar.'); $('confirmar').disabled = false; return; }
 
-      // 2) lança a quantidade do dia, se digitada. Zero é válido: o encarregado
-      //    pode só estar marcando que a peça chegou nele.
+      // 2) grava a diferença, se o número mudou. Sem alteração é válido: o
+      //    encarregado pode só estar marcando que a peça chegou nele.
       let apontou = null;
-      if (soma > 0) {
+      if (enviar !== 0) {
         apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, qtd: enviar, obs });
         if (!apontou.ok) {
           showMsg((apontou.message || 'Erro ao lançar a quantidade.') + ' A chegada foi registrada.');
@@ -365,11 +362,10 @@
       $('form').classList.add('hidden');
       const hoje = new Date().toLocaleDateString('pt-BR');
       const nomeSetor = SETORES.find(([k]) => k === d.etapa)?.[1] || d.etapa;
-      const nAp = apontou ? Math.abs(apontou.total) : 0, plAp = nAp > 1 ? 's' : '';
+      // o total que ficou salvo depois do lançamento (o servidor devolve os totais)
+      const totalFinal = apontou ? Number(apontou.totais?.[d.etapa] ?? lerQtd()) : null;
       $('success-text').textContent = apontou
-        ? (apontou.total < 0
-            ? `${nomeSetor}: ${nAp} peça${plAp} corrigida${plAp} (retirada${plAp}) por ${d.encarregado}`
-            : `${nomeSetor}: ${nAp} peça${plAp} lançada${plAp} por ${d.encarregado}`)
+        ? `${nomeSetor}: total agora é ${totalFinal} peça${totalFinal === 1 ? '' : 's'} (por ${d.encarregado})`
         : `Etapa ${nomeSetor} confirmada por ${d.encarregado}`;
       $('success-sub').textContent = d.status === 'concluida'
         ? `OP concluída em ${hoje} — segue para o estoque.`
