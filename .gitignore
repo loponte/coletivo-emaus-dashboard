@@ -32,6 +32,16 @@ collector/*.xlsx
 data/cache/
 data/dashboard.json          # artefato antigo (agora canônico em web/data/)
 
+# Mapa li_cat_id -> collection GID gerado por cria_colecoes_shopify.py --colecoes (Plano 133) —
+# estado da loja Shopify, reconstruível a qualquer momento com --confere; não é fonte de verdade.
+collector/data/shopify_colecoes.json
+
+# Plano 132 (carrega_shopify.py): payloads do --dry-run (298 produtos, PII/preço) e o
+# log de carga com retomada (--carga) — estado/artefato local, reconstruível a qualquer
+# momento a partir do li_para_shopify.json + shopify_carga.jsonl (que também é local).
+collector/data/shopify_payloads.json
+collector/data/shopify_carga.jsonl
+
 # Logs e marcadores da automação local
 automation/*.log
 automation/.last_refresh
