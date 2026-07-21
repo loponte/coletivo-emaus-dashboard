@@ -24,7 +24,15 @@ export function quebrarMensagem(texto) {
   const unica = linhas[0] ?? texto.trim();
   if (unica.length <= 320) return [unica];
 
-  const sentencas = unica.match(/[^.!?…]+[.!?…]*/g)?.map(s => s.trim()).filter(Boolean) ?? [unica];
+  // As URLs saem de cena antes do fatiamento: o regex de sentença corta em ".", e o ".com" do
+  // link é um ponto — o rejoin com espaço devolvia "https://www. coletivoemaus. com/x", um link
+  // que não abre. Marcador em área de uso privado do Unicode (...) porque placeholder
+  // numérico corromperia os números do próprio texto ("restam 4 no p"). (129)
+  const urls = [];
+  const protegido = unica.replace(/https?:\/\/\S+/gi, u => `${urls.push(u) - 1}`);
+  const restaura = s => s.replace(/(\d+)/g, (_, i) => urls[i]);
+
+  const sentencas = protegido.match(/[^.!?…]+[.!?…]*/g)?.map(s => s.trim()).filter(Boolean) ?? [protegido];
   const partes = [];
   let atual = '';
   for (const s of sentencas) {
@@ -32,7 +40,7 @@ export function quebrarMensagem(texto) {
     else atual = atual ? `${atual} ${s}` : s;
   }
   if (atual) partes.push(atual);
-  return partes.slice(0, 3);
+  return partes.slice(0, 3).map(restaura);
 }
 
 /** Sequência anti-tell (Step 10): marca como lida → por parte: "digitando..." → sleep
