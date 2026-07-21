@@ -43,6 +43,8 @@ async function boot() {
     $('modal-peek-close') && $('modal-peek-close').addEventListener('click', closePeek);
     $('modal-peek-bg')    && $('modal-peek-bg').addEventListener('click', closePeek);
   }
+  $('modal-arquivo-close') && $('modal-arquivo-close').addEventListener('click', fecharArquivo);
+  $('modal-arquivo-bg')    && $('modal-arquivo-bg').addEventListener('click', fecharArquivo);
   window.__rerender = () => { if (PAN) draw(); };   // repinta gráficos ao trocar tema
   await load();
 }
@@ -239,30 +241,49 @@ function bindPeek() {
 // Sobrevive à troca de janela (Hoje/7/30) porque draw() re-chama drawMapa().
 const PAN_MAPA_ABERTAS = new Set();
 const PAN_MAPA_CAP = 4;
+// A coluna ESTOQUE é a das CONCLUÍDAS (regra 2026-07-21: chegou no estoque = concluída).
+// Ela abre até 15; o que passar disso vai para o arquivo, no botão "ver todas".
+const PAN_ESTOQUE_CAP = 15;
 
 function drawMapa() {
   const mapa = PAN.resumo?.mapa || {};
   $('pan-mapa').innerHTML = PAN_ETAPAS.map((e, i) => {
     const fichas = mapa[e] || [];
     const aberta = PAN_MAPA_ABERTAS.has(e);
-    const cards = (aberta ? fichas : fichas.slice(0, PAN_MAPA_CAP)).map((o) => {
+    const fim    = e === 'estoque';
+    const teto   = aberta ? (fim ? PAN_ESTOQUE_CAP : fichas.length) : PAN_MAPA_CAP;
+    const cards = fichas.slice(0, teto).map((o) => {
       const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
       const cor = o.atrasada ? C.red : PAN_COR[e];
+      // na coluna final o que importa é QUANDO concluiu, não o quanto falta
+      const rodape = fim
+        ? `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${o.concluida_em ? 'concluída ' + dmy(o.concluida_em) : 'concluída'} · ${nf(o.feito)} peças</p>`
+        : `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
+           <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
+             <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>
+           </div>`;
       return `<div class="rounded-xl p-2.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)">
         <div class="flex items-center gap-1.5 min-w-0">
           ${prioDot(o)}
           ${nomeFicha(o, 'block flex-1 min-w-0 text-xs text-white truncate')}
         </div>
-        <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
-        <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
-          <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>
-        </div>
+        ${rodape}
       </div>`;
     }).join('');
-    const sobra = fichas.length - PAN_MAPA_CAP;
-    const extra = sobra > 0
-      ? `<button type="button" class="pan-mais w-full min-h-11 text-[11px] text-slate-400 hover:text-white cursor-pointer" data-etapa="${esc(e)}" aria-expanded="${aberta}">${aberta ? 'mostrar menos' : `+${sobra} ficha${sobra > 1 ? 's' : ''}`}</button>`
-      : '';
+
+    const btn = (cls, txt, attrs) =>
+      `<button type="button" class="${cls} w-full min-h-11 text-[11px] text-slate-400 hover:text-white cursor-pointer" ${attrs}>${txt}</button>`;
+    let extra = '';
+    if (!aberta && fichas.length > PAN_MAPA_CAP) {
+      const sobra = fichas.length - PAN_MAPA_CAP;
+      extra = btn('pan-mais', `+${sobra} ficha${sobra > 1 ? 's' : ''}`, `data-etapa="${esc(e)}" aria-expanded="false"`);
+    } else if (aberta) {
+      extra = btn('pan-mais', 'mostrar menos', `data-etapa="${esc(e)}" aria-expanded="true"`);
+      // aberta e ainda sobra concluída → o resto mora no arquivo
+      if (fim && fichas.length > PAN_ESTOQUE_CAP) {
+        extra += btn('pan-arquivo', `ver todas (${fichas.length})`, 'data-arquivo="1"');
+      }
+    }
     // expandida: limita a altura e rola dentro da coluna, senão uma coluna com
     // muitas fichas estica a página e desalinha as outras 4.
     const lista = `<div class="space-y-2${aberta ? ' max-h-[70vh] overflow-y-auto pr-1' : ''}">${cards || '<p class="text-[11px] text-slate-600">vazio</p>'}</div>`;
@@ -280,7 +301,34 @@ function drawMapa() {
     if (PAN_MAPA_ABERTAS.has(et)) PAN_MAPA_ABERTAS.delete(et); else PAN_MAPA_ABERTAS.add(et);
     drawMapa();
   }));
+  document.querySelectorAll('.pan-arquivo').forEach((b) => b.addEventListener('click', abrirArquivo));
   bindPeek();
 }
+
+// ---- arquivo das concluídas: a lista inteira, fora da coluna do kanban ----
+function abrirArquivo() {
+  const lista = PAN.resumo?.mapa?.estoque || [];
+  $('modal-arquivo-sub').textContent = lista.length === 1
+    ? '1 ficha concluída' : `${nf(lista.length)} fichas concluídas`;
+  $('modal-arquivo-lista').innerHTML = lista.length
+    ? `<table class="w-full text-sm">
+        <thead><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
+          <th class="pb-2 font-medium">Cliente</th>
+          <th class="pb-2 font-medium text-right">Peças</th>
+          <th class="pb-2 font-medium">Concluída em</th>
+        </tr></thead><tbody>${lista.map((o) => `
+          <tr class="border-t border-line">
+            <td class="py-2 pr-3 max-w-[280px]">
+              <div class="flex items-center gap-2 min-w-0">${prioDot(o)}${nomeFicha(o, 'block flex-1 min-w-0 text-slate-200 truncate')}</div>
+            </td>
+            <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(o.feito)}</td>
+            <td class="py-2 text-slate-400">${o.concluida_em ? esc(dmy(o.concluida_em)) : '—'}</td>
+          </tr>`).join('')}</tbody></table>`
+    : '<p class="text-sm text-slate-500 py-2">Nenhuma ficha concluída ainda.</p>';
+  $('modal-arquivo').classList.remove('hidden');
+  bindPeek();          // os nomes aqui também abrem o preview da folha
+  lucide.createIcons();
+}
+function fecharArquivo() { $('modal-arquivo').classList.add('hidden'); }
 
 boot();

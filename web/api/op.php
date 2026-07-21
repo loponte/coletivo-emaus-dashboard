@@ -258,9 +258,12 @@ if ($method === 'POST') {
   elseif (!empty($p[$etapa]['obs']))     $entry['obs'] = $p[$etapa]['obs'];  // preserva obs anterior
   $p[$etapa] = $entry;
 
-  $doneCount = 0;
-  foreach (OP_ETAPAS as $e) if (!empty($p[$e]['done'])) $doneCount++;
-  $status = ($doneCount === count(OP_ETAPAS)) ? 'concluida' : 'aberta';
+  // Decisão do operador (2026-07-21): CHEGOU NO ESTOQUE = concluída. Antes exigia as 5
+  // etapas marcadas — e a coluna Estoque do kanban vivia vazia, porque a ficha virava
+  // concluída e sumia do mapa no mesmo instante. Reversível: desmarcar o estoque reabre.
+  // ⚠️ REGRA TRIPLICADA: este mesmo cálculo existe em api/ficha.php (ações 'processo' e
+  // 'etapa_meta') e em api/op.php. Mudar um sem os outros quebra em SILÊNCIO.
+  $status = !empty($p['estoque']['done']) ? 'concluida' : 'aberta';
 
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);

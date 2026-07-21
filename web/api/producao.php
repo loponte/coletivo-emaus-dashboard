@@ -19,6 +19,17 @@ $podePainel    = role_can($u['role'], 'painel');
 $podeProcessos = role_can($u['role'], 'gestao') && gestao_sub_can($u['role'], 'processos');
 if (!$podePainel && !$podeProcessos) { http_response_code(403); exit('{"ok":false,"error":"role"}'); }
 
+/** ts ISO-8601 (gravado em UTC por gmdate('c')) → 'YYYY-MM-DD' no fuso da fábrica.
+    Sem isso, comparar o ts direto com date('Y-m-d') erra o dia entre 21h e meia-noite
+    — era o bug do contador "finalizadas hoje". */
+function prod_dia_local(?string $ts): ?string {
+  $ts = trim((string)$ts);
+  if ($ts === '') return null;
+  try { $d = new DateTime($ts); } catch (Exception $e) { return null; }
+  $d->setTimezone(new DateTimeZone(date_default_timezone_get()));
+  return $d->format('Y-m-d');
+}
+
 /** valida YYYY-MM-DD; devolve null se inválida */
 function prod_dia(?string $s): ?string {
   $s = trim((string)$s);
@@ -149,6 +160,7 @@ if (($_GET['resumo'] ?? '') === '1') {
   $metaDia = array_fill_keys(PROD_ETAPAS, 0);
   $mapa    = array_fill_keys(PROD_ETAPAS, []);
   $abertos = [];
+  $concluidas = [];   // fichas que chegaram no Estoque — viram a coluna Estoque + o arquivo
 
   foreach ($fichas as $f) {
     $p = json_decode($f['processo'] ?: '{}', true) ?: [];
@@ -163,9 +175,23 @@ if (($_GET['resumo'] ?? '') === '1') {
     }
     if ($metaTotal === 0) $metaTotal = (int)($acc[$f['id']]['corte'] ?? 0);
 
+    // CONCLUÍDA = chegou no Estoque (regra nova, 2026-07-21). Ela deixa de ser
+    // descartada: vira card da coluna ESTOQUE do kanban e alimenta o arquivo.
+    // Todo o dado necessário já foi calculado acima ($metaTotal, $acc) — só empilhar.
     if ($f['status'] === 'concluida') {
       $tsEstoque = $p['estoque']['ts'] ?? null;
-      if ($tsEstoque && substr((string)$tsEstoque, 0, 10) === $hoje) $finalizadasHoje++;
+      $diaFim    = prod_dia_local($tsEstoque);   // UTC → America/Sao_Paulo
+      if ($diaFim !== null && $diaFim === $hoje) $finalizadasHoje++;
+      $concluidas[] = [
+        'id' => $f['id'],
+        'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
+        'etapa' => 'estoque', 'meta' => $metaTotal,
+        'feito' => (int)($acc[$f['id']]['estoque'] ?? 0),
+        'entrega' => $entrega, 'atrasada' => false,
+        'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
+        'concluida_em' => $diaFim,
+        '_ts' => (string)($tsEstoque ?? ''),   // só p/ ordenar; removido antes de sair
+      ];
       continue;
     }
 
@@ -219,6 +245,17 @@ if (($_GET['resumo'] ?? '') === '1') {
   foreach (PROD_ETAPAS as $__e) {
     if (!empty($mapa[$__e])) usort($mapa[$__e], $ordem);
   }
+
+  // Concluídas: mais RECENTE primeiro (a data vem do ts da etapa Estoque, que com a
+  // regra nova é o próprio momento da conclusão). Sem ts vai para o fim.
+  usort($concluidas, fn($a, $b) => strcmp((string)$b['_ts'], (string)$a['_ts']));
+  // Teto: o payload de todas as fichas já é lido a cada request (gargalo que existe
+  // desde antes); o teto aqui evita ao menos que o JSON cresça sem limite.
+  $concluidas = array_slice($concluidas, 0, 200);
+  foreach ($concluidas as &$__c) unset($__c['_ts']);
+  unset($__c);
+  // a coluna ESTOQUE do kanban É a lista de concluídas (o front corta o que mostra)
+  $mapa['estoque'] = $concluidas;
 
   $resumo = [
     'hoje' => $hoje,

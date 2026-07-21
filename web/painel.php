@@ -125,6 +125,21 @@
 
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4"></div>
 
+  <!-- arquivo das fichas concluídas (botão "ver todas" na coluna Estoque do kanban) -->
+  <div id="modal-arquivo" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Fichas concluídas">
+    <div id="modal-arquivo-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-3xl p-5 space-y-3 max-h-[88vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="font-display text-base font-bold text-white">Fichas concluídas</h3>
+          <p id="modal-arquivo-sub" class="text-[11px] text-slate-400"></p>
+        </div>
+        <button type="button" id="modal-arquivo-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="modal-arquivo-lista" class="overflow-y-auto"></div>
+    </div>
+  </div>
+
   <!-- preview da ficha — mesmo markup do ficha.php (o app-ficha.js procura estes ids) -->
   <div id="modal-peek" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Ficha">
     <div id="modal-peek-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>

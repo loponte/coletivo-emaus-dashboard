@@ -625,6 +625,9 @@ function renderFichasModal() {
 // ===================== Produção (acompanhamento por etapas) =====================
 let PROD_FICHAS = [];
 let PROD_FILTER = 'todas';   // todas | producao | concluidas
+// ids expandidos na aba Produção (lista + acordeão, 2026-07-21): a linha abre
+// as etapas SÓ daquela ficha. Set no módulo, clique alterna e re-renderiza.
+const PROD_ABERTAS = new Set();
 let PROD_SEARCH = '';
 
 function setMode(mode) {
@@ -698,23 +701,39 @@ function prodCard(f) {
       </div>${line}`;
   }).join('');
 
-  return `<div class="card rounded-2xl p-4 space-y-3${concluida ? ' opacity-60' : ''}">
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0">
-        <button type="button" class="prod-peek inline-flex items-center gap-1 max-w-full text-left font-display font-semibold text-white hover:text-brand-blue hover:underline decoration-dotted underline-offset-2 cursor-pointer" data-id="${esc(f.id)}" title="Clique para abrir a ficha">
+  // LISTA + ACORDEÃO (2026-07-21): a linha mostra o essencial; as etapas daquela ficha
+  // (e só dela) abrem ao clicar. Mesmo padrão do PROC_ABERTAS/PAN_MAPA_ABERTAS: Set no
+  // módulo, clique alterna e re-renderiza, listeners re-anexados.
+  const aberta = PROD_ABERTAS.has(f.id);
+  // fase = a última etapa marcada
+  let fase = null;
+  ETAPAS.forEach(([k, label]) => { if (proc[k]?.done) fase = label; });
+
+  const detalhe = aberta ? `
+    <div class="mt-3 pt-3 border-t border-line space-y-3">
+      <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
+      <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / ETAPAS.length * 100)}%"></div></div>
+      <div class="flex items-center justify-between">
+        <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
+        ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
+      </div>
+    </div>` : '';
+
+  return `<div class="card rounded-2xl px-4 py-3${concluida ? ' opacity-60' : ''}">
+    <div class="prod-toggle flex items-center gap-2.5 cursor-pointer" data-id="${esc(f.id)}" role="button" tabindex="0" aria-expanded="${aberta}" aria-label="${aberta ? 'Fechar' : 'Abrir'} as etapas de ${esc(fichaTitle(f))}">
+      <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 shrink-0 text-slate-500"></i>
+      <div class="min-w-0 flex-1">
+        <button type="button" class="prod-peek inline-flex items-center gap-1 max-w-full text-left font-display font-semibold text-white hover:text-brand-blue hover:underline decoration-dotted underline-offset-2 cursor-pointer" data-id="${esc(f.id)}" title="Abrir a ficha">
           <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0 text-brand-blue"></i>
           <span class="truncate">${esc(fichaTitle(f))}</span>
         </button>
         <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
       </div>
+      ${fase && !concluida ? `<span class="hidden sm:inline text-[10px] text-slate-400 shrink-0">${esc(fase)}</span>` : ''}
+      <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${doneCount}/${ETAPAS.length}</span>
       <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#10b98122' : prioColor + '22'};color:${concluida ? '#10b981' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
     </div>
-    <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
-    <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / ETAPAS.length * 100)}%"></div></div>
-    <div class="flex items-center justify-between">
-      <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
-      ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
-    </div>
+    ${detalhe}
   </div>`;
 }
 
@@ -747,7 +766,20 @@ function renderProdList() {
     btn.addEventListener('click', () => toggleEtapa(btn.dataset.id, btn.dataset.etapa));
   });
   document.querySelectorAll('.prod-peek').forEach((btn) => {
-    btn.addEventListener('click', () => openPeek(btn.dataset.id));
+    // o botão vive dentro da linha que abre/fecha → sem stopPropagation o clique
+    // no nome abriria o preview E alternaria o acordeão ao mesmo tempo
+    btn.addEventListener('click', (e) => { e.stopPropagation(); openPeek(btn.dataset.id); });
+  });
+  document.querySelectorAll('.prod-toggle').forEach((row) => {
+    const alterna = () => {
+      const id = row.dataset.id;
+      if (PROD_ABERTAS.has(id)) PROD_ABERTAS.delete(id); else PROD_ABERTAS.add(id);
+      renderProdList();
+    };
+    row.addEventListener('click', alterna);
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alterna(); }
+    });
   });
   document.querySelectorAll('.prod-edit').forEach((btn) => {
     btn.addEventListener('click', () => openEtapaModal(btn.dataset.id, btn.dataset.etapa));
