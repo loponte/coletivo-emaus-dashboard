@@ -652,6 +652,18 @@ grupo(31, 'quebrarMensagem: link no fim de 4+ linhas não some; 2 e 3 linhas sem
   const r6 = quebrarMensagem('a\nb\nc\nd\ne\nhttps://www.coletivoemaus.com/y');
   assert.equal(r6.length, 3, '6 linhas deveria virar exatamente 3 bolhas');
   assert.ok(r6.some(b => b.includes('http')), 'link no fim de 6 linhas não pode sumir');
+
+  // linha única longa (caminho de quebra por sentença): o link não pode ser partido pelo "." do
+  // ".com", e o marcador de área privada não pode vazar pro cliente (129)
+  const LINK = 'https://www.coletivoemaus.com/camiseta-oversized-tetelestai';
+  const rUnicaLink = quebrarMensagem('essa camiseta e oversized e cai bem no dia a dia. '.repeat(8).trim() + ' olha aqui ' + LINK);
+  assert.ok(rUnicaLink.some(b => b.includes(LINK)), 'link deveria chegar inteiro em alguma bolha, não partido no meio');
+  assert.ok(!rUnicaLink.some(b => /https?:\/\/\S*\s/.test(b)), 'nenhuma bolha pode ter o link fatiado com espaço no meio');
+
+  const rUnicaNumeros = quebrarMensagem('restam 4 no p e 12 no m, sao 3 modelos e 2 cores por 98 reais cada uma delas viu. '.repeat(4).trim() + ' ' + LINK);
+  assert.ok(rUnicaNumeros.join(' ').includes('restam 4'), 'números do texto não podem ser corrompidos pelo marcador (regressão do placeholder numérico)');
+
+  assert.ok(![...rUnicaLink, ...rUnicaNumeros].some(b => /[]/.test(b)), 'o marcador de área privada não pode vazar na saída');
 });
 
 // --- 32. opt-out tem volta: apagar entra, reativar sai; reativar sem opt-out não quebra (127) ---
