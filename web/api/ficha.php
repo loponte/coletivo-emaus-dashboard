@@ -226,7 +226,10 @@ if ($action === 'ajustar') {
   $aplicados = 0;
   foreach ($ajustes as $c => $delta) {
     $c = (int)$c; $delta = (int)$delta;
-    if ($c < 0 || $c > 6 || $delta === 0) continue;
+    // -1 = balde "Total (QR)": desde 2026-07-21 o QR grava só o total, sem separar
+    // por tamanho. Sem liberar -1 aqui, o admin ficaria SEM forma de corrigir o que
+    // o QR lançou — e a API responderia ok:true com aplicados=0, sem avisar ninguém.
+    if ($c < -1 || $c > 6 || $delta === 0) continue;
     if (abs($delta) > 5000) json_out(['ok' => false, 'message' => 'Ajuste fora do limite (máx. 5000 por tamanho).'], 422);
     $atual = $cur[$c] ?? 0;
     if ($delta < 0 && $atual + $delta < 0) $delta = -$atual;   // piso 0: nunca abaixo de zero

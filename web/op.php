@@ -130,15 +130,31 @@
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-    function metaDe(linha, c) { return Number(OPDATA?.meta?.grade?.[linha]?.[c] ?? 0); }
-    function feitoDe(etapa, linha, c) { return Number(OPDATA?.produzido?.[etapa]?.[linha]?.[c] ?? 0); }
+    // Decisão do operador (2026-07-21): o QR NÃO separa por tamanho — marca só o TOTAL.
+    // A ficha impressa continua sendo a fonte do mix; aqui a grade só aparece como
+    // REFERÊNCIA de leitura. Totais somam histórico por-tamanho + lançamentos novos.
+    function metaTotal()        { return Number(OPDATA?.meta?.total ?? 0); }
+    function feitoSetor(etapa)  { return Number(OPDATA?.totais?.[etapa] ?? 0); }
+
+    /** "PP 10 · P 20 · M 30" — a grade da ficha achatada (soma as 2 linhas). */
+    function gradeRef() {
+      const g = OPDATA?.meta?.grade || {};
+      const partes = [];
+      TAMANHOS.forEach((rot, c) => {
+        let soma = 0;
+        Object.keys(g).forEach((l) => { soma += Number(g[l]?.[c] ?? 0); });
+        if (soma > 0) partes.push(`${rot} ${soma}`);
+      });
+      return partes.join(' · ');
+    }
 
     function drawGrade() {
       if (!selSetor) { $('qtd-wrap').classList.add('hidden'); return; }
       $('qtd-wrap').classList.remove('hidden');
 
-      const semMeta = OPDATA?.meta?.origem === 'corte' && selSetor !== 'corte'
-                      && !Object.keys(OPDATA?.meta?.grade || {}).length;
+      const meta    = metaTotal();
+      const feito   = feitoSetor(selSetor);
+      const semMeta = OPDATA?.meta?.origem === 'corte' && selSetor !== 'corte' && meta === 0;
 
       // dica de contexto
       if (OPDATA?.meta?.origem === 'corte' && selSetor === 'corte') {
@@ -146,14 +162,13 @@
       } else if (semMeta) {
         $('qtd-hint').textContent = 'aguardando o Corte definir a meta';
       } else {
-        $('qtd-hint').textContent = 'meta · já feito';
+        $('qtd-hint').textContent = meta > 0 ? `meta ${meta} · já feito ${feito}` : `já feito ${feito}`;
       }
 
-      // seletor de linha só aparece se a ficha usa as 2 linhas da grade
-      const usaDuas = metaDe(1, 0) > 0 || Object.keys(OPDATA?.meta?.grade?.[1] || {}).length > 0;
-      $('linha-wrap').classList.toggle('hidden', !usaDuas);
-      document.querySelectorAll('#linha-wrap .opt-btn').forEach((b) =>
-        b.classList.toggle('active', Number(b.dataset.linha) === LINHA));
+      // sem separação por tamanho o seletor de linha perdeu o sentido (o encarregado
+      // não tem como saber a que linha da grade o lote pertence) → sempre linha 0.
+      $('linha-wrap').classList.add('hidden');
+      LINHA = 0;
 
       // modo add/tirar
       const TIRAR = MODO === 'tirar';
@@ -161,23 +176,18 @@
         b.classList.toggle('active', b.dataset.modo === MODO));
       $('qtd-titulo').textContent = TIRAR ? 'Corrigir — quantas tirar' : 'Quantidade produzida hoje';
 
-      $('grade').innerHTML = TAMANHOS.map((rotulo, c) => {
-        const meta  = metaDe(LINHA, c);
-        const feito = feitoDe(selSetor, LINHA, c);
-        const falta = meta > 0 ? Math.max(0, meta - feito) : 0;
-        const alvo  = meta > 0 ? `${feito}/${meta}` : (feito > 0 ? String(feito) : '—');
-        const cor   = meta > 0 && feito > meta ? 'text-brand-amber'
-                    : (meta > 0 && feito >= meta ? 'text-emerald-400' : 'text-slate-500');
-        // tirar: nunca abaixo de 0 → o teto é o que já foi feito; tamanho sem nada feito fica travado
-        return `<div class="flex items-center gap-3">
-          <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">${esc(rotulo)}</span>
-          <span class="w-20 shrink-0 text-xs tabular-nums ${cor}">${esc(alvo)}</span>
-          <input type="number" inputmode="numeric" min="0" max="${TIRAR ? feito : 2000}" step="1"
-                 class="inp qtd-inp" data-c="${c}" placeholder="0" ${TIRAR && feito === 0 ? 'disabled' : ''}
-                 aria-label="${TIRAR ? 'Tirar do tamanho' : 'Quantidade produzida no tamanho'} ${esc(rotulo)}"
-                 ${falta > 0 ? `data-falta="${falta}"` : ''} />
-        </div>`;
-      }).join('');
+      const ref   = gradeRef();
+      const falta = meta > 0 ? Math.max(0, meta - feito) : 0;
+      // tirar: teto = o que o setor já tem (nunca abaixo de 0). O servidor também trava.
+      $('grade').innerHTML = `
+        ${ref ? `<p class="text-[11px] text-slate-500">Grade da ficha (referência): ${esc(ref)}</p>` : ''}
+        <div class="flex items-center gap-3">
+          <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">Total</span>
+          <input type="number" inputmode="numeric" min="0" max="${TIRAR ? feito : 20000}" step="1"
+                 class="inp qtd-inp" id="qtd-uno" placeholder="0" ${TIRAR && feito === 0 ? 'disabled' : ''}
+                 aria-label="${TIRAR ? 'Quantas peças tirar' : 'Total de peças produzidas'}" />
+        </div>
+        ${!TIRAR && falta > 0 ? `<p class="text-[11px] text-slate-500">faltam ${falta} para a meta</p>` : ''}`;
 
       document.querySelectorAll('.qtd-inp').forEach((i) => i.addEventListener('input', () => {
         recalcTotal();
@@ -188,17 +198,14 @@
       drawConfere();     // Plano 110
     }
 
-    function lerQtds() {
-      const q = new Array(TAMANHOS.length).fill(0);
-      document.querySelectorAll('.qtd-inp').forEach((i) => {
-        const n = parseInt(i.value, 10);
-        q[Number(i.dataset.c)] = Number.isFinite(n) ? n : 0;
-      });
-      return q;
+    function lerQtd() {
+      const i = $('qtd-uno');
+      const n = i ? parseInt(i.value, 10) : NaN;
+      return Number.isFinite(n) ? n : 0;
     }
 
     function recalcTotal() {
-      const s = lerQtds().reduce((a, b) => a + b, 0);
+      const s = lerQtd();
       $('qtd-total').textContent = (MODO === 'tirar' && s > 0 ? '−' : '') + String(s);
     }
 
@@ -217,23 +224,41 @@
       box.classList.remove('hidden');
     }
 
-    // Plano 110: o que DEVERIA chegar no estoque, por tamanho.
-    // Regra: a referência é a meta (grade da ficha, ou o que o Corte definiu
-    // no caso de produto Emaús). NÃO é o que a Costura fez — se a Costura
-    // errou, o estoque tem que ver a diferença contra o pedido original.
-    function esperadoDe(linha, c) { return metaDe(linha, c); }
+    // Plano 110 (revisto 2026-07-21): a conferência do estoque vira TOTAL × TOTAL.
+    // Sem separação por tamanho no QR, comparar por tamanho acusaria a ficha inteira
+    // como faltante. A referência continua sendo a META (grade da ficha, ou o que o
+    // Corte definiu no produto Emaús) — só que somada. A grade aparece como leitura.
+    function confereNumeros(extra) {
+      const esperado = metaTotal();
+      const recebido = feitoSetor('estoque') + (extra || 0);
+      return { esperado, recebido, dif: recebido - esperado };
+    }
 
-    // Plano 110: divergência do estoque por tamanho.
-    // Retorna [{ rotulo, esperado, recebido, dif }] só das linhas com algum dado.
-    function calcDivergencia(linha) {
-      const out = [];
-      for (let c = 0; c < TAMANHOS.length; c++) {
-        const esperado = esperadoDe(linha, c);
-        const recebido = feitoDe('estoque', linha, c);
-        if (esperado === 0 && recebido === 0) continue;
-        out.push({ rotulo: TAMANHOS[c], esperado, recebido, dif: recebido - esperado });
+    function pintaConfere(n) {
+      const cor   = n.dif === 0 ? 'text-emerald-400' : (n.dif < 0 ? 'text-brand-red' : 'text-brand-amber');
+      const sinal = n.dif === 0 ? 'ok' : (n.dif > 0 ? `+${n.dif}` : String(n.dif));
+      const ref   = gradeRef();
+      $('confere').innerHTML = `<div class="flex items-center gap-3 text-sm">
+          <span class="w-12 shrink-0 font-semibold text-slate-300">Total</span>
+          <span class="flex-1 tabular-nums text-slate-400">${n.recebido} de ${n.esperado}</span>
+          <span class="w-14 text-right tabular-nums font-semibold ${cor}">${esc(sinal)}</span>
+        </div>${ref ? `<p class="text-[11px] text-slate-500 pt-1">Grade da ficha: ${esc(ref)}</p>` : ''}`;
+
+      const v = $('confere-veredito');
+      if (n.dif === 0) {
+        v.className = 'text-sm rounded-xl px-3 py-2 text-emerald-400';
+        v.style.background = 'rgba(16,185,129,.12)';
+        v.style.border = '1px solid rgba(16,185,129,.35)';
+        v.textContent = 'Quantidade confere com a ficha.';
+      } else {
+        v.className = 'text-sm rounded-xl px-3 py-2 text-brand-amber';
+        v.style.background = 'rgba(245,158,11,.12)';
+        v.style.border = '1px solid rgba(245,158,11,.35)';
+        v.textContent = n.dif < 0
+          ? `Divergência: faltam ${-n.dif} peça(s). Anote o motivo na observação antes de confirmar.`
+          : `Divergência: sobram ${n.dif} peça(s). Anote o motivo na observação antes de confirmar.`;
       }
-      return out;
+      v.classList.remove('hidden');
     }
 
     function drawConfere() {
@@ -242,64 +267,22 @@
       if (selSetor !== 'estoque') { box.classList.add('hidden'); return; }
       box.classList.remove('hidden');
 
-      const linhas = calcDivergencia(LINHA);
-      if (!linhas.length) {
+      const n = confereNumeros(0);
+      if (n.esperado === 0 && n.recebido === 0) {
         $('confere').innerHTML = '<p class="text-sm text-slate-500">Sem quantidade lançada ainda nesta ficha.</p>';
         $('confere-veredito').className = 'hidden';
         return;
       }
-
-      $('confere').innerHTML = linhas.map((l) => {
-        const cor = l.dif === 0 ? 'text-emerald-400' : (l.dif < 0 ? 'text-brand-red' : 'text-brand-amber');
-        const sinal = l.dif === 0 ? 'ok' : (l.dif > 0 ? `+${l.dif}` : String(l.dif));
-        return `<div class="flex items-center gap-3 text-sm">
-          <span class="w-12 shrink-0 font-semibold text-slate-300">${esc(l.rotulo)}</span>
-          <span class="flex-1 tabular-nums text-slate-400">${l.recebido} de ${l.esperado}</span>
-          <span class="w-14 text-right tabular-nums font-semibold ${cor}">${esc(sinal)}</span>
-        </div>`;
-      }).join('');
-
-      const falta  = linhas.reduce((a, l) => a + (l.dif < 0 ? -l.dif : 0), 0);
-      const sobra  = linhas.reduce((a, l) => a + (l.dif > 0 ?  l.dif : 0), 0);
-      const v = $('confere-veredito');
-      if (falta === 0 && sobra === 0) {
-        v.className = 'text-sm rounded-xl px-3 py-2 text-emerald-400';
-        v.style.background = 'rgba(16,185,129,.12)';
-        v.style.border = '1px solid rgba(16,185,129,.35)';
-        v.textContent = 'Quantidade confere com a ficha.';
-      } else {
-        const parte = [];
-        if (falta) parte.push(`faltam ${falta}`);
-        if (sobra) parte.push(`sobram ${sobra}`);
-        v.className = 'text-sm rounded-xl px-3 py-2 text-brand-amber';
-        v.style.background = 'rgba(245,158,11,.12)';
-        v.style.border = '1px solid rgba(245,158,11,.35)';
-        v.textContent = `Divergência: ${parte.join(' e ')} peça(s). Anote o motivo na observação antes de confirmar.`;
-      }
-      v.classList.remove('hidden');
+      pintaConfere(n);
     }
 
-    // Plano 110: prévia — soma o que já foi lançado com o que está sendo
-    // digitado agora, para a divergência reagir enquanto a Milena preenche.
+    // prévia — soma o que já foi lançado com o que está sendo digitado agora,
+    // para a divergência reagir enquanto a Milena preenche.
     function drawConferePrevia() {
-      const digitado = lerQtds();
-      const linhas = [];
-      for (let c = 0; c < TAMANHOS.length; c++) {
-        const esperado = esperadoDe(LINHA, c);
-        const recebido = feitoDe('estoque', LINHA, c) + (digitado[c] || 0);
-        if (esperado === 0 && recebido === 0) continue;
-        linhas.push({ rotulo: TAMANHOS[c], esperado, recebido, dif: recebido - esperado });
-      }
-      if (!linhas.length) return;
-      $('confere').innerHTML = linhas.map((l) => {
-        const cor = l.dif === 0 ? 'text-emerald-400' : (l.dif < 0 ? 'text-brand-red' : 'text-brand-amber');
-        const sinal = l.dif === 0 ? 'ok' : (l.dif > 0 ? `+${l.dif}` : String(l.dif));
-        return `<div class="flex items-center gap-3 text-sm">
-          <span class="w-12 shrink-0 font-semibold text-slate-300">${esc(l.rotulo)}</span>
-          <span class="flex-1 tabular-nums text-slate-400">${l.recebido} de ${l.esperado}</span>
-          <span class="w-14 text-right tabular-nums font-semibold ${cor}">${esc(sinal)}</span>
-        </div>`;
-      }).join('');
+      const digitado = MODO === 'tirar' ? -lerQtd() : lerQtd();
+      const n = confereNumeros(digitado);
+      if (n.esperado === 0 && n.recebido === 0) return;
+      pintaConfere(n);
     }
 
     function pickSetor(k) {
@@ -358,9 +341,8 @@
       if (!selSetor) return showMsg('Escolha o setor.');
       if (!selEnc)   return showMsg('Confirme o encarregado.');
 
-      const qtds   = lerQtds();
-      const soma   = qtds.reduce((a, b) => a + b, 0);
-      const enviar = MODO === 'tirar' ? qtds.map((x) => -x) : qtds;   // corrigir = delta negativo
+      const soma   = lerQtd();
+      const enviar = MODO === 'tirar' ? -soma : soma;   // corrigir = delta negativo
       const obs    = $('obs').value;
       $('confirmar').disabled = true;
 
@@ -372,7 +354,7 @@
       //    pode só estar marcando que a peça chegou nele.
       let apontou = null;
       if (soma > 0) {
-        apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, linha: LINHA, qtds: enviar, obs });
+        apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, qtd: enviar, obs });
         if (!apontou.ok) {
           showMsg((apontou.message || 'Erro ao lançar a quantidade.') + ' A chegada foi registrada.');
           $('confirmar').disabled = false;

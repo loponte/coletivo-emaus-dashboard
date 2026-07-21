@@ -1477,7 +1477,7 @@ function drawProcessos() {
     </div>
 
     <div class="card rounded-2xl p-4 mb-4">
-      <h4 class="text-sm font-semibold text-white mb-3">Produção por tamanho</h4>
+      <h4 class="text-sm font-semibold text-white mb-3">Planejado por tamanho <span class="text-[11px] font-normal text-slate-500">· o que foi pedido nas fichas em aberto</span></h4>
       <div class="h-72"><canvas id="chart-proc-tam"></canvas></div>
     </div>
 
@@ -1517,15 +1517,18 @@ function drawProcCharts() {
                  fill: true, tension: .35, pointRadius: 3 }],
   }, { plugins: { legend: { display: false } }, scales: { x: axisXcat(), y: axisY() } });
 
-  const rotulos = [...new Set(d.etapas.flatMap((e) => Object.keys(d.por_tamanho[e] || {})))];
+  // PLANEJADO por tamanho (2026-07-21): o QR marca só o total, então o mix por tamanho
+  // vem da grade das fichas em aberto — é o que foi PEDIDO, não o realizado. Série única.
+  const plan = d.planejado_tamanho || {};
+  const rotulos = Object.keys(plan);
   mkChart('chart-proc-tam', 'bar', {
     labels: rotulos,
-    datasets: d.etapas.map((e) => ({
-      label: PROC_LABEL[e] || e,
-      data: rotulos.map((r) => (d.por_tamanho[e] || {})[r] || 0),
-      backgroundColor: barFill(PROC_COR[e]), borderRadius: 4,
-    })),
-  }, { plugins: { legend: { labels: legendLabels() } }, scales: { x: axisXcat(), y: axisY() } });
+    datasets: [{
+      label: 'Planejado',
+      data: rotulos.map((r) => plan[r] || 0),
+      backgroundColor: barFill(C.violet), borderRadius: 4,
+    }],
+  }, { plugins: { legend: { display: false } }, scales: { x: axisXcat(), y: axisY() } });
 }
 
 function drawProcOps() {

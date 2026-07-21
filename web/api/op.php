@@ -22,6 +22,14 @@ const OP_GRID_COLS = 7;
 // Teto de sanidade por tamanho num único apontamento — pega dedo escorregado
 // no teclado do celular (ex.: 5000 em vez de 50).
 const OP_QTD_MAX = 2000;
+// Decisão do operador (2026-07-21): ao escanear o QR NÃO há separação por tamanho —
+// o encarregado marca só o TOTAL (a ficha impressa continua sendo a fonte do mix).
+// A coluna `tamanho` é NOT NULL, então o lançamento "total" usa este sentinela.
+// Histórico gravado por tamanho (0..6) continua somando junto: tudo é SUM(qtd).
+const OP_TAM_TOTAL = -1;
+// teto de UM lançamento total. O OP_QTD_MAX era POR TAMANHO (7×2000 = 14000 efetivo);
+// aplicá-lo ao total barraria lote grande legítimo.
+const OP_TOTAL_MAX = 20000;
 // Plano 108: ESPELHO de SIZE_SETS (app-ficha.js:53). Mudou lá, muda aqui.
 const OP_SIZE_SETS = [
   'adulto'   => ['PP','P','M','G','GG','XG','XG2'],
@@ -81,27 +89,31 @@ function op_meta(string $id, array $produzido): array {
       $daFicha[$r][$c] = $n; $temFicha = true;
     }
   }
-  if ($temFicha) return ['origem' => 'ficha', 'grade' => $daFicha];
+  if ($temFicha) return ['origem' => 'ficha', 'grade' => $daFicha, 'total' => op_soma_grade($daFicha)];
 
   // sem grade → produto Emaús: o Corte define a meta
-  return ['origem' => 'corte', 'grade' => $produzido['corte'] ?? []];
+  $doCorte = $produzido['corte'] ?? [];
+  return ['origem' => 'corte', 'grade' => $doCorte, 'total' => op_soma_grade($doCorte)];
+}
+
+/** soma todos os valores de uma grade [linha][tamanho] => qtd. */
+function op_soma_grade(array $g): int {
+  $s = 0;
+  foreach ($g as $tams) $s += array_sum($tams);
+  return $s;
 }
 
 /** Plano 108: excedente de corte — quanto o Corte passou da meta da ficha.
     Só faz sentido quando a meta veio da ficha; quando a meta É o corte, é 0.
-    Devolve ['total' => int, 'por_tamanho' => [linha => [tamanho => int]]]. */
+    Compara TOTAIS (o QR não separa mais por tamanho). Devolve ['total' => int]. */
 function op_excedente(array $meta, array $produzido): array {
-  if (($meta['origem'] ?? '') !== 'ficha') return ['total' => 0, 'por_tamanho' => []];
-  $corte = $produzido['corte'] ?? [];
-  $tot = 0; $det = [];
-  foreach ($corte as $linha => $tams) {
-    foreach ($tams as $c => $q) {
-      $alvo = $meta['grade'][$linha][$c] ?? 0;
-      $dif  = $q - $alvo;
-      if ($dif > 0) { $det[$linha][$c] = $dif; $tot += $dif; }
-    }
-  }
-  return ['total' => $tot, 'por_tamanho' => $det];
+  if (($meta['origem'] ?? '') !== 'ficha') return ['total' => 0];
+  // Compara TOTAIS (o QR não separa mais por tamanho). Comparar por tamanho aqui
+  // faria todo lançamento "total" (tamanho = -1) parecer excedente, porque o alvo
+  // daquele índice é sempre 0 → aviso falso em toda ficha.
+  $corteTotal = op_soma_grade($produzido['corte'] ?? []);
+  $dif = $corteTotal - (int)($meta['total'] ?? 0);
+  return ['total' => $dif > 0 ? $dif : 0];
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -155,12 +167,51 @@ if ($method === 'POST') {
     $obs   = trim((string)($b['obs'] ?? ''));
     $linha = (int)($b['linha'] ?? 0);
     $qtds  = $b['qtds'] ?? null;
+    $qtdT  = $b['qtd']  ?? null;   // forma NOVA: um TOTAL só, sem separação por tamanho
 
     if (!op_token_ok($id, $t))                      json_out(['ok' => false, 'message' => 'Link inválido.'], 403);
     if (!in_array($etapa, OP_ETAPAS, true))         json_out(['ok' => false, 'message' => 'Setor inválido.'], 422);
     if ($enc !== (OP_ENCARREGADOS[$etapa] ?? null)) json_out(['ok' => false, 'message' => 'Encarregado não confere com o setor.'], 422);
     if ($linha !== 0 && $linha !== 1)               json_out(['ok' => false, 'message' => 'Linha da grade inválida.'], 422);
     if (mb_strlen($obs) > 500)                      json_out(['ok' => false, 'message' => 'Observação muito longa (máx. 500).'], 422);
+
+    $st = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $st->execute([$id]);
+    if (!$st->fetch()) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
+
+    $ts  = gmdate('c');
+    $dia = date('Y-m-d');   // America/Sao_Paulo (bootstrap.php:9) — o dia do chão de fábrica
+    $ip  = client_ip();
+    $ins = db()->prepare('INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia, ip, obs) VALUES (?,?,?,?,?,?,?,?,?,?)');
+
+    // ---- forma NOVA (2026-07-21): {qtd:N} → 1 linha com tamanho = OP_TAM_TOTAL ----
+    if ($qtdT !== null) {
+      if (!is_numeric($qtdT))     json_out(['ok' => false, 'message' => 'Quantidade não numérica.'], 422);
+      $n = (int)$qtdT;
+      if ($n === 0)               json_out(['ok' => false, 'message' => 'Informe a quantidade.'], 422);
+      if (abs($n) > OP_TOTAL_MAX) json_out(['ok' => false, 'message' => 'Quantidade fora do limite (máx. ' . OP_TOTAL_MAX . ').'], 422);
+
+      // PISO 0 NO SERVIDOR: tirar não pode deixar o total do setor negativo.
+      // Antes o único freio era o atributo `max` do input — um POST forjado furava.
+      $q = db()->prepare('SELECT COALESCE(SUM(qtd),0) FROM producao_apontamentos WHERE ficha_id=? AND etapa=?');
+      $q->execute([$id, $etapa]);
+      $atual = (int)$q->fetchColumn();
+      if ($n < 0 && $atual + $n < 0) $n = -$atual;   // no máximo zera
+
+      $gravados = 0;
+      if ($n !== 0) {
+        $ins->execute([$id, $etapa, 0, OP_TAM_TOTAL, $n, $enc, $ts, $dia, $ip, $obs !== '' ? $obs : null]);
+        $gravados = 1;
+        audit('op_apontar', $enc, "$id $etapa total=$n");
+      }
+      $produzido = op_produzido($id);
+      json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc,
+                'lancamentos' => $gravados, 'total' => $n,
+                'produzido' => $produzido, 'totais' => op_totais($produzido)]);
+    }
+
+    // ---- forma LEGADA: qtds:[7] por tamanho. A página do QR é PÚBLICA e sem
+    //      versionamento de asset — um celular com a versão antiga em cache continua
+    //      mandando este formato. Mantida para não dar 422 no chão de fábrica.
     if (!is_array($qtds) || count($qtds) !== OP_GRID_COLS) json_out(['ok' => false, 'message' => 'Quantidades inválidas.'], 422);
 
     // valida ANTES de gravar qualquer coisa (nada de gravação parcial)
@@ -174,13 +225,6 @@ if ($method === 'POST') {
     }
     if (array_sum(array_map('abs', $limpo)) === 0) json_out(['ok' => false, 'message' => 'Informe ao menos uma quantidade.'], 422);
 
-    $st = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $st->execute([$id]);
-    if (!$st->fetch()) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
-
-    $ts  = gmdate('c');
-    $dia = date('Y-m-d');   // America/Sao_Paulo (bootstrap.php:9) — o dia do chão de fábrica
-    $ip  = client_ip();
-    $ins = db()->prepare('INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia, ip, obs) VALUES (?,?,?,?,?,?,?,?,?,?)');
     $gravados = 0;
     foreach ($limpo as $c => $n) {
       if ($n === 0) continue;

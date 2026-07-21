@@ -193,11 +193,18 @@ function drawAbertos() {
     }).join('') + '</tbody></table>';
 }
 
+// colunas do mapa que estão expandidas (ver TODAS as fichas). Mesmo padrão do
+// PROC_ABERTAS da aba Processos: Set no módulo, clique alterna e re-desenha.
+// Sobrevive à troca de janela (Hoje/7/30) porque draw() re-chama drawMapa().
+const PAN_MAPA_ABERTAS = new Set();
+const PAN_MAPA_CAP = 4;
+
 function drawMapa() {
   const mapa = PAN.resumo?.mapa || {};
   $('pan-mapa').innerHTML = PAN_ETAPAS.map((e, i) => {
     const fichas = mapa[e] || [];
-    const cards = fichas.slice(0, 4).map((o) => {
+    const aberta = PAN_MAPA_ABERTAS.has(e);
+    const cards = (aberta ? fichas : fichas.slice(0, PAN_MAPA_CAP)).map((o) => {
       const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;
       const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
       const cor = o.atrasada ? C.red : PAN_COR[e];
@@ -209,15 +216,27 @@ function drawMapa() {
         </div>
       </div>`;
     }).join('');
-    const extra = fichas.length > 4 ? `<p class="text-[11px] text-slate-500 text-center pt-1">+${fichas.length - 4} ficha${fichas.length - 4 > 1 ? 's' : ''}</p>` : '';
+    const sobra = fichas.length - PAN_MAPA_CAP;
+    const extra = sobra > 0
+      ? `<button type="button" class="pan-mais w-full min-h-11 text-[11px] text-slate-400 hover:text-white cursor-pointer" data-etapa="${esc(e)}" aria-expanded="${aberta}">${aberta ? 'mostrar menos' : `+${sobra} ficha${sobra > 1 ? 's' : ''}`}</button>`
+      : '';
+    // expandida: limita a altura e rola dentro da coluna, senão uma coluna com
+    // muitas fichas estica a página e desalinha as outras 4.
+    const lista = `<div class="space-y-2${aberta ? ' max-h-[70vh] overflow-y-auto pr-1' : ''}">${cards || '<p class="text-[11px] text-slate-600">vazio</p>'}</div>`;
     return `<div class="space-y-2">
       <div class="flex items-center justify-between">
         <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${i + 1}. ${esc(PAN_LABEL[e])}</p>
         <span class="text-[11px] text-slate-500">${fichas.length}</span>
       </div>
-      ${cards || '<p class="text-[11px] text-slate-600">vazio</p>'}${extra}
+      ${lista}${extra}
     </div>`;
   }).join('');
+  // drawMapa reescreve o innerHTML inteiro → re-anexa os listeners a cada render
+  document.querySelectorAll('.pan-mais').forEach((b) => b.addEventListener('click', () => {
+    const et = b.dataset.etapa;
+    if (PAN_MAPA_ABERTAS.has(et)) PAN_MAPA_ABERTAS.delete(et); else PAN_MAPA_ABERTAS.add(et);
+    drawMapa();
+  }));
 }
 
 boot();

@@ -916,15 +916,21 @@ function renderAjusteGrid() {
   const etapa = $('modal-ajuste-etapa').value;
   const sizes = SIZE_SETS[AJUSTE.modelo] || SIZE_SETS.adulto;
   const prod  = AJUSTE.produzido[etapa] || {};
-  $('modal-ajuste-grid').innerHTML = sizes.map((rot, c) => {
+  const linha = (rot, c, hint) => {
     const atual = Number(prod[c] || 0);
     return `<div class="flex items-center gap-3">
-      <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">${esc(rot)}</span>
+      <span class="w-20 shrink-0 text-sm font-semibold text-slate-300">${esc(rot)}</span>
       <span class="w-16 shrink-0 text-xs tabular-nums text-slate-500">atual ${atual}</span>
       <input type="number" inputmode="numeric" step="1" class="inp aj-inp" data-c="${c}" placeholder="0 (+ soma, − tira)"
-             aria-label="Ajuste no tamanho ${esc(rot)}" />
+             aria-label="Ajuste em ${esc(hint || rot)}" />
     </div>`;
-  }).join('');
+  };
+  // -1 = o que veio do QR (que desde 2026-07-21 marca só o total, sem tamanho).
+  // Fica em cima e separado, senão o admin não consegue corrigir o lançamento do QR.
+  $('modal-ajuste-grid').innerHTML =
+    linha('Total (QR)', -1, 'o total lançado pelo QR')
+    + '<p class="text-[11px] text-slate-500 pt-1">abaixo, por tamanho (lançamentos manuais e histórico):</p>'
+    + sizes.map((rot, c) => linha(rot, c, 'tamanho ' + rot)).join('');
 }
 function closeAjusteModal() { $('modal-ajuste').classList.add('hidden'); AJUSTE = null; }
 async function saveAjuste() {

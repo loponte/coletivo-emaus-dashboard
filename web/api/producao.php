@@ -55,19 +55,25 @@ $st->execute([$de, $ate]);
 $serieSetor = [];
 foreach ($st->fetchAll() as $r) $serieSetor[$r['dia']][$r['etapa']] = (int)$r['q'];
 
-// ---- 4. produção por TAMANHO e setor ----
-$st = db()->prepare('SELECT a.etapa, a.tamanho, f.payload, SUM(a.qtd) q
-                     FROM producao_apontamentos a
-                     LEFT JOIN fichas f ON f.id = a.ficha_id
-                     WHERE a.dia BETWEEN ? AND ?
-                     GROUP BY a.etapa, a.tamanho, f.payload');
-$st->execute([$de, $ate]);
-$porTamanho = [];   // etapa => rótulo => qtd
-foreach ($st->fetchAll() as $r) {
-  $p = json_decode($r['payload'] ?: '{}', true) ?: [];
+// ---- 4. PLANEJADO por tamanho (decisão do operador, 2026-07-21) ----
+// O QR não separa mais por tamanho (marca só o total), então "realizado por tamanho"
+// deixou de existir como dado. Em vez de um gráfico que mentiria em silêncio (o
+// lançamento novo cairia num balde "sem tamanho" e pareceria que a fábrica parou de
+// fazer GG), este bloco passa a mostrar o que foi PEDIDO por tamanho — fonte: a grade
+// das fichas EM ABERTO, que é onde o mix realmente vive.
+$planejado = [];   // rótulo => qtd
+foreach (db()->query("SELECT payload, status FROM fichas")->fetchAll() as $row) {
+  if (($row['status'] ?? '') === 'concluida') continue;
+  $p = json_decode($row['payload'] ?: '{}', true) ?: [];
   $modelo = (($p['modelo'] ?? 'adulto') === 'infantil') ? 'infantil' : 'adulto';
-  $rot = PROD_SIZE_SETS[$modelo][(int)$r['tamanho']] ?? ('#' . (int)$r['tamanho']);
-  $porTamanho[$r['etapa']][$rot] = ($porTamanho[$r['etapa']][$rot] ?? 0) + (int)$r['q'];
+  foreach (($p['grade'] ?? []) as $linha) {
+    foreach ((array)$linha as $c => $v) {
+      $n = (int)$v;
+      if ($n <= 0) continue;
+      $rot = PROD_SIZE_SETS[$modelo][(int)$c] ?? ('#' . (int)$c);
+      $planejado[$rot] = ($planejado[$rot] ?? 0) + $n;
+    }
+  }
 }
 
 // ---- 5. gargalos: tempo médio ENTRE etapas consecutivas ----
@@ -198,11 +204,18 @@ if (($_GET['resumo'] ?? '') === '1') {
     $abertos[] = $item;
   }
 
-  usort($abertos, function ($a, $b) {
+  // atrasada primeiro → prioridade → entrega mais próxima
+  $ordem = function ($a, $b) {
     if ($a['atrasada'] !== $b['atrasada']) return $a['atrasada'] ? -1 : 1;
     if ($a['prioridade'] !== $b['prioridade']) return $a['prioridade'] <=> $b['prioridade'];
     return strcmp((string)($a['entrega'] ?? '9999'), (string)($b['entrega'] ?? '9999'));
-  });
+  };
+  usort($abertos, $ordem);
+  // o mapa (kanban) também precisa da mesma ordem: sem isso as colunas saíam na
+  // ordem de rowid do SQLite e uma ficha ATRASADA podia ficar escondida atrás do "+N".
+  foreach (PROD_ETAPAS as $__e) {
+    if (!empty($mapa[$__e])) usort($mapa[$__e], $ordem);
+  }
 
   $resumo = [
     'hoje' => $hoje,
@@ -224,7 +237,7 @@ json_out([
   'por_setor' => $porSetor,
   'serie' => $serie,
   'serie_setor' => $serieSetor,
-  'por_tamanho' => $porTamanho,
+  'planejado_tamanho' => $planejado,
   'gargalos' => $gargalos,
   'ops' => $ops,
   'total' => array_sum($porSetor),
