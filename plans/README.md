@@ -208,6 +208,41 @@ Clientes/front, Orgânico, Ficha) → **069** por último (usa a série históri
 
 ---
 
+## 🔄 Lote 2026-07-16 (bot 071 bloqueado no pareamento + catálogo ao vivo)
+
+Gerados contra o commit `0ec29bc` **do worktree do bot** (`agent-a2aa86aeef48e706c`
+— o código do 071 ainda não está no `main`; os executores trabalham no worktree).
+Fonte: teste do Step 3 do 071 em 2026-07-16 + pedidos do operador.
+
+| Pedido / bug do operador | Causa-raiz (verificada) | Plano |
+|---|---|---|
+| `npm start` em loop de "Connection Failure", QR nunca gera (3 ambientes, inclusive terminal real) · "não seria melhor parear com o número?" | baileys 6.7.23 crava a versão do WA Web `2.3000.1023223821` (mai/2026) e o servidor rejeita **registro de aparelho novo** de versão velha (issue upstream #2370). **PROVADO por probe**: com `fetchLatestBaileysVersion()` (→ `2.3000.1035194821`) o QR gera em segundos. Bônus: `--env-file=.env` morre se `.env` não existir | **072** (inclui pareamento por número como opção) |
+| "o bot e o dashboard são o mesmo sistema — estoque em tempo real igual no painel; nomes aparecem, variantes carregam ao vivo; somente leitura" | bot lê snapshot estático (`catalogo.json`); o painel já faz ao vivo (`fetchVariacoes` → `produto_estoque/<id>`, `app-gestao.js:103-115`) | **073** (grade in-place a cada 10 min, GET-only, credencial fora do process.env; baldes/nome/preço seguem do snapshot) |
+
+Ordem: **072 → 073** (sem pareamento não há teste live do 073). Ambos no
+worktree existente do 071 — nada toca o `main`.
+
+### Achados do teste live da tarde (16/07) → planos 074-080
+
+Bot **pareado e conversando em produção** (número descartável + 2º número como
+cliente). Fluxo de venda validou (saudação → dúvida → catálogo → tamanho → estoque
+vivo "restam 13" + preço 188). Achados e planos gerados por `improve deep` +
+workflow de investigação (3 agentes, read-only):
+
+| Achado no teste | Verdinho | Plano |
+|---|---|---|
+| Cliente com privacidade @lid mudo pro bot | `senderPn` (074) e identidade `lid:` (075) | **074/075** (APPROVE, aguardando merge) |
+| Latência 13-20s; bot herdava modelo do CLI do operador | knobs de ritmo (075) + modelo pinado Sonnet 5 (076) | **075/076** (APPROVE) |
+| 2 mensagens seguidas → resposta duplicada | sem trava por telefone na janela do CLI | **077** |
+| Manda "coletivoemaus.com" toda hora, sem produto | CTA obrigatório no prompt | **078** |
+| "não pega estoque ao vivo?" | **FALSO** — refresh do 073 rodou 9× hoje, `falhas=0`, `atualizados` 0-3. Se quiser mais fresco: `ESTOQUE_REFRESH_MIN=3` (zero código, piso ~2min) | — (sem plano) |
+| "baixa as imagens do site pra mostrar" | catálogo não tem imagem; foto no CDN da LI (só na página) | **079** (base) + **080** (envio) |
+
+Ordem sugerida: **077** (independente) e **078** (independente) a qualquer momento;
+**079 → 080** em sequência (080 empilha sobre 077+078+079). Tudo no worktree do 071.
+
+---
+
 ## Ordem de execução & status
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
@@ -278,8 +313,388 @@ Clientes/front, Orgânico, Ficha) → **069** por último (usa a série históri
 | 068 | Ficha: nome do usuário (não e-mail) na produção + modelagem vira lista + afordância de clicável | P1 | S | — | **DONE (código, revisado) 2026-07-10** — commit `98961f0`: `api/ficha.php:110` grava `$me['name']` (fallback e-mail); `app-ficha.js:648` otimista usa `__USER.name` (já injetado por `inc/guard.php` — no-op no ficha.php); modelagem `<input list>` com as 7 opções; ícone+underline no `prod-peek`. Escopo limpo (3 arquivos, +18/-4). **Operator-gated**: round-trip da etapa logado + dropdown no navegador. Aguardando merge |
 | 069 | Aba Metas: sub-abas Top 10/15/20 + metas diária/semanal/mensal + ticket médio por estado/cidade | P1 | L | 065, 066 (Step 4) | **DONE (código, revisado) 2026-07-10** — commit `3b1c2a4`: novo `api/metas.php` (série anual/mensal, ticket médio geral/UF/cidade, realizado dia/semana/mês, meta base 12m — **filtro `{PAGA}` em TODOS os 7 agregados**, SQL 100% estática); nova aba na Gestão (oculta a social/vendedor) com 3 sub-abas; front NUNCA soma receita (só divide a meta). **SUPERSEDE o front do 033**. Escopo limpo (2 arquivos, +332). **SQL auditado contra o banco real** (48.873 pedidos): filtro de pago corrigido pelo executor (pegou "Pagamento devolvido/chargeback" que meu default deixaria passar) — série anual/ticket batem. Barra CSS em vez de Chart.js (gestao.php não carrega Chart.js). **Operator-gated**: endpoint logado + Playwright. Aguardando merge |
 | 070 | Metas › aba **Cupons**: mais usados + rank de influenciadores (IGOR10, PAULIN10, RAPHA10…) + alerta de cupom prestes a travar | P1 | M | 069 (aba Metas), 065 (backfill que trouxe cupom de 2013-2020) | **DONE (código, revisado) 2026-07-13** — worktree `agent-a179eed1a4560f242`, commits `875c6fe` + `fc85c19`. Escopo limpo (8 arquivos). Endpoint exercitado de verdade pelo revisor (bootstrap stubado no worktree, arquivo real): `ok:true`, 26 pessoas no rank, Rapha 1 uso/R$ 372,60, **zero lixo numérico**, e na janela `tudo` aparecem SMART5/QUERO10/DRI5/MURILO10 — prova de que o filtro **por origem** preservou 2013-2020. **2 REVISEs aplicados**: (1) a faixa de alerta somava teto+vencido no título ("17 cupons vão travar" com 6 travando e 11 vencidos) → contadores independentes + card âmbar quando só há vencidos; (2) achados **no navegador**: a barra de receita pintava 2% para as 24 pessoas com R$ 0,00 (piso `Math.max(2,…)` aplicado a receita zero) → agora `receita > 0 ? Math.max(2,…) : 0`; e o ranking geral mostrava `ALAN15` com 0 usos sem explicação → coluna **Cancelados** adicionada (ele está lá por ter 1 cancelamento). O executor achou um erro do plano ("cupoms" → "cupons"), corrigido nos dois. Commits `875c6fe` → `fc85c19` → `a65aac5`. **VALIDADO NO NAVEGADOR (Playwright)**: 1440px e 375px, zero erro no console, sem scroll horizontal, botões 44px, 26 cards no mobile; janela `Tudo` exibe SMART5/QUERO10/DRI5/MURILO10 (prova visual do filtro por origem). Surpresa do dado real: **MURILO10 também está travando** (restante=3), além dos 5 previstos → são **6** cupons a arrumar na LI. **Operator-gated**: merge. Aguardando merge. — pedido do operador. Novo `api/cupons.php` + 4ª sub-aba; catálogo `/cupom/` da LI (11.429 cupons, endpoint que ninguém usava) vira `web/data/cupons.json`; registro curado `web/inc/influenciadores.json` (26 pessoas pré-populadas). **Escopo fechado pelo operador: sem backfill** — "puxar em tempo real desse último mês adiante". ⚠ 3 armadilhas que o plano documenta e que quebram o painel se ignoradas: (a) cupom existe onde `origem <> 'seed'` — filtro **por origem, nunca por data** (um clamp em 05/04/2026 apagaria 559 usos reais de 2013-2020: SMART5=147, QUERO10=96); (b) descartar só código **100% numérico** (voucher Fidelizar Mais, 90% do catálogo) — "começa com dígito" apagaria `10WIL`/`377OFF`; (c) `web/data/cupons.json` **precisa entrar no `git add` do `daily.yml:65`** (lista fixa), senão nunca chega em produção |
+| 071 | Bot de WhatsApp do Emaús — conversa de verdade com intuito de vender (voz do Loponte, catálogo real, handover humano) | P2 | L | nenhuma de código; exige `uv` + `collector/.env` (snapshot de catálogo) | **DONE (código, revisado — APPROVE) 2026-07-15** — executado por subagente em worktree isolado (`agent-a2aa86aeef48e706c`, branch `worktree-agent-a2aa86aeef48e706c`, commits `cd23a7d`+`0ec29bc` sobre `8249ac9`) + **revisado pelo curador** (escopo limpo: 16 arquivos, todos in-scope; self-check **12/12** OK re-rodado; greps de segurança OK — 1 só `sendMessage`, 0 `type!==notify`, env limpo; **código lido inteiro** — voz verbatim, cerca `<NONCE>`, `execFile` sem shell, 4 flags, bifurcação `fromMe`, filtro de saída, trava de crise, opt-out, retenção 90d). Desvios do executor, todos meritórios: fix da forma do catálogo (tira `gerado_em` na borda p/ o `filtrarSaida` verbatim), coluna `nudge_enviado`, `.unref()` nos timers (bug real), IDs únicos por corrida no self-check (bug real), `package-lock.json` no commit. ⚠️ **GATE antes de conectar mensagem real**: (a) ✅ **regex de crise CORRIGIDO** (commit `0ec29bc`, decisão do operador 2026-07-15): nova `PERDA_PESSOA` pega "perdi meu pai/mãe/avó/filho/irmã..." e NÃO dispara em "perdi meu pedido/rastreio/cartão/cupom" — travado por assert no self-check (curador verificou: 10/10 casos + 12/12 grupos); (b) ✅ **gate `TOOLS=0` RODADO** (curador, 2026-07-15) → imprimiu exatamente `TOOLS=0 []`, `mcp_servers []`, zero PII em `~/.claude/projects`; (c) ✅ **catálogo gerado** (`whatsapp-bot/data/catalogo.json`, 8 girar + 8 acabando, Verify OK) — nota de dado: o balde `girar` tem estoque de **blank DTG compartilhado** (7 peças com grade idêntica, é o que a LI devolve; `girar` não cita estoque, então ok) e "OVERSIZED BRASIL" veio com `P:-1`/sem-preço (dado torto da LI, peça ainda qualifica por ter M:3); (d) menor: `readMessages`/tiques-azuis nunca é chamado (index.js passa msgKey=null) — ligar antes de produção. **Falta só: teste manual com QR (Step 3) + merge** (decisão do operador). **Voz DESTRAVADA 2026-07-15** — vem do jeito que o operador escreve: minúsculo, português correto, sem gíria, sem Bíblia pra vender; persuasão sutil; Max aprovado p/ teste controlado; só reativo. Escrito 2026-07-14 a pedido do operador (`plan <description>` via skill `improve`, efeito `deep`), **revisado** no mesmo dia (`review-plan`, autocrítica + agente de leitura a frio). Arquitetura confirmada com o operador: (1) conexão **não-oficial via QR code** (tipo Baileys), não a Cloud API oficial da Meta — bate com "roda localmente" e "a pessoa não percebe que é um robô", risco aceito de ban mitigado testando só em número descartável; (2) motor de LLM via **Claude Code CLI headless (plano Max)**, não a API paga — mesmo padrão de custo zero do `painel-atualiza`, mas headless (sem humano no loop), **não** o fluxo emit/apply manual. Reusa `_VOZ`/`_TOM_GUIA`/`_NARRACOES` de `collector/llm.py` como texto de prompt (o `cache_control`/API direta que o Plano 016 preparou NÃO se aplica aqui — é caminho diferente). Venda **sempre** termina em link pro site `coletivoemaus.com` — nunca cria pedido via API (confirmado: `web/api/loja_write.php` está 100% bloqueado por 403 pra escrita de produto, decisão 2026-07-06, e nunca teve escrita de pedido). **REESCRITO 2026-07-14 pelo pedido do operador** (bot deixa de ser "SDR persuasivo" e vira **conversa de verdade com intuito de vender**) após **3 rodadas de revisão adversarial (ultracode, 8 agentes)**. Plano: 403 → ~1000 linhas, tudo verificado na máquina. **O bot**: não força venda, responde a dúvida primeiro, oferece do catálogo REAL quando o cliente não sabe o que quer, pergunta o tamanho, fecha no site. **Voz = Loponte** (fontes reais: `Estrutura/raw/marca/03-voz-captada.md` — bordões captados do Tom; **NUNCA** o `_TOM_GUIA` de `llm.py:130-163`, que é voz de roteiro de vídeo e literalmente PROÍBE vender e proíbe os bordões dele). **HANDOVER**: o Tom digita no celular → bot cala; 10 min sem ele → bot volta sabendo o que ele disse. **Descobertas que mudaram o desenho** (nenhuma era óbvia): (1) **o tamanho SEMPRE existiu** — está no sufixo do SKU (`-p`/`-m`/`-g`/`-gg`), e o parser já roda em produção (`app-gestao.js:52`); (2) **a URL do produto é o `apelido` do PAI** + `https://www.coletivoemaus.com` — provado por pageviews reais no GA4, não por inferência; o pai pode estar INATIVO com filhos ativos (6.148 casos = link morto); (3) "mais estoque" e "pouca venda" são **a mesma lista** (`estoque.parado`); (4) 635 famílias **não têm preço** → o bot não pode inventar. **Bloqueantes corrigidos**: (a) `--tools ""` NÃO desliga MCP (medido: 19 ferramentas do `claude-mem` sobrevivem, **com escrita**) — só `--strict-mcp-config` zera; agora há comando que PROVA `TOOLS=0`; (b) **o filtro `type !== 'notify'` mataria o bot** — o `type` do Baileys é do LOTE, não da mensagem (`event-buffer.js:90-98`, `finally` vazio): o bot responderia a 1ª mensagem e emudeceria, e o operador debugaria o Claude CLI em vez do event buffer; (c) `fromMe` não pode ser descartado (é o sinal do handover) nem aceito (é o eco do bot → loop infinito) → vira **bifurcação** por `key.id` gerado por nós (`generateMessageIDV2`) e persistido; (d) tripwire de crise antes do LLM (o bot ofereceria camiseta a quem fala em luto/suicídio — único achado com risco a uma PESSOA); (e) guarda de saída valida preço/URL **contra o catálogo** (preço alucinado = oferta vinculante, CDC art. 30; link inventado = marca virando phishing); (f) `claude -p` gravava a mensagem do cliente em texto claro em `~/.claude/projects/` → `--no-session-persistence`; (g) allowlist comparava E.164 com JID `@s.whatsapp.net` (nunca casava, e o self-check passava assim mesmo); (h) Baileys `latest` é um RC e a 6.17.16 tem zero-day de spoofing → pin exato 6.7.23. **Também**: LGPD do próprio protótipo (aviso, APAGAR/opt-out, retenção 90d — o bot já trata dado sensível), log append-only, debounce, humanização real (número ficava online 24/7). 🛑 **STOP**: antes de atender terceiro de verdade, resolver os **termos do plano Max** (assinatura de consumidor como motor de bot comercial pode custar a conta que roda o Claude Code do operador); só teste no próprio número é uso pessoal. **Fora de escopo**: outreach a inativos (029/030/033 + LGPD), deploy 24/7, `clientes.sqlite` |
+| 072 | Bot: destravar pareamento — versão do WA Web em runtime + pareamento por número | P0 | S | 071 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `5b95bc6` (worktree `agent-a2aa86aeef48e706c`). Escopo limpo (2 arquivos). Curador re-rodou TODOS os critérios: `wa web: 2.3000.1035194821` (> embutida), **QR renderizou** (30 linhas ASCII), `código de pareamento: XXXX-XXXX` impresso, **0 "Connection Failure"**, selfcheck 12/12. ⚠️ Lição da revisão: pedido de pareamento ABANDONADO invalida as credenciais em `auth/` — a execução seguinte cai em "deslogado: apague auth/ e reescaneie" (comportamento correto do bot). O curador deixou `auth/` LIMPO pro teste do operador. Aguardando merge |
+| 073 | Bot: estoque ao vivo na grade via LI (somente leitura, como o painel) | P1 | M | 072 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `194af8d`. Escopo limpo (5 arquivos; `catalogo.json` regenerado com `id` na grade fica gitignored). Curador re-rodou: selfcheck **13/13** (grupo 13 auditado — asserts reais de in-place/skip/preserva), `node --check` 3/3, GET-only (grep `method\|POST\|PUT\|DELETE` = 0), `ids ok 64`, **ciclo live re-executado: `{itens: 64, atualizados: 0, falhas: 0}`** com o header de produção. Credencial só em closure, log imprime só o caminho do `.env`. Desvio meritório do executor: regeneração escreve em `.new` e move após validar o JSON. Aguardando merge |
+| 074 | Bot: reconhece remetente em chat `@lid` via `senderPn` (mensagem de cliente não é mais descartada em silêncio) | P0 | S | 071-073 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `b365e93`. Bug achado no TESTE LIVE: testador com privacidade LID mandou "oi" e `telefoneDe()` devolveu null (o `remoteJidAlt` que o 071 previu NÃO existe no baileys 6.7.23 — lá o campo é `senderPn`, `decode-wa-message.js:91`) → fail-closed silencioso. Fix: candidatos += `senderPn`/`participantPn`; mapa lid→telefone p/ handover (só após o cliente falar 1x, limitação documentada); fail-closed agora loga `sem_telefone`; resposta NUNCA roteia pra JID `@lid` (cai no `<tel>@s.whatsapp.net`). Curador re-rodou: selfcheck **14/14** (grupo 14: lid+senderPn, mapa fromMe, lid frio, regressão), `node --check` 2/2, escopo limpo (3 arquivos). Menor conhecido (fora de escopo): fallback de ÁUDIO em chat lid ainda responde pro JID cru (`index.js:233`). Aguardando merge |
+| 075 | Bot: ritmo configurável por env + identidade `lid:` quando o WA não manda telefone | P0 | S | 074 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `2204bac`. Achados live: (a) latência 13-20s (debounce 6s + CLI + "pensando" 2-6s + digitação 22 chars/s) → knobs `BOT_DEBOUNCE_MS/BOT_PENSAR_MIN_MS/BOT_PENSAR_MAX_MS/BOT_CHARS_POR_SEGUNDO/BOT_DIGITACAO_MIN_MS/BOT_DIGITACAO_MAX_MS`, **defaults de produção idênticos**; (b) msg real de `4574307954817@lid` chegou SEM `senderPn` (privacidade WA) → identidade vira `lid:<id>`, allowlist aceita os dígitos crus (norm() já ignora o prefixo), resposta volta pelo próprio `@lid` (empírico no 6.7.23; falha apareceria como `erro_processar`, não silêncio). Desvio meritório: grupo 14/caso 3 atualizado (fromMe em lid frio agora = humano `lid:` → handover cobre chat lid). Curador re-rodou: 15/15, checks 3/3, escopo limpo (4 arquivos). Aguardando merge |
+| 076 | Bot: pina modelo `claude-sonnet-5` effort `high` (knobs `BOT_MODEL`/`BOT_EFFORT`) | P1 | S | 071 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `1646c3e` (+2 linhas). Sem isso o bot herdava o modelo default do CLI do operador (mudava junto com o `/model` dele — chegou a rodar em Fable). Decisão do operador: Sonnet 5 high (conversa bem, fração do custo de Opus/Fable na cota Max). Fallback de custo: `BOT_EFFORT=medium`; mínimo `claude-haiku-4-5-20251001` (menos sutil). 15/15 re-rodado. Aguardando merge |
+| 077 | Bot: trava por telefone com coalescing (acaba com resposta duplicada) | P0 | S | 071-076 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `a342ac3`. Curador re-rodou: selfcheck **16/16** (grupo 16 = teste de concorrência real, prova que mesma-chave nunca roda 2× em voo + coalesce + 1 re-execução), `node --check` 2/2, diff idêntico ao plano, escopo limpo (3 arquivos: novo `src/trava.js`, index.js, selfcheck). Aguardando merge. Bug de comportamento do teste live: cliente manda 2 mensagens seguidas ("queria a tetelestai" + "?" 8s depois) → duas gerações sobrepostas → resposta **duplicada** (confirmado no histórico, 14:14:49+14:14:56 p/ …4895685). Causa: sem trava por telefone durante a chamada do CLI (o debounce só cobre ANTES da geração; **existe em produção também**). Fix: `src/trava.js` (`comTravaPorChave` — 1 geração em voo por telefone, coalesce do que chega no meio) + selfcheck grupo 16. Independente dos outros |
+| 078 | Bot: link do site só quando o cliente pedir | P1 | S | 071-076 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `9212d35`. Curador leu o diff (4 substituições verbatim), `grep coletivoemaus.com` = 3, 16/16, escopo limpo (só conversa.js). Aguardando merge. No teste live o bot jogava "coletivoemaus.com" em quase toda mensagem, sem mostrar produto. Causa: **prompt** (`conversa.js:28` CTA obrigatório no fecho + few-shots 129/144/149 que empurram pro site sem o cliente pedir), NÃO o fallback da guarda. Fix: só texto de prompt (`grep coletivoemaus.com` cai de 6→3). Sem código |
+| 079 | Catálogo do bot carrega a URL da imagem do produto | P1 | S | 073 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `2a4113c`. Curador re-rodou o teste offline da regex (inclui caso logo-antes-da-foto → pula o logo, pega a peça), diff idêntico, escopo limpo (só export_catalogo_bot.py). Aguardando merge. Base do 080. A foto vive no CDN da LI e só aparece na PÁGINA do produto (a API `produto/` não traz imagem — confirmado). O export resolve a URL por regex do HTML da página (cuja `url` o catálogo já tem; padrão do CDN provado ao vivo na tetelestai) e grava no campo `imagem`; falha → `null` → bot cai pro texto. Regex testada offline. **Bloqueia 080** ⟶ **REVERTIDO pelo 081 (16/07)**: operador trocou por link direto do produto (a página tem `og:image` → o WhatsApp já mostra a foto na prévia) |
+| 080 | Bot mostra a FOTO do produto (marcador `[foto: nome]`) | P1 | M | 077, 078, 079 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `1ef9b71`. Curador leu o diff INTEIRO dos 6 arquivos: `enviarImagem` espelha o par id+registro (handover-safe), `montarPrompt` tira `imagem` (não vaza a url do CDN pro modelo), marcador extraído ANTES da guarda, fail-closed. selfcheck **17/17** (grupo 17 real), `node --check` 5/5, escopo limpo. ⚠️ **Pra foto aparecer no teste live**: regenerar `catalogo.json` (`cd collector && uv run python export_catalogo_bot.py > ../whatsapp-bot/data/catalogo.json`) — o campo `imagem` só entra na próxima coleta; sem isso `fotoDoCatalogo` devolve null e o bot cai pro texto (sem erro). Aguardando merge. O bot passa a mandar a imagem da peça: o modelo emite `[foto: nome]`, o bot resolve contra o catálogo (fail-closed: desconhecida/sem imagem → só texto) e envia via novo `enviarImagem` que **espelha o par id+registro do `enviar`** (senão vira handover). `montarPrompt` deixa de vazar a url do CDN pro modelo (senão a guarda bloquearia o eco). 6 arquivos + selfcheck grupo 17. Empilha sobre 077+078+079 ⟶ **REVERTIDO pelo 081 (16/07)**: o link direto do produto abre com foto no WhatsApp, tornando o download de imagem redundante |
+| 081 | Bot: reverter o download de imagem (079+080) | P1 | S | — | **DONE (revert, revisado — APPROVE) 2026-07-16** — 2 commits de revert (`1f3371a`, `43a68bb`). Curador confirmou: `git diff 9212d35 HEAD` VAZIO (tree idêntica ao pós-078), 16/16, greps de imagem = 0. Base limpa pra reescrita |
+| 082 | Bot: módulo de catálogo ao vivo (índice do painel + casador de nome + busca de variação) | P0 | M | 081 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `6ad124f`. Novo `catalogo_vivo.js` (reusa `produtos_index`+buckets do `loja.json`, casador por token distintivo) + `pecaViva` no `loja_viva.js` (GET `produto/<pai>`→filhos→estoque, espelha `fetchVariacoes` do painel). Probe ao vivo do executor: a LI **não** embute tamanho/estoque no pai (`variacoes` vazio) → caminho por filhos, comprovado. selfcheck grupo 17 (casador, offline); `pecaViva` é rede (validada no 083). 17/17 |
+| 083 | Bot: busca variações ao vivo por peça citada + manda o link direto | P0 | L | 081, 082 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `82afaa8`. Reescreve o núcleo: `index.js` lê `loja.json` (índice+ofertas, recarrega 30min), por turno detecta a peça citada (mensagem + última fala do bot), busca ao vivo (`pecaViva`) e injeta; `conversa.js` `montarPrompt` de 2 níveis (peças AO VIVO vs nomes de oferta) + prompt manda o **link direto** (`url`); `guarda.js` valida contra as peças vivas. Tira o `catalogo.json`/refresh do 073. Curador leu o diff inteiro dos 4 arquivos, 17/17, 8/8 `node --check`. ⚠️ **CÓDIGO-verificado, não LIVE-verificado**: falta rodar o bot e conversar (casamento de nome real, `pecaViva` ao vivo, link, comportamento) ⟶ **LIVE-testado 16/07: reprovou** (ver 084) |
+| 084 | Bot: para de negar o catálogo — cache do `pecaViva` + oferta por categoria + prompt anti-negação | P0 | M | 082, 083 | **DONE (código, revisado — APPROVE) 2026-07-16** — commit `b6d315f`. Achado no TESTE LIVE do 083 (conversa real com …4895685): o bot **negou peças reais e em estoque** — "revival" (21 un.), "good news" (4-9 un.) → *"não achei"*; "tem moletom?" → *"só camiseta"* (há 8 moletons/5 calças ativos) — e caía no link genérico do site. Sonda com os módulos reais provou que `acharPecas→pecaViva` resolve todas com link/grade; 3 causas: (1) categorias ("moletom"/"calça") caem no set `GENERICOS` → `acharPecas` [] → bot só vê ofertas camiseta; (2) sem cache, `pecaViva` refaz 5-9 GETs/peça a cada turno → estoura o rate-limit da LI (~100/min) → `null` em silêncio → bot "não acha"; (3) o prompt deixava o LLM afirmar não-existência e empurrar pro site. Fix (decisão do operador: listar as estampas da categoria + só link direto): cache curto no `pecaViva` (`_cachePeca`+TTL 60s via `BOT_PECA_TTL_MS`, só cacheia sucesso), `montarIndice` monta `categorias` (1º token; camiseta fica de fora) + novo `acharCategoria` (tolera plural/acento), `index.js` oferece a categoria quando nada é nomeado, `conversa.js` ganha bloco "A LOJA TEM MUITA COISA" + "ESGOTADO ≠ NÃO TENHO" + few-shots 11/12. Curador re-rodou por conta própria: `npm test` **17/17** (grupos 4 e 17 estendidos), escopo limpo (5 arquivos), diff bate hunk a hunk; **sonda no `loja.json` real**: categorias `moletom(7)/jaqueta(32)/calca(5)/gorro(5)/bone(3)/sacola(3)`, `acharCategoria` lista as estampas certas e devolve null pra "camiseta"/"oi"; **cache provado: 1ª busca 1492ms → 2ª 0ms**. Bot **reiniciado** com o código novo (PID 46159, conectado). ⚠️ Falta o RE-TESTE live (moletom/revival/good news) + merge. Manutenção: se o link genérico persistir como fallback, apertar o `filtrarSaida` (fora de escopo agora) |
+
+| 085 | Bot: emoji com parcimônia — regra + tira 🙂 dos few-shots de abertura | P1 | S | 084 | **DONE 2026-07-16** — commit `8737f28`, validado live |
+| 086 | Bot: proíbe travessão na voz | P1 | S | 085 | **DONE 2026-07-16** — commit `be42dcb`, validado live |
+| 087 | Bot: filtro de saída não bloqueia o link do produto (falso-positivo `vazou_prompt`) | P0 | S | 083 | **DONE 2026-07-16** — commit `31f5671`. O link de QUALQUER camiseta-oversized casava o prefixo de 40 chars da URL do few-shot 10 → fallback genérico + turno bloqueado não salvo (bot perdia o contexto e re-perguntava tamanho); 3 sintomas, 1 bug. Fix: policia só as REGRAS (antes de `EXEMPLOS (few-shot`) + ignora URLs. Validado live (link entregue, 0 `bloqueado_saida`) |
+| 088 | Bot: peça ativa da conversa — "m" solto resolve pra peça do CLIENTE + tamanho 1× + link no interesse | P0 | M | 084, 087 | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `ed1b751`. `pecaAtivaDaConversa` (catalogo_vivo.js) ancora na última peça que o CLIENTE nomeou (fala do bot só desempata se ele nunca nomeou); prioridade: nomeada-agora → categoria (sem arrastar peça velha) → peça ativa. Prompt: TAMANHO perguntado 1× só + TAMANHO SOLTO pertence à peça em pauta + INTERESSE ⇒ link NA MESMA mensagem + regra de voz destravada (o "link só quando pedir" valia só pro site genérico, mas o LLM lia como proibição do link direto). Grupo 18 de regressão (o caso real revival/metanoia); 18/18. Curador revisou o diff hunk a hunk e re-rodou os testes. ⚠️ Falta RE-TESTE live |
+| 089 | Limpeza: remove o caminho morto de catálogo (`cicloEstoque`/`iniciarRefresh`, `catalogo.json`, `export_catalogo_bot.py`) | P1 | S | 088 | **DONE (código, revisado — APPROVE) 2026-07-17** — ver linha do commit no plano; o caminho vivo (`pecaViva`/`estoqueDe`) fica intacto |
+| 090 | Bot reconhece o cliente pelo telefone (`clientes.sqlite` do painel) | P1 | M | 088; FRESH-01 | **DESIGN — AGUARDANDO APROVAÇÃO** (3 decisões de PII/LGPD listadas no plano; não executar antes) |
+| 091 | Bot: estado re-checado em voo (crise/opt-out pós-CLI) + crise antes do rate-limit + turno acumulado sanitizado + boot resiliente + aviso loja.json >48h | P0 | M | — | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `85123bd` (worktree `lote-17-07-bot`, branch `worktree-lote-17-07-bot` sobre `254a080`). Curador re-rodou: selfcheck 21/21 (grupo 19 novo, asserts estáticos dos 4 fixes), diff lido inteiro, escopo limpo. Nota menor: o log pós-CLI agora usa `estado_mudou_em_voo` pros 3 casos (antes distinguia `humano_assumiu`) — simplificação aceita. Aguardando merge |
+| 092 | Bot: guarda não bloqueia falas sancionadas (identidade "sou o bot" — bug PROVADO em runtime) | P0 | S | — (antes do 093) | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `d6e1ca7`. Desvio meritório do executor: a fala real no template literal tem `\n` do wrap de linha (l.109-110) — `FALAS_SANCIONADAS` usa a fatia byte-exata (o plano mandava "copie EXATAMENTE"). Curador re-provou: identidade 1-linha `ok:true`, vazamento de regra `vazou_prompt`. Grupo 20 trava os 2 lados (se o prompt reflow, o teste grita). Aguardando merge |
+| 093 | Bot: papo solto + "desbaratinada" de volta pra venda (pedido do operador 17/07) | P1 | M | 092 | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `e784239`. Seção PAPO SOLTO + few-shots 14/15 verbatim do plano; seções aprovadas (PERSUASÃO/ABERTURA/IDENTIDADE/ASSUNTO PESADO) byte-idênticas; 4 falas novas passam na guarda (curador re-provou); contagem de `coletivoemaus.com` travada em 5 (sem link novo). Grupo 21. ⚠️ Falta RE-TESTE live (bot fora do ar) + merge |
+| 094 | Painel: sub-escopo da Gestão no SERVIDOR (social/vendedor sem clientes/metas/cupons/ga4 por API direta — SEC-01) | P1 | M | — | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `53a2a4f` (worktree `lote-17-07-painel`, branch `worktree-lote-17-07-painel` sobre `254a080`). `GESTAO_SUB`+`gestao_sub_can` em roles.php + gates em clientes/metas/cupons/data(ga4). Matriz papel×endpoint conferida contra `ROLE_GES_TABS` real: zero conflitos (social mantém ga4/Tráfego; vendedor mantém clientes+produtos). Curador re-rodou `php -l` 5/5. **Operator-gated**: teste logado com usuário social/vendedor real após deploy. Aguardando merge |
+| 095 | Painel: 4 consertos S — Metas no fuso de SP, esc() no filtro da Loja, OTP uniforme, CSRF em ads_publish/loja_write | P1 | S | — | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `6feb120`. Desvio meritório: metas.php tem as âncoras de "agora" DUPLICADAS em pares receita/pedidos (o plano elidiu com "..." e previa 6; o executor aplicou nas 9 reais + comentário = 10 no grep) — consertar só 6 deixaria dia_receita em SP e dia_pedidos em UTC. Curador leu o diff hunk a hunk: correto e completo. OTP: 429→resposta uniforme + `audit('otp_rate_limited')`. CSRF nos 2 endpoints + callers (`showAdStructure` e o funil `postWrite`). Aguardando merge |
+| 096 | Painel: frescor visível — idade dos snapshots + "último pedido via webhook há X min" | P1 | M | 094, 095 (mesmos arquivos) | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `2ec851e`. `X-Snapshot-Mtime` no data.php, chave `webhook{ultimo,total}` no clientes.php, `frescorBadge()` em app-shared (âmbar >24h, vermelho >48h), badge do catálogo na aba Produtos + "pedidos ao vivo via webhook · último há X" na Clientes&Vendas (âmbar quando total=0). Guard de null conferido pelo curador. **Operator-gated**: visual logado pós-deploy. Aguardando merge |
+| 097 | Bot: transcricao.jsonl na LGPD — retenção 90d + APAGAR expurga o telefone do log | P2 | M | 091 | TODO |
+| 098 | Collector: 5 blindagens — falha de página ≠ fim da lista, itens preservados, sem UnboundLocal/NameError, IG com teto de retry | P2 | M | — | TODO |
+| 099 | CLAUDE.md do repo + README com bot/webhook + DEPLOY-AUTH com 7 papéis e deploy manual | P2 | S | (por último no lote) | TODO |
+| 100 | Teste de caracterização do upsert do webhook (caminho do dinheiro em PHP) | P2 | M | — | TODO |
+| 102 | Bot: TROCA o cupom — sai bemvindo15, entra LOP10 (10%, site inteiro, falas ditadas pelo operador) | P1 | S | 101 | **DONE (código, revisado — APPROVE) 2026-07-17** — commit `79127de` (topo da branch `worktree-lote-17-07-bot`). LOP10 conferido AO VIVO na LI: ativo, 10% porcentagem, validade 2028-12-31, sem valor mínimo, **quantidade 100** (⚠️ operador: subir na LI antes de escalar — padrão da casa é 999999), 1/cliente. Falas ditadas verbatim nos few-shots 7/16/17 (normalização mínima: minúsculo + "dá"); seção CUPOM LOP10 sem condição de primeira compra. Guarda: sanciona SÓ lop10 com SÓ 10% — curador re-provou 8 casos, incl. bemvindo15 (cupom antigo) BLOQUEADO como regressão e NATAL10-com-10% bloqueado (percentual certo, cupom errado). Selfcheck 22/22. ⚠️ Falta teste live + conferir 10% no checkout |
+| 101 | Bot: cupom bemvindo15 (15% primeira compra) no fechamento e na resistência — guarda sanciona SÓ ele | P1 | S/M | 092, 093 (empilha no worktree do bot) | **SUPERSEDED pelo 102** (decisão do operador 17/07: LOP10 10% site inteiro, "para termos uma margem") — a ESTRUTURA do 101 (seção+few-shots+guarda sancionadora) fica; só o cupom troca. **DONE (código, revisado — APPROVE) 2026-07-17** — commit `1fff510` (empilha sobre `e784239` na branch `worktree-lote-17-07-bot`). Cupom CONFERIDO no catálogo real: BEMVINDO15 ativo, 15% porcentagem, validade 2027-06-30, restante 2623, por_cliente 1. Seção CUPOM DE PRIMEIRA COMPRA + few-shot 7 reescrito (a fala velha "se rolar promoção eu te aviso" seria bloqueada pela guarda nova — saiu) + few-shots 16/17 sem URL (trava do grupo 21 mantida em 5). Guarda: cupom/desconto passa SÓ citando bemvindo15 sem percentual ≠15 — curador re-provou 8 casos (3 sancionados passam; 20%/NATAL10/bemvindo15-com-30%/promoção-solta bloqueiam). Selfcheck 22/22. Nota de comportamento: negação seca de promoção ("não tem promoção") sem citar o cupom AINDA bloqueia — intencional, o prompt sempre leva pro bemvindo15. ⚠️ Falta teste live (pedir desconto no 2º número) + conferir o cupom aplicando 15% no checkout | 
+
+| 103 | Produção com 5 etapas (remove "Entrega"; Estoque conclui a OP) | P1 | S | — | **DONE (código, revisado — APPROVE) 2026-07-17** — worktree `agent-a1ad2707edfcddf7e`, branch `advisor/103-producao-5-etapas` (base origin/main `4172b1b`), commit `00871a1`. Curador re-rodou: `php -l` + `node --check` OK, diff = só os 2 arquivos (−`'entrega'` dos dois arrays), `data_entrega` intacto (6 refs), grep `entrega`=0. Base do lote empilhado 104→106→105. Aguardando merge |
+| 104 | Token da OP (HMAC) + QR acima do CNPJ + gera ao salvar/PDF + QR na Produção | P1 | M | 103 | **DONE (código, revisado — APPROVE) 2026-07-17** — empilhado no worktree do 103, commit `5925e40`. Curador leu o diff inteiro + re-rodou: `php -l`×2 + `node --check` OK; `op_url()` HMAC-SHA256 20hex com guarda de segredo (null→sem QR); `save`/`get` devolvem, `list` intacto; `config.sample.php` formato `return[]`; `qrcode-generator` pinada síncrona; `getFichaData`→`{payload,op_url}` (2 chamadores atualizados), rename `payload`→`peek` no openPeek sem órfão; `exportPDF` salva antes do print. Escopo = 4 arquivos. ⚠️ Operador: setar `OP_TOKEN_SECRET`/`OP_BASE_URL` + calibrar `QR_BOX` visualmente. Aguardando merge |
+| 105 | Página pública `op.painelemaus.site` + endpoint por token (confirma setor/encarregado; Estoque→concluída) | P1 | L | 103, 104 | **DONE (código, revisado — APPROVE) 2026-07-17** — empilhado (topo da branch), commit `0ed8152`. Curador re-rodou: `php -l`×2 OK; `api/op.php` público SEM login/CSRF real (as 3 palavras só no comentário, 0 chamadas), gate = `op_token_ok`→`hash_equals` nas 2 rotas, etapa whitelisted, encarregado validado contra o setor (L60), obs≤500, `audit` em todo confirmar; `op.php` exige setor+encarregado (confirmar disabled até preencher, avisa campo faltando). Só 2 arquivos novos. **Operator-gated**: criar subdomínio no cPanel + testar scan ao vivo. Aguardando merge |
+
+> **Lote QR/OP EXECUTADO 2026-07-17** (`improve execute`): os 4 planos foram executados por subagentes `sonnet` **empilhados num único worktree** (`.claude/worktrees/agent-a1ad2707edfcddf7e`, branch **`advisor/103-producao-5-etapas`**, base `origin/main` `4172b1b`), 1 commit por plano (`00871a1`→`5925e40`→`7753e77`→`0ed8152`) + o ajuste `eeb2950` (aviso-ao-clicar na op.php), e **revisados um a um pelo curador** (escopo + diff lido + `php -l`/`node --check` re-rodados). **Todos APROVADOS.** Footprint total: **6 arquivos, +417/−15** (`api/ficha.php`, `app-ficha.js`, `ficha.php`, `config.sample.php` + novos `api/op.php`, `op.php`). `main` NÃO foi tocado, nada mergeado.
+>
+> **VALIDADO NO NAVEGADOR (Playwright, 2026-07-17)** — ambiente descartável (config via `PAINEL_CONFIG` + banco temp + `OP_TOKEN_SECRET` de teste, `.painel-data` real intocado), servido do worktree, login OTP dev, 0 erro de console. Provado ao vivo: **(104)** QR renderiza na folha A4 **acima do CNPJ** (77,8%/79,4% — screenshot), URL assinada bate com o token, QR aparece ao salvar e no peek da Produção; **(105)** endpoint público responde a token BOM **sem cookie** e 403 a token errado; a página abre pelo QR, identifica a OP, exige setor+encarregado (Confirmar travado só com o setor), confirma Estoque por Milena → **banco: status `concluida` + estoque por Milena + obs + audit `op_confirmar`**; **(106)** edição gera rascunho no localStorage, `beforeunload` dispara, modal "Ficha não salva" abre ao trocar, banner de restore reaparece no reload e restaura o campo. ✅ **Aviso-ao-clicar CORRIGIDO** (commit `eeb2950`, validado no navegador): o botão Confirmar agora fica **sempre ativo** e clicar com campo faltando avisa qual — sem nada → "Escolha o setor."; com setor sem encarregado → "Confirme o encarregado." (a linha anti-duplo-submit segue desabilitando só durante o envio).
+>
+> **MERGEADO + DEPLOYADO 2026-07-17.** Merge `--no-ff` no `main` (commit `0b8c5f7`, limpo, 6 arquivos +424/−15). Deploy **cirúrgico** (só os 6 arquivos QR/OP via lftp SFTP, NÃO o `web/` inteiro — preserva os snapshots de `web/data/`). Smoke em prod: `op.php`=200, `api/op.php`=403 "Link inválido" (vivo, segredo ainda vazio), `ficha.php`=302. Merge é **LOCAL** (não pushado pra origin).
+>
+> **ATIVADO EM PROD 2026-07-17 (sem subdomínio, decisão do operador).** `OP_TOKEN_SECRET` (openssl rand -hex 32) + `OP_BASE_URL=https://painelemaus.site/op.php` inseridos no `painel-config.php` de produção via SSH (get→patch→put, com backup .orig + restauração automática se o site quebrasse). Verificado: `login.php`=200 (site ok), `api/op.php` com token válido p/ id inexistente → **404** (não 403), provando que o HMAC valida com o segredo. **QR/OP está 100% no ar.** O segredo vive só no `painel-config.php` do server (não em collector/.env; nunca impresso).
+>
+> Restante **opcional**: (1) `git add -f` nos planos + push pra origin (merge está só local; deploy é lftp, não git); (2) subdomínio `op` depois — é só trocar `OP_BASE_URL`, e os QRs do domínio principal continuam válidos (op.php responde nos dois hosts); (3) calibrar `QR_BOX` fino.
+| 106 | Ficha: auto-save de rascunho + aviso ao sair sem salvar | P1 | M | — | **DONE (código, revisado — APPROVE) 2026-07-17** — empilhado no worktree do 103/104, commit `7753e77`. Curador leu o diff + re-rodou: `node --check` + `php -l ficha.php` OK; aditivo (não reescreveu `loadFicha`/`saveFicha` — só `clearDraft()` no ponto de convergência + 3 wraps `guardLeave`); `beforeunload`=1, `guardLeave`=4, `#modal-leave`=5; `applyPayload` standalone; `esc()` no banner; chave `walk_ficha_draft_v1` ≠ `walk_fichas_v1`. Escopo = 2 arquivos. **Operator-gated**: comportamento visual (save/restore/beforeunload/modal). Aguardando merge |
 
 Status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo) | REJECTED (com motivo).
+
+## Lote 2026-07-20 (improve deep — Produção com QUANTIDADE) → planos 108-111
+
+Gerados contra o commit `6eab868`. Fonte: pedido do operador (20/07, texto longo +
+3 imagens de referência) + a página `🧠 Planejamento - gpt` do Notion (o link
+compartilhado do ChatGPT **não abre por fetch** — exige JS/login; o texto veio pelo
+Notion via MCP). Recon: 3 agentes read-only em paralelo (fluxo produção/OP/QR;
+UI/navegação/tema; API/dados/backend) + leitura própria de todos os arquivos
+citados nos planos.
+
+**O problema em uma frase**: o painel responde só "onde está a ficha?" — o QR grava
+um booleano `{done, ts, por, obs}` ([`web/api/op.php:67`](../web/api/op.php)) e não
+existe registro de quantidade em lugar nenhum do sistema.
+
+### Decisões do operador (20/07) que os planos implementam
+
+| Pergunta | Decisão |
+|---|---|
+| Granularidade do apontamento | **Todos os setores por tamanho** (não só Corte/Costura) |
+| Ficha Emaús (sem quantidade fixa) | Marcílio digita **por tamanho**; a soma **vira a meta** para os setores seguintes |
+| Como o encarregado lança | **Soma o que fez hoje**; o sistema acumula (eventos append-only, permite gráfico diário) |
+| Acesso ao QR | **Continua público** (token HMAC), com **auditoria** de todo lançamento |
+| Meta do dia por setor | **Derivada das fichas em aberto e do prazo** (não capacidade fixa) — pertence ao Plano 112 |
+| Corte acima da meta | Registra o excedente e **avisa**; a meta dos demais setores **continua a da ficha** |
+| Divergência no Estoque | **Avisa, não bloqueia** — travar a expedição por erro de digitação alheio é pior |
+
+### Execução e status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 108 | Quantidade produzida por setor/tamanho — tabela append-only + API | P1 | M | — | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-a8127ac88c15f3cae`, branch `advisor/108-producao-apontamentos`, commit `17bc192`. Curador re-rodou os 8 done-criteria (php -l ×2, self-check `OK 108`, migration real via config temp→`producao_apontamentos`, greps), leu o diff inteiro (só os 2 arquivos in-scope, `web/op.php` intocado, rota pública sem `current_user`, `confirmar` íntegro) + TESTE FUNCIONAL das 4 funções PHP reais nos 2 cenários (cliente c/ excedente=2 no P; Emaús meta=corte). **Aguardando merge (decisão do operador).** |
+| 109 | Tela do QR aponta quantidade por tamanho (Corte define a meta do Emaús) | P1 | L | 108 | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-aa7e5a32909573d8f`, branch `advisor/109-qr-quantidade` (empilha no 108, parent `17bc192`), commit `d86afbb`. Curador re-rodou os done-criteria (php -l, node --check do JS inline `OK`, greps apontar/confirmar/qtd-wrap/esc = 1 cada), leu o diff inteiro (só `web/op.php`), confirmou os 5 pontos críticos: confirmar→apontar em ordem (falha do 2º não esconde o 1º), guard `dataset.bound`, `lerQtds` nunca NaN, `esc()` em todo dado novo, XSS pré-existente intocado (nem novas ocorrências). TESTE FUNCIONAL do `esc()` real: neutraliza payload `<img onerror>`. Operator-gated: teste live do QR em prod. **Aguardando merge.** |
+| 110 | Estoque confere a quantidade ao bipar (divergência visível) | P1 | M | 108, 109 | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-a43fb30f94bc0727d`, branch `advisor/110-estoque-confere` (empilha no 109, parent `d86afbb`), commit `446b170`. Curador re-rodou (php -l, node --check, self-check `OK 110`, greps), leu o diff (só `web/op.php`, aditivo), + TESTE FUNCIONAL do JS REAL de `calcDivergencia`: troca de tamanho (7/13 vs 10/10) acusa falta 3 E sobra 3 sem se cancelar. Escolha do executor de aninhar `#confere-wrap` dentro de `#qtd-wrap` = funcionalmente equivalente, aceito. GOTCHA do plano: a done-criteria `grep "function drawConfere"` dava 2 (casa `drawConferePrevia`) — CORRIGIDA no plano p/ `drawConfere(`. Operator-gated: teste live. **Aguardando merge.** |
+| 111 | Aba "Processos" na Gestão — relatórios e gráficos de produção | P1 | L | 108 | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-a1e5c0cd50482fe86`, branch `advisor/111-gestao-processos` (empilha no 110; partiu do main NOVO pós-merge do bot-mudo, base `d08b085`), commits `1e83b31`/`5d115cb`/`3b96ef8`. Curador re-rodou tudo (php -l ×3, node --check, self-check `OK 111`, greps incl. renderProcessos=4 e new Chart=0), leu os 4 diffs (aditivo; abas existentes intocadas; as 5 "remoções" no js = re-alinhamento do array). TESTES FUNCIONAIS: gate de permissão real (social/vendedor/ficha→403, admin/analitico/loja liberados) + query `por_tamanho` com JOIN (mesmo índice vira rótulo diferente por modelo: P vs 4) + IN com placeholders. GOTCHA do plano: done-criterion `renderProcessos` era 3, correto é 4 (2 chamadas nos handlers) — CORRIGIR no plano. **BUG PEGO NO TESTE LIVE (playwright, 20/07): `drawProcessos()` usava `box.innerHTML` sem declarar `box` (renderProcessos declara o seu local; drawProcessos é outra função) → `ReferenceError` em runtime, aba presa em "Carregando produção…". `node --check` não pega (referência, não sintaxe). CORRIGIDO: `const box = $('ges-body')` no topo, commit `e4ca3c6` na ponta `advisor/119` (ride-along no merge da pilha). Re-verificado live: 0 erros no console, charts renderizam.** Operator-gated (restante): navegador. **Aguardando merge.** |
+| 116 | Página "Painel Geral" — dashboard de produção pelas fichas | P1 | L | 108, 111 | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-a88985a2c157b4b88`, branch `advisor/116-painel-geral` (empilha no 118, base `5304fab`), commits `820da56`/`f6a0d68`/`174fcc1`. Curador re-rodou tudo (php -l ×3, node --check, self-check `OK 116`, greps incl. new Chart=0/nf.format=0/__rerender=1), leu os diffs (aditivo; roles.php +2 linhas; painel.php herdou Tailwind pinado do 118; `'resumo'=>$resumo` no json_out linha 231). TESTES FUNCIONAIS FORTES: gate duplo painel|processos (403 sem nenhum) + roteamento `default_page_for` por papel (admin/analitico/loja→painel; social/membro→organico; ficha→ficha; vendedor→gestao; social→403) + **META DO DIA rodando no ENDPOINT REAL** (corte 8/dia abate o feito, costura 20/dia, produzidas_hoje=60). Cortados (Atividades/Colaboradores) ausentes. Operator-gated: navegador. **Aguardando merge.** |
+| 117 | Navegação em sidebar agrupada (Tráfego; Gestão desce do topo) | P1 | M | 116 | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-a58d0f3a6112557cf`, branch `advisor/117-nav-agrupada` (empilha no 116, base `174fcc1`), 5 commits `507a0e8`..`68e652f`. Curador re-rodou tudo (php -l ×4, node --check ×3, self-check `OK 117` não-regressão de permissão, greps ges-menu/buildGesMenu/ges-btn/PAGE_META=0, topnav/buildTopNav/nav_script no admin=1). Escopo = 7 arquivos; ACCESS/GESTAO_SUB/PAGE_META = 0 remoções (permissão intocada). TESTE FORTE: **nav_script REAL por papel** (admin 6 págs+Gestão 5 abas; social Tráfego+Gestão só Tráfego×Vendas; membro só Orgânico; ficha só Ficha; vendedor Gestão 2 abas sem Tráfego) + CSRF do admin: `nav_script` na linha 171 ANTES de app-shared.js (172) e emite `window.__CSRF` (salvar usuário sobrevive). Menu duplicado do admin eliminado. Operator-gated: navegador. **Aguardando merge.** |
+| 118 | Tema roxo-escuro minimalista + pin do Tailwind | P1 | M | — | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-a12b5f8996444808b`, branch `advisor/118-tema-roxo-escuro` (empilha no 111, base `3b96ef8`), 4 commits `e9c1d9f`/`67cb34e`/`4bea09b`/`5c13abc`. Curador re-rodou tudo (node --check ×2, php -l em todos, pin 0/11, estrelas off, escala ink nova, color-scheme light intacto), leu os diffs: `html.light` BYTE-A-BYTE intocado, `brand.*` intocado, theme.css só `:root`+linha #stars, app-shared.js só a const C (mesmas chaves). Escopo = 14 arquivos exatos. GOTCHA (corrigido no plano): eram 11 arquivos TRACKED, não 12 — `web/ficha-preview.html` é gitignored e não está no worktree; a verificação adversarial contou o disco (12), o worktree conta 11 (`git grep`). 1º executor parou certo. **Validação de COR = operador no navegador.** **Aguardando merge.** |
+| 119 | Filtro de período do Cupom (7/30/90/Tudo + personalizado) | P2 | S | — | **DONE (código, revisado — APPROVE) 2026-07-20** — worktree `agent-a16de7872dfa7b250`, branch `advisor/119-cupom-periodo` (empilha no 117, base `68e652f`), commits `7bf873b`/`30ddfc6`. Curador re-rodou (php -l, node --check, self-check `OK 119`, greps). Escopo = 2 arquivos; filtro `origem <> 'seed'` = 0 no diff (intocado). `${cupRange}` foi na `aria-label="Janela"` (cupons), não na "Período". TESTE FUNCIONAL da query REAL: intervalo custom com teto inclusivo (`substr(...,1,10)`) pega o pedido das 14:30 do último dia; janela Tudo (ate=null) preserva o backfill 2015. GOTCHAs do plano (corrigidos): done-criteria `origem<>seed`=1 e `custom,Personalizado`=1 estavam errados (no contexto empilhado são 2 — o 111/Processos já usa `custom`); comentário `070/115`→`070/119`. Executor rastreou cada divergência a expectativa minha errada, não a defeito. **Aguardando merge.** |
+
+> **Nota de numeração**: os quatro planos de UI foram escritos primeiro como
+> 112-115, mas **112-115 já estavam ocupados** por um lote do bot (allowlist
+> `@lid`, guarda, rejeição, `.gitignore` — seção logo abaixo). Renumerados para
+> **116-119** para manter a sequência monotônica. Os arquivos e todas as
+> referências cruzadas já refletem os números novos.
+
+**Ordem obrigatória do núcleo**: 108 → 109 → 110. O 111 só depende do 108.
+
+**Ordem da camada visual/nav**: **118 primeiro** (a paleta, para tudo nascer
+certo) → **116** (Painel Geral; estende o `api/producao.php` que o 111 cria) →
+**117** (agrupa a nav; precisa que o item "Painel Geral" exista). O **119** é
+independente de todos — pode sair a qualquer momento.
+
+Grafo: `108 → {109 → 110, 111 → 116 → 117}`; `118` antes de `116`; `119` solto.
+
+**Verificação já feita nesta sessão**: os 6 self-checks embutidos (108, 110,
+111, 116, 117, 119) foram extraídos e rodados com `php -d zend.assertions=1` —
+**todos imprimem `OK`**. Inclui o de não-regressão de permissão do 117 (prova que
+nenhum papel ganha/perde página) e o da meta-do-dia do 116 (excedente não vira
+meta negativa, sem divisão por zero). O 109 e o 118 não têm self-check numérico
+(são UI/CSS) — seus gates são `php -l`/`node --check` + validação visual do operador.
+
+## Lote 2026-07-20 — Bot mudo: por que a pergunta sobre promoção morreu (112-115)
+
+Gerados pela skill `improve` (`deep`) contra o commit `6eab868`. Gatilho: o
+operador perguntou "o que está em promoção?" no WhatsApp e o bot não respondeu.
+
+**Causa raiz, provada no log** `whatsapp-bot/data/transcricao.jsonl`: a mensagem
+nunca chegou ao LLM. Foi descartada pela allowlist porque chegou com identidade
+`@lid` em vez de telefone. Três tentativas do mesmo LID, em três dias
+(17/07 "oi", 18/07 "oq tá promoção?", 20/07 "o que está em promoção?"), todas com
+`"ignorada":true` — que só é escrito em `src/index.js:232`, a checagem de allowlist.
+No total, 5 das 9 mensagens de cliente descartadas eram identidades `@lid`.
+
+**Segunda causa, no mesmo caminho**: mesmo que a mensagem tivesse passado, a
+guarda de saída bloqueia qualquer resposta honesta sobre promoção. Verificado
+executando `filtrarSaida` contra o código atual — "não tem promoção rolando
+agora" → `oferta_inventada`. O bot só podia mentir ou ser barrado.
+
+**Diagnóstico anterior corrigido**: a sessão de 18/07 concluiu que a causa eram
+os erros "Bad MAC" do libsignal. Não era. O bot respondeu normalmente ao telefone
+`5511913494981` 21 segundos antes da pergunta que morreu — a descriptografia
+estava funcionando. Aqueles erros são ruído, não a causa desta queixa.
+
+### Execução e status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 112 | Allowlist aceita identidade `@lid` + rejeição visível no console | P0 | S | — | REVISADO ✓ (aguarda merge — branch `advisor/112-115-bot-mudo`) |
+| 113 | Guarda para de bloquear a negação honesta de promoção | P0 | S | — | REVISADO ✓ (aguarda merge) |
+| 114 | Rejeição não tratada deixa de matar o processo do bot | P1 | S | — | REVISADO ✓ (aguarda merge) |
+| 115 | `.gitignore` cobre backups de `auth/` e `data/` do bot | P1 | S | — | REVISADO ✓ (aguarda merge) |
+| 120 | Resolver `@lid` → telefone (identidade unificada, via `onWhatsApp`) | P0 | M | 112 | REVISADO ✓ (aguarda merge) commit `a304fe3` |
+
+**Executados 2026-07-20** por executor em worktree, revisados pelo advisor
+(diff lido linha a linha, critérios de aceite re-rodados: `npm test` 24 OK / 0 FAIL,
+`ok 7/7`, `ok 11/11`, `.gitignore` 4/4). Branch `advisor/112-115-bot-mudo`, 4 commits
+`de352cc..729e670` sobre `5ecec58`. **Não mergeado — aguarda decisão do operador.**
+Depois do merge do 112: acrescentar a identidade `lid:...` na `BOT_ALLOWLIST` do `.env`
+e reiniciar o bot (sem isso o código está certo mas o chat @lid segue mudo).
+
+**Dependências**: nenhuma entre eles. Mas 112, 113 e 114 tocam
+`whatsapp-bot/test/selfcheck.js`, e 112 e 114 tocam `whatsapp-bot/src/index.js` —
+então **execute em sequência no mesmo branch**, não em worktrees paralelas, senão
+os merges conflitam. Cada plano manda o executor recalcular o próximo número de
+`grupo()` livre em vez de presumir, justamente por causa disso.
+
+**Ação do operador depois do 112**: o código sozinho não faz o bot voltar a
+responder naquele chat. É preciso acrescentar a identidade `lid:...` na
+`BOT_ALLOWLIST` do `.env` e reiniciar. O plano 112 faz o bot imprimir no console
+a string exata pra colar. **O plano 120 torna isso desnecessário** — resolve o LID
+a partir do telefone automaticamente, então basta o telefone na allowlist.
+
+**Plano 120 (adicionado 2026-07-20)**: resolve `@lid`→telefone de vez. Causa raiz
+PROVADA ao vivo com probe read-only: `sock.onWhatsApp(telefone)` do Baileys 6.7.23
+devolve o LID real. Os 3 telefones da allowlist resolveram pros LIDs — incluindo
+`4574307954817`, o LID exato da pergunta "o que está em promoção?" que morreu. O bot
+passa a descobrir o LID no boot e canonizar toda `@lid` conhecida pro telefone
+(allowlist, histórico e handover deixam de dividir). Telefone é a identidade canônica
+(integra com painel/clientes/cupons). Aplicado no mesmo branch, DEPOIS de 112-115.
+
+### Achados considerados e NÃO planejados neste lote
+
+Levantados e confirmados na auditoria, deixados fora por decisão de escopo do
+operador (fecharam-se só #1, #2, #5 e #12). Não re-auditar — planejar quando quiser:
+
+- **Preço errado por falta de `tabela_precos`**: bot cota R$198 numa peça de R$88.
+  Risco CDC art. 30, é o próximo mais urgente.
+- **Trava de crise permanente**: `crise.js:5` tem `morreu|luto|uti` soltos no regex,
+  então "meu celular morreu" trava o cliente pra sempre; `soltarCrise` existe em
+  `persistencia.js:98` e nenhum código chama — soltar exige editar o SQLite na mão.
+- **Rate limiter conta mensagem rejeitada**: o teto de 30/h nunca destrava.
+- **Cota diária global em UTC**: 200 chamadas/dia viram silêncio até 21h de Brasília.
+- **`apagar|sair|parar|stop` = opt-out permanente**, sem resposta e sem volta.
+- **`quebrarMensagem` corta na 3ª linha** (`humano.js:14`): resposta de 4 linhas
+  perde o link do produto, e `index.js:165` salva o texto completo — o histórico
+  afirma que o bot mandou um link que nunca saiu.
+- **Timers capturam socket morto** depois de reconexão.
+- **Sem credencial da Loja Integrada**, o bot fica educado e inútil, sem log.
+- **Bot morre junto com o terminal** — não tem supervisor. É operacional, não código.
+
+## Plano 121 — Preço promocional (CDC art. 30) — 2026-07-20
+
+Root cause PROVADO ao vivo na API da LI: `loja_viva.js:50` tinha a precedência
+invertida (`preco_cheio ?? preco_promocional`), então o bot cotava o preço "de"
+(cheio) numa peça em promoção. Ex. real: camiseta brasil, cheio R$158 / promo R$98 —
+o cliente paga 98, o bot dizia 158. 5 de 40 produtos amostrados estavam em promoção.
+Semântica confirmada: `preco_promocional` é `null` sem promoção. Fix: promocional
+primeiro + guard `> 0` (evita cotar R$0). Contra o `main` `3556133`.
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 121 | Bot cota o preço promocional, não o cheio (CDC art. 30) | P0 | S | — | DONE ✓ MERGEADO+PUSHADO (`e259308`), provado end-to-end (pecaViva→R$98) |
+| 122 | Grupo 15 do selfcheck usa LID único, não o LID real do operador | P0 | S | — | DONE ✓ MERGEADO+PUSHADO, selfcheck verde no main com banco populado |
+| 123 | Crise sem falsos positivos + descarte visível + release manual | P0 | M | — | DONE ✓ MERGEADO+PUSHADO (`3f1a1cb`), bot no ar; bateria 54/54 (0 FP, 0 perdidas) |
+
+**123 (crise)**: `crise.js:5` disparava em frases banais (`morreu`, `luto`, `terminal`,
+`abuso`, `me bate` soltos) — 8 falsos positivos reproduzidos, travando cliente pagante
+pra sempre; `soltarCrise` órfão (sem release); `index.js:291` descartava msg de travado
+sem logar. Fix: regex refinado (VALIDADO pelo advisor: 0 FP / 0 perdidas em bateria de 54
+frases), log `msg_em_crise`, e `soltar-crise.js` (release manual — operador decidiu: trava
+nunca solta sozinha). Contra `main` `e259308`.
+
+**122 apareceu ao mergear o 121**: o grupo 15 do selfcheck hardcodava o LID real do
+operador (`4574307954817`) pra testar o fallback `lid:<id>`. Desde o 120 o bot resolve
+esse LID pro telefone no boot (grava em `lid_telefone`, mesmo SQLite do selfcheck), então
+`identidadeLid` devolve o telefone e o grupo 15 falha no main (banco populado). Código de
+produção CERTO; teste frágil. Fix: grupo 15 usa LID único por `RUN`. **Não pushar o 121
+até o 122 deixar o selfcheck verde.**
+
+### Verificação (não há suíte neste repo)
+
+Nenhum PHPUnit, PHPStan, eslint ou typecheck existe. Os gates de todos os quatro
+planos são `php -l` + `node --check` + um self-check com `assert` por plano
+(`plans/scratch/selfcheck-1NN.php`), no estilo dos self-checks Python do
+`collector/`. Três planos são **operator-gated** no teste ao vivo: `OP_TOKEN_SECRET`
+e `OP_BASE_URL` **não existem** em `.painel-config.php` nem em
+`.painel-config.prod.php` (vivem só no servidor, setados via SSH em 17/07), então
+o executor **não consegue** exercitar o QR de ponta a ponta localmente. Todos os
+planos instruem explicitamente a **não** inventar segredo nem desabilitar a
+validação de token para contornar isso.
+
+### Achados de segurança levantados no recon (fora do escopo destes planos)
+
+- **`web/.htpasswd` versionado no git** com hashes de senha HTTP Basic
+  (confirmado por `git ls-files`). O arquivo não é mais usado — o `.htaccess`
+  migrou para sessão PHP — mas as credenciais estão no histórico. **Recomendação:
+  remover do índice e rotacionar.** Merece plano próprio.
+- **XSS pré-existente em `web/op.php:119-120`**: `d.op.cliente` e `d.op.nome` são
+  injetados via `innerHTML` sem escape. O Plano 109 adiciona um helper `esc()` e o
+  usa em todo código novo, mas **deixa as duas linhas antigas intactas de
+  propósito** (não misturar correção de segurança com feature). Merece plano próprio.
+- **`fichas.processo` é read-modify-write sem transação** (`web/api/op.php:63-77`) —
+  dois setores confirmando ao mesmo tempo podem perder um registro. O desenho
+  append-only do Plano 108 evita o problema para quantidade, mas o `processo`
+  continua exposto.
+- **Tailwind via CDN sem versão pinada** em 10 páginas — um bump upstream muda o
+  visual sem commit local. Relevante antes de qualquer redesign.
+
+### Camada de UI — ESCRITA (planos 116-119, renumerados de 112-115)
+
+Os quatro foram escritos na mesma sessão e verificados adversarialmente. Notas
+técnicas que sobrevivem:
+
+- **116 — Painel Geral** (estilo da imagem 2: cards do dia, produção por setor,
+  evolução, meta do dia, mapa Kanban da fábrica; **sem** Atividades Recentes e
+  **sem** Top Colaboradores). "Top Colaboradores" é impossível hoje de qualquer
+  forma — o encarregado é derivado 1:1 do setor (`OP_ENCARREGADOS`,
+  `web/api/op.php:12-18`), então um ranking de pessoas seria idêntico ao de
+  setores. Meta do dia = derivada das fichas em aberto e do prazo (rateio do que
+  falta pelos dias corridos até a entrega), decisão do operador.
+- **117 — Navegação em sidebar agrupada** (Painel Geral · Tráfego › Orgânico +
+  Anúncios · Gestão › subitens · Ficha Técnica · Administrador). Consolida a
+  duplicação do menu do `admin.php` (que montava nav em PHP). Muda o contrato de
+  `window.__NAV` (tuplas → árvore). **Não** muda permissão — só apresentação.
+- **118 — Paleta roxo-escuro minimalista** + pin do Tailwind (`3.4.17`) em 12
+  lugares. A cor já é centralizada em 3 pontos (`theme.css`,
+  `tailwind-config.js`, `app-shared.js`); o modo `html.light` fica intocado.
+- **119 — Filtro de período do Cupom** (7/30/90/Tudo + personalizado); hoje só
+  30/90/Tudo em `web/app-gestao.js:458`.
+
+### Considerado e rejeitado (não re-auditar)
+
+- **Extrair um `inc/shell.php` compartilhado** (o `<head>` + sidebar + drawer estão
+  duplicados literalmente em 8 arquivos): rejeitado como pré-requisito do
+  redesign. Cor e links de nav **já são centralizados** (`theme.css` +
+  `roles.php`/`buildTopNav`), então nem o Plano 114 nem o 113 precisam dele —
+  fazê-lo agora só arriscaria quebrar 8 páginas de uma vez. Fica como dívida.
+- **Meta do dia como capacidade fixa por setor** (sugestão do GPT): rejeitada pelo
+  operador em favor da meta derivada das fichas em aberto e do prazo.
+- **Bloquear o fechamento da OP quando o Estoque acusa divergência**: rejeitado —
+  paralisaria a expedição por erro de digitação de outro setor.
+
+## Lote 2026-07-17c (improve deep — QR/OP na Ficha de Produção) → planos 103-106
+
+Gerados contra o commit `42eff47`. Fonte: pedido do operador (17/07) + print da aba
+Produção + conversa da Milena com o GPT (o link estava atrás de login; o pedido em
+texto foi suficiente). Recon focado (3 agentes read-only: formulário/A4/CNPJ,
+aba Produção/backend, infra/auth/deploy/subdomínio) + leitura própria de todos os
+arquivos citados. **Nenhum código foi tocado** — só planos. Variante `plan <description>`
+(o operador já sabia o que queria).
+
+### Pedido → plano
+| Pedido do operador | Plano |
+|---|---|
+| Apagar "Entrega" dos processos; quando o Estoque confirma, a OP já entra em Concluídas | **103** |
+| QR pequeno da OP **acima do CNPJ** em cada ficha; gera ao **salvar** ou **exportar PDF**; QR também visível na aba Produção; começa a valer nas próximas fichas | **104** |
+| QR abre uma página pública (o operador pediu **subdomínio**) com o design do painel: escolher **setor** (obrigatório) + **encarregado** (obrigatório) + **observação**; Confirmar só habilita com tudo preenchido, avisa o campo que falta; ao confirmar, preenche data+nome e muda a etapa; parte manual continua funcionando | **105** |
+| Salvar automaticamente como rascunho; aviso ao sair sem salvar com opção salvar/sair | **106** |
+
+### Descobertas do recon que moldaram os planos
+- **O CNPJ não é elemento do DOM** — está gravado na arte da placa v3 (`ficha_walk_2026v3_plate.png`, canvas 2480×3508), canto inferior-direito (~`t3054`). "Acima do CNPJ" = **coordenada calibrável** na faixa branca (proposta `QR_BOX {l:1970,t:2730,w:280,h:280}`), no padrão do `PRIO_BADGE` que o operador já afinou por pixel-scan.
+- **Export PDF = `window.print()` puro** (sem jsPDF/html2canvas) → a lib de QR tem que ser **síncrona** (`qrcode-generator`, pinada) e o QR já estar no `#print-root` antes do print.
+- **As etapas vivem em 2 arrays espelhados** (`app-ficha.js:9-16` e `api/ficha.php:13`); `status='concluida'` é derivado (`doneCount===count`). Tirar `entrega` faz o Estoque fechar a OP sozinho — sem tocar na derivação.
+- **Token sem migração:** HMAC do `id` (`hash_hmac`+segredo do `CFG`, padrão do `webhook_loja_pedido.php`); o servidor calcula e devolve a URL pronta pro cliente montar o QR. Zero coluna nova.
+
+### Decisões (assumidas do código / a confirmar pelo operador)
+1. **Subdomínio `op.painelemaus.site` = desenho principal** (pedido + segurança). O cookie de sessão do painel é **host-only** (`inc/auth.php:38`, `domain=''`) → não vai pro subdomínio: a página pública fica isolada da sessão autenticada. Recomendação de menor atrito: subdomínio apontando pro **mesmo docroot** (`op.php` responde nos dois hosts, nenhum QR morre se a base mudar). Docroot próprio (isolamento total de arquivos) fica como opção mais dura. **A criação do subdomínio é passo de cPanel** (operador, ou o Claude dirige pelo navegador com o operador logado) — a skill `improve` só escreve planos, não mexe em infra.
+2. **URL base configurável** (`OP_BASE_URL` no `painel-config.php`) — QR impresso é difícil de reverter; a base fica num lugar só.
+3. **"Estoque confirma → concluída"** mantém a regra atual "todas as 5 done → concluída" (Estoque é a última). Alternativa "Estoque força concluída mesmo com etapa pulada" fica como troca de 1 linha, **só com decisão explícita** (a atual evita marcar pronta escondendo furo).
+4. **Encarregados hardcoded no servidor** (autoritativo): corte=Marcílio, estamparia=Kelvin, costura=Edileuza, arremate=Alessandra, estoque=Milena. A página só exibe o que o servidor manda; o nome é validado contra o setor.
+
+### Ordem recomendada
+**103 → 104 → 105**, com **106** logo depois do 104. **Não paralelizar** 103/104/106
+(todos tocam `app-ficha.js`); 105 são arquivos novos (`op.php`/`api/op.php`), pode ir
+depois que 103+104 estiverem no lugar. Deploy dos arquivos novos via
+`deploy/deploy-manual.sh` (tem `--transfer-all`).
+
+### Passos do operador (fora do código)
+- Setar `OP_TOKEN_SECRET` (`openssl rand -hex 32`) e `OP_BASE_URL` no `painel-config.php` (dev + prod).
+- Criar o subdomínio `op` no cPanel (docroot = `public_html`) + AutoSSL.
+- Calibrar o `QR_BOX` visualmente (deve ficar acima do "cnpj:", sem sobrepor nada).
+
+---
+
+## Lote 2026-07-17 (improve deep — contexto do bot + auditoria de integração bot↔painel)
+
+Pedido do operador: (1) resolver o bug de contexto marcado em 16/07 → **plano 088** (executado);
+(2) verificar se o bot está completamente conectado ao painel (clientes/produtos/variações do
+próprio painel, sem duplicar) → auditoria com 2 agentes (inventário do painel + mapa de dados do
+bot). Veredito de conformidade: **produtos/variações OK** (loja.json + LI ao vivo, credencial do
+collector reusada); **clientes NÃO conectado** (→ plano 090); **restos do design antigo** (→ plano
+089, executado). Achados vetados fora do escopo de plano imediato:
+- **[SEC-01]** `web/data/loja.json` e `collector/data/loja_cache.json` estão TRACKED no git com
+  PII de clientes (nomes, emails, CEP) — repo GitHub **privado** (`loponte/coletivo-emaus-dashboard`),
+  o que reduz mas não elimina o problema (histórico permanente). Fix envolve `git rm --cached` +
+  gitignore + possível purge de histórico — decisão do operador.
+- **[FRESH-01]** Coleta automática LOCAL parada: launchd `com.emaus.dashboard.daily` carregado mas
+  `runs = 0` (nunca rodou desde o boot); `loja.json`/`clientes.sqlite` parados desde 14/07 (o
+  refresh de 14/07 foi manual). O bot fica com índice de nomes velho (estoque/preço seguem frescos
+  via `pecaViva`). Somado ao Actions quebrado (billing), NENHUMA coleta roda sozinha hoje.
+- **[FRESH-02]** O plist de sync 10min (`com.emaus.clientes.sync`) existe no repo mas não está
+  instalado em `~/Library/LaunchAgents/`.
+- **[DEBT-01]** ~200 MB de cópias stale (`clientes.pre-backfill-2026-07-10.sqlite` + 4 sqlite em
+  `.claude/worktrees/*`) — limpeza manual barata.
+- **[DEBT-02]** Cliente da API LI implementado em 3 linguagens (Python collector / PHP webhook /
+  JS bot) — tradeoff aceito do split de linguagens; não vale unificar, vale documentar o contrato.
+
+## Lote 2026-07-17b (improve deep — varredura COMPLETA painel+bot) → planos 091-100
+
+Gerados contra o commit `254a080`. Auditoria com 4 agentes read-only (bot,
+painel PHP/JS, collector Python, testes/DX/docs; ~479k tokens lidos) + vetagem
+achado a achado pelo curador na fonte (incl. 1 prova em runtime: a guarda
+bloqueia a fala de identidade — plano 092). 18 achados confirmados → 10 planos.
+
+**Decisões do operador registradas (17/07):**
+- **Fonte da verdade dos dados = disco/servidor via lftp, NUNCA o git** ("vamos
+  esquecer o que está no git"). O SEC-01 antigo (PII no histórico do git) fica
+  ENCERRADO por decisão — não re-auditar.
+- Tempo real: prioridade é o que o WEBHOOK cobre sozinho (pedidos/clientes já
+  são ao vivo no servidor); snapshots (loja/orgânico/ads/ga4/cupons-catálogo)
+  seguem 1×/dia e ganham IDADE VISÍVEL (plano 096) em vez de mais automação.
+
+**Considerados e rejeitados (não re-auditar):**
+- **PERF-01** (run_ads refetcha criativos/status 5×/coleta): real, mas o custo é
+  latência de um batch 1×/dia — não vale o refactor agora.
+- **DEBT-01** (loja.php aposentada + studio.php ocultos porém deployados):
+  apagar depende de decisão do operador (bookmarks/hábito); documentado no 099.
+- **SEC-02 parcial**: o caminho 502 (falha de envio de e-mail) também revela
+  existência de conta — aceito (UX de falha real vale mais; allowlist é pequena).
+
+**Pendências OPERACIONAIS (não são código; o operador precisa fazer):**
+- Religar o launchd diário (`com.emaus.dashboard.daily`, runs=0 desde 17/06) e
+  instalar o sync 10min (`automation/com.emaus.clientes.sync.plist` →
+  `~/Library/LaunchAgents/`) — sem isso loja.json/orgânico/ads envelhecem (o 096
+  torna isso VISÍVEL, não o conserta). Possível clique de Full Disk Access.
+- Pushar os commits locais 085-089 (`origin/main` está 5 commits atrás).
+- Corrigir na LI os 6 cupons com quantidade=1 (nota do Plano 070, ainda aberta).
+
+**Ordem recomendada:** trilho bot **091 → 092 → 093** (mesmo worktree, empilhados)
+e **097** depois; trilho painel **094 → 095 → 096** (096 por último — divide
+arquivos com os dois); **098** e **100** independentes a qualquer momento;
+**099** (docs) por último, documentando o estado final.
 
 > **🚨 Achado operacional do Plano 070 (2026-07-13) — não é código, é ação na Loja Integrada:**
 > `IGOR10`, `PAULIN10`, `ZAMPARO10`, `KELVIN10` e `JESUS10` (criados em 11/07) foram cadastrados
@@ -465,3 +880,28 @@ feita — v3 no ar), e toda a seção 🟢 futura (bot, Shopify, infra) — cont
   proxy ao vivo fica como evolução documentada.
 - **AI por janela em 3 chamadas separadas**: rejeitado em favor de **1 chamada
   multi-janela** (mesmo custo, tudo atualiza) no Plano 004.
+
+## Plano NOVO 2026-07-14 — Bot de WhatsApp / SDR (071)
+
+Pedido do operador: "criar e pensar em um projeto" pro bot de WhatsApp/SDR
+humanizado descrito na visão do produto (`Planejamento — Painel, Vendas &
+Automação`, seção 11). Escrito via `improve plan <description> deep` — sem
+auditoria, só recon + especificação (o pedido já vinha com requisitos claros:
+roda localmente primeiro, redireciona qualquer assunto pra venda com
+engenharia social, venda sempre fecha no site).
+
+Única decisão de arquitetura que não dava pra resolver lendo o repo — como o
+bot se conecta ao WhatsApp — foi perguntada ao operador antes de escrever o
+plano: **não-oficial via QR code** (tipo Baileys), não a API oficial da Meta.
+Ver `plans/071-bot-whatsapp-sdr-humanizado-prototipo.md` para a justificativa
+completa e os trade-offs da opção descartada.
+
+**Escopo do 071 é deliberadamente menor que a visão inteira**: só o núcleo
+reativo (conversa humanizada + redirecionamento pro site), testável num
+número de teste, sem tocar dado real de cliente. O resgate proativo de
+inativos — a parte mais valiosa da visão original ("bot vai pegar esses
+caras", reunião 30/06) — fica de fora até os planos `029`/`030`/`033`
+("Vendas + Clientes redondos") estarem prontos e até existir uma decisão
+explícita de LGPD sobre contato frio via WhatsApp. Não escrevi planos
+separados para essas fases futuras (o operador não pediu ainda) — só deixei
+mapeadas nas "Maintenance notes" do 071 pra não se perderem.
