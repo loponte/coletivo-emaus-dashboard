@@ -30,6 +30,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
 const MSG_OPTOUT = 'beleza, não te mando mais nada por aqui. se um dia mudar de ideia, é só escrever "voltar".';
 const MSG_VOLTOU = 'que bom te ver de volta! me conta, como posso te ajudar?';
+// Pede pra apagar SEM a palavra exata. Exige verbo + objeto ("limpar a conversa"), nunca o verbo
+// sozinho: "quero limpar o guarda-roupa" não pode virar oferta de exclusão de dados.
+const PEDE_APAGAR = /\b(apagar|apague|apaga|limpar|limpe|limpa|deletar|delete|deleta|excluir|exclua|exclui|zerar|zera)\b[^.!?]{0,40}\b(conversa|convers[ãa]o|hist[óo]rico|mensagens|dados|tudo|chat)\b/i;
+const MSG_COMO_APAGAR = 'consigo sim! pra apagar é só me mandar a palavra "apagar" sozinha, ' +
+  'numa mensagem só dela... aí eu apago a conversa inteira e paro de te mandar mensagem. ' +
+  'se depois mudar de ideia, escreve "voltar" que eu volto.';
 const SYSTEM_PROMPT = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
 
 // Rede de segurança: os caminhos conhecidos são tratados um a um, mas o node 24 mata o
@@ -367,6 +373,19 @@ async function start() {
         continue;
       }
       if (excedeuLimiteTelefone(r.telefone)) { logarAlto({ evento: 'limite_msg_hora', telefone: r.telefone }); continue; }
+      // PEDIU PRA APAGAR, mas não com a palavra exata ("quero limpar a conversa"). O modelo NÃO
+      // tem como apagar nada — e, deixado por conta dele, ele MENTE: ao vivo em 21/07 respondeu
+      // "claro, já apaguei tudo aqui" com os 20 registros intactos no banco. Afirmar exclusão de
+      // dado que não foi excluído é grave (LGPD), então esta resposta é do CÓDIGO, fixa, e só
+      // ENSINA a palavra — apagar de verdade continua exigindo o comando exato, porque apagar
+      // por engano é irreversível.
+      if (PEDE_APAGAR.test(r.texto ?? '')) {
+        salvarTurno(r.telefone, 'user', limparEntrada(r.texto));
+        await enviar(sock, msg.key.remoteJid, MSG_COMO_APAGAR);
+        salvarTurno(r.telefone, 'assistant', MSG_COMO_APAGAR);
+        logarAlto({ evento: 'pediu_apagar_sem_comando', telefone: r.telefone });
+        continue;
+      }
       if (!r.texto) { await enviar(sock, msg.key.remoteJid, MSG_SEM_AUDIO); continue; }  // áudio: pede escrito
       agendar(r);
       } catch (e) {

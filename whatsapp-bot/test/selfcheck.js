@@ -861,5 +861,41 @@ grupo(35, 'promessa: o código promete e cumpre inline; ninguém promete sem que
   assert.match(MSG_VOU_OLHAR, /já te respondo/, 'a promessa do código deveria dizer que volta');
 });
 
+// --- 36. pedido de apagar sem a palavra exata: o CÓDIGO ensina, o modelo não finge que apagou ---
+grupo(36, 'apagar: intenção detectada ensina o comando; nada é apagado por frase solta', () => {
+  const src = fs.readFileSync(path.join(url.fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'index.js'), 'utf8');
+  const RE = new RegExp(src.match(/const PEDE_APAGAR = \/(.+?)\/i;/)[1], 'i');
+  const COMANDO = /^\s*(apagar|sair|parar|stop)\s*$/i;
+
+  for (const t of ['quero limpar a conversa', 'pode apagar meu histórico?', 'apaga tudo aí',
+                   'quero excluir meus dados', 'deleta essa conversa por favor', 'limpa o chat'])
+    assert.ok(RE.test(t), `deveria detectar pedido de apagar: ${t}`);
+  // verbo sozinho NÃO basta: exige o objeto, senão "limpar o guarda-roupa" virava exclusão
+  for (const t of ['quero limpar o guarda-roupa', 'tem camiseta pra limpar a alma?', 'zera o frete?'])
+    assert.ok(!RE.test(t), `não pode detectar pedido de apagar em: ${t}`);
+  // a palavra exata continua caindo no comando REAL (que apaga), não na instrução
+  assert.ok(COMANDO.test('apagar'), 'a palavra sozinha tem que ser o comando real');
+
+  // a instrução NÃO pode apagar nada: só `apagar(` do comando exato mexe no banco
+  const trecho = src.slice(src.indexOf('PEDE_APAGAR.test'), src.indexOf('PEDE_APAGAR.test') + 700);
+  assert.ok(!/\bapagar\(/.test(trecho), 'o caminho da instrução não pode chamar apagar()');
+  // e o texto que ele manda não pode AFIRMAR que apagou — foi a mentira ao vivo de 21/07
+  const MSG = src.match(/const MSG_COMO_APAGAR = '([\s\S]+?)';/)[1].replace(/'\s*\+\s*\n\s*'/g, '');
+  assert.ok(!/j[áa] apaguei|apaguei tudo|pronto,? apagad/i.test(MSG),
+    `a instrução não pode dizer que apagou: ${MSG}`);
+  assert.match(MSG, /"apagar"/, 'a instrução precisa dizer QUAL é a palavra');
+
+  // ordem dos guardas: crise e handover vêm ANTES (segurança e o Lucas ganham), antiban também
+  const iHandover = src.indexOf('if (humanoNoComando(r.telefone))');
+  const iCrise    = src.indexOf("if (ehCrise(r.texto ?? ''))");
+  const iLimite   = src.indexOf('if (excedeuLimiteTelefone(r.telefone))');
+  const iApagar   = src.indexOf('if (PEDE_APAGAR.test');
+  assert.ok(iHandover < iApagar, 'não pode falar por cima do Lucas');
+  assert.ok(iCrise < iApagar, '"quero apagar tudo" em crise tem que cair na crise, não na instrução');
+  assert.ok(iLimite < iApagar, 'a instrução tem que respeitar o teto por telefone (antiban)');
+
+  assert.ok(VOZ_LOPONTE.includes('VOCÊ NÃO TEM MÃOS'), 'a regra de não fingir ação deveria existir');
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
