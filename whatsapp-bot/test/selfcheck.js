@@ -456,7 +456,15 @@ grupo(21, 'INSTRUCOES_SDR: PAPO SOLTO + few-shots 14/15 presentes; falas novas p
   // (fallback + histórico perdido, o estrago do 087) por um deslize cosmético — troca ruim.
   // O que trava aqui é a regra EXISTIR; o efeito foi medido no CLI (3 cenários, 0 vazamentos).
   assert.ok(VOZ_LOPONTE.includes('NUNCA NARRE O SEU MECANISMO'), 'a regra anti-jargão deveria existir');
-  assert.ok(/não escreva isso NUNCA/.test(VOZ_LOPONTE), 'a proibição explícita de "ao vivo" deveria existir');
+  // proíbe o rótulo VELHO e o NOVO: renomear "dados ao vivo" → "dados confirmados" tirou o eco
+  // antigo mas criou outro ("das que estão nos dados confirmados agora" vazou no teste).
+  for (const termo of ['"ao vivo"', '"dados confirmados"'])
+    assert.ok(VOZ_LOPONTE.includes(termo), `a proibição de ${termo} deveria existir`);
+  // e o rótulo técnico não pode mais ser "ao vivo" no corpo das regras — era o que o modelo ecoava
+  assert.equal((INSTRUCOES_SDR.match(/ao vivo/gi) || []).length, 0,
+    'INSTRUCOES_SDR não pode mais chamar o dado de "ao vivo" — é o que vazava pro cliente');
+  assert.ok(INSTRUCOES_SDR.includes('CLIENTE PERGUNTOU DE NOVO') || VOZ_LOPONTE.includes('CLIENTE PERGUNTOU DE NOVO'),
+    'a regra de responder de novo sem cobrar deveria existir');
 
   const SP = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
   const falasNovas = [
