@@ -73,8 +73,9 @@ foreach ($st->fetchAll() as $r) $serieSetor[$r['dia']][$r['etapa']] = (int)$r['q
 // fazer GG), este bloco passa a mostrar o que foi PEDIDO por tamanho — fonte: a grade
 // das fichas EM ABERTO, que é onde o mix realmente vive.
 $planejado = [];   // rótulo => qtd
-foreach (db()->query("SELECT payload, status FROM fichas")->fetchAll() as $row) {
-  if (($row['status'] ?? '') === 'concluida') continue;
+// filtra no SQL, não no PHP: o arquivo de concluídas só cresce, e não faz sentido
+// ler o payload delas para depois descartar.
+foreach (db()->query("SELECT payload FROM fichas WHERE status <> 'concluida'")->fetchAll() as $row) {
   $p = json_decode($row['payload'] ?: '{}', true) ?: [];
   $modelo = (($p['modelo'] ?? 'adulto') === 'infantil') ? 'infantil' : 'adulto';
   foreach (($p['grade'] ?? []) as $linha) {

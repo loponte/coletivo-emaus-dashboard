@@ -21,6 +21,36 @@ function db(): PDO {
   return $pdo;
 }
 
+/** Backfill único: move payload.images -> coluna images. Ficha por ficha, porque um
+    fetchAll dos payloads traria dezenas de MB de base64 para a memória do PHP de uma
+    vez. Em transação: ou migra tudo, ou nada (um backfill pela metade deixaria fichas
+    com imagem no lugar antigo). NÃO mexe em updated_at — isto não é uma edição. */
+function fichas_extrai_imagens(PDO $pdo): void {
+  $ids = $pdo->query('SELECT id FROM fichas')->fetchAll(PDO::FETCH_COLUMN);
+  if (!$ids) return;
+  $sel = $pdo->prepare('SELECT payload FROM fichas WHERE id=?');
+  $upd = $pdo->prepare('UPDATE fichas SET payload=?, images=? WHERE id=?');
+  $pdo->beginTransaction();
+  try {
+    foreach ($ids as $id) {
+      $sel->execute([$id]);
+      $p = json_decode((string)$sel->fetchColumn() ?: '{}', true);
+      if (!is_array($p) || !isset($p['images'])) continue;
+      $imgs = is_array($p['images']) ? $p['images'] : [];
+      unset($p['images']);
+      $upd->execute([
+        json_encode($p,    JSON_UNESCAPED_UNICODE),
+        json_encode($imgs, JSON_UNESCAPED_UNICODE),
+        $id,
+      ]);
+    }
+    $pdo->commit();
+  } catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;
+  }
+}
+
 function db_migrate(PDO $pdo, array $cfg): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS users (
     id         INTEGER PRIMARY KEY,
@@ -63,6 +93,17 @@ function db_migrate(PDO $pdo, array $cfg): void {
   // (concluida quando as 6 etapas estão done, senão aberta).
   if (!in_array('processo', $cols, true)) $pdo->exec("ALTER TABLE fichas ADD COLUMN processo TEXT NOT NULL DEFAULT '{}'");
   if (!in_array('status',   $cols, true)) $pdo->exec("ALTER TABLE fichas ADD COLUMN status TEXT NOT NULL DEFAULT 'aberta'");
+
+  // 2026-07-21: as imagens da estampa (data URL base64 — app-ficha.js gera JPEG
+  // 1500px q0.88, duas por ficha) saem do payload para coluna própria.
+  // Motivo: o payload é lido POR INTEIRO, de TODAS as fichas, a cada carregamento
+  // do Processos (api/producao.php) e a cada leitura de QR (api/op.php) — que só
+  // querem grade/entrega/modelo, menos de 100 bytes. Coluna separada = quem não
+  // seleciona `images` não paga por elas.
+  if (!in_array('images', $cols, true)) {
+    $pdo->exec("ALTER TABLE fichas ADD COLUMN images TEXT NOT NULL DEFAULT '{}'");
+    fichas_extrai_imagens($pdo);   // backfill: roda uma vez só, nesta migração
+  }
 
   $pdo->exec("CREATE TABLE IF NOT EXISTS audit (
     id     INTEGER PRIMARY KEY,

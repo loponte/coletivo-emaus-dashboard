@@ -73,10 +73,7 @@ function op_totais(array $produzido): array {
     - 'ficha': a grade digitada na ficha (pedido de cliente/walk).
     - 'corte': ficha Emaús sem grade — o que o Corte apontou VIRA a meta dos
       setores seguintes (o Marcílio define o lote na hora que corta). */
-function op_meta(string $id, array $produzido): array {
-  $st = db()->prepare('SELECT payload FROM fichas WHERE id=?');
-  $st->execute([$id]);
-  $payload = json_decode((string)$st->fetchColumn() ?: '{}', true) ?: [];
+function op_meta(array $payload, array $produzido): array {
   $grade = $payload['grade'] ?? [];
 
   $daFicha = []; $temFicha = false;
@@ -136,7 +133,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'info') {
   $payload   = json_decode($f['payload'] ?: '{}', true) ?: [];
   $modelo    = ($payload['modelo'] ?? 'adulto') === 'infantil' ? 'infantil' : 'adulto';
   $produzido = op_produzido($id);
-  $meta      = op_meta($id, $produzido);
+  $meta      = op_meta($payload, $produzido);   // payload já decodificado acima — não relê o banco
 
   json_out(['ok' => true, 'op' => [
     'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],

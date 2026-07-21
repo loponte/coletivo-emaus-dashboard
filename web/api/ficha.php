@@ -68,7 +68,13 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'get') {
   $id = (string)($_GET['id'] ?? '');
   $st = db()->prepare('SELECT * FROM fichas WHERE id=?'); $st->execute([$id]); $f = $st->fetch();
   if (!$f) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
-  $f['payload'] = json_decode($f['payload'], true);
+  $f['payload'] = json_decode($f['payload'], true) ?: [];
+  // remonta as imagens dentro do payload (elas moram em coluna própria — inc/db.php).
+  // Só sobrescreve se a coluna tiver algo: ficha ainda não migrada guarda as imagens
+  // no próprio payload e não pode perdê-las.
+  $imgs = json_decode($f['images'] ?? '{}', true);
+  if (is_array($imgs) && $imgs) $f['payload']['images'] = $imgs;
+  unset($f['images']);
   $f['op_url']  = op_url($f['id']);
   json_out(['ok' => true, 'ficha' => $f]);
 }
@@ -99,18 +105,24 @@ if ($action === 'save') {
   if (!is_array($payload)) json_out(['ok' => false, 'message' => 'Ficha vazia.'], 422);
   $id   = (string)($b['id'] ?? '') ?: ('f' . bin2hex(random_bytes(6)));
   $vals = $payload['vals'] ?? [];
+  // as imagens vão para coluna própria (ver inc/db.php): o payload é lido inteiro,
+  // de todas as fichas, por api/producao.php e api/op.php, que só querem
+  // grade/entrega/modelo. O action=get remonta payload.images na volta.
+  $imgs = $payload['images'] ?? [];
+  unset($payload['images']);
   $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
-  if (strlen($json) > 8 * 1024 * 1024) json_out(['ok' => false, 'message' => 'Ficha grande demais (imagens muito pesadas).'], 413);
+  $jimg = json_encode(is_array($imgs) ? $imgs : [], JSON_UNESCAPED_UNICODE);
+  if (strlen($json) + strlen($jimg) > 8 * 1024 * 1024) json_out(['ok' => false, 'message' => 'Ficha grande demais (imagens muito pesadas).'], 413);
   $pr = (int)($b['prioridade'] ?? 3); $prioridade = in_array($pr, [1, 2, 3], true) ? $pr : 3;
 
   $exists = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $exists->execute([$id]);
   if ($exists->fetch()) {
     // processo/status (andamento de produção) são independentes do conteúdo — não tocamos aqui.
-    db()->prepare("UPDATE fichas SET cliente=?, nome=?, ref=?, payload=?, prioridade=?, updated_at=datetime('now') WHERE id=?")
-        ->execute([$vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $prioridade, $id]);
+    db()->prepare("UPDATE fichas SET cliente=?, nome=?, ref=?, payload=?, images=?, prioridade=?, updated_at=datetime('now') WHERE id=?")
+        ->execute([$vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $jimg, $prioridade, $id]);
   } else {
-    db()->prepare('INSERT INTO fichas (id, cliente, nome, ref, payload, created_by, prioridade) VALUES (?,?,?,?,?,?,?)')
-        ->execute([$id, $vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $me['email'], $prioridade]);
+    db()->prepare('INSERT INTO fichas (id, cliente, nome, ref, payload, images, created_by, prioridade) VALUES (?,?,?,?,?,?,?,?)')
+        ->execute([$id, $vals['cliente'] ?? '', $vals['nome'] ?? '', $vals['ref'] ?? '', $json, $jimg, $me['email'], $prioridade]);
   }
   audit('ficha_save', $me['email'], $id);
   json_out(['ok' => true, 'id' => $id, 'op_url' => op_url($id)]);
