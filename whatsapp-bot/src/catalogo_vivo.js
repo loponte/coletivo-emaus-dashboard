@@ -62,6 +62,52 @@ export function acharCategoria(texto, categorias, max = 6) {
   return null;
 }
 
+/** O cliente respondeu com o APELIDO do que o bot acabou de oferecer ("jesus king" para a
+ *  "jesus king of kings")? `acharPecas` sozinha erra isso, e erra feio: ela exige que os
+ *  distintivos da PEÇA caibam na fala do CLIENTE, então o apelido casa com o produto de nome
+ *  mais CURTO. Ao vivo em 21/07/2026: o bot ofereceu a "jesus king of kings" (distintivos
+ *  jesus+king+kings), o cliente respondeu "jesus king" e levou a "jesus is king" (jesus+king),
+ *  outro produto que ele nunca viu. Ficou provável quando o bot passou a oferecer peça por nome.
+ *
+ *  Aqui o pool é só o que o BOT REALMENTE NOMEOU na última fala — reconhecido por o nome da
+ *  peça (sem os genéricos da FRENTE) aparecer como frase CONTÍGUA no texto dele. É o que separa
+ *  "jesus king of kings" (frase presente) de "jesus is king" (ausente), coisa que casar por
+ *  conjunto de tokens não faz. Só resolve quando sobra UMA candidata; ambiguidade real continua
+ *  seguindo o caminho de sempre (o bot pergunta qual). */
+export function pecaDaUltimaOferta(textoCliente, textoBot, index) {
+  const tokBot = _tokens(textoBot);
+  if (!tokBot.length) return [];
+  const contigua = (agulha) => {
+    if (!agulha.length) return false;
+    for (let i = 0; i + agulha.length <= tokBot.length; i++)
+      if (agulha.every((t, j) => tokBot[i + j] === t)) return true;
+    return false;
+  };
+  // Quanto do nome o bot falou, no MÁXIMO: tenta o nome inteiro e vai tirando token da frente.
+  // Isso é o que desempata "street tetelestai" (2 tokens, uma peça só) de "tetelestai" (1 token,
+  // quatro peças) — o qualificador que o bot falou identifica a peça, então vale ponto.
+  const quantoFalou = nome => {
+    const t = _tokens(nome);
+    for (let i = 0; i < t.length; i++) if (contigua(t.slice(i))) return t.length - i;
+    return 0;
+  };
+  const ofertadas = index.map(p => ({ p, n: quantoFalou(p.nome) })).filter(x => x.n > 0);
+  if (!ofertadas.length) return [];
+  // tokens que identificam ALGUMA peça do catálogo — o resto da fala do cliente é ruído
+  // ("quero", "a", "essa") e não pode contar como discordância.
+  const doCatalogo = new Set(index.flatMap(p => p.distintivos));
+  const pedidos = [...new Set(_tokens(textoCliente))].filter(t => doCatalogo.has(t));
+  if (!pedidos.length) return [];
+  // desempata DEPOIS de filtrar pelo que o cliente pediu: o máximo tem que ser entre as
+  // candidatas dele, não global — senão uma peça de nome longo na mesma oferta ("jesus king of
+  // kings", 4 tokens) apagaria a de nome curto ("brasil", 1) que o cliente pode estar pedindo.
+  const casadas = ofertadas.filter(x => pedidos.every(t => x.p.distintivos.includes(t)));
+  if (!casadas.length) return [];
+  const melhor = Math.max(...casadas.map(x => x.n));
+  const finalistas = casadas.filter(x => x.n === melhor);
+  return finalistas.length === 1 ? [{ id: finalistas[0].p.id, nome: finalistas[0].p.nome }] : [];
+}
+
 /** A peça ATIVA da conversa, pra quando a mensagem atual não nomeia nada (ex.: "m", "quero essa").
  *  A última mensagem do CLIENTE que nomeia peça manda — a intenção é dele; a fala do bot só
  *  desempata quando o cliente nunca nomeou nada (ex.: escolheu de uma lista que o bot ofereceu).

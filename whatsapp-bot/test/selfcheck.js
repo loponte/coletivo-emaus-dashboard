@@ -16,7 +16,8 @@ import {
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
-import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '../src/catalogo_vivo.js';
+import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
+         pecaDaUltimaOferta } from '../src/catalogo_vivo.js';
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 import { quebrarMensagem } from '../src/humano.js';
@@ -722,6 +723,39 @@ grupo(33, 'outlet: gatilho de promoção, parse da listagem, prompt com a lista 
   // e o que a guarda AINDA precisa barrar: percentual inventado de desconto
   assert.equal(filtrarSaida('o outlet tá com 50% off', [], VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR).ok, false,
     'percentual de desconto inventado tem que continuar bloqueado');
+});
+
+// --- 34. apelido do que o bot ofereceu resolve na peça CERTA (bug ao vivo 21/07) ---
+grupo(34, 'pecaDaUltimaOferta: apelido cai na peça ofertada, qualificador desempata, ambíguo não chuta', () => {
+  const idx = montarIndice({ produtos_index: [
+    { id: '1', nome: 'CAMISETA OVERSIZED JESUS KING OF KINGS', ativo: true },
+    { id: '2', nome: 'MOLETOM OVERSIZED JESUS IS KING',        ativo: true },
+    { id: '3', nome: 'CAMISETA STREET TETELESTAI',             ativo: true },
+    { id: '4', nome: 'CAMISETA TETELESTAI',                    ativo: true },
+    { id: '5', nome: 'CAMISETA OVERSIZED BRASIL',              ativo: true },
+    { id: '6', nome: 'CAMISETA BRASIL',                        ativo: true },
+  ] }).index;
+  const fala = 'das que mais têm saído de lá: a jesus king of kings, a brasil e a street tetelestai.';
+
+  // O BUG: sozinha, acharPecas leva o apelido pro nome mais CURTO (peça que o cliente nem viu).
+  assert.deepEqual(acharPecas('jesus king', idx).map(p => p.nome), ['MOLETOM OVERSIZED JESUS IS KING'],
+    'o bug de origem: o apelido casa com a peça de nome mais curto');
+  // O FIX: dentro do que o bot ofereceu, "jesus king" só pode ser a king of kings.
+  assert.deepEqual(pecaDaUltimaOferta('jesus king', fala, idx).map(p => p.nome),
+    ['CAMISETA OVERSIZED JESUS KING OF KINGS']);
+  assert.deepEqual(pecaDaUltimaOferta('quero a jesus king', fala, idx).map(p => p.nome),
+    ['CAMISETA OVERSIZED JESUS KING OF KINGS'], 'ruído em volta do apelido não atrapalha');
+
+  // o qualificador que o BOT falou desempata entre peças de mesmo nome curto
+  assert.deepEqual(pecaDaUltimaOferta('tetelestai', fala, idx).map(p => p.nome), ['CAMISETA STREET TETELESTAI'],
+    'o bot disse "street tetelestai", então é essa e não a "camiseta tetelestai"');
+  // sem qualificador na fala do bot, a ambiguidade é REAL: não chuta, devolve nada
+  assert.deepEqual(pecaDaUltimaOferta('brasil', fala, idx), [],
+    'o bot só disse "brasil" e existem duas — tem que cair no fluxo normal, não chutar');
+
+  assert.deepEqual(pecaDaUltimaOferta('jesus king', '', idx), [], 'sem fala do bot não inventa peça');
+  assert.deepEqual(pecaDaUltimaOferta('oi tudo bem', fala, idx), [], 'conversa sem nome de peça não casa');
+  assert.deepEqual(pecaDaUltimaOferta('', fala, idx), [], 'mensagem vazia não casa');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
