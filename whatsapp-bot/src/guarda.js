@@ -78,8 +78,11 @@ export function filtrarSaida(texto, pecasVivas, systemPrompt) {
   return { ok: true };
 }
 
-/** Fallback honesto quando a saída é bloqueada — nunca expõe o motivo técnico ao cliente. */
-export const MSG_FALLBACK_BLOQUEIO = 'deixa eu confirmar isso certinho — tá na página, coletivoemaus.com';
+/** Fallback honesto quando a saída é bloqueada — nunca expõe o motivo técnico ao cliente.
+ *  NÃO promete voltar: com a MESMA entrada a guarda bloqueia igual (a assinatura do 087), então
+ *  não existe volta pra cumprir. Antes dizia "deixa eu confirmar isso certinho" e ninguém
+ *  confirmava — o cliente esperou 14min e veio cobrar "confirmou?" (21/07). Só promete quem cumpre. */
+export const MSG_FALLBACK_BLOQUEIO = 'essa eu não consigo te confirmar daqui agora, mas tá certinho na página, coletivoemaus.com';
 
 /** Busca o registro de estoque de um tamanho na grade de uma peça. `null` = tamanho fora do
  * snapshot ("não sei" — Step 3, seção TAMANHO). NUNCA `false`/0 — o LLM poderia ler isso como

@@ -8,7 +8,7 @@ import url from 'node:url';
 import { montarPrompt, limparEntrada, VOZ_LOPONTE, INSTRUCOES_SDR } from '../src/conversa.js';
 import { telefoneDe, classificar } from '../src/mensagem.js';
 import { numeroPermitido } from '../src/allowlist.js';
-import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
+import { filtrarSaida, tamanhoNaGrade, MSG_FALLBACK_BLOQUEIO } from '../src/guarda.js';
 import { ehCrise } from '../src/crise.js';
 import {
   registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS, mapearLid, telefonePorLidSalvo,
@@ -815,6 +815,42 @@ grupo(34, 'pecaDaUltimaOferta: apelido cai na peça ofertada, qualificador desem
   // a oferta MAIS NOVA ganha da antiga
   assert.deepEqual(pecaDaOfertaRecente('tetelestai', depois, idx).map(p => p.nome),
     ['CAMISETA STREET TETELESTAI']);
+});
+
+// --- 35. promessa cumprida: quem promete é o CÓDIGO, e ele volta com a resposta ---
+grupo(35, 'promessa: o código promete e cumpre inline; ninguém promete sem quem cumpra', () => {
+  const src = fs.readFileSync(path.join(url.fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'index.js'), 'utf8');
+  const depois = src.split('await sleep(ESPERA_MS)')[1] ?? '';
+  assert.ok(depois, 'a espera da volta sumiu do index.js — sem ela a promessa não é cumprida');
+  assert.ok(/pecaViva/.test(depois.slice(0, 900)),
+    'depois da espera tem que REFAZER a busca, senão prometeu e não cumpriu');
+  for (const g of ['travadoPorCrise', 'estaOptOut', 'humanoNoComando'])
+    assert.ok(depois.slice(0, 500).includes(g), `re-check de ${g} DEPOIS da espera (o Lucas pode ter assumido)`);
+  // só promete quando NENHUMA peça veio: com dado parcial o modelo já responde do que tem, e
+  // mensagem extra por cima de resposta boa é envio sem gatilho (antiban).
+  assert.ok(/ativas\.length && !pecasVivas\.length/.test(src), 'a promessa não pode disparar com dado parcial');
+  // a volta é INLINE: timer sairia da trava por telefone e poderia pegar socket zumbi
+  // lastIndexOf: o primeiro "MSG_VOU_OLHAR" é a DECLARAÇÃO lá no topo, e a fatia a partir dela
+  // engoliria o setTimeout do debounce — o teste acusaria timer que não é o desta lógica.
+  const trecho = src.slice(src.lastIndexOf('MSG_VOU_OLHAR'), src.indexOf('let resposta'));
+  assert.ok(!/setTimeout|setInterval/.test(trecho), 'a volta tem que ser inline, sem timer');
+  // turno bloqueado PRECISA ser salvo, senão o bot volta amnésico e o cliente entra em laço
+  // sem janela de N caracteres: comentário longo entre as duas linhas quebrava o teste sem que
+  // o código estivesse errado. O que importa é a chamada existir.
+  assert.ok(src.includes("salvarTurno(tel, 'assistant', MSG_FALLBACK_BLOQUEIO)"),
+    'o fallback bloqueado tem que entrar no histórico (o laço de 21/07)');
+
+  // NINGUÉM promete sem quem cumpra: nem as frases de fecho, nem o prompt
+  const MSG_SEM_DADO = src.match(/const MSG_SEM_DADO = '([^']+)'/)?.[1] ?? '';
+  assert.ok(MSG_SEM_DADO, 'MSG_SEM_DADO deveria existir');
+  for (const [nome, m] of [['fallback', MSG_FALLBACK_BLOQUEIO], ['sem_dado', MSG_SEM_DADO]])
+    assert.ok(!/já te respondo|deixa eu (confirmar|olhar)|vou (confirmar|olhar|verificar)/i.test(m),
+      `frase de fecho "${nome}" não pode prometer volta: ${m}`);
+  assert.ok(!/diz que vai confirmar/.test(INSTRUCOES_SDR),
+    'o prompt não pode mandar o MODELO prometer — só o código sabe cumprir');
+  // e a frase que o código usa pra prometer TEM que prometer (é ela que segura o cliente)
+  const MSG_VOU_OLHAR = src.match(/const MSG_VOU_OLHAR = '([^']+)'/)?.[1] ?? '';
+  assert.match(MSG_VOU_OLHAR, /já te respondo/, 'a promessa do código deveria dizer que volta');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

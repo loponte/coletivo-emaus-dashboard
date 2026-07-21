@@ -44,6 +44,12 @@ process.on('uncaughtException',  e => logarAlto({ evento: 'excecao_nao_tratada',
 const DEBOUNCE_MS   = Number(process.env.BOT_DEBOUNCE_MS   || 6000);
 const PENSAR_MIN_MS = Number(process.env.BOT_PENSAR_MIN_MS ?? 2000);
 const PENSAR_MAX_MS = Number(process.env.BOT_PENSAR_MAX_MS ?? 6000);
+// Espera antes de refazer a busca quando a Loja Integrada falhou. 20s é chute calibrável: o
+// timeout dela é 10s e a janela de rate-limit é por minuto. Knob por env pra testar rápido.
+const ESPERA_MS = Number(process.env.BOT_ESPERA_MS || 20_000);
+const MSG_VOU_OLHAR = 'deixa eu olhar isso certinho, já te respondo... um segundinho';
+// Fecho honesto: NÃO promete de novo. Quem promete é o código, e ele já tentou duas vezes.
+const MSG_SEM_DADO = 'essa eu não consegui confirmar daqui agora, mas tá certinho na página, coletivoemaus.com';
 
 // --- índice de nomes do painel (loja.json) + ofertas; variações/estoque vêm AO VIVO por peça (082/083) ---
 const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
@@ -81,13 +87,13 @@ function cancelarDebounce(tel) {
   const t = debounces.get(tel);
   if (t) { clearTimeout(t); debounces.delete(tel); }
 }
-function agendar(sock, r) {
+function agendar(r) {
   const textoLimpo = limparEntrada(r.texto);
   salvarTurno(r.telefone, 'user', textoLimpo);   // acumula já — sobrevive a crash no meio da janela
   cancelarDebounce(r.telefone);
   const t = setTimeout(() => {
     debounces.delete(r.telefone);
-    gerarEEnviar(r.telefone, SOCK).catch(e =>
+    gerarEEnviar(r.telefone).catch(e =>
       logarAlto({ evento: 'erro_processar', telefone: r.telefone, erro: String(e) }));
   }, DEBOUNCE_MS);
   debounces.set(r.telefone, t);
@@ -97,7 +103,7 @@ function agendar(sock, r) {
 const SO_SAUDACAO = /^\s*(oi+|ol[áa]|opa|e\s*a[íi]|bom\s*dia|boa\s*tarde|boa\s*noite|tudo\s*bem\??|tudo\s*bom\??|td\s*bem\??)\s*[!?.…]*\s*$/i;
 const NUDGE_TEXTO = 'e aí, como posso te ajudar?';
 
-function talvezAgendarNudge(sock, tel) {
+function talvezAgendarNudge(tel) {
   if (nudgeJaEnviado(tel) || travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
   const mensagensCliente = carregarHistorico(tel).filter(m => m.role === 'user');
   if (mensagensCliente.length !== 1 || !SO_SAUDACAO.test(mensagensCliente[0].content)) return;
@@ -122,7 +128,7 @@ function talvezAgendarNudge(sock, tel) {
 }
 
 // --- núcleo: gera 1 resposta cobrindo tudo que está pendurado no histórico (debounce OU retomada) ---
-async function gerarEEnviarInterno(tel, sock) {
+async function gerarEEnviarInterno(tel) {
   if (travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
 
   const hist = carregarHistorico(tel);
@@ -149,7 +155,31 @@ async function gerarEEnviarInterno(tel, sock) {
   const ativas = nomeadas.length ? nomeadas
     : categoria ? []
     : pecaAtivaDaConversa(historicoAnterior, INDICE);
-  const pecasVivas = (await Promise.all(ativas.map(n => pecaViva(n.id)))).filter(Boolean);  // ao vivo, 1-3 GETs/peça
+  let pecasVivas = (await Promise.all(ativas.map(n => pecaViva(n.id)))).filter(Boolean);  // 1-3 GETs/peça
+  // A LOJA FALHOU e o cliente citou peça: em vez de o MODELO prometer confirmar e ninguém
+  // voltar (o cliente cobrou "confirmou?" ao vivo em 21/07), quem promete é o CÓDIGO — e ele
+  // cumpre aqui mesmo. A espera é INLINE de propósito: a trava por telefone (comTravaPorChave)
+  // segue segurada durante toda esta função, então a volta não pode ser coalescida pra fora,
+  // não pega socket zumbi (reconexão troca o SOCK) e não sobra estado pra disparar rajada
+  // depois de um restart — que é o que timer ou fila no banco trariam.
+  // NENHUMA peça (não "alguma"): com dado parcial o modelo já responde do que tem, e prometer
+  // por cima de resposta boa vira mensagem sem gatilho — risco de ban por nada.
+  if (ativas.length && !pecasVivas.length) {
+    await enviarHumanizado(SOCK, jid, null, MSG_VOU_OLHAR);
+    salvarTurno(tel, 'assistant', MSG_VOU_OLHAR);   // o bot precisa LEMBRAR que prometeu
+    logar({ telefone: tel, direcao: 'bot', tipo: 'promessa', texto: MSG_VOU_OLHAR });
+    await sleep(ESPERA_MS);
+    // o Lucas pode ter assumido nesses segundos — mesmo re-check das outras portas
+    if (travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
+    pecasVivas = (await Promise.all(ativas.map(n => pecaViva(n.id)))).filter(Boolean);
+    if (!pecasVivas.length) {   // 2ª falha: fecha honesto. Prometer de novo seria o mesmo bug.
+      logarAlto({ evento: 'volta_sem_dado', telefone: tel, pedidas: ativas.length });
+      await enviarHumanizado(SOCK, jid, null, MSG_SEM_DADO);
+      salvarTurno(tel, 'assistant', MSG_SEM_DADO);
+      return;
+    }
+    logarAlto({ evento: 'volta_com_dado', telefone: tel });
+  }
   // perguntou de promoção? o outlet é a promoção real da loja (cache de 30min lá dentro).
   // [] quando a busca falha → o prompt não recebe o bloco e o bot só diz que vai confirmar.
   const promo = pedePromocao(ultimo.content)
@@ -173,21 +203,27 @@ async function gerarEEnviarInterno(tel, sock) {
   const veredito = filtrarSaida(resposta, pecasVivas, SYSTEM_PROMPT);
   if (!veredito.ok) {
     logarAlto({ evento: 'bloqueado_saida', telefone: tel, motivo: veredito.motivo, texto: resposta });
-    await enviarHumanizado(sock, jid, null, MSG_FALLBACK_BLOQUEIO);
-    return;   // não salva o turno bloqueado
+    await enviarHumanizado(SOCK, jid, null, MSG_FALLBACK_BLOQUEIO);
+    // salva o que o CLIENTE recebeu (nunca o texto bloqueado). Sem isto o 'user' fica pendurado
+    // como última fala: o bot não lembra o que respondeu e o turno seguinte regenera a MESMA
+    // entrada → mesmo bloqueio → 2º fallback. Foi o laço que o cliente sofreu 2× em 21/07,
+    // até vir cobrar "confirmou?". Regerar aqui não adianta (mesma entrada, mesma guarda) —
+    // por isso o fallback também deixou de prometer volta.
+    salvarTurno(tel, 'assistant', MSG_FALLBACK_BLOQUEIO);
+    return;
   }
 
-  await enviarHumanizado(sock, jid, null, resposta);
+  await enviarHumanizado(SOCK, jid, null, resposta);
   salvarTurno(tel, 'assistant', resposta);
   logar({ telefone: tel, direcao: 'bot', texto: resposta });
-  talvezAgendarNudge(sock, tel);
+  talvezAgendarNudge(tel);
 }
 
 // 1 geração em voo por telefone; o que chegar no meio é coalescido numa passada extra (077)
 const gerarEEnviar = comTravaPorChave(gerarEEnviarInterno);
 
 function retomar(tel) {
-  return gerarEEnviar(tel, SOCK).catch(e =>
+  return gerarEEnviar(tel).catch(e =>
     logarAlto({ evento: 'erro_retomada', telefone: tel, erro: String(e) }));
 }
 
@@ -332,7 +368,7 @@ async function start() {
       }
       if (excedeuLimiteTelefone(r.telefone)) { logarAlto({ evento: 'limite_msg_hora', telefone: r.telefone }); continue; }
       if (!r.texto) { await enviar(sock, msg.key.remoteJid, MSG_SEM_AUDIO); continue; }  // áudio: pede escrito
-      agendar(sock, r);
+      agendar(r);
       } catch (e) {
         logarAlto({ evento: 'erro_upsert', erro: String(e) });
       }
