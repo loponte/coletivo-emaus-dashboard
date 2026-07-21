@@ -126,6 +126,10 @@ export function apagar(tel) {
 }
 export const estaOptOut = tel => !!db.prepare('SELECT 1 FROM optout WHERE telefone = ?').get(tel);
 
+/** Desfaz o opt-out (o cliente pediu pra voltar). O histórico apagado NÃO volta — só o
+ * atendimento. Sem isto, "parar" era irreversível e só saía editando o SQLite na mão. (127) */
+export const reativar = tel => db.prepare('DELETE FROM optout WHERE telefone = ?').run(tel);
+
 // --- manutenção no boot: poda de msgs_bot/msgs_vistas (>2 dias) + retenção 90 dias ---
 export function manutencaoBoot() {
   const doisDiasAtras = Date.now() - 2 * 24 * 60 * 60 * 1000;

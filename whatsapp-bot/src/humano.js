@@ -11,7 +11,15 @@ const DIGITACAO_MAX_MS  = Number(process.env.BOT_DIGITACAO_MAX_MS  ?? 8000);
  * cada linha vira uma bolha própria. */
 export function quebrarMensagem(texto) {
   const linhas = texto.split('\n').map(s => s.trim()).filter(Boolean);
-  if (linhas.length > 1) return linhas.slice(0, 3);
+  if (linhas.length > 1) {
+    // até 3 bolhas continua sendo a regra (textão é tell de bot, Step 10) — mas o que passa disso
+    // é JUNTADO na última bolha em vez de descartado. Antes, uma resposta de 4 linhas com o link
+    // na última chegava sem link nenhum: venda perdida no momento do interesse, e o histórico
+    // (index.js salva o texto completo) ainda afirmava que o link tinha sido mandado. (126)
+    if (linhas.length <= 3) return linhas;
+    const [primeira, segunda, ...resto] = linhas;
+    return [primeira, segunda, resto.join(' ')];
+  }
 
   const unica = linhas[0] ?? texto.trim();
   if (unica.length <= 320) return [unica];

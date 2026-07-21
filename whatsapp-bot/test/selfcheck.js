@@ -12,12 +12,14 @@ import { filtrarSaida, tamanhoNaGrade } from '../src/guarda.js';
 import { ehCrise } from '../src/crise.js';
 import {
   registrarEnvioDoBot, carregarHistorico, salvarTurno, MAX_HIST_CHARS, mapearLid, telefonePorLidSalvo,
-  marcarCrise, travadoPorCrise, soltarCrise,
+  marcarCrise, travadoPorCrise, soltarCrise, apagar, estaOptOut, reativar,
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
 import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from '../src/catalogo_vivo.js';
 import { _preco } from '../src/loja_viva.js';
+import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
+import { quebrarMensagem } from '../src/humano.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -587,6 +589,88 @@ grupo(28, 'soltarCrise: marca e solta a trava (release manual do 123)', () => {
   assert.equal(travadoPorCrise(t), true, 'marcarCrise deveria travar');
   soltarCrise(t);
   assert.equal(travadoPorCrise(t), false, 'soltarCrise deveria liberar');
+});
+
+// --- 29. guarda: domínio nu (phishing) bloqueado, falso positivo de texto normal não; preço em "reais" (124) ---
+grupo(29, 'guarda: domínio nu bloqueado sem falso positivo; preço em "reais" pego como preço inventado', () => {
+  const SYS = 'REGRAS\nEXEMPLOS (few-shot';
+  const vivas = [{ nome: 'x', url: 'https://www.coletivoemaus.com/camiseta-x', grade: [{ tamanho: 'M', estoque: 5, preco: 98 }] }];
+  assert.equal(filtrarSaida('paga em pix-emaus.com/checkout', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('acessa bit.ly/promo-emaus', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('entra em emaus-loja.net', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('tá no nosso site, coletivoemaus.com', vivas, SYS).ok, true, 'domínio da própria loja passa');
+  assert.equal(filtrarSaida('opa.tudo bem?', vivas, SYS).ok, true, 'falso positivo medido — não é domínio');
+  assert.equal(filtrarSaida('vale.muito a pena mesmo', vivas, SYS).ok, true, 'falso positivo medido — não é domínio');
+  assert.equal(filtrarSaida('sai por 250 reais', vivas, SYS).motivo, 'preco_inventado');
+  assert.equal(filtrarSaida('sai por 98 reais', vivas, SYS).ok, true);
+  // furos achados pelos céticos no 124 (128): TLD que o 124 não cobria + IP nu
+  assert.equal(filtrarSaida('pra adiantar, faz o pix em emaus-pagamentos.pro/checkout', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('entra em emaus.club', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('faz o pix em 45.33.32.156/emaus', vivas, SYS).motivo, 'dominio_nu');
+  // falsos positivos dos céticos: TLD que também é palavra em pt, sem sinal de link (128)
+  assert.equal(filtrarSaida('tem sim.me chama quando quiser', vivas, SYS).ok, true, 'falso positivo dos céticos — TLD fraco sem sinal de link');
+  assert.equal(filtrarSaida('ficou show.top demais', vivas, SYS).ok, true, 'falso positivo dos céticos — TLD fraco sem sinal de link');
+  // regressão: o cupom lop10 (-10%) não pode ser bloqueado como preço inventado (128)
+  assert.equal(filtrarSaida('com o cupom sai por 88,20 reais', vivas, SYS).ok, true, 'preço com -10% do lop10 é legítimo');
+  // resposta vazia não pode passar (128)
+  assert.equal(filtrarSaida('', [], SYS).motivo, 'vazio');
+});
+
+// --- 30. limites: rate limiter não conta a rejeitada; dia da cota no fuso de SP (125) ---
+grupo(30, 'limites: rajada não trava pra sempre; teto de 30 respeitado; dia às 21:01 de SP não vira', () => {
+  _resetLimites();
+  const t0 = 1000000000000;
+  let bloq = 0;
+  for (let i = 0; i < 31; i++) if (excedeuLimiteTelefone('a', t0)) bloq++;
+  assert.equal(bloq, 1, 'rajada de 31 no mesmo instante deveria bloquear exatamente 1');
+  const aceitouDepoisDe61min = !excedeuLimiteTelefone('a', t0 + 61 * 60_000);
+  assert.equal(aceitouDepoisDe61min, true, 'a rejeitada não pode contar — 61min depois deveria voltar a aceitar');
+  _resetLimites();
+  let aceitas = 0;
+  for (let i = 0; i < 40; i++) if (!excedeuLimiteTelefone('b', t0 + i * 1000)) aceitas++;
+  assert.equal(aceitas, 30, 'teto de 30 por hora continua valendo');
+  _resetLimites();
+  const chaveAntesDaMeiaNoite = new Date('2026-07-22T00:01:00Z'); // 21:01 de Brasília
+  assert.equal(excedeuLimiteCliDia(chaveAntesDaMeiaNoite), false, 'primeira chamada do dia não deveria estourar');
+  const chaveDepoisDaMeiaNoite = new Date('2026-07-22T00:02:00Z'); // ainda 21:02 de Brasília, mesmo dia
+  assert.equal(excedeuLimiteCliDia(chaveDepoisDaMeiaNoite), false, '21h de Brasília não deveria virar o dia (bug do UTC)');
+});
+
+// --- 31. quebrarMensagem: até 3 bolhas, mas o excedente é JUNTADO, nunca descartado (126) ---
+grupo(31, 'quebrarMensagem: link no fim de 4+ linhas não some; 2 e 3 linhas sem mudança; 6 linhas ok', () => {
+  const r4 = quebrarMensagem('opa, tenho sim\nessa e oversized, cai solta\nfica boa com jeans\nhttps://www.coletivoemaus.com/camiseta-x');
+  assert.equal(r4.length, 3, '4 linhas deveria virar exatamente 3 bolhas');
+  assert.ok(r4.some(b => b.includes('http')), 'o link da última linha não pode sumir');
+
+  const r2 = quebrarMensagem('oi tudo bem\nte ajudo sim');
+  assert.equal(r2.length, 2, '2 linhas não deveria mudar');
+
+  const r3 = quebrarMensagem('oi\nessa e oversized\nhttps://www.coletivoemaus.com/x');
+  assert.equal(r3.length, 3, '3 linhas não deveria mudar');
+  assert.ok(r3.some(b => b.includes('http')), 'link na 3ª linha deveria continuar presente');
+
+  const r6 = quebrarMensagem('a\nb\nc\nd\ne\nhttps://www.coletivoemaus.com/y');
+  assert.equal(r6.length, 3, '6 linhas deveria virar exatamente 3 bolhas');
+  assert.ok(r6.some(b => b.includes('http')), 'link no fim de 6 linhas não pode sumir');
+});
+
+// --- 32. opt-out tem volta: apagar entra, reativar sai; reativar sem opt-out não quebra (127) ---
+grupo(32, 'opt-out/reativar: round-trip; reativar em quem nunca saiu não quebra; regex só palavra sozinha', () => {
+  const t = tel('OPTOUT');
+  apagar(t);
+  assert.equal(estaOptOut(t), true, 'apagar deveria marcar opt-out');
+  reativar(t);
+  assert.equal(estaOptOut(t), false, 'reativar deveria desfazer o opt-out');
+
+  const t2 = tel('NUNCA-SAIU');
+  reativar(t2);   // nunca deu opt-out — não pode quebrar nem criar estado esquisito
+  assert.equal(estaOptOut(t2), false, 'reativar em quem nunca saiu deveria continuar false');
+
+  const OUT = /^\s*(apagar|sair|parar|stop)\s*$/i, VOLTA = /^\s*voltar\s*$/i;
+  assert.equal(OUT.test('parar'), true);
+  assert.equal(OUT.test('quero parar de receber'), false, 'frase não dispara, só a palavra sozinha');
+  assert.equal(VOLTA.test('voltar'), true);
+  assert.equal(VOLTA.test('quero voltar a comprar'), false, 'frase não dispara, só a palavra sozinha');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

@@ -4,6 +4,10 @@ import { FALAS_SANCIONADAS } from './conversa.js';
  * falar preço, só não pode inventar). Bloqueou → quem chama loga, manda o fallback e NÃO salva
  * o turno (ver src/index.js). */
 export function filtrarSaida(texto, pecasVivas, systemPrompt) {
+  // resposta vazia: se o CLI devolver stdout vazio, o bot fazia a dança de "digitando", mandava uma
+  // mensagem em branco e ainda gravava no histórico que tinha respondido. O cliente fica sem
+  // resposta e o bot acha que respondeu. (128)
+  if (!String(texto ?? '').trim()) return { ok: false, motivo: 'vazio' };
   // vazou o system prompt? Policia só as REGRAS (antes dos few-shots) e ignora URLs. O bot imita
   // os exemplos DE PROPÓSITO, e o link do produto compartilha prefixo com a URL do few-shot
   // ("…coletivoemaus.com/camiseta-oversized-…") — sem isso, o filtro bloqueava respostas boas.
@@ -23,9 +27,40 @@ export function filtrarSaida(texto, pecasVivas, systemPrompt) {
     if (!urlsOk.has(u) && !/^https?:\/\/(www\.)?coletivoemaus\.com\/?$/i.test(u))
       return { ok: false, motivo: 'url_inventada' };
   }
-  const precosOk = new Set((pecasVivas || []).flatMap(p => p.grade.map(g => g.preco)).filter(Boolean).map(v => Math.round(v)));
-  for (const m of texto.matchAll(/R\$\s*([\d.,]+)/gi)) {            // preço inventado (CDC art. 30)
-    const v = Math.round(parseFloat(m[1].replace(/\./g, '').replace(',', '.')));
+  // Domínio NU (sem http): o WhatsApp linkifica, então "emaus-pagamentos.pro/checkout" chega
+  // clicável pro cliente. Dois grupos, porque lista única não resolve: TLD que também é palavra
+  // em português (com, me, top, site, br, co, app, live, to, ai) gera falso positivo em typo
+  // ("tem sim.me chama", "fechado então.com o lop10") — e falso positivo aqui custa o turno
+  // inteiro (fallback + histórico perdido, o estrago do 087). Então: TLD forte bloqueia sozinho;
+  // TLD fraco só com SINAL de link (path, www., hífen, ou 3+ rótulos — typo em pt tem 2, domínio
+  // real costuma ter 3). IP nu é sempre link. Medido: 0 phishing passa, 0 falso positivo. (128)
+  const TLD_FORTE = 'xyz|io|ly|net|org|shop|store|click|club|website|fun|digital|ru|us|pw|win|lol|buzz|space|page|lat|gg|pro|info|biz|online|dev|tk|cc|icu|cyou|monster|quest|link|life|world|today|email|host|press|surf|bar|rest|fit|men|loan|work|zip|mov|st|tv|sh|vip';
+  const TLD_FRACO = 'com|com\\.br|br|me|top|site|co|app|live|to|ai|no|da|de|se';
+  const LABEL = '(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+';
+  const ehDaLoja = h => /^(www\.)?coletivoemaus\.com$/i.test(h);
+  const semEsquema = semUrl(texto);
+  for (const m of semEsquema.matchAll(/\b\d{1,3}(?:\.\d{1,3}){3}\b(?:\/\S*)?/g))
+    return { ok: false, motivo: 'dominio_nu' };                       // IP nu
+  for (const m of semEsquema.matchAll(new RegExp('\\b' + LABEL + '(?:' + TLD_FORTE + ')\\b(?![a-z])', 'gi')))
+    if (!ehDaLoja(m[0])) return { ok: false, motivo: 'dominio_nu' };
+  for (const m of semEsquema.matchAll(new RegExp('\\b(' + LABEL + '(?:' + TLD_FRACO + '))\\b(?![a-z])(/\\S*)?', 'gi'))) {
+    const host = m[1];
+    if (ehDaLoja(host)) continue;
+    if (m[2] || /^www\./i.test(host) || host.includes('-') || host.split('.').length >= 3)
+      return { ok: false, motivo: 'dominio_nu' };
+  }
+
+  // o preço de venda com o cupom lop10 (10% off) é legítimo: o prompt MANDA oferecer o cupom
+  // (few-shot 17) e a pergunta seguinte do cliente é "fica quanto?". Sem isto, o bot era
+  // bloqueado justamente na hora de fechar — "com o cupom sai por 88,20" com a grade em 98. (128)
+  const precosOk = new Set((pecasVivas || []).flatMap(p => p.grade.map(g => g.preco)).filter(Boolean)
+    .flatMap(v => [Math.round(v), Math.round(v * 0.9)]));
+  // aceita "R$ 98" E "98 reais" — sem isso, "sai por 250 reais" escapava da checagem e o bot podia
+  // anunciar preço que não existe (CDC art. 30, mesmo risco do 121). (124)
+  // ponytail: preço por extenso ("duzentos e cinquenta") segue passando — teto conhecido, o prompt
+  // não ensina a escrever assim.
+  for (const m of texto.matchAll(/(?:R\$\s*([\d.,]+)|\b([\d.,]+)\s*(?:reais|real))/gi)) {
+    const v = Math.round(parseFloat(String(m[1] ?? m[2]).replace(/\./g, '').replace(',', '.')));
     if (!precosOk.has(v)) return { ok: false, motivo: 'preco_inventado' };
   }
   // Oferta: o ÚNICO desconto real é o lop10 (10% em qualquer produto do site — operador

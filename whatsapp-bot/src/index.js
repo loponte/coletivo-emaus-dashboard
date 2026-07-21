@@ -12,11 +12,12 @@ import { ehCrise, tratarCrise } from './crise.js';
 import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
-import { pecaViva } from './loja_viva.js';
+import { pecaViva, TEM_CRED } from './loja_viva.js';
 import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa } from './catalogo_vivo.js';
 import { comTravaPorChave } from './trava.js';
+import { excedeuLimiteTelefone, excedeuLimiteCliDia } from './limites.js';   // 125
 import {
-  carregarHistorico, salvarTurno, apagar, estaOptOut, travadoPorCrise, manutencaoBoot,
+  carregarHistorico, salvarTurno, apagar, estaOptOut, reativar, travadoPorCrise, manutencaoBoot,
   nudgeJaEnviado, marcarNudgeEnviado, mapearLid,
 } from './persistencia.js';
 import {
@@ -25,6 +26,8 @@ import {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
+const MSG_OPTOUT = 'beleza, não te mando mais nada por aqui. se um dia mudar de ideia, é só escrever "voltar".';
+const MSG_VOLTOU = 'que bom te ver de volta! me conta, como posso te ajudar?';
 const SYSTEM_PROMPT = VOZ_LOPONTE + '\n\n' + INSTRUCOES_SDR;
 
 // Rede de segurança: os caminhos conhecidos são tratados um a um, mas o node 24 mata o
@@ -55,28 +58,14 @@ if (!fs.existsSync(LOJA_JSON)) {
 }
 try { recarregarIndice(); }
 catch (e) { console.error(`loja.json inválido/corrompido em ${LOJA_JSON}: ${e.message}`); process.exit(1); }
+// Sem credencial da Loja Integrada o bot ainda conversa, mas não sabe preço, estoque nem link de
+// NENHUMA peça — responde "deixa eu confirmar" pra sempre. Não derruba o boot (a conversa ainda
+// vale), mas grita, porque antes isso era invisível e só aparecia como reclamação de cliente. (127)
+if (!TEM_CRED) {
+  console.error('ATENÇÃO: sem credencial da Loja Integrada — o bot não vai saber preço, estoque nem link de nenhuma peça.');
+  logarAlto({ evento: 'sem_credencial_loja' });
+}
 setInterval(() => { try { recarregarIndice(); } catch {} }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
-
-// --- limites (Step 9c) — o CLI consome a MESMA cota do plano Max que o operador usa pra trabalhar ---
-const MAX_MSG_HORA = 30;
-const MAX_CLI_DIA = 200;
-const msgsPorTelefone = new Map();          // ponytail: em memória, reseta no restart — ok pro protótipo
-const chamadasCliDia = { dia: null, contagem: 0 };
-
-function excedeuLimiteTelefone(tel) {
-  const agora = Date.now();
-  const lista = (msgsPorTelefone.get(tel) ?? []).filter(t => agora - t < 60 * 60_000);
-  lista.push(agora);
-  msgsPorTelefone.set(tel, lista);
-  return lista.length > MAX_MSG_HORA;
-}
-
-function excedeuLimiteCliDia() {
-  const hoje = new Date().toISOString().slice(0, 10);
-  if (chamadasCliDia.dia !== hoje) { chamadasCliDia.dia = hoje; chamadasCliDia.contagem = 0; }
-  chamadasCliDia.contagem += 1;
-  return chamadasCliDia.contagem > MAX_CLI_DIA;
-}
 
 // --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
 const jidPorTelefone = new Map();
@@ -96,7 +85,7 @@ function agendar(sock, r) {
   cancelarDebounce(r.telefone);
   const t = setTimeout(() => {
     debounces.delete(r.telefone);
-    gerarEEnviar(r.telefone, sock).catch(e =>
+    gerarEEnviar(r.telefone, SOCK).catch(e =>
       logarAlto({ evento: 'erro_processar', telefone: r.telefone, erro: String(e) }));
   }, DEBOUNCE_MS);
   debounces.set(r.telefone, t);
@@ -120,7 +109,7 @@ function talvezAgendarNudge(sock, tel) {
     const aindaSoUmaSaudacao = carregarHistorico(telAgendado).filter(m => m.role === 'user').length === 1;
     if (!aindaSoUmaSaudacao) return;   // cliente já falou de novo → não é mais "ficou quieto"
 
-    await enviarHumanizado(sock, jidDe(telAgendado), null, NUDGE_TEXTO);
+    await enviarHumanizado(SOCK, jidDe(telAgendado), null, NUDGE_TEXTO);
     salvarTurno(telAgendado, 'assistant', NUDGE_TEXTO);
     marcarNudgeEnviado(telAgendado);
     logar({ telefone: telAgendado, direcao: 'bot', tipo: 'nudge', texto: NUDGE_TEXTO });
@@ -185,8 +174,8 @@ async function gerarEEnviarInterno(tel, sock) {
 // 1 geração em voo por telefone; o que chegar no meio é coalescido numa passada extra (077)
 const gerarEEnviar = comTravaPorChave(gerarEEnviarInterno);
 
-function retomar(sock, tel) {
-  return gerarEEnviar(tel, sock).catch(e =>
+function retomar(tel) {
+  return gerarEEnviar(tel, SOCK).catch(e =>
     logarAlto({ evento: 'erro_retomada', telefone: tel, erro: String(e) }));
 }
 
@@ -194,6 +183,7 @@ function retomar(sock, tel) {
 const AUTH_DIR = path.join(import.meta.dirname, '..', 'auth');
 const INICIO = Date.now();
 let NOSSO_NUMERO = null;
+let SOCK = null;   // socket CORRENTE: os timers leem daqui em vez de capturar o do momento em que foram armados (126)
 let tentativas = 0;
 
 // Resolve o LID de cada telefone da allowlist e persiste o par (120). Assim uma msg @lid de um
@@ -224,6 +214,7 @@ async function start() {
     markOnlineOnConnect: false,   // default TRUE: número online 24/7 é o tell de bot mais óbvio
     syncFullHistory: false,
   });
+  SOCK = sock;   // reconexão troca o socket; quem disparar depois tem que usar o novo (126)
   sock.ev.on('creds.update', saveCreds);   // SEM ISSO: QR novo a cada restart
 
   let pareamentoPedido = false;
@@ -243,7 +234,7 @@ async function start() {
       NOSSO_NUMERO = jidDecode(sock.user.id).user;
       tentativas = 0;
       console.log('conectado');
-      rearmarRetomadas(tel => retomar(sock, tel));   // 1×: timers em memória não sobrevivem a restart
+      rearmarRetomadas(retomar);   // 1×: timers em memória não sobrevivem a restart
       resolverLidsDaAllowlist(sock).catch(e => logarAlto({ evento: 'erro_resolver_lid', erro: String(e) }));
     }
     if (connection === 'close') {
@@ -285,7 +276,7 @@ async function start() {
 
       if (r.tipo === 'humano') {
         cancelarNudge(r.telefone);   // o Lucas assumiu — nudge automático não faz mais sentido aqui
-        assumirHumano(r, cancelarDebounce, tel => retomar(sock, tel));
+        assumirHumano(r, cancelarDebounce, retomar);
         continue;
       }
       if (travadoPorCrise(r.telefone)) {
@@ -295,10 +286,26 @@ async function start() {
         logarAlto({ evento: 'msg_em_crise', telefone: r.telefone, texto: r.texto ?? '[mídia]' });
         continue;
       }
-      if (estaOptOut(r.telefone)) continue;
+      if (estaOptOut(r.telefone)) {
+        // quem está em opt-out tem tudo descartado — mas a palavra de retorno precisa ser ouvida
+        // AQUI, senão não há caminho de volta (antes o `continue` matava a mensagem antes de
+        // qualquer checagem, e nada no código removia da tabela optout). (127)
+        if (/^\s*voltar\s*$/i.test(r.texto ?? '')) {
+          reativar(r.telefone);
+          await enviar(sock, msg.key.remoteJid, MSG_VOLTOU);
+          logarAlto({ evento: 'optout_desfeito', telefone: r.telefone });
+        }
+        continue;
+      }
       if (/^\s*(apagar|sair|parar|stop)\s*$/i.test(r.texto ?? '')) {
         cancelarDebounce(r.telefone); cancelarNudge(r.telefone);
+        // confirma ANTES de apagar: o cliente precisa saber que parou de verdade e como voltar.
+        // Antes o bot só emudecia, e quem digitou "sair" por engano perdia o atendimento sem
+        // nunca entender o porquê. Loga alto porque é o único caminho que age no cliente sem
+        // deixar rastro (mesmo argumento do msg_em_crise, plano 123). (127)
+        await enviar(sock, msg.key.remoteJid, MSG_OPTOUT);
         apagar(r.telefone);
+        logarAlto({ evento: 'optout', telefone: r.telefone });
         continue;
       }
       if (humanoNoComando(r.telefone)) {           // Lucas no comando: ACUMULA, não responde
