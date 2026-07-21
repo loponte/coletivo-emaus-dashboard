@@ -10,6 +10,12 @@ let PAN_WIN = '7';        // '1' (hoje) | '7' | '30'
 const PAN_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
 const PAN_LABEL = { corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura', arremate: 'Arremate', estoque: 'Estoque' };
 const PAN_COR   = { corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber, estoque: C.pink };
+// 1=Urgente, 2=Alta, 3=Normal (mesma escala da ficha, app-ficha.js PRIO).
+// As listas vêm ordenadas por prioridade do servidor; o pontinho deixa isso legível.
+const PAN_PRIO  = { 1: ['Urgente', C.red], 2: ['Alta', C.amber], 3: ['Normal', '#94a3b8'] };
+const prioDe    = (o) => PAN_PRIO[Number(o.prioridade)] || PAN_PRIO[3];
+const prioDot   = (o) => { const [rot, cor] = prioDe(o);
+  return `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${cor}" title="Prioridade: ${rot}" aria-label="Prioridade ${rot}"></span>`; };
 
 function panRange() {
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -189,7 +195,12 @@ function drawAbertos() {
         ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}22;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
         : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}22;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
       return `<tr class="border-t border-line">
-        <td class="py-2 pr-3 text-slate-200 truncate max-w-[220px]">${nomeFicha(o, 'block w-full text-slate-200 truncate')}</td>
+        <td class="py-2 pr-3 max-w-[240px]">
+          <div class="flex items-center gap-2 min-w-0">
+            ${prioDot(o)}
+            ${nomeFicha(o, 'block flex-1 min-w-0 text-slate-200 truncate')}
+          </div>
+        </td>
         <td class="py-2 pr-3">${badge}</td>
         <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(o.meta)}</td>
         <td class="py-2 text-slate-400">${esc(dmy(o.entrega))}</td>
@@ -238,7 +249,10 @@ function drawMapa() {
       const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
       const cor = o.atrasada ? C.red : PAN_COR[e];
       return `<div class="rounded-xl p-2.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)">
-        ${nomeFicha(o, 'block w-full text-xs text-white truncate')}
+        <div class="flex items-center gap-1.5 min-w-0">
+          ${prioDot(o)}
+          ${nomeFicha(o, 'block flex-1 min-w-0 text-xs text-white truncate')}
+        </div>
         <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
         <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
           <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>

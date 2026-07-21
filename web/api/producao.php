@@ -204,10 +204,13 @@ if (($_GET['resumo'] ?? '') === '1') {
     $abertos[] = $item;
   }
 
-  // atrasada primeiro → prioridade → entrega mais próxima
+  // PRIORIDADE primeiro (1=Urgente, 2=Alta, 3=Normal) — decisão do operador 2026-07-21:
+  // urgente sempre no topo, em toda lista de ficha. Desempate: atrasada antes, depois
+  // entrega mais próxima. (Antes "atrasada" vinha primeiro e uma Normal atrasada
+  // aparecia acima de uma Urgente no prazo.)
   $ordem = function ($a, $b) {
-    if ($a['atrasada'] !== $b['atrasada']) return $a['atrasada'] ? -1 : 1;
     if ($a['prioridade'] !== $b['prioridade']) return $a['prioridade'] <=> $b['prioridade'];
+    if ($a['atrasada'] !== $b['atrasada']) return $a['atrasada'] ? -1 : 1;
     return strcmp((string)($a['entrega'] ?? '9999'), (string)($b['entrega'] ?? '9999'));
   };
   usort($abertos, $ordem);
