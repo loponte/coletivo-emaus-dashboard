@@ -23,9 +23,23 @@ export function filtrarSaida(texto, pecasVivas, systemPrompt) {
     if (!urlsOk.has(u) && !/^https?:\/\/(www\.)?coletivoemaus\.com\/?$/i.test(u))
       return { ok: false, motivo: 'url_inventada' };
   }
+  // Domínio NU (sem http): o WhatsApp transforma em link clicável, então "pix-emaus.com/checkout"
+  // chega como link de verdade pro cliente — e a checagem acima só enxerga URL com esquema. Só o
+  // host da loja passa. TLD por LISTA e não regex genérico: com genérico, "opa.tudo bem?" e
+  // "vale.muito a pena" viravam "domínio" e a resposta boa era bloqueada (fallback + turno perdido,
+  // o mesmo estrago do 087). Medido: 0 phishing passa, 0 falso positivo. (124)
+  const TLD = 'com|com\\.br|br|net|org|xyz|io|ly|me|co|app|site|shop|store|online|info|biz|link|click|top|vip|live|dev|tk|cc';
+  const DOMINIO_NU = new RegExp('\\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:' + TLD + ')\\b(?![a-z])', 'gi');
+  for (const m of semUrl(texto).matchAll(DOMINIO_NU))
+    if (!/^(www\.)?coletivoemaus\.com$/i.test(m[0])) return { ok: false, motivo: 'dominio_nu' };
+
   const precosOk = new Set((pecasVivas || []).flatMap(p => p.grade.map(g => g.preco)).filter(Boolean).map(v => Math.round(v)));
-  for (const m of texto.matchAll(/R\$\s*([\d.,]+)/gi)) {            // preço inventado (CDC art. 30)
-    const v = Math.round(parseFloat(m[1].replace(/\./g, '').replace(',', '.')));
+  // aceita "R$ 98" E "98 reais" — sem isso, "sai por 250 reais" escapava da checagem e o bot podia
+  // anunciar preço que não existe (CDC art. 30, mesmo risco do 121). (124)
+  // ponytail: preço por extenso ("duzentos e cinquenta") segue passando — teto conhecido, o prompt
+  // não ensina a escrever assim.
+  for (const m of texto.matchAll(/(?:R\$\s*([\d.,]+)|\b([\d.,]+)\s*(?:reais|real))/gi)) {
+    const v = Math.round(parseFloat(String(m[1] ?? m[2]).replace(/\./g, '').replace(',', '.')));
     if (!precosOk.has(v)) return { ok: false, motivo: 'preco_inventado' };
   }
   // Oferta: o ÚNICO desconto real é o lop10 (10% em qualquer produto do site — operador

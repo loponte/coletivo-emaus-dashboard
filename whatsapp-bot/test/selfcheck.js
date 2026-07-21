@@ -589,5 +589,19 @@ grupo(28, 'soltarCrise: marca e solta a trava (release manual do 123)', () => {
   assert.equal(travadoPorCrise(t), false, 'soltarCrise deveria liberar');
 });
 
+// --- 29. guarda: domínio nu (phishing) bloqueado, falso positivo de texto normal não; preço em "reais" (124) ---
+grupo(29, 'guarda: domínio nu bloqueado sem falso positivo; preço em "reais" pego como preço inventado', () => {
+  const SYS = 'REGRAS\nEXEMPLOS (few-shot';
+  const vivas = [{ nome: 'x', url: 'https://www.coletivoemaus.com/camiseta-x', grade: [{ tamanho: 'M', estoque: 5, preco: 98 }] }];
+  assert.equal(filtrarSaida('paga em pix-emaus.com/checkout', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('acessa bit.ly/promo-emaus', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('entra em emaus-loja.net', vivas, SYS).motivo, 'dominio_nu');
+  assert.equal(filtrarSaida('tá no nosso site, coletivoemaus.com', vivas, SYS).ok, true, 'domínio da própria loja passa');
+  assert.equal(filtrarSaida('opa.tudo bem?', vivas, SYS).ok, true, 'falso positivo medido — não é domínio');
+  assert.equal(filtrarSaida('vale.muito a pena mesmo', vivas, SYS).ok, true, 'falso positivo medido — não é domínio');
+  assert.equal(filtrarSaida('sai por 250 reais', vivas, SYS).motivo, 'preco_inventado');
+  assert.equal(filtrarSaida('sai por 98 reais', vivas, SYS).ok, true);
+});
+
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
 console.log('\ntodos os grupos OK');
