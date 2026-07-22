@@ -17,6 +17,8 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
+from segredos import mascarar
+
 _HERE = Path(__file__).resolve()
 # collector/.env é a ÚNICA fonte (Plan 043); override=False → secrets do ambiente vencem (Actions).
 _ENV_FILE = _HERE.parent / ".env"
@@ -57,7 +59,9 @@ def _get(path: str, params: dict, *, retries: int = 4):
         try:
             resp = requests.get(url, params=p, timeout=_TIMEOUT)
         except requests.RequestException as exc:
-            print(f"  [rede] {exc} — retry {backoff}s", file=sys.stderr)
+            # mascarar(): o token vai na query string (linha acima), e str(exc)
+            # carrega a URL inteira — sem isto o token cai em claro no log (136)
+            print(f"  [rede] {mascarar(exc)} — retry {backoff}s", file=sys.stderr)
             time.sleep(backoff); backoff *= 2; continue
         try:
             data = resp.json()
