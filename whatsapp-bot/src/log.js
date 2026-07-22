@@ -11,7 +11,11 @@ export function logar(evento) {
   fs.appendFileSync(LOG_PATH, JSON.stringify({ ts: Date.now(), ...evento }) + '\n');
 }
 
-/** Eventos que merecem atenção do operador: crise disparada, limites estourados. */
+/** Eventos que merecem atenção do operador: crise disparada, limites estourados,
+ *  dado velho. Vai TAMBÉM pro stderr porque o .jsonl é transcrição de conversa com
+ *  milhares de linhas — o alerta de loja.json velho disparou 10× lá dentro e
+ *  ninguém viu (137). O plist redireciona stderr pra ~/Library/Logs/…err.log. */
 export function logarAlto(evento) {
   logar({ nivel: 'alto', ...evento });
+  console.error(`[alto] ${JSON.stringify(evento)}`);
 }
