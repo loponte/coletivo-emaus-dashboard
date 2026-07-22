@@ -29,6 +29,13 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   $numero = isset($payload['numero']) ? (int)$payload['numero'] : null;
   if (!$numero) return null;
 
+  /* Transação: os itens são regravados com DELETE + N×INSERT. Sem isto, falha no meio
+     (timeout do PHP, disco) persiste o pedido COM ZERO ITENS — e o merge não conserta
+     (ver deploy/merge-clientes.sql). Com transação, o erro parcial some no rollback e a
+     re-entrega da Loja Integrada, que o 500 provoca, encontra estado limpo. (140) */
+  $pdo->beginTransaction();
+  try {
+
   $cliente  = $payload['cliente'] ?? [];
   $situacao = $payload['situacao'] ?? [];
   $end      = $payload['endereco_entrega'] ?? [];
@@ -101,5 +108,10 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
     $ins->execute([$numero, $it['sku'] ?? null, $it['nome'] ?? null, (float)($it['quantidade'] ?? 0)]);
   }
 
-  return $numero;
+    $pdo->commit();
+    return $numero;
+  } catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;   // a borda (web/api/webhook_loja_pedido.php) já loga e responde 500
+  }
 }

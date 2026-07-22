@@ -36,21 +36,28 @@ if [ -n "${SSH_HOST:-}" ] && [ -f "$KEY_FILE" ]; then
   # com PII de cliente sem aviso nenhum. Se a HostGator trocar a chave do host, o
   # script passa a FALHAR em vez de conectar em silêncio — é o comportamento desejado;
   # nesse caso rode o ssh-keyscan de novo, conscientemente. (139)
+  #
+  # Canal de CÓDIGO não carrega DADO: com `data/` no mirror, um deploy de CSS
+  # sobrescrevia os JSON de produção. Hoje é inofensivo (os arquivos são idênticos),
+  # mas vira armadilha no dia em que algo passar a gerar dado do lado do servidor —
+  # é a mesma classe de acidente que deploy-clientes-db.sh existe pra evitar no SQLite.
+  # Os JSON sobem pelo canal dedicado: deploy/deploy-data.sh. (140)
   lftp -u "${SSH_USER},"  "sftp://${SSH_HOST}" -e "
     set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.emaus-deploy/known_hosts -p ${SSH_PORT:-22}';
     set net:timeout 25;
-    mirror -R --verbose --ignore-time --transfer-all --no-perms --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/;
+    mirror -R --verbose --ignore-time --transfer-all --no-perms --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/;
     bye
   "
   echo "==> Deploy via SSH concluído."
 
 elif [ -n "${FTP_SERVER:-}" ]; then
   echo "==> SSH_HOST/chave ausentes — usando fallback FTPS (lftp) para $FTP_SERVER..."
+  # Mesmo motivo do mirror acima: canal de CÓDIGO não carrega DADO. (140)
   lftp -u "${FTP_USERNAME},${FTP_PASSWORD}" "ftp://${FTP_SERVER}:21" -e "
     set ftp:ssl-force true;
     set ftp:ssl-protect-data true;
     set net:timeout 20;
-    mirror -R --verbose --no-perms --ignore-time --transfer-all --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/};
+    mirror -R --verbose --no-perms --ignore-time --transfer-all --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/};
     bye
   "
   echo "==> Deploy via FTPS concluído."
