@@ -1004,6 +1004,16 @@ grupo(39, 'ofertavel: peça de campanha não é oferecida, mas continua achável
   assert.equal(ofertavel('CAMISETA OVERSIZED BRASIL'), false);
   assert.equal(ofertavel('MOLETOM OVERSIZED REVIVAL'), true);
 
+  // A COLEÇÃO É CATEGORIA, NÃO NOME: das 11 peças ativas da coleção Brasil, só 4 têm "brasil"
+  // escrito. Filtrar por nome deixava passar justo a jesus king of kings — a #1 do ranking, que
+  // o operador viu sendo oferecida. Estes nomes só bloqueiam via categoria (cache do collector).
+  for (const n of ['CAMISETA OVERSIZED JESUS KING OF KINGS', 'JAQUETA BOMBER HALLELUJAH (VERDE)',
+                   'CAMISETA OVERSIZED VILA NAZARÉ'])
+    assert.equal(ofertavel(n), false, `peça da coleção sem "brasil" no nome tem que ser bloqueada: ${n}`);
+  // e o filtro não pode ser guloso: peça de fora da coleção continua ofertável
+  for (const n of ['CAMISETA STREET TETELESTAI', 'CAMISETA OVERSIZED BLESSED', 'MOLETOM OVERSIZED REVIVAL'])
+    assert.equal(ofertavel(n), true, `peça fora da coleção não pode ser bloqueada: ${n}`);
+
   // a regra de responder no formato perguntado ("quais" pede lista, não "temos sim")
   assert.ok(INSTRUCOES_SDR.includes('RESPONDE NO FORMATO QUE ELE PERGUNTOU'),
     'a regra de formato de resposta deveria existir');

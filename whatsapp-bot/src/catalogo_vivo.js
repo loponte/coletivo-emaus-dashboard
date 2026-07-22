@@ -21,15 +21,44 @@ const _distintivos = nome => _tokens(nome).filter(t => t.length >= 3 && !GENERIC
 const CATEG_VALIDAS = new Set(['moletom', 'moleton', 'calca', 'jaqueta', 'gorro', 'bone', 'sacola', 'regata']);
 const _canonCateg = t => (t === 'moleton' ? 'moletom' : t);
 
-// Peças que o bot NÃO oferece por conta própria. Decisão do operador em 22/07: nada de "brasil"
-// — foi coleção situacional e saiu do discurso. Vale só pra OFERTA: se o CLIENTE perguntar pela
-// peça, o bot responde normalmente, porque negar peça que existe é pior (e o prompt proíbe).
-// Knob por env porque campanha de momento vai acontecer de novo.
+// Peças que o bot NÃO oferece por conta própria. Decisão do operador em 22/07: a coleção BRASIL
+// era situacional e saiu do discurso. Vale só pra OFERTA — se o CLIENTE perguntar pela peça, o
+// bot responde normalmente, porque negar peça que existe é pior (e o prompt proíbe).
+//
+// Filtra por CATEGORIA, não por nome. Nome não serve: das 11 peças ativas da coleção, só 4 têm
+// "brasil" escrito ("jesus king of kings", as 4 bomber hallelujah e as 2 vila nazaré não têm) —
+// e foi exatamente a jesus king of kings, a #1 do ranking, que escapou e o operador viu.
+// A categoria 5311409 ("Brasil") a Loja Integrada expõe de verdade no campo `categorias` do
+// produto — conferido ao vivo, 5 de 5 batem com o cache. (Não confundir com o Outlet, onde a
+// API NÃO expõe a categoria — ver src/outlet.js.)
+const NAO_OFERTAR_CATS = (process.env.BOT_NAO_OFERTAR_CATS ?? '5311409')
+  .split(',').map(t => t.trim()).filter(Boolean);
+// cinto e suspensório: nome ainda conta, pra peça nova entrar na coleção antes do cache atualizar
 const NAO_OFERTAR = (process.env.BOT_NAO_OFERTAR ?? 'brasil')
   .split(',').map(t => _norm(t).trim()).filter(Boolean);
+
+// Os NOMES bloqueados saem do cache do collector (único lugar com categoria por produto).
+// Por NOME, e não por id, porque os baldes de estoque do painel guardam o id da VARIAÇÃO
+// (`401571584`) enquanto a categoria mora no PAI (`401571580`) — filtrar por id deixava a
+// jesus king of kings passar em `acabando`. O nome do balde já é o do pai.
+// Lido 1×; sem o arquivo sobra o filtro por termo — degrada, não quebra.
+const CACHE_LOJA = new URL('../../collector/data/loja_cache.json', import.meta.url);
+let _bloqueados = null;
+function nomesBloqueados() {
+  if (_bloqueados) return _bloqueados;
+  _bloqueados = new Set();
+  try {
+    const cat = JSON.parse(fs.readFileSync(CACHE_LOJA, 'utf8')).catalog || {};
+    for (const v of Object.values(cat))
+      if (v.nome && (v.cats || []).some(c => NAO_OFERTAR_CATS.includes(String(c))))
+        _bloqueados.add(_norm(v.nome).trim());
+  } catch { /* sem cache: só o filtro por termo */ }
+  return _bloqueados;
+}
+
 export const ofertavel = nome => {
-  const n = _norm(nome);
-  return !NAO_OFERTAR.some(t => n.includes(t));
+  const n = _norm(nome).trim();
+  return !nomesBloqueados().has(n) && !NAO_OFERTAR.some(t => n.includes(t));
 };
 
 /** loja.json (objeto já parseado) → {index:[{id,nome,distintivos}], girar:[nome], acabando:[nome]} */
@@ -44,8 +73,9 @@ export function montarIndice(loja) {
     const tok0 = _tokens(nome)[0];
     if (tok0 && CATEG_VALIDAS.has(tok0) && ofertavel(nome)) (categorias[_canonCateg(tok0)] ||= []).push(nome);
   }
-  const nomes = bucket => [...new Set((loja.estoque?.[bucket] || []).map(x => (x.nome || '').trim())
-    .filter(n => n && ofertavel(n)))];
+  const nomes = bucket => [...new Set((loja.estoque?.[bucket] || [])
+    .filter(x => ofertavel(x.nome || ''))
+    .map(x => (x.nome || '').trim()).filter(Boolean))];
   return { index, girar: nomes('parado'), acabando: nomes('baixo'), categorias };
 }
 
