@@ -360,8 +360,11 @@ def imprimir_arvore(cats: dict) -> None:
 # Leitura da loja (permitida mesmo no dry-run — só queries, nunca mutation)
 # ---------------------------------------------------------------------------------
 def listar_colecoes_existentes() -> dict:
-    """handle -> {gid, titulo, sources: [{__typename, id, titulo}]}. Uma passada só
-    (a loja tem 22 hoje; pagina se crescer) — mais barato que N collectionByIdentifier."""
+    """handle -> {gid, titulo, sources, publicacoes}. Uma passada só (mais barato
+    que N collectionByIdentifier). `publicacoes` = resourcePublicationsCount —
+    achado 2026-07-22: coleção criada pela Admin API NÃO entra em canal nenhum
+    sozinha (a vitrine fica vazia mesmo com produto certo dentro); esse campo é
+    o que decide se falta publicar (ver publicar_online_store/_precisa_publicar)."""
     existentes: dict[str, dict] = {}
     cursor = None
     while True:
@@ -373,6 +376,7 @@ def listar_colecoes_existentes() -> dict:
                   cursor
                   node {
                     id handle title
+                    resourcePublicationsCount { count }
                     sources {
                       __typename
                       ... on CollectionConditionsSource { id title inclusion { conditions { id } } }
@@ -389,7 +393,10 @@ def listar_colecoes_existentes() -> dict:
         conn = data["collections"]
         for e in conn["edges"]:
             n = e["node"]
-            existentes[n["handle"]] = {"gid": n["id"], "titulo": n["title"], "sources": n["sources"]}
+            existentes[n["handle"]] = {
+                "gid": n["id"], "titulo": n["title"], "sources": n["sources"],
+                "publicacoes": n["resourcePublicationsCount"]["count"],
+            }
             cursor = e["cursor"]
         if not conn["pageInfo"]["hasNextPage"]:
             break
@@ -538,6 +545,60 @@ mutation($collection: CollectionUpdateInput!) {
 """
 
 # ---------------------------------------------------------------------------------
+# Publicação no canal Online Store (achado 2026-07-22): coleção criada pela Admin
+# API NÃO entra em canal nenhum sozinha — existe, agrupa os produtos certos,
+# aparece no menu, mas a página da vitrine vem vazia. `publishablePublish` é
+# genérico (funciona pra Collection E pra Product — mesma interface Publishable),
+# por isso mora aqui e o carrega_shopify.py reaproveita (import cria_colecoes_shopify).
+# `write_publications` é escopo À PARTE de write_products/write_online_store_navigation
+# — pode faltar; ver publicar_online_store().
+# ---------------------------------------------------------------------------------
+MUTATION_PUBLICAR = """
+mutation($id: ID!, $input: [PublicationInput!]!) {
+  publishablePublish(id: $id, input: $input) {
+    userErrors { field message }
+  }
+}
+"""
+
+_publication_online_store_cache: dict = {}
+
+
+def _publication_online_store() -> str:
+    """gid da publication 'Online Store', cacheado (1 chamada só, não por coleção/produto)."""
+    if "id" in _publication_online_store_cache:
+        return _publication_online_store_cache["id"]
+    data = shopify_api.executar("query { publications(first: 10) { nodes { id name } } }")
+    for n in data["publications"]["nodes"]:
+        if n["name"] == "Online Store":
+            _publication_online_store_cache["id"] = n["id"]
+            return n["id"]
+    raise PlanoError("publication 'Online Store' não encontrada — confira as publications da loja")
+
+
+def publicar_online_store(gid: str) -> list:
+    """Publica uma coleção OU produto (mesma mutation, mesma interface Publishable)
+    no canal Online Store. Devolve os userErrors (lista de mensagens); [] = sucesso.
+    ACCESS_DENIED (falta do escopo write_publications) NÃO levanta — devolve
+    ['ACCESS_DENIED: ...'] pro chamador registrar aviso e SEGUIR (a criação sem
+    publicação ainda é útil; o operador publica depois com --publicar)."""
+    pub_id = _publication_online_store()
+    try:
+        data = shopify_api.executar(MUTATION_PUBLICAR, {"id": gid, "input": [{"publicationId": pub_id}]})
+    except shopify_api.ShopifyError as exc:
+        if "ACCESS_DENIED" in str(exc):
+            return [f"ACCESS_DENIED: {exc}"]
+        raise
+    return [e["message"] for e in data["publishablePublish"]["userErrors"]]
+
+
+def _precisa_publicar(atual: dict | None) -> bool:
+    """Coleção nova (sem `atual`) ou já vista mas sem canal (publicacoes==0)
+    precisa publicar; quem já tem publicacoes>0 não gasta chamada à toa."""
+    return not atual or atual.get("publicacoes", 0) == 0
+
+
+# ---------------------------------------------------------------------------------
 # Modo --plano (Step 1): zero escrita.
 # ---------------------------------------------------------------------------------
 def modo_plano() -> None:
@@ -651,6 +712,11 @@ def modo_confere() -> None:
 # revisão humana do --plano — ver Plano 133 override O1. NÃO chamar sem aprovação.
 # ---------------------------------------------------------------------------------
 def modo_colecoes() -> dict:
+    """NUNCA publica — só cria/atualiza. Publicar é decisão explícita e separada
+    do operador (--publicar); nada que atinja o cliente final acontece como
+    efeito colateral. Só AVISA quantas ficaram sem canal (achado 2026-07-22:
+    coleção criada pela Admin API não entra em canal nenhum sozinha — foi
+    exatamente esse silêncio que chegou como defeito pro operador)."""
     dados = carregar_dados()
     grupos, _ = montar_grupos(dados)
     classificar_pai_filho(dados, grupos)
@@ -658,10 +724,13 @@ def modo_colecoes() -> dict:
 
     mapa_gid: dict[str, str] = {}
     resultado: dict[str, dict] = {}
+    sem_canal: list = []
 
     for h in ordem_criacao(grupos):
         g = grupos[h]
         atual = existentes.get(h)
+        if _precisa_publicar(atual):  # decide ANTES de sobrescrever `atual` — só CONTA, não publica
+            sem_canal.append(h)
         if atual:
             payload = payload_atualizacao(g, atual["gid"], atual["sources"], mapa_gid)
             data = shopify_api.executar(MUTATION_UPDATE, {"collection": payload})
@@ -684,7 +753,40 @@ def modo_colecoes() -> dict:
     OUTPUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_JSON.write_text(json.dumps(resultado, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"gravado: {OUTPUT_JSON}")
+    if sem_canal:
+        print(f"\nAVISO: {len(sem_canal)} coleção(ões) sem canal de venda — não terão página na loja. "
+              f"Rode --publicar para pôr no ar. {sem_canal}")
     return resultado
+
+
+def modo_publicar() -> None:
+    """Só publica no Online Store quem ainda não tem canal — não cria nem
+    atualiza NADA (não recria as coleções que o operador apagou de propósito).
+    Pra consertar coleções invisíveis sem re-rodar --colecoes."""
+    dados = carregar_dados()
+    grupos, _ = montar_grupos(dados)
+    existentes = listar_colecoes_existentes()
+
+    pendentes = [h for h in grupos if h in existentes and existentes[h]["publicacoes"] == 0]
+    print(f"{len(pendentes)} coleção(ões) sem canal Online Store de {len(grupos)} grupo(s) no plano")
+
+    avisos = []
+    for h in sorted(pendentes):
+        erros = publicar_online_store(existentes[h]["gid"])
+        if erros and any(e.startswith("ACCESS_DENIED") for e in erros):
+            avisos.append(h)
+            print(f"  !! {h}: NÃO publicada (falta escopo write_publications)")
+        elif erros:
+            raise shopify_api.ShopifyError(f"publishablePublish({h}): {erros}")
+        else:
+            print(f"  publicada: {h}")
+
+    if avisos:
+        print(f"\n!! {len(avisos)} coleção(ões) NÃO publicada(s) — falta o escopo write_publications: {avisos}")
+    elif pendentes:
+        print("todas publicadas")
+    else:
+        print("nada pendente")
 
 
 # ---------------------------------------------------------------------------------
@@ -854,6 +956,7 @@ if __name__ == "__main__":
     grp.add_argument("--confere", action="store_true", help="só leitura: compara loja x plano")
     grp.add_argument("--colecoes", action="store_true", help="ESCREVE: cria/atualiza coleções")
     grp.add_argument("--menu", action="store_true", help="ESCREVE: monta o menu aninhado")
+    grp.add_argument("--publicar", action="store_true", help="ESCREVE: só publica quem falta canal, não cria/atualiza")
     args = parser.parse_args()
 
     if args.plano:
@@ -864,3 +967,5 @@ if __name__ == "__main__":
         modo_colecoes()
     elif args.menu:
         modo_menu()
+    elif args.publicar:
+        modo_publicar()

@@ -594,6 +594,81 @@ def modo_verifica_midia() -> None:
         print(f"  li_id={li_id} handle={produto.get('handle')} urls_originais={urls}")
 
 
+# ---------------------------------------------------------------------------------
+# Modo --publicar (código pronto, NÃO EXECUTADO nesta entrega): produto ->
+# ACTIVE + canal Online Store. Achado 2026-07-22: coleção/produto criado pela
+# Admin API NÃO entra em canal nenhum sozinho (vitrine vazia mesmo com produto
+# dentro da coleção certa) — publishablePublish é a mesma mutation genérica que
+# o 133 usa pras coleções (interface Publishable), por isso reaproveita
+# cc.publicar_online_store() em vez de duplicar a lógica de cache/ACCESS_DENIED.
+# NUNCA chamado automaticamente por --carga — publicar é decisão do operador.
+#
+# productUpdate(product: ProductUpdateInput!): argumento nomeado 'product' por
+# analogia ao resto desta API 2026-07 (collectionUpdate(collection:),
+# productSet(input:) — todo update aqui usa um único argumento objeto nomeado).
+# NÃO verificado ao vivo neste ciclo (instrução explícita: não tocar a loja) —
+# rode `__type(name:"ProductUpdateInput")` antes do primeiro uso real.
+# ---------------------------------------------------------------------------------
+MUTATION_PRODUCT_ATIVAR = """
+mutation($product: ProductUpdateInput!) {
+  productUpdate(product: $product) {
+    product { id status }
+    userErrors { field message }
+  }
+}
+"""
+
+
+def _product_ids_carregados() -> dict:
+    """li_id -> product gid, dos já carregados com sucesso (CARGA_LOG) — todo
+    produto desta migração carrega a tag migracao-li-2026-07 (ver _tags()), então
+    filtrar pelo CARGA_LOG já é filtrar pela tag do lote, sem gastar query."""
+    if not CARGA_LOG.exists():
+        return {}
+    mapa = {}
+    for linha in CARGA_LOG.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(linha)
+        except json.JSONDecodeError:
+            continue
+        if r.get("ok") and r.get("product_id"):
+            mapa[str(r["li_id"])] = r["product_id"]
+    return mapa
+
+
+def modo_publicar() -> None:
+    """Ativa (status ACTIVE) e publica no Online Store os produtos já carregados.
+    Os 2 eixos, por produto: productUpdate(status) + publishablePublish. NÃO
+    chamado por --carga — publicar é decisão do operador."""
+    ids = _product_ids_carregados()
+    if not ids:
+        print(f"nenhum produto ok em {CARGA_LOG} — rode --carga primeiro")
+        return
+    print(f"{len(ids)} produto(s) carregado(s) — ativando + publicando no Online Store...")
+
+    avisos = []
+    for li_id, gid in sorted(ids.items()):
+        shopify_api.esperar_bucket(10)
+        data = shopify_api.executar(MUTATION_PRODUCT_ATIVAR, {"product": {"id": gid, "status": "ACTIVE"}})
+        erros = data["productUpdate"]["userErrors"]
+        if erros:
+            raise shopify_api.ShopifyError(f"productUpdate({li_id}): {erros}")
+
+        erros_pub = cc.publicar_online_store(gid)
+        if erros_pub and any(e.startswith("ACCESS_DENIED") for e in erros_pub):
+            avisos.append(li_id)
+            print(f"  {li_id}: ACTIVE mas NÃO publicado (falta escopo write_publications)")
+        elif erros_pub:
+            raise shopify_api.ShopifyError(f"publishablePublish({li_id}): {erros_pub}")
+        else:
+            print(f"  {li_id}: ACTIVE + publicado")
+
+    if avisos:
+        print(f"\n!! {len(avisos)} produto(s) ACTIVE mas NÃO publicado(s) — falta o escopo write_publications: {avisos}")
+    else:
+        print("todos ativados e publicados")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     grp = parser.add_mutually_exclusive_group(required=True)
@@ -601,6 +676,7 @@ if __name__ == "__main__":
     grp.add_argument("--dry-run", action="store_true", help="monta+valida os 298, 0 escrita")
     grp.add_argument("--piloto", action="store_true", help="ESCREVE 3 produtos, relê e imprime o dump — PARE depois")
     grp.add_argument("--carga", action="store_true", help="ESCREVE todos — NÃO rode sem liberação do operador")
+    grp.add_argument("--publicar", action="store_true", help="ESCREVE: ativa+publica os já carregados — decisão do operador")
     grp.add_argument("--verifica-midia", action="store_true", help="só leitura: fileStatus das mídias já carregadas")
     args = parser.parse_args()
 
@@ -612,5 +688,7 @@ if __name__ == "__main__":
         modo_piloto()
     elif args.carga:
         modo_carga()
+    elif args.publicar:
+        modo_publicar()
     elif args.verifica_midia:
         modo_verifica_midia()
