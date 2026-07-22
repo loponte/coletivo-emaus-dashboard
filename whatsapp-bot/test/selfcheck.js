@@ -17,7 +17,7 @@ import {
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
 import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa, ofertavel,
-         pecaDaUltimaOferta, pecaDaOfertaRecente } from '../src/catalogo_vivo.js';
+         pecaDaUltimaOferta, pecaDaOfertaRecente, esquecerBloqueados } from '../src/catalogo_vivo.js';
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 import { quebrarMensagem } from '../src/humano.js';
@@ -1018,6 +1018,24 @@ grupo(39, 'ofertavel: peça de campanha não é oferecida, mas continua achável
   assert.ok(INSTRUCOES_SDR.includes('RESPONDE NO FORMATO QUE ELE PERGUNTOU'),
     'a regra de formato de resposta deveria existir');
   assert.ok(/"QUAIS\.\.\.\?" pede LISTA/.test(INSTRUCOES_SDR), 'o caso "quais" deveria estar explícito');
+});
+
+// --- 40. o cache de peças bloqueadas invalida junto com o índice (137) ---
+grupo(40, 'esquecerBloqueados: cache não é eterno, e logarAlto vai pro stderr', () => {
+  // o cache é interno ao módulo; o que dá pra provar sem tocar disco é que a porta
+  // de invalidação EXISTE e que index.js a chama no mesmo ciclo do loja.json —
+  // sem isso, peça que entra na coleção depois do boot segue sendo ofertada.
+  assert.equal(typeof esquecerBloqueados, 'function', 'esquecerBloqueados deveria ser exportada');
+  const src = fs.readFileSync(path.join(url.fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'index.js'), 'utf8');
+  const corpo = src.slice(src.indexOf('function recarregarIndice'), src.indexOf('if (!fs.existsSync(LOJA_JSON)'));
+  assert.ok(/esquecerBloqueados\(\)/.test(corpo),
+    'recarregarIndice() tem que invalidar o cache de bloqueados');
+  // chamar duas vezes seguidas não pode explodir (idempotente)
+  esquecerBloqueados(); esquecerBloqueados();
+
+  // o alerta do operador precisa sair TAMBÉM no stderr (o .jsonl ninguém lê)
+  const logSrc = fs.readFileSync(path.join(url.fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'log.js'), 'utf8');
+  assert.ok(/console\.error/.test(logSrc), 'logarAlto tem que escrever no stderr também');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

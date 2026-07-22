@@ -14,7 +14,7 @@ import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
 import { pecaViva, TEM_CRED } from './loja_viva.js';
 import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
-         pecaDaOfertaRecente } from './catalogo_vivo.js';
+         pecaDaOfertaRecente, esquecerBloqueados } from './catalogo_vivo.js';
 import { pedePromocao, outletMaisVendidos, JANELA_DIAS } from './outlet.js';
 import { comTravaPorChave } from './trava.js';
 import { soCumprimentou } from './saudacao.js';
@@ -62,6 +62,7 @@ const MSG_SEM_DADO = 'essa eu não consegui confirmar daqui agora, mas tá certi
 const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
 let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [], CATEGORIAS = {};
 function recarregarIndice() {
+  esquecerBloqueados();   // as duas fontes do collector recarregam juntas (137)
   const r = carregarIndice(LOJA_JSON);
   INDICE = r.index; OFERTA_GIRAR = r.girar; OFERTA_ACABANDO = r.acabando; CATEGORIAS = r.categorias;
   const idadeH = (Date.now() - fs.statSync(LOJA_JSON).mtimeMs) / 3_600_000;

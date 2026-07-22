@@ -56,6 +56,12 @@ function nomesBloqueados() {
   return _bloqueados;
 }
 
+/** Invalida o cache de peças não-ofertáveis. Chamado pelo mesmo ciclo de 30min que
+ *  recarrega o loja.json (index.js): sem isto, uma peça que entrar na coleção
+ *  bloqueada depois do boot seguia sendo ofertada até alguém reiniciar o bot — que
+ *  é exatamente o caso que o filtro existe pra evitar (137). */
+export function esquecerBloqueados() { _bloqueados = null; }
+
 export const ofertavel = nome => {
   const n = _norm(nome).trim();
   return !nomesBloqueados().has(n) && !NAO_OFERTAR.some(t => n.includes(t));
