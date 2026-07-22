@@ -16,7 +16,7 @@ import {
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
-import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
+import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa, ofertavel,
          pecaDaUltimaOferta, pecaDaOfertaRecente } from '../src/catalogo_vivo.js';
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
@@ -977,6 +977,37 @@ grupo(38, 'abertura: oferece ajuda na 1ª fala; nudge cobre cumprimento devolvid
   assert.ok(INSTRUCOES_SDR.includes('8b)'), 'o few-shot do "tudo bem" junto deveria existir');
   assert.ok(!/tô bem sim, e você\?/.test(INSTRUCOES_SDR),
     'a devolução "e você?" saiu de propósito: a vez é do cliente ser atendido');
+});
+
+// --- 39. coleção situacional fora da OFERTA (mas ainda respondível se o cliente perguntar) ---
+grupo(39, 'ofertavel: peça de campanha não é oferecida, mas continua achável pelo nome', () => {
+  const loja = { produtos_index: [
+      { id: '1', nome: 'CAMISETA OVERSIZED BRASIL',      ativo: true, sku: 'AAA' },
+      { id: '2', nome: 'MOLETOM OVERSIZED REVIVAL',      ativo: true, sku: 'BBB' },
+      { id: '3', nome: 'CAMISETA BOXY SIZED BRASIL (VERDE)', ativo: true, sku: 'CCC' },
+    ],
+    estoque: { parado: [{ nome: 'CAMISETA OVERSIZED BRASIL' }, { nome: 'MOLETOM OVERSIZED REVIVAL' }],
+               baixo:  [{ nome: 'CAMISETA BOXY SIZED BRASIL (VERDE)' }] } };
+  const r = montarIndice(loja);
+
+  // NÃO pode aparecer em nada que o bot ofereça por conta própria
+  for (const [onde, lista] of [['girar', r.girar], ['acabando', r.acabando],
+                               ['categorias', Object.values(r.categorias).flat()]])
+    assert.ok(!lista.some(n => /brasil/i.test(n)), `peça de campanha não pode entrar em ${onde}: ${lista}`);
+  assert.ok(r.girar.includes('MOLETOM OVERSIZED REVIVAL'), 'as outras peças continuam ofertáveis');
+
+  // MAS continua no índice: se o CLIENTE perguntar pelo nome, o bot responde — negar peça que
+  // existe é pior, e o prompt proíbe. O filtro é de OFERTA, não de existência.
+  assert.deepEqual(acharPecas('camiseta oversized brasil', r.index).map(p => p.nome),
+    ['CAMISETA OVERSIZED BRASIL'], 'o cliente ainda tem que conseguir perguntar pela peça');
+
+  assert.equal(ofertavel('CAMISETA OVERSIZED BRASIL'), false);
+  assert.equal(ofertavel('MOLETOM OVERSIZED REVIVAL'), true);
+
+  // a regra de responder no formato perguntado ("quais" pede lista, não "temos sim")
+  assert.ok(INSTRUCOES_SDR.includes('RESPONDE NO FORMATO QUE ELE PERGUNTOU'),
+    'a regra de formato de resposta deveria existir');
+  assert.ok(/"QUAIS\.\.\.\?" pede LISTA/.test(INSTRUCOES_SDR), 'o caso "quais" deveria estar explícito');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

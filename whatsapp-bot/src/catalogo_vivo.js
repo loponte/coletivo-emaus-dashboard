@@ -21,6 +21,17 @@ const _distintivos = nome => _tokens(nome).filter(t => t.length >= 3 && !GENERIC
 const CATEG_VALIDAS = new Set(['moletom', 'moleton', 'calca', 'jaqueta', 'gorro', 'bone', 'sacola', 'regata']);
 const _canonCateg = t => (t === 'moleton' ? 'moletom' : t);
 
+// Peças que o bot NÃO oferece por conta própria. Decisão do operador em 22/07: nada de "brasil"
+// — foi coleção situacional e saiu do discurso. Vale só pra OFERTA: se o CLIENTE perguntar pela
+// peça, o bot responde normalmente, porque negar peça que existe é pior (e o prompt proíbe).
+// Knob por env porque campanha de momento vai acontecer de novo.
+const NAO_OFERTAR = (process.env.BOT_NAO_OFERTAR ?? 'brasil')
+  .split(',').map(t => _norm(t).trim()).filter(Boolean);
+export const ofertavel = nome => {
+  const n = _norm(nome);
+  return !NAO_OFERTAR.some(t => n.includes(t));
+};
+
 /** loja.json (objeto já parseado) → {index:[{id,nome,distintivos}], girar:[nome], acabando:[nome]} */
 export function montarIndice(loja) {
   const index = [];
@@ -31,9 +42,10 @@ export function montarIndice(loja) {
     const distintivos = _distintivos(nome);
     if (distintivos.length) index.push({ id: String(e.id), nome, distintivos });
     const tok0 = _tokens(nome)[0];
-    if (tok0 && CATEG_VALIDAS.has(tok0)) (categorias[_canonCateg(tok0)] ||= []).push(nome);
+    if (tok0 && CATEG_VALIDAS.has(tok0) && ofertavel(nome)) (categorias[_canonCateg(tok0)] ||= []).push(nome);
   }
-  const nomes = bucket => [...new Set((loja.estoque?.[bucket] || []).map(x => (x.nome || '').trim()).filter(Boolean))];
+  const nomes = bucket => [...new Set((loja.estoque?.[bucket] || []).map(x => (x.nome || '').trim())
+    .filter(n => n && ofertavel(n)))];
   return { index, girar: nomes('parado'), acabando: nomes('baixo'), categorias };
 }
 

@@ -14,6 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
 import { logarAlto } from './log.js';
+import { ofertavel } from './catalogo_vivo.js';
 
 const URL_OUTLET = process.env.BOT_OUTLET_URL || 'https://www.coletivoemaus.com/outlet';
 const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
@@ -79,7 +80,8 @@ function comSku(nomes) {
     if (!por.has(k) || (p.ativo && !por.get(k).ativo)) por.set(k, p);
   }
   return nomes.map(n => por.get(_norm(n)))
-              .filter(p => p && p.ativo && p.sku && !zerado.has(_norm(p.nome)))
+              // ofertavel(): peça de coleção situacional não entra na oferta (22/07, ver catalogo_vivo)
+              .filter(p => p && p.ativo && p.sku && !zerado.has(_norm(p.nome)) && ofertavel(p.nome))
               .map(p => ({ nome: p.nome, sku: String(p.sku).toUpperCase() }));
 }
 
