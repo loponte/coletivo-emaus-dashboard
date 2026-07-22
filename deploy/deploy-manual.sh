@@ -32,9 +32,12 @@ if [ -n "${SSH_HOST:-}" ] && [ -f "$KEY_FILE" ]; then
   # Copia sem passphrase (efêmera) — a chave original em ~/.emaus-deploy/id_deploy não é tocada.
   ssh-keygen -p -P "${SSH_PASSPHRASE:-}" -N "" -f "$TMP_KEY" >/dev/null
 
+  # Verificar a identidade do servidor: sem isto um MITM recebe (ou substitui) o banco
+  # com PII de cliente sem aviso nenhum. Se a HostGator trocar a chave do host, o
+  # script passa a FALHAR em vez de conectar em silêncio — é o comportamento desejado;
+  # nesse caso rode o ssh-keyscan de novo, conscientemente. (139)
   lftp -u "${SSH_USER},"  "sftp://${SSH_HOST}" -e "
-    set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}';
-    set sftp:auto-confirm yes;
+    set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.emaus-deploy/known_hosts -p ${SSH_PORT:-22}';
     set net:timeout 25;
     mirror -R --verbose --ignore-time --transfer-all --no-perms --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/;
     bye
@@ -44,7 +47,6 @@ if [ -n "${SSH_HOST:-}" ] && [ -f "$KEY_FILE" ]; then
 elif [ -n "${FTP_SERVER:-}" ]; then
   echo "==> SSH_HOST/chave ausentes — usando fallback FTPS (lftp) para $FTP_SERVER..."
   lftp -u "${FTP_USERNAME},${FTP_PASSWORD}" "ftp://${FTP_SERVER}:21" -e "
-    set ssl:verify-certificate no;
     set ftp:ssl-force true;
     set ftp:ssl-protect-data true;
     set net:timeout 20;

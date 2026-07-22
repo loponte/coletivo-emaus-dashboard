@@ -33,7 +33,11 @@ trap 'rm -f "$TMP_KEY"; rm -rf "$WORK"' EXIT
 cp "$KEY_FILE" "$TMP_KEY"; chmod 600 "$TMP_KEY"
 ssh-keygen -p -P "${SSH_PASSPHRASE:-}" -N "" -f "$TMP_KEY" >/dev/null
 
-CONN="set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 60;"
+# Verificar a identidade do servidor: sem isto um MITM recebe (ou substitui) o banco
+# com PII de cliente sem aviso nenhum. Se a HostGator trocar a chave do host, o
+# script passa a FALHAR em vez de conectar em silêncio — é o comportamento desejado;
+# nesse caso rode o ssh-keyscan de novo, conscientemente. (139)
+CONN="set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.emaus-deploy/known_hosts -p ${SSH_PORT:-22}'; set net:timeout 60;"
 lftp_do() { lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "${CONN} $1 bye"; }
 
 UPLOAD="$WORK/upload.sqlite"
