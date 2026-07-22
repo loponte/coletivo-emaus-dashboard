@@ -412,18 +412,38 @@ def _condicoes_tag(ids: list) -> list:
                              "values": [f"{TAG_PREFIX}{i}" for i in ids]}}]
 
 
+# Decisão do operador 2026-07-22: some da VITRINE (não do admin — a coleção continua
+# existindo, o produto continua lá) quando TODAS as variantes zeram estoque; basta
+# 1 variante com estoque pra continuar aparecendo (esgotamento parcial não esconde —
+# "fica com o risco no tamanho, como já está"). Validado ao vivo pelo coordenador
+# numa coleção descartável: 261/298 — exatamente os 37 totalmente esgotados de fora,
+# 0 esgotamento parcial excluído. Também resolve o Outlet mostrar esgotado primeiro
+# (esconder = não aparece em ordem nenhuma).
+CONDICAO_ESTOQUE = {"variantInventory": {"relation": "GREATER_THAN", "value": 0}}
+
+
 def _condicoes(g: dict) -> list:
     """Condição de inclusão do grupo: tag li-cat:<id> no caso normal; preço
     promocional (variantCompareAtPrice IS_SET) no grupo especial Outlet, que não
-    tem id de LI (g["ids"] == [])."""
+    tem id de LI (g["ids"] == []) — MAIS a condição de estoque nos dois casos."""
     if g["handle"] == OUTLET_HANDLE:
-        return [{"variantCompareAtPrice": {"relation": "IS_SET"}}]
-    return _condicoes_tag(g["ids"])
+        principal = [{"variantCompareAtPrice": {"relation": "IS_SET"}}]
+    else:
+        principal = _condicoes_tag(g["ids"])
+    return principal + [CONDICAO_ESTOQUE]
+
+
+def _match_type(condicoes: list) -> str:
+    """ALL quando há 2+ condições (tag/preço E estoque — todas têm que bater,
+    senão ANY traria a loja inteira: 'tem a tag OU tem estoque'); ANY só sobra
+    como fallback de 1 condição só, que hoje não acontece na prática."""
+    return "ALL" if len(condicoes) > 1 else "ANY"
 
 
 def _fonte_tag(g: dict) -> dict:
+    condicoes = _condicoes(g)
     return {"title": g["titulo"], "targetType": "PRODUCTS",
-            "inclusion": {"matchType": "ANY", "conditions": _condicoes(g)}}
+            "inclusion": {"matchType": _match_type(condicoes), "conditions": condicoes}}
 
 
 def _ids_condicoes(source: dict) -> list:
@@ -473,7 +493,9 @@ def _inclusao_update(g: dict, existente: dict) -> dict:
     CollectionUpdateSourceInclusionInput'). Declaramos o estado final: apaga TODAS as
     condições que já estavam nessa fonte e cria a(s) certa(s) — determinístico, sem
     precisar casar condição a condição por id (conditionsToUpdate, que não usamos)."""
-    return {"matchType": "ANY", "conditionsToCreate": _condicoes(g), "conditionsToDelete": _ids_condicoes(existente)}
+    condicoes = _condicoes(g)
+    return {"matchType": _match_type(condicoes), "conditionsToCreate": condicoes,
+            "conditionsToDelete": _ids_condicoes(existente)}
 
 
 def payload_atualizacao(g: dict, colecao_id: str, sources_atuais: list, mapa_gid: dict) -> dict:
@@ -523,6 +545,31 @@ def payload_atualizacao(g: dict, colecao_id: str, sources_atuais: list, mapa_gid
         payload["sourcesToUpdate"] = atualizar
     if apagar:
         payload["sourcesToDelete"] = apagar
+    return payload
+
+
+def _precisa_condicao(g: dict) -> bool:
+    """Folha sempre tem 1 fonte de condição; pai só tem se também tiver produto
+    direto — mesmo critério de modo_confere (n_cond_esperado)."""
+    return (not g["filhos"]) or g["n_produtos"] > 0
+
+
+def payload_condicoes(g: dict, colecao_id: str, sources_atuais: list) -> dict | None:
+    """--condicoes (Plano 133, decisão do operador 2026-07-22: esconder esgotado da
+    vitrine). SÓ mexe na fonte de condição (tag ou preço, nunca subCollections —
+    herda das filhas) e SÓ nela: sem title/handle/descriptionHtml no payload, pra
+    preservar rename manual e qualquer outro ajuste do operador. None = grupo-pai
+    puro (só subCollections, sem produto direto) — nada pra fazer aqui."""
+    if not _precisa_condicao(g):
+        return None
+    existente = next((s for s in sources_atuais if s["__typename"] == "CollectionConditionsSource"), None)
+    payload = {"id": colecao_id}
+    if existente:
+        payload["sourcesToUpdate"] = [{"condition": {"id": existente["id"], "inclusion": _inclusao_update(g, existente)}}]
+    else:
+        # defensivo: toda coleção que já passou por --colecoes deveria ter essa fonte;
+        # se não tiver, completa (não é "criar coleção", é completar uma que já existe)
+        payload["sourcesToCreate"] = [{"source": _fonte_tag(g)}]
     return payload
 
 
@@ -759,6 +806,41 @@ def modo_colecoes() -> dict:
     return resultado
 
 
+def modo_condicoes() -> dict:
+    """Só ATUALIZA a condição (tag/preço + estoque>0) de coleção que JÁ EXISTE na
+    loja — NUNCA cria (as 17 que o operador apagou de propósito continuam
+    apagadas) e NUNCA mexe em title/handle/descriptionHtml (preserva o rename
+    manual pra 'Jaquetas e Moletoms' e qualquer outro ajuste do operador).
+    Decisão do operador 2026-07-22: esconder da vitrine (não do admin) o produto
+    100% esgotado — variantInventory > 0, matchType ALL."""
+    dados = carregar_dados()
+    grupos, _ = montar_grupos(dados)
+    classificar_pai_filho(dados, grupos)
+    existentes = listar_colecoes_existentes()
+
+    ignorados, atualizadas = [], []
+    for h in sorted(grupos):
+        g = grupos[h]
+        atual = existentes.get(h)
+        if not atual:
+            ignorados.append(h)
+            continue
+        payload = payload_condicoes(g, atual["gid"], atual["sources"])
+        if payload is None:
+            continue
+        data = shopify_api.executar(MUTATION_UPDATE, {"collection": payload})
+        erros = data["collectionUpdate"]["userErrors"]
+        if erros:
+            raise shopify_api.ShopifyError(f"collectionUpdate({h}): {erros}")
+        atualizadas.append(h)
+        print(f"  atualizada: {h}")
+
+    print(f"\n{len(atualizadas)} coleção(ões) atualizada(s) com a condição de estoque")
+    if ignorados:
+        print(f"{len(ignorados)} grupo(s) do plano sem coleção na loja — ignorados: {ignorados}")
+    return {"atualizadas": atualizadas, "ignorados": ignorados}
+
+
 def modo_publicar() -> None:
     """Só publica no Online Store quem ainda não tem canal — não cria nem
     atualiza NADA (não recria as coleções que o operador apagou de propósito).
@@ -957,6 +1039,7 @@ if __name__ == "__main__":
     grp.add_argument("--colecoes", action="store_true", help="ESCREVE: cria/atualiza coleções")
     grp.add_argument("--menu", action="store_true", help="ESCREVE: monta o menu aninhado")
     grp.add_argument("--publicar", action="store_true", help="ESCREVE: só publica quem falta canal, não cria/atualiza")
+    grp.add_argument("--condicoes", action="store_true", help="ESCREVE: só atualiza condição de quem já existe, nunca cria")
     args = parser.parse_args()
 
     if args.plano:
@@ -969,3 +1052,5 @@ if __name__ == "__main__":
         modo_menu()
     elif args.publicar:
         modo_publicar()
+    elif args.condicoes:
+        modo_condicoes()

@@ -56,11 +56,15 @@ assert ordem.index("oversized") < ordem.index("jaqueta-e-moletom") < ordem.index
 assert ordem.index("camisetas") < ordem.index("masculino"), ordem
 print("OK: árvore raiz->filho->neto classificada certo e criada de baixo pra cima")
 
-# 2) condição de tag: TAGGED_WITH + values=li-cat:<id> -------------------------------
+# 2) condição de tag: TAGGED_WITH + values=li-cat:<id>; MAIS a condição de estoque
+#    (decisão do operador 2026-07-22), com matchType ALL no nível de cima -------------
 payload_folha = cc.payload_criacao(grupos["oversized"], mapa_gid={})
-cond = payload_folha["sources"][0]["source"]["inclusion"]["conditions"][0]["productTag"]
+inclusion_folha = payload_folha["sources"][0]["source"]["inclusion"]
+cond = inclusion_folha["conditions"][0]["productTag"]
 assert cond == {"matchType": "ANY", "relation": "TAGGED_WITH", "values": ["li-cat:300"]}, cond
-print("OK: payload de folha usa relation=TAGGED_WITH e values=['li-cat:<id>']")
+assert inclusion_folha["conditions"][1] == cc.CONDICAO_ESTOQUE, inclusion_folha
+assert inclusion_folha["matchType"] == "ALL", "2 condições (tag E estoque) -> matchType tem que ser ALL"
+print("OK: payload de folha usa TAGGED_WITH + estoque>0, matchType ALL (productTag.matchType interno continua ANY)")
 
 # 3) fusão de homônimas: CAMISETAS (filha) + Camisetas (raiz) -> 1 coleção com os 2 ids
 assert grupos["camisetas"]["ids"] == ["10", "11"], grupos["camisetas"]["ids"]
@@ -116,10 +120,12 @@ assert grupos["outlet"]["ids"] == [], "Outlet não tem id de LI — não é cate
 assert grupos["outlet"]["filhos"] == [], "Outlet é folha, não entra como filha de ninguém"
 assert grupos["outlet"]["n_produtos"] == 2, "p10 (promo no pai) e p11 (promo só na variante); p12 não conta"
 payload_outlet = cc.payload_criacao(grupos["outlet"], mapa_gid={})
-condicoes_outlet = payload_outlet["sources"][0]["source"]["inclusion"]["conditions"]
-assert condicoes_outlet == [{"variantCompareAtPrice": {"relation": "IS_SET"}}], condicoes_outlet
+inclusion_outlet = payload_outlet["sources"][0]["source"]["inclusion"]
+condicoes_outlet = inclusion_outlet["conditions"]
+assert condicoes_outlet == [{"variantCompareAtPrice": {"relation": "IS_SET"}}, cc.CONDICAO_ESTOQUE], condicoes_outlet
 assert not any("productTag" in c for c in condicoes_outlet), "Outlet não pode ter condição de tag"
-print("OK: Outlet usa variantCompareAtPrice IS_SET, sem productTag e sem id de LI")
+assert inclusion_outlet["matchType"] == "ALL", "Outlet: preço E estoque, matchType ALL"
+print("OK: Outlet usa variantCompareAtPrice IS_SET + estoque>0 (matchType ALL), sem productTag e sem id de LI")
 
 # 8) regressão (bug ao vivo 2026-07-21, camisetas-slim-fit): update de uma fonte de
 #    condições já existente usa conditionsToCreate/conditionsToDelete — a chave
@@ -135,10 +141,12 @@ payload_upd = cc.payload_atualizacao(grupos["oversized"], "gid://shopify/Collect
 inclusion_upd = payload_upd["sourcesToUpdate"][0]["condition"]["inclusion"]
 assert "conditions" not in inclusion_upd, f"'conditions' não existe em CollectionUpdateSourceInclusionInput: {inclusion_upd}"
 assert inclusion_upd["conditionsToCreate"] == [
-    {"productTag": {"matchType": "ANY", "relation": "TAGGED_WITH", "values": ["li-cat:300"]}}
+    {"productTag": {"matchType": "ANY", "relation": "TAGGED_WITH", "values": ["li-cat:300"]}},
+    cc.CONDICAO_ESTOQUE,
 ], inclusion_upd
+assert inclusion_upd["matchType"] == "ALL", inclusion_upd
 assert inclusion_upd["conditionsToDelete"] == ["gid://shopify/CollectionSourceInclusionConditionProductCategory/1"], inclusion_upd
-print("OK: update de fonte de condições usa conditionsToCreate/conditionsToDelete, nunca 'conditions'")
+print("OK: update de fonte de condições usa conditionsToCreate/conditionsToDelete (com estoque), nunca 'conditions'")
 
 # 9) pai com produto direto: 2 fontes (subCollections + tag) -------------------------
 mapa_gid_fake = {
@@ -150,9 +158,11 @@ payload_pai = cc.payload_criacao(grupos["jaqueta-e-moletom"], mapa_gid={"oversiz
 assert len(payload_pai["sources"]) == 2, "Jaqueta e Moletom tem filho (Oversized) E produto direto (p2) -> 2 fontes"
 assert "subCollections" in payload_pai["sources"][0]
 assert "source" in payload_pai["sources"][1]
+assert "conditions" not in payload_pai["sources"][0]["subCollections"], \
+    "subCollections NUNCA leva condição (nem de estoque) — herda das filhas, que já vêm filtradas"
 payload_masc = cc.payload_criacao(grupos["masculino"], mapa_gid=mapa_gid_fake)
 assert len(payload_masc["sources"]) == 2, "Masculino tem 2 filhos E produto direto (p9) -> 2 fontes"
-print("OK: nó-pai com produto direto ganha as 2 fontes (subCollections + tag)")
+print("OK: nó-pai com produto direto ganha as 2 fontes (subCollections + tag); subCollections nunca leva condição")
 
 # 10) limite real da Shopify (achado ao vivo 2026-07-21 por bisseção contra a loja:
 #     10 funciona, 11 devolve 'Too many sub-collections'): >10 filhos quebra em mais de
@@ -456,4 +466,96 @@ assert [it["title"] for it in nivel3] == ["Neto", "Bisneto"], nivel3
 assert "items" not in nivel3[0], "item achatado não pode ter 'items' — senão criaria o 4º nível de novo"
 print("OK (menu): 4º nível é achatado como irmão no 3º; nenhuma categoria é descartada")
 
-print("OK", "test_colecoes: 23/23 checks")
+# 18) --condicoes (decisão do operador 2026-07-22 nº2): SÓ atualiza quem já existe
+#     — o operador apagou 17 coleções à mão e renomeou outra; --condicoes NUNCA
+#     pode recriar as apagadas nem mexer em title/handle/descriptionHtml (senão
+#     desfaz o rename). Só "oversized" e "masculino" existem na loja fake abaixo —
+#     os outros 5 grupos do DADOS têm que ser ignorados e reportados ---------------
+chamadas_condicoes = []
+
+
+def _sources_pos_condicoes(ja_com_estoque: bool) -> list:
+    """sources como a loja devolveria: sem a condição de estoque (estado ANTES do
+    --condicoes) ou já com ela (estado DEPOIS — pra testar idempotência)."""
+    cond_extra = [{"id": "gid://shopify/CollectionSourceInclusionConditionVariantInventory/9"}] if ja_com_estoque else []
+    return {
+        "oversized": [{"__typename": "CollectionConditionsSource", "id": "gid://shopify/CollectionConditionsSource/1",
+                        "title": "Oversized", "inclusion": {"conditions": [{"id": "gid://.../tag1"}] + cond_extra}}],
+        "masculino": [
+            {"__typename": "CollectionSubCollectionsSource", "id": "gid://shopify/CollectionSubCollectionsSource/1",
+             "title": "Masculino"},
+            {"__typename": "CollectionConditionsSource", "id": "gid://shopify/CollectionConditionsSource/2",
+             "title": "Masculino", "inclusion": {"conditions": [{"id": "gid://.../tag2"}] + cond_extra}},
+        ],
+    }
+
+
+def _fake_condicoes_factory(ja_com_estoque: bool):
+    def _fake(query, variables=None):
+        chamadas_condicoes.append((query, variables or {}))
+        if "collectionCreate(" in query:
+            raise AssertionError("--condicoes NUNCA pode chamar collectionCreate")
+        if "collections(first: 100" in query:
+            fontes = _sources_pos_condicoes(ja_com_estoque)
+            nodes = [
+                {"id": "gid://shopify/Collection/OVERSIZED", "handle": "oversized", "title": "Oversized",
+                 "resourcePublicationsCount": {"count": 1}, "sources": fontes["oversized"]},
+                {"id": "gid://shopify/Collection/MASCULINO", "handle": "masculino",
+                 "title": "Masculino Renomeado Manualmente",  # simula ajuste manual do operador
+                 "resourcePublicationsCount": {"count": 1}, "sources": fontes["masculino"]},
+            ]
+            edges = [{"cursor": str(i), "node": n} for i, n in enumerate(nodes)]
+            return {"collections": {"edges": edges, "pageInfo": {"hasNextPage": False}}}
+        if "collectionUpdate(" in query:
+            c = variables["collection"]
+            return {"collectionUpdate": {"collection": {"id": c["id"], "handle": None}, "userErrors": []}}
+        raise AssertionError(f"query inesperada no stub de teste: {query[:120]}")
+    return _fake
+
+
+cc.carregar_dados = lambda *a, **k: DADOS
+shopify_api.executar = _fake_condicoes_factory(ja_com_estoque=False)
+try:
+    resultado_cond = cc.modo_condicoes()
+finally:
+    shopify_api.executar = _ORIG_EXECUTAR
+    cc.carregar_dados = _ORIG_CARREGAR
+
+assert sorted(resultado_cond["atualizadas"]) == ["masculino", "oversized"], resultado_cond
+assert sorted(resultado_cond["ignorados"]) == ["camisetas", "camisetas-oversised", "jaqueta-e-moletom", "luz", "outlet"], resultado_cond
+assert not any("collectionCreate(" in q for q, _ in chamadas_condicoes), "--condicoes nunca pode criar"
+print("OK: --condicoes nunca emite collectionCreate; grupo sem coleção na loja é pulado e reportado")
+
+chamadas_update_cond = [(q, v) for q, v in chamadas_condicoes if "collectionUpdate(" in q]
+assert len(chamadas_update_cond) == 2, chamadas_update_cond
+for _, v in chamadas_update_cond:
+    payload_c = v["collection"]
+    for campo_proibido in ("title", "handle", "descriptionHtml"):
+        assert campo_proibido not in payload_c, f"--condicoes não pode tocar em {campo_proibido!r}: {payload_c}"
+print("OK: --condicoes não inclui title/handle/descriptionHtml no payload de update")
+
+payload_masc_cond = next(v["collection"] for q, v in chamadas_update_cond
+                          if v["collection"]["id"] == "gid://shopify/Collection/MASCULINO")
+assert len(payload_masc_cond["sourcesToUpdate"]) == 1, "só a fonte de condição — subCollections não entra"
+assert "condition" in payload_masc_cond["sourcesToUpdate"][0]
+assert "subCollections" not in payload_masc_cond["sourcesToUpdate"][0]
+inclusion_masc_cond = payload_masc_cond["sourcesToUpdate"][0]["condition"]["inclusion"]
+assert inclusion_masc_cond["conditionsToCreate"][-1] == cc.CONDICAO_ESTOQUE, inclusion_masc_cond
+assert inclusion_masc_cond["matchType"] == "ALL", inclusion_masc_cond
+print("OK: --condicoes só mexe na fonte de condição (nunca na subCollections do pai)")
+
+# idempotência: 2ª rodada com a loja já refletindo o estado pós-condicoes (a
+# condição de estoque já presente) tem que atualizar OS MESMOS 2, nunca criar --
+cc.carregar_dados = lambda *a, **k: DADOS
+shopify_api.executar = _fake_condicoes_factory(ja_com_estoque=True)
+try:
+    resultado_cond_2 = cc.modo_condicoes()
+finally:
+    shopify_api.executar = _ORIG_EXECUTAR
+    cc.carregar_dados = _ORIG_CARREGAR
+assert sorted(resultado_cond_2["atualizadas"]) == sorted(resultado_cond["atualizadas"]), resultado_cond_2
+assert resultado_cond_2["ignorados"] == resultado_cond["ignorados"], resultado_cond_2
+assert not any("collectionCreate(" in q for q, _ in chamadas_condicoes), "nem na 2ª rodada --condicoes pode criar"
+print("OK: --condicoes é idempotente — 2ª rodada atualiza os mesmos grupos, nunca cria")
+
+print("OK", "test_colecoes: 26/26 checks")
