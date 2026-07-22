@@ -14,6 +14,8 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
+from segredos import mascarar
+
 # --- Credenciais do Instagram: SOMENTE collector/.env (dashboard autossuficiente, Plan 043) ---
 _HERE = Path(__file__).resolve()
 _ENV_FILE = _HERE.parent / ".env"
@@ -80,7 +82,8 @@ def get(path: str, params: dict | None = None, *, retries: int = 4) -> dict:
         try:
             resp = requests.get(url, params=params, timeout=_DEFAULT_TIMEOUT)
         except requests.RequestException as exc:
-            print(f"  [rede] {exc} — retry em {backoff}s")
+            # mascarar(): idem ads_api — o token do IG também vai na query (136)
+            print(f"  [rede] {mascarar(exc)} — retry em {backoff}s")
             time.sleep(backoff)
             backoff *= 2
             continue
