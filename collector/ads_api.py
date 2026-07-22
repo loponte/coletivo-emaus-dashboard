@@ -62,7 +62,9 @@ def _get(path: str, params: dict, *, retries: int = 4):
             # mascarar(): o token vai na query string (linha acima), e str(exc)
             # carrega a URL inteira — sem isto o token cai em claro no log (136)
             print(f"  [rede] {mascarar(exc)} — retry {backoff}s", file=sys.stderr)
-            time.sleep(backoff); backoff *= 2; continue
+            # teto de 60s: sem ele o backoff exponencial numa queda de DNS levou um run
+            # de 7min30s para 5h31min (medido 18/07) e atravessou o horário de retry (138)
+            time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         try:
             data = resp.json()
         except ValueError:
@@ -72,10 +74,13 @@ def _get(path: str, params: dict, *, retries: int = 4):
             code = err.get("code")
             if code in (1, 2, 4, 17, 32, 613) and attempt < retries - 1:  # transitório/rate
                 print(f"  [transitório] code={code} — retry {backoff}s", file=sys.stderr)
-                time.sleep(backoff); backoff *= 2; continue
+                time.sleep(backoff); backoff = min(backoff * 2, 60); continue
             return data
         return data
-    return data
+    # Todas as tentativas caíram no except de rede: `data` nunca foi atribuída e o
+    # `return data` cru levantava UnboundLocalError — erro enganoso, parece bug de
+    # código e é queda de DNS (visto no log de 18/07). Devolve erro nomeado. (138)
+    return {"error": {"message": f"rede indisponível após {retries} tentativas"}}
 
 
 def _insights(extra: dict) -> list[dict]:

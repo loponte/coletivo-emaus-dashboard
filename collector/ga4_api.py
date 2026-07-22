@@ -97,10 +97,12 @@ def _run_report(body: dict, *, retries: int = 4) -> dict:
             resp = requests.post(url, json=body, headers=headers, timeout=_TIMEOUT)
         except requests.RequestException as exc:
             print(f"  [ga4/rede] {exc} — retry {backoff}s", file=sys.stderr)
-            time.sleep(backoff); backoff *= 2; continue
+            # teto de 60s: sem ele o backoff exponencial numa queda de DNS levou um run
+            # de 7min30s para 5h31min (medido 18/07) e atravessou o horário de retry (138)
+            time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         if resp.status_code == 429 and attempt < retries - 1:
             print(f"  [ga4] 429 quota — retry {backoff}s", file=sys.stderr)
-            time.sleep(backoff); backoff *= 2; continue
+            time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         try:
             data = resp.json()
         except ValueError:

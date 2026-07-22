@@ -85,7 +85,9 @@ def get(path: str, params: dict | None = None, *, retries: int = 4) -> dict:
             # mascarar(): idem ads_api — o token do IG também vai na query (136)
             print(f"  [rede] {mascarar(exc)} — retry em {backoff}s")
             time.sleep(backoff)
-            backoff *= 2
+            # teto de 60s: sem ele o backoff exponencial numa queda de DNS levou um run
+            # de 7min30s para 5h31min (medido 18/07) e atravessou o horário de retry (138)
+            backoff = min(backoff * 2, 60)
             continue
 
         _respect_app_usage(resp)
@@ -101,7 +103,7 @@ def get(path: str, params: dict | None = None, *, retries: int = 4) -> dict:
             if code in (4, 17, 32, 613, 1, 2):
                 print(f"  [rate-limit/transitório] code={code} — retry em {backoff}s")
                 time.sleep(backoff)
-                backoff *= 2
+                backoff = min(backoff * 2, 60)
                 last_err = err
                 continue
             if code == 190:

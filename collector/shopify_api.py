@@ -141,7 +141,9 @@ def executar(query: str, variables: dict | None = None) -> dict:
                 if "THROTTLED" in codigos:
                     esperar_bucket(cost.get("requestedQueryCost") or 50)
                 time.sleep(backoff)
-                backoff *= 2
+                # teto de 60s: sem ele o backoff exponencial numa queda de DNS levou um run
+                # de 7min30s para 5h31min (medido 18/07) e atravessou o horário de retry (138)
+                backoff = min(backoff * 2, 60)
                 continue
             raise ShopifyError(f"GraphQL errors: {errors}")
 

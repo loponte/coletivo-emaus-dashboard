@@ -111,11 +111,13 @@ def _request(path: str, params: dict | None, auth: dict, *, retries: int = 3):
             resp = requests.get(url, params=p, headers=auth.get("headers") or {}, timeout=_TIMEOUT)
         except requests.RequestException as exc:
             print(f"  [rede] {exc} — retry em {backoff}s", file=sys.stderr)
-            time.sleep(backoff); backoff *= 2; continue
+            # teto de 60s: sem ele o backoff exponencial numa queda de DNS levou um run
+            # de 7min30s para 5h31min (medido 18/07) e atravessou o horário de retry (138)
+            time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         # 429/5xx = transitório → backoff
         if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries - 1:
             print(f"  [transitório] HTTP {resp.status_code} — retry em {backoff}s", file=sys.stderr)
-            time.sleep(backoff); backoff *= 2; continue
+            time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         return resp
     return resp
 
@@ -266,14 +268,14 @@ def _get_json(path_or_url, params: dict | None = None, *, tries: int = 3):
         try:
             r = _SESSION.get(url, params=p, headers=h, timeout=_TIMEOUT)
         except requests.RequestException:
-            time.sleep(backoff); backoff *= 2; continue
+            time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         if r.status_code == 200:
             try:
                 return r.json()
             except ValueError:
                 return None
         if r.status_code in (429, 500, 502, 503, 504):
-            time.sleep(backoff); backoff *= 2; continue
+            time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         return None
     return None
 
