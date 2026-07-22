@@ -188,9 +188,11 @@ chamadas = []
 def _fake_executar(query, variables=None):
     chamadas.append((query, variables or {}))
     if "collections(first: 100" in query:
-        # só "oversized" já existe na loja — os outros 5 grupos são novos
+        # só "oversized" já existe na loja e já publicada — os outros 6 grupos são novos.
+        # NÃO trata publications(first:/publishablePublish( de propósito: --colecoes NUNCA
+        # pode chamar publish (decisão do operador) — se chamar, o stub explode aqui embaixo.
         node = {"id": "gid://shopify/Collection/JA-EXISTIA", "handle": "oversized", "title": "Oversized",
-                "sources": []}
+                "resourcePublicationsCount": {"count": 1}, "sources": []}
         return {"collections": {"edges": [{"cursor": "c1", "node": node}], "pageInfo": {"hasNextPage": False}}}
     if "collectionCreate(" in query:
         c = variables["collection"]
@@ -235,7 +237,120 @@ for arq in (Path(__file__).parent / "cria_colecoes_shopify.py", Path(__file__).p
         assert nome_proibido not in fonte, f"{arq.name} menciona {nome_proibido} — não pode nem existir no código"
 print("OK: nenhum código/chamada usa productSet, collectionAddProducts ou collectionAddProductsV2")
 
-# 12) separação por gênero (decisão do operador 2026-07-21 nº3): achado no piloto —
+# 12) --colecoes NUNCA publica (decisão do operador, corrigida 2026-07-22: "não
+#     quero que publique automaticamente" — nada que atinja o cliente final
+#     acontece como efeito colateral). O stub já explodiria se publishablePublish
+#     fosse chamado (não trata essa query); confirma aqui também, explícito -----
+assert not any("publishablePublish(" in q for q, _ in chamadas), \
+    "--colecoes NUNCA pode chamar publishablePublish — publicar é só o modo --publicar, explícito"
+print("OK: --colecoes cria/atualiza mas NUNCA publica sozinho (publishablePublish só existe no --publicar)")
+
+# 13) --publicar é o ÚNICO caminho que publica: idempotente (pula quem já tem
+#     canal) e ACCESS_DENIED não derruba a execução — aplicado ao modo inteiro,
+#     não só à função isolada -------------------------------------------------------
+chamadas_publicar_modo = []
+
+
+def _fake_publicar_ok(query, variables=None):
+    chamadas_publicar_modo.append((query, variables or {}))
+    if "collections(first: 100" in query:
+        nodes = [
+            {"id": "gid://shopify/Collection/JA-PUBLICADA", "handle": "oversized", "title": "Oversized",
+             "resourcePublicationsCount": {"count": 2}, "sources": []},
+            {"id": "gid://shopify/Collection/SEM-CANAL", "handle": "outlet", "title": "Outlet",
+             "resourcePublicationsCount": {"count": 0}, "sources": []},
+        ]
+        edges = [{"cursor": str(i), "node": n} for i, n in enumerate(nodes)]
+        return {"collections": {"edges": edges, "pageInfo": {"hasNextPage": False}}}
+    if "publications(first:" in query:
+        return {"publications": {"nodes": [{"id": "gid://shopify/Publication/1", "name": "Online Store"}]}}
+    if "publishablePublish(" in query:
+        return {"publishablePublish": {"userErrors": []}}
+    raise AssertionError(f"query inesperada no stub de teste: {query[:120]}")
+
+
+cc.carregar_dados = lambda *a, **k: DADOS
+cc._publication_online_store_cache.clear()
+shopify_api.executar = _fake_publicar_ok
+try:
+    cc.modo_publicar()
+finally:
+    shopify_api.executar = _ORIG_EXECUTAR
+    cc.carregar_dados = _ORIG_CARREGAR
+
+ids_publicados_modo = {v["id"] for q, v in chamadas_publicar_modo if "publishablePublish(" in q}
+assert ids_publicados_modo == {"gid://shopify/Collection/SEM-CANAL"}, ids_publicados_modo
+print("OK: --publicar publica só quem está sem canal (idempotente — pula quem já tem)")
+
+chamadas_publicar_denied = []
+
+
+def _fake_publicar_denied(query, variables=None):
+    chamadas_publicar_denied.append(query)
+    if "collections(first: 100" in query:
+        node = {"id": "gid://shopify/Collection/SEM-CANAL-2", "handle": "outlet", "title": "Outlet",
+                "resourcePublicationsCount": {"count": 0}, "sources": []}
+        return {"collections": {"edges": [{"cursor": "0", "node": node}], "pageInfo": {"hasNextPage": False}}}
+    if "publications(first:" in query:
+        return {"publications": {"nodes": [{"id": "gid://shopify/Publication/1", "name": "Online Store"}]}}
+    raise shopify_api.ShopifyError("erro fatal ({'ACCESS_DENIED'}): [{'message': 'Access denied for publishablePublish field.'}]")
+
+
+cc.carregar_dados = lambda *a, **k: DADOS
+cc._publication_online_store_cache.clear()
+shopify_api.executar = _fake_publicar_denied
+try:
+    cc.modo_publicar()  # NÃO pode levantar
+finally:
+    shopify_api.executar = _ORIG_EXECUTAR
+    cc.carregar_dados = _ORIG_CARREGAR
+print("OK: ACCESS_DENIED durante --publicar não derruba a execução (só registra aviso e segue)")
+
+# 14) publicar_online_store isolado: cache de 1 chamada só + ACCESS_DENIED não aborta --
+cc._publication_online_store_cache.clear()
+chamadas_pub_isolado = []
+
+
+def _fake_pub_ok(query, variables=None):
+    chamadas_pub_isolado.append(query)
+    if "publications(first:" in query:
+        return {"publications": {"nodes": [{"id": "gid://shopify/Publication/99", "name": "Online Store"}]}}
+    return {"publishablePublish": {"userErrors": []}}
+
+
+shopify_api.executar = _fake_pub_ok
+try:
+    assert cc.publicar_online_store("gid://shopify/Collection/X") == []
+    assert cc.publicar_online_store("gid://shopify/Collection/Y") == []
+finally:
+    shopify_api.executar = _ORIG_EXECUTAR
+n_publications_query = sum(1 for q in chamadas_pub_isolado if "publications(first:" in q)
+assert n_publications_query == 1, f"publication 'Online Store' tinha que ser cacheada (1 chamada), veio {n_publications_query}"
+print("OK: _publication_online_store() cacheia — 1 chamada só pra N publicações")
+
+cc._publication_online_store_cache.clear()
+
+
+def _fake_pub_access_denied(query, variables=None):
+    if "publications(first:" in query:
+        return {"publications": {"nodes": [{"id": "gid://shopify/Publication/1", "name": "Online Store"}]}}
+    raise shopify_api.ShopifyError("erro fatal ({'ACCESS_DENIED'}): [{'message': 'Access denied for publishablePublish field.'}]")
+
+
+shopify_api.executar = _fake_pub_access_denied
+try:
+    resultado_denied = cc.publicar_online_store("gid://shopify/Collection/X")
+finally:
+    shopify_api.executar = _ORIG_EXECUTAR
+assert resultado_denied and resultado_denied[0].startswith("ACCESS_DENIED"), resultado_denied
+print("OK: ACCESS_DENIED (falta write_publications) não derruba a execução — só acumula aviso")
+
+assert cc._precisa_publicar(None) is True, "coleção nova (sem 'atual') sempre precisa publicar"
+assert cc._precisa_publicar({"publicacoes": 0}) is True
+assert cc._precisa_publicar({"publicacoes": 3}) is False
+print("OK: _precisa_publicar só é True pra coleção nova ou com publicacoes==0")
+
+# 15) separação por gênero (decisão do operador 2026-07-21 nº3): achado no piloto —
 #     fundir por slug pendura a MESMA coleção em Masculino E Feminino ao mesmo tempo
 #     (a calça masculina "Jesus Is King" apareceu na vitrine de Feminino). Regra
 #     genérica: sobe a árvore até achar Masculino/Feminino (ids REAIS da LI —
@@ -298,7 +413,7 @@ assert grupos_genero["tres-ramos-masculino"]["titulo"] == "Tres Ramos Masculino"
 assert grupos_genero["tres-ramos-feminino"]["titulo"] == "Tres Ramos Feminino"
 print("OK (c): ramo-raiz sem pai fica com título puro (mesmo vencendo o handle limpo)")
 
-# 15) menu: item pré-existente não mapeado (achado ao vivo: 'Coleções', que não é
+# 16) menu: item pré-existente não mapeado (achado ao vivo: 'Coleções', que não é
 #     grupo de migração) é IDENTIFICADO e convertido sem 'id' pro menuUpdate — a
 #     lista inteira é substituída, mas o item continua lá (Plano 133 Step 6) ------
 item_conhecido = {"id": "gid://shopify/MenuItem/1", "title": "Camisetas", "type": "COLLECTION",
@@ -313,7 +428,7 @@ assert convertido == {"title": "Coleções", "type": "COLLECTION", "resourceId":
 assert "id" not in convertido, "MenuItemUpdateInput não deveria levar o id antigo do item preservado"
 print("OK (menu): item pré-existente não mapeado é identificado e convertido sem 'id' (preservado)")
 
-# 16) menu: nunca ultrapassa 3 níveis — um 4º nível vira IRMÃO do 3º (achatado),
+# 17) menu: nunca ultrapassa 3 níveis — um 4º nível vira IRMÃO do 3º (achatado),
 #     nenhuma categoria é descartada ------------------------------------------------
 grupos_menu = {
     "raiz": {"handle": "raiz", "titulo": "Raiz", "filhos": ["filho"]},
@@ -341,4 +456,4 @@ assert [it["title"] for it in nivel3] == ["Neto", "Bisneto"], nivel3
 assert "items" not in nivel3[0], "item achatado não pode ter 'items' — senão criaria o 4º nível de novo"
 print("OK (menu): 4º nível é achatado como irmão no 3º; nenhuma categoria é descartada")
 
-print("OK", "test_colecoes: 16/16 checks")
+print("OK", "test_colecoes: 23/23 checks")

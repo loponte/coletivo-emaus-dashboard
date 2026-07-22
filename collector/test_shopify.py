@@ -1,6 +1,8 @@
 """test_shopify.py — checks mínimos de carrega_shopify.py (Plano 132).
 Estilo lazy do repo: asserts + print("OK"), sem framework, sem rede. Rode:
 cd collector && python3 test_shopify.py"""
+from pathlib import Path
+
 import carrega_shopify as cs
 import shopify_api
 
@@ -162,4 +164,52 @@ finally:
     shopify_api.executar = _orig_exec
 print("OK: userErrors não vazio nunca conta como sucesso (criar_produto levanta ShopifyError)")
 
-print("OK", "test_shopify: 13/13 checks")
+# 14) --publicar: os 2 eixos (productUpdate status=ACTIVE + publishablePublish),
+#     só pra quem está OK no CARGA_LOG — que só tem produto desta migração (todo
+#     produto carrega a tag migracao-li-2026-07, ver _tags()), então filtrar pelo
+#     log já é filtrar pela tag do lote, sem gastar query extra --------------------
+import tempfile as _tempfile
+
+tmp_log = Path(_tempfile.mkdtemp()) / "shopify_carga.jsonl"
+tmp_log.write_text(
+    '{"li_id": "1", "ok": true, "product_id": "gid://shopify/Product/1"}\n'
+    '{"li_id": "2", "ok": true, "product_id": "gid://shopify/Product/2"}\n'
+    '{"li_id": "3", "ok": false, "product_id": null}\n',
+    encoding="utf-8",
+)
+
+chamadas_publicar = []
+
+
+def _fake_publicar(query, variables=None):
+    chamadas_publicar.append((query, variables or {}))
+    if "productUpdate(" in query:
+        return {"productUpdate": {"product": {"id": variables["product"]["id"], "status": "ACTIVE"}, "userErrors": []}}
+    if "publications(first:" in query:
+        return {"publications": {"nodes": [{"id": "gid://shopify/Publication/1", "name": "Online Store"}]}}
+    if "publishablePublish(" in query:
+        return {"publishablePublish": {"userErrors": []}}
+    raise AssertionError(f"query inesperada no stub de teste: {query[:120]}")
+
+
+_orig_log = cs.CARGA_LOG
+cs.CARGA_LOG = tmp_log
+cs.cc._publication_online_store_cache.clear()
+shopify_api.executar = _fake_publicar
+try:
+    cs.modo_publicar()
+finally:
+    shopify_api.executar = _orig_exec
+    cs.CARGA_LOG = _orig_log
+
+ids_ativados = {v["product"]["id"] for q, v in chamadas_publicar if "productUpdate(" in q}
+assert ids_ativados == {"gid://shopify/Product/1", "gid://shopify/Product/2"}, ids_ativados
+ids_publicados = {v["id"] for q, v in chamadas_publicar if "publishablePublish(" in q}
+assert ids_publicados == {"gid://shopify/Product/1", "gid://shopify/Product/2"}, ids_publicados
+for q, v in chamadas_publicar:
+    if "productUpdate(" in q:
+        assert v["product"]["status"] == "ACTIVE", v
+print("OK: --publicar emite productUpdate(status=ACTIVE) + publishablePublish, só pros produtos ok no CARGA_LOG "
+      "(produto sem sucesso — li_id=3 — fica de fora)")
+
+print("OK", "test_shopify: 14/14 checks")
