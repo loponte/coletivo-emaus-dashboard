@@ -71,8 +71,7 @@ async function rasparOutlet() {
  *  mas uma esgotada de cauda longa ainda passa. Quando passa, o fluxo ao vivo resolve com
  *  honestidade ("tá esgotada" + link, few-shot 12). Se um dia incomodar, o upgrade é checar
  *  estoque ao vivo dos candidatos — custa ~6 GETs por peça, por isso não é o default. */
-function comSku(nomes) {
-  const loja = JSON.parse(fs.readFileSync(LOJA_JSON, 'utf8'));
+export function comSku(nomes, loja = JSON.parse(fs.readFileSync(LOJA_JSON, 'utf8'))) {
   const zerado = new Set((loja.estoque?.zerado || []).map(x => _norm(x.nome)));
   const por = new Map();
   for (const p of (loja.produtos_index || [])) {
@@ -88,8 +87,8 @@ function comSku(nomes) {
 
 /** sku do PAI → unidades vendidas na janela. O item guarda o sku da variação
  *  (`<sku_do_pai>-<tamanho>`), então soma por prefixo. Pedido cancelado não conta. */
-function vendasPorSku() {
-  const db = new DatabaseSync(CLIENTES_DB, { readOnly: true });
+export function vendasPorSku(dbPath = CLIENTES_DB) {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
     const linhas = db.prepare(`
       SELECT i.sku AS sku, SUM(i.quantidade) AS q

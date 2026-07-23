@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import os from 'node:os';
+import { DatabaseSync } from 'node:sqlite';
 
 import { montarPrompt, limparEntrada, NONCE, VOZ_LOPONTE, INSTRUCOES_SDR } from '../src/conversa.js';
 import { telefoneDe, classificar } from '../src/mensagem.js';
@@ -23,7 +25,7 @@ import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 import { quebrarMensagem } from '../src/humano.js';
 import { SO_SAUDACAO, MAX_SAUDACOES, soCumprimentou } from '../src/saudacao.js';
-import { pedePromocao, nomesDaPagina } from '../src/outlet.js';
+import { pedePromocao, nomesDaPagina, comSku, vendasPorSku } from '../src/outlet.js';
 
 let falhas = 0;
 function grupo(n, desc, fn) {
@@ -1085,6 +1087,57 @@ grupo(44, 'montarPrompt: limparEntrada tira o literal do NONCE dos nomes de cat�
   assert.ok(!p.includes(NONCE + 'FIM'),
     'o literal do NONCE nos nomes de catálogo deveria ter sido removido por limparEntrada');
   assert.ok(p.includes('INIFIM'), 'o nome saneado (sem o NONCE) deveria estar no prompt');
+});
+
+grupo(45, 'outlet.comSku: casa nome→sku, filtra inativo/sem-sku/zerado/inexistente, ativo vence inativo, sku em MAIÚSCULO', () => {
+  const loja = {
+    estoque: { zerado: [{ nome: 'Camiseta Zerada' }] },
+    produtos_index: [
+      { nome: 'Camiseta Ativa',    sku: 'aaa',        ativo: true },   // entra → AAA
+      { nome: 'Camiseta Inativa',  sku: 'bbb',        ativo: false },  // ativo:false → sai
+      { nome: 'Camiseta Sem Sku',  sku: '',           ativo: true },   // sem sku → sai
+      { nome: 'Camiseta Zerada',   sku: 'ccc',        ativo: true },   // em estoque.zerado → sai
+      { nome: 'Camiseta Dup',      sku: 'ddd-inativa', ativo: false }, // dup: entra inativa primeiro
+      { nome: 'Camiseta Dup',      sku: 'ddd-ativa',   ativo: true },  // dup: a ATIVA vence
+    ],
+  };
+  // nomes com caixa/acento variados de propósito (casamento é normalizado). Sem 'brasil'
+  // (ofertavel filtra coleção situacional). loja_cache.json ausente → ofertavel = só o termo.
+  const nomes = ['CAMISETA ATIVA', 'camiseta inativa', 'Camiseta Sem Sku',
+                 'camiseta zerada', 'Camiseta Dup', 'Nao Existe'];
+  const r = comSku(nomes, loja);
+  assert.equal(r.length, 2, 'só Ativa e Dup(ativa) sobrevivem');
+  const ativa = r.find(x => x.nome === 'Camiseta Ativa');
+  const dup = r.find(x => x.nome === 'Camiseta Dup');
+  assert.equal(ativa.sku, 'AAA', 'sku vai pra MAIÚSCULO');
+  assert.equal(dup.sku, 'DDD-ATIVA', 'a variação ATIVA do nome duplicado é a que fica');
+});
+
+grupo(46, 'outlet.vendasPorSku: soma por SKU-pai, ignora cancelado, respeita a janela de dias', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'outlet-test-'));
+  const dbPath = path.join(dir, 'clientes.sqlite');
+  try {
+    const w = new DatabaseSync(dbPath);   // handle GRAVÁVEL (vendasPorSku abre readOnly depois)
+    // schema de brinquedo: SÓ as colunas que a query toca (espelha collector/clientes_db.py)
+    w.exec(`CREATE TABLE pedidos (numero INTEGER PRIMARY KEY, cancelado INTEGER, data_criacao TEXT);
+            CREATE TABLE pedido_itens (pedido_numero INTEGER, sku TEXT, quantidade REAL);`);
+    w.exec(`
+      INSERT INTO pedidos VALUES (1, 0, date('now')),
+                                 (2, 1, date('now')),
+                                 (3, 0, date('now','-40 day'));
+      INSERT INTO pedido_itens VALUES
+        (1, 'ABC-P', 2), (1, 'ABC-M', 3),   -- pai ABC = 5 (prova soma por prefixo)
+        (2, 'ABC-G', 9),                     -- pedido cancelado → NÃO conta
+        (3, 'XYZ-U', 7),                     -- fora da janela (−40d, JANELA=30) → NÃO conta
+        (1, NULL, 4);                        -- sku NULL → ignorado
+    `);
+    w.close();
+    const v = vendasPorSku(dbPath);   // abre readOnly no arquivo populado
+    assert.equal(v.get('ABC'), 5, 'ABC-P(2)+ABC-M(3)=5, sem o cancelado nem o fora-de-janela');
+    assert.ok(!v.has('XYZ'), 'XYZ está fora da janela de 30 dias');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }
