@@ -9,6 +9,64 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-07-23 (improve deep) — rodapé institucional + selos de pagamento na Shopify (148-150)
+
+Pedido do operador: pegar as páginas institucionais que estão no rodapé da Loja
+Integrada e recriá-las na Shopify, ajustar a coluna **INSTITUCIONAL** do rodapé
+(tirar as páginas vazias, pôr as da LI, achar a de contato), e acrescentar os
+selos **PIX** e **Mercado Pago** à fileira de pagamento — tudo no layout do tema
+da Shopify.
+
+**Achado que definiu a forma dos planos**: a **API da Loja Integrada não expõe
+páginas de conteúdo** (sondado 2026-07-23: `/pagina/`, `/conteudo/`, `/config/`,
+`/contato/` → 404). Logo, migrar página é **cópia manual** no admin (não há
+export limpo), e o conteúdo/contato mora só no admin da LI e no site público
+`coletivoemaus.com`. Decisões do operador (2026-07-23): o **menu** do rodapé é
+**scriptado** na Admin API (reusa o padrão dos planos 132/133; escopo
+`write_online_store_navigation` já concedido; footer =
+`gid://shopify/Menu/260429185135`); os **selos** são feitos no **tema via Shopify
+CLI** (`shopify theme pull`/edição versionada/`push` não publicado).
+
+Frentes:
+- **148** — cria as 6 páginas institucionais + Contato no admin da Shopify
+  (runbook manual) e grava `collector/data/shopify_paginas_rodape.json`, a
+  costura para o 149.
+- **149** — script idempotente `ajusta_menu_rodape_shopify.py` que reconstrói só
+  a coluna INSTITUCIONAL, **preservando as outras colunas** (o `menuUpdate`
+  substitui a lista inteira). Links de página = itens `HTTP` `/pages/<handle>`
+  (dispensa `read_content`).
+- **150** — puxa o tema, acrescenta PIX + Mercado Pago à fileira de pagamento no
+  estilo dos ícones atuais, preview em tema **não publicado**, operador publica à
+  mão. Nota: selo ≠ meio de pagamento (aceitar no checkout é Configurações →
+  Pagamentos, à parte).
+
+### Status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 148 | Recriar as páginas institucionais da LI na Shopify (runbook manual) | P2 | M | — | TODO — a API da LI não tem páginas; cópia manual no admin. Saída = `shopify_paginas_rodape.json` (entrada do 149). |
+| 149 | Reconstruir a coluna INSTITUCIONAL do rodapé (script idempotente) | P2 | M | **148** | TODO — novo `collector/ajusta_menu_rodape_shopify.py` + `test_menu_rodape.py`; reusa `shopify_api.executar`; `--plano`/`--aplicar`; preserva as outras colunas. |
+| 150 | Selos PIX + Mercado Pago no rodapé (tema via Shopify CLI) | P2 | M | — | TODO — híbrido operador/executor; edita só a fileira de pagamento; push só em tema não publicado. |
+
+### Dependency notes
+
+- **149 depende de 148**: o menu aponta para os handles gravados em
+  `collector/data/shopify_paginas_rodape.json`; rodar o 149 antes aponta o rodapé
+  para páginas inexistentes (404).
+- **150 é independente** (pode ir a qualquer momento; toca tema, não menu/páginas).
+
+### Findings considered and rejected
+
+- **Scriptar a migração das páginas via API da LI**: rejeitado — a API v1 da Loja
+  Integrada não tem endpoint de páginas de conteúdo (`/pagina/`,`/conteudo/`,
+  `/config/`,`/contato/` → 404, sondado 2026-07-23). Só sobraria raspar o HTML do
+  site + escopo `write_content` novo + reinstalar o app, peso demais para 6-8
+  páginas de uma vez.
+- **Bolar os selos habilitando o gateway de pagamento**: rejeitado como caminho —
+  `snippets/payment-icon.liquid` só desenha um set fixo de ícones; PIX e Mercado
+  Pago não estão nele, então o selo não aparece sem editar o tema, independente da
+  config de pagamento.
+
 ## Lote 2026-07-22 (improve deep) — frescor de dado, PII e integridade (136-140)
 
 Pergunta do operador: *"a loja.json que são os produtos, e os clientes, não é
@@ -56,7 +114,7 @@ menor e diferente.
 | 144 | Testar o JOIN de pedidos por SKU do outlet | P2 | M | — | **DONE + MERGEADO** na main (`7a127e1`) 2026-07-23. `comSku`/`vendasPorSku` exportadas e injetáveis (default idêntico, chamadores intactos); grupos 45/46 no selfcheck, offline. SQLite em arquivo temp (NÃO `:memory:` — vendasPorSku abre readOnly próprio). 4 mutações (rodei 2). `outletMaisVendidos` fica de fora (rede pós-141). |
 | 145 | Bot independente de localização (paths por env + credencial própria + andaime) | **P1** | M | — | **DONE + MERGEADO** na main (`5cad025`) 2026-07-23. `BOT_LOJA_JSON`+`BOT_LOJA_CACHE` com fallback pro monorepo; `lerCredencial` lê `process.env` antes do `collector/.env`; andaime `.gitignore`/`.nvmrc`/`.env.example` (sem segredo)/README. Checks funcionais rodados por mim (env redireciona; credencial do env); selfcheck 45 grupos OK (fallback preserva tudo). Sem prova por mutação (overrides load-time — checks funcionais no lugar). |
 | 146 | Corte de PII do outlet (collector emite vendas_por_sku.json) | **P1** | M | 145 | **DONE + MERGEADO** na main (`474b772`) 2026-07-23. Bot deixa de abrir o `clientes.sqlite` (53 MB com PII); collector emite `vendas_por_sku.json` (`{sku: qtd}`, 30d, cancelados fora, SEM PII); `node:sqlite` some do `outlet.js`. Query com PII testada em Python (2 mutações, rodei a do cancelado); bot mantém agregação por SKU-pai (grupo 46 reescrito, mutação no replace). Materializado na main (240 SKUs, sem PII). Depois disto o bot só abre o próprio `conversas.sqlite`. |
-| 147 | Extrair o bot pra repo próprio + remover do monorepo | **P1** | L | 145,146 | TODO — separação (fase 2). **RUNBOOK de operador** (GitHub repo, `subtree split` preservando 55 commits, plist, migrar `data/`, re-parear no destino, `git rm` do monorepo). Nada reescreve histórico. O collector fica no monorepo gerando os dados; só o consumidor (bot) sai. |
+| 147 | Extrair o bot pra repo próprio + remover do monorepo | **P1** | L | 145,146 | **DONE (runbook executado)** 2026-07-23. `subtree split` → **57 commits** preservados no repo privado **`loponte/emaus-whatsapp-bot`** (main). Clonado em `~/Documents/Emaus/whatsapp-bot`, npm/deps ok, `.env` com credencial real (nunca exibida), `npm test` OK, boot de fumaça ponta-a-ponta OK. `data/` (35 conversas, LGPD) migrado; auth corrompido NÃO (re-parear no destino). Plist com `WorkingDirectory` novo no repo. Monorepo: `git rm` do bot + artefatos launchd (`477eddf`), 0 refs quebradas, pushado. ⏳ Falta do operador: **instalar o plist + re-parear no local novo** (Terminal + QR, remover aparelhos antigos).
 
 **Ordem recomendada**: 136 → 137 → 138 → 139 → 140.
 **Lote /improve deep (23/07)**: 142 → 143 → 144 (142 antes do 144: ambos tocam `outlet.js`). Origem: audit do deep; achados SEC-01/SEC-02/TEST-01 verificados contra o HEAD pós-141 por workflow.
