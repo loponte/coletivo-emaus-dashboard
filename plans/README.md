@@ -9,6 +9,182 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-07-22 (improve deep) — frescor de dado, PII e integridade (136-140)
+
+Pergunta do operador: *"a loja.json que são os produtos, e os clientes, não é
+melhor pegar pelo sftp? já que lá tem o webhook atualizando?"*
+
+**Resposta, com medição** — a pergunta tem duas respostas diferentes:
+
+- **`clientes`** — a intuição está certa sobre o dado, errada sobre o canal.
+  Produção tem 70.547 pedidos (bate exatamente com a Loja Integrada); o banco local
+  tem 70.522. Na janela de 30 dias que alimenta o ranking do outlet faltam **27 de
+  449 itens (6%)**, os mais recentes. Mas baixar por SFTP move **53 MB para entregar
+  ~593 linhas**, sobrescrevendo no lugar um arquivo que o bot lê durante conversa,
+  sem validação de integridade. O delta já existe em `collector/sync_pedidos_rapido.py`,
+  que busca **na fonte** (API da LI) em segundos. → Plano 137.
+- **`loja.json`** — não adianta. **Nada em produção escreve nele** (as únicas escritas
+  de arquivo em `web/` são log de sessão, cache de JWKS e log de auditoria); ele é
+  gerado pelo collector local e deployado pra cima. Local e produção estavam
+  idênticos (ambos 20/07 11:30). O problema é o collector parado. → Plano 138.
+
+**Achado que mudou a prioridade**: durante a auditoria apareceu um **token da Meta
+Ads em texto claro** no `last_run.log` (arquivo `0644`, 6 ocorrências). Vaza toda vez
+que a rede cai, porque o token vai na query string e a exceção do `requests` é
+impressa inteira. → Plano 136, **e o token precisa ser rotacionado pelo operador**.
+
+**Corrigido durante a vetagem** (subagente exagerou): a alegação de que o banco de
+produção está em WAL e que baixá-lo traria dado velho é **falsa nesta instalação** —
+não há `-wal`/`-shm` no diretório do servidor (o PHP fecha a conexão por requisição e
+isso faz checkpoint), e uma cópia baixada para conferência bateu exatamente com a
+Loja Integrada. O risco real que sobra é arquivo rasgado por download concorrente,
+menor e diferente.
+
+### Status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|------|-------|----------|--------|------------|--------|
+| 136 | Rotacionar o token da Meta e parar de logar credencial | **P1** | S | — | **DONE + MERGEADO** na main (`c74eee7`) 2026-07-22. Máscara provada ponta a ponta; testes provados por mutação. Permissões (`.env`/logs → 600) e limpeza do log aplicadas. ⚠️ Operador decidiu **NÃO rotacionar** o `ADS_ACCESS_TOKEN` (exposição local, laptop) — janela de exposição segue aberta por decisão consciente. |
+| 137 | Destravar o dado do bot (sync rápido, cache, alerta visível) | **P1** | S | — | **CÓDIGO DONE + MERGEADO** na main (`8756f52`) 2026-07-22. Testes provados por 2 mutações; `logarAlto` no stderr provado funcionalmente. ⏳ PENDENTE do operador: rodar `sync_pedidos_rapido.py` e reiniciar o bot (o restart derruba o bot no ar). |
+| 138 | Consertar os 4 defeitos do collector antes de religar | **P1** | M | 136 | **CÓDIGO DONE + MERGEADO** na main (`a6f53a6`) 2026-07-22. Defeitos 1-4 consertados e provados: `rc=$?` e `trap` do `run_daily.sh` verificados funcionalmente (exit 42 preservado; trap escreve no log e sai 143); teto de backoff e erro nomeado provados por 2 mutações. **Correção ao plano:** eram **11 ocorrências em 5 arquivos**, não 5 em 3 — `ga4_api.py` e `shopify_api.py` tinham a mesma cópia do retry e o passo 2 não os listava. Coleta rodou em **6min17s** (contra as 5h31 de 18/07) com `status: ok`. GOTCHA: **`pytest` não está instalado nem declarado** — o comando do plano falha; use `uv run --with pytest pytest`. ⏳ PENDENTE do operador: **passo 5 (religar o agendador) NÃO foi executado** — os dois plists seguem `.disabled`, `launchctl list \| grep emaus` mostra 1 linha (só o bot), não 3. |
+| 139 | Tirar a PII de cliente do versionamento | **P1** | M | — | **PARCIAL + MERGEADO** na main (`9f3504c`) 2026-07-22. Passos 1, 2 e 4 feitos: os 2 snapshots saíram do índice (continuam em disco, 2,2 MB e 5,5 MB), `.gitignore` fechado (`*.sqlite*`/`*.db`/`*.sql`/`*.sql.gz`), deploy passou a verificar a host key (known_hosts próprio, 3 chaves) e o FTPS a validar certificado. `deploy/checar-pii-no-git.sh` provado por mutação. **Passo 3 (limpar cópias em disco) NÃO feito** — não pode rodar de dentro de um worktree. ⛔ **PASSO 5 = DECISÃO DO OPERADOR, PENDENTE: reescrever o histórico?** Os 87 commits anteriores seguem com a PII (53 do `loja.json`, 34 do `loja_cache.json`) — sem reescrever, pedido de exclusão LGPD não é atendível e tornar o repo público expõe tudo; reescrever invalida todo clone e exige force-push. ⚠️ Efeitos colaterais registrados: `git clone` limpo agora **não traz `web/data/loja.json`** e o bot faz `process.exit(1)` no boot sem ele; e `.github/workflows/daily.yml:66` commita `web/data/*.json` — religar o Actions reintroduz a PII. |
+| 140 | Integridade do merge e do webhook | P2 | M | — | **DONE + MERGEADO** na main (`945da87`) 2026-07-22. Os 4 defeitos consertados (colunas nomeadas, desempate por `updated_at`, órfão sem item, transação no webhook) + `--exclude-glob data/` nos dois mirrors, com canal dedicado `deploy/deploy-data.sh`. 3 mutações derrubam os testes. A prova da transação precisou conferir o CONTEÚDO dos itens: contar era decorativo (sem transação também sobra 1 item, o parcial). O `exclude-glob data/` foi provado com um mirror lftp local de verdade. Guardas do 139 intactas. ⛔ **GATE ABERTO antes do 1º `deploy-clientes-db.sh`**: não há cópia do banco de produção nesta máquina — comparar `PRAGMA table_info` de `clientes` e `pedidos`. `pedidos` provado indiretamente (o webhook nomeia as mesmas 19 colunas e funciona); em `clientes` faltam prova `cpf`, `razao_social`, `data_criacao`, `ativo`, `situacao`. ⚠️ **Mudança de processo**: `deploy-manual.sh` não publica mais `web/data/` — depois do collector, rodar também `deploy/deploy-data.sh`. |
+| 141 | Produtos ATIVOS do site em tempo real (via sitemap) | **P1** | L | — | **DONE + MERGEADO** na main (`71008fc`) 2026-07-22. O bot monta o índice de nomes a partir do **sitemap de produto do site** (`/sitemap/product-N.xml`), não do `loja.json` velho — sem sync, sem SFTP. Estoque/preço já eram ao vivo (`pecaViva`); o que faltava era saber o que está ativo. Slug→id resolvido sob demanda pela página do produto. **Smoke ao vivo: 300 ativos em 1,76s, 278 casaram id na hora, 21 novas resolvem sob demanda, slug→id provado** (`camiseta-favela-off-white → 79162550`). REGRA DE OURO: qualquer falha do sitemap cai no `loja.json` (provado — nunca deixa o bot pior). De quebra: outlet só oferta o vivo (7a null-safe), `nomesBloqueados` deixa de engolir falha em silêncio, recarga de 30min loga erro. 43 grupos no selfcheck (41-43 novos), 3 mutações (rodei uma na revisão), regressão zero. GOTCHA: boot usa **top-level await** (ESM); `montarIndice` voltou ao import (fallback). ⏳ Prova real pendente do operador: **religar o bot e ver `{"evento":"indice_do_site","n":~300}` no log** (E2E de WhatsApp não é testável por unidade). Futuro Shopify: troca só a fonte (`sitemap_products_N.xml`), o desenho não muda. |
+
+**Ordem recomendada**: 136 → 137 → 138 → 139 → 140.
+O 136 vem antes do 138 porque religar o agendador faz o collector voltar a bater na
+rede, e é a falha de rede que escreve token no log. O 137 é independente e destrava o
+bot hoje; o 138 é que devolve o `loja.json` fresco.
+
+⚠️ **Dois pontos que exigem decisão humana, e os planos param neles:**
+1. **Rotação do `ADS_ACCESS_TOKEN`** (136, passo 5) — só o operador faz, no painel da Meta.
+2. **Reescrever ou não o histórico do git** (139, passo 5) — a PII sai do versionamento
+   a partir de agora, mas 87 commits anteriores continuam com ela.
+
+**Considerado e rejeitado** (não re-auditar):
+- *Baixar `clientes.sqlite` de produção por SFTP* — 53 MB para ~593 linhas, sem escrita
+  atômica, sem validação; o `sync_pedidos_rapido.py` resolve na fonte.
+- *Baixar `loja.json` de produção* — circular: produção só lê, o arquivo nasce aqui.
+- *GitHub Actions como alternativa à coleta* — o bot lê do **disco local**; o Actions
+  não entrega nada para esta máquina, e ainda commitaria os JSON no repo (reintroduzindo
+  a PII do 139).
+- *Fazer o collector parar de emitir `email`/`cliente_nome` no `loja.json`* — **quebraria
+  a página Loja**: `web/app-loja.js` filtra por e-mail (`:459`), exibe (`:496`) e exporta
+  em CSV (`:561-562`).
+- *Bloqueio de TCC/Full Disk Access no launchd* — resolvido e comprovado; o plist do bot
+  roda de `~/Documents` hoje sem problema.
+
+---
+
+## Lote 2026-07-21 (improve deep + ultracode) — migração Loja Integrada → Shopify (130-133)
+
+Pedido do operador: pegar os produtos que estão online no `coletivoemaus.com` via
+API da Loja Integrada e **criá-los na Shopify** — nome, SKU, descrição, imagens,
+categorias pai/filho. Escrito contra o commit `7458d27`.
+
+Contexto que já existia: a migração de produtos para a Shopify é a **seção 12** do
+`Planejamento — Painel, Vendas & Automação` ("2 APIs simultâneas": a Loja
+Integrada **fica** pelos clientes, que não migram por LGPD).
+
+### Status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|------|-------|----------|--------|------------|--------|
+| 130 | O preço do catálogo para de sumir (paginação da LI) | **P0** | S | — | **DONE + MERGEADO** no main (`cf09d2e`) 2026-07-21 |
+| 131 | Extrair o catálogo online da LI num JSON canônico | P1 | M | — | TODO |
+| 133 | Recriar as categorias como coleções + menu aninhado | P1 | M | 131 | **COLEÇÕES DONE** (`73f1953`) — 62 coleções no ar, conferidas por listagem direta 2026-07-21; **menu ainda TODO**, aguarda o operador |
+| 132 | Carregar os 298 produtos na Shopify como rascunho | P1 | L | 131 + **133** | **DONE** (`ad89f35`) — 298 produtos · 1.112 variantes · 1.318 imagens READY · todos DRAFT · idempotência provada (2ª execução: 0 chamadas) |
+
+> **Migração CONCLUÍDA, PUBLICADA e MERGEADA em 2026-07-21** (merge `9844d29`).
+> 298 produtos ACTIVE e publicados no canal Online Store, 62 coleções povoadas,
+> menu principal com 21 itens de topo e 43 no 2º nível. Nada foi pushado para o
+> GitHub — `git push` é decisão do operador.
+>
+> Escopos do app `claude` (Dev Dashboard, org Emaús): `write_products`,
+> `write_inventory`, `read_locations`, `write_online_store_navigation`,
+> `write_publications`. Token por client-credentials, **expira em 24 h** —
+> renove a cada execução.
+>
+> ⚠️ **GOTCHA da Shopify**: o campo `productsCount` de uma coleção é um **contador
+> em cache que fica defasado** depois de mudar as regras da coleção — o `outlet`
+> mostrou 73 por mais de 160 s enquanto a listagem real trazia 91, e as 4 coleções
+> alteradas por último mostravam 0 tendo produtos. **Nunca audite coleção por esse
+> campo**; pagine `products` de verdade. Não é bug nosso.
+
+> **Ordem invertida em 2026-07-21**: o operador exigiu que os produtos cheguem
+> já nas categorias certas, então as coleções (com a condição de tag) precisam
+> existir antes da carga. As decisões dele — Title Case em tudo, fundir
+> categorias homônimas, aproveitar as 19 coleções que já existem na loja,
+> descartar `CATEGORIA VITRINE (TESTE)` e `Livross` — estão no topo do plano 133.
+
+### O achado que apareceu no meio do caminho (130)
+
+Enquanto extraía os preços, apareceu um bug **de produção, já no ar**: a paginação
+por offset de `/produto_preco/` da LI **não tem ordem estável**. Ela devolve
+HTTP 200 com objetos válidos porém **repetidos**, e ~4.500 produtos nunca
+aparecem. Medido 3× em 2026-07-21: 15.292 objetos baixados, **10.798 / 10.705 /
+10.919 únicos**, com conjuntos **diferentes a cada rodada**.
+
+Efeito no painel: `fetch_catalog()` deixa esses produtos com preço `0.0`, e
+`loja_analyze.py:208` filtra `if cheio:` — ou seja, **o produto some da tabela de
+preços sem erro nenhum**, e volta na coleta seguinte. Intermitente por desenho.
+
+Verificações que sustentam o plano 130:
+- `produto/`, `produto_estoque/` e `categoria/` foram medidos e vêm **íntegros** —
+  o defeito é específico de `produto_preco/`.
+- Aumentar a página **não resolve**: com `limit=100` ainda faltam 3.801; com 200 e
+  250 a API recusa a primeira página.
+- `GET produto_preco/<produto_id>/` devolve o registro correto — é o caminho do fix.
+- Dos 20 produtos que saíram "sem preço" na primeira extração, **todos os 20**
+  tinham preço quando consultados por detalhe (ex.: JAQUETA CRISTO (BLACK), R$ 698).
+
+### Números medidos do catálogo (2026-07-21)
+
+298 produtos online (pai) · 1.098 variantes · 1.318 imagens · 70 categorias
+(68 com produto direto) · 0 sem imagem · 0 sem descrição · **0 sem preço**.
+
+### Decisões tomadas com o operador (2026-07-21)
+
+- **Categorias**: collections planas + **menu aninhado** (o jeito nativo do
+  Shopify), não nome composto "Pai > Filho".
+- **Status**: tudo entra como **rascunho**, publicação é decisão manual depois.
+- **Campos**: migrar imagens, variações + preço, estoque, peso, GTIN, marca e SEO.
+- Pendente do operador: gravar `SHOPIFY_STORE` e `SHOPIFY_TOKEN` em
+  `collector/.env` (o token **não** deve ser colado no chat) e garantir os
+  escopos `read_products`, `write_products`, `read_inventory`, `write_inventory`,
+  `read_locations` — mais `write_online_store_navigation` para o plano 133.
+
+### Decisões de arquitetura (verificadas na doc da Shopify, versão 2026-07)
+
+- **`productSet`**, uma chamada por produto, com **`identifier.customId`** ligado a
+  um metafield único (`custom.li_id`) → upsert idempotente e retomável.
+  **Handle não serve de chave**: a Shopify gera sufixo silencioso e o script acha
+  que criou certo.
+- **Estoque dentro do `productSet`** (`variants[].inventoryQuantities`), evitando
+  as mutations de inventário que **exigem a diretiva `@idempotent` desde 2026-04**.
+- **Preço**: promocional → `price`, cheio → `compareAtPrice` (mesma semântica que
+  o bot já adota, CDC art. 30, `whatsapp-bot/src/loja_viva.js:54-60`).
+- **Coleções povoadas por TAG** (`productTag TAGGED_WITH`), não por seleção
+  manual — porque `productSet` **apaga campos de lista omitidos**, e uma re-carga
+  do 132 desfaria a associação. As tags de categoria são gravadas pelo 132 e
+  consumidas pelo 133: é a única ligação entre os dois planos.
+- **Bulk operations não valem** nesta escala (~8.400 pontos ≈ 84 s de bucket).
+
+### Achados considerados e rejeitados (2026-07-21)
+
+- **"`collectionAddProducts` foi depreciada e o modelo de Collection foi
+  reescrito"**: parcialmente falso — o subagente exagerou. O changelog de 2026-07
+  deprecia `Collection.ruleSet` e a forma `collectionCreate(input:)`, e
+  `collectionAddProductsV2` está deprecada em favor de `collectionUpdate` com
+  `inclusion.selectionsToAdd`. A reescrita multi-fonte e a fonte de
+  **sub-coleções** são reais (verificadas na doc).
+- **Aumentar `limit` da paginação da LI como fix do 130**: medido e rejeitado
+  (ver acima).
+- **Migrar clientes/pedidos junto**: fora de escopo por decisão de LGPD já
+  registrada na reunião — a Loja Integrada continua sendo a base de clientes.
+- **Usar o Shopify CLI para a carga**: o CLI serve a apps/temas, não importa
+  produto. A carga vai pela Admin GraphQL API.
+
 ## 🔄 Reconciliação 2026-07-03 (Planejamento Consolidado 30/06 + 02/07)
 
 Fonte nova: `Planejamento Consolidado - Atualizado.md` (funde as reuniões de 30/06 e
@@ -517,6 +693,70 @@ primeiro + guard `> 0` (evita cotar R$0). Contra o `main` `3556133`.
 | 121 | Bot cota o preço promocional, não o cheio (CDC art. 30) | P0 | S | — | DONE ✓ MERGEADO+PUSHADO (`e259308`), provado end-to-end (pecaViva→R$98) |
 | 122 | Grupo 15 do selfcheck usa LID único, não o LID real do operador | P0 | S | — | DONE ✓ MERGEADO+PUSHADO, selfcheck verde no main com banco populado |
 | 123 | Crise sem falsos positivos + descarte visível + release manual | P0 | M | — | DONE ✓ MERGEADO+PUSHADO (`3f1a1cb`), bot no ar; bateria 54/54 (0 FP, 0 perdidas) |
+
+## Lote 3 — 2026-07-21 (planos 124-127), contra o `main` `eb0c69d`
+
+Os 8 achados restantes da auditoria, **todos reproduzidos rodando o código** (workflow de
+4 verificadores + reprodução própria do advisor). Nenhum foi aceito por relato.
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 124 | Guarda bloqueia domínio nu (phishing) e preço sem "R$" (CDC) | P0 | S | — | DONE (corrigido pelo 128) |
+| 125 | Rate limiter não conta rejeitada + dia da cota no fuso de SP | P0 | S | — | DONE |
+| 126 | Link não se perde no corte + timers usam o socket corrente | P1 | S | 125 | DONE |
+| 127 | Opt-out confirma e tem volta + aviso se falta credencial da loja | P1 | S | 125,126 | DONE |
+| 128 | Fecha os furos que os céticos acharam no 124 | P0 | S | 124 | DONE |
+| 129 | Link do produto não é partido na quebra por sentença | P1 | S | 126 | DONE ✓ MERGEADO (`c3969a3`)+PUSHADO |
+
+**129 — achado na própria revisão, não na auditoria**: `quebrarMensagem` tem DOIS caminhos.
+O 126 consertou o multi-linha; o de **linha única > 320 chars** fatiava por sentença e o `.com`
+do link conta como fim de frase → o link chegava partido (`https://www. coletivoemaus. com/x`),
+não clicável. Fix: proteger as URLs com marcador `…` antes de fatiar e restaurar
+depois. GOTCHA medido: placeholder NUMÉRICO corromperia os números do próprio texto
+("restam 4 no p" viraria URL/`undefined`) — daí a área de uso privado do Unicode. 6/6.
+
+**Lote MERGEADO (`48a9f01`) + PUSHADO + bot no ar em 2026-07-21.** `npm test` 31 OK / 0 FAIL
+no main. Baterias revalidadas pelo advisor: domínio 53/53 (0 phishing, 0 falso positivo),
+preço 11/11 (inclui o -10% do lop10), resposta vazia barrada, limites ✓.
+
+### Por que existe o 128: os céticos quebraram o 124
+
+Três céticos independentes atacaram o fix do 124 antes do merge e **conseguiram**:
+- **TLD incompleto (ALTA)**: passavam `emaus-pagamentos.pro/checkout`, `.club`, `.website`,
+  `.fun`, `.digital`, `-shop.ru`, `.pw`, `.win`, `.lol`, `.buzz`, `.space`, `.lat` e o
+  encurtador `encurta.pro/emaus`. Também IP nu (`45.33.32.156/emaus`).
+- **REGRESSÃO cara (MÉDIA)**: `"com o cupom sai por 88,20 reais"` era BLOQUEADO — 88,20 é
+  98 menos os 10% do lop10, conta certa. O prompt MANDA oferecer o cupom (few-shot 17) e o
+  bot era barrado na hora de fechar a venda (fallback + turno perdido).
+- **Resposta vazia (BAIXA)**: `filtrarSaida('')` retornava ok → bot "digitava", mandava nada
+  e gravava no histórico que respondeu.
+
+**A lição do 128**: lista única de TLD não resolve. Quanto mais TLDs, mais colisão com
+português (`com`, `me`, `top`, `site`, `br`, `app` são palavras). Solução medida: TLD
+**forte** (não é palavra pt) bloqueia sozinho; TLD **fraco** só com sinal de link (path,
+`www.`, hífen, ou 3+ rótulos — typo pt tem 2, domínio real tem 3).
+
+**Execução SEQUENCIAL no mesmo branch `advisor/124-127-bot-lote3`** — 125/126/127 tocam
+`index.js` e todos tocam `selfcheck.js`; em paralelo conflitariam (lição do lote 112-115).
+
+**Dois perigos que o advisor mediu e que os planos travam:**
+1. O fix "óbvio" do domínio nu (regex genérico) cria **5 falsos positivos** em texto real
+   do bot ("opa.tudo bem?", "vale.muito a pena") → bloquearia resposta boa e perderia o
+   turno (bug 087 de novo). Os planos usam **lista de TLD**: 0 phishing passa, 0 falso positivo.
+2. `src/index.js` **executa `start()` ao ser importado** → importá-lo num teste subiria uma
+   2ª instância e **corromperia as credenciais do WhatsApp**. Por isso o 125 extrai os
+   limites para `src/limites.js` (testável) e todos os planos proíbem importar `index.js`.
+
+### Achados considerados e NÃO planejados
+
+- **Bot sem supervisor** — caiu de novo em 21/07 junto com a sessão anterior, horas fora do
+  ar sem ninguém saber. É operacional (launchd/pm2), não código. **Provavelmente o item de
+  maior valor da lista** — aguarda decisão do operador.
+- **Cota diária global sem aviso ativo** ao operador: o 125 conserta o fuso, mas quando
+  estoura o cliente segue recebendo silêncio. Avisar exige decidir o canal.
+- **`msgsPorTelefone` nunca podado** por telefone — irrelevante no volume atual.
+- **`registrarEnvioDoBot` antes do await** em `enviar.js` — notado pelo verificador, sem
+  impacto observado; não planejado.
 
 **123 (crise)**: `crise.js:5` disparava em frases banais (`morreu`, `luto`, `terminal`,
 `abuso`, `me bate` soltos) — 8 falsos positivos reproduzidos, travando cliente pagante
