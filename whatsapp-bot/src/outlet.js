@@ -10,7 +10,6 @@
 // O RANKING vem do histórico de pedidos do painel (clientes.sqlite, alimentado pelo webhook),
 // casando por SKU e não por nome: o nome do produto muda com o tempo e o histórico guarda o
 // nome da época (a raglan heaven fire soma 62 por sku contra 41 por nome).
-import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
 import { logarAlto } from './log.js';
@@ -20,8 +19,8 @@ import { produtosDoSite } from './sitemap.js';
 const URL_OUTLET = process.env.BOT_OUTLET_URL || 'https://www.coletivoemaus.com/outlet';
 const LOJA_JSON = process.env.BOT_LOJA_JSON ||
   path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja_catalogo.json');   // env p/ repo separado; fallback = monorepo, enxuto sem PII (142/145)
-const CLIENTES_DB = process.env.BOT_CLIENTES_DB ||
-  path.join(import.meta.dirname, '..', '..', 'collector', 'data', 'clientes.sqlite');
+const VENDAS_JSON = process.env.BOT_VENDAS_JSON ||
+  path.join(import.meta.dirname, '..', '..', 'web', 'data', 'vendas_por_sku.json');   // sem PII (146)
 
 export const JANELA_DIAS = Number(process.env.BOT_OUTLET_JANELA_DIAS || 30);   // decisão do operador
 const TTL_MS = Number(process.env.BOT_OUTLET_TTL_MS || 30 * 60_000);           // o outlet muda ~1×/semana
@@ -86,24 +85,20 @@ export function comSku(nomes, loja = JSON.parse(fs.readFileSync(LOJA_JSON, 'utf8
               .map(p => ({ nome: p.nome, sku: String(p.sku).toUpperCase() }));
 }
 
-/** sku do PAI → unidades vendidas na janela. O item guarda o sku da variação
- *  (`<sku_do_pai>-<tamanho>`), então soma por prefixo. Pedido cancelado não conta. */
-export function vendasPorSku(dbPath = CLIENTES_DB) {
-  const db = new DatabaseSync(dbPath, { readOnly: true });
-  try {
-    const linhas = db.prepare(`
-      SELECT i.sku AS sku, SUM(i.quantidade) AS q
-        FROM pedido_itens i JOIN pedidos p ON p.numero = i.pedido_numero
-       WHERE p.cancelado = 0 AND p.data_criacao >= date('now', ?)
-       GROUP BY i.sku`).all(`-${JANELA_DIAS} day`);
-    const agg = new Map();
-    for (const { sku, q } of linhas) {
-      if (!sku) continue;
-      const pai = String(sku).toUpperCase().replace(/-[^-]*$/, '');
-      agg.set(pai, (agg.get(pai) || 0) + Number(q || 0));
-    }
-    return agg;
-  } finally { db.close(); }
+/** sku do PAI → unidades vendidas na janela, a partir do vendas_por_sku.json que o
+ *  collector gera (SEM PII; a janela/cancelado ficam no collector). O item traz o sku
+ *  da variação (`<pai>-<tamanho>`), então soma por prefixo. (146) */
+export function vendasPorSku(jsonPath = VENDAS_JSON) {
+  let linhas;
+  try { linhas = JSON.parse(fs.readFileSync(jsonPath, 'utf8')); }
+  catch { return new Map(); }   // sem o arquivo, o outlet degrada (sem ranking) — como antes
+  const agg = new Map();
+  for (const [sku, q] of Object.entries(linhas)) {
+    if (!sku) continue;
+    const pai = String(sku).toUpperCase().replace(/-[^-]*$/, '');
+    agg.set(pai, (agg.get(pai) || 0) + Number(q || 0));
+  }
+  return agg;
 }
 
 let _cache = { valor: [], expira: 0 };

@@ -19,6 +19,8 @@ web/data/loja.json
 # enxuto p/ o bot (só catálogo+estoque, PII-free); saída do collector, não fonte (142)
 web/data/loja_catalogo.json
 collector/data/loja_cache.json
+# derivado sem PII do clientes.sqlite, pro outlet do bot (146)
+web/data/vendas_por_sku.json
 
 # Auth do painel — segredos e banco (ficam fora do docroot em produção)
 .painel-config*.php

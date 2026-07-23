@@ -5,7 +5,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
 import os from 'node:os';
-import { DatabaseSync } from 'node:sqlite';
 
 import { montarPrompt, limparEntrada, NONCE, VOZ_LOPONTE, INSTRUCOES_SDR } from '../src/conversa.js';
 import { telefoneDe, classificar } from '../src/mensagem.js';
@@ -1113,31 +1112,16 @@ grupo(45, 'outlet.comSku: casa nome→sku, filtra inativo/sem-sku/zerado/inexist
   assert.equal(dup.sku, 'DDD-ATIVA', 'a variação ATIVA do nome duplicado é a que fica');
 });
 
-grupo(46, 'outlet.vendasPorSku: soma por SKU-pai, ignora cancelado, respeita a janela de dias', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'outlet-test-'));
-  const dbPath = path.join(dir, 'clientes.sqlite');
+grupo(46, 'outlet.vendasPorSku: soma variações por SKU-pai a partir do vendas_por_sku.json', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendas-test-'));
+  const p = path.join(dir, 'vendas_por_sku.json');
   try {
-    const w = new DatabaseSync(dbPath);   // handle GRAVÁVEL (vendasPorSku abre readOnly depois)
-    // schema de brinquedo: SÓ as colunas que a query toca (espelha collector/clientes_db.py)
-    w.exec(`CREATE TABLE pedidos (numero INTEGER PRIMARY KEY, cancelado INTEGER, data_criacao TEXT);
-            CREATE TABLE pedido_itens (pedido_numero INTEGER, sku TEXT, quantidade REAL);`);
-    w.exec(`
-      INSERT INTO pedidos VALUES (1, 0, date('now')),
-                                 (2, 1, date('now')),
-                                 (3, 0, date('now','-40 day'));
-      INSERT INTO pedido_itens VALUES
-        (1, 'ABC-P', 2), (1, 'ABC-M', 3),   -- pai ABC = 5 (prova soma por prefixo)
-        (2, 'ABC-G', 9),                     -- pedido cancelado → NÃO conta
-        (3, 'XYZ-U', 7),                     -- fora da janela (−40d, JANELA=30) → NÃO conta
-        (1, NULL, 4);                        -- sku NULL → ignorado
-    `);
-    w.close();
-    const v = vendasPorSku(dbPath);   // abre readOnly no arquivo populado
-    assert.equal(v.get('ABC'), 5, 'ABC-P(2)+ABC-M(3)=5, sem o cancelado nem o fora-de-janela');
-    assert.ok(!v.has('XYZ'), 'XYZ está fora da janela de 30 dias');
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+    // {sku_variacao: qtd} — ja filtrado (janela/cancelado sao do collector). Prova a agregacao:
+    fs.writeFileSync(p, JSON.stringify({ 'ABC-P': 2, 'ABC-M': 3, 'abc-g': 1, 'XYZ-U': 7 }));
+    const v = vendasPorSku(p);
+    assert.equal(v.get('ABC'), 6, 'ABC-P(2)+ABC-M(3)+abc-g(1, upper→ABC)=6');
+    assert.equal(v.get('XYZ'), 7);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

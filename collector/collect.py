@@ -35,6 +35,7 @@ WEB_DATA = _HERE.parent / "web" / "data"
 DASHBOARD_JSON = WEB_DATA / "dashboard.json"
 LOJA_JSON = WEB_DATA / "loja.json"
 LOJA_CATALOGO_JSON = WEB_DATA / "loja_catalogo.json"   # enxuto p/ o bot: SÓ produtos_index+estoque, ZERO PII (142)
+VENDAS_POR_SKU_JSON = WEB_DATA / "vendas_por_sku.json"   # {sku_variacao: unidades} p/ o outlet do bot, SEM PII (146)
 ADS_JSON = WEB_DATA / "ads.json"
 GA4_JSON = WEB_DATA / "ga4.json"       # tráfego do site (GA4) × vendas da Loja (Plano 040)
 CUPONS_JSON = WEB_DATA / "cupons.json"   # catálogo de cupons da LI (Plano 070)
@@ -325,6 +326,26 @@ def _write_cupons() -> None:
         print(f"  [cupons] catálogo pulado (mantido o anterior): {exc}", file=sys.stderr)
 
 
+def _emit_vendas_por_sku(janela_dias: int = 30) -> None:
+    """Deriva do clientes.sqlite um {sku_da_variacao: unidades_vendidas} da janela
+    (cancelados fora), SEM PII — o bot le isto em vez de abrir o banco de 53 MB.
+    A JANELA (30d) tem que casar com BOT_OUTLET_JANELA_DIAS do bot (a fala 'mais
+    vendidas nos ultimos 30 dias' vem de la). Tolerante: erro -> nao escreve, loga. (146)"""
+    import sqlite3, clientes_db
+    try:
+        conn = sqlite3.connect(f"file:{clientes_db.DB_PATH}?mode=ro", uri=True)
+        rows = conn.execute(
+            "SELECT i.sku AS sku, SUM(i.quantidade) AS q "
+            "FROM pedido_itens i JOIN pedidos p ON p.numero = i.pedido_numero "
+            "WHERE p.cancelado = 0 AND p.data_criacao >= date('now', ?) "
+            "GROUP BY i.sku", (f"-{janela_dias} day",)).fetchall()
+        conn.close()
+        vendas = {sku: int(q or 0) for (sku, q) in rows if sku}
+        _write_json(VENDAS_POR_SKU_JSON, vendas)
+    except Exception as exc:
+        print(f"  [vendas_por_sku] pulado: {exc}", file=sys.stderr)
+
+
 def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
     """Coleta da Loja Integrada (somente leitura, tolerante a falha). Escreve loja.json.
     Nunca levanta exceção: sem credencial → status awaiting; erro → preserva o último bom.
@@ -348,6 +369,7 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
             print(f"  clientes_db: {n} pedidos upsertados em {clientes_db.DB_PATH}")
         except Exception as exc:
             print(f"  [clientes_db] upsert pulado: {exc}", file=sys.stderr)
+        _emit_vendas_por_sku()
         _write_cupons()
         if emit_to is not None:
             import llm
