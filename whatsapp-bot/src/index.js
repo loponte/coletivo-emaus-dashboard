@@ -68,7 +68,7 @@ const MSG_VOU_OLHAR = 'deixa eu olhar isso certinho, já te respondo... um segun
 const MSG_SEM_DADO = 'essa eu não consegui confirmar daqui agora, mas tá certinho na página, coletivoemaus.com';
 
 // --- índice de nomes do painel (loja.json) + ofertas; variações/estoque vêm AO VIVO por peça (082/083) ---
-const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
+const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja_catalogo.json');   // enxuto, sem PII (142)
 let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [], CATEGORIAS = {};
 async function recarregarIndice() {
   esquecerBloqueados();   // as duas fontes do collector recarregam juntas (137)
@@ -81,11 +81,11 @@ async function recarregarIndice() {
   if (idadeH > 48) logarAlto({ evento: 'loja_json_velho', idade_horas: Math.round(idadeH) });
 }
 if (!fs.existsSync(LOJA_JSON)) {
-  console.error(`loja.json não encontrado em ${LOJA_JSON} — é o mesmo arquivo do painel, gerado pelo collector.`);
+  console.error(`loja_catalogo.json não encontrado em ${LOJA_JSON} — gerado pelo collector (run_loja).`);
   process.exit(1);
 }
 try { await recarregarIndice(); }
-catch (e) { console.error(`loja.json inválido/corrompido em ${LOJA_JSON}: ${e.message}`); process.exit(1); }
+catch (e) { console.error(`loja_catalogo.json inválido/corrompido em ${LOJA_JSON}: ${e.message}`); process.exit(1); }
 // Sem credencial da Loja Integrada o bot ainda conversa, mas não sabe preço, estoque nem link de
 // NENHUMA peça — responde "deixa eu confirmar" pra sempre. Não derruba o boot (a conversa ainda
 // vale), mas grita, porque antes isso era invisível e só aparecia como reclamação de cliente. (127)

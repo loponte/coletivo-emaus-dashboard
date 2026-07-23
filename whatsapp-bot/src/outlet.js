@@ -18,7 +18,7 @@ import { ofertavel } from './catalogo_vivo.js';
 import { produtosDoSite } from './sitemap.js';
 
 const URL_OUTLET = process.env.BOT_OUTLET_URL || 'https://www.coletivoemaus.com/outlet';
-const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
+const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja_catalogo.json');   // enxuto, sem PII (142)
 const CLIENTES_DB = process.env.BOT_CLIENTES_DB ||
   path.join(import.meta.dirname, '..', '..', 'collector', 'data', 'clientes.sqlite');
 

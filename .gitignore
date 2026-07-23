@@ -16,6 +16,8 @@ collector/*.xlsx
 # Snapshots gerados que carregam PII de cliente (nome, e-mail, CEP por pedido).
 # NÃO são "artefato público": o painel os lê do disco/servidor, nunca do git. (139)
 web/data/loja.json
+# enxuto p/ o bot (só catálogo+estoque, PII-free); saída do collector, não fonte (142)
+web/data/loja_catalogo.json
 collector/data/loja_cache.json
 
 # Auth do painel — segredos e banco (ficam fora do docroot em produção)

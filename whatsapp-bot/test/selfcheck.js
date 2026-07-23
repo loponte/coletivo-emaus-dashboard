@@ -426,8 +426,8 @@ grupo(19, 'index.js: estado re-checado em voo + crise antes do rate-limit + turn
   assert.ok(src.includes("salvarTurno(r.telefone, 'user', r.texto ? limparEntrada(r.texto) : '[mídia]')"),
     'turno acumulado no caminho "humano no comando" deveria passar por limparEntrada (BOT-02)');
 
-  assert.ok(src.includes('loja.json inválido/corrompido'),
-    'boot deveria ter try/catch com mensagem clara pra loja.json corrompido (BOT-06)');
+  assert.ok(src.includes('loja_catalogo.json inválido/corrompido'),
+    'boot deveria ter try/catch com mensagem clara pra loja_catalogo.json corrompido (BOT-06)');
 
   assert.ok(src.includes('loja_json_velho'),
     'recarregarIndice deveria logar aviso quando o loja.json envelhece');

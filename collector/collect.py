@@ -34,6 +34,7 @@ CACHE = DATA / "cache"
 WEB_DATA = _HERE.parent / "web" / "data"
 DASHBOARD_JSON = WEB_DATA / "dashboard.json"
 LOJA_JSON = WEB_DATA / "loja.json"
+LOJA_CATALOGO_JSON = WEB_DATA / "loja_catalogo.json"   # enxuto p/ o bot: SÓ produtos_index+estoque, ZERO PII (142)
 ADS_JSON = WEB_DATA / "ads.json"
 GA4_JSON = WEB_DATA / "ga4.json"       # tráfego do site (GA4) × vendas da Loja (Plano 040)
 CUPONS_JSON = WEB_DATA / "cupons.json"   # catálogo de cupons da LI (Plano 070)
@@ -365,6 +366,15 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
             **body, "ai": ai,
         }
         _write_json(LOJA_JSON, out)
+        # O bot de WhatsApp lê SÓ produtos_index+estoque; o loja.json inteiro carrega
+        # PII de cliente (nome/email/CEP) que o bot não usa e não deve ter no heap.
+        # Este enxuto é PII-free POR CONSTRUÇÃO: só derivado de catálogo/estoque. (142)
+        _write_json(LOJA_CATALOGO_JSON, {
+            "generated_at": out["generated_at"],
+            "status": "ok",
+            "produtos_index": body.get("produtos_index", []),
+            "estoque": body.get("estoque", {}),
+        })
         c = raw.get("counts", {})
         print(f"  OK -> {LOJA_JSON} ({c.get('orders', 0)} pedidos · "
               f"{c.get('produtos', 0)} produtos · {c.get('itens_cache', 0)} no cache de itens)")
