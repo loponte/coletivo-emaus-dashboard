@@ -1,6 +1,0 @@
-{
-  "name": "emaus-whatsapp-bot", "private": true, "type": "module",
-  "engines": { "node": ">=22" },
-  "scripts": { "start": "node --env-file-if-exists=.env src/index.js", "test": "node test/selfcheck.js" },
-  "dependencies": { "@whiskeysockets/baileys": "6.7.23", "qrcode-terminal": "^0.12.0" }
-}
