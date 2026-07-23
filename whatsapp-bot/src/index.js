@@ -13,8 +13,9 @@ import { enviarHumanizado } from './humano.js';
 import { enviar } from './enviar.js';
 import { logar, logarAlto } from './log.js';
 import { pecaViva, TEM_CRED } from './loja_viva.js';
-import { carregarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa,
+import { montarIndice, montarIndiceDoSite, acharPecas, acharCategoria, pecaAtivaDaConversa,
          pecaDaOfertaRecente, esquecerBloqueados } from './catalogo_vivo.js';
+import { produtosDoSite, resolverId } from './sitemap.js';
 import { pedePromocao, outletMaisVendidos, JANELA_DIAS } from './outlet.js';
 import { comTravaPorChave } from './trava.js';
 import { soCumprimentou } from './saudacao.js';
@@ -28,6 +29,14 @@ import {
 } from './handover.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// peça nova (viva no site, ausente do loja.json velho) entra com id:null + slug.
+// resolve o id pela página do produto só quando o cliente de fato cita a peça. (141)
+async function garantirId(n) {
+  if (n.id) return n;
+  const id = n.slug ? await resolverId(n.slug) : null;
+  return id ? { ...n, id } : null;
+}
 const MSG_SEM_AUDIO = 'oi, por aqui eu ainda só leio texto, não escuto áudio... escreve que eu te respondo :)';
 const MSG_OPTOUT = 'beleza, não te mando mais nada por aqui. se um dia mudar de ideia, é só escrever "voltar".';
 const MSG_VOLTOU = 'que bom te ver de volta! me conta, como posso te ajudar?';
@@ -61,10 +70,13 @@ const MSG_SEM_DADO = 'essa eu não consegui confirmar daqui agora, mas tá certi
 // --- índice de nomes do painel (loja.json) + ofertas; variações/estoque vêm AO VIVO por peça (082/083) ---
 const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
 let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [], CATEGORIAS = {};
-function recarregarIndice() {
+async function recarregarIndice() {
   esquecerBloqueados();   // as duas fontes do collector recarregam juntas (137)
-  const r = carregarIndice(LOJA_JSON);
+  const loja = JSON.parse(fs.readFileSync(LOJA_JSON, 'utf8'));   // id/sku/baldes + fallback
+  const slugs = await produtosDoSite();                          // null em qualquer falha
+  const r = slugs ? montarIndiceDoSite(slugs, loja) : montarIndice(loja);
   INDICE = r.index; OFERTA_GIRAR = r.girar; OFERTA_ACABANDO = r.acabando; CATEGORIAS = r.categorias;
+  logarAlto({ evento: slugs ? 'indice_do_site' : 'indice_fallback_loja', n: INDICE.length });
   const idadeH = (Date.now() - fs.statSync(LOJA_JSON).mtimeMs) / 3_600_000;
   if (idadeH > 48) logarAlto({ evento: 'loja_json_velho', idade_horas: Math.round(idadeH) });
 }
@@ -72,7 +84,7 @@ if (!fs.existsSync(LOJA_JSON)) {
   console.error(`loja.json não encontrado em ${LOJA_JSON} — é o mesmo arquivo do painel, gerado pelo collector.`);
   process.exit(1);
 }
-try { recarregarIndice(); }
+try { await recarregarIndice(); }
 catch (e) { console.error(`loja.json inválido/corrompido em ${LOJA_JSON}: ${e.message}`); process.exit(1); }
 // Sem credencial da Loja Integrada o bot ainda conversa, mas não sabe preço, estoque nem link de
 // NENHUMA peça — responde "deixa eu confirmar" pra sempre. Não derruba o boot (a conversa ainda
@@ -81,7 +93,7 @@ if (!TEM_CRED) {
   console.error('ATENÇÃO: sem credencial da Loja Integrada — o bot não vai saber preço, estoque nem link de nenhuma peça.');
   logarAlto({ evento: 'sem_credencial_loja' });
 }
-setInterval(() => { try { recarregarIndice(); } catch {} }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
+setInterval(() => { recarregarIndice().catch(e => logarAlto({ evento: 'erro_recarga_indice', erro: String(e) })); }, 30 * 60_000).unref?.();  // loja.json muda ~1×/dia
 
 // --- jid de cada telefone (pra responder no lugar certo, inclusive na retomada) ---
 const jidPorTelefone = new Map();
@@ -164,7 +176,8 @@ async function gerarEEnviarInterno(tel) {
   const ativas = nomeadas.length ? nomeadas
     : categoria ? []
     : pecaAtivaDaConversa(historicoAnterior, INDICE);
-  let pecasVivas = (await Promise.all(ativas.map(n => pecaViva(n.id)))).filter(Boolean);  // 1-3 GETs/peça
+  const comId = (await Promise.all(ativas.map(garantirId))).filter(Boolean);
+  let pecasVivas = (await Promise.all(comId.map(n => pecaViva(n.id)))).filter(Boolean);  // 1-3 GETs/peça
   // A LOJA FALHOU e o cliente citou peça: em vez de o MODELO prometer confirmar e ninguém
   // voltar (o cliente cobrou "confirmou?" ao vivo em 21/07), quem promete é o CÓDIGO — e ele
   // cumpre aqui mesmo. A espera é INLINE de propósito: a trava por telefone (comTravaPorChave)
@@ -180,7 +193,8 @@ async function gerarEEnviarInterno(tel) {
     await sleep(ESPERA_MS);
     // o Lucas pode ter assumido nesses segundos — mesmo re-check das outras portas
     if (travadoPorCrise(tel) || estaOptOut(tel) || humanoNoComando(tel)) return;
-    pecasVivas = (await Promise.all(ativas.map(n => pecaViva(n.id)))).filter(Boolean);
+    const comId = (await Promise.all(ativas.map(garantirId))).filter(Boolean);
+    pecasVivas = (await Promise.all(comId.map(n => pecaViva(n.id)))).filter(Boolean);
     if (!pecasVivas.length) {   // 2ª falha: fecha honesto. Prometer de novo seria o mesmo bug.
       logarAlto({ evento: 'volta_sem_dado', telefone: tel, pedidas: ativas.length });
       await enviarHumanizado(SOCK, jid, null, MSG_SEM_DADO);

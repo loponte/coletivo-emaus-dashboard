@@ -15,6 +15,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { logarAlto } from './log.js';
 import { ofertavel } from './catalogo_vivo.js';
+import { produtosDoSite } from './sitemap.js';
 
 const URL_OUTLET = process.env.BOT_OUTLET_URL || 'https://www.coletivoemaus.com/outlet';
 const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja.json');
@@ -114,8 +115,14 @@ export async function outletMaisVendidos(max = 10) {
   try {
     const pecas = comSku(await rasparOutlet());
     if (!pecas.length) throw new Error('outlet sem peças ativas reconhecidas');
+    // só o que segue vivo no site (o scrape do outlet tem cache de 30min). null = site
+    // indisponível → não filtra (mantém o comportamento de hoje). (141)
+    const assin = s => _norm(String(s).replace(/-/g, ' ')).split(/[^A-Z0-9]+/).filter(t => t.length >= 3).sort().join(' ');
+    const vivos = await produtosDoSite();
+    const setVivos = vivos && new Set(vivos.map(assin));
     const vendas = vendasPorSku();
     const valor = pecas
+      .filter(p => !setVivos || setVivos.has(assin(p.nome)))
       .map(p => ({ nome: p.nome, q: vendas.get(p.sku) || 0 }))
       .sort((a, b) => b.q - a.q || a.nome.localeCompare(b.nome))   // desempate estável
       .slice(0, max)

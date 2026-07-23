@@ -16,8 +16,9 @@ import {
 } from '../src/persistencia.js';
 import { humanoNoComando, assumirHumano, PAUSA_MS } from '../src/handover.js';
 import { comTravaPorChave } from '../src/trava.js';
-import { montarIndice, acharPecas, acharCategoria, pecaAtivaDaConversa, ofertavel,
+import { montarIndice, montarIndiceDoSite, acharPecas, acharCategoria, pecaAtivaDaConversa, ofertavel,
          pecaDaUltimaOferta, pecaDaOfertaRecente, esquecerBloqueados } from '../src/catalogo_vivo.js';
+import { locsDoSitemap, slugDeLoc } from '../src/sitemap.js';
 import { _preco } from '../src/loja_viva.js';
 import { excedeuLimiteTelefone, excedeuLimiteCliDia, _resetLimites } from '../src/limites.js';
 import { quebrarMensagem } from '../src/humano.js';
@@ -1036,6 +1037,37 @@ grupo(40, 'esquecerBloqueados: cache não é eterno, e logarAlto vai pro stderr'
   // o alerta do operador precisa sair TAMBÉM no stderr (o .jsonl ninguém lê)
   const logSrc = fs.readFileSync(path.join(url.fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'log.js'), 'utf8');
   assert.ok(/console\.error/.test(logSrc), 'logarAlto tem que escrever no stderr também');
+});
+
+// --- 41-43. índice do site pelo sitemap (141) ---
+grupo(41, 'sitemap: parse de <loc>, slug, e home vira vazio', () => {
+  const xml = '<urlset><url><loc>https://x.com/camiseta-jesus-saves</loc></url>' +
+              '<url><loc>https://x.com</loc></url></urlset>';
+  const locs = locsDoSitemap(xml);
+  assert.equal(locs.length, 2);
+  assert.equal(slugDeLoc(locs[0]), 'camiseta-jesus-saves');
+  assert.equal(slugDeLoc(locs[1]), '');                 // home não é produto
+});
+
+grupo(42, 'montarIndiceDoSite: casa id do loja.json, peça nova entra com id null, buckets filtrados ao vivo', () => {
+  const loja = { produtos_index: [
+      { id: 111, nome: 'CAMISETA OVERSIZED JESUS SAVES', ativo: true, sku: 'A' },
+      { id: 222, nome: 'CAMISETA MORTA', ativo: false, sku: 'B' } ],
+    estoque: { parado: [{ nome: 'CAMISETA OVERSIZED JESUS SAVES' }, { nome: 'CAMISETA MORTA' }], baixo: [] } };
+  const r = montarIndiceDoSite(['camiseta-oversized-jesus-saves', 'camiseta-nova-metanoia-2026'], loja);
+  const js = r.index.find(p => p.slug.includes('jesus-saves'));
+  const nova = r.index.find(p => p.slug.includes('metanoia'));
+  assert.equal(js.id, '111');                            // casou pelo nome
+  assert.equal(nova.id, null);                           // peça nova sem id
+  assert.equal(nova.slug, 'camiseta-nova-metanoia-2026');
+  assert.equal(r.girar.length, 1);                       // 'MORTA' não está no site → sai do girar
+  assert.ok(r.girar[0].includes('JESUS'));
+});
+
+grupo(43, 'acharPecas propaga o slug (pra resolver id sob demanda)', () => {
+  const idx = [{ id: null, nome: 'camiseta nova metanoia 2026', slug: 'camiseta-nova-metanoia-2026', distintivos: ['nova','metanoia','2026'] }];
+  const r = acharPecas('quero a nova metanoia 2026', idx);
+  assert.equal(r[0].slug, 'camiseta-nova-metanoia-2026');
 });
 
 if (falhas > 0) { console.error(`\n${falhas} grupo(s) falharam.`); process.exit(1); }

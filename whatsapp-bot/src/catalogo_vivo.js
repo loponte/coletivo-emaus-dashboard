@@ -1,6 +1,7 @@
 // Catálogo ao vivo (082): reusa o índice do painel (loja.json) pra casar nome→id,
 // sem exportar catálogo. Variações/estoque vêm ao vivo (pecaViva, em loja_viva.js).
 import fs from 'node:fs';
+import { logarAlto } from './log.js';
 
 // termos genéricos de nome de produto — NÃO são o que distingue a peça (a estampa é).
 const GENERICOS = new Set([
@@ -11,10 +12,10 @@ const GENERICOS = new Set([
   'manga','curta','longa','tamanho','surpresa','the','de','da','do','com','para','pra',
 ]);
 
-const _norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const _tokens = s => _norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+export const _norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+export const _tokens = s => _norm(s).split(/[^a-z0-9]+/).filter(Boolean);
 // tokens que DISTINGUEM a peça: tira genéricos, tokens curtos (<3) e números puros.
-const _distintivos = nome => _tokens(nome).filter(t => t.length >= 3 && !GENERICOS.has(t) && !/^\d+$/.test(t));
+export const _distintivos = nome => _tokens(nome).filter(t => t.length >= 3 && !GENERICOS.has(t) && !/^\d+$/.test(t));
 
 // categorias que o cliente pede pelo TIPO (não pela estampa). camiseta fica de fora: já é o
 // grosso do acervo e cai no fluxo girar/acabando. cada chave = 1º token normalizado do nome.
@@ -52,7 +53,7 @@ function nomesBloqueados() {
     for (const v of Object.values(cat))
       if (v.nome && (v.cats || []).some(c => NAO_OFERTAR_CATS.includes(String(c))))
         _bloqueados.add(_norm(v.nome).trim());
-  } catch { /* sem cache: só o filtro por termo */ }
+  } catch (e) { _bloqueados = null; logarAlto({ evento: 'sem_loja_cache', erro: String(e) }); return new Set(); }
   return _bloqueados;
 }
 
@@ -89,6 +90,47 @@ export function carregarIndice(caminho) {
   return montarIndice(JSON.parse(fs.readFileSync(caminho, 'utf8')));
 }
 
+/** Assinatura estável de uma peça = seus distintivos ordenados. É a chave de junção
+ *  sitemap↔loja.json (o produtos_index não tem slug — só nome). */
+function _assinatura(nome) { return _distintivos(nome).slice().sort().join(' '); }
+
+/** slugs vivos do site + loja.json parseado → mesmo shape de montarIndice, mas o
+ *  conjunto ATIVO é o do SITE (fresco), não o do arquivo. O id/estoque vêm do
+ *  loja.json quando a assinatura casa; peça nova (no site, não no arquivo) entra com
+ *  id:null e slug — o id é resolvido sob demanda depois (index.js). girar/acabando/
+ *  categorias são FILTRADOS para o conjunto vivo. (141) */
+export function montarIndiceDoSite(slugs, loja) {
+  // id/estoque por assinatura, a partir do loja.json (todos, não só ativos: uma peça
+  // pode ter virado inativa no arquivo velho mas seguir viva no site).
+  const idPorAssin = new Map();
+  for (const e of (loja.produtos_index || [])) {
+    const nome = (e.nome || '').trim();
+    const a = _assinatura(nome);
+    if (a && !idPorAssin.has(a)) idPorAssin.set(a, { id: String(e.id), nome });
+  }
+  const vivos = new Set();                                   // assinaturas vivas (do site)
+  const index = [];
+  const categorias = {};
+  for (const slug of slugs) {
+    const nome = String(slug).replace(/-/g, ' ').trim();     // slug → nome legível
+    const distintivos = _distintivos(nome);
+    if (!distintivos.length) continue;
+    const a = distintivos.slice().sort().join(' ');
+    vivos.add(a);
+    const casado = idPorAssin.get(a);
+    // nome do loja.json (com acento/caixa certos) quando casou; senão o do slug
+    index.push({ id: casado ? casado.id : null, nome: casado ? casado.nome : nome, slug, distintivos });
+    const tok0 = _tokens(casado ? casado.nome : nome)[0];
+    if (tok0 && CATEG_VALIDAS.has(tok0) && ofertavel(casado ? casado.nome : nome))
+      (categorias[_canonCateg(tok0)] ||= []).push(casado ? casado.nome : nome);
+  }
+  // girar/acabando: nomes dos baldes de estoque do loja.json, mas SÓ os que seguem vivos
+  const nomes = bucket => [...new Set((loja.estoque?.[bucket] || [])
+    .filter(x => ofertavel(x.nome || '') && vivos.has(_assinatura(x.nome || '')))
+    .map(x => (x.nome || '').trim()).filter(Boolean))];
+  return { index, girar: nomes('parado'), acabando: nomes('baixo'), categorias };
+}
+
 /** texto do cliente → [{id, nome}] das peças nomeadas. Casa quando TODOS os tokens
  *  distintivos da peça aparecem no texto. Mais específico primeiro. Vazio se nada casar. */
 export function acharPecas(texto, index, max = 2) {
@@ -97,7 +139,7 @@ export function acharPecas(texto, index, max = 2) {
     .filter(p => p.distintivos.every(t => alvo.has(t)))
     .sort((a, b) => b.distintivos.length - a.distintivos.length);
   const vistos = new Set(), out = [];
-  for (const p of casados) { if (!vistos.has(p.id)) { vistos.add(p.id); out.push({ id: p.id, nome: p.nome }); } if (out.length >= max) break; }
+  for (const p of casados) { if (!vistos.has(p.id)) { vistos.add(p.id); out.push({ id: p.id, nome: p.nome, slug: p.slug }); } if (out.length >= max) break; }
   return out;
 }
 
@@ -156,7 +198,7 @@ export function pecaDaUltimaOferta(textoCliente, textoBot, index) {
   if (!casadas.length) return [];
   const melhor = Math.max(...casadas.map(x => x.n));
   const finalistas = casadas.filter(x => x.n === melhor);
-  return finalistas.length === 1 ? [{ id: finalistas[0].p.id, nome: finalistas[0].p.nome }] : [];
+  return finalistas.length === 1 ? [{ id: finalistas[0].p.id, nome: finalistas[0].p.nome, slug: finalistas[0].p.slug }] : [];
 }
 
 /** O cliente volta numa peça que o bot ofereceu ANTES da última fala — "o king que me disse",
