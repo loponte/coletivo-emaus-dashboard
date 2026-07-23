@@ -43,7 +43,9 @@ const NAO_OFERTAR = (process.env.BOT_NAO_OFERTAR ?? 'brasil')
 // (`401571584`) enquanto a categoria mora no PAI (`401571580`) — filtrar por id deixava a
 // jesus king of kings passar em `acabando`. O nome do balde já é o do pai.
 // Lido 1×; sem o arquivo sobra o filtro por termo — degrada, não quebra.
-const CACHE_LOJA = new URL('../../collector/data/loja_cache.json', import.meta.url);
+// env p/ repo separado; fallback = monorepo. fs.readFileSync aceita string OU URL. (145)
+const CACHE_LOJA = process.env.BOT_LOJA_CACHE ||
+  new URL('../../collector/data/loja_cache.json', import.meta.url);
 let _bloqueados = null;
 function nomesBloqueados() {
   if (_bloqueados) return _bloqueados;

@@ -68,7 +68,8 @@ const MSG_VOU_OLHAR = 'deixa eu olhar isso certinho, já te respondo... um segun
 const MSG_SEM_DADO = 'essa eu não consegui confirmar daqui agora, mas tá certinho na página, coletivoemaus.com';
 
 // --- índice de nomes do painel (loja.json) + ofertas; variações/estoque vêm AO VIVO por peça (082/083) ---
-const LOJA_JSON = path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja_catalogo.json');   // enxuto, sem PII (142)
+const LOJA_JSON = process.env.BOT_LOJA_JSON ||
+  path.join(import.meta.dirname, '..', '..', 'web', 'data', 'loja_catalogo.json');   // env p/ repo separado; fallback = monorepo, enxuto sem PII (142/145)
 let INDICE = [], OFERTA_GIRAR = [], OFERTA_ACABANDO = [], CATEGORIAS = {};
 async function recarregarIndice() {
   esquecerBloqueados();   // as duas fontes do collector recarregam juntas (137)

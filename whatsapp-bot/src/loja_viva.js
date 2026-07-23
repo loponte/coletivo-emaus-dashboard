@@ -10,13 +10,19 @@ const ENV_LOJA = process.env.LOJA_ENV ||
 const LOJA_URL = 'https://www.coletivoemaus.com';   // COM www (app-gestao.js:31)
 
 function lerCredencial() {          // parse mínimo, SEM poluir process.env
-  try {
-    const txt = fs.readFileSync(ENV_LOJA, 'utf8');
-    const pega = k => txt.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]?.trim().replace(/^["']|["']$/g, '');
-    const api = pega('LOJA_API_KEY'), app = pega('LOJA_APP_KEY');
-    if (!api) return null;
-    return { Authorization: app ? `chave_api ${api} aplicacao ${app}` : `chave_api ${api}` };
-  } catch { return null; }
+  // 1) do próprio ambiente do bot (.env do bot no repo separado). O bot já limpa essas
+  //    chaves do env do CLI filho (conversa.js), então lê-las aqui é seguro. (145)
+  let api = process.env.LOJA_API_KEY, app = process.env.LOJA_APP_KEY;
+  // 2) fallback: parsear o arquivo (LOJA_ENV → default collector/.env) — retrocompat no monorepo.
+  if (!api) {
+    try {
+      const txt = fs.readFileSync(ENV_LOJA, 'utf8');
+      const pega = k => txt.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]?.trim().replace(/^["']|["']$/g, '');
+      api = pega('LOJA_API_KEY'); app = pega('LOJA_APP_KEY');
+    } catch { /* sem arquivo: fica no que veio do env */ }
+  }
+  if (!api) return null;
+  return { Authorization: app ? `chave_api ${api} aplicacao ${app}` : `chave_api ${api}` };
 }
 const CRED = lerCredencial();                        // 1× no load; null se não achar .env → pecaViva vira no-op
 
