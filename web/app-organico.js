@@ -18,7 +18,7 @@ const NAV = [
 
 let DATA = null;
 let WINDOW = '30d';
-let ORG_RANGE = null;   // {de,ate} intervalo custom (Plan 015); null = janela 7/30/90
+let ORG_RANGE = null;   // {de,ate} intervalo custom (Plan 015); null = janela 7/14/30/60/90
 
 // ---------- boot ----------
 async function boot() {
@@ -57,7 +57,7 @@ function buildNav() {
       nav.appendChild(a);
     });
   });
-  // seletor de período (só o Orgânico tem janelas 7/30/90d)
+  // seletor de período (janelas 7/14/30/60/90d)
   document.querySelectorAll('.period-btn').forEach((b) =>
     b.addEventListener('click', () => setWindow(b.dataset.window)));
   // intervalo custom De/Até (Plan 015) — afeta só os KPIs de série + gráficos diários
@@ -237,8 +237,11 @@ function renderDiagRecs(win) {
   const ai = DATA.ai || {};
   const block = (ai.por_janela && ai.por_janela[win]) ? ai.por_janela[win] : ai;
   const diag = block.diagnostico || {};
-  if ($('diag-working')) $('diag-working').innerHTML = (diag.funcionando || []).map(li).join('');
-  if ($('diag-blocking')) $('diag-blocking').innerHTML = (diag.travando || []).map(li).join('');
+  // Sem texto para a janela, dizer isso — em branco o painel parece quebrado, e foi assim
+  // que 14d/60d passaram semanas sem diagnóstico sem ninguém abrir um chamado.
+  const vazio = '<li class="text-slate-500">Sem diagnóstico para esta janela na última coleta.</li>';
+  if ($('diag-working')) $('diag-working').innerHTML = (diag.funcionando || []).map(li).join('') || vazio;
+  if ($('diag-blocking')) $('diag-blocking').innerHTML = (diag.travando || []).map(li).join('') || vazio;
   if ($('diag-gap')) $('diag-gap').textContent = diag.maior_gap || '—';
   const impColor = { alto: C.red, 'médio': C.amber, baixo: C.slate };
   const wrap = $('recs'); if (!wrap) return;
@@ -260,7 +263,7 @@ function renderDiagRecs(win) {
   lucide.createIcons();
 }
 
-// ---------- janelado (muda com 7/30/90d) ----------
+// ---------- janelado (muda com 7/14/30/60/90d) ----------
 // Agrega os KPIs de série a partir da série diária da janela de 90d, num intervalo [de,ate].
 function dailyInRange(de, ate) {
   const d90 = ((DATA.analysis.windows['90d'] || {}).daily) || [];
@@ -280,7 +283,7 @@ function setWindow(w) {
   applyOrgView();
 }
 
-// Render unificado: usa a janela 7/30/90 ou, se ORG_RANGE, recompõe os KPIs de série/gráficos
+// Render unificado: usa a janela 7/14/30/60/90 ou, se ORG_RANGE, recompõe os KPIs de série/gráficos
 // diários pelo intervalo. Rankings (top/low), retenção, timing e IA seguem SEMPRE na janela.
 function applyOrgView() {
   renderDiagRecs(WINDOW);

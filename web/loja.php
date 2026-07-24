@@ -69,7 +69,9 @@
               <!-- period selector (desktop) -->
               <div class="hidden lg:inline-flex glass rounded-xl p-1 shrink-0" role="tablist" aria-label="Período">
                 <button data-window="7d"  class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">7d</button>
+                <button data-window="14d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">14d</button>
                 <button data-window="30d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">30d</button>
+                <button data-window="60d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">60d</button>
                 <button data-window="90d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">90d</button>
               </div>
               <div class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5">
@@ -94,7 +96,9 @@
           <div class="lg:hidden pb-3">
             <div class="glass flex w-full p-1 rounded-xl" role="tablist" aria-label="Período">
               <button data-window="7d"  class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">7d</button>
+              <button data-window="14d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">14d</button>
               <button data-window="30d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">30d</button>
+              <button data-window="60d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">60d</button>
               <button data-window="90d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">90d</button>
             </div>
           </div>

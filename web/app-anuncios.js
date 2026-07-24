@@ -71,11 +71,13 @@ function renderAwaiting() {
 
 // ---------- scaffolding das 9 seções ----------
 function scaffold() {
-  const period = ADS.period ? ` · ${ADS.period}` : '';
+  // O período sai do scaffold (roda uma vez) e vira um span que render() atualiza a cada
+  // troca de janela. Antes lia ADS.period da RAIZ — que é o corpo da janela default — então
+  // selecionar 7d mostrava "últimos 30 dias (24/06 – 23/07)" por cima de KPIs de 7 dias.
   $('content').innerHTML = `
     <section id="sec-ads-overview" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
-        <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral${period}</h2></div>
+        <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral<span id="ads-period"></span></h2></div>
       <div class="flex flex-wrap items-center gap-2 text-sm">
         <span class="text-slate-400">ou intervalo:</span>
         <input id="ads-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
@@ -186,8 +188,21 @@ function trendInRange(de, ate) {
 
 function render() {
   const custom = !!ADS_RANGE;
-  // janela ativa: ADS.windows[sel] se existir; senão o formato antigo (raiz de ADS).
-  ADSW = (ADS.windows && ADS.windows[ADS_WINDOW]) || ADS;
+  // Janela ativa. O `|| ADS` de antes era mudo e mentia: a raiz de ADS é o corpo de 30d, então
+  // quando a coleta não trazia a janela (o caso do 60d, que a Meta não aceita como preset) o
+  // painel exibia número de 30 dias com o botão 60d aceso. Agora: sem `windows` é formato
+  // antigo e a raiz vale; COM `windows` e a chave faltando, cai na default e AVISA.
+  const temWindows = !!(ADS.windows && Object.keys(ADS.windows).length);
+  let janelaAusente = false;
+  if (temWindows) {
+    ADSW = ADS.windows[ADS_WINDOW];
+    if (!ADSW) {
+      janelaAusente = true;
+      ADSW = ADS.windows[ADS.default_window] || Object.values(ADS.windows)[0] || ADS;
+    }
+  } else {
+    ADSW = ADS;
+  }
   if (custom) {
     const tr = trendInRange(ADS_RANGE.de, ADS_RANGE.ate);
     const spend = tr.reduce((s, d) => s + (Number(d.spend) || 0), 0);
@@ -196,9 +211,22 @@ function render() {
     ADSW = { ...ADSW, overview: { ...(ADSW.overview || {}), spend, ctr }, trend: tr };
   }
   const note = $('ads-range-note'), clr = $('ads-range-clear');
-  if (note) note.textContent = custom
-    ? `intervalo ${dmy(ADS_RANGE.de)} a ${dmy(ADS_RANGE.ate)} · só Investimento, CTR e o gráfico refletem o intervalo; demais KPIs e campanhas seguem na janela ${ADS_WINDOW}`
-    : '';
+  const motivoFalha = (ADS.janelas_falhas || {})[ADS_WINDOW];
+  // Os dois avisos se SOMAM. Com ternário, o intervalo custom escondia o aviso de janela
+  // ausente e ainda dizia que os KPIs seguiam numa janela que não foi coletada.
+  const janelaReal = janelaAusente ? (ADS.default_window || '30d') : ADS_WINDOW;
+  if (note) note.textContent = [
+    janelaAusente
+      ? `a janela ${ADS_WINDOW} não veio na última coleta${motivoFalha ? ` (${motivoFalha})` : ''} — os números abaixo são de ${janelaReal}`
+      : '',
+    custom
+      ? `intervalo ${dmy(ADS_RANGE.de)} a ${dmy(ADS_RANGE.ate)} · só Investimento, CTR e o gráfico refletem o intervalo; demais KPIs e campanhas seguem na janela ${janelaReal}`
+      : '',
+  ].filter(Boolean).join(' · ');
+  // Período no título: o da JANELA ativa (ADSW.period), não o da raiz. Com intervalo custom
+  // quem manda é o aviso acima, então o título fica limpo para não dizer duas coisas.
+  const per = $('ads-period');
+  if (per) per.textContent = (!custom && ADSW && ADSW.period) ? ` · ${ADSW.period}` : '';
   if (clr) clr.classList.toggle('hidden', !custom);
   document.querySelectorAll('.period-btn').forEach((b) => {
     const on = !custom && b.dataset.window === ADS_WINDOW;

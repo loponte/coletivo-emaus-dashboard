@@ -14,6 +14,17 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
+from analyze import WINDOWS
+
+# Janelas do painel, na ordem em que o front as exibe: 7d, 14d, 30d, 60d, 90d.
+# NÃO reescrever essa lista à mão aqui. Ela já foi duplicada uma vez e o resultado foi o
+# Plano 067 acrescentar 14d/60d ao analyze.py e ao front sem que a IA soubesse — os botões
+# existiam no painel e o diagnóstico vinha vazio. Fonte única = analyze.WINDOWS.
+_JANELAS = tuple(WINDOWS)
+_JANELAS_TXT = ", ".join(f"'{k}'" for k in _JANELAS)
+# Janela de referência para o que NÃO é por-janela (roteiros, retenção de vídeo).
+_BASE = "30d"
+
 _HERE = Path(__file__).resolve()
 # collector/.env é a ÚNICA fonte (Plan 043); override=False → no Actions a ANTHROPIC_API_KEY
 # vem dos Secrets (OS env) e vence.
@@ -91,7 +102,7 @@ _SCHEMA = {
     "required": ["diagnostico", "recomendacoes", "roteiros", "retencao_video"],
 }
 
-# --- Plan 004: diagnóstico+recomendações POR JANELA (7/30/90) numa só resposta ---
+# --- Plan 004: diagnóstico+recomendações POR JANELA (7/14/30/60/90) numa só resposta ---
 _DIAG_RECS = {
     "type": "object",
     "properties": {
@@ -100,10 +111,13 @@ _DIAG_RECS = {
     },
     "required": ["diagnostico", "recomendacoes"],
 }
+# Compartilhado por Orgânico (_SCHEMA_V2) e Loja (_LOJA_SCHEMA_V2) — mexer aqui muda os dois.
+# 'required' com TODAS as janelas é proposital: janela faltando tem que reprovar alto, não
+# sumir do painel em silêncio (foi assim que 14d/60d passaram semanas em branco).
 _POR_JANELA = {
     "type": "object",
-    "properties": {"7d": _DIAG_RECS, "30d": _DIAG_RECS, "90d": _DIAG_RECS},
-    "required": ["7d", "30d", "90d"],
+    "properties": {k: _DIAG_RECS for k in _JANELAS},
+    "required": list(_JANELAS),
 }
 # Orgânico: diag+recs por janela; roteiros e retenção continuam de 30d.
 _SCHEMA_V2 = {
@@ -182,9 +196,13 @@ _VOZ = _TOM_GUIA + (
     if _NARRACOES else "")
 
 
-def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
-    """Monta o contexto factual enviado ao modelo (janela de 30 dias)."""
-    w = analysis_30d
+def _payload(w: dict, profile: dict, label: str, *, com_retencao: bool = False) -> str:
+    """Contexto factual de UMA janela. `label` é a janela real ('7d','14d',…) — antes vinha
+    "30 dias" cravado em todas, então a IA lia três blocos que se autodeclaravam iguais.
+
+    O que NÃO é por-janela sai daqui e vai uma vez só no prompt: a demografia é da conta
+    (idêntica nas 5) e a retenção de vídeo só é usada na janela-base. Sem isso, passar de 3
+    para 5 janelas inflaria o prompt em ~66%; com isso, as 5 cabem em menos espaço que as 3."""
     top_reels = [
         {
             "data": r["date_label"], "reach": r["reach"], "views": r["views"],
@@ -199,7 +217,7 @@ def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
             "seguidores": profile.get("followers_count"),
             "posts_totais": profile.get("media_count"),
         },
-        "janela": "30 dias",
+        "janela": label,
         "visao_geral": w.get("overview"),
         "por_formato": w.get("by_format"),
         "melhor_formato": w.get("best_format"),
@@ -211,9 +229,9 @@ def _payload(analysis_30d: dict, profile: dict, demographics: dict) -> str:
         ],
         "baixo_desempenho": w.get("low_performers", {}).get("patterns"),
         "top_3_reels_para_roteiro": top_reels,
-        "retencao_video": _retencao_ctx(w.get("video_retention", {})),
-        "demografia": demographics,
     }
+    if com_retencao:
+        ctx["retencao_video"] = _retencao_ctx(w.get("video_retention", {}))
     return json.dumps(ctx, ensure_ascii=False, indent=1)
 
 
@@ -256,7 +274,10 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
     # por isso não o enviamos (o default do modelo serve bem para esta tarefa).
     body = {
         "model": _CLAUDE_MODEL,
-        "max_tokens": 16000,   # diag+recs por janela (até 15 recs × 3) + roteiros não cabem em 8k
+        # diag+recs de 5 janelas (10-15 recs nas de referência, 6-8 nas complementares) +
+        # roteiros. Com 3 janelas 16k já ia apertado; com 5, truncar aqui significa JSON
+        # inválido -> 3 retries -> fallback factual no painel.
+        "max_tokens": 24000,
         "system": system,
         "messages": [{"role": "user", "content": prompt}],
     }
@@ -326,23 +347,31 @@ def build_organico(analysis_windows: dict, profile: dict, demographics: dict) ->
     """Monta (prompt, schema, cache_prefix) do Orgânico — extraído de generate() (Plan 027)
     para poder ser despejado via --emit-ai e gerado fora da API (Claude Code, plano Max)."""
     dados = "\n".join(
-        f"== Janela {k} ==\n{_payload(analysis_windows.get(k, {}) or {}, profile, demographics)}"
-        for k in ("7d", "30d", "90d")
+        f"== Janela {k} ==\n"
+        + _payload(analysis_windows.get(k, {}) or {}, profile, k, com_retencao=(k == _BASE))
+        for k in _JANELAS
     )
+    # Demografia é da CONTA, não da janela: vai uma vez só (antes ia repetida em cada bloco).
+    demografia = json.dumps(demographics, ensure_ascii=False, indent=1)
     prompt = (
         _SYSTEM
         + "\n\nDADOS POR JANELA (JSON):\n" + dados
+        + f"\n\nDEMOGRAFIA DA CONTA (não varia por janela):\n{demografia}"
         # _TOM_GUIA + _NARRAÇÕES migraram para o cache_prefix (_VOZ) — Plan 016
         + "\n\nTÉCNICA DE GANCHO E DURAÇÃO (roteiros): cada roteiro deve PRENDER nos 3 primeiros "
           "segundos (gancho visual + frase de impacto já na cara, sem introdução lenta) e ser "
           "CURTO e direto — duração-alvo 0:20–0:45 (no máximo 0:50). Corte tudo que não serve ao "
           "gancho; em 'duracao' use esse alvo curto."
         + "\n\nProduza UM objeto JSON com três chaves:\n"
-          "(A) 'por_janela': para CADA janela ('7d','30d','90d'), um 'diagnostico' "
-          "(funcionando, travando, maior_gap) e de 10 a 15 'recomendacoes' acionáveis, "
-          "ORDENADAS por impacto (as de impacto 'alto' primeiro e em maior número; só inclua "
-          "'médio'/'baixo' depois de esgotar as de alto valor). Cada recomendação distinta e "
-          "executável, ancorada nos NÚMEROS DAQUELA janela (cada janela tem conclusões próprias).\n"
+          f"(A) 'por_janela': para CADA UMA das {len(_JANELAS)} janelas ({_JANELAS_TXT}) — "
+          "nenhuma pode faltar —, um 'diagnostico' (funcionando, travando, maior_gap) e "
+          "'recomendacoes' acionáveis, ORDENADAS por impacto (as de impacto 'alto' primeiro e "
+          "em maior número; só inclua 'médio'/'baixo' depois de esgotar as de alto valor). "
+          "Quantidade: de 10 a 15 recomendações nas janelas de referência ('7d','30d','90d') e "
+          "de 6 a 8 nas complementares ('14d','60d'), que servem para ler a TENDÊNCIA entre as "
+          "outras duas — nelas, priorize o que só aparece naquele recorte e não repita o que já "
+          "está dito na janela vizinha. Cada recomendação distinta e executável, ancorada nos "
+          "NÚMEROS DAQUELA janela (cada janela tem conclusões próprias).\n"
           "(B) 'roteiros': 3 ROTEIROS COMPLETOS baseados na JANELA DE 30 DIAS — um para cada "
           "um dos 3 reels de maior engajamento de 30d. Cada roteiro deve REPLICAR O PADRÃO "
           "VENCEDOR daquele reel (formato/lógica que deu certo), com TEMA ORIGINAL E NOVO "
@@ -350,7 +379,8 @@ def build_organico(analysis_windows: dict, profile: dict, demographics: dict) ->
           "tema, objetivo, duracao, gancho, setup, desenvolvimento em beats, virada, cta, "
           "cena_a_cena, legenda). Em 'baseado_em' diga qual reel serviu de base e em "
           "'por_que_esse_padrao' por que aquele padrão (ancorado nas métricas).\n"
-          "(C) 'retencao_video' (JANELA DE 30d): use o bloco 'retencao_video' dos dados de 30d — "
+          "(C) 'retencao_video' (JANELA DE 30d): use o bloco 'retencao_video', que aparece uma "
+          "única vez no payload, dentro da janela de 30d — "
           "'tempo_medio_s' (segundo médio em que largam) e 'pct_assistido' (= tempo médio ÷ duração) "
           "são os números reais; priorize o 'pct_assistido' por ser mais justo. NÃO existe curva por "
           "segundo no orgânico, então o porquê é INFERÊNCIA. Contraste 'reels_que_menos_seguram' com "
@@ -361,21 +391,24 @@ def build_organico(analysis_windows: dict, profile: dict, demographics: dict) ->
 
 
 def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
-    """Retorna {por_janela:{7d,30d,90d:{diagnostico,recomendacoes}}, roteiros, retencao_video}.
-    `analysis_windows` = analysis['windows'] (tem 7d/30d/90d). Diag+recs são feitos por
-    janela (Plan 004); roteiros e retenção usam a janela de 30d. Fallback factual se a IA falhar."""
+    """Retorna {por_janela:{7d,14d,30d,60d,90d:{diagnostico,recomendacoes}}, roteiros,
+    retencao_video}. `analysis_windows` = analysis['windows'] (as 5 janelas de analyze.WINDOWS).
+    Diag+recs são feitos por janela (Plan 004); roteiros e retenção usam a janela-base (30d).
+    Fallback factual se a IA falhar."""
     prompt, schema, cache_prefix = build_organico(analysis_windows, profile, demographics)
     parsed, reason = _call_ai(prompt, schema, 0.7, cache_prefix=cache_prefix)
     return parsed if parsed is not None else _fallback_v2(analysis_windows, reason)
 
 
 def _fallback_v2(analysis_windows: dict, reason: str) -> dict:
-    """Fallback factual no formato Plan 004: diag+recs por janela + roteiros/retenção de 30d."""
+    """Fallback factual no formato Plan 004: diag+recs por janela + roteiros/retenção de 30d.
+    Cobre as MESMAS janelas do prompt — senão todo run em fallback republica um painel com
+    14d/60d vazios, que é exatamente o sintoma que este arquivo passou a corrigir."""
     por_janela = {}
-    for k in ("7d", "30d", "90d"):
+    for k in _JANELAS:
         fb = _fallback(analysis_windows.get(k, {}) or {}, reason)
         por_janela[k] = {"diagnostico": fb["diagnostico"], "recomendacoes": fb["recomendacoes"]}
-    base30 = _fallback(analysis_windows.get("30d", {}) or {}, reason)
+    base30 = _fallback(analysis_windows.get(_BASE, {}) or {}, reason)
     return {
         "_source": "fallback", "_reason": reason,
         "por_janela": por_janela,
@@ -530,7 +563,7 @@ _LOJA_SCHEMA = {
     "required": ["diagnostico", "recomendacoes"],
 }
 
-# Plan 004: loja com diag+recs por janela (7/30/90) numa só resposta.
+# Plan 004: loja com diag+recs por janela (7/14/30/60/90) numa só resposta.
 _LOJA_SCHEMA_V2 = {
     "type": "object",
     "properties": {"por_janela": _POR_JANELA},
@@ -546,33 +579,26 @@ _LOJA_SYSTEM = (
 )
 
 
-def _loja_payload(loja_body: dict) -> str:
-    w30 = (loja_body.get("windows") or {}).get("30d", {})
-    est = loja_body.get("estoque", {})
-    ctx = {
-        "janela": "30 dias",
-        "visao_geral": w30.get("overview"),
-        "mais_vendidos": w30.get("mais_vendidos"),
-        "maior_receita": w30.get("ranking_receita"),
-        "estoque_zerado": est.get("zerado"),
-        "estoque_baixo": est.get("baixo"),
-        "estoque_parado": est.get("parado"),
-        "acoes_pendentes_detectadas": loja_body.get("acoes_pendentes"),
-        "clientes_inativos_qtd": len(loja_body.get("clientes_inativos") or []),
-        "clientes_inativos_top": (loja_body.get("clientes_inativos") or [])[:5],
-    }
-    return json.dumps(ctx, ensure_ascii=False, indent=1)
-
-
 def _loja_payload_win(loja_body: dict, label: str) -> str:
-    """Contexto de UMA janela da loja (KPIs/mais-vendidos da janela + estoque/clientes globais)."""
+    """Contexto do que é REALMENTE daquela janela: KPIs, mais vendidos e ranking de receita.
+
+    Estoque e clientes inativos NÃO entram aqui: são o estado ATUAL da loja, iguais nas 5
+    janelas. Repetidos, eram 9,3k dos 12,9k caracteres de cada bloco — e ainda induziam a IA
+    a tratar estoque como se fosse um número 'da janela'. Vão uma vez em `_loja_payload_geral`."""
     w = (loja_body.get("windows") or {}).get(label, {}) or {}
-    est = loja_body.get("estoque", {})
     ctx = {
         "janela": label,
         "visao_geral": w.get("overview"),
         "mais_vendidos": w.get("mais_vendidos"),
         "maior_receita": w.get("ranking_receita"),
+    }
+    return json.dumps(ctx, ensure_ascii=False, indent=1)
+
+
+def _loja_payload_geral(loja_body: dict) -> str:
+    """Estado atual da loja (não varia por janela): estoque e clientes inativos."""
+    est = loja_body.get("estoque", {})
+    ctx = {
         "estoque_zerado": est.get("zerado"),
         "estoque_baixo": est.get("baixo"),
         "estoque_parado": est.get("parado"),
@@ -586,23 +612,32 @@ def build_loja(loja_body: dict) -> tuple[str, dict, str]:
     """Monta (prompt, schema, cache_prefix) da Loja — extraído de generate_loja() (Plan 027).
     A Loja não usa voz de marca (análise de números): cache_prefix = ""."""
     dados = "\n".join(f"== Janela {k} ==\n{_loja_payload_win(loja_body, k)}"
-                      for k in ("7d", "30d", "90d"))
+                      for k in _JANELAS)
     prompt = (
         _LOJA_SYSTEM
         + "\n\nDADOS POR JANELA (JSON):\n" + dados
-        + "\n\nProduza 'por_janela' com, para CADA janela ('7d','30d','90d'): (1) diagnóstico "
-          "(o que funciona nas vendas, o que trava, e o MAIOR gap agora) e (2) de 10 a 15 "
+        + "\n\nESTADO ATUAL DA LOJA (estoque e clientes — NÃO é da janela, é de agora):\n"
+        + _loja_payload_geral(loja_body)
+        + f"\n\nProduza 'por_janela' com, para CADA UMA das {len(_JANELAS)} janelas "
+          f"({_JANELAS_TXT}) — nenhuma pode faltar —: (1) diagnóstico "
+          "(o que funciona nas vendas, o que trava, e o MAIOR gap agora) e (2) "
           "recomendações ORDENADAS por impacto (as de impacto 'alto' primeiro e em maior número) "
           "para vender mais — priorize repor o que vende e está acabando, girar estoque parado e "
-          "reativar clientes inativos de maior ticket. Cada recomendação distinta: acao, "
-          "justificativa (ancorada nos números DAQUELA janela), impacto."
+          "reativar clientes inativos de maior ticket. Quantidade: de 10 a 15 nas janelas de "
+          "referência ('7d','30d','90d') e de 6 a 8 nas complementares ('14d','60d'), que servem "
+          "para ler a TENDÊNCIA entre as vizinhas — nelas, destaque o que só aparece naquele "
+          "recorte em vez de repetir a janela ao lado. Cada recomendação distinta: acao, "
+          "justificativa (ancorada nos números DAQUELA janela), impacto. O bloco de estoque e "
+          "clientes é o mesmo para todas as janelas: use-o como estado atual, nunca o descreva "
+          "como se tivesse variado dentro da janela."
     )
     return prompt, _LOJA_SCHEMA_V2, ""
 
 
 def generate_loja(loja_body: dict) -> dict:
-    """Diagnóstico + recomendações de vendas POR JANELA (7/30/90 — Plan 004) para a Loja
-    Integrada. `loja_body` = saída de loja_analyze.analyze(). Fallback factual se a IA falhar."""
+    """Diagnóstico + recomendações de vendas POR JANELA (as 5 de analyze.WINDOWS — Plan 004)
+    para a Loja Integrada. `loja_body` = saída de loja_analyze.analyze(), que precisa trazer as
+    mesmas janelas. Fallback factual se a IA falhar."""
     prompt, schema, cache_prefix = build_loja(loja_body)
     parsed, reason = _call_ai(prompt, schema, 0.6, cache_prefix=cache_prefix)
     return parsed if parsed is not None else _loja_fallback_v2(loja_body, reason)
@@ -611,17 +646,21 @@ def generate_loja(loja_body: dict) -> dict:
 def _loja_fallback_v2(loja_body: dict, reason: str) -> dict:
     """Fallback factual da loja no formato Plan 004 (diag+recs por janela)."""
     por_janela = {}
-    for k in ("7d", "30d", "90d"):
+    for k in _JANELAS:
         body_k = dict(loja_body)
         # _loja_fallback usa só a 30d internamente; reaponta a 30d para a janela k.
         body_k["windows"] = {"30d": (loja_body.get("windows") or {}).get(k, {})}
-        fb = _loja_fallback(body_k, reason)
+        fb = _loja_fallback(body_k, reason, label=k)
         por_janela[k] = {"diagnostico": fb["diagnostico"], "recomendacoes": fb["recomendacoes"]}
     return {"_source": "fallback", "_reason": reason, "por_janela": por_janela}
 
 
-def _loja_fallback(loja_body: dict, reason: str) -> dict:
-    """Diagnóstico/recomendações 100% factuais quando a IA não está disponível."""
+def _loja_fallback(loja_body: dict, reason: str, label: str = "30d") -> dict:
+    """Diagnóstico/recomendações 100% factuais quando a IA não está disponível.
+
+    `label` é só o RÓTULO do texto: quem chama por janela (_loja_fallback_v2) reaponta a
+    chave "30d" do windows para a janela desejada, então o número já é o certo — sem o label
+    a frase saía "Campeão de vendas em 30d" com o campeão de 7 dias."""
     w30 = (loja_body.get("windows") or {}).get("30d", {})
     ov = w30.get("overview", {})
     mv = w30.get("mais_vendidos") or []
@@ -631,9 +670,9 @@ def _loja_fallback(loja_body: dict, reason: str) -> dict:
 
     funcionando, travando = [], []
     if mv:
-        funcionando.append(f"Campeão de vendas em 30d: {mv[0].get('nome')} ({mv[0].get('qty')} un.).")
+        funcionando.append(f"Campeão de vendas em {label}: {mv[0].get('nome')} ({mv[0].get('qty')} un.).")
     if ov.get("recompra_pct") is not None:
-        funcionando.append(f"Taxa de recompra em 30d: {ov.get('recompra_pct')}%.")
+        funcionando.append(f"Taxa de recompra em {label}: {ov.get('recompra_pct')}%.")
     if zerado:
         travando.append(f"{len(zerado)} produto(s) zerado(s) — incluindo itens com saída.")
     if parado:
