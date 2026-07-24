@@ -11,7 +11,8 @@ Mantém o estilo requests-only do repo e evita a árvore grpc pesada do cliente 
 `google-analytics-data`. Escopo read-only (`analytics.readonly`).
 
 Devolve RAW de views por página (`pagePath`) e por canal (`sessionDefaultChannelGroup`),
-por janela (7/30/90d, espelhando loja_analyze). O cruzamento com a Loja fica em ga4_analyze.py.
+por janela (7/14/30/60/90d, espelhando loja_analyze). O cruzamento com a Loja fica em
+ga4_analyze.py.
 """
 from __future__ import annotations
 import base64
@@ -23,6 +24,8 @@ from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
+
+from analyze import WINDOWS
 
 _HERE = Path(__file__).resolve()
 # collector/.env é a ÚNICA fonte (Plan 043/046); override=False → secrets do ambiente vencem (Actions).
@@ -37,9 +40,9 @@ SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
 _API = "https://analyticsdata.googleapis.com/v1beta"
 _TIMEOUT = 60
 
-# Janelas espelham loja_analyze (7/14/30/60/90d, Plano 048) — o cross tem de comparar a MESMA
-# janela dos dois lados. Janelas novas NÃO disparam IA nova: llm.py itera tuplas fixas ("7d","30d","90d").
-WINDOWS = {"7d": 7, "14d": 14, "30d": 30, "60d": 60, "90d": 90}
+# As janelas vêm de analyze.WINDOWS (importado acima) — o cross tem de comparar a MESMA
+# janela dos dois lados. Fonte única de propósito: enquanto cada módulo tinha a sua lista,
+# 14d/60d ficaram fora do loja.json e da IA por quase duas semanas sem ninguém ver.
 
 
 def _sa_info() -> dict | None:

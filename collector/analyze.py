@@ -1,6 +1,6 @@
 """
 analyze.py — Métricas derivadas a partir da mídia coletada.
-Calcula, por janela (7/30/90d): totais, taxa de engajamento, variação vs.
+Calcula, por janela (7/14/30/60/90d): totais, taxa de engajamento, variação vs.
 período anterior, agregados por formato, top/bottom e mapa dia×hora.
 Sem chamadas de rede — opera sobre os dados já coletados.
 """

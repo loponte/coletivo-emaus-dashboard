@@ -15,6 +15,11 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 
+# Fonte ÚNICA das janelas do painel (7/14/30/60/90d). Antes cada módulo tinha a sua
+# tupla: analyze/ga4/vendas_por_produto com 5 e o analyze() daqui com 3, então 14d e 60d
+# simplesmente não existiam no loja.json enquanto o front já oferecia os botões.
+from analyze import WINDOWS
+
 LOW_STOCK = 5            # estoque <= isto (e que vende) = repor
 INACTIVE_DAYS = 60       # cliente sem comprar há mais que isto = inativo
 TOP_N = 12
@@ -122,7 +127,7 @@ def vendas_por_produto(raw: dict) -> dict:
     orders = raw.get("orders", []) or []
     items = raw.get("items", {}) or {}
     out = {}
-    for label, days in (("7d", 7), ("14d", 14), ("30d", 30), ("60d", 60), ("90d", 90)):
+    for label, days in WINDOWS.items():
         cutoff = now - timedelta(days=days)
         by = {}
         for o in orders:
@@ -154,7 +159,7 @@ def analyze(raw: dict) -> dict:
 
     windows = {}
     sold = {}
-    for label, d in (("7d", 7), ("30d", 30), ("90d", 90)):
+    for label, d in WINDOWS.items():
         windows[label], sold[label] = _window(orders, items, now, d)
     sold90, sold30 = sold["90d"], sold["30d"]
 

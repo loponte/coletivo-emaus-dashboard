@@ -24,7 +24,7 @@ const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noope
 
 let LOJA = null;
 let LOJA_WINDOW = '30d';
-let LOJA_RANGE = null;   // {de,ate} 'YYYY-MM-DD' — intervalo custom (Plan 014); null = janela 7/30/90
+let LOJA_RANGE = null;   // {de,ate} 'YYYY-MM-DD' — intervalo custom (Plan 014); null = janela 7/14/30/60/90
 // Estado da seção Clientes (Plan 010).
 let CLI_FILTER = 'todos';
 let CLI_PER = 25;
@@ -213,7 +213,7 @@ function renderStaticLoja() {
   if ($('loja-foot')) $('loja-foot').textContent = LOJA.note || '';
 }
 
-// ---------- janelado (7/30/90d) ----------
+// ---------- janelado (7/14/30/60/90d) ----------
 // Agrega KPIs + ranking a partir dos pedidos crus (Plan 013) num intervalo [de,ate].
 // Mesma forma de LOJA.windows[w] → renderKPIs/MaisVendidos/Ranking funcionam sem mudança.
 function windowFromRange(de, ate) {
@@ -254,7 +254,7 @@ function renderWindow() {
   });
   const lbl = $('loja-range-label'); const clr = $('loja-range-clear');
   if (custom) {
-    if (lbl) lbl.textContent = `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · IA segue em 7/30/90d`;
+    if (lbl) lbl.textContent = `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · IA segue na janela selecionada`;
     if (clr) clr.classList.remove('hidden');
   } else {
     if (lbl) lbl.textContent = '';
@@ -614,6 +614,12 @@ function renderDiagRecs(win) {
 
 // ---------- nav/spy/period ----------
 function bindPeriods() {
+  // Só mostra botão de janela que existe no JSON (mesma regra do app-gestao.js). Código e
+  // dado sobem por canais separados (deploy-manual.sh exclui data/), então o front pode
+  // chegar em produção antes da coleta nova: sem isto, clicar 14d escreveria "Sem vendas no
+  // período." numa janela que teve vendas — botão que não existe é melhor que botão que mente.
+  document.querySelectorAll('.period-btn').forEach((b) =>
+    b.classList.toggle('hidden', !!(LOJA.windows && !LOJA.windows[b.dataset.window])));
   document.querySelectorAll('.period-btn').forEach((b) =>
     b.addEventListener('click', () => { LOJA_RANGE = null; LOJA_WINDOW = b.dataset.window; renderWindow(); }));
   const apply = $('loja-range-apply');

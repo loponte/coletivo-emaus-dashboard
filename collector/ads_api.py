@@ -9,9 +9,12 @@ O conector Meta do claude.ai (interativo) NÃO roda aqui — por isso o token pr
 Devolve RAW de insights; o shape final fica em ads_analyze.py.
 """
 from __future__ import annotations
+import json
 import os
+import re
 import sys
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import requests
@@ -83,6 +86,32 @@ def _get(path: str, params: dict, *, retries: int = 4):
     return {"error": {"message": f"rede indisponível após {retries} tentativas"}}
 
 
+# Presets que a Graph API realmente aceita em date_preset (subset que o painel usa).
+# "last_60d" NÃO existe: a lista da Meta pula de last_30d para last_90d. Pedir last_60d
+# devolve HTTP 400 / code 100, `_insights` levanta RuntimeError, `collect_all` responde
+# status=error e o loop de janelas do collect.py dava `continue` mudo — a janela de 60
+# dias sumia do ads.json sem UMA linha de log, com status "ok" e reason null.
+_PRESETS_META = {"today", "yesterday", "last_3d", "last_7d", "last_14d",
+                 "last_28d", "last_30d", "last_90d", "this_month", "last_month", "maximum"}
+
+
+def _periodo(date_preset: str) -> dict:
+    """Parâmetro de período para a Graph API a partir do rótulo da janela.
+
+    Preset suportado passa direto; janela sem preset (o caso do 60d) vira `time_range`
+    explícito com a MESMA semântica dos presets da Meta: termina ONTEM, não hoje —
+    o dia corrente é parcial e contaminaria a comparação entre janelas."""
+    if date_preset in _PRESETS_META:
+        return {"date_preset": date_preset}
+    m = re.fullmatch(r"last_(\d+)d", date_preset or "")
+    if not m:
+        raise RuntimeError(f"janela de anúncios desconhecida: {date_preset!r}")
+    dias = int(m.group(1))
+    until = date.today() - timedelta(days=1)
+    since = until - timedelta(days=dias - 1)
+    return {"time_range": json.dumps({"since": since.isoformat(), "until": until.isoformat()})}
+
+
 def _insights(extra: dict) -> list[dict]:
     params = {"fields": _INSIGHT_FIELDS}
     params.update(extra)
@@ -138,12 +167,20 @@ def collect_all(date_preset: str = "last_30d") -> dict:
     if not has_creds():
         return {"status": "awaiting_credentials",
                 "reason": "Falta ADS_ACCESS_TOKEN (ads_read) e/ou ADS_ACCOUNT_ID."}
+    # UM lugar decide o período e todas as 7 chamadas abaixo o espalham com **periodo.
+    # Quando cada chamada montava o seu {"date_preset": ...}, bastava uma escapar para o
+    # breakdown voltar vazio (são tolerantes) e a janela aparecer no painel sem público
+    # nem criativos, parecendo dado real.
+    try:
+        periodo = _periodo(date_preset)
+    except RuntimeError as exc:
+        return {"status": "error", "reason": str(exc)}
     # Essenciais: se falharem, devolve erro (o pipeline preserva o último bom).
     try:
-        overview = (_insights({"date_preset": date_preset, "level": "account"}) or [{}])
-        campaigns = _insights({"date_preset": date_preset, "level": "campaign",
+        overview = (_insights({**periodo, "level": "account"}) or [{}])
+        campaigns = _insights({**periodo, "level": "campaign",
                                "fields": _INSIGHT_FIELDS + ",campaign_id,campaign_name"})
-        trend = _insights({"date_preset": date_preset, "level": "account",
+        trend = _insights({**periodo, "level": "account",
                            "time_increment": "1", "fields": "spend,ctr"})
         st = _get(f"act_{_ACCT}/campaigns", {"fields": "id,name,effective_status", "limit": 200})
         status_by_id = {c["id"]: c.get("effective_status") for c in st.get("data", [])}
@@ -157,21 +194,25 @@ def collect_all(date_preset: str = "last_30d") -> dict:
         except RuntimeError as exc:
             print(f"  [ads] breakdown indisponível: {exc}", file=sys.stderr)
             return []
-    age = _safe({"date_preset": date_preset, "level": "account", "breakdowns": "age", "fields": "impressions"})
-    gender = _safe({"date_preset": date_preset, "level": "account", "breakdowns": "gender", "fields": "impressions"})
+    age = _safe({**periodo, "level": "account", "breakdowns": "age", "fields": "impressions"})
+    gender = _safe({**periodo, "level": "account", "breakdowns": "gender", "fields": "impressions"})
     # platform_position SÓ é válido junto com publisher_platform na Graph API.
-    placement = _safe({"date_preset": date_preset, "level": "account",
+    placement = _safe({**periodo, "level": "account",
                        "breakdowns": "publisher_platform,platform_position", "fields": "impressions"})
 
     # Nível de ANÚNCIO (criativo) + retenção de vídeo + rankings — tolerante.
-    ads_rows = _safe({"date_preset": date_preset, "level": "ad",
+    ads_rows = _safe({**periodo, "level": "ad",
                       "fields": _AD_FIELDS, "limit": 200})
     # Thumbnails dos criativos (chamada de objeto separada, tolerante).
     thumbs = _creatives()
 
     ov = overview[0] if overview else {}
     ds, de = ov.get("date_start"), ov.get("date_stop")
-    period = f"últimos 30 dias ({ds} – {de})" if ds and de else "últimos 30 dias"
+    # O texto vinha cravado em "últimos 30 dias" para TODAS as janelas — a aba de Anúncios
+    # exibia "últimos 30 dias" com números de 7d/14d/90d. Deriva do próprio rótulo.
+    m = re.fullmatch(r"last_(\d+)d", date_preset or "")
+    rotulo = f"últimos {m.group(1)} dias" if m else (date_preset or "período")
+    period = f"{rotulo} ({ds} – {de})" if ds and de else rotulo
     return {
         "status": "ok",
         "account": {"ad_account_id": _ACCT},

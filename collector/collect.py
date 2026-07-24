@@ -4,7 +4,7 @@ collect.py — Pipeline diário do dashboard de analytics do @coletivo_emaus.
 Fluxo:
   1. Snapshot de perfil/demografia/alcance/stories  -> data/history/*.jsonl
   2. Coleta incremental de insights de mídia (janela 90d) -> data/cache/media_insights.json
-  3. Análise (7/30/90d) via analyze.py
+  3. Análise (7/14/30/60/90d) via analyze.py
   4. Seções de IA (7-9) via llm.py
   5. Escreve data/dashboard.json (único arquivo lido pelo front-end)
 
@@ -573,13 +573,20 @@ def run_ads(no_ai: bool = False, emit_to: list | None = None) -> None:
     try:
         import ads_api
         import ads_analyze
-        # Plan 005: coleta várias janelas (presets da Meta). Tolerante: pula a que falhar.
+        # Plan 005: coleta várias janelas (presets da Meta). Tolerante: pula a que falhar,
+        # mas AVISA — o `continue` mudo é o que escondeu por semanas que a Meta não aceita
+        # "last_60d": a janela sumia do ads.json com status "ok" e reason null, e o painel
+        # servia 30d rotulado como 60d.
         windows = {}
+        falhas = {}
         first_reason = None
         for label, preset in ADS_WINDOWS.items():
             raw = ads_api.collect_all(date_preset=preset)
             if raw.get("status") != "ok":
-                first_reason = first_reason or raw.get("reason")
+                motivo = raw.get("reason") or "motivo não informado"
+                falhas[label] = motivo
+                first_reason = first_reason or motivo
+                print(f"  [ads] janela {label} ({preset}) NÃO coletada: {motivo}", file=sys.stderr)
                 continue
             windows[label] = ads_analyze.analyze(raw)
         if not windows:
@@ -643,11 +650,15 @@ def run_ads(no_ai: bool = False, emit_to: list | None = None) -> None:
             "status": "ok", "reason": None,
             "default_window": "30d" if "30d" in windows else next(iter(windows)),
             "windows": windows,        # Plan 005: cada preset com overview/by_campaign/by_ad/...
+            # Janela que não veio fica REGISTRADA aqui, com o motivo. Antes a única pista de
+            # uma janela perdida era a ausência da chave — e ninguém olha o que não existe.
+            "janelas_falhas": falhas or None,
             **body,                    # 30d no nível raiz (compat com o front antigo)
             "ai": ai,
         }
         _write_json(ADS_JSON, out)
-        print(f"  OK -> {ADS_JSON} ({len(windows)} janelas)")
+        aviso = f" · {len(falhas)} falharam: {', '.join(falhas)}" if falhas else ""
+        print(f"  OK -> {ADS_JSON} ({len(windows)} janelas{aviso})")
     except Exception as exc:
         print(f"  [ads] pulada: {exc}", file=sys.stderr)
         if not ADS_JSON.exists():
@@ -687,11 +698,21 @@ def apply_ai(answers_path: str) -> int:
         if required is None:
             print(f"::error::--apply-ai: id desconhecido '{aid}'", file=sys.stderr)
             return 1
-        missing = required - set((entry.get("ai") or {}).keys())
+        ai_in = entry.get("ai") or {}
+        missing = required - set(ai_in.keys())
         if missing:
             print(f"::error::--apply-ai: resposta '{aid}' sem as chaves obrigatórias "
                   f"{sorted(missing)} — nada gravado", file=sys.stderr)
             return 1
+        # A chave existir não basta: `por_janela: {}` passava na validação e publicava um
+        # painel com todos os botões de janela vazios. É exatamente o buraco por onde
+        # 14d/60d saíram do ar sem ninguém notar. Agora cada janela tem que estar lá.
+        if "por_janela" in required:
+            faltando = [k for k in analyze.WINDOWS if k not in (ai_in.get("por_janela") or {})]
+            if faltando:
+                print(f"::error::--apply-ai: resposta '{aid}' sem as janelas {faltando} em "
+                      f"'por_janela' — nada gravado", file=sys.stderr)
+                return 1
 
     for entry in answers:
         aid = entry["id"]
