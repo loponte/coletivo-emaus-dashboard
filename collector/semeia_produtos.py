@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""semeia_produtos.py — retrato INICIAL da tabela `produtos` do host (Plano 152).
+
+## Por que isto precisa existir
+
+O Webhook Produtos da Loja Integrada entrega **DELTAS, não um retrato**: a tabela nasce
+vazia e só ganha uma linha quando alguém mexe naquele produto. Um produto que não muda
+nunca chega. Sem um retrato inicial, tudo que se apoia na tabela (`api/produtos.php`, o
+índice da Gestão, os painéis de estoque) fica meses parcial — e pior, parcial em silêncio.
+
+Este script tira o retrato UMA vez. Depois disso o webhook mantém tudo fresco sozinho.
+
+## Como (sem inventar caminho novo)
+
+Empurra os produtos pelo **próprio `api/webhook_loja_produto.php`**, no formato que a LI
+manda. Nenhum código novo no host, nenhuma escrita direta no banco de produção, mesmo gate
+de token, mesma transação, mesmo dedup. O endpoint já foi testado — reusá-lo é mais seguro
+que abrir um segundo caminho de escrita.
+
+Fonte dos dados:
+  · nome/sku/preços/ativo → `collector/data/loja_cache.json` (catálogo JÁ cacheado,
+    ~15 mil produtos) → **ZERO chamada nova à API da LI**;
+  · estoque → uma leitura `fetch_stock()` (a única chamada; é a mesma que a coleta já faz
+    todo run). Se falhar, semeia sem estoque e avisa — o estoque então chega pelo webhook
+    conforme as peças vendem.
+
+## data_modificacao = sentinela ANTIGA, de propósito
+
+Grava `0000-01-01T00:00:01` (ver `--sentinela`). O dedup do endpoint é
+`WHERE excluded.data_modificacao > COALESCE(produtos.data_modificacao,'')`, então:
+  · QUALQUER hook real da LI (com data de verdade) vence o valor semeado — o retrato nunca
+    bloqueia o dado fresco. Se a semente usasse `now`, um hook cujo `data_modificacao` é
+    antigo seria REJEITADO e o produto congelaria com o valor da semente. Era o furo óbvio.
+  · re-rodar é idempotente: linha que já existe não é reescrita; produto NOVO (que não
+    estava no cache antes) entra. Ou seja, re-semear = "acrescenta o que eu ainda não
+    conheço", que é exatamente o comportamento desejado.
+
+Uso:
+  uv run semeia_produtos.py --url https://painelemaus.site/api/webhook_loja_produto.php
+  uv run semeia_produtos.py --url ... --aplicar     # sem --aplicar é simulação
+"""
+from __future__ import annotations
+import argparse
+import json
+import re
+import os
+import sys
+from pathlib import Path
+
+import requests
+from dotenv import load_dotenv
+
+_HERE = Path(__file__).resolve().parent
+load_dotenv(_HERE / ".env", override=False)
+
+CACHE = _HERE / "data" / "loja_cache.json"
+SENTINELA = "0000-01-01T00:00:01"
+
+# ⚠️ O ModSecurity da HostGator devolve **406 Not Acceptable** para o User-Agent default do
+# requests ("python-requests/2.x"). Medido em 27/07/2026: com UA de navegador, 400 itens
+# (101 KB) passam em HTTP 200; com o UA do requests, até UM item de 250 B toma 406. Não é
+# tamanho de corpo, é o UA. Se algum dia der 406 de novo, comece por aqui.
+UA = "Mozilla/5.0 (compatible; EmausPainel/1.0; +https://painelemaus.site)"
+
+
+def _mapa_pai(catalog: dict) -> dict[str, int]:
+    """{id_da_variação: id_do_pai} pelo sufixo do sku — MESMO critério do `_is_variacao` do
+    loja_analyze.py: sku "<base>-<grade>" é variação se "<base>" existe como produto.
+
+    Isto não é enfeite: o `api/produtos.php` usa `pai_id IS NULL` para devolver só produto
+    PRINCIPAL no índice (é o que o `produtos_index` sempre fez). Sem preencher o pai aqui,
+    toda variação semeada entraria na busca da aba Produtos como se fosse um produto —
+    15.294 linhas no lugar de 3.224. O webhook real traz o campo `pai` e corrige/confirma
+    depois; esta dedução cobre o retrato inicial."""
+    por_sku = {(m.get("sku") or ""): pid for pid, m in catalog.items() if isinstance(m, dict)}
+    pais = {}
+    for pid, m in catalog.items():
+        if not isinstance(m, dict):
+            continue
+        sku = m.get("sku") or ""
+        base = re.sub(r"-[a-z0-9]{1,3}$", "", sku)
+        if base != sku and base in por_sku:
+            pais[pid] = int(por_sku[base])
+    return pais
+
+
+def monta_payload(catalog: dict, stock: dict, sentinela: str = SENTINELA) -> list[dict]:
+    """Converte o catálogo cacheado para o formato do Webhook Produtos da LI."""
+    pais = _mapa_pai(catalog)
+    out = []
+    for pid, m in catalog.items():
+        if not isinstance(m, dict):
+            continue
+        cheio = m.get("cheio")
+        promo = m.get("promocional")
+        # `promocional: 0.0` no cache significa SEM promoção, não "de graça". Mesmo cuidado
+        # que o loja_viva.js do bot precisou (preço promocional já cotou errado uma vez).
+        promo = promo if promo else None
+        out.append({
+            "id": int(pid),
+            "pai": pais.get(pid),
+            "nome": m.get("nome"),
+            "sku": m.get("sku"),
+            "ativo": bool(m.get("ativo")),
+            "removido": False,
+            "preco_cheio": cheio,
+            "preco_promocional": promo,
+            "preco_venda": promo if promo else cheio,
+            "estoque_quantidade": stock.get(str(pid)),
+            "data_modificacao": sentinela,
+        })
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", required=True, help="URL do api/webhook_loja_produto.php")
+    ap.add_argument("--token", default=os.environ.get("LOJA_WEBHOOK_TOKEN", ""),
+                    help="default: LOJA_WEBHOOK_TOKEN do collector/.env")
+    ap.add_argument("--aplicar", action="store_true", help="sem isto, só simula")
+    ap.add_argument("--lote", type=int, default=400, help="produtos por POST (default 400)")
+    ap.add_argument("--sem-estoque", action="store_true",
+                    help="não chama fetch_stock() (semeia só catálogo/preço)")
+    ap.add_argument("--sentinela", default=SENTINELA,
+                    help="data_modificacao da semente. Só mexa para CORRIGIR linhas já "
+                         "semeadas com valor errado: o dedup ignora data igual, então "
+                         "adiantar 1 segundo (…T00:00:02) reescreve as antigas e continua "
+                         "antigo o bastante para qualquer hook real vencer.")
+    args = ap.parse_args()
+
+    if not args.token:
+        print("Erro: informe --token ou defina LOJA_WEBHOOK_TOKEN em collector/.env", file=sys.stderr)
+        return 1
+    # https obrigatório (o token vai no header), com exceção de localhost — senão este
+    # script não é testável contra um `php -S`, e código não-testável não se prova.
+    local = args.url.startswith(("http://127.0.0.1", "http://localhost"))
+    if not args.url.startswith("https://") and not local:
+        print("Erro: --url precisa ser https (o token vai no header).", file=sys.stderr)
+        return 1
+    if not CACHE.is_file():
+        print(f"Erro: {CACHE} não existe — rode a coleta da Loja primeiro.", file=sys.stderr)
+        return 1
+
+    cache = json.loads(CACHE.read_text(encoding="utf-8"))
+    catalog = cache.get("catalog") or {}
+    if not catalog:
+        print("Erro: cache sem 'catalog'.", file=sys.stderr)
+        return 1
+    print(f"· catálogo em cache: {len(catalog)} produtos (sincronizado em {cache.get('catalog_synced')})")
+
+    stock = {}
+    if args.sem_estoque:
+        print("· estoque: PULADO (--sem-estoque) — vai chegar pelo webhook conforme vender")
+    else:
+        try:
+            import loja_api
+            print("· estoque: buscando (única chamada à LI deste script)...")
+            stock = {str(k): v for k, v in loja_api.fetch_stock().items()}
+            print(f"  estoque de {len(stock)} produtos")
+        except Exception as exc:
+            print(f"  [estoque] falhou, semeando sem ele: {exc}", file=sys.stderr)
+
+    payload = monta_payload(catalog, stock, args.sentinela)
+    com_estoque = sum(1 for p in payload if p["estoque_quantidade"] is not None)
+    ativos = sum(1 for p in payload if p["ativo"])
+    print(f"· payload: {len(payload)} produtos · {ativos} ativos · {com_estoque} com estoque conhecido")
+
+    if not args.aplicar:
+        print("\n(simulação — nada enviado). Exemplo do 1º item:")
+        print(json.dumps(payload[0], ensure_ascii=False, indent=2))
+        print("\nRode de novo com --aplicar para enviar.")
+        return 0
+
+    headers = {"Authorization": f"Bearer {args.token}", "Content-Type": "application/json",
+               "User-Agent": UA}   # UA: ver a nota do ModSecurity no topo
+    up = ign = 0
+    lotes = [payload[i:i + args.lote] for i in range(0, len(payload), args.lote)]
+    for n, lote in enumerate(lotes, 1):
+        r = requests.post(args.url, headers=headers, json=lote, timeout=120)
+        if not r.ok:
+            print(f"  lote {n}/{len(lotes)}: HTTP {r.status_code} — {r.text[:200]}", file=sys.stderr)
+            print("ABORTADO. Nada mais é enviado; o que já entrou está consistente "
+                  "(cada lote é uma transação).", file=sys.stderr)
+            return 1
+        j = r.json()
+        up += int(j.get("upsert", 0))
+        ign += int(j.get("ignorados", 0))
+        print(f"  lote {n}/{len(lotes)}: upsert={j.get('upsert')} ignorados={j.get('ignorados')}")
+    print(f"\n· TOTAL: {up} gravados · {ign} ignorados (já conhecidos, com data igual/mais nova)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

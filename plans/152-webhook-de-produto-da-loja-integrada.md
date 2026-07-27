@@ -17,9 +17,10 @@
 - **Depends on**: — (independente; o Passo 5 se apoia no `deploy-clientes-db.sh`, que já existe)
 - **Category**: architecture / automação
 - **Planned at**: 2026-07-27
-- **IMPLEMENTADO em 2026-07-27** (mesma sessão): Passos 1, 2, 3 e o front prontos e
-  validados em navegador. **Passo 4 (cadastrar na LI) é do operador.** Passo 5 (levar o
-  catálogo pro Mac) ficou FORA — ver "O que sobrou e por quê".
+- **NO AR em 2026-07-27.** Deploy cirúrgico dos 5 arquivos (produção conferida byte-a-byte
+  antes e depois), **webhook cadastrado na LI** (`Registros afetados: 1`, autorizado pelo
+  operador) e tabela semeada com os 15.294 produtos (43 entregas OK no audit do host).
+  Passo 5 (levar o catálogo pro Mac) ficou FORA — ver "O que sobrou e por quê".
 
 ## Why this matters
 
@@ -157,6 +158,44 @@ Depois, `collect.py` ganha `--only-catalogo`: reemite `loja_catalogo.json` a par
 local, **sem chamar a API da LI**. Mantenha `_write_json` e o formato de saída idêntico
 (`generated_at`/`status`/`produtos_index`/`estoque`) — o bot já lê isso; a chave `estoque`
 vem do último valor conhecido, não recalculada.
+
+## ⚠️ O webhook entrega DELTAS, não um retrato — por isso existe o `semeia_produtos.py`
+
+Descoberto ao ligar a coisa: a tabela `produtos` nasce vazia e só ganha linha quando alguém
+mexe naquele produto. **Produto que não muda nunca chega.** Sem um retrato inicial, tudo que
+se apoia na tabela fica meses parcial — e parcial em silêncio, que é o pior modo de errar.
+
+`collector/semeia_produtos.py` tira o retrato UMA vez: lê o catálogo JÁ cacheado em
+`collector/data/loja_cache.json` (15.294 produtos, **zero chamada nova à LI**) + uma leitura
+`fetch_stock()`, e empurra pelo **próprio endpoint do webhook** — sem código novo no host,
+sem segundo caminho de escrita, mesmo gate/transação/dedup.
+
+Duas armadilhas resolvidas, as duas provadas:
+- **`data_modificacao` da semente é uma sentinela ANTIGA** (`0000-01-01T00:00:01`). Se fosse
+  `now`, um hook real cujo `data_modificacao` é mais antigo seria REJEITADO e o produto
+  congelaria com o valor semeado. Provado: hook real com data de verdade vence a sentinela.
+  Re-semear é idempotente (0 gravados / 15.294 ignorados); para CORRIGIR linha já semeada,
+  adiante 1 s (`--sentinela`).
+- **`pai_id`**: o cache não tem o campo `pai`, e sem ele toda variação entraria no índice
+  como produto (15.294 no lugar de 3.224). O script deduz do sufixo do sku, **mesmo critério
+  do `_is_variacao` do `loja_analyze.py`**.
+
+### GOTCHA de infra: ModSecurity da HostGator devolve 406 por User-Agent
+`python-requests/2.x` toma **406 Not Acceptable** até com UM item de 250 B; com UA de
+navegador, 400 itens (101 KB) passam em HTTP 200. **Não é tamanho de corpo, é o UA.**
+Qualquer script novo que faça POST em `painelemaus.site` precisa de UA próprio.
+
+## Payload: o índice tinha que ser enxuto (4,36 MB → 260 KB)
+
+Com a tabela cheia o endpoint devolvia 15.294 linhas × 14 campos = **4,36 MB por
+carregamento de página**, contra 0,30 MB do `produtos_index` que ele substitui. Corrigido com
+modos explícitos (`?indice=1`, `?estoque=1`) — cada chamador recebe só o que usa, e sem modo
+vem só o `resumo`. **Não acrescente um modo "devolve tudo".**
+
+E o `?indice=1` reproduz a faxina do `loja_analyze.py` em SQL (só produto principal, sem
+"(sem nome)"/"Tamanho:"/"teste"). Prova: os conjuntos de ids do endpoint e do
+`produtos_index` do snapshot são **idênticos** — 3.224 = 3.224, 0 de diferença nos dois
+sentidos. Se mexer no filtro, refaça essa comparação.
 
 ## O que ficou pronto (2026-07-27)
 

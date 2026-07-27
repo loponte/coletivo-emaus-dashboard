@@ -118,7 +118,10 @@ async function idxToProdutoRowLive(e) {
 let INDICE_VIVO = false;
 async function sobreporIndiceVivo() {
   try {
-    const r = await fetch('api/produtos.php?incluir_inativo=1', { cache: 'no-store' });
+    // ?indice=1 = modo enxuto (4 campos, só produto principal, mesma faxina do
+    // produtos_index). Sem ele o endpoint devolvia 15.294 linhas × 14 campos = 4,36 MB
+    // por carregamento de página; com ele são 260 KB.
+    const r = await fetch('api/produtos.php?indice=1&incluir_inativo=1', { cache: 'no-store' });
     if (!r.ok) return;
     const j = await r.json();
     if (!j || !j.ok || !Array.isArray(j.produtos) || !j.produtos.length) return;
