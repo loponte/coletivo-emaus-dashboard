@@ -62,8 +62,7 @@ dashboard/                       # repositório git próprio (deploy pra HostGat
 ├── .painel-config.php           # config DEV (gitignored)
 ├── .painel-config.prod.php      # config PROD (vai pra painel-config.php acima do docroot)
 ├── .github/workflows/
-│   ├── daily.yml                # coleta agendada + commit dos JSONs
-│   └── deploy.yml               # sobe web/ pra HostGator
+│   └── deploy.yml               # sobe web/ pra HostGator (⚠️ Actions morto por billing)
 └── DEPLOY-AUTH.md               # notas de deploy da camada de auth
 ```
 
@@ -80,18 +79,28 @@ uv run test_provider.py      # confere que o provedor é Claude (e que não sobr
 
 ---
 
-## Deploy (HostGator + GitHub Actions)
+## Deploy (HostGator)
 
-`dashboard/` é um repositório git próprio. Dois workflows:
+> ⚠️ **O GitHub Actions não é caminho de deploy nem de coleta neste projeto.** Todo run
+> morre em `startup_failure` (0 s) desde ~10/07 por billing da conta. O `daily.yml`
+> (coleta agendada que commitava os JSON) foi **removido** em 27/07 por decisão do
+> operador — não vamos usar. Publicar é pelos scripts de `deploy/`:
+> **dado** = `./deploy/deploy-data.sh`, **código** = `./deploy/deploy-manual.sh`.
+> O `deploy.yml` continua no repo, mas está morto pelo mesmo motivo.
 
-- **`deploy.yml`** — a cada `push` no `main` que mexa em `web/` (ou manual), sobe a
-  pasta `web/` para o `public_html/` da HostGator. Primário: **SSH + rsync (lftp)**;
-  fallback: **FTPS**. Segredos: `SSH_HOST`/`SSH_USER`/chave, ou `FTP_SERVER`/`FTP_USERNAME`/`FTP_PASSWORD`.
-- **`daily.yml`** — coleta agendada (cron `30 9,15,21 * * *`, ~3×/dia) + manual. Roda
-  o coletor com os secrets, gera `dashboard.json` / `loja.json` / `ads.json` e
-  **commita** — o commit em `web/data/*` dispara o `deploy.yml`. Secrets principais:
-  `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ID`, `META_API_VERSION`,
-  `ANTHROPIC_API_KEY`, além dos de Ads e Loja.
+Quem mantém o painel atualizado, hoje:
+
+| dado | como atualiza | Claude? |
+|---|---|---|
+| pedidos | **webhook da LI** → `api/webhook_loja_pedido.php` → sqlite do host (tempo real) | não |
+| produtos, preços, estoque | **webhook da LI** → `api/webhook_loja_produto.php` → sqlite do host (tempo real) | não |
+| cupons, clientes, metas | derivados/endpoints PHP em cima do mesmo sqlite | não |
+| GA4, Meta Ads, Instagram | pull de API pelo collector (`uv run collect.py --no-ai`) | não |
+| diagnóstico, recomendações, roteiros | skill **`painel-atualiza`** (Claude Code local) → `--apply-ai` | **sim** |
+
+A regra é essa: **Claude só entra onde o trabalho é gerar texto/análise.** Pedido, produto e
+estoque mudam na Loja Integrada quando um colaborador mexe lá, e chegam aqui por webhook —
+sem IA no caminho e sem rodar o collector.
 
 ### Configuração e auth
 - **Config:** `painel-config.php` fica **acima do docroot** (bloqueado por HTTP). Em

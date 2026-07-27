@@ -1,8 +1,12 @@
 <?php
-/* inc/clientes_db.php — conexão com o banco de clientes/pedidos (Plano 060/061).
-   Arquivo PRÓPRIO, separado de app.sqlite: escrito só pelo coletor Python
-   (collector/clientes_db.py). O PHP aqui é SOMENTE LEITURA por convenção — nenhuma
-   query deste arquivo deve fazer INSERT/UPDATE/DELETE em clientes_db(). */
+/* inc/clientes_db.php — conexão com o banco de clientes/pedidos/produtos (Plano 060/061).
+   Arquivo PRÓPRIO, separado de app.sqlite. O schema nasce no coletor Python
+   (collector/clientes_db.py).
+
+   ESCRITA: só as duas funções de webhook daqui (`_upsert_webhook_pedido` e
+   `_upsert_webhook_produto`) — são a borda de tempo real da Loja Integrada. Qualquer
+   OUTRA query neste arquivo, e todo o api/clientes.php, é SOMENTE LEITURA. Não abra uma
+   terceira porta de escrita sem ser um webhook. */
 
 function clientes_db(): ?PDO {
   static $pdo = null;
@@ -19,6 +23,100 @@ function clientes_db(): ?PDO {
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
   ]);
   return $pdo;
+}
+
+/* Upsert dos produtos do Webhook Produtos da Loja Integrada (Plano 152).
+ *
+ * ≠ do webhook de pedido: a LI manda um ARRAY de produtos, não um objeto. E não existe
+ * `situacao.situacao_alterada` aqui — o dedup dos hooks repetidos (que a doc avisa que
+ * acontecem) é por `data_modificacao`: só grava se a do payload for MAIOR que a guardada.
+ *
+ * Retorna ['upsert' => N, 'ignorados' => M]. Um item ruim no meio do lote NÃO invalida os
+ * outros e NÃO levanta: se respondêssemos 500 por um item sem `id`, a LI re-entregaria o
+ * lote inteiro pra sempre. Erro de banco (esse sim) sobe e a borda responde 500.
+ *
+ * `removido: true` grava removido=1 e NÃO apaga a linha — o painel precisa saber que o
+ * produto existiu (ele aparece em pedido antigo). Quem lê filtra. */
+function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
+  // Defensivo: aceita array de produtos (o normal) OU um produto solto.
+  $itens = array_key_exists('id', $payload) ? [$payload] : $payload;
+
+  /* O schema nasce em collector/clientes_db.py, mas o webhook não pode falhar por ordem de
+     deploy (endpoint no ar antes do banco novo subir). IF NOT EXISTS é idempotente e a
+     definição é a MESMA de lá — se mudar uma, mude a outra. */
+  $pdo->exec("
+    CREATE TABLE IF NOT EXISTS produtos (
+      id                 INTEGER PRIMARY KEY,
+      pai_id             INTEGER,
+      nome               TEXT,
+      sku                TEXT,
+      ativo              INTEGER,
+      removido           INTEGER NOT NULL DEFAULT 0,
+      disponivel         INTEGER,
+      preco_cheio        REAL,
+      preco_promocional  REAL,
+      preco_venda        REAL,
+      estoque_quantidade INTEGER,
+      canonical_path     TEXT,
+      data_modificacao   TEXT,
+      origem             TEXT NOT NULL DEFAULT 'webhook',
+      updated_at         TEXT
+    )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_sku   ON produtos(sku)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_ativo ON produtos(ativo, removido)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_pai   ON produtos(pai_id)");
+
+  /* WHERE no DO UPDATE = o dedup. `excluded.data_modificacao > produtos.data_modificacao`
+     em texto ISO-8601 compara certo (mesma precisão, mesmo fuso vindo da LI). O
+     COALESCE cobre linha antiga sem data: nesse caso deixa gravar. */
+  $sql = "
+    INSERT INTO produtos (id, pai_id, nome, sku, ativo, removido, disponivel,
+      preco_cheio, preco_promocional, preco_venda, estoque_quantidade, canonical_path,
+      data_modificacao, origem, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'webhook', datetime('now'))
+    ON CONFLICT(id) DO UPDATE SET
+      pai_id=excluded.pai_id, nome=excluded.nome, sku=excluded.sku,
+      ativo=excluded.ativo, removido=excluded.removido, disponivel=excluded.disponivel,
+      preco_cheio=excluded.preco_cheio, preco_promocional=excluded.preco_promocional,
+      preco_venda=excluded.preco_venda, estoque_quantidade=excluded.estoque_quantidade,
+      canonical_path=excluded.canonical_path,
+      data_modificacao=excluded.data_modificacao, origem='webhook',
+      updated_at=datetime('now')
+    WHERE excluded.data_modificacao > COALESCE(produtos.data_modificacao, '')";
+
+  $pdo->beginTransaction();
+  try {
+    $ins = $pdo->prepare($sql);
+    $up = 0; $ign = 0;
+    foreach ($itens as $p) {
+      if (!is_array($p) || !isset($p['id']) || !(int)$p['id']) { $ign++; continue; }
+      $pai = $p['pai'] ?? null;
+      // `pai` vem como id solto ou objeto {id:...}, dependendo da variação. Normaliza.
+      if (is_array($pai)) $pai = $pai['id'] ?? null;
+      $ins->execute([
+        (int)$p['id'],
+        $pai !== null ? (int)$pai : null,
+        $p['nome'] ?? null,
+        $p['sku'] ?? null,
+        isset($p['ativo']) ? (int)(bool)$p['ativo'] : null,
+        !empty($p['removido']) ? 1 : 0,
+        isset($p['disponivel']) ? (int)(bool)$p['disponivel'] : null,
+        isset($p['preco_cheio']) ? (float)$p['preco_cheio'] : null,
+        isset($p['preco_promocional']) ? (float)$p['preco_promocional'] : null,
+        isset($p['preco_venda']) ? (float)$p['preco_venda'] : null,
+        isset($p['estoque_quantidade']) && $p['estoque_quantidade'] !== null ? (int)$p['estoque_quantidade'] : null,
+        $p['canonical_path'] ?? null,
+        isset($p['data_modificacao']) ? substr((string)$p['data_modificacao'], 0, 19) : null,
+      ]);
+      // rowCount()==0 → o WHERE do dedup barrou (hook repetido/mais velho).
+      if ($ins->rowCount() > 0) $up++; else $ign++;
+    }
+    $pdo->commit();
+    return ['upsert' => $up, 'ignorados' => $ign];
+  } catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;   // a borda (web/api/webhook_loja_produto.php) loga e responde 500
+  }
 }
 
 /* Upsert de UM pedido a partir do payload do Webhook Pedidos da Loja

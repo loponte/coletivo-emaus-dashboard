@@ -82,6 +82,32 @@ CREATE TABLE IF NOT EXISTS pedido_itens (
   quantidade     REAL NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_itens_pedido ON pedido_itens(pedido_numero);
+
+-- Catálogo espelhado do Webhook Produtos da Loja Integrada (Plano 152). A ORIGEM desta
+-- tabela é o HOST (o webhook escreve lá, em tempo real), ao contrário de clientes/pedidos
+-- que nascem aqui e sobem — ver deploy/merge-clientes.sql, que a traz na direção inversa.
+-- SEM PII por construção: só catálogo/preço/estoque, nenhum campo de cliente.
+-- `id` é o id do produto na LI (pai OU variação: a LI manda as duas coisas nesta rota).
+CREATE TABLE IF NOT EXISTS produtos (
+  id                 INTEGER PRIMARY KEY,
+  pai_id             INTEGER,
+  nome               TEXT,
+  sku                TEXT,
+  ativo              INTEGER,
+  removido           INTEGER NOT NULL DEFAULT 0,
+  disponivel         INTEGER,
+  preco_cheio        REAL,
+  preco_promocional  REAL,
+  preco_venda        REAL,
+  estoque_quantidade INTEGER,
+  canonical_path     TEXT,
+  data_modificacao   TEXT,     -- vem da LI; é o relógio do dedup (hooks repetidos)
+  origem             TEXT NOT NULL DEFAULT 'webhook',
+  updated_at         TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_produtos_sku   ON produtos(sku);
+CREATE INDEX IF NOT EXISTS idx_produtos_ativo ON produtos(ativo, removido);
+CREATE INDEX IF NOT EXISTS idx_produtos_pai   ON produtos(pai_id);
 """
 
 

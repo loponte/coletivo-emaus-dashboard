@@ -17,6 +17,9 @@
 - **Depends on**: — (independente; o Passo 5 se apoia no `deploy-clientes-db.sh`, que já existe)
 - **Category**: architecture / automação
 - **Planned at**: 2026-07-27
+- **IMPLEMENTADO em 2026-07-27** (mesma sessão): Passos 1, 2, 3 e o front prontos e
+  validados em navegador. **Passo 4 (cadastrar na LI) é do operador.** Passo 5 (levar o
+  catálogo pro Mac) ficou FORA — ver "O que sobrou e por quê".
 
 ## Why this matters
 
@@ -145,7 +148,7 @@ uv run registrar_webhook.py --topico produto \
 Chamada REAL na conta de produção. **STOP**: não rode sem o ok explícito do operador, e só
 depois do endpoint estar deployado (senão a LI entrega em 404 e some com o evento).
 
-### Passo 5 — trazer pro Mac
+### Passo 5 — trazer pro Mac (**NÃO FEITO — decisão consciente**)
 `deploy/merge-clientes.sql` + `deploy-clientes-db.sh`: a tabela `produtos` desce do host
 (lá é a origem) com `INSERT OR REPLACE` guardado por `data_modificacao`, ao contrário de
 `pedidos`/`clientes` que sobem do Mac com `INSERT OR IGNORE`. **Cuidado: direção invertida
@@ -154,6 +157,38 @@ Depois, `collect.py` ganha `--only-catalogo`: reemite `loja_catalogo.json` a par
 local, **sem chamar a API da LI**. Mantenha `_write_json` e o formato de saída idêntico
 (`generated_at`/`status`/`produtos_index`/`estoque`) — o bot já lê isso; a chave `estoque`
 vem do último valor conhecido, não recalculada.
+
+## O que ficou pronto (2026-07-27)
+
+| arquivo | o quê |
+|---|---|
+| `web/api/webhook_loja_produto.php` | endpoint público, gate por Bearer igual ao de pedido |
+| `web/inc/clientes_db.php` | `clientes_db_upsert_webhook_produto()` — lote, dedup por `data_modificacao`, transação |
+| `collector/clientes_db.py` | tabela `produtos` no SCHEMA (append-only), 3 índices |
+| `web/api/produtos.php` | leitura ao vivo; `?estoque=1` sai na forma exata que o `stockRow()` já renderiza |
+| `web/app-loja.js` | `sobreporEstoqueVivo()` — `zerado`/`baixo` do webhook, `parado` segue do snapshot |
+| `web/app-gestao.js` | `sobreporIndiceVivo()` — índice de tempo real **e** mata a chamada à LI por produto |
+| `deploy/test-webhook-produto.php` | 15 checks, mutação provada |
+
+Validado em navegador (`php -S` + banco semeado + sessão forjada), nos DOIS estados:
+- **com webhook**: painéis e busca mostram o dado do webhook; selo lê "catálogo ao vivo";
+- **sem webhook** (estado de produção hoje): `awaiting` → painel cai no snapshot, 0 erro de
+  console, selo volta a "catálogo". **É este o caminho que roda no minuto seguinte ao deploy.**
+
+## O que sobrou e por quê
+
+- **Passo 5 (catálogo no Mac)**: o pedido do operador é o **painel** em tempo real, e o painel
+  é o host — que é justamente onde o webhook cai. O Mac só precisaria disso pro
+  `loja_catalogo.json` do bot, e o bot **já resolve peça pela página ao vivo** (plano 141), ou
+  seja: não fica cego com índice velho. Fazer o Passo 5 significaria baixar o banco de 53 MB e
+  um merge de direção invertida — custo alto, ganho hoje ~zero. Fica escrito, não feito.
+- **Bling**: o operador disse "depois vamos para o Bling". O desenho generaliza (outro endpoint
+  irmão escrevendo na mesma tabela, com `origem='bling'`), mas **não** foi feito nem
+  investigado — não se sabe ainda se o Bling tem webhook de produto.
+- **`painel-atualiza` ainda dispara o collect inteiro** no `--emit-ai` (precisa dos números pra
+  montar o prompt). Agora que pedido/produto/estoque vivem no sqlite do host, dava pra a
+  análise ler do banco em vez de re-puxar a LI. É refator de verdade, plano à parte.
+- **Cupom/cliente/categoria não têm webhook na LI** (404 no probe). Seguem derivados.
 
 ## Verificação
 

@@ -45,6 +45,7 @@ async function boot() {
     const res = await fetch('api/data.php?f=loja', { cache: 'no-store' });
     if (res.ok) LOJA = await res.json();
   } catch (_) { /* sem arquivo ainda */ }
+  await sobreporEstoqueVivo();
 
   if (!LOJA || LOJA.status !== 'ok') {
     renderAwaiting();
@@ -325,6 +326,27 @@ function renderActions(win) {
         <p class="text-sm text-slate-400 mt-1">${esc(a.detalhe || '')}</p></div>`;
     wrap.appendChild(c);
   });
+}
+
+/* Estoque do snapshot é do último run do collector (já chegou a 76 h de idade). A tabela
+   `produtos` do host é mantida pelo Webhook Produtos da Loja Integrada em tempo real, então
+   quando ela responde `ok` ela VENCE — mas só nos recortes que ela sabe calcular.
+   `parado` (tem estoque e não vende) depende de venda na janela, que é dado de PEDIDO:
+   continua vindo do snapshot. Qualquer falha aqui é silenciosa de propósito — o painel
+   segue mostrando o snapshot em vez de quebrar. (Plano 152) */
+async function sobreporEstoqueVivo() {
+  if (!LOJA || LOJA.status !== 'ok') return;
+  try {
+    const r = await fetch('api/produtos.php?estoque=1', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.ok || !j.estoque) return;   // status 'awaiting' = webhook não cadastrado
+    LOJA.estoque = Object.assign({}, LOJA.estoque, {
+      zerado: j.estoque.zerado,
+      baixo: j.estoque.baixo,
+    });
+    LOJA.estoque_fonte = { fonte: j.fonte, generated_at: j.generated_at };
+  } catch (_) { /* fica com o snapshot */ }
 }
 
 // ---------- point-in-time (estoque, clientes, IA) ----------

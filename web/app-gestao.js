@@ -99,11 +99,39 @@ function idxToProdutoRow(e) {
 // como idxToProdutoRow, mas confirma 'ativo' ao vivo — o índice (produtos_index) é
 // snapshot do catálogo cacheado por até 7 dias no collector (CATALOG_TTL_DAYS), e o
 // status pode ter mudado desde a última sincronização.
+// Plano 152: quando o índice JÁ vem da tabela mantida pelo Webhook Produtos, o 'ativo' é de
+// tempo real e a confirmação por SKU deixa de fazer sentido — é UMA chamada à API da LI POR
+// PRODUTO, o que também custava rate-limit. Só o caminho do snapshot ainda paga isso.
 async function idxToProdutoRowLive(e) {
   const row = idxToProdutoRow(e);
+  if (INDICE_VIVO) return row;
   const o = await produtoPorSku(e.sku).catch(() => null);
   if (o) row.ativo = !!o.ativo;
   return row;
+}
+
+/* Índice de produtos: prefere a tabela do host (Webhook Produtos, tempo real) ao
+   `produtos_index` do snapshot, que o próprio comentário acima descreve como velho.
+   Formato é drop-in: as linhas trazem {id, nome, sku, ativo} com os mesmos nomes.
+   `incluir_inativo=1` porque esta aba MOSTRA o status — filtrar inativo aqui esconderia
+   produto da busca. Falha = fica com o snapshot, sem quebrar a aba. (Plano 152) */
+let INDICE_VIVO = false;
+async function sobreporIndiceVivo() {
+  try {
+    const r = await fetch('api/produtos.php?incluir_inativo=1', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.ok || !Array.isArray(j.produtos) || !j.produtos.length) return;
+    if (!LOJA) LOJA = { status: 'ok' };
+    LOJA.produtos_index = j.produtos;
+    LOJA.produtos_index_fonte = { fonte: j.fonte, generated_at: j.generated_at };
+    INDICE_VIVO = true;
+    /* O selo de frescor tem que medir a fonte QUE ESTÁ EM USO. Deixar o LOJA_MTIME do
+       snapshot aqui faria o painel anunciar "catálogo de 3d atrás" com índice de tempo
+       real na tela — mentira na direção pior (o operador desconfia de dado bom). */
+    const t = j.generated_at ? Date.parse(j.generated_at) : 0;
+    if (t) LOJA_MTIME = t;
+  } catch (_) { /* fica com o snapshot */ }
 }
 // variações (filhos) de um produto-pai: fetch de cada filho em paralelo
 async function fetchVariacoes(parentObj) {
@@ -130,6 +158,7 @@ async function boot() {
     const r = await fetch('api/data.php?f=loja', { cache: 'no-store' });
     if (r.ok) { LOJA = await r.json(); LOJA_MTIME = Number(r.headers.get('X-Snapshot-Mtime') || 0) * 1000; }
   } catch (_) {}
+  await sobreporIndiceVivo();
   scaffold();
   renderTab();
   lucide.createIcons();
@@ -1273,7 +1302,7 @@ function renderProdutos() {
         <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Recarregar</button>
         ${gesTag('espelho ao vivo · somente leitura', C.cyan)}
-        ${frescorBadge(LOJA_MTIME, 'catálogo')}
+        ${frescorBadge(LOJA_MTIME, INDICE_VIVO ? 'catálogo ao vivo' : 'catálogo')}
       </div>
       <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel da própria LI. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para ver o estoque por tamanho.</p>
     </div>
