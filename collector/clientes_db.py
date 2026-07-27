@@ -79,9 +79,17 @@ CREATE TABLE IF NOT EXISTS pedido_itens (
   pedido_numero  INTEGER NOT NULL,
   sku            TEXT,
   nome_produto   TEXT,
-  quantidade     REAL NOT NULL DEFAULT 0
+  quantidade     REAL NOT NULL DEFAULT 0,
+  -- Preço do MOMENTO DA VENDA (Plano 153). O payload do webhook de pedido traz
+  -- preco_venda/preco_subtotal por item; sem guardar, a receita por produto só podia ser
+  -- reconstruída com o preço de HOJE — o que erra em qualquer peça que já esteve em
+  -- promoção. Nulo nos pedidos gravados antes desta coluna existir (aí é estimado).
+  preco_venda    REAL,
+  preco_subtotal REAL,
+  produto_id     INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_itens_pedido ON pedido_itens(pedido_numero);
+CREATE INDEX IF NOT EXISTS idx_itens_sku    ON pedido_itens(sku);
 
 -- Catálogo espelhado do Webhook Produtos da Loja Integrada (Plano 152). A ORIGEM desta
 -- tabela é o HOST (o webhook escreve lá, em tempo real), ao contrário de clientes/pedidos
@@ -111,11 +119,39 @@ CREATE INDEX IF NOT EXISTS idx_produtos_pai   ON produtos(pai_id);
 """
 
 
+# Colunas acrescentadas DEPOIS de a tabela existir em produção. O SCHEMA acima é só
+# `CREATE TABLE IF NOT EXISTS`, que NÃO acrescenta coluna em tabela já criada — é exatamente
+# o furo que o deploy/merge-clientes.sql documenta (coluna nova entra no banco local e não no
+# de produção, e aí o merge grava valor na coluna errada com integrity_check passando feliz).
+# Formato: (tabela, coluna, tipo). Append-only: nunca renomear/remover, só acrescentar.
+_COLUNAS_NOVAS = [
+    ("pedido_itens", "preco_venda", "REAL"),      # Plano 153
+    ("pedido_itens", "preco_subtotal", "REAL"),   # Plano 153
+    ("pedido_itens", "produto_id", "INTEGER"),    # Plano 153
+]
+
+
+def migrar_colunas(conn: sqlite3.Connection) -> list[str]:
+    """Aplica os ALTER TABLE que faltam. Idempotente; devolve o que acrescentou."""
+    feitos = []
+    for tabela, coluna, tipo in _COLUNAS_NOVAS:
+        existentes = {r[1] for r in conn.execute(f"PRAGMA table_info({tabela})")}
+        if not existentes:
+            continue      # tabela ainda não existe (banco novo) — o SCHEMA já a cria completa
+        if coluna not in existentes:
+            conn.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}")
+            feitos.append(f"{tabela}.{coluna}")
+    if feitos:
+        conn.commit()
+    return feitos
+
+
 def connect(path: Path = DB_PATH) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=30)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    migrar_colunas(conn)
     return conn
 
 

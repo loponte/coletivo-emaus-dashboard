@@ -41,6 +41,36 @@ function clientes_db(): ?PDO {
   return $pdo;
 }
 
+/* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
+ *
+ * Existe porque `CREATE TABLE IF NOT EXISTS` **não acrescenta coluna em tabela que já
+ * existe** — e o banco de produção nasceu sem elas. O par em Python é
+ * `clientes_db.migrar_colunas()`; se acrescentar coluna lá, acrescente aqui.
+ *
+ * Falha de ALTER não pode derrubar o webhook: se não der para migrar (permissão, banco
+ * travado), devolve false e o INSERT segue sem as colunas de preço — pedido gravado sem
+ * preço é muito melhor que pedido perdido. */
+function _pedido_itens_tem_preco(PDO $pdo): bool {
+  /* Cache POR CONEXÃO, não por processo. Um `static $ok` simples parece equivalente (em
+     produção é uma conexão por request) mas é bug latente: o segundo banco visto pelo mesmo
+     processo herdaria a resposta do primeiro e o INSERT apontaria para coluna inexistente.
+     Foi assim que o deploy/test-item-preco.php quebrou antes desta linha existir. */
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info(pedido_itens)") as $c) $cols[] = $c['name'];
+    if (!$cols) return $cache[$k] = false;                // tabela não existe
+    foreach ([['preco_venda', 'REAL'], ['preco_subtotal', 'REAL'], ['produto_id', 'INTEGER']] as [$n, $t]) {
+      if (!in_array($n, $cols, true)) $pdo->exec("ALTER TABLE pedido_itens ADD COLUMN $n $t");
+    }
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
 /* Upsert dos produtos do Webhook Produtos da Loja Integrada (Plano 152).
  *
  * ≠ do webhook de pedido: a LI manda um ARRAY de produtos, não um objeto. E não existe
@@ -143,6 +173,11 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   $numero = isset($payload['numero']) ? (int)$payload['numero'] : null;
   if (!$numero) return null;
 
+  /* FORA da transação, de propósito: o ALTER TABLE seria desfeito por um rollback, mas o
+     `static` da função continuaria dizendo que a coluna existe — e aí os INSERT seguintes
+     deste mesmo processo apontariam para coluna inexistente. Migrar antes de abrir. */
+  $comPreco = _pedido_itens_tem_preco($pdo);
+
   /* Transação: os itens são regravados com DELETE + N×INSERT. Sem isto, falha no meio
      (timeout do PHP, disco) persiste o pedido COM ZERO ITENS — e o merge não conserta
      (ver deploy/merge-clientes.sql). Com transação, o erro parcial some no rollback e a
@@ -217,9 +252,25 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   ]);
 
   $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$numero]);
-  $ins = $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
+  /* Preço do MOMENTO DA VENDA (Plano 153): o payload traz preco_venda/preco_subtotal por
+     item. Sem guardar, a receita por produto só podia ser reconstruída com o preço de HOJE —
+     errado em qualquer peça que já esteve em promoção. As colunas são acrescentadas por
+     _pedido_itens_tem_preco() porque o banco de produção JÁ EXISTIA sem elas. */
+  $ins = $comPreco
+    ? $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade,
+                       preco_venda, preco_subtotal, produto_id) VALUES (?,?,?,?,?,?,?)')
+    : $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
   foreach (($payload['itens'] ?? []) as $it) {
-    $ins->execute([$numero, $it['sku'] ?? null, $it['nome'] ?? null, (float)($it['quantidade'] ?? 0)]);
+    $base = [$numero, $it['sku'] ?? null, $it['nome'] ?? null, (float)($it['quantidade'] ?? 0)];
+    if ($comPreco) {
+      // `preco_promocional` tem precedência sobre `preco_venda`? NÃO: no payload do pedido o
+      // `preco_venda` JÁ é o valor cobrado (é venda consumada, não vitrine). Não inverter
+      // isto — a inversão foi exatamente o bug do loja_viva.js do bot (CDC art. 30).
+      $base[] = isset($it['preco_venda']) ? (float)$it['preco_venda'] : null;
+      $base[] = isset($it['preco_subtotal']) ? (float)$it['preco_subtotal'] : null;
+      $base[] = isset($it['produto_id']) ? (int)$it['produto_id'] : null;
+    }
+    $ins->execute($base);
   }
 
     $pdo->commit();

@@ -45,7 +45,7 @@ async function boot() {
     const res = await fetch('api/data.php?f=loja', { cache: 'no-store' });
     if (res.ok) LOJA = await res.json();
   } catch (_) { /* sem arquivo ainda */ }
-  await sobreporEstoqueVivo();
+  await Promise.all([sobreporVendasVivo(), sobreporEstoqueVivo()]);
 
   if (!LOJA || LOJA.status !== 'ok') {
     renderAwaiting();
@@ -334,6 +334,32 @@ function renderActions(win) {
    `parado` (tem estoque e não vende) depende de venda na janela, que é dado de PEDIDO:
    continua vindo do snapshot. Qualquer falha aqui é silenciosa de propósito — o painel
    segue mostrando o snapshot em vez de quebrar. (Plano 152) */
+/* Janelas de venda: o snapshot é do último run do collector no Mac; o sqlite do host tem os
+   pedidos em tempo real (webhook). Quando o endpoint responde, ele VENCE. (Plano 153)
+
+   ⚠️ Os números MUDAM ao trocar de fonte, e isso é intencional — o endpoint usa o
+   PEDIDO_PAGO_SQL (exclui cancelado, pendente E estorno), enquanto o collector excluía só
+   cancelado e portanto contava "Pagamento devolvido" como receita (~4,5% a mais em 90 d,
+   medido em 27/07). Guardamos `criterio` e `receita_estimada` para o painel poder ser
+   honesto sobre isso em vez de exibir precisão que não tem.
+
+   Qualquer falha é silenciosa de propósito: fica o snapshot em vez de tela quebrada. */
+async function sobreporVendasVivo() {
+  if (!LOJA || LOJA.status !== 'ok') return;
+  try {
+    const r = await fetch('api/loja_vendas.php', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.ok || !j.janelas) return;
+    // Só sobrepõe as janelas que vieram — não apaga do snapshot o que o endpoint não mandou.
+    LOJA.windows = Object.assign({}, LOJA.windows, j.janelas);
+    LOJA.vendas_fonte = {
+      fonte: j.fonte, generated_at: j.generated_at,
+      criterio: j.criterio, receita_estimada: j.receita_estimada,
+    };
+  } catch (_) { /* fica com o snapshot */ }
+}
+
 async function sobreporEstoqueVivo() {
   if (!LOJA || LOJA.status !== 'ok') return;
   try {
