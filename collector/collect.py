@@ -307,6 +307,43 @@ def _write_status(path: Path, status: str, reason: str | None) -> None:
     })
 
 
+def _ai_a_gravar(path: Path, ai: dict | None) -> dict | None:
+    """Decide o bloco 'ai' a gravar em `path`: preserva o anterior quando o novo não é melhor.
+    Dois casos, os dois já mordidos em produção:
+      · `ai is None` (--no-ai / --emit-ai) → gravar None APAGA a seção de IA do painel até o
+        `--apply-ai` rodar. E `--emit-ai` SEMPRE passa no_ai=True (ver main()), ou seja: era
+        o caminho normal da skill `painel-atualiza` que esvaziava Loja e Anúncios.
+      · `ai['_source'] == 'fallback'` (IA indisponível: chave sem crédito, 529, timeout) → o
+        texto factual do fallback SUBSTITUI o diagnóstico real que estava no ar. Foi o que
+        aconteceu com a seção Loja em 27/07/2026 (loja.json ficou com _source=fallback).
+    O caminho do orgânico (dashboard.json) já fazia as duas coisas inline; run_loja e run_ads
+    gravavam direto. Uma regra, três chamadores — a duplicata inline é que deixou os dois
+    irmãos para trás. NÃO reintroduzir a lógica no chamador."""
+    prev = {}
+    if path.exists():
+        try:
+            prev = json.loads(path.read_text(encoding="utf-8")).get("ai") or {}
+        except (json.JSONDecodeError, OSError):
+            prev = {}
+    if not isinstance(ai, dict):
+        # Não regenerou nada nesta rodada: manter o que estava no ar.
+        return prev or None
+    if ai.get("_source") != "fallback":
+        return ai
+    if not str(prev.get("_source", "")).startswith(("gemini", "claude")):
+        return ai   # não havia texto real antes — o fallback factual é o melhor que temos
+    if prev.get("por_janela"):
+        real = {"por_janela": prev["por_janela"]}
+    elif prev.get("diagnostico") and prev.get("recomendacoes"):
+        real = {"diagnostico": prev["diagnostico"], "recomendacoes": prev["recomendacoes"]}
+    else:
+        return ai
+    print(f"  {path.name}: IA indisponível agora — mantido o último diagnóstico "
+          f"válido ({prev['_source']})")
+    # Mantém o selinho da fonte real (o conteúdo exibido é real) e registra o porquê.
+    return {**ai, **real, "_diag_fallback_reason": ai.get("_reason"), "_source": prev["_source"]}
+
+
 def _write_cupons() -> None:
     """Escreve web/data/cupons.json (catálogo de cupons da LI, Plano 070). Tolerante: se a
     API de cupons falhar, NUNCA derruba a coleta da Loja — mantém o catálogo anterior no ar.
@@ -380,6 +417,7 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
             import llm
             ai = llm.generate_loja(body)
             print(f"  loja IA: {ai.get('_source') if ai else 'n/a'}")
+        ai = _ai_a_gravar(LOJA_JSON, ai)
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
             "status": "ok", "reason": None,
@@ -645,6 +683,7 @@ def run_ads(no_ai: bool = False, emit_to: list | None = None) -> None:
                 emit_to.append({"id": "ads", "instrucoes": p, "voz": cp, "schema": s})
             if not no_ai:
                 ai = llm.generate_ads(body, org_ctx)
+        ai = _ai_a_gravar(ADS_JSON, ai)
         out = {
             "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
             "status": "ok", "reason": None,
@@ -858,28 +897,10 @@ def main() -> int:
             ai_sections["_roteiros_author"] = "claude"
             print("  roteiros: regenerados pelo Claude e marcados como autorais")
 
-        # Diagnóstico/recomendações: se ESTE run caiu no fallback (Claude sobrecarregado),
-        # preserva o último texto REAL do Claude em vez de exibir o fallback factual.
-        # Mantém o selinho "IA · Claude" (o conteúdo exibido é real).
-        if (ai_sections.get("_source") == "fallback"
-                and str(prev_ai.get("_source", "")).startswith(("gemini", "claude"))
-                and (prev_ai.get("por_janela") or (prev_ai.get("diagnostico") and prev_ai.get("recomendacoes")))):
-            # Plan 004: preserva o diag+recs por janela (ou o formato antigo) do último run real.
-            if prev_ai.get("por_janela"):
-                ai_sections["por_janela"] = prev_ai["por_janela"]
-            else:
-                ai_sections["diagnostico"] = prev_ai.get("diagnostico")
-                ai_sections["recomendacoes"] = prev_ai.get("recomendacoes")
-            ai_sections["_diag_fallback_reason"] = ai_sections.get("_reason")
-            ai_sections["_source"] = prev_ai["_source"]
-            print(f"  diagnóstico/recomendações: Claude indisponível agora — "
-                  f"mantido o último válido ({prev_ai['_source']})")
-    elif DASHBOARD_JSON.exists():
-        # --no-ai: não regenera, mas preserva o bloco ai anterior (inclui roteiros)
-        try:
-            ai_sections = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8")).get("ai")
-        except (json.JSONDecodeError, OSError):
-            ai_sections = None
+    # Fallback deste run não apaga o diagnóstico real que está no ar; e --no-ai/--emit-ai
+    # preservam o bloco anterior inteiro (inclui roteiros) em vez de gravar None.
+    # Mesma regra da Loja e dos Anúncios — ver _ai_a_gravar().
+    ai_sections = _ai_a_gravar(DASHBOARD_JSON, ai_sections)
 
     dashboard = {
         "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),

@@ -1,0 +1,180 @@
+# Plano 152: Webhook de PRODUTO da Loja Integrada — catálogo fresco sem rodar o collector
+
+> **Executor instructions**: Siga passo a passo. Rode as verificações. STOP conditions
+> valem. Ao terminar, atualize a linha em `plans/README.md`.
+>
+> **Passo 0 obrigatório:** `git merge main --no-edit` no worktree. Se der conflito → STOP.
+>
+> **Ambiente:** `cd collector && /Users/mac/.local/bin/uv run --with pytest pytest` (NÃO
+> `uv run pytest`). PHP do painel: não há runner de teste — valide com `php -l` + `php -S`
+> local (ver "Verificação"). **NÃO rode `registrar_webhook.py` sem o operador** (ver Passo 4).
+
+## Status
+
+- **Priority**: P1 (o `loja_catalogo.json` chegou a 76 h de idade; e é o pedido explícito do operador de 27/07)
+- **Effort**: M
+- **Risk**: MED (endpoint PÚBLICO novo em produção + escrita no banco do host)
+- **Depends on**: — (independente; o Passo 5 se apoia no `deploy-clientes-db.sh`, que já existe)
+- **Category**: architecture / automação
+- **Planned at**: 2026-07-27
+
+## Why this matters
+
+O operador, em 27/07: *"vamos então fazer com que o webhook mude o produto, pedido, sempre
+que mudar algo, mas apenas para atualizar nossas coisas… veja a melhor opção para automatizar
+isso para que não ocupe memória e coisas do mac"*.
+
+Hoje o catálogo só fica fresco se **alguém rodar o collector inteiro no Mac** (`uv run
+collect.py --only-loja` + `./deploy/deploy-data.sh`). O log do bot já registrou
+`loja_json_velho, idade_horas: 76`.
+
+## Achado que destrava isto (medido em 27/07/2026 — não re-investigar)
+
+A pergunta que estava aberta no handoff era *"a Loja Integrada expõe webhook de PRODUTO?"*.
+**Sim.** Duas provas independentes:
+
+1. **Probe read-only na API de produção** (`GET`, nada foi escrito):
+
+   | caminho | resposta | leitura |
+   |---|---|---|
+   | `/webhooks/v1/pedido` | **405** | rota existe (é a que já usamos), só não aceita GET |
+   | `/webhooks/v1/produto` | **405** | **rota existe** |
+   | `/webhooks/v1/produtos`, `/product`, `/estoque`, `/preco`, `/variacao`, `/cliente`, `/categoria`, raiz | 404 | não existem |
+
+   (O `Access-Control-Allow-Methods` do OPTIONS é genérico — responde igual pro 404. Só o
+   par **405 vs 404** distingue. Não use o OPTIONS como prova.)
+
+2. **Coleção Postman oficial** (`api-docs.lojaintegrada.com.br` é um documenter do Postman;
+   o JSON vem de `/api/collections/21632136/2s93CGQvDV?segregateAuth=true&versionTag=latest`).
+   Tem a seção **"Webhook Produtos"**, irmã de "Webhook Pedidos", com exatamente:
+
+   ```
+   PUT    https://api.awsli.com.br/webhooks/v1/produto     body {"notifyUrl": ..., "token": ...}
+   DELETE https://api.awsli.com.br/webhooks/v1/produto     body {"notifyUrl": ..., "token": ...}
+   ```
+
+   Resposta documentada: `{"message": "Registros afetados: 1"}`. O token volta em cada hook
+   como `Authorization: Bearer <token>` — **mesmo contrato do webhook de pedido**.
+
+### O payload cobre 100% do que o `produtos_index` precisa
+
+A LI manda um **ARRAY** de produtos (≠ pedido, que manda um objeto). Campos do exemplo oficial:
+
+```
+pai, nome, apelido, destaque, usado, descricao_completa, url_video_youtube, marca{}, seo{},
+imagens[], categorias[], canonical_path, id, ativo, removido, sku, peso, altura, largura,
+comprimento, gtin, mpn, ncm, preco_cheio, preco_promocional, preco_sob_consulta, preco_venda,
+estoque_gerenciado, estoque_situacao_em_estoque, estoque_situacao_sem_estoque,
+estoque_quantidade, estoque_quantidade_reservada, grades, grades_customizadas, disponivel,
+tipo, data_criacao, data_modificacao
+```
+
+O que o bot não sobe sem — `web/data/loja_catalogo.json` → `produtos_index[]` — é hoje
+**exatamente** `{"id", "nome", "sku", "ativo"}` (3.224 entradas, medido). Os 4 campos estão
+no payload, mais `removido` (que o `produtos_index` não tem e deveria filtrar). Ou seja: o
+webhook mantém esse índice **com fidelidade total**, incrementalmente.
+
+⚠️ O que o webhook **NÃO** cobre: a chave `estoque` do mesmo arquivo (`zerado`/`baixo`/`parado`)
+é analítica e depende de `vendas_30d`, que vem do banco de pedidos — **continua sendo do
+collector**. Não tente derivá-la aqui.
+
+## Decisão de arquitetura (e a armadilha que ela evita)
+
+O webhook só pode cair em URL **pública** — ou seja, no host (`painelemaus.site`). O bot e o
+collector rodam **no Mac**. Isso é o que fez o handoff de 27/07 marcar "baixar do painel" como
+**circular**: a cópia que está no host chegou lá pelo `deploy-data.sh`, saindo do Mac.
+
+Com o webhook de produto a circularidade **quebra de verdade**, porque a LI passa a ser a
+origem e o host o primeiro a saber. E o caminho de volta host→Mac **já existe e já é usado
+pelo webhook de pedido**: `deploy/deploy-clientes-db.sh` baixa o banco do host, mescla e sobe.
+
+Por isso: **guardar produto no mesmo `clientes.sqlite` do host, numa tabela nova.** Reusa
+o gate de token, o `clientes_db.php`, o `audit()` e o trilho de merge — em vez de inventar
+um segundo armazenamento.
+
+**Rejeitado: reescrever um JSON a cada hook.** Sem `flock`, dois hooks simultâneos perdem
+escrita (read-modify-write de um arquivo de 3.224 itens). Sqlite faz upsert atômico e já está
+no caminho. Não troque por JSON "porque é mais simples".
+
+## Current state
+
+`web/api/webhook_loja_pedido.php` (o irmão a copiar — leia inteiro antes de escrever):
+- gate ÚNICO = `hash_equals` do Bearer contra `$GLOBALS['CFG']['LOJA_WEBHOOK_TOKEN']`;
+- fallback `apache_request_headers()` porque o Apache da HostGator às vezes não passa
+  `Authorization` em `$_SERVER` — **mantenha isso**;
+- `audit('webhook_pedido_rejeitado'|'_ok'|'_erro', ...)`;
+- dedup por `situacao.situacao_alterada` (isso é **do pedido**; produto não tem esse campo —
+  o dedup do produto é `data_modificacao`, ver Passo 1);
+- **nunca** usa `current_user()`/`role_can()` — a LI não tem sessão nossa. Não adicione.
+
+`collector/registrar_webhook.py` já aceita `--topico pedido|produto` (feito junto com este
+plano) e barra o par tópico↔endpoint trocado.
+
+## Passos
+
+### Passo 1 — `web/api/webhook_loja_produto.php`
+Irmão do de pedido. Diferenças obrigatórias:
+- **payload é ARRAY** — itere; aceite também objeto solto (defensivo) normalizando pra `[$p]`;
+- por item, exija `id` numérico; sem `id` → conta como ignorado, **não** derruba o lote;
+- **dedup por `data_modificacao`**: só grava se for `>` que a guardada (evita reprocessar
+  os hooks repetidos que a doc avisa que acontecem);
+- responda `{"ok":true,"upsert":N,"ignorados":M}` e HTTP 200 mesmo com item ruim no meio
+  (senão a LI re-entrega o lote inteiro pra sempre);
+- `audit('webhook_produto_ok', null, "n=N")`.
+
+### Passo 2 — tabela `produtos` no `clientes_db.php`
+`CREATE TABLE IF NOT EXISTS produtos` com: `id INTEGER PRIMARY KEY`, `nome TEXT`,
+`sku TEXT`, `ativo INTEGER`, `removido INTEGER`, `preco_cheio REAL`, `preco_promocional REAL`,
+`preco_venda REAL`, `estoque_quantidade INTEGER`, `disponivel INTEGER`,
+`data_modificacao TEXT`, `atualizado_em TEXT`. Migração **append-only** (o padrão do repo —
+ver plano 108). `INSERT … ON CONFLICT(id) DO UPDATE … WHERE excluded.data_modificacao >
+produtos.data_modificacao`. **Sem PII** — nenhum campo de cliente entra aqui.
+
+### Passo 3 — teste do handler
+`deploy/test-webhook-tx.php` já existe como molde de teste de webhook. Escreva
+`deploy/test-webhook-produto.php` cobrindo, com `assert`:
+token errado → 401 · array com 2 produtos → 2 upserts · hook repetido (mesma
+`data_modificacao`) → 0 upserts · `data_modificacao` mais nova → atualiza · item sem `id` →
+ignorado e os outros passam · `removido:true` → grava `removido=1` (não apaga a linha).
+
+### Passo 4 — registrar na LI (**só com o operador**)
+```
+uv run registrar_webhook.py --topico produto \
+  --url https://painelemaus.site/api/webhook_loja_produto.php --token "$LOJA_WEBHOOK_TOKEN"
+```
+Chamada REAL na conta de produção. **STOP**: não rode sem o ok explícito do operador, e só
+depois do endpoint estar deployado (senão a LI entrega em 404 e some com o evento).
+
+### Passo 5 — trazer pro Mac
+`deploy/merge-clientes.sql` + `deploy-clientes-db.sh`: a tabela `produtos` desce do host
+(lá é a origem) com `INSERT OR REPLACE` guardado por `data_modificacao`, ao contrário de
+`pedidos`/`clientes` que sobem do Mac com `INSERT OR IGNORE`. **Cuidado: direção invertida
+em relação ao resto do script** — comente isso no SQL.
+Depois, `collect.py` ganha `--only-catalogo`: reemite `loja_catalogo.json` a partir da tabela
+local, **sem chamar a API da LI**. Mantenha `_write_json` e o formato de saída idêntico
+(`generated_at`/`status`/`produtos_index`/`estoque`) — o bot já lê isso; a chave `estoque`
+vem do último valor conhecido, não recalculada.
+
+## Verificação
+
+- `php -l web/api/webhook_loja_produto.php` (sem erro de sintaxe);
+- `php deploy/test-webhook-produto.php` → todos os asserts passam;
+- **mutação obrigatória**: inverta o `>` do dedup de `data_modificacao` → o teste do hook
+  repetido tem que FALHAR; restaure;
+- `cd collector && uv run --with pytest pytest` → verde (nenhum teste existente regride);
+- fumaça local: `php -S 127.0.0.1:8123 -t web` + `curl -X POST` com Bearer certo e errado.
+
+## Done when
+
+Endpoint no ar com token, tabela criada, testes+mutação verdes, `--only-catalogo` reemitindo
+o `loja_catalogo.json` sem tocar a LI, e a linha 152 do `plans/README.md` atualizada.
+
+## Fora de escopo (não faça neste plano)
+
+- **Billing do GitHub / `daily.yml`.** É decisão do operador e resolve outra coisa (a coleta
+  diária completa, na infra do GitHub, zero peso no Mac). Este plano é complementar, não
+  substituto: webhook = produto em tempo real; `daily.yml` = o resto, uma vez por dia.
+- **Tirar a API paga da Anthropic do collector.** Assunto separado; a perda de dado que ela
+  causava já foi tapada (`_ai_a_gravar`, `collector/test_ai_preserva.py`).
+- Recalcular `estoque.zerado/baixo/parado` no webhook — depende do banco de pedidos.
+- Webhook de cliente/categoria: **não existe** na LI (404 no probe).

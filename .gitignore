@@ -67,6 +67,9 @@ automation/.last_refresh
 .claude/worktrees/
 .claude
 .playwright-mcp
+# Logs de navegador da CLI do playwright. Pasta (com a barra), não sufixo: neste repo
+# `*.db` já deixou escapar `.db-wal`/`.db-shm` por casar só o sufixo exato.
+.playwright-cli/
 
 plans
 # Backup físico local do single-page (snapshot; também há tag pre-multipage + branch backup/single-page)

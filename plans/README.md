@@ -47,6 +47,8 @@ Frentes:
 | 148 | Recriar as páginas institucionais da LI na Shopify (runbook manual) | P2 | M | — | TODO — a API da LI não tem páginas; cópia manual no admin. Saída = `shopify_paginas_rodape.json` (entrada do 149). |
 | 149 | Reconstruir a coluna INSTITUCIONAL do rodapé (script idempotente) | P2 | M | **148** | TODO — novo `collector/ajusta_menu_rodape_shopify.py` + `test_menu_rodape.py`; reusa `shopify_api.executar`; `--plano`/`--aplicar`; preserva as outras colunas. |
 | 150 | Selos PIX + Mercado Pago no rodapé (tema via Shopify CLI) | P2 | M | — | TODO — híbrido operador/executor; edita só a fileira de pagamento; push só em tema não publicado. |
+| 152 | Webhook de PRODUTO da Loja Integrada (catálogo fresco sem rodar o collector) | **P1** | M | — | TODO — **a pergunta em aberto do handoff foi respondida: o webhook de produto EXISTE** (`PUT /webhooks/v1/produto`; 405 vs 404 no probe + seção "Webhook Produtos" na coleção Postman oficial). Payload cobre 100% do `produtos_index` (`id`/`nome`/`sku`/`ativo` + `removido`). Desenho: grava numa tabela `produtos` do `clientes.sqlite` do host (reusa o trilho do webhook de pedido) e desce pro Mac pelo `deploy-clientes-db.sh`. Passo 4 (registrar na LI) exige ok do operador. |
+| — | Guarda de IA: fallback/`--no-ai` não apagam mais o diagnóstico do painel | **P1** | S | — | **DONE (não-mergeado)** 2026-07-27, branch `worktree-152-webhook-produto-e-guarda-ia`. `_ai_a_gravar()` única em `collect.py`, usada por Loja/Anúncios/Orgânico (a regra existia inline só no orgânico). Novo `collector/test_ai_preserva.py` (6 checks) + mutação provada; 9/9 testes existentes verdes. |
 
 ### Dependency notes
 
