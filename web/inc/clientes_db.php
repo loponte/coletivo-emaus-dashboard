@@ -8,6 +8,22 @@
    OUTRA query neste arquivo, e todo o api/clientes.php, é SOMENTE LEITURA. Não abra uma
    terceira porta de escrita sem ser um webhook. */
 
+/* Predicado de "pedido PAGO" — a definição de venda que vale para TODO o painel.
+ *
+ * A reunião pediu só venda aprovada/paga: exclui cancelado, pendente e estorno. Confirmado
+ * contra o DISTINCT de `situacao` do banco real (2026-07):
+ *   CONTA:     "Pedido Entregue", "Pedido Enviado", "Pedido Pago", "Pedido em separação",
+ *              "Faturado", "Pedido pronto para retirada", "Em produção".
+ *   NÃO conta: "Pedido Cancelado" (cancelado=1), "Pagamento devolvido",
+ *              "Aguardando pagamento", "Pagamento em análise".
+ *
+ * Vive AQUI porque metas.php, cupons.php e loja_vendas.php precisam responder a mesma
+ * pergunta ("quanto vendemos?") e duas páginas do painel dando números diferentes destrói a
+ * confiança nas duas. Estava copiado literalmente em metas.php:36 e cupons.php:22 — e já
+ * havia divergido: api/clientes.php usa só `cancelado = 0` (ver a nota lá).
+ * Quem for somar/contar venda: use esta constante. NÃO reescreva o predicado no chamador. */
+const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'";
+
 function clientes_db(): ?PDO {
   static $pdo = null;
   static $tried = false;

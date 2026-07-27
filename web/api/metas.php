@@ -33,7 +33,7 @@ if (!gestao_sub_can($u['role'], 'metas')) { http_response_code(403); exit('{"ok"
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }
 
-$PAGA = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'";
+$PAGA = PEDIDO_PAGO_SQL;   // fonte única: inc/clientes_db.php (era esta string copiada aqui)
 
 // --- série anual (contexto "média do ano"): 1 linha por ano ---
 $serie_anual = [];
