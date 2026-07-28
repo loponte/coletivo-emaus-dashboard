@@ -52,7 +52,10 @@ dashboard/                       # repositório git próprio (deploy pra HostGat
 │   ├── ads_api.py  ads_analyze.py               # Meta Ads
 │   ├── loja_api.py  loja_analyze.py             # Loja Integrada
 │   ├── llm.py                                    # IA (Claude único)
+│   ├── *shopify*.py  *Shopify*.csv               # ⛔ migração PARADA — ver shopify-app/README.md
 │   └── .env  pyproject.toml
+├── shopify-app/                 # ⛔ scaffold da migração LI→Shopify — PARADA em 28/07,
+│                                #    NÃO alimenta o painel nem o bot (leia o README de lá)
 ├── web/                         # ← pasta SERVIDA (docroot na HostGator = public_html/)
 │   ├── index.php anuncios.php loja.php gestao.php ficha.php studio.php admin.php login.php
 │   ├── inc/                     # bootstrap, auth (sessão/OTP/CSRF), db, roles, guard
