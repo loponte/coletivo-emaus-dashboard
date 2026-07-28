@@ -91,6 +91,22 @@ function _normaliza_fuso_pedidos(PDO $pdo): void {
   }
 }
 
+/* Migrações de schema/dados que rodam no CAMINHO DE ESCRITA (Plano 153).
+ *
+ * Chamada pelos DOIS webhooks, de propósito. Estavam só no de pedido, e o resultado é que
+ * ficavam armadas mas não aplicadas: depois de um deploy, `PRAGMA user_version` seguia 0 e as
+ * colunas de preço não existiam até a próxima venda chegar — podia levar horas. O webhook de
+ * PRODUTO também tem conexão de escrita e é disparável em segurança (o backfill), então é por
+ * ele que a migração de fato acontece.
+ *
+ * Tudo aqui é idempotente e guardado. Chamar SEMPRE FORA de transação — o ALTER seria
+ * desfeito por um rollback deixando o cache dizendo que a coluna existe. */
+function _migrar_banco(PDO $pdo): bool {
+  $comPreco = _pedido_itens_tem_preco($pdo);
+  _normaliza_fuso_pedidos($pdo);
+  return $comPreco;
+}
+
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
  *
  * Existe porque `CREATE TABLE IF NOT EXISTS` **não acrescenta coluna em tabela que já
@@ -136,6 +152,10 @@ function _pedido_itens_tem_preco(PDO $pdo): bool {
 function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
   // Defensivo: aceita array de produtos (o normal) OU um produto solto.
   $itens = array_key_exists('id', $payload) ? [$payload] : $payload;
+
+  // FORA da transação (ver _migrar_banco). Este é o caminho de escrita que de fato APLICA as
+  // migrações, porque é disparável sem esperar uma venda cair.
+  _migrar_banco($pdo);
 
   /* O schema nasce em collector/clientes_db.py, mas o webhook não pode falhar por ordem de
      deploy (endpoint no ar antes do banco novo subir). IF NOT EXISTS é idempotente e a
@@ -230,8 +250,7 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   /* FORA da transação, de propósito: o ALTER TABLE seria desfeito por um rollback, mas o
      `static` da função continuaria dizendo que a coluna existe — e aí os INSERT seguintes
      deste mesmo processo apontariam para coluna inexistente. Migrar antes de abrir. */
-  $comPreco = _pedido_itens_tem_preco($pdo);
-  _normaliza_fuso_pedidos($pdo);   // uma vez só, marcado em PRAGMA user_version
+  $comPreco = _migrar_banco($pdo);
 
   /* Transação: os itens são regravados com DELETE + N×INSERT. Sem isto, falha no meio
      (timeout do PHP, disco) persiste o pedido COM ZERO ITENS — e o merge não conserta
