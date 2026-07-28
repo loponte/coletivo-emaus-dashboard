@@ -24,8 +24,14 @@ for f in clientes.sqlite.bak clientes.sqlite.gz clientes.db dump.sql \
   git check-ignore -q "$f" || { echo "FALHA: $f NÃO está no .gitignore"; falhou=1; }
 done
 
-# 3) e o que DEVE continuar versionado não pode ter sido varrido junto
-for f in web/data/dashboard.json web/data/ads.json web/data/ga4.json; do
+# 3) e o que DEVE continuar versionado não pode ter sido varrido junto.
+# Até 28/07 as sentinelas eram web/data/{dashboard,ads,ga4}.json. Saíram do índice de
+# propósito: são retrato regenerável, reescrito inteiro a cada run, e quem serve é a
+# HostGator. Quem herda o papel de sentinela é o data/history/*.jsonl — série ACUMULADA,
+# que a API do Instagram não devolve retroativo e que o deploy NÃO publica: se uma regra
+# larga demais varrer isso, o dado morre com o disco. É o que este bloco existe pra pegar.
+for f in data/history/followers.jsonl data/history/account_reach.jsonl \
+         data/history/demographics.jsonl data/history/stories.jsonl; do
   git ls-files --error-unmatch "$f" >/dev/null 2>&1 || { echo "FALHA: $f deveria continuar versionado"; falhou=1; }
 done
 
