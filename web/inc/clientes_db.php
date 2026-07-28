@@ -1,8 +1,28 @@
 <?php
-/* inc/clientes_db.php — conexão com o banco de clientes/pedidos (Plano 060/061).
-   Arquivo PRÓPRIO, separado de app.sqlite: escrito só pelo coletor Python
-   (collector/clientes_db.py). O PHP aqui é SOMENTE LEITURA por convenção — nenhuma
-   query deste arquivo deve fazer INSERT/UPDATE/DELETE em clientes_db(). */
+/* inc/clientes_db.php — conexão com o banco de clientes/pedidos/produtos (Plano 060/061).
+   Arquivo PRÓPRIO, separado de app.sqlite. O schema nasce no coletor Python
+   (collector/clientes_db.py).
+
+   ESCRITA: só as duas funções de webhook daqui (`_upsert_webhook_pedido` e
+   `_upsert_webhook_produto`) — são a borda de tempo real da Loja Integrada. Qualquer
+   OUTRA query neste arquivo, e todo o api/clientes.php, é SOMENTE LEITURA. Não abra uma
+   terceira porta de escrita sem ser um webhook. */
+
+/* Predicado de "pedido PAGO" — a definição de venda que vale para TODO o painel.
+ *
+ * A reunião pediu só venda aprovada/paga: exclui cancelado, pendente e estorno. Confirmado
+ * contra o DISTINCT de `situacao` do banco real (2026-07):
+ *   CONTA:     "Pedido Entregue", "Pedido Enviado", "Pedido Pago", "Pedido em separação",
+ *              "Faturado", "Pedido pronto para retirada", "Em produção".
+ *   NÃO conta: "Pedido Cancelado" (cancelado=1), "Pagamento devolvido",
+ *              "Aguardando pagamento", "Pagamento em análise".
+ *
+ * Vive AQUI porque metas.php, cupons.php e loja_vendas.php precisam responder a mesma
+ * pergunta ("quanto vendemos?") e duas páginas do painel dando números diferentes destrói a
+ * confiança nas duas. Estava copiado literalmente em metas.php:36 e cupons.php:22 — e já
+ * havia divergido: api/clientes.php usa só `cancelado = 0` (ver a nota lá).
+ * Quem for somar/contar venda: use esta constante. NÃO reescreva o predicado no chamador. */
+const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'";
 
 function clientes_db(): ?PDO {
   static $pdo = null;
@@ -21,6 +41,204 @@ function clientes_db(): ?PDO {
   return $pdo;
 }
 
+/* Data da LI -> hora LOCAL (America/Sao_Paulo), o fuso em que TODO o resto da coluna
+ * `pedidos.data_criacao` já está (Plano 153, autorizado pelo operador).
+ *
+ * Medido em 27/07/2026 contra produção, comparando o mesmo pedido nas duas fontes:
+ *   pedido 71530 -> API da LI: 20:39:52 (local)  ·  host gravou: 23:39:52  (+3 h)
+ *   pedido 71529 -> API: 19:04:49  ·  host: 22:04:49  (+3 h)
+ *   pedido 71527 -> API: 17:00:33  ·  host: 20:00:33  (+3 h)
+ * Ou seja: o WEBHOOK manda UTC (sufixo 'Z'), a API da LI manda LOCAL (sem marcador). O
+ * `substr(...,0,19)` de antes cortava o 'Z' e gravava UTC como se fosse local — 268 linhas
+ * 3 h adiantadas no meio de 70.316 corretas, e o metas.php/loja_vendas.php assumem local.
+ *
+ * `new DateTime($v, $tz)` resolve os DOIS casos sem `if`: o 2º argumento é usado SÓ quando a
+ * string não traz fuso, então 'Z' converte e string nua é lida como local (não desloca).
+ * O fuso vai EXPLÍCITO de propósito: depender do default do PHP fazia a string nua ser lida
+ * como UTC quando o bootstrap.php não estava carregado — foi assim que o
+ * deploy/test-item-preco.php pegou 14:09 no lugar de 17:09. Não troque por regex de string. */
+function _li_data_local(?string $v): ?string {
+  $v = trim((string)$v);
+  if ($v === '') return null;
+  try {
+    $tz = new DateTimeZone('America/Sao_Paulo');
+    return (new DateTime($v, $tz))->setTimezone($tz)->format('Y-m-d\TH:i:s');
+  } catch (Throwable $e) {
+    return substr($v, 0, 19);   // formato inesperado: guarda como vinha, nunca perde o pedido
+  }
+}
+
+/* Conserta, UMA vez, as linhas que já entraram em UTC (Plano 153).
+ *
+ * Marcado em `PRAGMA user_version` (era 0 nos dois bancos, verificado): sem marcador, rodar
+ * duas vezes tiraria 6 h. `strftime` com 'T' explícito porque o `datetime()` do SQLite
+ * devolve com ESPAÇO no lugar do T e quebraria o formato da coluna.
+ *
+ * Só `origem='webhook'`: as linhas de 'api' e 'seed' JÁ são locais. E só elas são de 2026,
+ * então -3 h é seguro — o Brasil não tem horário de verão desde 2019, e as linhas antigas
+ * (que poderiam ser UTC-2 no verão) não são tocadas. */
+function _normaliza_fuso_pedidos(PDO $pdo): void {
+  try {
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() >= 1) return;
+    $n = $pdo->exec("UPDATE pedidos
+                     SET data_criacao = strftime('%Y-%m-%dT%H:%M:%S', data_criacao, '-3 hours')
+                     WHERE origem = 'webhook' AND data_criacao IS NOT NULL");
+    $pdo->exec('PRAGMA user_version = 1');
+    if ($n) audit('fuso_pedidos_normalizado', null, "linhas=$n (webhook UTC -> local)");
+  } catch (Throwable $e) {
+    // Nunca derrubar o webhook por causa disto: pedido gravado com 3 h de erro é muito
+    // melhor que pedido perdido. Fica para a próxima entrega tentar.
+  }
+}
+
+/* Migrações de schema/dados que rodam no CAMINHO DE ESCRITA (Plano 153).
+ *
+ * Chamada pelos DOIS webhooks, de propósito. Estavam só no de pedido, e o resultado é que
+ * ficavam armadas mas não aplicadas: depois de um deploy, `PRAGMA user_version` seguia 0 e as
+ * colunas de preço não existiam até a próxima venda chegar — podia levar horas. O webhook de
+ * PRODUTO também tem conexão de escrita e é disparável em segurança (o backfill), então é por
+ * ele que a migração de fato acontece.
+ *
+ * Tudo aqui é idempotente e guardado. Chamar SEMPRE FORA de transação — o ALTER seria
+ * desfeito por um rollback deixando o cache dizendo que a coluna existe. */
+function _migrar_banco(PDO $pdo): bool {
+  $comPreco = _pedido_itens_tem_preco($pdo);
+  _normaliza_fuso_pedidos($pdo);
+  return $comPreco;
+}
+
+/* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
+ *
+ * Existe porque `CREATE TABLE IF NOT EXISTS` **não acrescenta coluna em tabela que já
+ * existe** — e o banco de produção nasceu sem elas. O par em Python é
+ * `clientes_db.migrar_colunas()`; se acrescentar coluna lá, acrescente aqui.
+ *
+ * Falha de ALTER não pode derrubar o webhook: se não der para migrar (permissão, banco
+ * travado), devolve false e o INSERT segue sem as colunas de preço — pedido gravado sem
+ * preço é muito melhor que pedido perdido. */
+function _pedido_itens_tem_preco(PDO $pdo): bool {
+  /* Cache POR CONEXÃO, não por processo. Um `static $ok` simples parece equivalente (em
+     produção é uma conexão por request) mas é bug latente: o segundo banco visto pelo mesmo
+     processo herdaria a resposta do primeiro e o INSERT apontaria para coluna inexistente.
+     Foi assim que o deploy/test-item-preco.php quebrou antes desta linha existir. */
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info(pedido_itens)") as $c) $cols[] = $c['name'];
+    if (!$cols) return $cache[$k] = false;                // tabela não existe
+    foreach ([['preco_venda', 'REAL'], ['preco_subtotal', 'REAL'], ['produto_id', 'INTEGER']] as [$n, $t]) {
+      if (!in_array($n, $cols, true)) $pdo->exec("ALTER TABLE pedido_itens ADD COLUMN $n $t");
+    }
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Upsert dos produtos do Webhook Produtos da Loja Integrada (Plano 152).
+ *
+ * ≠ do webhook de pedido: a LI manda um ARRAY de produtos, não um objeto. E não existe
+ * `situacao.situacao_alterada` aqui — o dedup dos hooks repetidos (que a doc avisa que
+ * acontecem) é por `data_modificacao`: só grava se a do payload for MAIOR que a guardada.
+ *
+ * Retorna ['upsert' => N, 'ignorados' => M]. Um item ruim no meio do lote NÃO invalida os
+ * outros e NÃO levanta: se respondêssemos 500 por um item sem `id`, a LI re-entregaria o
+ * lote inteiro pra sempre. Erro de banco (esse sim) sobe e a borda responde 500.
+ *
+ * `removido: true` grava removido=1 e NÃO apaga a linha — o painel precisa saber que o
+ * produto existiu (ele aparece em pedido antigo). Quem lê filtra. */
+function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
+  // Defensivo: aceita array de produtos (o normal) OU um produto solto.
+  $itens = array_key_exists('id', $payload) ? [$payload] : $payload;
+
+  // FORA da transação (ver _migrar_banco). Este é o caminho de escrita que de fato APLICA as
+  // migrações, porque é disparável sem esperar uma venda cair.
+  _migrar_banco($pdo);
+
+  /* O schema nasce em collector/clientes_db.py, mas o webhook não pode falhar por ordem de
+     deploy (endpoint no ar antes do banco novo subir). IF NOT EXISTS é idempotente e a
+     definição é a MESMA de lá — se mudar uma, mude a outra. */
+  $pdo->exec("
+    CREATE TABLE IF NOT EXISTS produtos (
+      id                 INTEGER PRIMARY KEY,
+      pai_id             INTEGER,
+      nome               TEXT,
+      sku                TEXT,
+      ativo              INTEGER,
+      removido           INTEGER NOT NULL DEFAULT 0,
+      disponivel         INTEGER,
+      preco_cheio        REAL,
+      preco_promocional  REAL,
+      preco_venda        REAL,
+      estoque_quantidade INTEGER,
+      canonical_path     TEXT,
+      data_modificacao   TEXT,
+      origem             TEXT NOT NULL DEFAULT 'webhook',
+      updated_at         TEXT
+    )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_sku   ON produtos(sku)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_ativo ON produtos(ativo, removido)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_pai   ON produtos(pai_id)");
+
+  /* WHERE no DO UPDATE = o dedup. `excluded.data_modificacao > produtos.data_modificacao`
+     em texto ISO-8601 compara certo (mesma precisão, mesmo fuso vindo da LI). O
+     COALESCE cobre linha antiga sem data: nesse caso deixa gravar. */
+  $sql = "
+    INSERT INTO produtos (id, pai_id, nome, sku, ativo, removido, disponivel,
+      preco_cheio, preco_promocional, preco_venda, estoque_quantidade, canonical_path,
+      data_modificacao, origem, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'webhook', datetime('now'))
+    ON CONFLICT(id) DO UPDATE SET
+      pai_id=excluded.pai_id, nome=excluded.nome, sku=excluded.sku,
+      ativo=excluded.ativo, removido=excluded.removido, disponivel=excluded.disponivel,
+      preco_cheio=excluded.preco_cheio, preco_promocional=excluded.preco_promocional,
+      preco_venda=excluded.preco_venda, estoque_quantidade=excluded.estoque_quantidade,
+      /* COALESCE só aqui: `canonical_path` é o que decide se o clique vai pro SITE ou pro
+         painel da LI, e um payload sem o campo apagaria o link bom — o produto passaria a
+         abrir no admin sem ninguém notar. Valor NOVO (slug mudou) continua vencendo; só
+         AUSENTE preserva. Nos outros campos NULL é informação (estoque nulo ≠ zero). */
+      canonical_path=COALESCE(excluded.canonical_path, produtos.canonical_path),
+      data_modificacao=excluded.data_modificacao, origem='webhook',
+      updated_at=datetime('now')
+    WHERE excluded.data_modificacao > COALESCE(produtos.data_modificacao, '')";
+
+  $pdo->beginTransaction();
+  try {
+    $ins = $pdo->prepare($sql);
+    $up = 0; $ign = 0;
+    foreach ($itens as $p) {
+      if (!is_array($p) || !isset($p['id']) || !(int)$p['id']) { $ign++; continue; }
+      $pai = $p['pai'] ?? null;
+      // `pai` vem como id solto ou objeto {id:...}, dependendo da variação. Normaliza.
+      if (is_array($pai)) $pai = $pai['id'] ?? null;
+      $ins->execute([
+        (int)$p['id'],
+        $pai !== null ? (int)$pai : null,
+        $p['nome'] ?? null,
+        $p['sku'] ?? null,
+        isset($p['ativo']) ? (int)(bool)$p['ativo'] : null,
+        !empty($p['removido']) ? 1 : 0,
+        isset($p['disponivel']) ? (int)(bool)$p['disponivel'] : null,
+        isset($p['preco_cheio']) ? (float)$p['preco_cheio'] : null,
+        isset($p['preco_promocional']) ? (float)$p['preco_promocional'] : null,
+        isset($p['preco_venda']) ? (float)$p['preco_venda'] : null,
+        isset($p['estoque_quantidade']) && $p['estoque_quantidade'] !== null ? (int)$p['estoque_quantidade'] : null,
+        $p['canonical_path'] ?? null,
+        isset($p['data_modificacao']) ? substr((string)$p['data_modificacao'], 0, 19) : null,
+      ]);
+      // rowCount()==0 → o WHERE do dedup barrou (hook repetido/mais velho).
+      if ($ins->rowCount() > 0) $up++; else $ign++;
+    }
+    $pdo->commit();
+    return ['upsert' => $up, 'ignorados' => $ign];
+  } catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;   // a borda (web/api/webhook_loja_produto.php) loga e responde 500
+  }
+}
+
 /* Upsert de UM pedido a partir do payload do Webhook Pedidos da Loja
  * Integrada (Plano 063). Único ponto de ESCRITA neste arquivo — o resto
  * (usado por api/clientes.php) é somente leitura. $payload = json_decode do
@@ -28,6 +246,11 @@ function clientes_db(): ?PDO {
 function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   $numero = isset($payload['numero']) ? (int)$payload['numero'] : null;
   if (!$numero) return null;
+
+  /* FORA da transação, de propósito: o ALTER TABLE seria desfeito por um rollback, mas o
+     `static` da função continuaria dizendo que a coluna existe — e aí os INSERT seguintes
+     deste mesmo processo apontariam para coluna inexistente. Migrar antes de abrir. */
+  $comPreco = _migrar_banco($pdo);
 
   /* Transação: os itens são regravados com DELETE + N×INSERT. Sem isto, falha no meio
      (timeout do PHP, disco) persiste o pedido COM ZERO ITENS — e o merge não conserta
@@ -74,7 +297,7 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
     ]);
   }
 
-  $dataCriacao = isset($payload['data_criacao']) ? substr((string)$payload['data_criacao'], 0, 19) : null;
+  $dataCriacao = _li_data_local($payload['data_criacao'] ?? null);   // UTC do webhook -> local
   $situNome = $situacao['nome'] ?? null;
   $cancelado = !empty($situacao['cancelado']) ? 1 : 0;
   $formaPag = $pag0['forma_pagamento']['nome'] ?? null;
@@ -103,9 +326,25 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   ]);
 
   $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$numero]);
-  $ins = $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
+  /* Preço do MOMENTO DA VENDA (Plano 153): o payload traz preco_venda/preco_subtotal por
+     item. Sem guardar, a receita por produto só podia ser reconstruída com o preço de HOJE —
+     errado em qualquer peça que já esteve em promoção. As colunas são acrescentadas por
+     _pedido_itens_tem_preco() porque o banco de produção JÁ EXISTIA sem elas. */
+  $ins = $comPreco
+    ? $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade,
+                       preco_venda, preco_subtotal, produto_id) VALUES (?,?,?,?,?,?,?)')
+    : $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
   foreach (($payload['itens'] ?? []) as $it) {
-    $ins->execute([$numero, $it['sku'] ?? null, $it['nome'] ?? null, (float)($it['quantidade'] ?? 0)]);
+    $base = [$numero, $it['sku'] ?? null, $it['nome'] ?? null, (float)($it['quantidade'] ?? 0)];
+    if ($comPreco) {
+      // `preco_promocional` tem precedência sobre `preco_venda`? NÃO: no payload do pedido o
+      // `preco_venda` JÁ é o valor cobrado (é venda consumada, não vitrine). Não inverter
+      // isto — a inversão foi exatamente o bug do loja_viva.js do bot (CDC art. 30).
+      $base[] = isset($it['preco_venda']) ? (float)$it['preco_venda'] : null;
+      $base[] = isset($it['preco_subtotal']) ? (float)$it['preco_subtotal'] : null;
+      $base[] = isset($it['produto_id']) ? (int)$it['produto_id'] : null;
+    }
+    $ins->execute($base);
   }
 
     $pdo->commit();

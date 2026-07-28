@@ -17,9 +17,14 @@ No **cPanel → Gerenciador de Arquivos**, em `/home3/anto0449/` (a pasta que CO
 > Importante: `painel-config.php` e `painel-data/` ficam **ao lado** de `public_html`, **nunca dentro**. Assim não são públicos nem sobrescritos por deploy.
 
 ## Passo 2 — Publicar o código
-`git push` na `main` → o GitHub Actions faz o deploy FTP de `web/` (inclui `.php`, `inc/`, `api/` e o novo `.htaccess` que tira o Basic Auth). Ou suba `web/` manualmente por FTP.
+`./deploy/deploy-manual.sh` (SFTP) sobe `web/` — inclui `.php`, `inc/`, `api/` e o `.htaccess`
+que tira o Basic Auth. **Não conte com o GitHub Actions**: todo run morre em
+`startup_failure` por billing da conta (o `daily.yml` foi removido em 27/07 por isso).
 
-A coleta diária (`daily.yml`) continua igual — gera `web/data/*.json`, agora servidos pelo `api/data.php` com checagem de papel.
+Dado é caminho separado: `./deploy/deploy-data.sh` sobe `web/data/*.json`, servidos pelo
+`api/data.php` com checagem de papel. Pedido/produto/estoque não passam por aqui — chegam
+por webhook da Loja Integrada direto no sqlite do host (ver README, tabela "quem mantém o
+painel atualizado").
 
 ## Passo 3 — Validar no ar
 1. Acesse `https://painelemaus.site` → deve cair em **login.php**.

@@ -21,6 +21,22 @@ parsed, why = llm._call_ai("oi", {"type": "object"})
 assert parsed is None, (parsed, why)
 llm._ANTHROPIC_KEY = old
 
+# 3b) A API PAGA fica DESLIGADA por default (decisão do operador 27/07: o texto vem do Claude
+# Code local pela skill painel-atualiza). Antes disto, TODO run tentava a API, tomava
+# "Your credit balance is too low" e caía no fallback — e o fallback chegou a APAGAR o
+# diagnóstico bom da Loja. Se este assert cair, alguém religou cobrança sem querer.
+assert llm._VIA_API is False, "IA_VIA_API está ligada no ambiente deste teste"
+assert llm._ai_health()["via_api"] is False, llm._ai_health()
+parsed, why = llm._call_ai("oi", {"type": "object"})
+assert parsed is None and "desligada" in why, (parsed, why)
+# ...e o religamento é explícito, por env.
+llm._VIA_API = True
+llm._ANTHROPIC_KEY = None
+parsed, why = llm._call_ai("oi", {"type": "object"})
+assert parsed is None and "ausente" in why, ("com IA_VIA_API=1 tem que TENTAR a API", parsed, why)
+llm._VIA_API = False
+llm._ANTHROPIC_KEY = old
+
 # 4) parser de Claude lida com cerca ```json (simula o strip)
 sample = '```json\n{"a": 1}\n```'
 stripped = sample.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()

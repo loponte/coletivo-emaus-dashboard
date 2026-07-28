@@ -5,6 +5,13 @@
 # real. Fluxo: baixa o remoto -> INSERT OR IGNORE do local (só o que falta) ->
 # valida -> sobe o resultado. Ver deploy/merge-clientes.sql.
 #
+# A tabela `produtos` (Plano 152, escrita pelo webhook de PRODUTO) atravessa isto em
+# segurança e de graça: o merge parte da CÓPIA DO SERVIDOR e o merge-clientes.sql só toca
+# clientes/pedidos/pedido_itens, então `produtos` vem no download e volta no upload intacta.
+# Não a acrescente ao merge — o servidor é a ORIGEM dela, o local não tem nada a contribuir.
+# ⚠️ A única exceção é o galho "primeiro seed" abaixo (`cp "$LOCAL_DB"`), que sobe o local
+# direto e subiria uma `produtos` VAZIA. Só dispara quando não há banco remoto nenhum.
+#
 # ponytail: resta uma corrida pequena — o webhook pode gravar entre o download e o
 # upload (~1-2 min) e o upload sobrescreve. É MUITO menor que o clobber total de
 # antes (dias) e auto-cura: o webhook re-dispara na próxima mudança de status e a

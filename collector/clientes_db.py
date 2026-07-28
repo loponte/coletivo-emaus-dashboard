@@ -79,10 +79,96 @@ CREATE TABLE IF NOT EXISTS pedido_itens (
   pedido_numero  INTEGER NOT NULL,
   sku            TEXT,
   nome_produto   TEXT,
-  quantidade     REAL NOT NULL DEFAULT 0
+  quantidade     REAL NOT NULL DEFAULT 0,
+  -- Preço do MOMENTO DA VENDA (Plano 153). O payload do webhook de pedido traz
+  -- preco_venda/preco_subtotal por item; sem guardar, a receita por produto só podia ser
+  -- reconstruída com o preço de HOJE — o que erra em qualquer peça que já esteve em
+  -- promoção. Nulo nos pedidos gravados antes desta coluna existir (aí é estimado).
+  preco_venda    REAL,
+  preco_subtotal REAL,
+  produto_id     INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_itens_pedido ON pedido_itens(pedido_numero);
+CREATE INDEX IF NOT EXISTS idx_itens_sku    ON pedido_itens(sku);
+
+-- Catálogo espelhado do Webhook Produtos da Loja Integrada (Plano 152). A ORIGEM desta
+-- tabela é o HOST (o webhook escreve lá, em tempo real), ao contrário de clientes/pedidos
+-- que nascem aqui e sobem — ver deploy/merge-clientes.sql, que a traz na direção inversa.
+-- SEM PII por construção: só catálogo/preço/estoque, nenhum campo de cliente.
+-- `id` é o id do produto na LI (pai OU variação: a LI manda as duas coisas nesta rota).
+CREATE TABLE IF NOT EXISTS produtos (
+  id                 INTEGER PRIMARY KEY,
+  pai_id             INTEGER,
+  nome               TEXT,
+  sku                TEXT,
+  ativo              INTEGER,
+  removido           INTEGER NOT NULL DEFAULT 0,
+  disponivel         INTEGER,
+  preco_cheio        REAL,
+  preco_promocional  REAL,
+  preco_venda        REAL,
+  estoque_quantidade INTEGER,
+  canonical_path     TEXT,
+  data_modificacao   TEXT,     -- vem da LI; é o relógio do dedup (hooks repetidos)
+  origem             TEXT NOT NULL DEFAULT 'webhook',
+  updated_at         TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_produtos_sku   ON produtos(sku);
+CREATE INDEX IF NOT EXISTS idx_produtos_ativo ON produtos(ativo, removido);
+CREATE INDEX IF NOT EXISTS idx_produtos_pai   ON produtos(pai_id);
 """
+
+
+# Colunas acrescentadas DEPOIS de a tabela existir em produção. O SCHEMA acima é só
+# `CREATE TABLE IF NOT EXISTS`, que NÃO acrescenta coluna em tabela já criada — é exatamente
+# o furo que o deploy/merge-clientes.sql documenta (coluna nova entra no banco local e não no
+# de produção, e aí o merge grava valor na coluna errada com integrity_check passando feliz).
+# Formato: (tabela, coluna, tipo). Append-only: nunca renomear/remover, só acrescentar.
+_COLUNAS_NOVAS = [
+    ("pedido_itens", "preco_venda", "REAL"),      # Plano 153
+    ("pedido_itens", "preco_subtotal", "REAL"),   # Plano 153
+    ("pedido_itens", "produto_id", "INTEGER"),    # Plano 153
+]
+
+
+def migrar_colunas(conn: sqlite3.Connection) -> list[str]:
+    """Aplica os ALTER TABLE que faltam. Idempotente; devolve o que acrescentou."""
+    feitos = []
+    for tabela, coluna, tipo in _COLUNAS_NOVAS:
+        existentes = {r[1] for r in conn.execute(f"PRAGMA table_info({tabela})")}
+        if not existentes:
+            continue      # tabela ainda não existe (banco novo) — o SCHEMA já a cria completa
+        if coluna not in existentes:
+            conn.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}")
+            feitos.append(f"{tabela}.{coluna}")
+    if feitos:
+        conn.commit()
+    return feitos
+
+
+def normaliza_fuso_pedidos(conn: sqlite3.Connection) -> int:
+    """Espelho de `_normaliza_fuso_pedidos()` do web/inc/clientes_db.php (Plano 153).
+
+    O webhook da LI manda `data_criacao` em UTC (sufixo 'Z') e a API manda em hora LOCAL sem
+    marcador — medido em 27/07/2026 comparando o mesmo pedido nas duas fontes: +3 h exatas.
+    A coluna é LOCAL (metas.php/loja_vendas.php assumem isso), então as linhas de webhook que
+    já entraram cruas precisam de -3 h, UMA vez.
+
+    Marcado em `PRAGMA user_version` (era 0 nos dois bancos): sem isso, rodar de novo tiraria
+    6 h. `strftime` com 'T' explícito porque o `datetime()` do SQLite devolve com ESPAÇO.
+    Só toca `origem='webhook'` — 'api' e 'seed' já são locais, e são as antigas (pré-2019
+    poderiam ter horário de verão; não são tocadas).
+
+    O banco LOCAL não recebe webhook, então aqui é no-op — existe para os dois lados ficarem
+    na mesma versão de schema e para o caso de um banco do host ser aberto por aqui."""
+    if conn.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return 0
+    cur = conn.execute(
+        "UPDATE pedidos SET data_criacao = strftime('%Y-%m-%dT%H:%M:%S', data_criacao, '-3 hours') "
+        "WHERE origem = 'webhook' AND data_criacao IS NOT NULL")
+    conn.execute("PRAGMA user_version = 1")
+    conn.commit()
+    return cur.rowcount or 0
 
 
 def connect(path: Path = DB_PATH) -> sqlite3.Connection:
@@ -90,6 +176,8 @@ def connect(path: Path = DB_PATH) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path), timeout=30)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    migrar_colunas(conn)
+    normaliza_fuso_pedidos(conn)
     return conn
 
 

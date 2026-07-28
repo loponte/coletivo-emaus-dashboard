@@ -18,7 +18,13 @@ const PRIO = { alta: C.red, alto: C.red, 'média': C.amber, 'medio': C.amber, 'm
 // Links pro painel da Loja Integrada (Plan 009). Só linka quando o id é numérico
 // (produtos com pid de sku/nome em vez de id não viram link, pra não criar link morto).
 const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
+/* Link do produto: ATIVO abre a página no SITE, INATIVO abre o cadastro na LI (pedido do
+   operador, 27/07). Quem DECIDE isso é o servidor (`produto_link()` em inc/util.php) e manda
+   pronto em `p.link` — assim a regra fica num lugar só e o front não precisa saber o path de
+   vitrine (que NÃO pode ser construído do apelido: dá 404).
+   Sem `link` (linha vinda do snapshot antigo) cai no cadastro da LI, o comportamento de antes. */
 const prodUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/catalogo/produto/${id}/editar` : null;
+const prodHref = (p) => (p && p.link) || prodUrl(p && p.produto_id);
 const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id}/detalhar` : null;
 const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
 
@@ -45,6 +51,7 @@ async function boot() {
     const res = await fetch('api/data.php?f=loja', { cache: 'no-store' });
     if (res.ok) LOJA = await res.json();
   } catch (_) { /* sem arquivo ainda */ }
+  await Promise.all([sobreporVendasVivo(), sobreporEstoqueVivo()]);
 
   if (!LOJA || LOJA.status !== 'ok') {
     renderAwaiting();
@@ -299,7 +306,7 @@ function renderMaisVendidos(win) {
 function prodRow(p, metric) {
   const val = metric === 'qty' ? `${nf(p.qty)} <span class="text-xs text-slate-400 font-normal">un.</span>` : brl(p.receita);
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), esc(p.nome || '—'))}</p>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodHref(p), esc(p.nome || '—'))}</p>
       <p class="text-[11px] text-slate-500">${esc(p.sku || '')}</p></div>
     <p class="font-display font-bold text-white tnum shrink-0">${val}</p></div>`;
 }
@@ -327,10 +334,57 @@ function renderActions(win) {
   });
 }
 
+/* Estoque do snapshot é do último run do collector (já chegou a 76 h de idade). A tabela
+   `produtos` do host é mantida pelo Webhook Produtos da Loja Integrada em tempo real, então
+   quando ela responde `ok` ela VENCE — mas só nos recortes que ela sabe calcular.
+   `parado` (tem estoque e não vende) depende de venda na janela, que é dado de PEDIDO:
+   continua vindo do snapshot. Qualquer falha aqui é silenciosa de propósito — o painel
+   segue mostrando o snapshot em vez de quebrar. (Plano 152) */
+/* Janelas de venda: o snapshot é do último run do collector no Mac; o sqlite do host tem os
+   pedidos em tempo real (webhook). Quando o endpoint responde, ele VENCE. (Plano 153)
+
+   ⚠️ Os números MUDAM ao trocar de fonte, e isso é intencional — o endpoint usa o
+   PEDIDO_PAGO_SQL (exclui cancelado, pendente E estorno), enquanto o collector excluía só
+   cancelado e portanto contava "Pagamento devolvido" como receita (~4,5% a mais em 90 d,
+   medido em 27/07). Guardamos `criterio` e `receita_estimada` para o painel poder ser
+   honesto sobre isso em vez de exibir precisão que não tem.
+
+   Qualquer falha é silenciosa de propósito: fica o snapshot em vez de tela quebrada. */
+async function sobreporVendasVivo() {
+  if (!LOJA || LOJA.status !== 'ok') return;
+  try {
+    const r = await fetch('api/loja_vendas.php', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.ok || !j.janelas) return;
+    // Só sobrepõe as janelas que vieram — não apaga do snapshot o que o endpoint não mandou.
+    LOJA.windows = Object.assign({}, LOJA.windows, j.janelas);
+    LOJA.vendas_fonte = {
+      fonte: j.fonte, generated_at: j.generated_at,
+      criterio: j.criterio, receita_estimada: j.receita_estimada,
+    };
+  } catch (_) { /* fica com o snapshot */ }
+}
+
+async function sobreporEstoqueVivo() {
+  if (!LOJA || LOJA.status !== 'ok') return;
+  try {
+    const r = await fetch('api/produtos.php?estoque=1', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.ok || !j.estoque) return;   // status 'awaiting' = webhook não cadastrado
+    LOJA.estoque = Object.assign({}, LOJA.estoque, {
+      zerado: j.estoque.zerado,
+      baixo: j.estoque.baixo,
+    });
+    LOJA.estoque_fonte = { fonte: j.fonte, generated_at: j.generated_at };
+  } catch (_) { /* fica com o snapshot */ }
+}
+
 // ---------- point-in-time (estoque, clientes, IA) ----------
 function stockRow(p, extra) {
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), esc(p.nome || '—'))}</p>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodHref(p), esc(p.nome || '—'))}</p>
       <p class="text-[11px] text-slate-500">${esc(p.sku || '')}</p></div>
     <p class="text-xs text-slate-300 tnum shrink-0">${extra}</p></div>`;
 }

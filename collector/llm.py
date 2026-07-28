@@ -36,6 +36,9 @@ if _ENV_FILE.exists():
 # CLAUDE_MODEL pode sobrescrever; o DEFAULT é sonnet-4-6 (pedido do operador: barato +
 # suficiente). Não depender de env no Actions → o default já é o que vai pra produção.
 _ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY")
+# API paga DESLIGADA por default — o texto de IA vem do Claude Code local pela skill
+# `painel-atualiza` (ver _call_ai). Religar: IA_VIA_API=1.
+_VIA_API = os.getenv("IA_VIA_API", "").strip() in ("1", "true", "sim", "yes")
 _CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6")
 _ANTHROPIC_API = "https://api.anthropic.com/v1/messages"
 # Esperas (segundos) entre tentativas do MESMO modelo — sobrecarga é transitória.
@@ -332,7 +335,17 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
 def _call_ai(prompt: str, schema: dict, temperature: float = 0.7,
              cache_prefix: str = "") -> tuple[dict | None, str]:
     """Provedor ÚNICO = Claude (Gemini removido). Devolve (parsed, motivo) ou (None, motivo).
-    `cache_prefix` = a voz da marca, prependada inline (sem cache no site — Plan 016)."""
+    `cache_prefix` = a voz da marca, prependada inline (sem cache no site — Plan 016).
+
+    A API PAGA está DESLIGADA por default (decisão do operador, 27/07/2026: "as atualizações
+    de i.a não é por api ... enquanto estamos testando, vamos usar sempre aqui"). O caminho
+    normal é a skill `painel-atualiza`: `--emit-ai` despeja os prompts sem chamar nada, o
+    Claude Code local (plano Max) gera, e `--apply-ai` injeta. Sem isto, todo run tentava a
+    API, tomava "Your credit balance is too low" e caía no fallback factual.
+    Religar é explícito: `IA_VIA_API=1` no ambiente ou em collector/.env."""
+    if not _VIA_API:
+        return None, ("API paga desligada (IA_VIA_API != 1) — o texto vem da skill "
+                      "painel-atualiza via --emit-ai/--apply-ai")
     parsed, why = _call_claude(prompt, schema, temperature, cache_prefix)
     if parsed is None:
         print(f"  IA[claude] indisponível: {why}", file=sys.stderr)
@@ -340,7 +353,8 @@ def _call_ai(prompt: str, schema: dict, temperature: float = 0.7,
 
 
 def _ai_health() -> dict:
-    return {"provider": "claude", "claude_key": bool(_ANTHROPIC_KEY), "claude_model": _CLAUDE_MODEL}
+    return {"provider": "claude", "claude_key": bool(_ANTHROPIC_KEY),
+            "claude_model": _CLAUDE_MODEL, "via_api": _VIA_API}
 
 
 def build_organico(analysis_windows: dict, profile: dict, demographics: dict) -> tuple[str, dict, str]:

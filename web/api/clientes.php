@@ -69,6 +69,13 @@ $params = [':de' => $de, ':ate' => $ate];
 
 // CTEs reaproveitados em 2 statements INDEPENDENTES (ver nota 3 acima — nunca
 // aninhar WITH dentro de FROM subquery).
+//
+// ⚠️ DIVERGÊNCIA CONSCIENTE, NÃO CONSERTAR SEM O OPERADOR: aqui o corte é só
+// `cancelado = 0`, enquanto metas.php/cupons.php/loja_vendas.php usam o PEDIDO_PAGO_SQL
+// (inc/clientes_db.php), que também exclui "aguardando pagamento"/"pagamento devolvido".
+// Ou seja: o "total gasto" desta aba conta pedido pendente, e a receita das outras não.
+// Trocar por PEDIDO_PAGO_SQL faria o gasto de cliente CAIR na tela — é mudança de número
+// que o operador tem que aprovar, não faxina de código. Deixado como estava de propósito.
 $cte = "
 WITH agg AS (
   SELECT p.cliente_id AS cid, COUNT(*) AS total_pedidos, SUM(p.valor_total) AS total_gasto,
