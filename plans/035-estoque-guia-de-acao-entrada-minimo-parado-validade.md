@@ -1,5 +1,12 @@
 # Plan 035: Estoque como guia de ação — data de entrada/reposição, estoque mínimo (alerta), produto parado→conteúdo, "validade"
 
+> **🔁 Atualização 2026-07-07 (reescopo obrigatório antes de executar)** — O Plano 051 (já no
+> main) tornou produto/estoque **somente-leitura**: `loja_write.php` dá 403 nas 5 ações de produto
+> e a aba Estoque saiu da Gestão. Toda a parte de **ESCRITA** deste plano morre. Reescopar para
+> **guia de LEITURA**: sinais visuais de "parado→vira conteúdo", validade, estoque mínimo (alerta)
+> e data de entrada/reposição — **sem** nenhum botão que altere estoque na LI. O 032, do qual este
+> plano dependia, está **SUPERSEDED** pelo 051. Releia os Steps por essa lente antes de começar.
+
 > **Executor instructions**: Siga passo a passo, rode cada verificação, e em
 > qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
 >

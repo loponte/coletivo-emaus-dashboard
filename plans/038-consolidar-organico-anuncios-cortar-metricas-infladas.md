@@ -1,5 +1,11 @@
 # Plan 038: Consolidar Orgânico + Anúncios numa visão só + cortar métricas infladas
 
+> **📍 Estado 2026-07-07** — Ainda **AUSENTE** no main: Orgânico (`index.php`) e Anúncios
+> (`anuncios.php`) seguem em duas páginas; comentários/compartilhamentos ainda coletados e
+> `shares` ainda pesa no score de "bombaram" (`collect.py:437`); não há limiar de ~3%. Ao
+> consolidar, **respeitar os papéis** (Plano 047, já no main): o papel `social` enxerga só a
+> aba Tráfego×Vendas. Sequência: **038 (visão) antes do 045 (dado)**.
+
 > **⚠️ ESCOPO — não confundir com o 045 (esclarecido 2026-07-03).** Este plano (a) junta
 > Orgânico+Anúncios numa *visão* e (b) tira métricas infladas *da UI* (impulsionadas/
 > comentários/compartilhamentos como card-chave). Ele **NÃO** descontamina o número do

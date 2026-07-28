@@ -1,7 +1,9 @@
 # Plan 042: Conteúdo — Top-5 vídeos de maior retenção (guia da linha editorial) + mix Monoflow 70/20/10 (30–40s)
 
-> **Executor instructions**: Siga passo a passo, rode cada verificação, e em
-> qualquer "STOP condition" pare e reporte. Ao terminar, atualize `plans/README.md`.
+> **📍 Estado 2026-07-07 — AUSENTE.** Confirmado: o "best" de retenção ainda é cortado em 3
+> (`analyze.py:291,294` → `[:3]`) e o front só renderiza `weakest` (não há lista/elemento do top-5);
+> zero ocorrências de Monoflow/70-20-10 no código. **Fazer junto do Plano 036** (mesmo `analyze.py`;
+> o 036 traz a padronização 30–40s, que casa com o mix Monoflow 30–40s deste plano).
 >
 > **Drift check (rode primeiro)**:
 > `cd dashboard && git diff --stat b170921..HEAD -- collector/analyze.py web/app-organico.js web/index.php`
