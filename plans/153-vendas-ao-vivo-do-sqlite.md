@@ -124,6 +124,42 @@ As 5 janelas da página Loja vêm do sqlite em tempo real, batem com o collector
 de paridade, o fallback pro snapshot está provado, e a linha 153 do `plans/README.md` está
 atualizada.
 
+## EXECUTADO em 2026-07-27 — e o que a execução descobriu
+
+No ar em produção (deploy cirúrgico, produção conferida byte-a-byte antes e depois).
+`deploy/test-loja-vendas.sh` (15 checks) + `deploy/test-item-preco.php` (16 checks), 3 de 4
+mutações pegas (a do `'-3 hours'` está documentada como limite no próprio teste).
+
+### O Passo 2 saiu MELHOR que o planejado
+O payload do webhook de pedido **traz `preco_venda`/`preco_subtotal`/`produto_id` por item** —
+não era preciso escolher entre "estimado a preço de hoje" e "mudar o webhook": era só passar a
+guardar. Feito. A receita por produto fica exata daqui pra frente; o passado sai marcado em
+`receita_estimada.a_preco_de_hoje`.
+
+### A migração é PREGUIÇOSA (e isso é intencional)
+`_pedido_itens_tem_preco()` roda no caminho de ESCRITA, ou seja o `ALTER TABLE` só acontece
+quando o próximo pedido chegar pelo webhook. Verificado em produção logo após o deploy: as
+colunas ainda **não** existiam, porque nenhum pedido tinha chegado desde então. Não é erro —
+`ALTER TABLE ADD COLUMN` no SQLite é O(1) (metadado), e forçar antes exigiria baixar/subir um
+banco de 57 MB com corrida contra o webhook. **Não "conserte" isso com um round-trip de banco.**
+
+### ⚠️ ACHADO NOVO: `pedidos.data_criacao` mistura FUSO
+Linhas gravadas pelo **webhook** guardam `substr(payload.data_criacao, 0, 19)`, e a LI manda em
+**UTC** (`...Z`) — então essas linhas são UTC. As linhas do **seed por XLSX** (`_mdy_to_iso`)
+são hora **local**. Uma coluna, dois fusos. O `metas.php` assume local (usa `'-3 hours'`), o
+que erra ~3 h nas linhas de webhook — só importa em fronteira de dia, mas é dívida real.
+Este endpoint segue a MESMA convenção do `metas.php` de propósito (consistência entre as
+páginas vale mais que estar isoladamente certo). **Consertar de verdade = normalizar a coluna,
+o que muda número em Metas/Cupons/Loja de uma vez → decisão do operador.**
+
+### ⚠️ ACHADO NOVO: webhook de PRODUTO não parece disparar por VENDA
+O pedido 71530 entrou às 23:39 de 27/07 (webhook de pedido OK) e **nenhum** hook de produto
+chegou depois. Ou seja: baixa de estoque por venda não notifica; o webhook de produto responde
+a **edição de catálogo**. Consequência prática: `produtos.estoque_quantidade` fica fresco para
+o que o colaborador edita, mas **não** acompanha o estoque consumido por venda. Se isso
+importar, a saída é cruzar com `pedido_itens` (o dado existe) — não é re-puxar a API.
+Observação de ~15 min; não é prova definitiva de que nunca dispara.
+
 ## Fora de escopo
 
 - Refatorar `loja_analyze.py` para ler do banco (rejeitado acima — muito custo, pouco ganho).
