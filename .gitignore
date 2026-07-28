@@ -107,3 +107,15 @@ whatsapp-bot/auth*/
 whatsapp-bot/data*/
 whatsapp-bot/cli-workdir/
 **/creds.json
+
+# Saída do extrai_li_para_shopify.py (1,9 MB, produto/sku/descrição, sem PII). Local, como
+# os irmãos shopify_payloads/shopify_carga/shopify_colecoes — o comentário do bloco acima já
+# tratava este arquivo como local, só faltava a linha.
+collector/data/li_para_shopify.json
+
+# Scaffold do Shopify CLI: o .shopify/ é cache de projeto (o próprio CLI escreve um
+# `.gitignore` com `*` lá dentro). Versionamos só o shopify.app.toml.
+shopify-app/.shopify/
+
+# Config de editor, não é do projeto.
+.vscode/
