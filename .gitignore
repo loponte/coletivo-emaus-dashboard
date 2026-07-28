@@ -70,6 +70,10 @@ automation/.last_refresh
 # Logs de navegador da CLI do playwright. Pasta (com a barra), não sufixo: neste repo
 # `*.db` já deixou escapar `.db-wal`/`.db-shm` por casar só o sufixo exato.
 .playwright-cli/
+# Banco de memória do plugin cowork-mem. O plugin grava project-local (aqui), não em ~/.claude.
+# A PASTA, e não só o `.db`: o `*.db` acima casa por sufixo EXATO, então `memory.db-wal`,
+# `-shm` e qualquer export `.json` escapavam — mesmo furo já documentado nos bancos sqlite.
+.cowork-mem/
 
 plans
 # Backup físico local do single-page (snapshot; também há tag pre-multipage + branch backup/single-page)
