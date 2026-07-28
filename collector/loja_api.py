@@ -582,8 +582,35 @@ def fetch_catalog() -> dict:
         cat[pid] = {"nome": p.get("nome") or "(sem nome)", "sku": p.get("sku") or "",
                     "cheio": pr.get("cheio", 0.0), "promocional": pr.get("promocional", 0.0),
                     "ativo": bool(p.get("ativo")), "apelido": p.get("apelido") or "",
+                    # `url` é o ÚNICO link de vitrine confiável. NÃO construa a partir do
+                    # `apelido`: medido 27/07 que os dois DIVERGEM e o apelido dá 404 —
+                    # apelido '/jaqueta-cristo-black-20' vs url '/jaqueta-cristo-black-2-0',
+                    # apelido '/camiseta-street-jesus-is-king-caramelo' vs url
+                    # '/camiseta-street-jesus-is-king'. E não existe forma por id
+                    # (`/produto/<id>`, `/produto/<id>.html` e `/<id>` todos dão 404).
+                    "url": p.get("url") or "",
                     "cats": [_last_seg(u) for u in (p.get("categorias") or []) if _last_seg(u)]}
     return cat
+
+
+def fetch_vitrine() -> dict:
+    """{produto_id: {url, ativo, removido}} — só a listagem `produto/`, SEM preço (Plano 153).
+
+    Existe separado do `fetch_catalog()` porque aquele também varre `produto_preco/` e ainda
+    faz GET individual dos ~4.500 que a paginação de preço perde — passa de 2 min. Aqui são
+    ~306 páginas em 8 workers: 43 s medidos para os 15.294.
+
+    Devolve os TRÊS campos que decidem o link do produto, do mesmo request:
+      · `url` — o ÚNICO link de vitrine confiável. Não construa do `apelido` (divergem, dá
+        404) nem por id (`/produto/<id>` e variantes: 404). Ver fetch_catalog.
+      · `removido` — o `catalog` cacheado NÃO tem esse campo, e sem ele produto DELETADO era
+        semeado como vivo: aparecia no índice do painel e o link dava 404 (medido 27/07 em
+        'MOLETOM MASCULINO LONGLINE HOLY' e 'ATACADO POLIANA', ambos `removido: true`).
+      · `ativo` — fresco, porque o cache pode ter horas de idade."""
+    return {str(p["id"]): {"url": p.get("url") or "",
+                           "ativo": bool(p.get("ativo")),
+                           "removido": bool(p.get("removido"))}
+            for p in _fetch_all_parallel("produto/") if p.get("id") is not None}
 
 
 def fetch_categorias() -> dict:

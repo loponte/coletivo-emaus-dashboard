@@ -92,13 +92,15 @@ $out = [
 // ---- modo índice: o substituto do produtos_index (4 campos, nada mais) ----
 if (!empty($_GET['indice'])) {
   $rows = $pdo->query("
-    SELECT id, nome, sku, ativo FROM produtos
+    SELECT id, nome, sku, ativo, canonical_path FROM produtos
     WHERE $VIVO $ATIVO $FILTRO_INDICE ORDER BY nome
   ")->fetchAll();
   // O PDO do SQLite devolve tudo string; o front faz `!!e.ativo` e String(e.id).
+  // `link`: ativo → site, inativo → LI. Regra única em inc/util.php (produto_link).
   $out['produtos'] = array_map(static fn(array $r): array => [
     'id' => (int) $r['id'], 'nome' => $r['nome'],
     'sku' => $r['sku'], 'ativo' => (int) $r['ativo'],
+    'link' => produto_link((int) $r['id'], $r['canonical_path'], (int) $r['ativo']),
   ], $rows);
 }
 
@@ -113,12 +115,13 @@ if (!empty($_GET['estoque'])) {
      o stockRow() do app-loja.js já renderiza isso, então o front só troca a fonte e não
      precisa de camada de conversão. Mudar estes nomes quebra o painel silenciosamente.
      LIMIT 20 = o mesmo corte do collector (`zerado[:20]`), e o painel só mostra 8. */
-  $sel = "SELECT id, nome, sku, estoque_quantidade FROM produtos
+  $sel = "SELECT id, nome, sku, estoque_quantidade, canonical_path, ativo FROM produtos
           WHERE $VIVO AND ativo = 1 AND estoque_quantidade IS NOT NULL";
   $recorta = static function (array $rows): array {
     return array_map(static fn(array $r): array => [
       'produto_id' => (string) $r['id'], 'nome' => $r['nome'],
       'sku' => $r['sku'], 'estoque' => (int) $r['estoque_quantidade'],
+      'link' => produto_link((int) $r['id'], $r['canonical_path'], (int) $r['ativo']),
     ], $rows);
   };
   $out['estoque'] = [

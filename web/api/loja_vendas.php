@@ -65,6 +65,9 @@ $limpo = static fn(string $col): string => "NULLIF(NULLIF(TRIM($col), ''), '(sem
 $nomeCatalogo = $temProdutos ? "COALESCE(MAX({$limpo('pp.nome')}), MAX({$limpo('pr.nome')}))" : "NULL";
 // produto_id: o do PAI é o que o painel linka (a página do produto na LI é a do pai).
 $idCatalogo = $temProdutos ? "COALESCE(MAX(pp.id), MAX(pr.id))" : "NULL";
+// Link de vitrine + `ativo`: também do PAI (é ele que tem página pública). Ver produto_link().
+$pathCatalogo = $temProdutos ? "COALESCE(MAX(pp.canonical_path), MAX(pr.canonical_path))" : "NULL";
+$ativoCatalogo = $temProdutos ? "COALESCE(MAX(pp.ativo), MAX(pr.ativo))" : "NULL";
 /* `produto_id` entrou na MESMA migração que os preços, então $temPreco também responde por
    ela. Referenciar `i.produto_id` sem este guard derruba a página inteira num banco
    pré-migração — que é o estado do banco do Mac e era o de produção. */
@@ -130,6 +133,8 @@ foreach ($janelas as $chave => $dias) {
     SELECT i.sku AS sku,
            COALESCE($nomeCatalogo, MAX(i.nome_produto)) AS nome,
            CAST(COALESCE($idCatalogo, $idItem) AS TEXT) AS produto_id,
+           $pathCatalogo AS canonical_path,
+           $ativoCatalogo AS ativo,
            CAST(COALESCE(SUM(i.quantidade), 0) AS INTEGER) AS qty,
            ROUND(COALESCE(SUM($receitaItem), 0), 2) AS receita,
            SUM(CASE WHEN $estimadaItem THEN 1 ELSE 0 END) AS estimadas,
@@ -143,9 +148,12 @@ foreach ($janelas as $chave => $dias) {
   $porSku = $pdo->query($sqlProd)->fetchAll();
   foreach ($porSku as $r) { $estimadas += (int) $r['estimadas']; $totalLinhas += (int) $r['linhas']; }
 
+  // `link`: ativo → site, inativo → LI. Regra única em inc/util.php (produto_link).
   $limpa = static fn(array $r): array => [
     'nome' => $r['nome'], 'sku' => $r['sku'], 'qty' => (int) $r['qty'],
     'receita' => (float) $r['receita'], 'produto_id' => $r['produto_id'],
+    'link' => produto_link($r['produto_id'] !== null ? (int) $r['produto_id'] : null,
+                           $r['canonical_path'] ?? null, (int) ($r['ativo'] ?? 0)),
   ];
   $porQty = $porSku;
   usort($porQty, static fn($a, $b) => (int) $b['qty'] <=> (int) $a['qty']);

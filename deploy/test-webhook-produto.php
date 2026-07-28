@@ -104,6 +104,21 @@ clientes_db_upsert_webhook_produto($pdo, [produto(['id' => 20, 'estoque_quantida
 check('estoque null preservado como NULL (nao 0)',
       $pdo->query("SELECT estoque_quantidade FROM produtos WHERE id=20")->fetchColumn(), null);
 
+// ---- 10. `canonical_path` (o link do produto) sobrevive a hook PARCIAL -----------------
+// Ele decide se o clique vai pro SITE ou pro painel da LI. Um payload sem o campo apagaria
+// o link bom e o produto passaria a abrir no admin sem ninguém notar.
+$pdo = novoPdo();
+clientes_db_upsert_webhook_produto($pdo, [produto(['id' => 30, 'canonical_path' => '/peca-x'])]);
+clientes_db_upsert_webhook_produto($pdo, [produto(['id' => 30, 'canonical_path' => null,
+                                                   'data_modificacao' => '2026-07-27T12:00:00.000Z'])]);
+check('hook sem canonical_path PRESERVA o link',
+      $pdo->query("SELECT canonical_path FROM produtos WHERE id=30")->fetchColumn(), '/peca-x');
+// ...mas um path NOVO (slug mudou na LI) tem que vencer.
+clientes_db_upsert_webhook_produto($pdo, [produto(['id' => 30, 'canonical_path' => '/peca-x-2',
+                                                   'data_modificacao' => '2026-07-27T13:00:00.000Z'])]);
+check('canonical_path novo VENCE o antigo',
+      $pdo->query("SELECT canonical_path FROM produtos WHERE id=30")->fetchColumn(), '/peca-x-2');
+
 echo $falhas === 0
   ? "test-webhook-produto: TODOS OS CHECKS PASSARAM\n"
   : "test-webhook-produto: $falhas CHECK(S) FALHARAM\n";

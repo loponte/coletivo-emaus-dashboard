@@ -41,6 +41,56 @@ function clientes_db(): ?PDO {
   return $pdo;
 }
 
+/* Data da LI -> hora LOCAL (America/Sao_Paulo), o fuso em que TODO o resto da coluna
+ * `pedidos.data_criacao` já está (Plano 153, autorizado pelo operador).
+ *
+ * Medido em 27/07/2026 contra produção, comparando o mesmo pedido nas duas fontes:
+ *   pedido 71530 -> API da LI: 20:39:52 (local)  ·  host gravou: 23:39:52  (+3 h)
+ *   pedido 71529 -> API: 19:04:49  ·  host: 22:04:49  (+3 h)
+ *   pedido 71527 -> API: 17:00:33  ·  host: 20:00:33  (+3 h)
+ * Ou seja: o WEBHOOK manda UTC (sufixo 'Z'), a API da LI manda LOCAL (sem marcador). O
+ * `substr(...,0,19)` de antes cortava o 'Z' e gravava UTC como se fosse local — 268 linhas
+ * 3 h adiantadas no meio de 70.316 corretas, e o metas.php/loja_vendas.php assumem local.
+ *
+ * `new DateTime($v, $tz)` resolve os DOIS casos sem `if`: o 2º argumento é usado SÓ quando a
+ * string não traz fuso, então 'Z' converte e string nua é lida como local (não desloca).
+ * O fuso vai EXPLÍCITO de propósito: depender do default do PHP fazia a string nua ser lida
+ * como UTC quando o bootstrap.php não estava carregado — foi assim que o
+ * deploy/test-item-preco.php pegou 14:09 no lugar de 17:09. Não troque por regex de string. */
+function _li_data_local(?string $v): ?string {
+  $v = trim((string)$v);
+  if ($v === '') return null;
+  try {
+    $tz = new DateTimeZone('America/Sao_Paulo');
+    return (new DateTime($v, $tz))->setTimezone($tz)->format('Y-m-d\TH:i:s');
+  } catch (Throwable $e) {
+    return substr($v, 0, 19);   // formato inesperado: guarda como vinha, nunca perde o pedido
+  }
+}
+
+/* Conserta, UMA vez, as linhas que já entraram em UTC (Plano 153).
+ *
+ * Marcado em `PRAGMA user_version` (era 0 nos dois bancos, verificado): sem marcador, rodar
+ * duas vezes tiraria 6 h. `strftime` com 'T' explícito porque o `datetime()` do SQLite
+ * devolve com ESPAÇO no lugar do T e quebraria o formato da coluna.
+ *
+ * Só `origem='webhook'`: as linhas de 'api' e 'seed' JÁ são locais. E só elas são de 2026,
+ * então -3 h é seguro — o Brasil não tem horário de verão desde 2019, e as linhas antigas
+ * (que poderiam ser UTC-2 no verão) não são tocadas. */
+function _normaliza_fuso_pedidos(PDO $pdo): void {
+  try {
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() >= 1) return;
+    $n = $pdo->exec("UPDATE pedidos
+                     SET data_criacao = strftime('%Y-%m-%dT%H:%M:%S', data_criacao, '-3 hours')
+                     WHERE origem = 'webhook' AND data_criacao IS NOT NULL");
+    $pdo->exec('PRAGMA user_version = 1');
+    if ($n) audit('fuso_pedidos_normalizado', null, "linhas=$n (webhook UTC -> local)");
+  } catch (Throwable $e) {
+    // Nunca derrubar o webhook por causa disto: pedido gravado com 3 h de erro é muito
+    // melhor que pedido perdido. Fica para a próxima entrega tentar.
+  }
+}
+
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
  *
  * Existe porque `CREATE TABLE IF NOT EXISTS` **não acrescenta coluna em tabela que já
@@ -125,7 +175,11 @@ function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
       ativo=excluded.ativo, removido=excluded.removido, disponivel=excluded.disponivel,
       preco_cheio=excluded.preco_cheio, preco_promocional=excluded.preco_promocional,
       preco_venda=excluded.preco_venda, estoque_quantidade=excluded.estoque_quantidade,
-      canonical_path=excluded.canonical_path,
+      /* COALESCE só aqui: `canonical_path` é o que decide se o clique vai pro SITE ou pro
+         painel da LI, e um payload sem o campo apagaria o link bom — o produto passaria a
+         abrir no admin sem ninguém notar. Valor NOVO (slug mudou) continua vencendo; só
+         AUSENTE preserva. Nos outros campos NULL é informação (estoque nulo ≠ zero). */
+      canonical_path=COALESCE(excluded.canonical_path, produtos.canonical_path),
       data_modificacao=excluded.data_modificacao, origem='webhook',
       updated_at=datetime('now')
     WHERE excluded.data_modificacao > COALESCE(produtos.data_modificacao, '')";
@@ -177,6 +231,7 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
      `static` da função continuaria dizendo que a coluna existe — e aí os INSERT seguintes
      deste mesmo processo apontariam para coluna inexistente. Migrar antes de abrir. */
   $comPreco = _pedido_itens_tem_preco($pdo);
+  _normaliza_fuso_pedidos($pdo);   // uma vez só, marcado em PRAGMA user_version
 
   /* Transação: os itens são regravados com DELETE + N×INSERT. Sem isto, falha no meio
      (timeout do PHP, disco) persiste o pedido COM ZERO ITENS — e o merge não conserta
@@ -223,7 +278,7 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
     ]);
   }
 
-  $dataCriacao = isset($payload['data_criacao']) ? substr((string)$payload['data_criacao'], 0, 19) : null;
+  $dataCriacao = _li_data_local($payload['data_criacao'] ?? null);   // UTC do webhook -> local
   $situNome = $situacao['nome'] ?? null;
   $cancelado = !empty($situacao['cancelado']) ? 1 : 0;
   $formaPag = $pag0['forma_pagamento']['nome'] ?? null;

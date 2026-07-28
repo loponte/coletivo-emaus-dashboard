@@ -18,7 +18,13 @@ const PRIO = { alta: C.red, alto: C.red, 'média': C.amber, 'medio': C.amber, 'm
 // Links pro painel da Loja Integrada (Plan 009). Só linka quando o id é numérico
 // (produtos com pid de sku/nome em vez de id não viram link, pra não criar link morto).
 const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
+/* Link do produto: ATIVO abre a página no SITE, INATIVO abre o cadastro na LI (pedido do
+   operador, 27/07). Quem DECIDE isso é o servidor (`produto_link()` em inc/util.php) e manda
+   pronto em `p.link` — assim a regra fica num lugar só e o front não precisa saber o path de
+   vitrine (que NÃO pode ser construído do apelido: dá 404).
+   Sem `link` (linha vinda do snapshot antigo) cai no cadastro da LI, o comportamento de antes. */
 const prodUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/catalogo/produto/${id}/editar` : null;
+const prodHref = (p) => (p && p.link) || prodUrl(p && p.produto_id);
 const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id}/detalhar` : null;
 const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
 
@@ -300,7 +306,7 @@ function renderMaisVendidos(win) {
 function prodRow(p, metric) {
   const val = metric === 'qty' ? `${nf(p.qty)} <span class="text-xs text-slate-400 font-normal">un.</span>` : brl(p.receita);
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), esc(p.nome || '—'))}</p>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodHref(p), esc(p.nome || '—'))}</p>
       <p class="text-[11px] text-slate-500">${esc(p.sku || '')}</p></div>
     <p class="font-display font-bold text-white tnum shrink-0">${val}</p></div>`;
 }
@@ -378,7 +384,7 @@ async function sobreporEstoqueVivo() {
 // ---------- point-in-time (estoque, clientes, IA) ----------
 function stockRow(p, extra) {
   return `<div class="flex items-center gap-3">
-    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodUrl(p.produto_id), esc(p.nome || '—'))}</p>
+    <div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${liLink(prodHref(p), esc(p.nome || '—'))}</p>
       <p class="text-[11px] text-slate-500">${esc(p.sku || '')}</p></div>
     <p class="text-xs text-slate-300 tnum shrink-0">${extra}</p></div>`;
 }

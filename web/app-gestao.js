@@ -93,8 +93,25 @@ function buscarIndice(q, limit) {
 function idxToEstoqueParent(e) {
   return { baseSku: baseSku(e.sku) || e.sku, nome: e.nome, sku: e.sku, filhosSnap: [{ produto_id: String(e.id), sku: e.sku, nome: e.nome, estoque: null }] };
 }
+/* Ícone de link do produto (pedido do operador, 27/07): ATIVO abre a página no SITE,
+   INATIVO abre o cadastro na LI. Quem DECIDE é o servidor (`produto_link()` em inc/util.php)
+   e manda pronto em `link`; sem ele cai no cadastro da LI, como era antes.
+   Ícone SEPARADO em vez de linkar o nome de propósito: o nome é o botão que EXPANDE o estoque
+   por tamanho, e transformá-lo em link mataria essa função. Mesmo idioma do link de cliente. */
+function prodLinkIcone(p) {
+  const href = (p && p.link) || (/^\d+$/.test(String(p && p.produto_id || ''))
+    ? `${LI_BASE}/catalogo/produto/${p.produto_id}/editar` : null);
+  if (!href) return '';
+  const titulo = p.ativo ? 'Abrir no site' : 'Abrir cadastro na Loja Integrada';
+  return `<a href="${href}" target="_blank" rel="noopener noreferrer" title="${titulo}"
+    class="shrink-0 p-1 rounded hover:bg-ink-700/40" aria-label="${titulo}"
+    ><i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-500 hover:text-brand-cyan"></i></a>`;
+}
+
 function idxToProdutoRow(e) {
-  return { produto_id: String(e.id), nome: e.nome, sku: e.sku, ativo: !!e.ativo, comVariacao: true, filhos: [] };
+  // `link` vem do api/produtos.php (índice ao vivo); undefined quando a linha veio do snapshot.
+  return { produto_id: String(e.id), nome: e.nome, sku: e.sku, ativo: !!e.ativo,
+           link: e.link || null, comVariacao: true, filhos: [] };
 }
 // como idxToProdutoRow, mas confirma 'ativo' ao vivo — o índice (produtos_index) é
 // snapshot do catálogo cacheado por até 7 dias no collector (CATALOG_TTL_DAYS), e o
@@ -1374,6 +1391,7 @@ function drawProdutos(rows) {
             <span class="block text-[11px] text-slate-500">${esc(p.sku)}${p.comVariacao ? ' · com variações' : ''}</span></span>
         </button>
         <span class="prod-status">${p.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</span>
+        ${prodLinkIcone(p)}
         <span class="es-tot text-[11px] text-slate-500 tnum w-20 text-right shrink-0">…</span>
       </div>
       <div class="prod-detail hidden pb-3 px-2"></div>

@@ -146,12 +146,38 @@ def migrar_colunas(conn: sqlite3.Connection) -> list[str]:
     return feitos
 
 
+def normaliza_fuso_pedidos(conn: sqlite3.Connection) -> int:
+    """Espelho de `_normaliza_fuso_pedidos()` do web/inc/clientes_db.php (Plano 153).
+
+    O webhook da LI manda `data_criacao` em UTC (sufixo 'Z') e a API manda em hora LOCAL sem
+    marcador — medido em 27/07/2026 comparando o mesmo pedido nas duas fontes: +3 h exatas.
+    A coluna é LOCAL (metas.php/loja_vendas.php assumem isso), então as linhas de webhook que
+    já entraram cruas precisam de -3 h, UMA vez.
+
+    Marcado em `PRAGMA user_version` (era 0 nos dois bancos): sem isso, rodar de novo tiraria
+    6 h. `strftime` com 'T' explícito porque o `datetime()` do SQLite devolve com ESPAÇO.
+    Só toca `origem='webhook'` — 'api' e 'seed' já são locais, e são as antigas (pré-2019
+    poderiam ter horário de verão; não são tocadas).
+
+    O banco LOCAL não recebe webhook, então aqui é no-op — existe para os dois lados ficarem
+    na mesma versão de schema e para o caso de um banco do host ser aberto por aqui."""
+    if conn.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return 0
+    cur = conn.execute(
+        "UPDATE pedidos SET data_criacao = strftime('%Y-%m-%dT%H:%M:%S', data_criacao, '-3 hours') "
+        "WHERE origem = 'webhook' AND data_criacao IS NOT NULL")
+    conn.execute("PRAGMA user_version = 1")
+    conn.commit()
+    return cur.rowcount or 0
+
+
 def connect(path: Path = DB_PATH) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=30)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
     migrar_colunas(conn)
+    normaliza_fuso_pedidos(conn)
     return conn
 
 

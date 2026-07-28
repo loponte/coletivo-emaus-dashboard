@@ -84,6 +84,20 @@ def _mapa_pai(catalog: dict) -> dict[str, int]:
     return pais
 
 
+def _path_da_url(url: str) -> str | None:
+    """Extrai o PATH da url de vitrine ('https://www.coletivoemaus.com/x' -> '/x').
+
+    Guardamos o path, não a URL inteira, porque é o que o Webhook Produtos manda em
+    `canonical_path` — as duas fontes têm que caber na mesma coluna. O domínio é do front.
+    ⚠️ NÃO construir esse path a partir do `apelido`: eles DIVERGEM (medido 27/07 — apelido
+    '/jaqueta-cristo-black-20' vs url real '/jaqueta-cristo-black-2-0'), e o apelido dá 404."""
+    u = (url or "").strip()
+    if not u:
+        return None
+    p = re.sub(r"^https?://[^/]+", "", u)
+    return p or None
+
+
 def monta_payload(catalog: dict, stock: dict, sentinela: str = SENTINELA) -> list[dict]:
     """Converte o catálogo cacheado para o formato do Webhook Produtos da LI."""
     pais = _mapa_pai(catalog)
@@ -102,11 +116,12 @@ def monta_payload(catalog: dict, stock: dict, sentinela: str = SENTINELA) -> lis
             "nome": m.get("nome"),
             "sku": m.get("sku"),
             "ativo": bool(m.get("ativo")),
-            "removido": False,
+            "removido": bool(m.get("removido")),
             "preco_cheio": cheio,
             "preco_promocional": promo,
             "preco_venda": promo if promo else cheio,
             "estoque_quantidade": stock.get(str(pid)),
+            "canonical_path": _path_da_url(m.get("url") or ""),
             "data_modificacao": sentinela,
         })
     return out
@@ -121,6 +136,8 @@ def main() -> int:
     ap.add_argument("--lote", type=int, default=400, help="produtos por POST (default 400)")
     ap.add_argument("--sem-estoque", action="store_true",
                     help="não chama fetch_stock() (semeia só catálogo/preço)")
+    ap.add_argument("--sem-url", action="store_true",
+                    help="não busca a vitrine (url/ativo/removido) — semeia só do cache")
     ap.add_argument("--sentinela", default=SENTINELA,
                     help="data_modificacao da semente. Só mexa para CORRIGIR linhas já "
                          "semeadas com valor errado: o dedup ignora data igual, então "
@@ -160,10 +177,34 @@ def main() -> int:
         except Exception as exc:
             print(f"  [estoque] falhou, semeando sem ele: {exc}", file=sys.stderr)
 
+    # `url` (link de vitrine) só existe no cache depois do Plano 153. Sem ele o painel não
+    # consegue linkar o produto no site — e construir do `apelido` dá 404. Se faltar, resync.
+    tem_url = any(isinstance(m, dict) and m.get("url") for m in catalog.values())
+    if not tem_url and not args.sem_url:
+        try:
+            import loja_api
+            print("· cache sem `url` — buscando vitrine (url + ativo + removido, sem preço)...")
+            viv = loja_api.fetch_vitrine()
+            for pid, v in viv.items():
+                if isinstance(catalog.get(pid), dict):
+                    # `ativo`/`removido` FRESCOS vencem o cache: o cache não tem `removido`
+                    # (produto deletado era semeado como vivo, entrava no índice e o link
+                    # dava 404) e o `ativo` dele pode ter horas.
+                    catalog[pid].update(url=v["url"], ativo=v["ativo"], removido=v["removido"])
+            rem = sum(1 for v in viv.values() if v["removido"])
+            print(f"  vitrine: {len(viv)} produtos · {sum(1 for v in viv.values() if v['url'])} "
+                  f"com link · {rem} REMOVIDOS (não vão para o índice)")
+        except Exception as exc:
+            print(f"  [url] falhou, semeando sem link de vitrine: {exc}", file=sys.stderr)
+    elif not tem_url:
+        print("· `url` ausente e --sem-url pedido: produto ATIVO vai linkar na LI, não no site")
+
     payload = monta_payload(catalog, stock, args.sentinela)
     com_estoque = sum(1 for p in payload if p["estoque_quantidade"] is not None)
+    com_link = sum(1 for p in payload if p["canonical_path"])
     ativos = sum(1 for p in payload if p["ativo"])
-    print(f"· payload: {len(payload)} produtos · {ativos} ativos · {com_estoque} com estoque conhecido")
+    print(f"· payload: {len(payload)} produtos · {ativos} ativos · {com_estoque} com estoque "
+          f"· {com_link} com link de vitrine")
 
     if not args.aplicar:
         print("\n(simulação — nada enviado). Exemplo do 1º item:")

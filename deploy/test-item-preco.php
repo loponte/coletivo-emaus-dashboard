@@ -91,6 +91,47 @@ $pdo->exec("INSERT INTO pedidos (numero, situacao, cancelado, valor_total) VALUE
 $pagos = $pdo->query("SELECT group_concat(numero) FROM pedidos WHERE " . PEDIDO_PAGO_SQL . " AND numero BETWEEN 100 AND 199")->fetchColumn();
 check('conta pago e entregue, exclui cancelado e aguardando', $pagos, '100,103');
 
+// ---- 6. FUSO: webhook manda UTC ('Z'), a coluna é LOCAL -------------------------------
+// Medido em produção: o mesmo pedido saía 3 h adiantado (71530 -> API 20:39, host 23:39).
+$pdo = pdoAntigo();
+clientes_db_upsert_webhook_pedido($pdo, [
+  'numero' => 900, 'situacao' => ['nome' => 'Pedido Pago'],
+  'data_criacao' => '2026-07-27T23:39:52.404145Z',   // UTC, como a LI manda no webhook
+]);
+check('UTC do webhook gravado em hora LOCAL (-3h)',
+      $pdo->query("SELECT data_criacao FROM pedidos WHERE numero=900")->fetchColumn(),
+      '2026-07-27T20:39:52');
+// Data SEM marcador de fuso (formato da API da LI) NÃO pode ser deslocada.
+clientes_db_upsert_webhook_pedido($pdo, [
+  'numero' => 901, 'situacao' => ['nome' => 'Pedido Pago'],
+  'data_criacao' => '2026-07-27T17:09:22.257375',
+]);
+check('data sem fuso fica como veio (a API da LI ja manda local)',
+      $pdo->query("SELECT data_criacao FROM pedidos WHERE numero=901")->fetchColumn(),
+      '2026-07-27T17:09:22');
+
+// ---- 7. a normalização das linhas ANTIGAS roda UMA vez --------------------------------
+// Sem o marcador em PRAGMA user_version, rodar de novo tiraria 6 h em vez de 3.
+$pdo = pdoAntigo();
+$pdo->exec("INSERT INTO pedidos (numero, situacao, cancelado, origem, data_criacao) VALUES
+  (910,'Pedido Pago',0,'webhook','2026-07-27T23:39:52'),
+  (911,'Pedido Pago',0,'api','2026-07-27T17:09:22'),
+  (912,'Pedido Pago',0,'seed','2020-09-21T00:09:50')");
+_normaliza_fuso_pedidos($pdo);
+check('linha de webhook corrigida (-3h)',
+      $pdo->query("SELECT data_criacao FROM pedidos WHERE numero=910")->fetchColumn(), '2026-07-27T20:39:52');
+check('linha de api NAO tocada (ja era local)',
+      $pdo->query("SELECT data_criacao FROM pedidos WHERE numero=911")->fetchColumn(), '2026-07-27T17:09:22');
+check('linha de seed NAO tocada',
+      $pdo->query("SELECT data_criacao FROM pedidos WHERE numero=912")->fetchColumn(), '2020-09-21T00:09:50');
+check('user_version marcado', (int) $pdo->query('PRAGMA user_version')->fetchColumn(), 1);
+_normaliza_fuso_pedidos($pdo);   // 2ª vez
+_normaliza_fuso_pedidos($pdo);   // 3ª vez
+check('IDEMPOTENTE: rodar de novo nao tira mais 3h',
+      $pdo->query("SELECT data_criacao FROM pedidos WHERE numero=910")->fetchColumn(), '2026-07-27T20:39:52');
+check('separador T preservado (datetime() do SQLite usaria ESPACO)',
+      str_contains((string) $pdo->query("SELECT data_criacao FROM pedidos WHERE numero=910")->fetchColumn(), 'T'), true);
+
 echo $falhas === 0
   ? "test-item-preco: TODOS OS CHECKS PASSARAM\n"
   : "test-item-preco: $falhas CHECK(S) FALHARAM\n";
