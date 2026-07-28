@@ -21,6 +21,15 @@ web/data/loja_catalogo.json
 collector/data/loja_cache.json
 # derivado sem PII do clientes.sqlite, pro outlet do bot (146)
 web/data/vendas_por_sku.json
+# Retratos do collector, reescritos INTEIROS a cada run (2,8 MB somados). Ficavam
+# versionados por causa do Actions, que persistia estado entre runs; o Actions morreu
+# (billing) e o daily.yml saiu em 27/07 — a razão foi junto. Quem serve é a HostGator,
+# via deploy-data.sh, a partir do disco. Regenerável: é só rodar o collector.
+# (data/history/*.jsonl continua versionado logo abaixo — aquilo NÃO é regenerável.)
+web/data/ads.json
+web/data/ga4.json
+web/data/dashboard.json
+web/data/cupons.json
 
 # Auth do painel — segredos e banco (ficam fora do docroot em produção)
 .painel-config*.php
@@ -79,8 +88,11 @@ plans
 # Backup físico local do single-page (snapshot; também há tag pre-multipage + branch backup/single-page)
 _backup_singlepage/
 
-# NÃO ignorar: data/history/*.jsonl (persistidos entre runs do Actions)
-#               web/data/dashboard.json (artefato público servido)
+# NÃO ignorar: data/history/*.jsonl — série histórica, ACUMULADA e não regenerável
+#   (a API do Instagram não devolve retroativo) e que o deploy-data.sh NÃO publica:
+#   ele espelha só web/data/. Logo o git é a única cópia fora deste disco. 86 KB,
+#   append-only. Commite junto com a coleta.
+# (web/data/dashboard.json saiu daqui em 28/07 — ver o bloco de retratos lá em cima.)
 
 # Fontes de design pesadas (PSD/PDF/variantes) — NÃO vão pro host público.
 # Só o PNG exportado que o app usa (ficha_walk_2026v2_plate.png) é versionado.
