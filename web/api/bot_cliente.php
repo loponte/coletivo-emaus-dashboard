@@ -62,7 +62,14 @@ function _chave_fone($bruto): string {
   if (strlen($d) >= 12 && substr($d, 0, 2) === '55') $d = substr($d, 2);   // tira o DDI
   $d = substr($d, -11);                                                    // no máx. DDD + 9 dígitos
   if (strlen($d) < 10) return '';                                          // sem DDD não desambigua
-  return substr($d, 0, 2) . substr($d, -8);
+  $chave = substr($d, 0, 2) . substr($d, -8);
+  // ⚠️ Telefone de PREENCHIMENTO não pode casar ninguém. Medido em 31/07 na estreia: consultar
+  // `5511900000000` (número inventado) devolveu um cliente de verdade, porque existe cadastro com
+  // `(11) 90000-0000` no banco. O algoritmo agiu certo — o problema é o dado. Deixar passar é
+  // deixar a Manu cumprimentar um cliente pelo nome de OUTRA pessoa, que é o pior erro daqui.
+  // Regra: os 8 finais todos iguais (00000000, 99999999...) não são telefone.
+  if (preg_match('/^(\d)\1{7}$/', substr($chave, -8))) return '';
+  return $chave;
 }
 
 /* --- 1. token ------------------------------------------------------------------------------ */
