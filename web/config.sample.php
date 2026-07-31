@@ -24,6 +24,13 @@ return [
                                // gerar com: openssl rand -hex 32 — mesmo valor cadastrado via
                                // collector/registrar_webhook.py (--token). NUNCA comitar o valor real.
 
+  // Segredo do api/bot_cliente.php — o bot de WhatsApp (a Manu) consulta, por TELEFONE, o
+  // PRIMEIRO NOME do cliente e há quantos dias ele comprou. Plano 165 do repo `whatsapp-bot`.
+  // Gerar com: openssl rand -hex 32. Vazio = a rota devolve 401 pra todo mundo (feature desligada).
+  // ⚠️ NÃO reuse o LOJA_WEBHOOK_TOKEN: aquele está cadastrado na Loja Integrada e saiu do nosso
+  // controle. Este vive só entre o painel e o .env do bot (BOT_API_PAINEL_TOKEN).
+  'BOT_API_TOKEN' => '',
+
   // OP / QR da ficha (Plano 104).
   // Segredo p/ assinar o link do QR — gere com: openssl rand -hex 32
   'OP_TOKEN_SECRET' => '',
