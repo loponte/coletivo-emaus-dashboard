@@ -66,7 +66,18 @@ function _chave_fone($bruto): string {
 }
 
 /* --- 1. token ------------------------------------------------------------------------------ */
+/* O segredo vem do `painel-config.php` (preferido) OU de um arquivo só dele em PRIV_DIR.
+   O arquivo existe por um motivo prático e um bom: o host NÃO tem shell (só SFTP), então pôr uma
+   constante nova no painel-config.php exigiria BAIXAR o arquivo com TODOS os segredos do painel
+   pra a máquina do bot, editar e reenviar — justamente o que a arquitetura do 165 existe pra
+   evitar. E, de quebra, é menos privilégio: o segredo do bot não precisa morar junto do token da
+   Loja Integrada, do OP_TOKEN_SECRET e da chave de e-mail.
+   A constante VENCE, então mover pra lá depois é só colar e apagar o arquivo. */
 $esperado = (string)($GLOBALS['CFG']['BOT_API_TOKEN'] ?? '');
+if ($esperado === '') {
+  $arq = rtrim((string)($GLOBALS['CFG']['PRIV_DIR'] ?? ''), '/') . '/bot-api-token';
+  if ($arq !== '/bot-api-token' && is_file($arq)) $esperado = trim((string)file_get_contents($arq));
+}
 $recebido = _bearer_token();
 if ($esperado === '' || $recebido === '' || !hash_equals($esperado, $recebido)) {
   // O `porque` NÃO revela nada do segredo — diz só qual das três pernas quebrou, e é o que
