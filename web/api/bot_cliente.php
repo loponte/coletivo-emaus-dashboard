@@ -30,10 +30,15 @@ function _resp(array $body, int $code = 200) {
   exit;
 }
 
+/** ⚠️ Em CGI/FastCGI o Apache DESCARTA o Authorization antes de o PHP existir. O `.htaccess` tem
+ *  a linha que o copia pra REDIRECT_HTTP_AUTHORIZATION; as três origens abaixo cobrem os arranjos
+ *  que aparecem na prática. Sem isso, 401 pra todo mundo e nenhum log explicando — foi o que
+ *  aconteceu na estreia desta rota, em 31/07/2026. */
 function _bearer_token(): string {
-  $h = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+  $h = $_SERVER['HTTP_AUTHORIZATION']
+    ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+    ?? '';
   if ($h === '' && function_exists('apache_request_headers')) {
-    // Alguns setups de Apache não repassam Authorization em $_SERVER por padrão.
     foreach (apache_request_headers() as $k => $v) {
       if (strcasecmp($k, 'Authorization') === 0) { $h = $v; break; }
     }
@@ -64,8 +69,12 @@ function _chave_fone($bruto): string {
 $esperado = (string)($GLOBALS['CFG']['BOT_API_TOKEN'] ?? '');
 $recebido = _bearer_token();
 if ($esperado === '' || $recebido === '' || !hash_equals($esperado, $recebido)) {
-  audit('bot_cliente_rejeitado', null, 'token ausente/incorreto - ip=' . client_ip());
-  _resp(['erro' => 'auth'], 401);
+  // O `porque` NÃO revela nada do segredo — diz só qual das três pernas quebrou, e é o que
+  // separa "o Apache comeu o header" de "o token está errado" de "a config não tem a constante".
+  // Sem isso, os três casos são um 401 idêntico e mudo, que foi o que custou uma hora na estreia.
+  $porque = $recebido === '' ? 'sem-header' : ($esperado === '' ? 'sem-config' : 'nao-bate');
+  audit('bot_cliente_rejeitado', null, "$porque - ip=" . client_ip());
+  _resp(['erro' => 'auth', 'porque' => $porque], 401);
 }
 
 /* --- 2. teto por IP ------------------------------------------------------------------------

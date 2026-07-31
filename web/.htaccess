@@ -5,6 +5,14 @@
 
 RewriteEngine On
 
+# ⚠️ Repassa o header Authorization pro PHP. Em CGI/FastCGI (que é o caso desta hospedagem) o
+# Apache DESCARTA o Authorization antes de o PHP existir: ele não aparece em $_SERVER nem em
+# apache_request_headers(). Sem esta linha, TODO endpoint autenticado por Bearer devolve 401 pra
+# todo mundo, sem log nenhum que explique — foi o que aconteceu com api/bot_cliente.php em
+# 31/07/2026. Vale também para api/webhook_loja_pedido.php e api/webhook_loja_produto.php, que
+# usam o mesmo mecanismo. É uma linha inofensiva: só copia um header pra uma variável de ambiente.
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 # Força HTTPS (a senha/cookie nunca trafega em claro).
 RewriteCond %{HTTPS} off
 RewriteCond %{HTTP:X-Forwarded-Proto} !https
