@@ -9,6 +9,116 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-08-03 (improve deep) — Layout e organização do painel (154-161)
+
+Pedido do operador, verbatim: *"calendário 7 14 30 e personalizado em todas as
+abas que tem data"*, *"mostrar em que conta está logada"*, *"deixar o layout
+apenas no tema claro, mais organizado e mais intuitivo"*, *"categorias contando
+conversão geral acaba saindo errado por categoria… o masculino em si não tem
+produto"*, *"ocultar roteiros do tráfego-orgânico e remover criar anúncios"*,
+*"em gestão, mover metas para relatório e criar um dashboard estilo de
+processos"*, *"cliente e vendas está muito confuso de entender"*, *"em
+relatórios ter uma aba para os personalizados usando os relatórios da LI, só que
+pegando os dados e deixando no nosso layout novo"*.
+
+### Os três achados que definiram a forma dos planos
+
+**1. A categoria-mãe está sendo comparada com as próprias filhas.** O operador
+descreveu o sintoma; a medição no catálogo real (2026-08-03) confirmou a causa.
+`collector/ga4_analyze.py` achata a árvore de 127 categorias da Loja Integrada em
+**7 baldes planos** e os mostra lado a lado. `masculino` é a MÃE de `oversized`,
+`street`, `slimfit` e `boxsized` — **183 dos 197 produtos** com tráfego caem sob
+ele, e só **13** estão marcados apenas na mãe. Daí "muita visita, pouca conversão"
+sem produto próprio: o cartão é o total do painel disfarçado de categoria.
+E não dá para tornar exclusivo — 69 dos 197 produtos estão em **3 ramos de topo
+ao mesmo tempo**. A saída é hierarquia + honestidade, não exclusividade (**157**).
+
+**2. Os relatórios da Loja Integrada já podem ser reproduzidos aqui, ao centavo.**
+Conferido contra o "Relatório de Vendas por data" real da LI, 27/07 a 02/08:
+**7 de 7 dias, 7 de 8 colunas idênticas**. Isso prova de quebra que o
+`PEDIDO_PAGO_SQL` do painel (`inc/clientes_db.php:25`) é exatamente o que a LI
+chama de "pedido finalizado" — agora com oráculo externo. A coluna que não bate é
+**Envio**: `collector/loja_api.py:391` não mapeia `valor_envio`, então pedido de
+origem `api` fica sem frete (o webhook grava). Por isso o **161** começa com
+verificação em produção antes de escrever tela (**161**).
+
+**3. Mover Metas para Relatórios tiraria acesso de quem tem hoje.**
+`ACCESS['relatorios']` foi restrito a admin+analitico **em 03/08/2026**, por
+decisão registrada em `inc/roles.php:25-29`. Metas hoje é visível também para
+`loja`. O **159** resolve pelo mecanismo que o repo já tem: Metas vira recurso
+próprio com o público que já tinha, e o `NAV_TREE` a agrupa sob "Relatórios" —
+agrupamento é apresentação, permissão é `ACCESS`.
+
+### Ordem e status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 154 | O painel passa a ter UM tema — claro — e o material de vidro sai | **P1** | M | — | TODO |
+| 155 | Um seletor de período só — 7/14/30/Personalizado — nas 7 telas com data | **P1** | L | 154 | TODO |
+| 156 | O cabeçalho passa a dizer QUEM está logado | **P1** | S | 154 (só cor) | TODO |
+| 157 | Tráfego × Vendas deixa de comparar categoria-mãe com categoria-filha | **P1** | L | — | TODO |
+| 161 | Os relatórios da Loja Integrada saem no painel, na hora, no nosso layout | **P1** | L | 154, 155 | TODO |
+| 158 | Ocultar Roteiros e REMOVER Criar anúncio (com o endpoint da Meta) | P2 | S | — | TODO |
+| 159 | Metas sai da Gestão e vira página própria, no estilo do Processos | P2 | L | 154, 155 | TODO |
+| 160 | Clientes & Vendas passa a explicar o que está mostrando | P2 | M | 154, 155 | TODO |
+
+Valores de status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em uma
+linha) | REJEITADO (com a justificativa).
+
+### Dependências
+
+- **154 é a fundação.** Ele define a tabela de tokens (canvas, superfície, texto,
+  hairline, primário) que 155, 156, 159, 160 e 161 consomem. Rodar um deles antes
+  significa escrever componente com valor que vai mudar.
+- **155 antes de 159, 160 e 161**: as três telas nascem com o seletor novo. Se o
+  155 atrasar, cada uma tem um `TODO plano 155` marcado no ponto exato.
+- **157 é independente** — o trabalho está no collector e numa região isolada de
+  `app-gestao.js`. Pode ir em paralelo com 154/155.
+- **158 é independente** e é o de menor risco. Bom primeiro PR para calibrar o
+  processo.
+- **159 antes de 160?** Não. São regiões diferentes de `app-gestao.js`
+  (159 remove as linhas 204-683, 160 mexe em 685-1109). Fazer os dois em paralelo
+  gera conflito de merge no mesmo arquivo — **rode em sequência**, 159 depois 160,
+  ou aceite resolver o conflito.
+
+### Achados considerados e REJEITADOS (para ninguém re-auditar)
+
+- **Tornar as categorias exclusivas para "consertar" o Tráfego × Vendas** —
+  rejeitado com medição: 69 de 197 produtos estão em 3 ramos de topo ao mesmo
+  tempo, 64 em 2. A loja marca assim de propósito (uma camiseta oversized
+  masculina em promoção É Masculino, Camisetas e Outlet). Forçar exclusividade
+  inventaria um número. Ver 157.
+- **Unificar o critério de venda paga em `api/clientes.php`** — rejeitado como
+  ação deste lote. A divergência é **consciente e documentada**
+  (`api/clientes.php:73-78`, "NÃO CONSERTAR SEM O OPERADOR"): Clientes conta
+  pedido aguardando pagamento, Metas não. Medido: 0,88% no histórico, **5,8% nos
+  últimos 90 dias** (R$ 15.041, 39 pedidos, 38 clientes). O plano 160 põe a
+  diferença **na tela** em vez de escondê-la, e deixa a decisão de unificar com o
+  operador — trocar o predicado derruba o "total gasto" de todo cliente.
+- **Reescrever as ~900 ocorrências de `bg-ink-*`/`text-slate-*` para classes
+  claras** — rejeitado. O Tailwind Play CDN gera o CSS a partir do
+  `tailwind-config.js`; redefinir o valor da escala é **uma linha** e produz o
+  mesmo resultado que um diff de 900 linhas com 900 chances de errar. Ver 154.
+- **Renomear `brand.blue` → `brand.primary`** — adiado, não rejeitado. São 200+
+  usos; é um diff mecânico grande competindo com uma mudança visual no mesmo PR.
+  O 154 retuna o valor e comenta que o nome é histórico. Faça depois, sozinho.
+- **Reproduzir "Pedidos com envio desabilitado" da LI** — rejeitado: não temos o
+  campo. `forma_envio` está 100% preenchido e não distingue. Deduzir de
+  `valor_envio = 0` seria errado (frete grátis também dá zero) — um relatório
+  errado com cara de certo é pior que um relatório ausente.
+- **Fazer o "Top 20 quem mais gastou" seguir os filtros da lista** — rejeitado
+  neste lote: é um ranking histórico por decisão do plano 066, e mudá-lo muda o
+  que a seção significa. O 160 **avisa na tela** que ele ignora o filtro, que é o
+  defeito real (hoje ele ignora em silêncio).
+- **Corrigir `collector/loja_api.py` para mapear `valor_envio`** — fora deste
+  lote, mas é um bug real e merece plano próprio. Mexer em coleta custa
+  rate-limit e toca a tabela `pedidos` histórica. Registrado em 161, Passo 5.
+- **Criar suíte de testes de front** — não cabia em nenhum destes planos sem
+  virar o plano inteiro. O repo não tem uma, e a verificação continua sendo
+  `php -l` + `node --check` + navegador. Vale um plano próprio; até lá, todo
+  plano deste lote traz checklist de navegador **obrigatória**, porque
+  `node --check` não pega `ReferenceError` (já mordeu o repo antes).
+
 ## Lote 2026-07-23 (improve deep) — rodapé institucional + selos de pagamento na Shopify (148-150)
 
 Pedido do operador: pegar as páginas institucionais que estão no rodapé da Loja
