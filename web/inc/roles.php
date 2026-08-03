@@ -22,10 +22,12 @@ const ACCESS = [
   'loja'     => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // leitura (proxy) — social usa no drill-down; vendedor usa no mirror de estoque (Produtos)
   'gestao'   => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // social vê só Tráfego×Vendas; vendedor vê só Clientes&Vendas+Produtos (filtro no front, Plano 064)
   'ficha'    => ['admin', 'analitico', 'ficha'],
-  // Relatórios escritos (faturamento, conversão). Mesma faixa de quem já vê receita
-  // por pedido na Gestão (GESTAO_SUB['clientes']) — 'social' fica de fora justamente
-  // por causa disso. Abrir para social só se algum relatório nascer sem número de venda.
-  'relatorios' => ['admin', 'analitico', 'loja'],
+  // Relatórios escritos (faturamento, conversão, desempenho de peça). Restrito ao
+  // ANALÍTICO por decisão do operador em 03/08/2026 — nasceu com 'loja' junto e ele
+  // cortou: relatório cruza faturamento, margem de conteúdo e comportamento de cliente,
+  // e isso não é leitura de quem opera a loja. 'admin' fica porque é o dono do painel
+  // (todo recurso o inclui); tirá-lo trancaria o próprio operador para fora.
+  'relatorios' => ['admin', 'analitico'],
   'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
   'admin'    => ['admin'],
   // 'membro' vê só o Orgânico (Plano 047); 'vendedor' vê só Clientes&Vendas+Produtos dentro da Gestão (Plano 064); 'ficha' vê só a Ficha Técnica (Plano 072)
