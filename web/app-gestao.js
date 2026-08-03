@@ -23,7 +23,8 @@ let GES_TAB = (() => {
 let LOJA = null;
 let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapshot-Mtime, Plano 096)
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
-let GA4_WIN = '30d';      // janela ativa da aba Tráfego (7/14/30/60/90d — sem intervalo custom, operador 2026-07-07)
+let GA4_WIN = '30d';      // preset ativo da aba Tráfego: '7d' | '14d' | '30d' | 'custom' (plano 155)
+let GA4_DE = null, GA4_ATE = null;   // usados só quando GA4_WIN === 'custom'
 let GA4_CAT = null;       // bucket de categoria selecionado na aba Tráfego (Plano 049)
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
@@ -215,7 +216,7 @@ let METAS_SUB = 'metas';      // metas | top | perfil | cupons
 let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
 const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (por operador, localStorage)
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
-let CUP_JAN = '30';            // janela da sub-aba Cupons: 7 | 30 | 90 | tudo | custom (Planos 070/119)
+let CUP_JAN = '30d';           // preset da sub-aba Cupons: '7d' | '14d' | '30d' | 'custom' (plano 155)
 let CUP_DATA = null;           // cache do fetch de api/cupons.php — PRÓPRIO, fora de METAS_DATA (trocar janela refaz o fetch)
 let CUP_DE = null, CUP_ATE = null;   // Plano 119: usados só quando CUP_JAN === 'custom'
 
@@ -442,9 +443,13 @@ async function fetchCupons() {
   const box = $('metas-body'); if (!box) return;
   const jan = CUP_JAN, cde = CUP_DE, cate = CUP_ATE;
   box.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
+  /* O componente fala '7d'/'14d'/'30d'; api/cupons.php fala '7'/'14'/'30'.
+     A tradução é AQUI, na borda — cupons.php é lido por mais de um caminho e
+     mudar o vocabulário dele seria mudar contrato por conveniência de tela. */
+  const janelaApi = String(jan).replace(/d$/, '');
   const qs = (jan === 'custom' && cde && cate)
     ? `de=${encodeURIComponent(cde)}&ate=${encodeURIComponent(cate)}`
-    : `janela=${encodeURIComponent(jan)}`;
+    : `janela=${encodeURIComponent(janelaApi)}`;
   const j = await fetch(`api/cupons.php?${qs}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
   // guarda de corrida: o await volta depois de trocar de aba/janela (idioma de :204 e :333)
   // Plano 119: as datas entram na guarda — trocar só o intervalo também invalida a resposta.
@@ -489,20 +494,16 @@ function drawCupons() {
   const semVenda = rank.filter((r) => r.receita === 0);
   const maxRec = Math.max(1, ...venderam.map((r) => r.receita || 0));   // o mesmo Math.max(1,…) de :259 — guarda contra maxRec=0 (NaN%)
 
-  // Plano 119: 7/30/90/Tudo + Personalizado
-  const winBtns = [['7', '7d'], ['30', '30d'], ['90', '90d'], ['tudo', 'Tudo'], ['custom', 'Personalizado']].map(([k, label]) =>
-    `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
-
-  // Plano 119: campos de data só aparecem na janela personalizada. Os valores vêm
-  // do que o BACKEND aplicou (d.de/d.ate), não do que foi digitado.
-  const cupRange = CUP_JAN === 'custom'
-    ? `<div class="flex flex-wrap items-center gap-2 mt-2">
-         <input type="date" id="cup-de"  value="${esc(CUP_DE  || d.de  || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
-         <span class="text-slate-500 text-sm">até</span>
-         <input type="date" id="cup-ate" value="${esc(CUP_ATE || d.ate || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
-         <button id="cup-go" class="min-h-11 px-3 text-sm rounded-lg bg-brand-blue text-white cursor-pointer">Aplicar</button>
-       </div>`
-    : '';
+  /* Plano 155: um componente só. O 'Tudo' saiu do seletor (decisão do operador),
+     então o campo "de" nasce no PRIMEIRO USO de cupom que o banco conhece — sem
+     isso, "ver desde o começo" viraria adivinhar em que ano a série começa. */
+  const cupPeriodo = periodoControl({
+    id: 'cup', valor: CUP_JAN, modo: 'exato',
+    de: CUP_DE || d.primeiro_uso || d.de, ate: CUP_ATE || d.ate,
+    dicaCustom: d.primeiro_uso
+      ? `O primeiro cupom registrado é de ${dmy(d.primeiro_uso)} — deixe a data inicial como veio para ver desde o começo.`
+      : '',
+  });
 
   // faixa de alerta — só renderiza se houver alerta. Copy derivada do dado (§0.5): nunca fixa.
   // Os TRÊS blocos são independentes e cada título conta SÓ a sua categoria: contar
@@ -622,9 +623,8 @@ function drawCupons() {
     ${alertaHtml}
     <div class="card rounded-2xl p-4 mb-3">
       <div class="flex flex-wrap items-center gap-2">
-        <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Janela">${winBtns}</div>
+        ${cupPeriodo}
       </div>
-      ${cupRange}
       <p class="text-[12px] text-slate-400 mt-2">Cupom não existe nos pedidos importados de planilha (2021 a 04/2026). O ranking cobre 2013–2020 e de 05/04/2026 em diante.</p>
     </div>
     <div class="card rounded-2xl p-4 mb-3">
@@ -667,22 +667,18 @@ function drawCupons() {
         : '<p class="text-sm text-slate-500 py-2">Nenhum cupom usado nessa janela.</p>'}
     </div>`;
 
-  // Plano 119: trocar de janela refaz o fetch. 'custom' só dispara ao clicar Aplicar.
-  document.querySelectorAll('.cwin-btn').forEach((b) => b.addEventListener('click', () => {
-    CUP_JAN = b.dataset.cwin;
-    if (CUP_JAN === 'custom') {
-      CUP_DE = CUP_DE || CUP_DATA?.de || null;
-      CUP_ATE = CUP_ATE || CUP_DATA?.ate || null;
-      if (!CUP_DE || !CUP_ATE) { drawCupons(); return; }   // só mostra os campos; espera o Aplicar
+  // Trocar de preset refaz o fetch. Ir para 'custom' só mostra os campos —
+  // quem dispara é o Aplicar (o componente já garante as duas datas).
+  periodoBind(box, { id: 'cup', de: CUP_DE, ate: CUP_ATE, onChange: (v, r) => {
+    CUP_JAN = v;
+    if (v === 'custom') {
+      CUP_DE = r.de || CUP_DE || CUP_DATA?.primeiro_uso || CUP_DATA?.de || null;
+      CUP_ATE = r.ate || CUP_ATE || CUP_DATA?.ate || null;
+      if (!r.de || !r.ate) { drawCupons(); return; }
+      CUP_DE = r.de; CUP_ATE = r.ate;
     }
     fetchCupons();
-  }));
-  const cupGo = $('cup-go');
-  if (cupGo) cupGo.addEventListener('click', () => {
-    const de = $('cup-de').value, ate = $('cup-ate').value;
-    if (!de || !ate) return;
-    CUP_DE = de; CUP_ATE = ate; fetchCupons();
-  });
+  } });
   lucide.createIcons();
 }
 
@@ -693,6 +689,8 @@ function drawCupons() {
 let CLI_RECORTE = 'lista';        // 'lista' | 'atacado' — Top 20 virou seção própria (Plano 066), não é mais recorte
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
+let CLI_JAN = '';                 // preset ativo (plano 155). '' = nenhum = período COMPLETO,
+                                  // que é o estado inicial certo: a lista de clientes é histórica.
 let CLI_DE = null;                // 'YYYY-MM-DD' ou null (null = usa o mínimo disponível)
 let CLI_ATE = null;               // idem, teto
 let CLI_SORT = { key: 'ultima_compra', dir: -1 };   // default: mais recente primeiro (Plano 066); reusa a FORMA do helper de app-shared.js
@@ -746,12 +744,9 @@ async function fetchClientes() {
       ? '<span class="text-amber-400">pedidos ao vivo via webhook · webhook ainda sem pedidos gravados</span>'
       : `pedidos ao vivo via webhook · último ${frescorBadge(CLI_WEBHOOK ? Date.parse(CLI_WEBHOOK.ultimo + 'Z') : 0, 'pedido')}`;
   }
-  if (CLI_RANGE.min == null && j.range) {
-    CLI_RANGE = j.range;
-    const de = $('cli-de'), ate = $('cli-ate');
-    if (de && !de.value)  de.value  = CLI_RANGE.min || '';
-    if (ate && !ate.value) ate.value = CLI_RANGE.max || '';
-  }
+  // Os limites reais do banco chegam no 1º fetch e viram o valor inicial do
+  // Personalizado — sem eles o calendário abriria em branco.
+  if (CLI_RANGE.min == null && j.range) { CLI_RANGE = j.range; desenhaCliPeriodo(); }
   // Busca por número de pedido (reunião 2026-07-08): se o termo é só dígitos e
   // achou exatamente 1 cliente, abre ele direto e mira no pedido que bateu —
   // "buscar o número do pedido, o nome da pessoa, porque aí vai juntar".
@@ -783,18 +778,13 @@ async function fetchPedidosDeCliente(cid) {
 // localmente).
 function renderClientes() {
   $('ges-body').innerHTML = `
-    <div class="card rounded-2xl p-4 mb-3 border border-brand-blue/25">
-      <div class="flex items-center gap-2 mb-2">
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex items-center gap-2 mb-2.5">
         <i data-lucide="calendar" class="w-4 h-4 text-brand-blue"></i>
         <h3 class="font-display font-semibold text-white text-sm">Período</h3>
-        <span id="cli-range-hint" class="text-[11px] text-slate-500"></span>
+        <span id="cli-range-hint" class="text-[12px] text-slate-500"></span>
       </div>
-      <div class="flex flex-wrap gap-2 items-center">
-        <input id="cli-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/40">
-        <span class="text-slate-500 text-sm">até</span>
-        <input id="cli-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/40">
-        <button id="cli-range-reset" class="cursor-pointer px-3 py-1.5 rounded-lg text-slate-400 hover:text-white text-sm">período completo</button>
-      </div>
+      <div id="cli-periodo"></div>
     </div>
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
@@ -843,20 +833,41 @@ function renderClientes() {
     _cliBuscaTimer = setTimeout(() => { CLI_BUSCA = busca.value.trim(); CLI_PAGE = 1; fetchClientes(); }, 300);
   });
 
-  const de = $('cli-de'), ate = $('cli-ate');
-  de.addEventListener('change',  () => { CLI_DE  = de.value  || null; CLI_PAGE = 1; fetchClientes(); });
-  ate.addEventListener('change', () => { CLI_ATE = ate.value || null; CLI_PAGE = 1; fetchClientes(); });
-  $('cli-range-reset').addEventListener('click', () => {
-    CLI_DE = null; CLI_ATE = null;
-    de.value = CLI_RANGE.min || ''; ate.value = CLI_RANGE.max || '';
-    CLI_PAGE = 1; fetchClientes();
-  });
+  desenhaCliPeriodo();
 
   $('cli-export').addEventListener('click', exportClientesCSV);
 
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
+}
+
+/* Seletor de período (plano 155). Esta tela é a única com `limpavel`: as outras
+   têm um preset natural (30 dias), esta não — a base de clientes é histórica e o
+   estado inicial correto é "tudo". O ✕ é a saída depois de escolher um preset. */
+function desenhaCliPeriodo() {
+  const box = $('cli-periodo'); if (!box) return;
+  /* A nota diz o que o período REALMENTE faz aqui, e isso não é detalhe: em
+     api/clientes.php a lista sai de `FROM clientes c LEFT JOIN agg`, então o
+     de/ate recorta os NÚMEROS de cada cliente (gasto, pedidos, última compra) e
+     não a lista. Um cliente sem compra na janela continua aparecendo, zerado.
+     Enquanto o controle eram dois campos de data sem rótulo ninguém percebia;
+     com chips, um filtro que não filtra lê como defeito. Fazer a lista seguir o
+     período muda o número de "clientes no filtro" na tela — decisão do operador,
+     encaminhada no plano 160. Até lá, a tela DIZ o que faz. */
+  box.innerHTML = periodoControl({ id: 'cli', valor: CLI_JAN, limpavel: true, modo: 'exato',
+    de: CLI_DE || CLI_RANGE.min, ate: CLI_ATE || CLI_RANGE.max,
+    nota: CLI_JAN
+      ? 'recorta o gasto, os pedidos e a última compra de cada cliente — a lista continua mostrando todos'
+      : 'mostrando o período completo' });
+  periodoBind(box, { id: 'cli', de: CLI_DE, ate: CLI_ATE, onChange: (v, r) => {
+    CLI_JAN = v;
+    if (!v)                  { CLI_DE = null; CLI_ATE = null; }              // ✕ -> período completo
+    else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
+    else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
+    CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
+  } });
+  if (window.lucide) lucide.createIcons();
 }
 
 // Seção Top 20 (Plano 066): read-only, sem drilldown, imune ao filtro corrente da lista.
@@ -1208,8 +1219,11 @@ function drawTrafego() {
     return;
   }
   const wins = d.windows || {};
-  if (!wins[GA4_WIN]) GA4_WIN = Object.keys(wins)[0] || '30d';
-  const w = wins[GA4_WIN] || {};
+  /* 'custom' não tem janela própria no ga4.json — os quadrantes vêm prontos do
+     collector, por janela fixa. Ele lê a de 30d, e a ressalva do modo
+     'aproximado' é o que impede a tela de mentir sobre isso. */
+  if (GA4_WIN !== 'custom' && !wins[GA4_WIN]) GA4_WIN = wins['30d'] ? '30d' : (Object.keys(wins)[0] || '30d');
+  const w = wins[GA4_WIN === 'custom' ? '30d' : GA4_WIN] || {};
   const cats = w.categorias || [];
   const inCat = (r) => !GA4_CAT || (r.cats || []).includes(GA4_CAT);
   const mv = (w.muito_visto_pouco_vendido || []).filter(inCat);
@@ -1219,15 +1233,13 @@ function drawTrafego() {
     <p class="text-xs font-medium text-white">${esc(c.categoria)}</p>
     <p class="text-[11px] text-slate-400 tnum">${nBR(c.views)} visitas · ${nBR(c.sold)} vendas · conv ${c.conv_rate}%</p>
   </button>`).join('');
-  const winBtns = ['7d', '14d', '30d', '60d', '90d'].filter((k) => wins[k]).map((k) =>
-    `<button data-gwin="${k}" class="gwin-btn cursor-pointer px-3 py-1.5 text-xs rounded-lg ${k === GA4_WIN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${k}</button>`).join('');
   const sug = sugestoesTrafego(cross);
 
   $('ges-body').innerHTML = `
-    <div class="flex flex-wrap items-center gap-2 mb-3">
-      <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${winBtns}</div>
-      <p class="text-[11px] text-slate-500 ml-1 w-full sm:w-auto">visitas do site (GA4) × vendas da Loja, na janela</p>
-    </div>
+    <div class="mb-3">${periodoControl({
+      id: 'ga4', valor: GA4_WIN, de: GA4_DE, ate: GA4_ATE, modo: 'aproximado',
+      nota: 'visitas do site (GA4) × vendas da Loja, na janela',
+    })}</div>
     ${cats.length ? `<div class="flex gap-2 overflow-x-auto pb-1 mb-1" id="gtraf-cats">${catBtns}
       ${GA4_CAT ? `<button id="gtraf-cat-clear" class="shrink-0 px-3 py-2 text-xs rounded-xl text-slate-400 hover:text-white cursor-pointer">Todas</button>` : ''}
     </div>
@@ -1266,7 +1278,8 @@ function drawTrafego() {
     </details>
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
 
-  document.querySelectorAll('.gwin-btn').forEach((b) => b.addEventListener('click', () => { GA4_WIN = b.dataset.gwin; drawTrafego(); }));
+  periodoBind($('ges-body'), { id: 'ga4', de: GA4_DE, ate: GA4_ATE,
+    onChange: (v, r) => { GA4_WIN = v; GA4_DE = r.de; GA4_ATE = r.ate; drawTrafego(); } });
   document.querySelectorAll('.gcat-btn').forEach((b) => b.addEventListener('click', () => { GA4_CAT = (GA4_CAT === b.dataset.cat) ? null : b.dataset.cat; drawTrafego(); }));
   const catClear = $('gtraf-cat-clear');
   if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });

@@ -472,41 +472,33 @@ funciona, e a **paginação volta pra página 1** a cada troca.
 As três seguem o mesmo molde. Para cada par (`index.php` + `app-organico.js`),
 (`anuncios.php` + `app-anuncios.js`), (`loja.php` + `app-loja.js`):
 
-1. No `.php`: apague os **dois** blocos de `.period-btn` (desktop e mobile) e, no
-   `index.php`, também o bloco "ou intervalo:" com `#org-de`/`#org-ate`
-   (`:125-131`). Deixe no lugar do bloco desktop um contêiner vazio:
+> **Decisão do operador, 2026-08-03**: *"foco total é computadores com
+> diferentes telas e tamanhos; mobile praticamente não vamos usar"*. Então o
+> seletor tem **um** contêiner, não um par desktop+mobile — o que apaga de vez o
+> risco de `id` duplicado que a versão anterior deste passo precisava contornar.
+
+1. No `.php`: apague os **dois** blocos de `.period-btn` (o desktop e o que
+   existia só para telas estreitas) e, no `index.php`, também o bloco
+   "ou intervalo:" com `#org-de`/`#org-ate` (`:125-131`). Deixe **um** contêiner
+   no lugar do bloco desktop:
    ```html
-   <div id="periodo" class="hidden lg:block shrink-0"></div>
+   <div id="periodo" class="shrink-0"></div>
    ```
-   e, no lugar do mobile:
-   ```html
-   <div id="periodo-mobile" class="lg:hidden w-full px-4 pb-3"></div>
-   ```
-2. No `app-*.js`, no boot (depois de `bindShellControls()`), monte nos dois
-   contêineres e ligue nos dois:
+2. No `app-*.js`, no boot (depois de `bindShellControls()`):
    ```js
    function desenhaPeriodo() {
-     const html = periodoControl({ id: 'per', valor: WINDOW,
-       de: (ORG_RANGE || {}).de, ate: (ORG_RANGE || {}).ate, modo: 'aproximado' });
-     ['periodo', 'periodo-mobile'].forEach((cid) => {
-       const box = $(cid); if (!box) return;
-       box.innerHTML = html;
-       periodoBind(box, { id: 'per', de: (ORG_RANGE || {}).de, ate: (ORG_RANGE || {}).ate,
-         onChange: (v, r) => {
-           if (v === 'custom') {
-             if (!r.de || !r.ate) { desenhaPeriodo(); return; }
-             ORG_RANGE = { de: r.de, ate: r.ate }; WINDOW = 'custom'; applyOrgView();
-           } else { ORG_RANGE = null; setWindow(v); }
-           desenhaPeriodo();
-         } });
-     });
+     const box = $('periodo'); if (!box) return;
+     const r0 = ORG_RANGE || {};
+     box.innerHTML = periodoControl({ id: 'per', valor: WINDOW, de: r0.de, ate: r0.ate, modo: 'aproximado' });
+     periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+       if (v === 'custom') {
+         if (!r.de || !r.ate) { WINDOW = 'custom'; desenhaPeriodo(); return; }
+         ORG_RANGE = { de: r.de, ate: r.ate }; WINDOW = 'custom'; applyOrgView();
+       } else { ORG_RANGE = null; setWindow(v); }
+       desenhaPeriodo();
+     } });
    }
    ```
-   > **Ids duplicados**: o mesmo `id: 'per'` em dois contêineres gera dois
-   > `#per-de` no DOM. Só um deles está visível por vez (`hidden lg:block` /
-   > `lg:hidden`), mas `document.getElementById` sempre pega o primeiro. Use
-   > `id: 'per'` no desktop e `id: 'perm'` no mobile — passe o id como parâmetro
-   > da função. **Não deixe id repetido.**
 3. Troque as variáveis conforme a tela: `WINDOW`/`ORG_RANGE`/`applyOrgView` no
    Orgânico; `ADS_WINDOW`/`ADS_RANGE`/`render` no Anúncios;
    `LOJA_WINDOW`/`LOJA_RANGE`/`renderWindow` na Loja. Confirme o nome real da
@@ -518,9 +510,9 @@ As três seguem o mesmo molde. Para cada par (`index.php` + `app-organico.js`),
 
 **Verify**: `for f in web/app-*.js; do node --check "$f" || echo F; done` → vazio
 **Verify**: `grep -rn "period-btn\|org-range-apply\|org-de\|ads-de\|loja-de" web/*.php web/app-*.js` → sem resultado
-**Verify (navegador)**: nas três páginas, no desktop **e** com a janela estreita
-(< 1024px), trocar cada preset muda os KPIs; Personalizado mostra a ressalva;
-console limpo.
+**Verify (navegador)**: nas três páginas, em **1280 / 1440 / 1920 / 2560**,
+trocar cada preset muda os KPIs; Personalizado abre o calendário nativo e mostra
+a ressalva; nenhuma página rola horizontalmente; console limpo.
 
 ### Step 6: Trocar o Processos
 
@@ -573,6 +565,8 @@ Para cada célula: o número na tela **mudou** ao clicar, e o console ficou limp
 - [ ] `grep -rn "alert(" web/app-organico.js` → sem resultado (o `alert` de data inválida saiu)
 - [ ] Nenhum `id` duplicado no DOM: abra cada página e rode no console
       `new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size === document.querySelectorAll('[id]').length` → `true`
+- [ ] Sem estouro horizontal em 1280 / 1440 / 1920 / 2560:
+      `document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2`
 - [ ] Matriz do "Test plan" preenchida no PR, 7 telas
 - [ ] `grep -n "extras:" web/app-*.js` → **sem resultado** (ninguém passa preset extra)
 - [ ] `grep -rn "60d\|'90d'\|'tudo'\|'hoje'" web/app-gestao.js web/app-painel.js` →

@@ -57,21 +57,24 @@ function buildNav() {
       nav.appendChild(a);
     });
   });
-  // seletor de período (janelas 7/14/30/60/90d)
-  document.querySelectorAll('.period-btn').forEach((b) =>
-    b.addEventListener('click', () => setWindow(b.dataset.window)));
-  // intervalo custom De/Até (Plan 015) — afeta só os KPIs de série + gráficos diários
-  const apply = $('org-range-apply');
-  if (apply) apply.addEventListener('click', () => {
-    const de = $('org-de').value, ate = $('org-ate').value;
-    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
-    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
-    ORG_RANGE = { de, ate }; applyOrgView();
-  });
-  const clear = $('org-range-clear');
-  if (clear) clear.addEventListener('click', () => {
-    ORG_RANGE = null; $('org-de').value = ''; $('org-ate').value = ''; applyOrgView();
-  });
+  desenhaPeriodo();
+}
+
+/* Seletor de período (plano 155): componente único de app-shared.js, no lugar dos
+   5 chips + 2 campos soltos que existiam aqui. `modo: 'aproximado'` porque os
+   números vêm de janelas pré-computadas no dashboard.json — só a série diária
+   pode seguir um intervalo arbitrário, e o componente desenha essa ressalva. */
+function desenhaPeriodo() {
+  const box = $('periodo'); if (!box) return;
+  const r0 = ORG_RANGE || {};
+  box.innerHTML = periodoControl({ id: 'per', valor: ORG_RANGE ? 'custom' : WINDOW,
+    de: r0.de, ate: r0.ate, modo: 'aproximado' });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    if (v === 'custom') {
+      if (!r.de || !r.ate) { ORG_RANGE = { de: r.de, ate: r.ate }; desenhaPeriodo(); return; }
+      ORG_RANGE = { de: r.de, ate: r.ate }; applyOrgView(); desenhaPeriodo();
+    } else { setWindow(v); desenhaPeriodo(); }
+  } });
 }
 
 // ---------- static (não-janelado) ----------
@@ -279,7 +282,6 @@ function overviewFromDaily(daily) {
 function setWindow(w) {
   WINDOW = w;
   ORG_RANGE = null;            // clicar num preset cancela o intervalo
-  $('org-de').value = ''; $('org-ate').value = '';
   applyOrgView();
 }
 
@@ -287,24 +289,14 @@ function setWindow(w) {
 // diários pelo intervalo. Rankings (top/low), retenção, timing e IA seguem SEMPRE na janela.
 function applyOrgView() {
   renderDiagRecs(WINDOW);
-  const custom = !!ORG_RANGE;
-  document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = !custom && b.dataset.window === WINDOW;
-    b.classList.toggle('bg-brand-blue', on);
-    b.classList.toggle('text-white', on);
-    b.classList.toggle('text-slate-400', !on);
-  });
+  const custom = !!(ORG_RANGE && ORG_RANGE.de && ORG_RANGE.ate);
   let win = DATA.analysis.windows[WINDOW];
-  const note = $('org-range-note'), clr = $('org-range-clear');
+  const note = $('org-range-note');
   if (custom) {
     const daily = dailyInRange(ORG_RANGE.de, ORG_RANGE.ate);
     win = { ...win, overview: overviewFromDaily(daily), daily };   // série pelo intervalo; resto pela janela
     if (note) note.textContent = `intervalo ${dmy(ORG_RANGE.de)} a ${dmy(ORG_RANGE.ate)} · ${daily.length} dia(s) · posts/retenção/IA seguem na janela ${WINDOW}`;
-    if (clr) clr.classList.remove('hidden');
-  } else {
-    if (note) note.textContent = '';
-    if (clr) clr.classList.add('hidden');
-  }
+  } else if (note) { note.textContent = ''; }
   renderKPIs(win);
   renderOverviewChart(win);
   renderEngagement(win);

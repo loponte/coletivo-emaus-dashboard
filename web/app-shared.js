@@ -220,6 +220,103 @@ function bindSort(container, state, onChange) {
   }));
 }
 
+/* ---------- seletor de período (plano 155) ----------
+   UM controle para as 7 telas com data. Antes eram 7 implementações com 4
+   vocabulários diferentes (7/14/30/60/90 · 7/30/90/Tudo · Hoje/7/30 · nenhum):
+   quem aprendia numa não reconhecia na seguinte.
+
+   Presets: 7 / 14 / 30 / Personalizado, e só (decisão do operador, 03/08/2026).
+   `Personalizado` usa <input type="date"> — calendário NATIVO do navegador, com
+   teclado e acessibilidade de graça, sem uma linha de widget.
+
+   `modo` carrega a diferença que NÃO dá para esconder:
+     'exato'      → o de/ate vai pro servidor e o recorte é o que se pediu
+                    (Cupons, Clientes & Vendas, Processos).
+     'aproximado' → os números vêm de janelas pré-computadas no JSON do collector.
+                    Um intervalo arbitrário só pode ser honrado no que é somável
+                    da série diária; o resto segue na janela. Nesse modo o
+                    componente DESENHA a ressalva — a tela não precisa lembrar. */
+const PERIODO_PADRAO = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias']];
+
+/* opts: { id, valor, de, ate, extras, limpavel, modo, nota, dicaCustom } */
+function periodoControl(o) {
+  const id = o.id;
+  const presets = [...PERIODO_PADRAO, ...(o.extras || []), ['custom', 'Personalizado']];
+  const chips = presets.map(([k, label]) => {
+    const on = k === o.valor;
+    return `<button type="button" data-per="${esc(k)}" role="tab" aria-selected="${on}"
+      class="per-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer transition-colors ${
+        on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${esc(label)}</button>`;
+  }).join('');
+
+  /* ✕ de limpar: só onde o estado natural é "sem filtro" (Clientes & Vendas, cuja
+     base é histórica). Não é um 5º preset — é a saída, e só aparece quando há de
+     onde sair. Sem ele, escolher 30 dias viraria porta sem maçaneta. */
+  const limpar = (o.limpavel && o.valor) ? `<button type="button" data-per=""
+    class="per-btn min-h-11 px-3 text-sm rounded-lg cursor-pointer text-slate-400 hover:text-white"
+    aria-label="Limpar o filtro de período" title="Limpar o filtro de período">✕</button>` : '';
+
+  // Campos de data só no Personalizado: um par de <input type=date> sempre
+  // visível é ruído em 90% dos usos.
+  const campos = o.valor === 'custom' ? `
+    <div class="flex flex-wrap items-center gap-2 mt-2.5">
+      <input type="date" id="${id}-de"  value="${esc(o.de || '')}"
+             class="min-h-11 bg-ink-700 border border-line rounded-lg px-2.5 text-sm" aria-label="Data inicial">
+      <span class="text-slate-500 text-sm">até</span>
+      <input type="date" id="${id}-ate" value="${esc(o.ate || '')}"
+             class="min-h-11 bg-ink-700 border border-line rounded-lg px-2.5 text-sm" aria-label="Data final">
+      <button type="button" id="${id}-go"
+              class="min-h-11 px-4 text-sm rounded-lg bg-brand-blue text-white cursor-pointer font-medium">Aplicar</button>
+      <span id="${id}-erro" class="text-sm text-brand-red"></span>
+    </div>
+    ${o.dicaCustom ? `<p class="text-[12px] text-slate-500 mt-1.5">${esc(o.dicaCustom)}</p>` : ''}` : '';
+
+  const ressalva = (o.modo === 'aproximado' && o.valor === 'custom')
+    ? `<p class="text-[12px] text-slate-500 mt-2">No intervalo personalizado só o que é somável dia a dia
+       (investimento, cliques e o gráfico) segue o recorte exato. Os demais números continuam na
+       janela de 30 dias — eles são calculados na coleta, não aqui.</p>` : '';
+
+  return `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${chips}${limpar}</div>
+      ${o.nota ? `<p class="text-[12px] text-slate-500">${esc(o.nota)}</p>` : ''}
+    </div>${campos}${ressalva}`;
+}
+
+/* opts: { id, de, ate, onChange(valor, {de, ate}) } */
+function periodoBind(root, o) {
+  if (!root) return;
+  const id = o.id;
+  root.querySelectorAll('.per-btn').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.per;
+    // Ir PARA o personalizado só redesenha os campos — não dispara busca com
+    // datas em branco. Quem dispara é o Aplicar.
+    o.onChange(v, { de: o.de, ate: o.ate });
+  }));
+  const go = document.getElementById(id + '-go');
+  if (!go) return;
+  go.addEventListener('click', () => {
+    const de = document.getElementById(id + '-de').value;
+    const ate = document.getElementById(id + '-ate').value;
+    const erro = document.getElementById(id + '-erro');
+    // Erro na própria linha, nunca alert(): alert() bloqueia a página inteira e,
+    // dentro de navegador automatizado, trava a sessão.
+    const dizer = (m) => { if (erro) erro.textContent = m; };
+    if (!de || !ate) return dizer('Escolha as duas datas.');
+    if (de > ate)    return dizer('A data inicial não pode ser maior que a final.');
+    dizer('');
+    o.onChange('custom', { de, ate });
+  });
+}
+
+// N dias até HOJE, em 'YYYY-MM-DD'. Não use new Date(iso) para isto: 'YYYY-MM-DD'
+// é lido como UTC e volta um dia no fuso BR (mesma pegadinha documentada em `dmy`).
+function ultimosNDias(n) {
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ate = new Date();
+  const de = new Date(); de.setDate(de.getDate() - (n - 1));
+  return [iso(de), iso(ate)];
+}
+
 // ---------- Chart.js helpers ----------
 // Barras: cor sólida. O ramo de gradiente neon existia para o tema escuro e ficou
 // inalcançável no plano 154 — mantido porque `barFill` é chamado de 5 arquivos e

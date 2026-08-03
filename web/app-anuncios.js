@@ -78,15 +78,7 @@ function scaffold() {
     <section id="sec-ads-overview" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
         <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral<span id="ads-period"></span></h2></div>
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span class="text-slate-400">ou intervalo:</span>
-        <input id="ads-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <span class="text-slate-500">→</span>
-        <input id="ads-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="ads-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
-        <button id="ads-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white hidden">Limpar</button>
-        <span id="ads-range-note" class="text-xs text-brand-amber"></span>
-      </div>
+      <p id="ads-range-note" class="text-[12px] text-brand-amber"></p>
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="ads-kpis"></div>
       <div class="card rounded-2xl p-5">
         <div class="flex items-center justify-between mb-4">
@@ -162,22 +154,22 @@ function scaffold() {
     </section>`;
 }
 
-// Plan 005: liga os botões de período (presets pré-computados no collector).
-// Plan 015: + intervalo custom De/Até (recompõe só Investimento/CTR/trend).
+/* Seletor de período (plano 155): componente único de app-shared.js, no lugar
+   dos 5 chips + 2 campos soltos. `modo: 'aproximado'` porque só Investimento,
+   CTR e o gráfico seguem um intervalo arbitrário — o resto vem de janela
+   pré-computada pela Meta, e o componente desenha essa ressalva. */
 function bindAdsPeriods() {
-  document.querySelectorAll('.period-btn').forEach((b) =>
-    b.addEventListener('click', () => { ADS_RANGE = null; $('ads-de').value=''; $('ads-ate').value=''; ADS_WINDOW = b.dataset.window; render(); }));
-  const apply = $('ads-range-apply');
-  if (apply) apply.addEventListener('click', () => {
-    const de = $('ads-de').value, ate = $('ads-ate').value;
-    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
-    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
-    ADS_RANGE = { de, ate }; render();
-  });
-  const clear = $('ads-range-clear');
-  if (clear) clear.addEventListener('click', () => {
-    ADS_RANGE = null; $('ads-de').value=''; $('ads-ate').value=''; render();
-  });
+  const box = $('periodo'); if (!box) return;
+  const r0 = ADS_RANGE || {};
+  box.innerHTML = periodoControl({ id: 'per', valor: ADS_RANGE ? 'custom' : ADS_WINDOW,
+    de: r0.de, ate: r0.ate, modo: 'aproximado' });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    if (v === 'custom') {
+      if (!r.de || !r.ate) { ADS_RANGE = { de: r.de, ate: r.ate }; bindAdsPeriods(); return; }
+      ADS_RANGE = { de: r.de, ate: r.ate };
+    } else { ADS_RANGE = null; ADS_WINDOW = v; }
+    render(); bindAdsPeriods();
+  } });
 }
 
 // Soma o gasto e tira a média do CTR da série diária da janela de 90d, no intervalo [de,ate].
@@ -210,7 +202,7 @@ function render() {
     const ctr = ctrs.length ? ctrs.reduce((s, v) => s + v, 0) / ctrs.length : null;   // média simples (trend não traz impressões)
     ADSW = { ...ADSW, overview: { ...(ADSW.overview || {}), spend, ctr }, trend: tr };
   }
-  const note = $('ads-range-note'), clr = $('ads-range-clear');
+  const note = $('ads-range-note');   // o 'Limpar' saiu: o próprio chip de preset cancela o intervalo
   const motivoFalha = (ADS.janelas_falhas || {})[ADS_WINDOW];
   // Os dois avisos se SOMAM. Com ternário, o intervalo custom escondia o aviso de janela
   // ausente e ainda dizia que os KPIs seguiam numa janela que não foi coletada.
@@ -227,13 +219,6 @@ function render() {
   // quem manda é o aviso acima, então o título fica limpo para não dizer duas coisas.
   const per = $('ads-period');
   if (per) per.textContent = (!custom && ADSW && ADSW.period) ? ` · ${ADSW.period}` : '';
-  if (clr) clr.classList.toggle('hidden', !custom);
-  document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = !custom && b.dataset.window === ADS_WINDOW;
-    b.classList.toggle('bg-brand-blue', on);
-    b.classList.toggle('text-white', on);
-    b.classList.toggle('text-slate-400', !on);
-  });
   const upTxt = 'Atualizado em ' + new Date(ADS.generated_at).toLocaleString('pt-BR');
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;

@@ -44,7 +44,10 @@ if ($cDe !== null && $cAte !== null) {
   $ate = $cAte;
 } else {
   $jan = $_GET['janela'] ?? '30';
-  if (!in_array($jan, ['7', '30', '90', 'tudo'], true)) $jan = '30';
+  // '14' entrou no plano 155: o seletor único do painel oferece 7/14/30 em todas
+  // as telas, e sem este valor a janela de 14 dias caía SILENCIOSAMENTE em 30 —
+  // a tela diria "14 dias" mostrando 30. O cálculo abaixo já é genérico em $jan.
+  if (!in_array($jan, ['7', '14', '30', '90', 'tudo'], true)) $jan = '30';
   // -3 hours: date('now') do SQLite é UTC; o painel é America/Sao_Paulo.
   $de = ($jan === 'tudo')
     ? '2000-01-01'
@@ -176,11 +179,20 @@ foreach ($agg as $cod => $a) {
   ];
 }
 
+/* Data do primeiro pedido COM cupom (plano 155). O botão "Tudo" saiu do seletor
+   por decisão do operador; sem esta data, "ver desde o começo" viraria adivinhar
+   em que ano a série começa. Mesmo filtro do bloco principal, só o MIN. */
+$primeiroUso = $pdo->query("
+  SELECT MIN(substr(data_criacao,1,10)) FROM pedidos
+   WHERE origem <> 'seed' AND cupom IS NOT NULL AND trim(cupom) <> '' AND $NAO_NUM
+")->fetchColumn() ?: null;
+
 json_out([
   'ok'                   => true,
   'janela'               => $jan,
   'de'                   => $de,
   'ate'                  => $ate,
+  'primeiro_uso'         => $primeiroUso,
   'catalogo_em'          => $catalogo_em,     // null se cupons.json ausente
   'alertas'              => $alertas,
   'rank_influenciadores' => $rank,

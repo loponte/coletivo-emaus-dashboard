@@ -91,15 +91,7 @@ function scaffold() {
     <section id="sec-loja-top" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="flame" class="w-5 h-5 text-brand-amber"></i>
         <h2 class="font-display text-lg font-semibold text-white">1 · O que mais sai</h2></div>
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span class="text-slate-400">ou intervalo:</span>
-        <input id="loja-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <span class="text-slate-500">→</span>
-        <input id="loja-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="loja-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
-        <button id="loja-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white hidden">Limpar</button>
-        <span id="loja-range-label" class="text-xs text-brand-amber ml-1"></span>
-      </div>
+      <p id="loja-range-label" class="text-[12px] text-brand-amber"></p>
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="loja-kpis"></div>
       <div class="card rounded-2xl p-5">
         <div class="flex items-center justify-between mb-4">
@@ -253,19 +245,16 @@ function windowFromRange(de, ate) {
 
 function renderWindow() {
   const custom = !!LOJA_RANGE;
-  document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = !custom && b.dataset.window === LOJA_WINDOW;
-    b.classList.toggle('bg-brand-blue', on);
-    b.classList.toggle('text-white', on);
-    b.classList.toggle('text-slate-400', !on);
-  });
-  const lbl = $('loja-range-label'); const clr = $('loja-range-clear');
-  if (custom) {
-    if (lbl) lbl.textContent = `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · IA segue na janela selecionada`;
-    if (clr) clr.classList.remove('hidden');
-  } else {
-    if (lbl) lbl.textContent = '';
-    if (clr) clr.classList.add('hidden');
+  const lbl = $('loja-range-label');
+  /* Antes, um preset sem janela no JSON era ESCONDIDO ("botão que não existe é
+     melhor que botão que mente"). Com o seletor único isso viraria uma tela
+     diferente das outras — que é o defeito que o plano 155 conserta. A intenção
+     fica, virando AVISO: o botão aparece em toda tela e a tela diz a verdade. */
+  const faltando = !custom && LOJA.windows && !LOJA.windows[LOJA_WINDOW];
+  if (lbl) {
+    lbl.textContent = custom
+      ? `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · a IA segue na janela selecionada`
+      : (faltando ? `a janela de ${LOJA_WINDOW} não veio na última coleta — os números abaixo podem estar vazios por isso, não por falta de venda` : '');
   }
   const win = custom ? windowFromRange(LOJA_RANGE.de, LOJA_RANGE.ate) : ((LOJA.windows || {})[LOJA_WINDOW] || {});
   renderKPIs(win);
@@ -667,26 +656,21 @@ function renderDiagRecs(win) {
 }
 
 // ---------- nav/spy/period ----------
+/* Seletor de período (plano 155): componente único de app-shared.js.
+   `modo: 'aproximado'` — as janelas vêm prontas do snapshot; um intervalo
+   arbitrário é recomposto de `windowFromRange`, mas a IA segue na janela. */
 function bindPeriods() {
-  // Só mostra botão de janela que existe no JSON (mesma regra do app-gestao.js). Código e
-  // dado sobem por canais separados (deploy-manual.sh exclui data/), então o front pode
-  // chegar em produção antes da coleta nova: sem isto, clicar 14d escreveria "Sem vendas no
-  // período." numa janela que teve vendas — botão que não existe é melhor que botão que mente.
-  document.querySelectorAll('.period-btn').forEach((b) =>
-    b.classList.toggle('hidden', !!(LOJA.windows && !LOJA.windows[b.dataset.window])));
-  document.querySelectorAll('.period-btn').forEach((b) =>
-    b.addEventListener('click', () => { LOJA_RANGE = null; LOJA_WINDOW = b.dataset.window; renderWindow(); }));
-  const apply = $('loja-range-apply');
-  if (apply) apply.addEventListener('click', () => {
-    const de = $('loja-de').value, ate = $('loja-ate').value;
-    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
-    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
-    LOJA_RANGE = { de, ate }; renderWindow();
-  });
-  const clear = $('loja-range-clear');
-  if (clear) clear.addEventListener('click', () => {
-    LOJA_RANGE = null; $('loja-de').value = ''; $('loja-ate').value = ''; renderWindow();
-  });
+  const box = $('periodo'); if (!box) return;
+  const r0 = LOJA_RANGE || {};
+  box.innerHTML = periodoControl({ id: 'per', valor: LOJA_RANGE ? 'custom' : LOJA_WINDOW,
+    de: r0.de, ate: r0.ate, modo: 'aproximado' });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    if (v === 'custom') {
+      if (!r.de || !r.ate) { LOJA_RANGE = { de: r.de, ate: r.ate }; bindPeriods(); return; }
+      LOJA_RANGE = { de: r.de, ate: r.ate };
+    } else { LOJA_RANGE = null; LOJA_WINDOW = v; }
+    renderWindow(); bindPeriods();
+  } });
 }
 
 function buildSectionNav(items) {

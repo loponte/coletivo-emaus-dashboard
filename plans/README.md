@@ -61,6 +61,17 @@ agrupamento é apresentação, permissão é `ACCESS`.
    - Compensações para não perder alcance: Cupons prefixa o campo "de" com o
      primeiro uso registrado; Clientes & Vendas ganha um ✕ que volta ao período
      completo (a base é histórica e não pode nascer filtrada).
+3. **"foco total é computadores com diferentes telas e tamanhos"** — o painel é
+   **desktop**. A única exceção é `op.php`, a tela de bipar QR no chão de
+   fábrica, que continua sendo mobile de verdade.
+   - **O que isso muda**: a faixa de verificação passa a ser **1280 / 1440 /
+     1920 / 2560**, não 390px. Componente novo não precisa de par
+     desktop+mobile — no plano 155 isso apaga o problema de `id` duplicado que
+     existia entre as duas cópias do seletor.
+   - **O que isso NÃO muda**: o drawer e o hambúrguer continuam no shell. Tirá-los
+     é um diff em 11 páginas para ganhar nada; eles simplesmente deixam de ser
+     otimizados. E o piso de qualidade continua: foco visível por teclado,
+     contraste 4,5:1 e `prefers-reduced-motion` não são "coisa de mobile".
 
 ### Ordem e status
 
