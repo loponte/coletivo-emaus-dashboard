@@ -156,11 +156,28 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
         <!-- ===== ÍNDICE ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[880px] mx-auto">
           <?php if ($lista): ?>
-            <p class="text-sm text-slate-400">
+            <p id="contador" class="text-sm text-slate-400" aria-live="polite">
               <?= count($lista) ?> <?= count($lista) === 1 ? 'relatório publicado' : 'relatórios publicados' ?><span class="text-slate-600"> · </span>o mais recente em <span class="tnum"><?= h(reset($lista)['data']) ?></span>
             </p>
 
-            <ul id="lista" class="mt-6 border-t border-line">
+            <!-- busca e ordenação rodam no cliente: a lista inteira já veio do PHP, são
+                 poucos relatórios e nenhum filtro justifica uma volta ao servidor -->
+            <div class="mt-5 flex flex-wrap items-center gap-2.5">
+              <div class="relative flex-1 min-w-[220px]">
+                <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"></i>
+                <input id="busca" type="search" autocomplete="off" spellcheck="false"
+                       placeholder="Buscar por nome ou resumo" aria-label="Buscar relatório"
+                       class="w-full rounded-xl bg-ink-800/60 border border-line pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-brand-blue/40 transition" />
+              </div>
+              <select id="ordem" aria-label="Ordenar relatórios"
+                      class="rounded-xl bg-ink-800/60 border border-line px-3 py-2.5 text-sm text-slate-300 cursor-pointer outline-none focus:ring-2 focus:ring-brand-blue/40">
+                <option value="recente">Mais recentes</option>
+                <option value="antigo">Mais antigos</option>
+                <option value="az">Nome (A–Z)</option>
+              </select>
+            </div>
+
+            <ul id="lista" class="mt-5 border-t border-line">
               <?php foreach ($lista as $slug => $rel): ?>
                 <li class="group border-b border-line" data-slug="<?= h($slug) ?>">
                   <div class="flex items-start gap-3 sm:gap-5 py-5">
@@ -184,6 +201,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
                 </li>
               <?php endforeach; ?>
             </ul>
+            <p id="vazio" class="hidden py-12 text-center text-sm text-slate-500">Nenhum relatório com esse termo.</p>
           <?php else: ?>
             <div class="glass rounded-2xl p-9 text-center">
               <i data-lucide="file-text" class="w-8 h-8 mx-auto text-slate-500"></i>
@@ -255,7 +273,9 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
       const antigo = h2.textContent.trim();
 
       const inp = document.createElement('input');
-      inp.className = 'js-input w-full bg-ink-800 border border-line rounded-lg px-2.5 py-1.5 '
+      // bg-ink-800/60 (e não bg-ink-800): só a versão com /60 tem override de tema
+      // claro no theme.css — sem isso o campo ficava escuro com o texto escuro no claro.
+      inp.className = 'js-input w-full bg-ink-800/60 border border-line rounded-lg px-2.5 py-1.5 '
                     + 'text-[17px] sm:text-[19px] font-semibold text-white outline-none focus:ring-2 focus:ring-brand-blue/40';
       inp.value = antigo;
       inp.setAttribute('aria-label', 'Novo nome do relatório');
@@ -269,6 +289,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
         encerrado = true;
         h2.textContent = texto;
         inp.replaceWith(h2);
+        aplica();                         // nome novo pode mudar o A–Z e o que a busca acha
       };
 
       inp.addEventListener('keydown', async (e) => {
@@ -316,6 +337,56 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
       if (e.target.closest('.js-renomear')) { e.preventDefault(); renomear(e.target.closest('li[data-slug]')); }
       if (e.target.closest('.js-apagar'))   { e.preventDefault(); apagar(e.target.closest('li[data-slug]')); }
     });
+
+    // ---------- busca e ordenação ----------
+    const busca    = document.getElementById('busca');
+    const ordem    = document.getElementById('ordem');
+    const vazio    = document.getElementById('vazio');
+    const contador = document.getElementById('contador');
+    const contadorCheio = contador?.innerHTML;
+    const ORDEM_KEY = 'relatorios:ordem';
+
+    // sem acento e sem caixa: quem digita "video" tem de achar "vídeo"
+    const simplifica = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    function aplica() {
+      if (!lista || !busca || !ordem) return;
+      const itens = [...lista.querySelectorAll('li[data-slug]')];
+      const termo = simplifica(busca.value.trim());
+
+      let achados = 0;
+      itens.forEach((li) => {
+        // textContent, não innerText: innerText devolve '' para item já escondido, e o
+        // item nunca mais voltaria ao apagar uma letra do termo.
+        const bate = !termo || simplifica(li.textContent).includes(termo);
+        li.classList.toggle('hidden', !bate);
+        if (bate) achados++;
+      });
+
+      // o nome do arquivo começa com a data ⇒ ordenar por slug é ordenar por data
+      const modo = ordem.value;
+      const titulo = (li) => simplifica(li.querySelector('.js-titulo')?.textContent || '');
+      itens.sort((a, b) =>
+        modo === 'az'     ? titulo(a).localeCompare(titulo(b)) :
+        modo === 'antigo' ? a.dataset.slug.localeCompare(b.dataset.slug)
+                          : b.dataset.slug.localeCompare(a.dataset.slug));
+      itens.forEach((li) => lista.append(li));
+
+      vazio?.classList.toggle('hidden', achados > 0);
+      if (contador) {
+        contador.innerHTML = termo
+          ? achados + ' de ' + itens.length + (itens.length === 1 ? ' relatório' : ' relatórios')
+          : contadorCheio;
+      }
+    }
+
+    if (busca && ordem) {
+      ordem.value = localStorage.getItem(ORDEM_KEY) || 'recente';
+      if (!ordem.value) ordem.value = 'recente';        // valor velho/inválido guardado
+      busca.addEventListener('input', aplica);
+      ordem.addEventListener('change', () => { localStorage.setItem(ORDEM_KEY, ordem.value); aplica(); });
+      aplica();
+    }
 
     lucide.createIcons();
   </script>
