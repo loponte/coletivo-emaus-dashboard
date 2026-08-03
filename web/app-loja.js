@@ -44,7 +44,6 @@ async function boot() {
   buildTopNav('loja');
   bindShellControls();
   applyTheme(currentTheme(), false);
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Loja Integrada' });
   window.__rerender = () => { if (LOJA && LOJA.status === 'ok') renderWindow(); };
   loadIdentity();
   try {

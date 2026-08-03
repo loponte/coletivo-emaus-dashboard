@@ -38,7 +38,6 @@ function panDur(s) {
 async function boot() {
   buildTopNav('painel');
   bindShellControls();
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Processos' });   // logo Emaús local + nome/sub (padrão das outras páginas)
   applyTheme(currentTheme(), false);
   // o app-ficha.js liga estes no bootFicha(), que não roda aqui (guardado) → ligamos nós
   if (typeof closePeek === 'function') {

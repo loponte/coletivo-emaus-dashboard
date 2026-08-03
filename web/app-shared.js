@@ -90,8 +90,10 @@ function loadIdentity() {
   btn.title = 'Sair do painel';
 }
 
-// ---------- identidade do header (logo + nome + subtítulo) ----------
-// Roda em TODAS as páginas, inclusive no estado "aguardando credencial".
+// ---------- identidade da CONTA ANALISADA (não a do usuário) ----------
+// Plano 156: quem está LOGADO é renderizado pelo PHP (user_chip, em inc/guard.php).
+// Esta função pinta o perfil que a página ANALISA — hoje só o Orgânico tem os
+// alvos #acc-*. Em página sem eles é um no-op, e isso é de propósito.
 // Logo default = ícone Emaús LOCAL (não depende de URL externa do Instagram, que expira).
 function setIdentity(opts) {
   const o = opts || {};

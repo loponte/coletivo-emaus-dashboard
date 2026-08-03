@@ -67,14 +67,7 @@
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
               <div id="periodo" class="shrink-0"></div>
               <!-- account chip (telas grandes) -->
-              <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início"
-                 class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5 hover:ring-2 hover:ring-brand-blue/30 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
-                <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
-                <div class="leading-tight">
-                  <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
-                  <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
-                </div>
-              </a>
+              <?= user_chip($me) ?>
               <!-- logout -->
               <a href="api/logout.php" id="logout-btn"
                  class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
@@ -92,6 +85,15 @@
 
         <!-- 1. VISÃO GERAL -->
         <section id="sec-overview" class="scroll-mt-24 space-y-4">
+          <!-- Plano 156: a identidade da CONTA ANALISADA mora dentro da página que a
+               analisa. O topo direito passou a ser de quem está LOGADO (user_chip). -->
+          <div class="flex items-center gap-3">
+            <img id="acc-pic" alt="Foto do perfil da conta" class="w-11 h-11 rounded-xl object-cover bg-ink-500" />
+            <div class="leading-tight">
+              <p class="text-base font-semibold text-white" id="acc-name">@coletivo_emaus</p>
+              <p class="text-[12px] text-slate-400 tnum" id="acc-followers">—</p>
+            </div>
+          </div>
           <div class="flex items-center gap-2">
             <i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
             <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral do período</h2>

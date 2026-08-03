@@ -177,7 +177,6 @@ async function boot() {
   buildTopNav('gestao:' + GES_TAB);
   bindShellControls();
   applyTheme(currentTheme(), false);
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
   loadIdentity();
   try {
     const r = await fetch('api/data.php?f=loja', { cache: 'no-store' });

@@ -34,7 +34,6 @@ async function boot() {
   buildTopNav('anuncios');
   bindShellControls();
   applyTheme(currentTheme(), false);
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Meta Business' });
   window.__rerender = () => { if (ADS && ADS.status === 'ok') render(); };
   loadIdentity();
   try {

@@ -113,6 +113,7 @@
               <!-- ações compactas (mobile/topbar) -->
               <button id="btn-pdf-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Exportar PDF"><i data-lucide="printer" class="w-5 h-5"></i></button>
               <button id="btn-save-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Salvar"><i data-lucide="save" class="w-5 h-5"></i></button>
+              <?= user_chip($me) ?>
               <a href="index.php" id="logout-btn" class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0" title="Voltar ao painel"><i data-lucide="arrow-left" class="w-4 h-4"></i><span class="hidden md:inline">Painel</span></a>
             </div>
           </div>

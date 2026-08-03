@@ -77,9 +77,9 @@ agrupamento é apresentação, permissão é `ACCESS`.
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
-| 154 | O painel passa a ter UM tema — claro — e o material de vidro sai | **P1** | M | — | TODO |
-| 155 | Um seletor de período só — 7/14/30/Personalizado — nas 7 telas com data | **P1** | L | 154 | TODO |
-| 156 | O cabeçalho passa a dizer QUEM está logado | **P1** | S | 154 (só cor) | TODO |
+| 154 | O painel passa a ter UM tema — claro — e o material de vidro sai | **P1** | M | — | **DONE (36 combinações medidas; 24 falhas de contraste corrigidas)** |
+| 155 | Um seletor de período só — 7/14/30/Personalizado — nas 7 telas com data | **P1** | L | 154 | **DONE (7 telas; 44 combinações; janela=14 aberta em cupons.php)** |
+| 156 | O cabeçalho passa a dizer QUEM está logado | **P1** | S | 154 (só cor) | **DONE (8 páginas; identidade do IG foi para dentro do Orgânico)** |
 | 157 | Tráfego × Vendas deixa de comparar categoria-mãe com categoria-filha | **P1** | L | — | TODO |
 | 161 | Os relatórios da Loja Integrada saem no painel, na hora, no nosso layout | **P1** | L | 154, 155 | TODO |
 | 158 | Ocultar Roteiros e REMOVER Criar anúncio (com o endpoint da Meta) | P2 | S | — | TODO |

@@ -58,14 +58,7 @@
               <p class="text-xs text-slate-400">Espelho ao vivo da Loja Integrada · leitura</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
-              <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início"
-                 class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5 hover:ring-2 hover:ring-brand-blue/30 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
-                <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
-                <div class="leading-tight">
-                  <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
-                  <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
-                </div>
-              </a>
+              <?= user_chip($me) ?>
               <a href="api/logout.php" id="logout-btn"
                  class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
                  title="Encerrar sessão">
