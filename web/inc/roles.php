@@ -22,6 +22,10 @@ const ACCESS = [
   'loja'     => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // leitura (proxy) — social usa no drill-down; vendedor usa no mirror de estoque (Produtos)
   'gestao'   => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // social vê só Tráfego×Vendas; vendedor vê só Clientes&Vendas+Produtos (filtro no front, Plano 064)
   'ficha'    => ['admin', 'analitico', 'ficha'],
+  // Relatórios escritos (faturamento, conversão). Mesma faixa de quem já vê receita
+  // por pedido na Gestão (GESTAO_SUB['clientes']) — 'social' fica de fora justamente
+  // por causa disso. Abrir para social só se algum relatório nascer sem número de venda.
+  'relatorios' => ['admin', 'analitico', 'loja'],
   'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
   'admin'    => ['admin'],
   // 'membro' vê só o Orgânico (Plano 047); 'vendedor' vê só Clientes&Vendas+Produtos dentro da Gestão (Plano 064); 'ficha' vê só a Ficha Técnica (Plano 072)
@@ -84,6 +88,9 @@ const PAGE_META = [
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
   'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],
+  // Fica por ÚLTIMO de propósito: default_page_for pega a primeira permitida, e
+  // relatório é leitura ocasional — ninguém deve cair aqui ao logar.
+  'relatorios' => ['relatorios.php', 'Relatórios',  'file-text'],
 ];
 
 // Plano 117: agrupamento da sidebar. Cada item é ['page', <chave de PAGE_META>]
@@ -93,6 +100,7 @@ const PAGE_META = [
 const NAV_TREE = [
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios']],
   ['page',  'gestao'],
+  ['page',  'relatorios'],
   ['page',  'painel'],   // Processos — logo acima da Ficha Técnica (operador, 2026-07-21)
   ['page',  'ficha'],
   ['page',  'studio'],
