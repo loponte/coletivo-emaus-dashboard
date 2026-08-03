@@ -20,7 +20,7 @@ tailwind.config = {
            `primary` fica para depois — ver plans/154. Os demais tons foram
            escurecidos para passar 4,5:1 sobre branco; os antigos eram calibrados
            contra #080511 e davam ~2:1 em texto (brand-green #10b981 = 2,1:1). */
-        brand: { blue: '#5b4be0', violet: '#6d28d9', amber: '#b45309', pink: '#be185d', green: '#047857', red: '#b91c1c', cyan: '#0e7490' },
+        brand: { blue: '#5b4be0', violet: '#6d28d9', amber: '#92400e', pink: '#be185d', green: '#047857', red: '#b91c1c', cyan: '#0e7490' },
       },
     },
   },

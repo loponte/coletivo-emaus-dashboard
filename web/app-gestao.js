@@ -209,7 +209,9 @@ function renderTab() {
    Fusão de Clientes+Vendas (reunião 2026-07-08): clique no cliente expande os pedidos dele
    (número+data); clique num pedido expande os itens. Nada filtra localmente — cada mudança de
    filtro/página/ordenação chama fetchClientes() no servidor (banco local SQLite, Plano 060/061). */
-let CLI_RECORTE = 'lista';        // 'lista' | 'atacado' — Top 20 virou seção própria (Plano 066), não é mais recorte
+let CLI_ATACADO = false;          // filtro Atacado (plano 160; era CLI_RECORTE, um toggle de string
+                                  // com um botão só e sem estado "Todos" visível na tela)
+let CLI_TOTAIS = null;            // agregados do recorte, vindos do endpoint (plano 160)
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
 let CLI_JAN = '';                 // preset ativo (plano 155). '' = nenhum = período COMPLETO,
@@ -236,7 +238,7 @@ async function fetchClientes() {
   CLI_EXPANDED = null; CLI_PED_EXPANDED = null;   // toda busca/filtro novo fecha qualquer drilldown aberto
   drawClientesTable();
   const qs = new URLSearchParams({
-    recorte: CLI_RECORTE,
+    recorte: CLI_ATACADO ? 'atacado' : 'lista',
     sort: CLI_SORT.key || 'ultima_compra',
     dir: CLI_SORT.dir === 1 ? 'asc' : 'desc',
     per: String(CLI_PER),
@@ -261,6 +263,7 @@ async function fetchClientes() {
   CLI_ROWS = j.rows || [];
   CLI_TOTAL = j.total || 0;
   CLI_WEBHOOK = j.webhook || null;
+  CLI_TOTAIS = j.totais || null;
   const whBadge = $('cli-webhook-badge');
   if (whBadge) {
     whBadge.innerHTML = (CLI_WEBHOOK && CLI_WEBHOOK.total === 0)
@@ -309,24 +312,24 @@ function renderClientes() {
       </div>
       <div id="cli-periodo"></div>
     </div>
+    <div id="cli-totais" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
+    <p id="cli-criterio" class="text-[12px] text-slate-500 -mt-1 mb-3"></p>
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
         <h3 class="font-display font-semibold text-white text-sm">Clientes & Vendas</h3>
-        <span id="cli-count" class="text-[11px] text-slate-500"></span>
+        <span id="cli-count" class="text-[12px] text-slate-500"></span>
       </div>
-      <div class="flex flex-wrap gap-2 items-center mb-3">
-        <div class="flex gap-1">
-          <button id="cli-rec-atacado" data-cli="atacado" class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Atacado</button>
+      <div class="flex flex-wrap gap-2 items-center mb-2">
+        <div class="glass inline-flex p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
+          <button type="button" data-fil="todos"   class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Todos</button>
+          <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Atacado</button>
+          <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Sem comprar há tempo</button>
         </div>
-        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-slate-400 cursor-pointer select-none">
-          <input id="cli-inativo" type="checkbox" class="accent-brand-blue cursor-pointer">
-          Só inativos
-        </label>
-        <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[220px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="cli-export" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
+        <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[240px] min-h-11 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
       </div>
-      <p class="text-[11px] text-slate-500 mb-2">clique no cliente para <strong class="text-slate-400 font-medium">abrir a lista de pedidos</strong> (nº + data); clique num pedido para ver os <strong class="text-slate-400 font-medium">produtos</strong></p>
+      <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
@@ -335,20 +338,22 @@ function renderClientes() {
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
         <h3 class="font-display font-semibold text-white text-sm">Top 20 — quem mais gastou</h3>
+        <span class="text-[12px] text-slate-500">· sempre no histórico completo, independente dos filtros acima</span>
       </div>
       <div id="cli-top20"></div>
     </div>`;
 
-  document.querySelectorAll('.cli-btn').forEach((b) => b.addEventListener('click', () => {
-    CLI_RECORTE = (CLI_RECORTE === b.dataset.cli) ? 'lista' : b.dataset.cli;   // clicar de novo desliga
-    document.querySelectorAll('.cli-btn').forEach((x) => {
-      const on = x.dataset.cli === CLI_RECORTE;
-      x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-    });
-    CLI_PAGE = 1; fetchClientes();
+  /* Atacado e "Sem comprar há tempo" COMPÕEM (o backend já trata `inativo` como
+     filtro independente). "Todos" desliga os dois. Antes eram dois idiomas
+     diferentes — um botão-interruptor sem estado "off" visível e um checkbox. */
+  document.querySelectorAll('.cli-fil').forEach((b) => b.addEventListener('click', () => {
+    const f = b.dataset.fil;
+    if (f === 'todos') { CLI_ATACADO = false; CLI_INATIVO = false; }
+    else if (f === 'atacado') CLI_ATACADO = !CLI_ATACADO;
+    else CLI_INATIVO = !CLI_INATIVO;
+    CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
   }));
-  const inat = $('cli-inativo');
-  inat.addEventListener('change', () => { CLI_INATIVO = inat.checked; CLI_PAGE = 1; fetchClientes(); });
+  pintaCliFiltros();
 
   const busca = $('cli-busca');
   busca.addEventListener('input', () => {
@@ -365,23 +370,63 @@ function renderClientes() {
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
 }
 
+/* Pinta os chips e ESCREVE a legenda a partir do estado (plano 160).
+   A legenda é derivada, nunca texto fixo: filtro ligado sem explicação na tela era
+   metade da confusão desta aba. O critério de "Atacado" só existia num title= de
+   tooltip, e "inativo" não era explicado em lugar nenhum. */
+function pintaCliFiltros() {
+  const ativo = { todos: !CLI_ATACADO && !CLI_INATIVO, atacado: CLI_ATACADO, inativo: CLI_INATIVO };
+  document.querySelectorAll('.cli-fil').forEach((b) => {
+    const on = !!ativo[b.dataset.fil];
+    b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
+    b.classList.toggle('font-medium', on);   b.classList.toggle('text-slate-400', !on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const partes = [];
+  if (CLI_ATACADO) partes.push('<b>Atacado</b> = pessoa jurídica, ou quem levou 6 peças ou mais no período');
+  if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
+  const el = $('cli-legenda');
+  if (el) el.innerHTML = partes.length ? partes.join(' · ')
+    : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
+}
+
+/* Faixa de totais do recorte (plano 160). A aba se chama "Clientes & Vendas" e o
+   único agregado era "· N no filtro" — nenhum número de venda. */
+function drawCliTotais() {
+  const box = $('cli-totais'); if (!box) return;
+  const t = CLI_TOTAIS;
+  if (!t) { box.innerHTML = ''; return; }
+  const kpi = (rot, val, extra) => `<div class="card rounded-2xl p-4">
+    <div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div>
+    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5">${val}</div>
+    ${extra ? `<div class="text-[12px] text-slate-500 mt-0.5">${extra}</div>` : ''}
+  </div>`;
+  /* A diferença entre os dois critérios só aparece quando EXISTE. Mostrar
+     "R$ 0,00 aguardando" em todo carregamento seria ruído; mostrar nada quando há
+     R$ 15 mil de diferença é o que confundia quem comparava com a página Metas. */
+  const dif = (t.receita || 0) - (t.receita_paga || 0);
+  const notaPago = dif > 0.005 ? `${brl(t.receita_paga)} já pagos · ${brl(dif)} aguardando pagamento` : 'tudo pago';
+  box.innerHTML = kpi('Clientes no filtro', nf(t.clientes))
+    + kpi('Pedidos', nf(t.pedidos))
+    + kpi('Receita', brl(t.receita), notaPago)
+    + kpi('Ticket médio', brl(t.ticket));
+  const crit = $('cli-criterio');
+  if (crit) crit.innerHTML = 'Receita aqui conta todo pedido não cancelado, inclusive o que ainda aguarda pagamento. '
+    + 'A página <b>Metas</b> conta só o que já foi pago — é por isso que os dois números diferem.';
+}
+
 /* Seletor de período (plano 155). Esta tela é a única com `limpavel`: as outras
    têm um preset natural (30 dias), esta não — a base de clientes é histórica e o
    estado inicial correto é "tudo". O ✕ é a saída depois de escolher um preset. */
 function desenhaCliPeriodo() {
   const box = $('cli-periodo'); if (!box) return;
-  /* A nota diz o que o período REALMENTE faz aqui, e isso não é detalhe: em
-     api/clientes.php a lista sai de `FROM clientes c LEFT JOIN agg`, então o
-     de/ate recorta os NÚMEROS de cada cliente (gasto, pedidos, última compra) e
-     não a lista. Um cliente sem compra na janela continua aparecendo, zerado.
-     Enquanto o controle eram dois campos de data sem rótulo ninguém percebia;
-     com chips, um filtro que não filtra lê como defeito. Fazer a lista seguir o
-     período muda o número de "clientes no filtro" na tela — decisão do operador,
-     encaminhada no plano 160. Até lá, a tela DIZ o que faz. */
+  /* Plano 160, decidido pelo operador: o período FILTRA a lista (quem comprou na
+     janela), com duas exceções que o endpoint trata — busca e "sem comprar há
+     tempo" ignoram o período. Ver a nota longa em api/clientes.php. */
   box.innerHTML = periodoControl({ id: 'cli', valor: CLI_JAN, limpavel: true, modo: 'exato',
     de: CLI_DE || CLI_RANGE.min, ate: CLI_ATE || CLI_RANGE.max,
     nota: CLI_JAN
-      ? 'recorta o gasto, os pedidos e a última compra de cada cliente — a lista continua mostrando todos'
+      ? 'mostrando quem comprou no período · a busca ignora o período e acha qualquer cliente'
       : 'mostrando o período completo' });
   periodoBind(box, { id: 'cli', de: CLI_DE, ate: CLI_ATE, onChange: (v, r) => {
     CLI_JAN = v;
@@ -409,7 +454,13 @@ async function fetchTop20() {
     <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
     <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
-  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
+  /* Avisar é mais barato — e mais honesto — do que fazer o Top 20 seguir o filtro:
+     ele é um ranking HISTÓRICO por decisão do plano 066, e mudá-lo mudaria o que a
+     seção significa. O defeito real era ignorar o filtro EM SILÊNCIO. */
+  const comFiltro = CLI_DE || CLI_ATE || CLI_ATACADO || CLI_INATIVO;
+  const aviso = comFiltro
+    ? '<p class="text-[12px] text-brand-amber mb-2">Você tem filtros ativos na lista acima — este ranking não os usa.</p>' : '';
+  el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
       <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
@@ -422,6 +473,8 @@ function drawClientesTable(estado) {
   const hint = $('cli-range-hint');
   if (hint && CLI_RANGE.min) hint.textContent = `· dados de ${dmy(CLI_RANGE.min)} até ${dmy(CLI_RANGE.max)}`;
   if ($('cli-count')) $('cli-count').textContent = CLI_LOADING ? '· carregando…' : `· ${nf(CLI_TOTAL)} no filtro`;
+
+  drawCliTotais();
 
   const tbl = $('cli-table');
   if (estado === 'awaiting') { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Banco de clientes ainda não publicado no servidor.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
@@ -513,18 +566,26 @@ function drawClientesTable(estado) {
   // (não reordena localmente).
   bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
   drawCliPager();
+  fetchTop20();   // redesenha para o aviso de "ignora os filtros" acompanhar o estado
   lucide.createIcons();
 }
 
 // Cor por situação (reunião 2026-07-08: a tag de pedido em Vendas era sempre
 // cinza — não diferenciava pago/cancelado/pendente). Heurística por nome —
 // mesma lista de valores já observada em `loja_analyze.py`/export.
+/* Plano 160: a cor do chip agora ESPELHA o `PEDIDO_PAGO_SQL` de inc/clientes_db.php,
+   que é a definição de venda paga do painel inteiro:
+     cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'
+   Antes, verde exigia casar /pago|aprovad|conclu/ — então "Pedido Entregue",
+   "Pedido Enviado" e "Faturado", que CONTAM como pagos nos totais, apareciam em
+   âmbar, a cor de "aguardando". A tela contradizia o próprio número que exibia.
+   Se o predicado mudar em clientes_db.php, mude aqui junto. */
 function sitColor(situacao, cancelado) {
   if (cancelado) return C.red;
   const s = String(situacao || '').toLowerCase();
-  if (/cancelad/.test(s)) return C.red;
-  if (/pago|aprovad|conclu/.test(s)) return C.green;
-  return C.amber;   // aguardando pagamento, em separação, etc.
+  if (s.includes('ancelad')) return C.red;
+  if (s.includes('agamento')) return C.amber;   // "Aguardando pagamento", "Pagamento devolvido/em análise"
+  return C.green;                                // o que sobra é o conjunto que o painel conta como pago
 }
 
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
@@ -532,7 +593,16 @@ function sitColor(situacao, cancelado) {
 function pedidosDoClienteHtml(cid) {
   if (!CLI_PEDIDOS_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando pedidos…</p>';
   const pedidos = CLI_PEDIDOS_CACHE.get(cid);
-  if (!pedidos.length) return '<p class="text-xs text-slate-500 py-2">Sem pedidos no período total.</p>';
+  if (!pedidos.length) return '<p class="text-xs text-slate-500 py-2">Sem pedidos registrados.</p>';
+  /* Plano 160: o endpoint `?pedidos_de=` NÃO recebe de/ate, então esta lista é o
+     histórico COMPLETO do cliente — enquanto a linha da tabela mostra o período
+     filtrado. Dois números diferentes sem explicação é mais um motivo de confusão,
+     então a frase diz qual é qual. */
+  const naoCancelados = pedidos.filter((p) => !p.cancelado);
+  const cabecalho = `<p class="text-[12px] text-slate-400 mb-1.5">Histórico completo deste cliente:
+     ${nf(pedidos.length)} pedido${pedidos.length === 1 ? '' : 's'}
+     · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}
+     · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}</p>`;
   const rows = pedidos.map((p) => {
     const aberto = CLI_PED_EXPANDED === p.numero;
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
@@ -543,7 +613,7 @@ function pedidosDoClienteHtml(cid) {
     if (!aberto) return main;
     return main + `<tr class="bg-ink-800/40"><td colspan="4" class="px-3 pb-2 pt-1">${itensDoPedidoHtml(p)}</td></tr>`;
   }).join('');
-  return `<table class="w-full text-sm">
+  return cabecalho + `<table class="w-full text-sm">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-1.5 pr-4 font-medium">Pedido</th><th class="pb-1.5 pr-4 font-medium">Data</th>
       <th class="pb-1.5 pr-4 font-medium">Situação</th><th class="pb-1.5 font-medium">Total</th></tr></thead>
@@ -581,7 +651,7 @@ function itensDoPedidoHtml(p) {
 
 function drawCliPager() {
   const wrap = $('cli-pager'); if (!wrap) return;
-  const pages = (CLI_RECORTE === 'top20') ? 1 : Math.max(1, Math.ceil(CLI_TOTAL / CLI_PER));
+  const pages = Math.max(1, Math.ceil(CLI_TOTAL / CLI_PER));   // 'top20' saiu: nunca era atribuído (plano 066)
   if (pages <= 1) { wrap.innerHTML = ''; return; }
   const btn = (label, page, on, dis) =>
     `<button class="cli-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
@@ -609,7 +679,7 @@ async function exportClientesCSV() {
   const per = 200;
   for (let page = 1; page <= 200; page++) {           // teto de segurança: 200×200 = 40.000 linhas
     const qs = new URLSearchParams({
-      recorte: CLI_RECORTE, sort: CLI_SORT.key || 'ultima_compra',
+      recorte: CLI_ATACADO ? 'atacado' : 'lista', sort: CLI_SORT.key || 'ultima_compra',
       dir: CLI_SORT.dir === 1 ? 'asc' : 'desc', per: String(per), page: String(page),
     });
     if (CLI_INATIVO) qs.set('inativo', '1');
@@ -619,7 +689,7 @@ async function exportClientesCSV() {
     const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
     if (!j || !j.ok || !j.rows.length) break;
     rows.push(...j.rows);
-    if (rows.length >= j.total || j.rows.length < per || CLI_RECORTE === 'top20') break;
+    if (rows.length >= j.total || j.rows.length < per) break;
   }
   const cols = [
     ['Cliente', (c) => c.nome || ''],
@@ -640,7 +710,7 @@ async function exportClientesCSV() {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `clientes-${CLI_RECORTE}${CLI_INATIVO ? '-inativos' : ''}.csv`;
+  a.href = url; a.download = `clientes-${CLI_ATACADO ? 'atacado' : 'lista'}${CLI_INATIVO ? '-inativos' : ''}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
   btn.textContent = label; btn.disabled = false;

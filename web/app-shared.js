@@ -9,7 +9,7 @@
    tailwind-config.js — uma paleta só, dois consumidores. Os tons antigos eram um
    passo mais claros para brilhar contra #080511 e dariam ~2:1 sobre branco. */
 const C = {
-  blue: '#5b4be0', violet: '#6d28d9', amber: '#b45309', pink: '#be185d',
+  blue: '#5b4be0', violet: '#6d28d9', amber: '#92400e', pink: '#be185d',
   green: '#047857', red: '#b91c1c', cyan: '#0e7490', slate: '#5c6280',
   grid: 'rgba(20,18,43,0.08)', text: '#4a5170',
   tooltipBg: '#ffffff', tooltipText: '#14122b',
