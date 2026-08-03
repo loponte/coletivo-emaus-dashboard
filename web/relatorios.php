@@ -268,18 +268,29 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
 
     /** troca o <h2> por um input; Enter salva, Esc ou clicar fora desiste */
     function renomear(li) {
-      const h2 = li.querySelector('.js-titulo');
-      if (!h2 || li.querySelector('.js-input')) return;
+      const link = li.querySelector('a');
+      const h2   = li.querySelector('.js-titulo');
+      if (!link || !h2 || li.querySelector('.js-input')) return;
       const antigo = h2.textContent.trim();
 
       const inp = document.createElement('input');
       // bg-ink-800/60 (e não bg-ink-800): só a versão com /60 tem override de tema
       // claro no theme.css — sem isso o campo ficava escuro com o texto escuro no claro.
-      inp.className = 'js-input w-full bg-ink-800/60 border border-line rounded-lg px-2.5 py-1.5 '
+      inp.className = 'js-input flex-1 min-w-0 bg-ink-800/60 border border-line rounded-lg px-2.5 py-1.5 '
                     + 'text-[17px] sm:text-[19px] font-semibold text-white outline-none focus:ring-2 focus:ring-brand-blue/40';
       inp.value = antigo;
       inp.setAttribute('aria-label', 'Novo nome do relatório');
-      h2.replaceWith(inp);
+
+      // O campo entra NO LUGAR do link, não dentro dele. Enquanto ele substituía o <h2>,
+      // ficava dentro do <a href="?r=">: clicar no texto para posicionar o cursor seguia
+      // o link e abria o relatório. (Controle de formulário dentro de <a> também é HTML
+      // inválido — nenhum preventDefault conserta isso direito.)
+      link.classList.add('hidden');
+      link.before(inp);
+      // o pt-4 das ações existe para casar com o título, que fica abaixo da data; sem a
+      // data na tela os ícones ficam baixos demais em relação ao campo.
+      const acoes = li.querySelector('.js-acoes');
+      acoes?.classList.replace('pt-4', 'self-center');
       inp.focus();
       inp.select();
 
@@ -288,7 +299,9 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
         if (encerrado) return;
         encerrado = true;
         h2.textContent = texto;
-        inp.replaceWith(h2);
+        inp.remove();
+        link.classList.remove('hidden');
+        acoes?.classList.replace('self-center', 'pt-4');
         aplica();                         // nome novo pode mudar o A–Z e o que a busca acha
       };
 
