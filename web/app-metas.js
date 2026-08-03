@@ -20,6 +20,11 @@ let METAS_DATA = null;        // cache do fetch único de api/metas.php
 let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
 const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (localStorage) — MESMA chave da aba antiga
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
+/* Período livre (plano 162): ano · mês · intervalo. Nasce no mês corrente porque
+   é o recorte que se olha todo dia; o resto é a dois cliques. */
+let PER_ANO = null, PER_MES = '', PER_DE = null, PER_ATE = null, PER_MODO = 'mes';
+let PER_DADOS = null, PER_SEQ = 0;
+
 let CUP_JAN = '30d';          // preset do bloco Cupons (plano 155)
 let CUP_DATA = null;          // cache próprio do fetch de api/cupons.php
 let CUP_DE = null, CUP_ATE = null;
@@ -45,6 +50,10 @@ async function boot() {
   }
   METAS_DATA = j;
   drawMetas();
+  const hoje = new Date();
+  PER_ANO = String(hoje.getFullYear());
+  PER_MES = String(hoje.getMonth() + 1).padStart(2, '0');
+  desenhaPeriodo(); carregarPeriodo();
   drawGraficos();
   drawPerfil();
   drawTop();
@@ -57,6 +66,7 @@ async function boot() {
 function scaffold() {
   $('content').innerHTML = `
     <div id="sec-metas"><p class="text-sm text-slate-500 py-3">Carregando…</p></div>
+    <div id="sec-periodo"></div>
     <div id="sec-graficos" class="grid lg:grid-cols-2 gap-4"></div>
     <div id="sec-perfil"></div>
     <div id="sec-top"></div>
@@ -127,6 +137,149 @@ function drawMetas() {
     drawMetas(); drawGraficos();
   });
   $('meta-anual-reset').addEventListener('click', () => { localStorage.removeItem(METAS_KEY); drawMetas(); drawGraficos(); });
+  lucide.createIcons();
+}
+
+const PER_MESES = [['01','Janeiro'],['02','Fevereiro'],['03','Março'],['04','Abril'],['05','Maio'],['06','Junho'],
+                  ['07','Julho'],['08','Agosto'],['09','Setembro'],['10','Outubro'],['11','Novembro'],['12','Dezembro']];
+
+/* Traduz a escolha (ano/mês ou intervalo) em duas datas. `new Date` de fora daqui
+   não entra: 'YYYY-MM-DD' é lido como UTC e volta um dia no fuso BR — mesma
+   pegadinha documentada em `dmy` (app-shared.js). */
+function periodoEscolhido() {
+  if (PER_MODO === 'custom') return (PER_DE && PER_ATE) ? { de: PER_DE, ate: PER_ATE } : null;
+  if (!PER_ANO) return null;
+  if (!PER_MES) return { de: `${PER_ANO}-01-01`, ate: `${PER_ANO}-12-31` };
+  const ultimo = new Date(Number(PER_ANO), Number(PER_MES), 0).getDate();   // dia 0 do mês seguinte = último deste
+  return { de: `${PER_ANO}-${PER_MES}-01`, ate: `${PER_ANO}-${PER_MES}-${String(ultimo).padStart(2, '0')}` };
+}
+
+function rotuloPeriodo() {
+  const r = periodoEscolhido();
+  if (!r) return '';
+  if (PER_MODO === 'custom') return 'Intervalo escolhido';   // as datas já vêm no subtítulo — não repetir
+  if (!PER_MES) return `ano de ${PER_ANO}`;
+  return `${(PER_MESES.find(([k]) => k === PER_MES) || [, PER_MES])[1]} de ${PER_ANO}`;
+}
+
+function desenhaPeriodo() {
+  const box = $('sec-periodo'); if (!box) return;
+  const anos = (METAS_DATA.serie_anual || []).map((a) => String(a.ano)).reverse();
+  const opt = (v, rot, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(rot)}</option>`;
+  const sel = 'min-h-11 bg-ink-700 border border-line rounded-lg px-3 text-sm cursor-pointer';
+
+  box.innerHTML = `
+    <div class="card rounded-2xl p-4 mt-3">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="calendar-search" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Faturamento por período</h3>
+        <span class="text-[12px] text-slate-500">escolha um mês, um ano inteiro, ou um intervalo</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist">
+          <button type="button" data-pmodo="mes"    class="pmodo-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Mês / ano</button>
+          <button type="button" data-pmodo="custom" class="pmodo-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Intervalo</button>
+        </div>
+        ${PER_MODO === 'mes' ? `
+          <select id="per-mes" class="${sel}" aria-label="Mês">
+            ${opt('', 'Ano inteiro', PER_MES === '')}
+            ${PER_MESES.map(([k, r]) => opt(k, r, PER_MES === k)).join('')}
+          </select>
+          <select id="per-ano" class="${sel}" aria-label="Ano">
+            ${anos.map((a) => opt(a, a, PER_ANO === a)).join('')}
+          </select>`
+        : `
+          <input type="date" id="per-de"  value="${esc(PER_DE || '')}"  class="${sel}" aria-label="Data inicial">
+          <span class="text-slate-500 text-sm">até</span>
+          <input type="date" id="per-ate" value="${esc(PER_ATE || '')}" class="${sel}" aria-label="Data final">
+          <button type="button" id="per-go" class="min-h-11 px-4 text-sm rounded-lg bg-brand-blue text-white cursor-pointer font-medium">Ver</button>
+          <span id="per-erro" class="text-sm text-brand-red"></span>`}
+      </div>
+      <div id="per-resultado" class="mt-4"></div>
+    </div>`;
+
+  document.querySelectorAll('.pmodo-btn').forEach((b) => {
+    const on = b.dataset.pmodo === PER_MODO;
+    b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
+    b.classList.toggle('font-medium', on);   b.classList.toggle('text-slate-400', !on);
+    b.addEventListener('click', () => {
+      PER_MODO = b.dataset.pmodo;
+      if (PER_MODO === 'custom' && (!PER_DE || !PER_ATE)) {
+        const r = periodoEscolhido(); if (r) { PER_DE = r.de; PER_ATE = r.ate; }
+      }
+      desenhaPeriodo();
+      if (periodoEscolhido()) carregarPeriodo();
+    });
+  });
+  const mudou = () => {
+    PER_MES = $('per-mes').value; PER_ANO = $('per-ano').value;
+    desenhaPeriodo(); carregarPeriodo();
+  };
+  if ($('per-mes')) { $('per-mes').addEventListener('change', mudou); $('per-ano').addEventListener('change', mudou); }
+  const go = $('per-go');
+  if (go) go.addEventListener('click', () => {
+    const de = $('per-de').value, ate = $('per-ate').value;
+    // erro na própria linha, nunca alert() — mesma regra do componente de período
+    if (!de || !ate) { $('per-erro').textContent = 'Escolha as duas datas.'; return; }
+    if (de > ate)    { $('per-erro').textContent = 'A data inicial não pode ser maior que a final.'; return; }
+    $('per-erro').textContent = ''; PER_DE = de; PER_ATE = ate; carregarPeriodo();
+  });
+  if (PER_DADOS) desenhaResultadoPeriodo();
+  lucide.createIcons();
+}
+
+async function carregarPeriodo() {
+  const r = periodoEscolhido(); if (!r) return;
+  const seq = ++PER_SEQ;
+  const cx = $('per-resultado');
+  if (cx) cx.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
+  const j = await fetch(`api/metas.php?de=${encodeURIComponent(r.de)}&ate=${encodeURIComponent(r.ate)}`, { cache: 'no-store' })
+    .then((x) => x.json()).catch(() => null);
+  if (seq !== PER_SEQ) return;   // uma escolha mais nova já saiu — descarta esta
+  if (!j || !j.periodo) { if (cx) cx.innerHTML = '<p class="text-sm text-brand-red py-3">Não consegui buscar esse período.</p>'; return; }
+  PER_DADOS = j.periodo;
+  desenhaResultadoPeriodo();
+}
+
+function desenhaResultadoPeriodo() {
+  const cx = $('per-resultado'); if (!cx || !PER_DADOS) return;
+  const p = PER_DADOS, c = p.comparativo || {};
+  /* O comparativo com o MESMO intervalo um ano antes não é enfeite: faturamento de
+     um mês sozinho é um número sem régua. Só aparece quando há base — sem venda no
+     ano anterior, "+100%" seria ruído, não informação. */
+  const temBase = (c.receita || 0) > 0;
+  const varPct = temBase ? ((p.receita - c.receita) / c.receita * 100) : null;
+  const seta = varPct == null ? '' : (varPct >= 0 ? 'arrow-up-right' : 'arrow-down-right');
+  const cor  = varPct == null ? '' : (varPct >= 0 ? 'text-brand-green' : 'text-brand-red');
+
+  const kpi = (rot, val, sub) => `<div class="rounded-xl border border-line p-3">
+    <div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div>
+    <div class="text-xl font-display font-semibold text-white tnum mt-0.5">${val}</div>
+    ${sub ? `<div class="text-[12px] text-slate-500 mt-0.5">${sub}</div>` : ''}</div>`;
+
+  cx.innerHTML = `
+    <p class="text-sm text-slate-300 mb-2">
+      <b class="text-white">${esc(rotuloPeriodo())}</b>
+      <span class="text-slate-500">· ${dmy(p.de)} a ${dmy(p.ate)}</span>
+    </p>
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      ${kpi('Faturamento', brl(p.receita), temBase
+          ? `<span class="${cor} inline-flex items-center gap-1"><i data-lucide="${seta}" class="w-3 h-3"></i>${varPct >= 0 ? '+' : ''}${varPct.toFixed(1)}% vs ${dmy(c.de).slice(6)}</span>`
+          : 'sem base no ano anterior')}
+      ${kpi('Pedidos pagos', nf(p.finalizados), `${nf(p.pedidos)} no total`)}
+      ${kpi('Ticket médio', brl(p.ticket))}
+      ${kpi('Clientes', nf(p.clientes))}
+      ${kpi('Descontos', brl(p.desconto), `${brl(p.envio)} de frete`)}
+    </div>
+    ${(p.serie || []).length > 1 ? `<div class="h-56 mt-4"><canvas id="chart-periodo"></canvas></div>` : ''}`;
+
+  if ((p.serie || []).length > 1) {
+    const rot = (k) => (p.granularidade === 'mes' ? `${k.slice(5, 7)}/${k.slice(2, 4)}` : `${k.slice(8)}/${k.slice(5, 7)}`);
+    mkChart('chart-periodo', 'bar', {
+      labels: p.serie.map((x) => rot(x.chave)),
+      datasets: [{ data: p.serie.map((x) => x.receita), backgroundColor: barFill(C.blue), borderRadius: 4 }],
+    }, { plugins: { legend: { display: false } }, scales: { x: axisXcat(), y: axisY() } });
+  }
   lucide.createIcons();
 }
 

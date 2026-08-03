@@ -51,8 +51,8 @@ function relatorios_carrega(): array {
   return $out;
 }
 
-/** Faixa de abas do topo. Os rótulos são substantivos concretos: "Publicados" é o
- *  que a lista É (textos publicados), e "Números da loja" diz onde o dado nasce. */
+/** Faixa de abas do topo. Os rótulos separam o que as duas coisas SÃO: "Relatórios
+ *  da loja" é número, consultado ao vivo; "Análises" é texto, escrito a pedido. */
 function abas_relatorios(string $vista): string {
   $ab = function (string $href, string $rot, bool $on): string {
     return '<a href="' . h($href) . '" role="tab" aria-selected="' . ($on ? 'true' : 'false') . '"'
@@ -61,17 +61,21 @@ function abas_relatorios(string $vista): string {
          . h($rot) . '</a>';
   };
   return '<div class="glass inline-flex p-1 rounded-xl gap-1 mb-6" role="tablist">'
-       . $ab('relatorios.php', 'Publicados', $vista === 'lista')
-       . $ab('relatorios.php?v=numeros', 'Números da loja', $vista === 'numeros')
+       . $ab('relatorios.php', 'Relatórios da loja', $vista === 'loja')
+       . $ab('relatorios.php?v=analises', 'Análises', $vista === 'analises')
        . '</div>';
 }
 
 $lista = relatorios_carrega();
-/* Plano 161: terceira vista no mesmo arquivo. `?v=numeros` mostra os relatórios da
-   Loja Integrada calculados aqui, na hora; sem ele, a lista de relatórios escritos
-   como sempre. Duas coisas diferentes, lado a lado: "Publicados" são textos que
-   alguém escreveu num dia; "Números da loja" é consulta ao vivo. */
-$vista = (($_GET['v'] ?? '') === 'numeros') ? 'numeros' : 'lista';
+/* Duas coisas diferentes no mesmo lugar, e a ORDEM importa (operador, 03/08/2026):
+   os RELATÓRIOS DA LOJA são consulta ao vivo, o uso do dia a dia — são o padrão.
+   As ANÁLISES são textos escritos a pedido, para quando se precisa de um dado
+   específico; ficam na segunda aba.
+
+   O rótulo "Publicados" saiu porque descrevia só metade da página. `?v=analises`
+   abre a lista escrita; `?v=numeros` continua aceito para não quebrar link antigo. */
+$vparam = (string) ($_GET['v'] ?? '');
+$vista  = ($vparam === 'analises' || $vparam === 'lista') ? 'analises' : 'loja';
 $sel   = is_string($_GET['r'] ?? null) ? $_GET['r'] : '';   // ?r[]=x chega como array; cast direto só geraria warning
 $atual = $lista[$sel] ?? null;                              // slug desconhecido (ou apagado) ⇒ cai no índice
 ?>
@@ -158,20 +162,20 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
           <article class="glass rounded-2xl p-6 sm:p-9"><?= $atual['html'] ?></article>
         </div>
 
-      <?php elseif ($vista === 'numeros'): ?>
-        <!-- ===== NÚMEROS DA LOJA (plano 161) ===== -->
+      <?php elseif ($vista === 'loja'): ?>
+        <!-- ===== RELATÓRIOS DA LOJA — vista PADRÃO (plano 161) ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[1200px] mx-auto">
           <?= abas_relatorios($vista) ?>
           <div id="rel-numeros"></div>
         </div>
 
       <?php else: ?>
-        <!-- ===== ÍNDICE ===== -->
+        <!-- ===== ANÁLISES (os relatórios escritos) ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[880px] mx-auto">
           <?= abas_relatorios($vista) ?>
           <?php if ($lista): ?>
             <p id="contador" class="text-sm text-slate-400" aria-live="polite">
-              <?= count($lista) ?> <?= count($lista) === 1 ? 'relatório publicado' : 'relatórios publicados' ?><span class="text-slate-600"> · </span>o mais recente em <span class="tnum"><?= h(reset($lista)['data']) ?></span>
+              <?= count($lista) ?> <?= count($lista) === 1 ? 'análise escrita' : 'análises escritas' ?><span class="text-slate-600"> · </span>o mais recente em <span class="tnum"><?= h(reset($lista)['data']) ?></span>
             </p>
 
             <!-- busca e ordenação rodam no cliente: a lista inteira já veio do PHP, são
@@ -180,7 +184,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
               <div class="relative flex-1 min-w-[220px]">
                 <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"></i>
                 <input id="busca" type="search" autocomplete="off" spellcheck="false"
-                       placeholder="Buscar por nome ou resumo" aria-label="Buscar relatório"
+                       placeholder="Buscar por nome ou resumo" aria-label="Buscar análise"
                        class="w-full rounded-xl bg-ink-800/60 border border-line pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-brand-blue/40 transition" />
               </div>
               <select id="ordem" aria-label="Ordenar relatórios"
@@ -219,7 +223,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
           <?php else: ?>
             <div class="glass rounded-2xl p-9 text-center">
               <i data-lucide="file-text" class="w-8 h-8 mx-auto text-slate-500"></i>
-              <p class="mt-3 text-slate-300 font-medium">Nenhum relatório publicado ainda.</p>
+              <p class="mt-3 text-slate-300 font-medium">Nenhuma análise escrita ainda.</p>
               <p class="mt-1 text-sm text-slate-500">Cada relatório é um arquivo em <code class="text-slate-400">web/relatorios/</code>.</p>
             </div>
           <?php endif; ?>
@@ -227,7 +231,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
       <?php endif; ?>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1000px] mx-auto">
-        <p class="max-w-3xl mx-auto leading-relaxed">Relatórios escritos a pedido, com os dados do painel na data indicada. Não se atualizam sozinhos — cada um é um retrato do período que ele declara.</p>
+        <p class="max-w-3xl mx-auto leading-relaxed"><b>Relatórios da loja</b> são consultados ao vivo no banco, sempre no período que você escolher. <b>Análises</b> são textos escritos a pedido: não se atualizam sozinhas — cada uma é um retrato do período que declara.</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
@@ -258,7 +262,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
 
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
-  <?php if ($vista === 'numeros' && !$atual): ?><script src="app-relatorios-numeros.js"></script><?php endif; ?>
+  <?php if ($vista === 'loja' && !$atual): ?><script src="app-relatorios-numeros.js"></script><?php endif; ?>
   <script>
     // O conteúdo vem do PHP; o JS aqui é só o que a lista deixa o operador fazer.
     applyTheme(currentTheme());

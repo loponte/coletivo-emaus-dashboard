@@ -73,6 +73,16 @@ agrupamento é apresentação, permissão é `ACCESS`.
      otimizados. E o piso de qualidade continua: foco visível por teclado,
      contraste 4,5:1 e `prefers-reduced-motion` não são "coisa de mobile".
 
+### Acréscimo depois da execução (162)
+
+Pedido do operador ao ver o painel rodando: **em Metas não dava para pedir um mês
+ou um ano específico** — só existiam Hoje/Semana/Mês e o total por ano. Foi
+exatamente o que o obrigou a pedir "o faturamento daquele mês" na mão.
+
+| Plano | Título | Status |
+|---|---|---|
+| 162 | Metas ganha período livre (mês · ano · intervalo) + Relatórios da loja vira a aba padrão | **DONE** 2026-08-03 |
+
 ### Ordem e status
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |

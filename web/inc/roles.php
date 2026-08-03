@@ -100,7 +100,7 @@ const PAGE_META = [
   'admin'    => ['admin.php',    'Administração',  'shield'],
   // Fica por ÚLTIMO de propósito: default_page_for pega a primeira permitida, e
   // relatório é leitura ocasional — ninguém deve cair aqui ao logar.
-  'relatorios' => ['relatorios.php', 'Publicados',  'file-text'],
+  'relatorios' => ['relatorios.php', 'Da loja',     'file-text'],
   // Também por último: relatório e meta são leitura ocasional, ninguém deve cair
   // aqui ao logar. (default_page_for pega a PRIMEIRA permitida.)
   'metas'      => ['metas.php',      'Metas',       'target'],
