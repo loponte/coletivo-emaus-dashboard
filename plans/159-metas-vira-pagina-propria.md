@@ -35,7 +35,16 @@ meses de receita e pedidos) e **ninguém consome** — o dado é gerado, trafega
 jogado fora a cada carregamento. A página nova o transforma no gráfico que hoje
 não existe.
 
-## A decisão de permissão que este plano NÃO pode tomar sozinho
+## A decisão de permissão — RESOLVIDA pelo operador
+
+> ✅ **DECIDIDO em 2026-08-03: "metas continuam para loja".** O papel `loja`
+> mantém acesso às Metas. É exatamente o que este plano já fazia por padrão —
+> a decisão só deixa de ser pendência e passa a ser requisito. **Não** troque
+> `ACCESS['metas']` para `['admin','analitico']`; se alguém fizer isso num PR
+> futuro, está contrariando decisão registrada.
+
+O parágrafo abaixo explica **por que** o plano foi desenhado assim, e continua
+valendo como raciocínio.
 
 "Mover para Relatórios" tem uma consequência que precisa estar explícita.
 
@@ -445,9 +454,10 @@ Pare e reporte se:
   permissão (`ACCESS`). Se alguém um dia quiser "Metas dentro de Relatórios de
   verdade", tem de mudar `ACCESS['metas']` conscientemente — e aí o papel `loja`
   perde as metas, o que é decisão de negócio.
-- **Pendência para o operador** (escreva no PR): *"Metas continua visível para o
-  papel `loja`, como era. Se a intenção era restringir junto com Relatórios
-  (admin+analitico), é trocar uma linha em `inc/roles.php`."*
+- **Decidido, não pendente**: o operador confirmou em 03/08/2026 —
+  *"metas continuam para loja"*. `ACCESS['metas'] = ['admin','analitico','loja']`
+  é **requisito**, não default provisório. Um PR futuro que restrinja isso está
+  contrariando decisão registrada.
 - **O que o revisor deve olhar**: (1) a matriz de permissão antes/depois; (2) que
   nenhum número de meta foi reescrito na mudança de arquivo; (3) que
   `localStorage['emaus-meta-anual']` continua com a mesma chave — trocá-la faria

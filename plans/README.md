@@ -49,6 +49,19 @@ decisão registrada em `inc/roles.php:25-29`. Metas hoje é visível também par
 próprio com o público que já tinha, e o `NAV_TREE` a agrupa sob "Relatórios" —
 agrupamento é apresentação, permissão é `ACCESS`.
 
+### ✅ Decisões do operador (2026-08-03) — não reabrir
+
+1. **"metas continuam para loja"** — `ACCESS['metas'] = ['admin','analitico','loja']`
+   é requisito. Metas fica sob "Relatórios" **no menu**, sem herdar
+   `ACCESS['relatorios']` (que é admin+analitico). Ver 159.
+2. **"7/14/30 + personalizado para selecionar no calendário"** — o conjunto é
+   exatamente esse, em **todas** as telas. Saem `60d`, `90d`, `Tudo` (Cupons) e
+   `Hoje` (Processos). "Personalizado" = calendário **nativo**
+   (`<input type="date">`), não widget próprio. Ver 155.
+   - Compensações para não perder alcance: Cupons prefixa o campo "de" com o
+     primeiro uso registrado; Clientes & Vendas ganha um ✕ que volta ao período
+     completo (a base é histórica e não pode nascer filtrada).
+
 ### Ordem e status
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |

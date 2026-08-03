@@ -60,22 +60,32 @@ precisa carregar essa diferença sem mentir:
 Por isso o componente recebe um `modo`: `'exato'` ou `'aproximado'`. No segundo,
 ele mesmo desenha a linha de ressalva — a tela não precisa lembrar.
 
-## Sobre 60d e 90d
+## Os presets: 7 / 14 / 30 / Personalizado, e só
 
-O operador pediu 7/14/30 + personalizado. Três telas usam 90d hoje, e uma delas
-(Cupons) tem um "Tudo" que cobre 2013–2020 — recorte que **não se reproduz**
-digitando duas datas sem saber onde a série começa.
+**DECISÃO DO OPERADOR, 2026-08-03** (reafirmada depois de eu levantar a ressalva
+abaixo): o conjunto é **exatamente** `7 dias · 14 dias · 30 dias · Personalizado`
+em **todas** as telas. Sem `60d`, sem `90d`, sem `Tudo`.
 
-Decisão deste plano: o conjunto **padrão** é exatamente o pedido —
-`7d · 14d · 30d · Personalizado`. O componente aceita presets extras por
-parâmetro, e só duas telas os passam:
+O que se perde, e por que está tudo bem:
 
-- **Cupons** mantém `Tudo` (capacidade que some se sair; ver `api/cupons.php`).
-- **Tráfego × Vendas** mantém `90d` (a janela de 7d costuma ter poucos produtos
-  acima do piso de 30 views — ver `MIN_VIEWS` em `collector/ga4_analyze.py:37`).
+- **`90d` no Tráfego × Vendas** — a janela continua existindo no `ga4.json` (o
+  collector não muda), só deixa de ter botão. Se a janela de 7 dias vier vazia
+  demais (o piso de `MIN_VIEWS = 30` corta muito produto em 7 dias — ver
+  `collector/ga4_analyze.py:37`), o caminho é 30 dias, não 90.
+- **`Tudo` em Cupons** — cobria 2013 em diante. Continua alcançável pelo
+  Personalizado; para não virar adivinhação, **o campo "de" nasce preenchido com
+  a data mais antiga disponível** que o endpoint devolve, e há uma dica ao lado.
+  Ver o Passo 3.
 
-`60d` sai de todas. Se o operador quiser cortar também o `90d` e o `Tudo`, é
-apagar dois argumentos — está isolado de propósito.
+`Personalizado` abre o **calendário nativo** do navegador
+(`<input type="date">`) — pedido explícito do operador ("personalizado para
+selecionar no calendário"). É calendário de verdade, acessível, com teclado, sem
+uma linha de JS de widget. Se um dia o operador quiser o *visual* do kit de
+referência, isso é um componente próprio e um custo próprio — não confunda as
+duas coisas.
+
+Como o componente aceita `extras`, o mecanismo para reintroduzir um preset segue
+existindo (é um argumento). Ele simplesmente não é usado por ninguém.
 
 ## Current state
 
@@ -218,8 +228,15 @@ manter o arquivo agrupado por assunto):
      valor,              // preset ativo: '7d' | '14d' | '30d' | <extra> | 'custom'
      de, ate,            // 'YYYY-MM-DD' — usados quando valor === 'custom'
      extras,             // [[chave, rótulo]] presets além dos 3 padrão. default []
+                         // NINGUÉM passa hoje (operador fixou 7/14/30+custom em
+                         // 03/08). O parâmetro fica porque reintroduzir um preset
+                         // tem de ser um argumento, não uma edição do componente.
+     limpavel,           // true → mostra um ✕ quando há preset ativo, que volta ao
+                         // estado SEM filtro de período. Só para telas cujo estado
+                         // natural é "tudo" (Clientes & Vendas).
      modo,               // 'exato' (default) | 'aproximado'
      nota,               // texto adicional à direita dos chips (opcional)
+     dicaCustom,         // linha sob os campos, no Personalizado (opcional)
      onChange,           // (valor, {de, ate}) => void   — só em periodoBind
    } */
 const PERIODO_PADRAO = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias']];
@@ -236,6 +253,13 @@ function periodoControl(o) {
 
   // Campos de data só aparecem no Personalizado. Nasceram fora do fluxo de
   // propósito: um par de <input type=date> sempre visível é ruído em 90% dos usos.
+  // ✕ de limpar: só onde o estado natural é "sem filtro" (Clientes & Vendas, cuja
+  // base é histórica). Não é um 5º preset — é a saída, e só aparece quando há de
+  // onde sair. Sem ele, escolher 30 dias viraria uma porta sem maçaneta.
+  const limpar = (o.limpavel && o.valor) ? `<button type="button" data-per=""
+    class="per-btn min-h-11 px-3 text-sm rounded-lg cursor-pointer text-slate-400 hover:text-white"
+    aria-label="Limpar o filtro de período" title="Limpar o filtro de período">✕</button>` : '';
+
   const campos = o.valor === 'custom' ? `
     <div class="flex flex-wrap items-center gap-2 mt-2.5">
       <input type="date" id="${id}-de"  value="${esc(o.de || '')}"
@@ -246,7 +270,8 @@ function periodoControl(o) {
       <button type="button" id="${id}-go"
               class="min-h-11 px-4 text-sm rounded-lg bg-brand-blue text-white cursor-pointer font-medium">Aplicar</button>
       <span id="${id}-erro" class="text-sm text-brand-red"></span>
-    </div>` : '';
+    </div>
+    ${o.dicaCustom ? `<p class="text-[12px] text-slate-500 mt-1.5">${esc(o.dicaCustom)}</p>` : ''}` : '';
 
   const ressalva = (o.modo === 'aproximado' && o.valor === 'custom')
     ? `<p class="text-[12px] text-slate-500 mt-2">No intervalo personalizado só o que é somável dia a dia
@@ -254,7 +279,7 @@ function periodoControl(o) {
        janela de 30 dias — eles são calculados na coleta, não aqui.</p>` : '';
 
   return `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${chips}</div>
+      <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${chips}${limpar}</div>
       ${o.nota ? `<p class="text-[12px] text-slate-500">${esc(o.nota)}</p>` : ''}
     </div>${campos}${ressalva}`;
 }
@@ -302,7 +327,6 @@ Em `web/app-gestao.js`, dentro de `drawTrafego()`:
    ```js
    <div class="mb-3">${periodoControl({
      id: 'ga4', valor: GA4_WIN, de: GA4_DE, ate: GA4_ATE,
-     extras: wins['90d'] ? [['90d', '90 dias']] : [],
      modo: 'aproximado',
      nota: 'visitas do site (GA4) × vendas da Loja, na janela',
    })}</div>
@@ -340,8 +364,12 @@ Em `web/app-gestao.js`, `drawCupons()` (linhas ~476-683):
 2. No template, troque o card que os continha (`:619-625`) por:
    ```js
    <div class="card rounded-2xl p-4 mb-3">
-     ${periodoControl({ id: 'cup', valor: CUP_JAN, de: CUP_DE || d.de, ate: CUP_ATE || d.ate,
-       extras: [['90d', '90 dias'], ['tudo', 'Tudo']], modo: 'exato' })}
+     ${periodoControl({ id: 'cup', valor: CUP_JAN, modo: 'exato',
+       // O 'Tudo' saiu (decisão do operador). Para ele não virar adivinhação, o
+       // campo "de" do Personalizado nasce na data mais antiga que o endpoint
+       // conhece — d.primeiro_uso quando vier, senão d.de.
+       de: CUP_DE || d.primeiro_uso || d.de, ate: CUP_ATE || d.ate,
+       dicaCustom: 'Para ver desde o começo, deixe a data inicial como veio — é o primeiro uso de cupom registrado.' })}
      <p class="text-[12px] text-slate-400 mt-2">Cupom não existe nos pedidos importados de planilha (2021 a 04/2026). O ranking cobre 2013–2020 e de 05/04/2026 em diante.</p>
    </div>
    ```
@@ -394,20 +422,21 @@ Em `web/app-gestao.js`, `renderClientes()` (`:780-856`):
      <div id="cli-periodo"></div>
    </div>
    ```
-2. Declare `let CLI_JAN = 'tudo';` junto dos outros estados de cliente (`:692`).
+2. Declare `let CLI_JAN = '';` junto dos outros estados de cliente (`:692`).
+   String vazia = **nenhum** preset ativo = período completo, que é o estado
+   inicial correto: a base de clientes é histórica e abrir em 30 dias esconderia
+   95% dela sem avisar. É por isso que esta tela — e só ela — usa `limpavel`.
 3. Crie `desenhaCliPeriodo()` e chame-a em `renderClientes()` e sempre que
    `CLI_JAN` mudar:
    ```js
-   // 'tudo' = período completo do banco. É o default porque a lista de clientes
-   // é histórica: abrir em 30d esconderia 95% da base sem avisar.
    function desenhaCliPeriodo() {
      const box = $('cli-periodo'); if (!box) return;
-     box.innerHTML = periodoControl({ id: 'cli', valor: CLI_JAN,
+     box.innerHTML = periodoControl({ id: 'cli', valor: CLI_JAN, limpavel: true, modo: 'exato',
        de: CLI_DE || CLI_RANGE.min, ate: CLI_ATE || CLI_RANGE.max,
-       extras: [['90d', '90 dias'], ['tudo', 'Período completo']], modo: 'exato' });
+       nota: CLI_JAN ? '' : 'mostrando o período completo' });
      periodoBind(box, { id: 'cli', de: CLI_DE, ate: CLI_ATE, onChange: (v, r) => {
        CLI_JAN = v;
-       if (v === 'tudo')        { CLI_DE = null; CLI_ATE = null; }
+       if (!v)                  { CLI_DE = null; CLI_ATE = null; }   // ✕ → período completo
        else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
        else                     { const n = parseInt(v, 10); const [d1, d2] = ultimosNDias(n); CLI_DE = d1; CLI_ATE = d2; }
        CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
@@ -496,10 +525,14 @@ console limpo.
 ### Step 6: Trocar o Processos
 
 Em `web/app-painel.js`, substitua a montagem de `.pwin-btn` (`:67`) e a ligação
-(`:130`) pelo componente, com `modo: 'exato'` e `extras: [['hoje', 'Hoje']]`.
-A conversão de preset → `{de, ate}` já existe em `procRange()`/equivalente;
-reuse-a em vez de reescrever, passando por `ultimosNDias` quando o preset for
-`'7d'/'14d'/'30d'`.
+(`:130`) pelo componente, com `modo: 'exato'` e **sem `extras`**. A conversão de
+preset → `{de, ate}` já existe em `procRange()`/equivalente; reuse-a em vez de
+reescrever, passando por `ultimosNDias` quando o preset for `'7d'/'14d'/'30d'`.
+
+> "Hoje" sai junto com os outros extras (decisão do operador). Continua a um
+> Personalizado de distância com a mesma data nos dois campos. Se o chão de
+> fábrica reclamar — é a tela deles, usada todo dia —, devolver é passar
+> `extras: [['hoje', 'Hoje']]` aqui e mapear em `procRange()`.
 
 **Verify**: `node --check web/app-painel.js` → exit 0
 **Verify (navegador)**: `painel.php` → chips `Hoje · 7 dias · 14 dias · 30 dias ·
@@ -519,15 +552,15 @@ Sem suíte de front no repo. A rede é:
 2. `grep` das classes/ids mortos (Passo 7).
 3. **Navegador, nas 7 telas**, com esta matriz — registre no PR:
 
-| Tela | 7 dias | 14 dias | 30 dias | extra | Personalizado | Erro de data |
-|---|---|---|---|---|---|---|
-| Orgânico | | | | — | | |
-| Anúncios | | | | — | | |
-| Loja Integrada | | | | — | | |
-| Gestão › Tráfego | | | | 90 dias | | |
-| Gestão › Cupons | | | | 90 / Tudo | | |
-| Gestão › Clientes | | | | 90 / Completo | | |
-| Processos | | | | Hoje | | |
+| Tela | 7 dias | 14 dias | 30 dias | Personalizado (calendário abre) | Erro de data |
+|---|---|---|---|---|---|
+| Orgânico | | | | | |
+| Anúncios | | | | | |
+| Loja Integrada | | | | | |
+| Gestão › Tráfego | | | | | |
+| Gestão › Cupons | | | | | |
+| Gestão › Clientes (+ ✕ volta ao completo) | | | | | |
+| Processos | | | | | |
 
 Para cada célula: o número na tela **mudou** ao clicar, e o console ficou limpo.
 "Erro de data" = pôr data inicial > final e confirmar a mensagem na linha.
@@ -541,6 +574,9 @@ Para cada célula: o número na tela **mudou** ao clicar, e o console ficou limp
 - [ ] Nenhum `id` duplicado no DOM: abra cada página e rode no console
       `new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size === document.querySelectorAll('[id]').length` → `true`
 - [ ] Matriz do "Test plan" preenchida no PR, 7 telas
+- [ ] `grep -n "extras:" web/app-*.js` → **sem resultado** (ninguém passa preset extra)
+- [ ] `grep -rn "60d\|'90d'\|'tudo'\|'hoje'" web/app-gestao.js web/app-painel.js` →
+      só ocorrências que leem o JSON (`wins['90d']`), nenhuma que desenhe botão
 - [ ] `git status` sem arquivo fora do escopo
 - [ ] `plans/README.md` atualizado
 
