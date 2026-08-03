@@ -81,7 +81,7 @@ agrupamento é apresentação, permissão é `ACCESS`.
 | 155 | Um seletor de período só — 7/14/30/Personalizado — nas 7 telas com data | **P1** | L | 154 | **DONE (7 telas; 44 combinações; janela=14 aberta em cupons.php)** |
 | 156 | O cabeçalho passa a dizer QUEM está logado | **P1** | S | 154 (só cor) | **DONE (8 páginas; identidade do IG foi para dentro do Orgânico)** |
 | 157 | Tráfego × Vendas deixa de comparar categoria-mãe com categoria-filha | **P1** | L | — | **DONE (183/13 e 158 conferidos contra o catálogo real; 8 testes + mutação; fallback testado)** |
-| 161 | Os relatórios da Loja Integrada saem no painel, na hora, no nosso layout | **P1** | L | 154, 155 | TODO |
+| 161 | Os relatórios da Loja Integrada saem no painel, na hora, no nosso layout | **P1** | L | 154, 155 | **DONE (56/56 valores idênticos ao print da LI, lendo produção; Envio ENTROU; preco_venda a 8,3% fica como ressalva)** |
 | 158 | Ocultar Roteiros e REMOVER Criar anúncio (com o endpoint da Meta) | P2 | S | — | **DONE (roteiros ocultos com o dado intacto; endpoint da Meta removido — ⚠️ falta apagar no SERVIDOR)** |
 | 159 | Metas sai da Gestão e vira página própria, no estilo do Processos | P2 | L | 154, 155 | **DONE (paridade de número confirmada; `loja` mantém Metas e segue sem Relatórios, testado com usuário real)** |
 | 160 | Clientes & Vendas passa a explicar o que está mostrando | P2 | M | 154, 155 | **DONE (período filtra a lista; busca e "sem comprar" ignoram; faixa de totais com os 2 critérios; sitColor alinhado ao PEDIDO_PAGO_SQL)** |

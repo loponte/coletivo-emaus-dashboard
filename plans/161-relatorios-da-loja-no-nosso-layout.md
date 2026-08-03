@@ -48,7 +48,30 @@ está certo — agora com prova externa.
 A coluna que **não** bate é **Envio** — ver "A coluna que falta", abaixo. Ela é a
 razão de este plano ter uma verificação em produção antes de ligar.
 
-## A coluna que falta: `valor_envio`
+## ✅ VERIFICADO EM PRODUÇÃO (2026-08-03) — a coluna de Envio ENTRA
+
+O operador autorizou o acesso SFTP e o banco de produção foi lido (só `get`, cópia
+com PII apagada em seguida). O resultado **corrige a premissa da seção abaixo**:
+
+| coluna | produção, 90 dias | decisão |
+|---|---|---|
+| `valor_envio` | origem `api` 77,5% com valor · `webhook` 80,8% · **nenhum NULO no webhook** | **ENTRA** |
+| `preco_venda` | **188 de 2.273 itens (8,3%)** | **NÃO entra em R$** — só quantidade |
+| `cupom` | 500 de 1.413 (35%) | entra, com a ressalva da fronteira de dado |
+| `utm_campaign` | 356 de 1.413 (25%) | entra, precisa de `urldecode` |
+
+E com o dado de produção a reprodução do "Relatório de Vendas por data" bate em
+**8 de 8 colunas**, incluindo Envio: 27/07 146,17 · 28/07 67,72 · 29/07 37,40 ·
+30/07 161,25 · 31/07 156,68 · 01/08 33,59 · 02/08 99,49 — todos idênticos ao print.
+
+Os zeros que sobram em `valor_envio` **são frete grátis de verdade**, não dado
+faltante: no webhook não há um único NULO. Por isso somar é honesto aqui.
+
+> A seção abaixo foi escrita medindo a cópia LOCAL do Mac, que não tem a coluna.
+> Fica como registro de por que o plano exigia verificar produção antes de ligar
+> a coluna — a regra "coluna sem dado confiável não vira número" funcionou.
+
+## (histórico) A coluna que parecia faltar: `valor_envio`
 
 Medido no banco de desenvolvimento em 2026-08-03:
 

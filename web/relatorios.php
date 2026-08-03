@@ -51,7 +51,27 @@ function relatorios_carrega(): array {
   return $out;
 }
 
+/** Faixa de abas do topo. Os rótulos são substantivos concretos: "Publicados" é o
+ *  que a lista É (textos publicados), e "Números da loja" diz onde o dado nasce. */
+function abas_relatorios(string $vista): string {
+  $ab = function (string $href, string $rot, bool $on): string {
+    return '<a href="' . h($href) . '" role="tab" aria-selected="' . ($on ? 'true' : 'false') . '"'
+         . ' class="min-h-11 inline-flex items-center px-4 text-sm rounded-lg '
+         . ($on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white') . '">'
+         . h($rot) . '</a>';
+  };
+  return '<div class="glass inline-flex p-1 rounded-xl gap-1 mb-6" role="tablist">'
+       . $ab('relatorios.php', 'Publicados', $vista === 'lista')
+       . $ab('relatorios.php?v=numeros', 'Números da loja', $vista === 'numeros')
+       . '</div>';
+}
+
 $lista = relatorios_carrega();
+/* Plano 161: terceira vista no mesmo arquivo. `?v=numeros` mostra os relatórios da
+   Loja Integrada calculados aqui, na hora; sem ele, a lista de relatórios escritos
+   como sempre. Duas coisas diferentes, lado a lado: "Publicados" são textos que
+   alguém escreveu num dia; "Números da loja" é consulta ao vivo. */
+$vista = (($_GET['v'] ?? '') === 'numeros') ? 'numeros' : 'lista';
 $sel   = is_string($_GET['r'] ?? null) ? $_GET['r'] : '';   // ?r[]=x chega como array; cast direto só geraria warning
 $atual = $lista[$sel] ?? null;                              // slug desconhecido (ou apagado) ⇒ cai no índice
 ?>
@@ -138,9 +158,17 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
           <article class="glass rounded-2xl p-6 sm:p-9"><?= $atual['html'] ?></article>
         </div>
 
+      <?php elseif ($vista === 'numeros'): ?>
+        <!-- ===== NÚMEROS DA LOJA (plano 161) ===== -->
+        <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[1200px] mx-auto">
+          <?= abas_relatorios($vista) ?>
+          <div id="rel-numeros"></div>
+        </div>
+
       <?php else: ?>
         <!-- ===== ÍNDICE ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[880px] mx-auto">
+          <?= abas_relatorios($vista) ?>
           <?php if ($lista): ?>
             <p id="contador" class="text-sm text-slate-400" aria-live="polite">
               <?= count($lista) ?> <?= count($lista) === 1 ? 'relatório publicado' : 'relatórios publicados' ?><span class="text-slate-600"> · </span>o mais recente em <span class="tnum"><?= h(reset($lista)['data']) ?></span>
@@ -230,6 +258,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
 
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
+  <?php if ($vista === 'numeros' && !$atual): ?><script src="app-relatorios-numeros.js"></script><?php endif; ?>
   <script>
     // O conteúdo vem do PHP; o JS aqui é só o que a lista deixa o operador fazer.
     applyTheme(currentTheme());
