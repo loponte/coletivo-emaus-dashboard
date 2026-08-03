@@ -13,7 +13,13 @@ const NAV = [
   ['sec-timing', 'Formatos & horários', 'calendar-clock'],
   ['sec-diagnosis', 'Diagnóstico', 'stethoscope'],
   ['sec-recs', 'Recomendações', 'list-checks'],
-  ['sec-scripts', 'Roteiros', 'clapperboard'],
+  /* Plano 158: 'Roteiros' saiu da TELA por decisão do operador (2026-08-03).
+     A GERAÇÃO continua: `ai.roteiros` segue no dashboard.json e collect.py tem um
+     mecanismo dedicado a não perdê-lo (`_roteiros_author`). E dashboard.json é
+     gitignored — apagar a geração destruiria texto autoral sem cópia de segurança.
+     Para trazer de volta: descomente a linha abaixo e a <section id="sec-scripts">
+     em index.php. Nada precisa ser regerado. */
+  // ['sec-scripts', 'Roteiros', 'clapperboard'],
 ];
 
 let DATA = null;
@@ -198,11 +204,12 @@ function renderAI() {
   // Diagnóstico + recomendações são por janela (Plan 004) — ver renderDiagRecs(win),
   // chamado por setWindow. Aqui ficam só roteiros e retenção (baseados em 30d).
 
-  $('scripts').innerHTML = '';
+  const alvoRoteiros = $('scripts');
+  if (alvoRoteiros) alvoRoteiros.innerHTML = '';
   const sec = (label, color, html) => html ? `<div><p class="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style="color:${color}">${label}</p>${html}</div>` : '';
   const beats = (arr, tag, cls) => `<${tag} class="${cls}">${(arr || []).map((s) => `<li>${esc(s)}</li>`).join('')}</${tag}>`;
   const chip = (t) => t ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/12 text-slate-300 border border-slate-500/20">${esc(t)}</span>` : '';
-  (ai.roteiros || []).forEach((r, i) => {
+  (alvoRoteiros ? (ai.roteiros || []) : []).forEach((r, i) => {
     const c = el('div', 'card rounded-2xl p-5 sm:p-6 space-y-4');
     c.innerHTML = `
       <div class="flex flex-wrap items-center gap-2">
@@ -223,7 +230,7 @@ function renderAI() {
       ${r.legenda ? `<div class="rounded-xl bg-slate-500/10 border border-slate-500/20 p-3">
         <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Legenda IG</p>
         <p class="text-sm text-slate-200">${esc(r.legenda)}</p></div>` : ''}`;
-    $('scripts').appendChild(c);
+    alvoRoteiros.appendChild(c);
   });
 
   // --- RETENÇÃO DE VÍDEO (seção 6, parte de IA — 30d) ---

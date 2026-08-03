@@ -273,14 +273,7 @@
           <div class="space-y-3" id="recs"></div>
         </section>
 
-        <!-- 10. ROTEIROS -->
-        <section id="sec-scripts" class="scroll-mt-24 space-y-4">
-          <div class="flex items-center gap-2">
-            <i data-lucide="clapperboard" class="w-5 h-5 text-brand-cyan"></i>
-            <h2 class="font-display text-lg font-semibold text-white">10 · Roteiros — no padrão dos melhores vídeos de mensagem</h2>
-          </div>
-          <div class="space-y-5" id="scripts"></div>
-        </section>
+        <!-- 10. ROTEIROS — oculta no plano 158; ver a nota em app-organico.js -->
 
         <footer class="pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line">
           <p id="gaps-note" class="max-w-3xl mx-auto leading-relaxed"></p>

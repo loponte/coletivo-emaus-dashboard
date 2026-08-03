@@ -1,8 +1,9 @@
 /* app-anuncios.js — página Anúncios (Meta Ads).
    Depende de app-shared.js. Lê data/ads.json.
-   9 seções (espelhando o Orgânico): (1) visão geral · (2) performance por campanha ·
+   8 seções (espelhando o Orgânico): (1) visão geral · (2) performance por campanha ·
    (3) criativos · (4) retenção de vídeo · (5) público-alvo · (6) orgânico→anúncio ·
-   (7) diagnóstico · (8) recomendações · (9) roteiro de anúncio. */
+   (7) diagnóstico · (8) recomendações.
+   A 9ª ("Criar anúncio") saiu no plano 158 junto com api/ads_publish.php. */
 
 const ADS_NAV = [
   ['sec-ads-overview', 'Visão geral', 'layout-dashboard'],
@@ -13,7 +14,6 @@ const ADS_NAV = [
   ['sec-ads-bridge', 'Orgânico → Anúncio', 'git-compare-arrows'],
   ['sec-ads-diagnosis', 'Diagnóstico', 'stethoscope'],
   ['sec-ads-recs', 'Recomendações', 'list-checks'],
-  ['sec-ads-script', 'Criar anúncio', 'megaphone'],
 ];
 
 const ADS_IMP = { alto: C.red, 'médio': C.amber, baixo: C.slate };
@@ -144,13 +144,7 @@ function scaffold() {
         <h2 class="font-display text-lg font-semibold text-white">8 · Recomendações — gastar menos, converter mais</h2></div>
       <div class="space-y-3" id="ads-recs"></div>
     </section>
-
-    <section id="sec-ads-script" class="scroll-mt-24 space-y-4">
-      <div class="flex items-center gap-2"><i data-lucide="megaphone" class="w-5 h-5 text-brand-amber"></i>
-        <h2 class="font-display text-lg font-semibold text-white">9 · Criar anúncio</h2>
-        <span class="ml-1 text-xs text-slate-400">a partir do que já provou que funciona</span></div>
-      <div class="grid lg:grid-cols-2 gap-4" id="ads-create"></div>
-    </section>`;
+`;
 }
 
 /* Seletor de período (plano 155): componente único de app-shared.js, no lugar
@@ -230,7 +224,6 @@ function render() {
   renderBridge();
   renderDiagnosis();
   renderRecs();
-  renderCriarAnuncio();
   if ($('ads-foot')) $('ads-foot').textContent = ADS.note || '';
   lucide.createIcons();
 }
@@ -482,172 +475,11 @@ function renderRecs() {
   });
 }
 
-// ---------- 9 · criar anúncio (Plan 018) ----------
-// "O que vai funcionar" = o que JÁ funciona nos dados reais. Sem roteiro gerado.
-function adWinner() {   // (A) melhor anúncio para escalar
-  const arr = (ADSW.by_ad || []).filter((a) => !a.saturado
-    && (a.frequency == null || a.frequency < 3.5) && a.roas != null && (a.results || 0) > 0);
-  return arr.sort((a, b) => (b.roas - a.roas) || ((b.ctr || 0) - (a.ctr || 0)))[0] || null;
-}
-function adVideoCandidate() {   // (B) melhor post de vídeo orgânico (já pontuado pelo collector)
-  return (ADS.candidatos_anuncio || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0))[0] || null;
-}
-
-function renderCriarAnuncio() {
-  const wrap = $('ads-create'); if (!wrap) return;
-  ensureAdModal();
-  wrap.innerHTML = '';
-  const w = adWinner(), c = adVideoCandidate();
-  if (w) {
-    wrap.appendChild(acCard({
-      tag: 'Escalar o que funciona', tagCol: C.green, icon: 'trending-up',
-      titulo: w.nome || 'Melhor anúncio',
-      sub: `ROAS ${w.roas != null ? w.roas.toFixed(1) + '×' : '—'} · CTR ${w.ctr != null ? w.ctr.toFixed(2) + '%' : '—'} · freq ${w.frequency != null ? w.frequency.toFixed(1) + '×' : '—'} — longe de saturar`,
-      thumb: w.thumbnail,
-      metrics: [['ROAS', w.roas != null ? w.roas.toFixed(1) + '×' : '—'], ['CTR', w.ctr != null ? w.ctr.toFixed(2) + '%' : '—'], ['Result.', nf(w.results)], ['Gasto', brl(w.spend)]],
-      onView: () => openAdPreview({ kind: 'escalar', base_ad_id: w.ad_id, titulo: w.nome,
-        copy: '', publico: w.adset || 'público do anúncio vencedor', thumb: w.thumbnail }),
-    }));
-  } else {
-    wrap.appendChild(acEmpty('Escalar o que funciona', 'Sem anúncio elegível para escalar nesta janela (todos saturados, sem ROAS ou sem resultados).'));
-  }
-  if (c) {
-    wrap.appendChild(acCard({
-      tag: 'Anúncio novo de vídeo', tagCol: C.violet, icon: 'clapperboard',
-      titulo: c.hypothesis || c.motivo || 'Post de vídeo com potencial', sub: c.motivo || '',
-      thumb: c.thumbnail,
-      metrics: [['Alcance', compact(c.reach)], ['Eng.', c.eng_rate != null ? c.eng_rate + '%' : '—'], ['Salvos', nf(c.saved)], ['T. méd.', c.avg_watch_time != null ? c.avg_watch_time + 's' : '—']],
-      onView: () => openAdPreview({ kind: 'novo', candidate_id: c.id, permalink: c.permalink,
-        titulo: c.hypothesis || 'Anúncio de vídeo', copy: (c.caption || '').slice(0, 400),
-        publico: 'público do melhor adset', thumb: c.thumbnail }),
-    }));
-  } else {
-    wrap.appendChild(acEmpty('Anúncio novo de vídeo', 'Sem candidato orgânico pontuado nesta janela.'));
-  }
-  lucide.createIcons();
-}
-
-function acCard({ tag, tagCol, icon, titulo, sub, thumb, metrics, onView }) {
-  const c = el('div', 'card rounded-2xl p-5 space-y-4 flex flex-col');
-  c.innerHTML = `
-    <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold self-start" style="background:${tagCol}0f;color:${tagCol}">${esc(tag)}</span>
-    <div class="flex gap-4">
-      ${thumb ? `<img src="${esc(thumb)}" alt="" class="w-20 h-20 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=.2;this.onerror=null">`
-              : `<div class="w-20 h-20 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="${icon}" class="w-6 h-6 text-slate-500"></i></div>`}
-      <div class="min-w-0"><p class="font-semibold text-white leading-snug">${esc(titulo)}</p><p class="text-xs text-slate-400 mt-1">${esc(sub)}</p></div></div>
-    <div class="grid grid-cols-4 gap-2 text-center">
-      ${metrics.map(([k, v]) => `<div class="bg-ink-700/50 rounded-lg py-2"><p class="font-display font-bold text-white text-sm tnum">${v}</p><p class="text-[10px] text-slate-500">${k}</p></div>`).join('')}</div>
-    <button class="ac-view mt-auto cursor-pointer w-full px-3 py-2 rounded-lg bg-brand-amber/15 text-brand-amber hover:bg-brand-amber/25 inline-flex items-center justify-center gap-1.5 text-sm font-medium">
-      <i data-lucide="eye" class="w-4 h-4"></i> Planejar e ver na Meta</button>`;
-  c.querySelector('.ac-view').addEventListener('click', onView);
-  return c;
-}
-function acEmpty(tag, msg) {
-  const c = el('div', 'card rounded-2xl p-5 space-y-2');
-  c.innerHTML = `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-400 font-semibold">${tag}</span><p class="text-sm text-slate-500">${msg}</p>`;
-  return c;
-}
-
-// ---- modal de preview + publish (Plan 018) ----
-let AD_DRAFT = null;
-function ensureAdModal() {
-  if ($('ad-modal')) return;
-  const m = el('div', 'fixed inset-0 z-[60] hidden items-center justify-center p-4');
-  m.id = 'ad-modal';
-  m.innerHTML = `
-    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-close="1"></div>
-    <div class="relative card rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-display font-bold text-white text-lg">Como ficaria na Meta</h3>
-        <button data-close="1" class="cursor-pointer text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button></div>
-      <div class="flex gap-3 items-center">
-        <img id="am-thumb" alt="" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0">
-        <div class="min-w-0"><p id="am-titulo" class="font-semibold text-white text-sm"></p><p id="am-kind" class="text-xs text-slate-400"></p></div></div>
-      <label class="block"><span class="text-[11px] text-slate-400">Texto do anúncio (copy) — editável</span>
-        <textarea id="am-copy" rows="3" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue"></textarea></label>
-      <div class="grid grid-cols-2 gap-3 text-sm">
-        <label class="block"><span class="text-[11px] text-slate-400">Orçamento (R$/dia)</span>
-          <input id="am-budget" type="number" min="6" value="30" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-white outline-none focus:border-brand-blue"></label>
-        <label class="block"><span class="text-[11px] text-slate-400">Duração (dias)</span>
-          <input id="am-days" type="number" min="1" value="7" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-white outline-none focus:border-brand-blue"></label></div>
-      <label class="block text-sm"><span class="text-[11px] text-slate-400">Link de destino (coletivoemaus.com)</span>
-        <input id="am-link" type="url" value="https://www.coletivoemaus.com" class="mt-1 w-full bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-white outline-none focus:border-brand-blue"></label>
-      <div class="text-xs text-slate-300 space-y-1 bg-ink-700/40 rounded-lg p-3">
-        <p><span class="text-slate-500">Público:</span> <span id="am-pub"></span></p>
-        <p><span class="text-slate-500">Objetivo:</span> Tráfego → coletivoemaus.com <span class="text-slate-500">(Vendas/ROAS exige pixel configurado)</span></p>
-        <p><span class="text-slate-500">Conta:</span> Coletivo Emaús Campanha</p></div>
-      <div id="am-result" class="hidden text-sm rounded-lg p-3"></div>
-      <div class="flex gap-2">
-        <button id="am-cancel" data-close="1" class="cursor-pointer flex-1 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white text-sm">Fechar</button>
-        <button id="am-structure" class="cursor-pointer flex-1 px-3 py-2 rounded-lg bg-brand-blue/20 text-brand-blue hover:bg-brand-blue/30 text-sm font-semibold inline-flex items-center justify-center gap-1.5">
-          <i data-lucide="layers" class="w-4 h-4"></i> Ver estrutura na Meta</button></div>
-    </div>`;
-  document.body.appendChild(m);
-  m.addEventListener('click', (e) => { if (e.target.dataset.close) closeAdModal(); });
-  $('am-structure').addEventListener('click', showAdStructure);
-  lucide.createIcons();
-}
-function closeAdModal() { const m = $('ad-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
-function openAdPreview(d) {
-  ensureAdModal();
-  AD_DRAFT = d;
-  $('am-thumb').src = d.thumb || '';
-  $('am-titulo').textContent = d.titulo || 'Anúncio';
-  $('am-kind').textContent = d.kind === 'escalar' ? 'Escala o anúncio vencedor (reusa o criativo)' : 'Anúncio novo a partir do post de vídeo';
-  $('am-copy').value = d.copy || '';
-  $('am-pub').textContent = d.publico || '—';
-  const r = $('am-result'); r.classList.add('hidden'); r.textContent = '';
-  const m = $('ad-modal'); m.classList.remove('hidden'); m.classList.add('flex');
-  lucide.createIcons();
-}
-// Renderiza o `plan` (dry-run do endpoint) como a estrutura legível que ENTRARIA na Meta.
-function metaStructureHTML(plan) {
-  const camp = plan.campaign || {}, as = plan.adset || {}, cr = plan.creative || {}, ad = plan.ad || {};
-  const budget = as.daily_budget != null ? 'R$ ' + (as.daily_budget / 100).toFixed(2).replace('.', ',') + '/dia' : '—';
-  const tgt = as.targeting || {};
-  const geo = ((tgt.geo_locations || {}).countries || []).join(', ') || 'BR';
-  const ld = (cr.object_story_spec || {}).link_data || {};
-  const creativeLine = cr.reusa_criativo_do_ad
-    ? `reusa o criativo do anúncio vencedor (id ${esc(String(cr.reusa_criativo_do_ad))})`
-    : `página ${esc(String((cr.object_story_spec || {}).page_id || '—'))} · link ${esc(ld.link || '—')} · CTA ${esc(((ld.call_to_action || {}).type) || '—')}`;
-  const copyLine = ld.message ? esc(ld.message) : '(criativo reaproveitado do vencedor)';
-  const row = (ic, t, sub) => `<div class="flex gap-3"><div class="w-7 h-7 rounded-lg bg-ink-700/60 grid place-items-center shrink-0"><i data-lucide="${ic}" class="w-4 h-4 text-brand-blue"></i></div><div class="min-w-0"><p class="text-sm text-white font-medium">${t}</p><p class="text-[11px] text-slate-400 break-words">${sub}</p></div></div>`;
-  return `<div class="space-y-3">
-    ${row('megaphone', 'Campanha', `${esc(camp.name || '')} · objetivo ${esc(camp.objective || '')} · <b class="text-amber-400">${esc(camp.status || 'PAUSED')}</b>`)}
-    ${row('layers', 'Conjunto de anúncios', `${budget} · ${esc(geo)} · idade ${tgt.age_min || 18}–${tgt.age_max || 45} · otimiza p/ ${esc(as.optimization_goal || 'LINK_CLICKS')}`)}
-    ${row('image', 'Criativo', creativeLine)}
-    ${row('file-text', 'Texto do anúncio', copyLine)}
-    ${row('badge-check', 'Anúncio', `${esc(ad.name || '')} · <b class="text-amber-400">${esc(ad.status || 'PAUSED')}</b>`)}
-  </div>`;
-}
-
-// Mostra como ficaria na Meta (NÃO publica). Usa o dry-run do endpoint (live=0) → devolve o plano.
-function showAdStructure() {
-  if (!AD_DRAFT) return;
-  const payload = {
-    kind: AD_DRAFT.kind, base_ad_id: AD_DRAFT.base_ad_id || null, candidate_id: AD_DRAFT.candidate_id || null,
-    permalink: AD_DRAFT.permalink || null, copy: $('am-copy').value, link: $('am-link').value,
-    daily_budget: Number($('am-budget').value) || 30, days: Number($('am-days').value) || 7,
-    objective: 'OUTCOME_TRAFFIC', status: 'PAUSED', live: 0,   // nunca publica — só preview
-    csrf: window.__CSRF,
-  };
-  const r = $('am-result'); r.classList.remove('hidden');
-  r.className = 'text-sm rounded-lg p-3 bg-ink-700/60 text-slate-300';
-  r.textContent = 'Montando a estrutura…';
-  fetch('api/ads_publish.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
-    .then((res) => res.json().then((j) => ({ ok: res.ok, j })).catch(() => ({ ok: false, j: null })))
-    .then(({ ok, j }) => {
-      if (ok && j && j.ok && j.plan) {
-        r.className = 'rounded-lg p-3 bg-ink-700/40 space-y-3';
-        r.innerHTML = `<p class="text-[11px] text-slate-400 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-brand-green"></i> Nada é enviado à Meta — só o preview. Entraria <b>PAUSADA</b>, sem gastar.</p>${metaStructureHTML(j.plan)}`;
-        lucide.createIcons();
-      } else {
-        r.className = 'text-sm rounded-lg p-3 bg-brand-red/15 text-brand-red';
-        r.textContent = (j && (j.error || j.message)) || 'Não consegui montar a estrutura.';
-      }
-    })
-    .catch(() => { r.className = 'text-sm rounded-lg p-3 bg-brand-red/15 text-brand-red'; r.textContent = 'Endpoint indisponível.'; });
-}
+/* A seção 9 ("Criar anúncio", Plan 018) saiu no plano 158, junto com
+   api/ads_publish.php — o painel não escreve mais na conta de anúncios da Meta.
+   Não recrie sem reabrir a decisão: aquele endpoint criava campanha/adset/anúncio
+   via Graph API, e um endpoint de escrita sem tela apontando para ele é a pior
+   categoria de código órfão. Histórico: git log --all -- web/api/ads_publish.php */
 
 // ---------- nav / spy ----------
 function buildSectionNav(items) {

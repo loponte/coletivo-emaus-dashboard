@@ -99,7 +99,13 @@ Quem mantém o painel atualizado, hoje:
 | produtos, preços, estoque | **webhook da LI** → `api/webhook_loja_produto.php` → sqlite do host (tempo real) | não |
 | cupons, clientes, metas | derivados/endpoints PHP em cima do mesmo sqlite | não |
 | GA4, Meta Ads, Instagram | pull de API pelo collector (`uv run collect.py --no-ai`) | não |
-| diagnóstico, recomendações, roteiros | skill **`painel-atualiza`** (Claude Code local) → `--apply-ai` | **sim** |
+| diagnóstico, recomendações | skill **`painel-atualiza`** (Claude Code local) → `--apply-ai` | **sim** |
+
+>
+> Os **roteiros** continuam sendo gerados e guardados em `dashboard.json`
+> (`ai.roteiros`), mas saíram da TELA em 03/08/2026 — ver `plans/158`.
+> `dashboard.json` é gitignored: apagar a geração destruiria texto autoral sem
+> cópia de segurança.
 
 A regra é essa: **Claude só entra onde o trabalho é gerar texto/análise.** Pedido, produto e
 estoque mudam na Loja Integrada quando um colaborador mexe lá, e chegam aqui por webhook —

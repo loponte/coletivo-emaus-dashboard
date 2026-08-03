@@ -82,7 +82,7 @@ agrupamento é apresentação, permissão é `ACCESS`.
 | 156 | O cabeçalho passa a dizer QUEM está logado | **P1** | S | 154 (só cor) | **DONE (8 páginas; identidade do IG foi para dentro do Orgânico)** |
 | 157 | Tráfego × Vendas deixa de comparar categoria-mãe com categoria-filha | **P1** | L | — | TODO |
 | 161 | Os relatórios da Loja Integrada saem no painel, na hora, no nosso layout | **P1** | L | 154, 155 | TODO |
-| 158 | Ocultar Roteiros e REMOVER Criar anúncio (com o endpoint da Meta) | P2 | S | — | TODO |
+| 158 | Ocultar Roteiros e REMOVER Criar anúncio (com o endpoint da Meta) | P2 | S | — | **DONE (roteiros ocultos com o dado intacto; endpoint da Meta removido — ⚠️ falta apagar no SERVIDOR)** |
 | 159 | Metas sai da Gestão e vira página própria, no estilo do Processos | P2 | L | 154, 155 | TODO |
 | 160 | Clientes & Vendas passa a explicar o que está mostrando | P2 | M | 154, 155 | TODO |
 
