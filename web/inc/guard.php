@@ -68,7 +68,7 @@ function render_403(array $u): void {
      . '<meta name="viewport" content="width=device-width,initial-scale=1">'
      . '<title>Sem acesso</title><script src="https://cdn.tailwindcss.com/3.4.17"></script>'
      . '<link rel="stylesheet" href="theme.css"></head>'
-     . '<body class="dark bg-ink-900 text-slate-200 min-h-screen grid place-items-center font-sans">'
+     . '<body class="bg-ink-900 text-slate-200 min-h-screen grid place-items-center font-sans">'
      . '<div class="text-center max-w-md p-8"><div class="text-5xl mb-4">🔒</div>'
      . '<h1 class="text-2xl font-bold text-white mb-2">Acesso negado</h1>'
      . '<p class="text-slate-400 mb-6">Seu perfil (<b>' . h(ROLE_LABEL[$u['role']] ?? $u['role'])

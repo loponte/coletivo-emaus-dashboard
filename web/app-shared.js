@@ -3,16 +3,18 @@
    Contém: paleta, helpers, tema, drawer, identidade, MENU entre páginas (buildTopNav),
    e todos os helpers de Chart.js. Cada página carrega este arquivo ANTES do seu app-<página>.js. */
 
+/* Paleta do JS (plano 154). NÃO é só cor de gráfico: `gesTag(texto, C.amber)` monta
+   `color:<hex>` sobre fundo claro, então estes tons precisam de contraste de TEXTO,
+   não só de preenchimento. Por isso são os mesmos valores de `brand.*` no
+   tailwind-config.js — uma paleta só, dois consumidores. Os tons antigos eram um
+   passo mais claros para brilhar contra #080511 e dariam ~2:1 sobre branco. */
 const C = {
-  blue: '#60a5fa', violet: '#a78bfa', amber: '#fbbf24', pink: '#f472b6',
-  green: '#34d399', red: '#f87171', cyan: '#67e8f9', slate: '#94a3b8',
-  // Plano 118: tons um passo mais claros que os brand-* porque o fundo ficou
-  // mais escuro — a série do gráfico precisa de contraste contra #080511.
-  grid: 'rgba(255,255,255,0.05)', text: '#c7c2d8',
-  tooltipBg: '#120c24', tooltipText: '#e8e4f2',
+  blue: '#5b4be0', violet: '#6d28d9', amber: '#b45309', pink: '#be185d',
+  green: '#047857', red: '#b91c1c', cyan: '#0e7490', slate: '#5c6280',
+  grid: 'rgba(20,18,43,0.08)', text: '#4a5170',
+  tooltipBg: '#ffffff', tooltipText: '#14122b',
 };
 
-const THEME_KEY = 'emaus-theme';
 const charts = {};
 
 // Páginas do app (menu entre páginas), na forma de ÁRVORE (Plano 117).
@@ -67,31 +69,14 @@ function showError(msg) {
   b.classList.remove('hidden');
 }
 
-// ---------- tema (claro/escuro) ----------
-function currentTheme() { return localStorage.getItem(THEME_KEY) || 'dark'; }
-
-function setChartPalette(theme) {
-  if (theme === 'light') {
-    C.grid = 'rgba(15,23,42,0.10)'; C.text = '#334155'; C.slate = '#64748b';
-    C.tooltipBg = '#ffffff'; C.tooltipText = '#0f172a';
-  } else {
-    C.grid = 'rgba(255,255,255,0.06)'; C.text = '#cbd5e1'; C.slate = '#94a3b8';
-    C.tooltipBg = '#0a0f1c'; C.tooltipText = '#e2e8f0';
-  }
-}
-
-function applyTheme(theme, rerender) {
-  const html = document.documentElement;
-  html.classList.toggle('light', theme === 'light');
-  html.classList.toggle('dark', theme !== 'light');
-  localStorage.setItem(THEME_KEY, theme);
-  setChartPalette(theme);
-  const wrap = $('theme-icon-wrap');
-  if (wrap) wrap.innerHTML = `<i data-lucide="${theme === 'light' ? 'moon' : 'sun'}" class="w-5 h-5"></i>`;
-  // cada página define seu próprio re-render (desacoplado de DATA/WINDOW)
-  if (rerender && typeof window.__rerender === 'function') window.__rerender();
-  lucide.createIcons();
-}
+// ---------- tema (claro, único — plano 154) ----------
+// As duas funções continuam existindo com a MESMA assinatura porque 9 páginas
+// chamam `applyTheme(currentTheme(), false)` no boot. Manter a porta e esvaziar o
+// quarto é um diff muito menor que caçar as 9 chamadas — e evita que uma página
+// esquecida quebre com ReferenceError, que é o modo de falha que `node --check`
+// não pega. Os argumentos são ignorados de propósito.
+function currentTheme() { return 'light'; }
+function applyTheme() { if (window.lucide) lucide.createIcons(); }
 
 // ---------- drawer (menu mobile) ----------
 function openDrawer() { const d = $('drawer'); if (d) { d.classList.remove('hidden'); lucide.createIcons(); } }
@@ -180,14 +165,13 @@ function buildTopNav(active) {
   if (window.lucide) lucide.createIcons();
 }
 
-// Liga os controles do shell presentes em todas as páginas (hambúrguer, drawer, tema).
+// Liga os controles do shell presentes em todas as páginas (hambúrguer, drawer).
 // NÃO liga seletor de período nem nav de seções (esses são por página).
+// O botão de tema saiu no plano 154 — só há um tema.
 function bindShellControls() {
   $('hamburger') && $('hamburger').addEventListener('click', openDrawer);
   $('drawer-close') && $('drawer-close').addEventListener('click', closeDrawer);
   $('drawer-backdrop') && $('drawer-backdrop').addEventListener('click', closeDrawer);
-  $('theme-toggle') && $('theme-toggle').addEventListener('click',
-    () => applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true));
 }
 
 // Estado "aguardando credencial" / vazio: card neutro de vidro (NÃO é erro vermelho).
@@ -237,8 +221,10 @@ function bindSort(container, state, onChange) {
 }
 
 // ---------- Chart.js helpers ----------
-// Barras: no DARK vira gradiente vertical/horizontal neon; no LIGHT mantém sólido (sem regressão).
-function _isLight() { return document.documentElement.classList.contains('light'); }
+// Barras: cor sólida. O ramo de gradiente neon existia para o tema escuro e ficou
+// inalcançável no plano 154 — mantido porque `barFill` é chamado de 5 arquivos e
+// tirar a bifurcação agora seria mexer nos 5 sem ganho.
+function _isLight() { return true; }
 function _toRGBA(c, a) {
   if (typeof c !== 'string') return c;
   if (c[0] === '#') {

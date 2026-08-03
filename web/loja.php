@@ -1,6 +1,6 @@
 <?php require __DIR__ . "/inc/guard.php"; $me = require_role("loja"); ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,11 +17,6 @@
   <link rel="stylesheet" href="theme.css" />
 </head>
 <body class="font-sans text-slate-200 antialiased">
-  <!-- Aurora animada (fundo que o Liquid Glass refrata) -->
-  <div id="aurora" aria-hidden="true">
-    <span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span>
-  </div>
-  <div id="stars" aria-hidden="true"></div>
 
   <div class="flex min-h-screen">
 
@@ -81,9 +76,6 @@
                   <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
                 </div>
               </div>
-              <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro">
-                <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
-              </button>
               <a href="api/logout.php" id="logout-btn"
                  class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
                  title="Encerrar sessão">

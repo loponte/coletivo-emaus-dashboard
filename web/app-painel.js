@@ -12,7 +12,7 @@ const PAN_LABEL = { corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura'
 const PAN_COR   = { corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber, estoque: C.pink };
 // 1=Urgente, 2=Alta, 3=Normal (mesma escala da ficha, app-ficha.js PRIO).
 // As listas vêm ordenadas por prioridade do servidor; o pontinho deixa isso legível.
-const PAN_PRIO  = { 1: ['Urgente', C.red], 2: ['Alta', C.amber], 3: ['Normal', '#94a3b8'] };
+const PAN_PRIO  = { 1: ['Urgente', C.red], 2: ['Alta', C.amber], 3: ['Normal', C.slate] };
 const prioDe    = (o) => PAN_PRIO[Number(o.prioridade)] || PAN_PRIO[3];
 const prioDot   = (o) => { const [rot, cor] = prioDe(o);
   return `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${cor}" title="Prioridade: ${rot}" aria-label="Prioridade ${rot}"></span>`; };
@@ -194,8 +194,8 @@ function drawAbertos() {
     </tr></thead><tbody>` +
     abertos.map((o) => {
       const badge = o.atrasada
-        ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}22;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}22;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
+        ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}0f;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}0f;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
       return `<tr class="border-t border-line">
         <td class="py-2 pr-3 max-w-[240px]">
           <div class="flex items-center gap-2 min-w-0">

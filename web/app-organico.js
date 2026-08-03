@@ -115,7 +115,7 @@ function renderGrowth() {
   ];
   cards.forEach(([t, v, ico, col]) => {
     const c = el('div', 'card rounded-2xl p-4 flex items-center gap-3');
-    c.innerHTML = `<div class="grid place-items-center w-10 h-10 rounded-xl shrink-0" style="background:${col}1f">
+    c.innerHTML = `<div class="grid place-items-center w-10 h-10 rounded-xl shrink-0" style="background:${col}0f">
         <i data-lucide="${ico}" class="w-5 h-5" style="color:${col}"></i></div>
       <div class="min-w-0"><p class="text-xs text-slate-400">${t}</p>
       <p class="font-display text-xl font-bold text-white tnum capitalize">${v}</p></div>`;
@@ -254,7 +254,7 @@ function renderDiagRecs(win) {
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
           <p class="font-semibold text-white">${esc(r.acao)}</p>
-          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto)}</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}0f;color:${col}">impacto ${esc(r.impacto)}</span>
         </div>
         <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa)}</p>
       </div>`;
@@ -330,7 +330,7 @@ function renderKPIs(win) {
     c.innerHTML = `
       <div class="flex items-center justify-between">
         <p class="text-sm text-slate-400">${t}</p>
-        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}1f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
+        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
       </div>
       <p class="font-display text-3xl font-bold text-white tnum mt-3">${v}</p>
       <div class="mt-2">${deltaBadge(dl)} <span class="text-xs text-slate-500">vs. período anterior</span></div>`;
@@ -386,7 +386,7 @@ function postCard(p, metric) {
   a.innerHTML = `${thumb}
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
-        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${(FMT_COLOR[p.format] || C.blue)}22;color:${FMT_COLOR[p.format] || C.blue}">${p.format}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${(FMT_COLOR[p.format] || C.blue)}0f;color:${FMT_COLOR[p.format] || C.blue}">${p.format}</span>
         <span class="text-xs text-slate-500">${p.date_label}</span>
       </div>
       <p class="font-display font-bold text-white tnum mt-1">${main}</p>
@@ -436,7 +436,7 @@ function retentionCard(p, medianPct, medianWatch, scaleMaxWatch) {
       ${thumb}
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
-          <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${fmtCol}22;color:${fmtCol}">${p.format}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${fmtCol}0f;color:${fmtCol}">${p.format}</span>
           <span class="text-xs text-slate-500">${p.date_label || ''}</span>
         </div>
         <p class="text-xs text-slate-400 mt-1">${compact(p.views)} views · ${nf(p.engagement)} interações</p>

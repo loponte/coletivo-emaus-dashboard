@@ -13,7 +13,8 @@ const ETAPAS = [
   ['arremate',   'Arremate',   'sparkles'],
   ['estoque',    'Estoque',    'package'],
 ];
-const PRIO = { 1: ['Urgente', '#ef4444'], 2: ['Alta', '#f59e0b'], 3: ['Normal', '#94a3b8'] };
+// Plano 154: tons da paleta `brand` (claros o bastante para fundo preto davam ~2:1 sobre branco).
+const PRIO = { 1: ['Urgente', '#dc2626'], 2: ['Alta', '#b45309'], 3: ['Normal', '#6b7192'] };
 
 const CANVAS = { w: 2480, h: 3508 };   // v3 (mesmo tamanho da v2)
 const FZ_LG = 2.32;   // 19,49 pt — textos maiores (só o valor do Cliente, no overlay)
@@ -614,7 +615,7 @@ function renderFichasModal() {
     return `<div class="saved-item" data-id="${esc(f.id)}">
       <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
       <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
-      ${prioLabel ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style="background:${prioColor}22;color:${prioColor}">${prioLabel}</span>` : ''}
+      ${prioLabel ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style="background:${prioColor}0f;color:${prioColor}">${prioLabel}</span>` : ''}
       <span class="text-[10px] text-slate-500 shrink-0 whitespace-nowrap">${meta}</span>
     </div>`;
   }).join('') : '<p class="text-xs text-slate-500 px-2">Nenhuma ficha encontrada.</p>';
@@ -731,7 +732,7 @@ function prodCard(f) {
       </div>
       ${fase && !concluida ? `<span class="hidden sm:inline text-[10px] text-slate-400 shrink-0">${esc(fase)}</span>` : ''}
       <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${doneCount}/${ETAPAS.length}</span>
-      <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#10b98122' : prioColor + '22'};color:${concluida ? '#10b981' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
+      <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#0478570f' : prioColor + '0f'};color:${concluida ? '#047857' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
     </div>
     ${detalhe}
   </div>`;

@@ -33,8 +33,12 @@ const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id
 const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
 
 /* ---------- helpers ---------- */
+/* Chip de estado. O preenchimento é MUITO leve de propósito (plano 154): a 13% de
+   opacidade, texto e fundo da mesma cor davam 3,9:1 em 11px — medido no navegador.
+   A 6% o texto volta a passar 4,5:1 e o chip continua lendo como chip, porque a
+   borda é que o delimita. */
 function gesTag(text, hex) {
-  return `<span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium" style="background:${hex}22;color:${hex};border:1px solid ${hex}55">${esc(text)}</span>`;
+  return `<span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:${hex}0f;color:${hex};border:1px solid ${hex}59">${esc(text)}</span>`;
 }
 // nome "CAMISETA X Tamanho:P" → "CAMISETA X" (nome do pai)
 function baseName(nome) { return String(nome || '').replace(/\s*Tamanho:.*$/i, '').trim(); }

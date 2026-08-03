@@ -1,6 +1,6 @@
 <?php require __DIR__ . "/inc/guard.php"; $me = require_role("studio"); ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -52,7 +52,6 @@
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
-  <div id="aurora" aria-hidden="true"><span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span></div>
 
   <div class="flex min-h-screen">
     <!-- ===== SIDEBAR ===== -->

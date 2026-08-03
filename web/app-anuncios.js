@@ -271,7 +271,7 @@ function renderKPIs() {
   cards.slice(0, 8).forEach(([t, v, ico, col]) => {
     const c = el('div', 'card rounded-2xl p-5');
     c.innerHTML = `<div class="flex items-center justify-between"><p class="text-sm text-slate-400">${t}</p>
-        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}1f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
+        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
       <p class="font-display text-2xl sm:text-3xl font-bold text-white tnum mt-3">${v}</p>`;
     wrap.appendChild(c);
   });
@@ -324,7 +324,7 @@ function _rankChip(r) {
   const up = /ABOVE/i.test(r), down = /BELOW/i.test(r);
   const col = up ? C.green : down ? C.red : C.slate;
   const lbl = up ? 'qualidade acima' : down ? 'qualidade abaixo' : 'qualidade média';
-  return `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${col}22;color:${col}">${lbl}</span>`;
+  return `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${col}0f;color:${col}">${lbl}</span>`;
 }
 
 function adCard(ad) {
@@ -339,8 +339,8 @@ function adCard(ad) {
   if (url) { c.href = url; c.target = '_blank'; c.rel = 'noopener'; }
   c.innerHTML = `${thumb}
     <div class="flex items-center gap-1.5 flex-wrap">
-      ${ad.is_video ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.pink}22;color:${C.pink}">vídeo</span>` : ''}
-      ${ad.saturado ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.red}22;color:${C.red}">saturado</span>` : ''}
+      ${ad.is_video ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.pink}0f;color:${C.pink}">vídeo</span>` : ''}
+      ${ad.saturado ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:${C.red}0f;color:${C.red}">saturado</span>` : ''}
       ${_rankChip(ad.quality_ranking)}
     </div>
     <p class="text-sm font-medium text-white truncate" title="${esc(ad.nome)}">${esc(ad.nome || '(anúncio)')}</p>
@@ -389,7 +389,7 @@ function renderVideo() {
     cards.forEach(([t, v, ico, col]) => {
       const c = el('div', 'card rounded-2xl p-5');
       c.innerHTML = `<div class="flex items-center justify-between"><p class="text-sm text-slate-400">${t}</p>
-          <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}1f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
+          <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
         <p class="font-display text-2xl sm:text-3xl font-bold text-white tnum mt-3">${v}</p>`;
       k.appendChild(c);
     });
@@ -450,9 +450,9 @@ function bridgeCard(p) {
   a.innerHTML = `${thumb}
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2 flex-wrap">
-        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${col}22;color:${col}">${p.format || '—'}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${col}0f;color:${col}">${p.format || '—'}</span>
         <span class="text-xs text-slate-500">${p.date_label || ''}</span>
-        <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold" style="background:${C.green}22;color:${C.green}">score ${p.score != null ? p.score : '—'}</span>
+        <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold" style="background:${C.green}0f;color:${C.green}">score ${p.score != null ? p.score : '—'}</span>
       </div>
       <p class="text-sm text-slate-300 truncate mt-1">${esc(p.caption || '')}</p>
       <p class="text-xs text-slate-500 mt-0.5">${esc(p.motivo || '')}</p>
@@ -491,7 +491,7 @@ function renderRecs() {
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.blue}">${i + 1}</div>
       <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(r.acao)}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}0f;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
         <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa || '')}</p>
         ${r.economia_projetada ? `<p class="text-xs mt-1.5 inline-flex items-center gap-1.5" style="color:${C.green}"><i data-lucide="piggy-bank" class="w-3.5 h-3.5"></i>${esc(r.economia_projetada)}</p>` : ''}</div>`;
     wrap.appendChild(c);
@@ -546,7 +546,7 @@ function renderCriarAnuncio() {
 function acCard({ tag, tagCol, icon, titulo, sub, thumb, metrics, onView }) {
   const c = el('div', 'card rounded-2xl p-5 space-y-4 flex flex-col');
   c.innerHTML = `
-    <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold self-start" style="background:${tagCol}22;color:${tagCol}">${esc(tag)}</span>
+    <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold self-start" style="background:${tagCol}0f;color:${tagCol}">${esc(tag)}</span>
     <div class="flex gap-4">
       ${thumb ? `<img src="${esc(thumb)}" alt="" class="w-20 h-20 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=.2;this.onerror=null">`
               : `<div class="w-20 h-20 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="${icon}" class="w-6 h-6 text-slate-500"></i></div>`}

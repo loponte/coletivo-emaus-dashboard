@@ -3,7 +3,7 @@ require __DIR__ . '/inc/guard.php';
 $me = require_login();   // qualquer usuário logado
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -16,7 +16,6 @@ $me = require_login();   // qualquer usuário logado
   <link rel="stylesheet" href="theme.css" />
 </head>
 <body class="font-sans text-slate-200 antialiased min-h-screen grid place-items-center px-4">
-  <div id="aurora" aria-hidden="true"><span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span></div>
   <main class="lg-strong rounded-3xl p-8 max-w-md text-center">
     <div class="grid place-items-center w-14 h-14 rounded-2xl bg-ink-700 border border-line p-2 mx-auto mb-4">
       <img src="assets/emaus-icon-white.png" alt="Coletivo Emaús" class="brand-logo w-full h-full object-contain" />

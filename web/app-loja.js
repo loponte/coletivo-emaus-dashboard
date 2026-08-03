@@ -289,7 +289,7 @@ function renderKPIs(win) {
     const c = el('div', 'card rounded-2xl p-5');
     c.innerHTML = `<div class="flex items-center justify-between">
         <p class="text-sm text-slate-400">${t}</p>
-        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}1f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
+        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
       <p class="font-display text-2xl sm:text-3xl font-bold text-white tnum mt-3">${v}</p>`;
     wrap.appendChild(c);
   });
@@ -326,9 +326,9 @@ function renderActions(win) {
   arr.forEach((a) => {
     const col = PRIO[a.prioridade] || C.slate;
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
-    c.innerHTML = `<div class="grid place-items-center w-9 h-9 rounded-lg shrink-0" style="background:${col}1f"><i data-lucide="${ico[a.tipo] || 'circle-dot'}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
+    c.innerHTML = `<div class="grid place-items-center w-9 h-9 rounded-lg shrink-0" style="background:${col}0f"><i data-lucide="${ico[a.tipo] || 'circle-dot'}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
       <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(a.titulo)}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">${esc(a.prioridade || '')}</span></div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}0f;color:${col}">${esc(a.prioridade || '')}</span></div>
         <p class="text-sm text-slate-400 mt-1">${esc(a.detalhe || '')}</p></div>`;
     wrap.appendChild(c);
   });
@@ -421,9 +421,9 @@ function renderCustomers() {
   const rows = slice.map((c) => `<tr class="border-t border-line">
     <td class="py-2 pr-4 text-white">${liLink(cliUrl(c.cliente_id), esc(c.nome_completo || '—'))}</td>
     <td class="py-2 pr-4">${c.atacado
-      ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}22;color:${C.amber}">Atacado</span>`
-      : `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.slate}22;color:${C.slate}">Varejo</span>`}</td>
-    <td class="py-2 pr-4">${c.inativo ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.red}22;color:${C.red}">inativo</span>` : '<span class="text-slate-500 text-xs">ativo</span>'}</td>
+      ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}0f;color:${C.amber}">Atacado</span>`
+      : `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.slate}0f;color:${C.slate}">Varejo</span>`}</td>
+    <td class="py-2 pr-4">${c.inativo ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.red}0f;color:${C.red}">inativo</span>` : '<span class="text-slate-500 text-xs">ativo</span>'}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.dias_sem_comprar)} dias</td>
     <td class="py-2 pr-4 text-slate-400">${dmy(c.ultima_compra)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
@@ -548,8 +548,8 @@ function renderPedidos() {
       <td class="py-2 pr-4 text-white tnum">${p.numero ?? '—'}</td>
       <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data)}</td>
       <td class="py-2 pr-4 text-white">${liLink(cliUrl(p.cliente_id), esc(p.cliente_nome || '—'))}<br><span class="text-[11px] text-slate-500">${esc(p.email || '')}</span></td>
-      <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap" style="background:${C.slate}22;color:${C.slate}">${esc(p.situacao || '—')}</span></td>
-      <td class="py-2 pr-4 text-slate-300">${motoboy ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}22;color:${C.amber}">${esc(p.forma_envio)}</span>` : esc(p.forma_envio || '—')}</td>
+      <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap" style="background:${C.slate}0f;color:${C.slate}">${esc(p.situacao || '—')}</span></td>
+      <td class="py-2 pr-4 text-slate-300">${motoboy ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}0f;color:${C.amber}">${esc(p.forma_envio)}</span>` : esc(p.forma_envio || '—')}</td>
       <td class="py-2 pr-4 text-slate-400">${esc(p.forma_pagamento || '—')}</td>
       <td class="py-2 pr-4 text-white tnum whitespace-nowrap">${brl(p.total)}</td>
       <td class="py-2 text-[11px] text-slate-500 max-w-[260px] truncate" title="${itens}">${itens}</td></tr>`;
@@ -659,7 +659,7 @@ function renderDiagRecs(win) {
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.green}">${i + 1}</div>
       <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(r.acao)}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}0f;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
         <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa || '')}</p></div>`;
     wrap.appendChild(c);
   });
