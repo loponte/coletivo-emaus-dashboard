@@ -140,6 +140,22 @@ function db_migrate(PDO $pdo, array $cfg): void {
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apont_dia   ON producao_apontamentos(dia)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_apont_etapa ON producao_apontamentos(etapa, dia)");
 
+  // 2026-08-03: o que o operador mudou num relatório (renomear, apagar).
+  // Mora AQUI, e não no próprio fragmento HTML, porque deploy-manual.sh sobe
+  // web/relatorios/ com --transfer-all: reescrever o <h1> ou dar unlink no arquivo
+  // seria desfeito na próxima publicação de código. O .sqlite fica acima do docroot,
+  // nenhum dos dois canais de deploy o toca. Só existe linha para o que foi alterado —
+  // relatório intocado não aparece aqui.
+  // 'apagado' é marca, não unlink: o arquivo continua no repo, então um engano é
+  // reversível (o Desfazer da lista, ou UPDATE apagado=0).
+  $pdo->exec("CREATE TABLE IF NOT EXISTS relatorios_meta (
+    slug       TEXT PRIMARY KEY,
+    titulo     TEXT,
+    apagado    INTEGER NOT NULL DEFAULT 0,
+    por        TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )");
+
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');
   if ($owner !== '') {

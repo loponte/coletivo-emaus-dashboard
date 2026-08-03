@@ -7,47 +7,60 @@
    Publicar outro é só largar o arquivo na pasta: sem índice para manter, sem banco,
    sem build. A data sai do nome do arquivo e o título do primeiro <h1>.
    Os fragmentos são conteúdo nosso, versionado, dentro do docroot — por isso entram
-   crus (o único dado de fora é o ?r=, e ele é casado contra a lista, nunca concatenado). */
+   crus (o único dado de fora é o ?r=, e ele é casado contra a lista, nunca concatenado).
 
-$lista = [];
-foreach (array_reverse(glob(__DIR__ . '/relatorios/*.html') ?: []) as $f) {  // nome começa com a data ⇒ ordem = mais novo primeiro
-  $slug = basename($f, '.html');
-  $html = (string) file_get_contents($f);
-  preg_match('~<h1[^>]*>(.*?)</h1>~is', $html, $m);
-  preg_match('~<p[^>]+data-resumo[^>]*>(.*?)</p>~is', $html, $r);
-  preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $slug, $d);
-  $lista[$slug] = [
-    'titulo' => $m ? trim(strip_tags($m[1])) : $slug,
-    'resumo' => $r ? trim(strip_tags($r[1])) : '',
-    'data'   => $d ? "$d[3]/$d[2]/$d[1]" : '',
-    'html'   => $html,
-  ];
-}
+   O que o operador muda daqui (nome, apagar) NÃO vai pro arquivo: vai pro SQLite,
+   que fica acima do docroot. Motivo em inc/db.php — deploy-manual.sh reenvia esta
+   pasta inteira a cada publicação de código e desfaria a edição.
 
-$sel = is_string($_GET['r'] ?? null) ? $_GET['r'] : '';   // ?r[]=x chega como array; cast direto só geraria warning
-if (!isset($lista[$sel])) $sel = (string) array_key_first($lista);   // '' se a pasta estiver vazia
-$atual = $lista[$sel] ?? null;
+   Duas telas no mesmo arquivo: sem ?r= é o índice; com ?r= é a leitura. */
 
-/** lista de relatórios da sidebar (desktop e drawer usam a mesma marcação) */
-function nav_relatorios(array $lista, string $sel): void {
-  $base = 'nav-link flex flex-col gap-0.5 rounded-xl px-3 py-2.5 transition-colors cursor-pointer ';
-  foreach ($lista as $slug => $rel) {
-    $on = $slug === $sel;
-    echo '<a href="?r=' . h(rawurlencode($slug)) . '" class="' . $base
-       . ($on ? 'active' : 'text-slate-400 hover:text-white hover:bg-ink-700/60') . '">'
-       . '<span class="text-[13px] leading-snug">' . h($rel['titulo']) . '</span>'
-       . '<span class="text-[11px] text-slate-500 tnum">' . h($rel['data']) . '</span>'
-       . '</a>';
+/** @return array<string,array{titulo:string,resumo:string,data:string,curta:string,html:string}> mais novo primeiro */
+function relatorios_carrega(): array {
+  $meta = db()->query('SELECT slug, titulo, apagado FROM relatorios_meta')->fetchAll(PDO::FETCH_UNIQUE);
+  $mes  = [1=>'jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+  $out = [];
+  foreach (array_reverse(glob(__DIR__ . '/relatorios/*.html') ?: []) as $f) {  // nome começa com a data ⇒ ordem = mais novo primeiro
+    $slug = basename($f, '.html');
+    if (!empty($meta[$slug]['apagado'])) continue;
+
+    $html = (string) file_get_contents($f);
+    preg_match('~<h1[^>]*>(.*?)</h1>~is', $html, $m);
+    preg_match('~<p[^>]+data-resumo[^>]*>(.*?)</p>~is', $html, $r);
+    preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $slug, $d);
+
+    $titulo = trim((string) ($meta[$slug]['titulo'] ?? ''));
+    if ($titulo === '') $titulo = $m ? trim(strip_tags($m[1])) : $slug;
+    // o <h1> lá dentro também vira o nome novo — senão a lista diz uma coisa e o
+    // relatório aberto diz outra. Troca por substring (a tag de abertura inteira,
+    // com os atributos dela) em vez de preg_replace: título com $ ou \ não quebra.
+    elseif ($m) {
+      $abre = substr($m[0], 0, (int) strpos($m[0], '>') + 1);
+      $html = str_replace($m[0], $abre . h($titulo) . '</h1>', $html);
+    }
+
+    $out[$slug] = [
+      'titulo' => $titulo,
+      'resumo' => $r ? trim(strip_tags($r[1])) : '',
+      'data'   => $d ? "$d[3]/$d[2]/$d[1]" : '',
+      'curta'  => $d ? (int) $d[3] . ' ' . $mes[(int) $d[2]] . ' ' . $d[1] : '',
+      'html'   => $html,
+    ];
   }
-  if (!$lista) echo '<p class="px-3 py-2 text-[13px] text-slate-500">Nenhum relatório ainda.</p>';
+  return $out;
 }
+
+$lista = relatorios_carrega();
+$sel   = is_string($_GET['r'] ?? null) ? $_GET['r'] : '';   // ?r[]=x chega como array; cast direto só geraria warning
+$atual = $lista[$sel] ?? null;                              // slug desconhecido (ou apagado) ⇒ cai no índice
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Emaús · Relatórios</title>
+  <title>Emaús · <?= $atual ? h($atual['titulo']) : 'Relatórios' ?></title>
   <link rel="icon" type="image/png" href="assets/emaus-icon-white.png" />
   <link rel="apple-touch-icon" href="assets/emaus-icon-white.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -81,9 +94,6 @@ function nav_relatorios(array $lista, string $sel): void {
         <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
         <nav class="space-y-1 text-sm" id="topnav"></nav>
       </div>
-      <div class="mx-5 my-1 border-t border-line"></div>
-      <p class="px-6 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Relatórios</p>
-      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1 text-sm" id="nav"><?php nav_relatorios($lista, $sel); ?></nav>
     </aside>
 
     <!-- ===== MAIN ===== -->
@@ -101,10 +111,15 @@ function nav_relatorios(array $lista, string $sel): void {
                 <p class="text-[10px] text-slate-400 leading-tight">Relatórios</p>
               </div>
             </a>
-            <div class="min-w-0 hidden lg:block">
-              <h1 class="font-display text-2xl font-bold text-white">Relatórios</h1>
-              <p class="text-xs text-slate-400"><?= $atual ? 'Publicado em ' . h($atual['data']) : 'Nenhum relatório publicado' ?></p>
-            </div>
+            <?php if ($atual): ?>
+              <a href="relatorios.php" class="hidden lg:inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-brand-blue/40 rounded">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Relatórios
+              </a>
+            <?php else: ?>
+              <div class="min-w-0 hidden lg:block">
+                <h1 class="font-display text-2xl font-bold text-white">Relatórios</h1>
+              </div>
+            <?php endif; ?>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
               <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início"
                  class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5 hover:ring-2 hover:ring-brand-blue/30 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
@@ -128,17 +143,56 @@ function nav_relatorios(array $lista, string $sel): void {
         </div>
       </header>
 
-      <div class="px-5 sm:px-8 py-6 max-w-[1000px] mx-auto" id="content">
-        <?php if ($atual): ?>
+      <?php if ($atual): ?>
+        <!-- ===== LEITURA ===== -->
+        <div class="px-5 sm:px-8 py-6 max-w-[1000px] mx-auto">
+          <a href="relatorios.php" class="lg:hidden inline-flex items-center gap-1.5 mb-4 text-sm text-slate-400 hover:text-white transition-colors">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Todos os relatórios
+          </a>
           <article class="glass rounded-2xl p-6 sm:p-9"><?= $atual['html'] ?></article>
-        <?php else: ?>
-          <div class="glass rounded-2xl p-9 text-center">
-            <i data-lucide="file-text" class="w-8 h-8 mx-auto text-slate-500"></i>
-            <p class="mt-3 text-slate-300 font-medium">Nenhum relatório publicado ainda.</p>
-            <p class="mt-1 text-sm text-slate-500">Cada relatório é um arquivo em <code class="text-slate-400">web/relatorios/</code>.</p>
-          </div>
-        <?php endif; ?>
-      </div>
+        </div>
+
+      <?php else: ?>
+        <!-- ===== ÍNDICE ===== -->
+        <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[880px] mx-auto">
+          <?php if ($lista): ?>
+            <p class="text-sm text-slate-400">
+              <?= count($lista) ?> <?= count($lista) === 1 ? 'relatório publicado' : 'relatórios publicados' ?><span class="text-slate-600"> · </span>o mais recente em <span class="tnum"><?= h(reset($lista)['data']) ?></span>
+            </p>
+
+            <ul id="lista" class="mt-6 border-t border-line">
+              <?php foreach ($lista as $slug => $rel): ?>
+                <li class="group border-b border-line" data-slug="<?= h($slug) ?>">
+                  <div class="flex items-start gap-3 sm:gap-5 py-5">
+                    <a href="?r=<?= h(rawurlencode($slug)) ?>" class="min-w-0 flex-1 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 rounded-lg">
+                      <p class="text-[11px] uppercase tracking-[0.08em] text-slate-500 tnum"><?= h($rel['curta']) ?></p>
+                      <h2 class="js-titulo mt-1.5 text-[17px] sm:text-[19px] font-semibold text-white leading-snug group-hover:text-brand-blue transition-colors"><?= h($rel['titulo']) ?></h2>
+                      <?php if ($rel['resumo']): ?>
+                        <p class="mt-1.5 text-sm text-slate-400 leading-relaxed line-clamp-2"><?= h($rel['resumo']) ?></p>
+                      <?php endif; ?>
+                    </a>
+                    <!-- some no desktop até o hover; no toque fica sempre visível (sem hover, sem ação) -->
+                    <div class="js-acoes flex items-center gap-0.5 shrink-0 pt-4 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity">
+                      <button class="js-renomear rounded-lg p-2 text-slate-500 hover:text-white hover:bg-ink-700/60 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Renomear relatório" title="Renomear">
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                      </button>
+                      <button class="js-apagar rounded-lg p-2 text-slate-500 hover:text-brand-red hover:bg-ink-700/60 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-red/40" aria-label="Apagar relatório" title="Apagar">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              <?php endforeach; ?>
+            </ul>
+          <?php else: ?>
+            <div class="glass rounded-2xl p-9 text-center">
+              <i data-lucide="file-text" class="w-8 h-8 mx-auto text-slate-500"></i>
+              <p class="mt-3 text-slate-300 font-medium">Nenhum relatório publicado ainda.</p>
+              <p class="mt-1 text-sm text-slate-500">Cada relatório é um arquivo em <code class="text-slate-400">web/relatorios/</code>.</p>
+            </div>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1000px] mx-auto">
         <p class="max-w-3xl mx-auto leading-relaxed">Relatórios escritos a pedido, com os dados do painel na data indicada. Não se atualizam sozinhos — cada um é um retrato do período que ele declara.</p>
@@ -165,9 +219,6 @@ function nav_relatorios(array $lista, string $sel): void {
       </div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
       <nav id="topnav-mobile" class="space-y-1 text-sm pr-1"></nav>
-      <div class="my-2 border-t border-line"></div>
-      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Relatórios</p>
-      <nav id="nav-mobile" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"><?php nav_relatorios($lista, $sel); ?></nav>
     </aside>
   </div>
 
@@ -176,13 +227,96 @@ function nav_relatorios(array $lista, string $sel): void {
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
   <script>
-    // Página estática (o conteúdo vem do PHP) — só liga a casca compartilhada.
+    // O conteúdo vem do PHP; o JS aqui é só o que a lista deixa o operador fazer.
     applyTheme(currentTheme());
     bindShellControls();
     buildTopNav('relatorios');
     loadIdentity();
     setIdentity({ name: '@coletivo_emaus', sub: 'Relatórios' });
-    document.querySelectorAll('#nav-mobile a').forEach((a) => a.addEventListener('click', closeDrawer));
+
+    const lista = document.getElementById('lista');
+
+    async function acao(action, slug, extra = {}) {
+      const r = await fetch('api/relatorios.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, slug, csrf: window.__CSRF, ...extra }),
+      });
+      if (r.status === 401) { location.href = 'login.php'; return null; }
+      let d = {}; try { d = await r.json(); } catch (_) {}
+      if (!d.ok) showError(d.message || 'Não deu para salvar. Tente de novo.');
+      return d.ok ? d : null;
+    }
+
+    /** troca o <h2> por um input; Enter salva, Esc ou clicar fora desiste */
+    function renomear(li) {
+      const h2 = li.querySelector('.js-titulo');
+      if (!h2 || li.querySelector('.js-input')) return;
+      const antigo = h2.textContent.trim();
+
+      const inp = document.createElement('input');
+      inp.className = 'js-input w-full bg-ink-800 border border-line rounded-lg px-2.5 py-1.5 '
+                    + 'text-[17px] sm:text-[19px] font-semibold text-white outline-none focus:ring-2 focus:ring-brand-blue/40';
+      inp.value = antigo;
+      inp.setAttribute('aria-label', 'Novo nome do relatório');
+      h2.replaceWith(inp);
+      inp.focus();
+      inp.select();
+
+      let encerrado = false, salvando = false;
+      const fim = (texto) => {
+        if (encerrado) return;
+        encerrado = true;
+        h2.textContent = texto;
+        inp.replaceWith(h2);
+      };
+
+      inp.addEventListener('keydown', async (e) => {
+        if (e.key === 'Escape') return fim(antigo);
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const novo = inp.value.trim();
+        if (novo === antigo) return fim(antigo);
+        // desabilitar o campo tira o foco dele, o que dispara o blur abaixo: sem esta
+        // trava o "desiste" cancelava a edição antes do POST voltar, e o nome novo só
+        // aparecia depois de recarregar a página.
+        salvando = true;
+        inp.disabled = true;
+        const r = await acao('rename', li.dataset.slug, { titulo: novo });
+        salvando = false;
+        // nome vazio = volta a valer o que está no arquivo; o servidor devolve qual ficou
+        fim(r ? (r.titulo || antigo) : antigo);
+      });
+      inp.addEventListener('blur', () => { if (!salvando) fim(antigo); });
+    }
+
+    /** confirma na própria linha — sem confirm() do navegador */
+    function apagar(li) {
+      const acoes = li.querySelector('.js-acoes');
+      if (!acoes || acoes.dataset.confirmando) return;
+      const original = acoes.innerHTML;
+      acoes.dataset.confirmando = '1';
+      acoes.innerHTML = '<span class="text-xs text-slate-400 mr-1">Apagar?</span>'
+        + '<button class="js-sim rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-red hover:bg-brand-red/10 transition-colors">Apagar</button>'
+        + '<button class="js-nao rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:text-white transition-colors">Cancelar</button>';
+
+      const desiste = () => { acoes.innerHTML = original; delete acoes.dataset.confirmando; lucide.createIcons(); };
+      acoes.querySelector('.js-nao').addEventListener('click', desiste);
+      acoes.querySelector('.js-sim').addEventListener('click', async () => {
+        if (!await acao('delete', li.dataset.slug)) return desiste();
+        li.querySelector('a').classList.add('opacity-40', 'line-through', 'pointer-events-none');
+        acoes.innerHTML = '<button class="js-desfazer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-blue hover:bg-brand-blue/10 transition-colors">Desfazer</button>';
+        acoes.querySelector('.js-desfazer').addEventListener('click', async () => {
+          if (await acao('restore', li.dataset.slug)) location.reload();
+        });
+      });
+    }
+
+    lista?.addEventListener('click', (e) => {
+      if (e.target.closest('.js-renomear')) { e.preventDefault(); renomear(e.target.closest('li[data-slug]')); }
+      if (e.target.closest('.js-apagar'))   { e.preventDefault(); apagar(e.target.closest('li[data-slug]')); }
+    });
+
     lucide.createIcons();
   </script>
 </body>
