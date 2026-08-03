@@ -83,7 +83,7 @@ agrupamento é apresentação, permissão é `ACCESS`.
 | 157 | Tráfego × Vendas deixa de comparar categoria-mãe com categoria-filha | **P1** | L | — | **DONE (183/13 e 158 conferidos contra o catálogo real; 8 testes + mutação; fallback testado)** |
 | 161 | Os relatórios da Loja Integrada saem no painel, na hora, no nosso layout | **P1** | L | 154, 155 | TODO |
 | 158 | Ocultar Roteiros e REMOVER Criar anúncio (com o endpoint da Meta) | P2 | S | — | **DONE (roteiros ocultos com o dado intacto; endpoint da Meta removido — ⚠️ falta apagar no SERVIDOR)** |
-| 159 | Metas sai da Gestão e vira página própria, no estilo do Processos | P2 | L | 154, 155 | TODO |
+| 159 | Metas sai da Gestão e vira página própria, no estilo do Processos | P2 | L | 154, 155 | **DONE (paridade de número confirmada; `loja` mantém Metas e segue sem Relatórios, testado com usuário real)** |
 | 160 | Clientes & Vendas passa a explicar o que está mostrando | P2 | M | 154, 155 | TODO |
 
 Valores de status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em uma

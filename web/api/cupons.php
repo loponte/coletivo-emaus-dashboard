@@ -13,8 +13,10 @@ header('Cache-Control: no-store');
 
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
-if (!role_can($u['role'], 'gestao')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
-if (!gestao_sub_can($u['role'], 'cupons')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+// Plano 159: Cupons é um bloco da página Metas; a permissão acompanha 'metas'.
+// GESTAO_SUB['cupons'] tinha EXATAMENTE ['admin','analitico','loja'], e ACCESS['metas']
+// tem os mesmos três — a troca é neutra em permissão.
+if (!role_can($u['role'], 'metas')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }

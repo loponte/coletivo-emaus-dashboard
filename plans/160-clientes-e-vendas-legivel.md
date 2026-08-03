@@ -49,6 +49,23 @@ Este plano **não muda nenhum número**. Ele faz a tela dizer o que está fazend
 filtros num idioma só e com legenda, totais do recorte no topo, aviso onde o Top
 20 ignora o filtro, e a diferença de critério visível em vez de escondida.
 
+## ✅ DECIDIDO pelo operador (2026-08-03) — o período passa a filtrar a lista
+
+Medido no banco: a base tem **49.287 clientes**, e em 30 dias apenas **235**
+compraram (0,48%). Hoje o período recorta só os NÚMEROS de cada linha e a lista
+continua com os 49.287 — um "filtro" que não filtra.
+
+**Decisão: o período passa a filtrar a LISTA** (opção A). Consequências, todas
+intencionais:
+- escolher "30 dias" leva a lista de 49.287 para ~235 linhas;
+- o contador "· N no filtro" cai junto — é o número ficando verdadeiro, não um bug;
+- o estado inicial continua **sem período** (o ✕ do plano 155), então "achar um
+  cliente qualquer" segue sendo o comportamento de entrada.
+
+**Contrapartida obrigatória, decidida junto**: a **busca ignora o período**. Sem
+isso, procurar por nome com um período ativo não acharia quem não comprou naquela
+janela — trocaríamos um defeito por outro. Busca acha qualquer um, sempre.
+
 ## O que este plano deliberadamente NÃO faz
 
 `web/api/clientes.php:73-78`:
