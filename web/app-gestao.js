@@ -25,7 +25,8 @@ let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapsh
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
 let GA4_WIN = '30d';      // preset ativo da aba Tráfego: '7d' | '14d' | '30d' | 'custom' (plano 155)
 let GA4_DE = null, GA4_ATE = null;   // usados só quando GA4_WIN === 'custom'
-let GA4_CAT = null;       // bucket de categoria selecionado na aba Tráfego (Plano 049)
+let GA4_CAT = null;       // ID do nó de categoria filtrado na aba Tráfego (plano 157; era nome de balde)
+let GA4_CAT_ABERTA = null;// ID da categoria-mãe expandida (só uma por vez)
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
 // Links pro painel da Loja Integrada (portado de app-loja.js — Planos 029/030). Só linka id numérico.
@@ -1223,15 +1224,53 @@ function drawTrafego() {
      'aproximado' é o que impede a tela de mentir sobre isso. */
   if (GA4_WIN !== 'custom' && !wins[GA4_WIN]) GA4_WIN = wins['30d'] ? '30d' : (Object.keys(wins)[0] || '30d');
   const w = wins[GA4_WIN === 'custom' ? '30d' : GA4_WIN] || {};
-  const cats = w.categorias || [];
-  const inCat = (r) => !GA4_CAT || (r.cats || []).includes(GA4_CAT);
+  const arv = w.categorias_arvore || [];
+  /* `cat_ids` (plano 157) traz o nó E os ancestrais, então filtrar por uma MÃE já
+     inclui as filhas sem caminhar a árvore aqui. O fallback para `cats` existe
+     porque o ga4.json e o front sobem por canais de deploy DIFERENTES: um front
+     novo pode encontrar um JSON antigo. */
+  const inCat = (r) => !GA4_CAT || (r.cat_ids || []).includes(GA4_CAT) || (r.cats || []).includes(GA4_CAT);
   const mv = (w.muito_visto_pouco_vendido || []).filter(inCat);
   const bc = (w.boa_conversao_pouca_visibilidade || []).filter(inCat);
   const cross = (w.cross || []).filter(inCat);
-  const catBtns = cats.map((c) => `<button data-cat="${esc(c.categoria)}" class="gcat-btn shrink-0 card rounded-xl px-3 py-2 text-left cursor-pointer hover:ring-1 hover:ring-brand-blue/40 ${GA4_CAT === c.categoria ? 'ring-1 ring-brand-blue bg-brand-blue/10' : ''}">
-    <p class="text-xs font-medium text-white">${esc(c.categoria)}</p>
-    <p class="text-[11px] text-slate-400 tnum">${nBR(c.views)} visitas · ${nBR(c.sold)} vendas · conv ${c.conv_rate}%</p>
-  </button>`).join('');
+  const raizes = arv.filter((n) => !n.pai).slice(0, 8);
+  const filhasDe = (id) => arv.filter((n) => n.pai === id).sort((a, b) => b.conv_rate - a.conv_rate);
+  const nomeDe = (id) => (arv.find((n) => n.id === id) || {}).nome || id;
+
+  const campeao = (n) => n.top_conversao ? `<p class="pl-3 pb-2 text-[12px] text-slate-500">
+      melhor conversão aqui: <a href="${esc(LOJA_URL + n.top_conversao.page)}" target="_blank" rel="noopener noreferrer"
+      class="text-slate-300 hover:text-brand-blue underline-offset-2 hover:underline">${esc(n.top_conversao.nome)}</a>
+      · ${n.top_conversao.conv_rate}% (${nBR(n.top_conversao.sold)} ${n.top_conversao.sold === 1 ? 'venda' : 'vendas'} em ${nBR(n.top_conversao.views)} visitas)</p>` : '';
+
+  const linhaFilha = (n) => `
+    <button type="button" data-cat="${esc(n.id)}"
+      class="gcat-btn w-full text-left min-h-11 flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-ink-700/40 ${GA4_CAT === n.id ? 'bg-brand-blue/10 ring-1 ring-brand-blue' : ''}">
+      <span class="flex-1 min-w-0 text-sm text-slate-200 truncate">${esc(n.nome)}</span>
+      <span class="text-[12px] text-slate-500 tnum shrink-0">${nBR(n.produtos)} prod · ${nBR(n.views)} visitas · ${nBR(n.sold)} vendas</span>
+      <span class="text-sm font-semibold tnum shrink-0 w-16 text-right ${n.conv_rate >= 1 ? 'text-brand-green' : 'text-slate-400'}">${n.conv_rate}%</span>
+    </button>${campeao(n)}`;
+
+  const blocoRaiz = (n) => {
+    const kids = filhasDe(n.id);
+    const aberta = GA4_CAT_ABERTA === n.id;
+    return `<div class="card rounded-2xl overflow-hidden">
+      <button type="button" data-abre="${esc(n.id)}"
+        class="gcat-head w-full text-left min-h-11 flex items-center gap-3 px-4 py-3 hover:bg-ink-700/30 cursor-pointer">
+        <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-slate-500 shrink-0"></i>
+        <span class="flex-1 min-w-0 font-medium text-white truncate">${esc(n.nome)}</span>
+        <span class="text-[12px] text-slate-500 tnum shrink-0">${nBR(n.produtos)} produtos · ${nBR(n.views)} visitas · ${nBR(n.sold)} vendas</span>
+      </button>
+      ${aberta ? `<div class="border-t border-line px-1 pb-1">
+        ${kids.length ? kids.map(linhaFilha).join('')
+                      : '<p class="px-3 py-2 text-sm text-slate-500">Sem subcategoria com tráfego nesta janela.</p>'}
+        ${n.direto ? `<button type="button" data-cat="${esc(n.id)}"
+           class="gcat-btn w-full text-left min-h-11 flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-ink-700/40 border-t border-line/60 ${GA4_CAT === n.id ? 'bg-brand-blue/10 ring-1 ring-brand-blue' : ''}">
+           <span class="flex-1 text-sm text-slate-400 italic">só em ${esc(n.nome)}, sem subcategoria</span>
+           <span class="text-[12px] text-slate-500 tnum">${nBR(n.direto)} produto${n.direto === 1 ? '' : 's'}</span>
+         </button>` : ''}
+      </div>` : ''}
+    </div>`;
+  };
   const sug = sugestoesTrafego(cross);
 
   $('ges-body').innerHTML = `
@@ -1239,10 +1278,21 @@ function drawTrafego() {
       id: 'ga4', valor: GA4_WIN, de: GA4_DE, ate: GA4_ATE, modo: 'aproximado',
       nota: 'visitas do site (GA4) × vendas da Loja, na janela',
     })}</div>
-    ${cats.length ? `<div class="flex gap-2 overflow-x-auto pb-1 mb-1" id="gtraf-cats">${catBtns}
-      ${GA4_CAT ? `<button id="gtraf-cat-clear" class="shrink-0 px-3 py-2 text-xs rounded-xl text-slate-400 hover:text-white cursor-pointer">Todas</button>` : ''}
+    ${raizes.length ? `
+    <div class="flex items-center gap-2 mb-2">
+      <i data-lucide="folder-tree" class="w-4 h-4 text-brand-blue"></i>
+      <h3 class="font-display font-semibold text-white text-sm">Categorias</h3>
+      <span class="text-[12px] text-slate-500">clique para abrir as subcategorias</span>
+      ${GA4_CAT ? `<button id="gtraf-cat-clear" class="ml-auto min-h-11 px-3 text-sm rounded-lg text-slate-400 hover:text-white cursor-pointer">Limpar filtro: ${esc(nomeDe(GA4_CAT))}</button>` : ''}
     </div>
-    <p class="text-[11px] text-slate-600 mb-3">categorias não são exclusivas — um produto pode contar em mais de uma.</p>` : ''}
+    <div class="space-y-2 mb-2" id="gtraf-cats">${raizes.map(blocoRaiz).join('')}</div>
+    <p class="text-[12px] text-slate-500 mb-4">
+      Um produto pode estar em várias categorias ao mesmo tempo — uma camiseta oversized masculina em promoção
+      conta em Masculino, Camisetas e Outlet. Por isso a soma das categorias supera o total de
+      <b>${nBR((w.soma_supera_total || {}).produtos_no_cross || cross.length)}</b> produtos com tráfego.
+      A conversão aparece nas subcategorias, onde é comparável: a da categoria-mãe é a média de tudo que está dentro dela.
+      Só entram produtos com pelo menos 30 visitas na janela.
+    </p>` : ''}
     <h3 class="font-display font-semibold text-white text-sm mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões</h3>
     <div class="grid md:grid-cols-2 gap-3">
       <div class="card rounded-2xl p-4 min-w-0">
@@ -1279,7 +1329,15 @@ function drawTrafego() {
 
   periodoBind($('ges-body'), { id: 'ga4', de: GA4_DE, ate: GA4_ATE,
     onChange: (v, r) => { GA4_WIN = v; GA4_DE = r.de; GA4_ATE = r.ate; drawTrafego(); } });
-  document.querySelectorAll('.gcat-btn').forEach((b) => b.addEventListener('click', () => { GA4_CAT = (GA4_CAT === b.dataset.cat) ? null : b.dataset.cat; drawTrafego(); }));
+  document.querySelectorAll('.gcat-head').forEach((b) => b.addEventListener('click', () => {
+    GA4_CAT_ABERTA = (GA4_CAT_ABERTA === b.dataset.abre) ? null : b.dataset.abre;
+    drawTrafego();
+  }));
+  document.querySelectorAll('.gcat-btn').forEach((b) => b.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;   // o link do produto campeão abre o site, não filtra
+    GA4_CAT = (GA4_CAT === b.dataset.cat) ? null : b.dataset.cat;
+    drawTrafego();
+  }));
   const catClear = $('gtraf-cat-clear');
   if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });
   document.querySelectorAll('.gtraf-exp').forEach((b) => b.addEventListener('click', () => toggleTrafVariacoes(b)));

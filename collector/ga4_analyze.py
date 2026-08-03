@@ -80,6 +80,20 @@ def _cat_bucket_map(categorias: dict) -> dict:
     return out
 
 
+def _ancestrais(cid: str, categorias: dict) -> list:
+    """[cid, pai, avô, …] — até 10 níveis (mesma proteção contra ciclo de _cat_bucket_map).
+
+    Existe para o produto contar no nó em que está marcado E em todos os nós acima:
+    é assim que "Camisetas Oversized" soma em "Camisetas". Sem isso, a categoria-mãe
+    só teria os produtos marcados DIRETAMENTE nela — 13 de 183, em Masculino."""
+    out, cur, hops = [], str(cid), 0
+    while cur in categorias and hops < 10:
+        out.append(cur)
+        cur = str(categorias[cur].get("pai") or "")
+        hops += 1
+    return out
+
+
 def _fallback_buckets(nome: str, page: str) -> list:
     """Sem categoria mapeada: tenta pelas mesmas substrings no nome/slug do produto (Plano 049)."""
     blob = (str(nome or "") + " " + str(page or "")).lower()
@@ -121,17 +135,79 @@ def _product_maps(catalog: dict, categorias: dict | None = None):
         if not cats:
             cats = _fallback_buckets(nome, page)
             cats_fonte = "nome" if cats else None
+        # Plano 157: os ids REAIS da LI, com ancestrais. `cats` (os 7 baldes planos)
+        # continua para o fallback do front e para consumidores externos do ga4.json.
+        cat_ids = sorted({a for cid in (m.get("cats") or [])
+                          for a in _ancestrais(str(cid), categorias or {})})
         page_to_prod[page] = {"produto_id": str(pid), "nome": nome or "(produto)",
                               "sku": m.get("sku") or "", "ativo": bool(m.get("ativo")),
-                              "cats": cats, "cats_fonte": cats_fonte}
+                              "cats": cats, "cats_fonte": cats_fonte, "cat_ids": cat_ids}
         base = _base_sku(m.get("sku") or "")
         if base:
             basesku_to_page.setdefault(base, page)
     return page_to_prod, basesku_to_page
 
 
+def _arvore_categorias(rows: list, categorias: dict) -> list:
+    """Agregado por nó da árvore REAL da Loja Integrada, com o produto que mais
+    converteu em cada nó.
+
+    POR QUE EXISTE (medido em 2026-08-03): a fileira plana de 7 baldes punha
+    `masculino` — 183 dos 197 produtos com tráfego — ao lado de `oversized` e
+    `street`, que são FILHAS dele. Os mesmos produtos contados duas vezes, e a mãe
+    aparecendo como "muita visita, pouca conversão" quando na verdade era a média
+    de tudo. O operador descreveu o sintoma assim: "o masculino em si não tem
+    produto" — e está certo: só 13 dos 183 estão marcados apenas na mãe.
+
+    NÃO é exclusivo, e não dá para ser: dos 197 produtos, 69 estão em 3 ramos de
+    topo ao mesmo tempo e 64 em 2 (uma camiseta oversized masculina em promoção É
+    Masculino, Camisetas e Outlet). Quem lê precisa saber disso — por isso o
+    payload carrega `soma_supera_total`.
+
+    `direto`: produtos marcados NO nó e em nenhuma filha dele. É a resposta a
+    "a categoria-mãe em si tem produto?"."""
+    por_no: dict = {}
+    for r in rows:
+        for cid in r.get("cat_ids") or []:
+            a = por_no.setdefault(cid, {
+                "id": cid, "nome": (categorias.get(cid) or {}).get("nome") or cid,
+                "pai": str((categorias.get(cid) or {}).get("pai") or "") or None,
+                "produtos": 0, "views": 0, "sold": 0, "receita": 0.0, "estoque": 0,
+                "direto": 0, "_cands": []})
+            a["produtos"] += 1
+            a["views"] += r["views"]
+            a["sold"] += r["sold"]
+            a["receita"] += r["receita"]
+            a["estoque"] += r["estoque"]
+            a["_cands"].append(r)
+
+    # filhos que de fato TÊM produto — nó vazio não deve descontar ninguém do `direto`
+    filhos_de: dict = {}
+    for cid, a in por_no.items():
+        if a["pai"]:
+            filhos_de.setdefault(a["pai"], set()).add(cid)
+
+    for cid, a in por_no.items():
+        kids = filhos_de.get(cid, set())
+        a["direto"] = sum(1 for r in a["_cands"] if not (set(r.get("cat_ids") or []) & kids))
+        a["conv_rate"] = round(a["sold"] / a["views"] * 100, 2) if a["views"] else 0.0
+        a["receita"] = round(a["receita"], 2)
+        # Produto que mais converteu NO nó. O piso de MIN_SOLD_IMPULSIONAR vendas é o
+        # mesmo do quadrante "converte bem": com 1 venda, 1 em 30 visitas dá 3,3% e
+        # vence qualquer campeão real por puro ruído.
+        elegiveis = [r for r in a["_cands"] if r["sold"] >= MIN_SOLD_IMPULSIONAR]
+        top = max(elegiveis, key=lambda r: (r["conv_rate"], r["sold"]), default=None)
+        a["top_conversao"] = None if top is None else {
+            "produto_id": top["produto_id"], "nome": top["nome"], "page": top["page"],
+            "views": top["views"], "sold": top["sold"], "conv_rate": top["conv_rate"],
+            "estoque": top["estoque"]}
+        del a["_cands"]
+
+    return sorted(por_no.values(), key=lambda a: -a["views"])
+
+
 def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_page: dict,
-                  stock_by_page: dict) -> dict:
+                  stock_by_page: dict, categorias: dict | None = None) -> dict:
     # 1) views por página (normalizada)
     views_by_page: dict = {}
     for r in ga4_win.get("pages", []):
@@ -165,7 +241,8 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
                      "ativo": prod["ativo"], "page": page, "views": views, "sold": sold,
                      "receita": round(s["receita"], 2), "conv_rate": conv,
                      "estoque": int(stock_by_page.get(page, 0)),   # decide preço vs. esgotado
-                     "cats": prod.get("cats") or [], "cats_fonte": prod.get("cats_fonte")})
+                     "cats": prod.get("cats") or [], "cats_fonte": prod.get("cats_fonte"),
+                     "cat_ids": prod.get("cat_ids") or []})
 
     # 4) percentil-RANK (0..1) de views/conv na janela → scores → quadrantes ranqueados+cap
     n = len(rows)
@@ -213,9 +290,18 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
         a["receita"] = round(a["receita"], 2)
     categorias_out = sorted(cats_agg.values(), key=lambda a: -a["views"])
 
+    arvore = _arvore_categorias(rows, categorias or {})
     return {"cross": rows, "muito_visto_pouco_vendido": mvpv,
             "boa_conversao_pouca_visibilidade": bcpv, "match": match,
-            "categorias": categorias_out, "channels": ga4_win.get("channels", [])}
+            # `categorias` (plana) FICA: o ga4.json e o front sobem por canais de
+            # deploy diferentes (deploy-data.sh × deploy-manual.sh), então trocar o
+            # formato no lugar quebraria a aba em qualquer ordem de publicação.
+            "categorias": categorias_out,
+            "categorias_arvore": arvore,
+            "soma_supera_total": {
+                "produtos_no_cross": len(rows),
+                "soma_produtos_nas_raizes": sum(a["produtos"] for a in arvore if not a["pai"])},
+            "channels": ga4_win.get("channels", [])}
 
 
 def analyze(ga4_raw: dict, loja_raw: dict) -> dict:
@@ -246,7 +332,8 @@ def analyze(ga4_raw: dict, loja_raw: dict) -> dict:
     ga4_windows = (ga4_raw or {}).get("windows", {}) or {}
     windows = {}
     for label, gw in ga4_windows.items():
-        windows[label] = _cross_window(gw, sold.get(label, {}), page_to_prod, basesku_to_page, stock_by_page)
+        windows[label] = _cross_window(gw, sold.get(label, {}), page_to_prod, basesku_to_page,
+                                       stock_by_page, categorias)
 
     return {
         "windows": windows,
