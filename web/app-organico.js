@@ -117,7 +117,13 @@ function renderGrowth(win) {
      ainda não foi regerado: código e dado sobem por canais de deploy diferentes. */
   const pj = gr.liquido_por_janela || {};
   const por = pj[win] || { liquido: gr.liquido_30d, taxa_mensal_pct: gr.taxa_mensal_pct, janela: gr.janela_medida };
-  const bruto = (gr.novos_brutos_por_janela || {})[win] ?? gr.novos_brutos_30d;
+  /* Como no card de líquido, o RÓTULO tem de dizer a janela que o número realmente é.
+     No fallback (dashboard.json antigo) só existe o 30d solto: mostrar esse valor sob
+     um rótulo "(7d)" seria número certo com rótulo errado — o defeito que este plano
+     existe para tirar da tela. */
+  const nbj = gr.novos_brutos_por_janela || {};
+  const brutoJanela = nbj[win] != null ? win : '30d';
+  const bruto = nbj[win] ?? gr.novos_brutos_30d;
 
   // KPIs de crescimento (líquido medido, separado do bruto — plano 163)
   const k = $('growth-kpis');
@@ -135,7 +141,7 @@ function renderGrowth(win) {
      por.taxa_mensal_pct != null ? `${por.taxa_mensal_pct > 0 ? '+' : ''}${por.taxa_mensal_pct}%/mês` : 'medindo…',
      'activity', (por.taxa_mensal_pct ?? 0) >= 0 ? C.violet : C.red],
     // BRUTO: quantos passaram a seguir. NÃO é crescimento — não desconta unfollow.
-    [`Novos follows (${win})`, bruto != null ? '+' + nf(bruto) : '—',
+    [`Novos follows (${brutoJanela})`, bruto != null ? '+' + nf(bruto) : '—',
      'user-check', C.blue],
   ];
   cards.forEach(([t, v, ico, col]) => {
