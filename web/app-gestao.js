@@ -977,6 +977,22 @@ let PROD_ROWS = [];
 let PROD_OFFSET = 0;    // offset bruto na LI (conta objetos crus, antes do filtro local)
 let PROD_TOTAL = null;  // meta.total_count da LI; null = a API não devolveu meta nesta consulta
 
+/* O selo de frescor genérico (frescorBadge) não serve aqui. Ele foi feito para fonte que
+   grava o tempo todo — 48h de silêncio ali é alarme. O webhook de produto só dispara quando
+   alguém EDITA o catálogo na LI: medido em produção 03/08/2026, 7 dias e 97 pedidos sem UMA
+   escrita de produto. Silêncio longo é NORMAL, e "catálogo ao vivo de 7d atrás" (o texto
+   antigo, ao lado de um chip dizendo "ao vivo") lia-se como contradição.
+   O que este selo diz é uma coisa só: quando o catálogo mudou pela última vez. */
+function catalogoIdade(tsMs, vivo) {
+  if (!vivo) return frescorBadge(tsMs, 'catálogo');   // snapshot: o alarme de 48h vale
+  if (!tsMs) return '';
+  const d = Math.floor((Date.now() - tsMs) / 86_400_000);
+  const quando = d < 1 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
+  // Sem vermelho: silêncio não é falha. Âmbar só a partir de 30d, aí já é estranho de verdade.
+  const cor = d >= 30 ? 'text-amber-400' : 'text-slate-500';
+  return `<span class="text-[11px] ${cor}">catálogo editado ${quando} na Loja Integrada</span>`;
+}
+
 function renderProdutos() {
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 space-y-3">
@@ -988,10 +1004,10 @@ function renderProdutos() {
         </div>
         <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Recarregar</button>
-        ${gesTag('espelho ao vivo · somente leitura', C.cyan)}
-        ${frescorBadge(LOJA_MTIME, INDICE_VIVO ? 'catálogo ao vivo' : 'catálogo')}
+        ${gesTag('somente leitura', C.cyan)}
+        ${catalogoIdade(LOJA_MTIME, INDICE_VIVO)}
       </div>
-      <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel da própria LI. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para ver o estoque por tamanho.</p>
+      <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel da própria LI. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para ver o estoque por tamanho. ⚠️ O estoque vem da Loja Integrada e só muda quando o produto é <b>editado lá</b> — ele <b>não desconta as vendas</b> desde a última edição. Para saber o que saiu, olhe os pedidos.</p>
     </div>
     <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
     <div class="text-center mt-3"><button id="prod-mais" class="hidden cursor-pointer px-4 py-2 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white text-sm">Carregar mais</button></div>`;
