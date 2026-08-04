@@ -19,8 +19,63 @@ Pro ativo e uso $0. Registrado com o teste de 1 comando em
 
 | Plano | Título | Prioridade | Esforço | Status |
 |---|---|---|---|---|
-| 170 | Publicar nunca apaga a IA autoral, e o deploy do CI para de divergir | **P0** | M | **DONE — APROVADO** (2 rodadas) · branch `worktree-agent-aa3356854f5a6ac84` |
-| 171 | Os 15 testes do collector passam a rodar no CI | **P1** | S | **DONE — APROVADO** · branch `worktree-agent-a627a0fad4669dbe9` |
+| 170 | Publicar nunca apaga a IA autoral, e o deploy do CI para de divergir | **P0** | M | **MERGEADO** (PR #23) · 2 rodadas de revisão |
+| 171 | Os 15 testes do collector passam a rodar no CI | **P1** | S | **MERGEADO** (PR #23) |
+| 172 | A coleta diária volta a rodar sozinha, no Actions | **P1** | M | **MERGEADO** (PR #24) · **run real verde, verificado em produção** |
+
+### 172 — a coleta diária está no ar
+
+`cron: "13 9 * * *"` = **06:13 em São Paulo**, mais disparo manual. Minuto ≠ 0 de
+propósito (em ponto todo mundo agenda e o GitHub atrasa a fila).
+
+**O passo que faz o plano existir**: `_ai_a_gravar()` lê o texto anterior **do disco**,
+e num checkout de CI os JSON não existem (gitignored) → `prev={}` → `--no-ai` grava
+`"ai": null`. Com a guarda do 170 no lugar isso não destrói nada — o job
+**falharia todo dia sem publicar nunca**. Correto e inútil. A correção é dar ao CI o
+mesmo ponto de partida do Mac: baixar do servidor o que está no ar.
+
+**A ordem é o desenho**: restaurar credenciais → restaurar `web/data/` → conferir que
+a IA restaurada é real → cache → coletar (`--no-ai`) → conferir que a IA sobreviveu →
+publicar (sem `--force`) → commitar `data/history/`.
+
+O executor foi **além do plano** num ponto certo: fez **duas** provas positivas de IA
+(depois de restaurar e depois de coletar), quando o plano só pedia a segunda.
+
+**Run real, assistido** (`30949638766`, `success`, 17 passos verdes):
+
+```
+OK -> dashboard.json: _source=claude:code-max
+OK -> loja.json:      _source=claude:code-max
+OK -> ads.json:       _source=claude:code-max
+Guarda de IA: publicar não apagaria texto autoral. Seguro.
+==> Publicando web/data/ -> ***:public_html/data/
+Sem mudanças em data/history/ para commitar.
+```
+
+A última linha confirma que o upsert por data funciona: a coleta manual da manhã já
+tinha gravado a linha de hoje, e o CI não duplicou. Verificado em produção por SFTP:
+`dashboard.json` 17:52, `ads.json` 18:05 (o run do CI), substituindo o deploy manual
+das 08:43.
+
+**O executor parou no Step 3 e parou CERTO**: o GitHub exige que um workflow com
+`workflow_dispatch` exista na branch **padrão** antes de aceitar o disparo, e as
+restrições dele proibiam mergear. Reportou em vez de improvisar um contorno (push
+temporário para a main, PR, gatilho `push` só para registrar). O merge destravou e o
+run foi feito na revisão.
+
+⚠️ **Achado de plano meu, 4ª vez nesta sessão**: o script de verificação do Step 1
+fazia `assert 'ANTHROPIC_API_KEY' not in txt` contra o **arquivo inteiro** — então
+escrever no comentário *por que* a chave não entra também reprovaria. O executor
+contornou reescrevendo os comentários sem as strings literais. Funciona, mas deixa o
+comentário menos greppável. **Checagem de proibido tem que olhar linha executável,
+não prosa.**
+
+### O que continua manual, de propósito
+
+- **O texto de IA** (skill `painel-atualiza`). `IA_VIA_API` off por default; o
+  workflow roda `--no-ai` e a chave paga não entra no ambiente do CI.
+- **`deploy-clientes-db.sh`** — no CI o sqlite local é sempre frio e o ramo de
+  primeira-semente subiria um toco por cima de ~70 mil pedidos.
 
 ### O achado que bloqueava a coleta automática (170)
 
