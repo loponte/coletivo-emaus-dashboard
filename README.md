@@ -126,12 +126,14 @@ sem IA no caminho e sem rodar o collector.
 
 ## Refinar as seções de IA com o Claude (sob demanda)
 
-Além da geração diária, você pode pedir ao Claude para reescrever as seções de IA
-com base nos números já calculados:
+O caminho suportado é a skill **`painel-atualiza`**: ela roda
+`collect.py --emit-ai` (números frescos + prompts, zero chamada de API), você
+escreve as 3 respostas, e `collect.py --apply-ai` faz o merge validando o schema
+— inclusive a exigência das **cinco** janelas (`7d/14d/30d/60d/90d`), que é o que
+impede publicar um painel com janela vazia.
 
-> "Releia `dashboard/web/data/dashboard.json`, analise a janela de 30 dias e
-> reescreva o diagnóstico, as recomendações e os roteiros — sobrescreva os campos
-> em `ai` mantendo o mesmo formato."
+**Não edite `web/data/*.json` à mão.** O `--apply-ai` existe para não depender
+disso, e a edição manual pula a validação sem avisar.
 
 ---
 
