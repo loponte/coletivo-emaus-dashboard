@@ -843,7 +843,7 @@ _AI_TARGETS: dict[str, Path] = {"organico": DASHBOARD_JSON, "loja": LOJA_JSON, "
 _AI_REQUIRED_KEYS: dict[str, set[str]] = {
     "organico": {"por_janela", "roteiros", "retencao_video"},
     "loja": {"por_janela"},
-    "ads": {"diagnostico", "recomendacoes", "sugestao_anuncio", "roteiro_anuncio"},
+    "ads": {"diagnostico", "recomendacoes"},
 }
 
 
