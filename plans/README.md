@@ -9,6 +9,85 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-08-04 · noite — Actions destravado (170-171)
+
+**O GitHub Actions voltou em 04/08/2026.** Ficou morto de 10/07 a 04/08 (60/60 runs
+em `startup_failure` a 0s). **Era billing — método de pagamento ausente**, apesar de
+Pro ativo e uso $0. Registrado com o teste de 1 comando em
+[[actions-quebrado-billing]]: plano ativo, uso zero, `enabled:true` e YAML válido
+**não provam nada**; a única prova é disparar e ver.
+
+| Plano | Título | Prioridade | Esforço | Status |
+|---|---|---|---|---|
+| 170 | Publicar nunca apaga a IA autoral, e o deploy do CI para de divergir | **P0** | M | **DONE — APROVADO** (2 rodadas) · branch `worktree-agent-aa3356854f5a6ac84` |
+| 171 | Os 15 testes do collector passam a rodar no CI | **P1** | S | **DONE — APROVADO** · branch `worktree-agent-a627a0fad4669dbe9` |
+
+### O achado que bloqueava a coleta automática (170)
+
+Uma coleta em checkout limpo **apagaria o texto de IA do painel**. `_ai_a_gravar()`
+lê o bloco anterior **do disco** (`collect.py:466-476`) e os 4 JSON são gitignored →
+no CI `prev={}` → grava `"ai": null` → `deploy-data.sh` publica por cima. Sem backup.
+
+O `.gitignore` justifica o destrackeamento com *"o Actions morreu (billing) … a razão
+foi junto"* — **premissa que caiu em 04/08**.
+
+A guarda **não** foi para o collector: localmente ele não tem como saber que perdeu
+algo, o arquivo simplesmente não existe. Quem sabe é o servidor. Foi para o
+`deploy-data.sh`, que é o único caminho de publicação e protege qualquer origem.
+
+### Revisão — o que os executores pegaram, e o que eu errei
+
+**171 — aprovado de primeira.** Verifiquei o run real no GitHub
+(`30936522433`, `success`, log com `15/15 passaram`) e fiz **mutação independente**
+(quebrei `test_growth_series.py`, arquivo diferente do que ele usou): `14/15` +
+`::error::falharam: test_growth_series.py` + `exit=1`. O job sabe ficar vermelho e
+nomeia quem quebrou.
+
+**170 — 2 rodadas.** Eu relatei que a guarda "falhava aberta", com um repro que
+mandava `SSH_HOST=127.0.0.1`. **Estava errado**: o script faz `source
+"$SECRETS_FILE"` DEPOIS, sobrescrevendo a variável — meu teste batia em **produção**,
+o servidor respondia, e `"Seguro/exit=0"` era a resposta certa. O executor pegou isso
+e disse na cara.
+
+**Mas havia defeito real, outro.** Testando de forma justa (fakehome com
+`127.0.0.1:1`), a versão original **pendurava**: 10 minutos sem retornar, porque o
+`lftp` sem `net:max-retries` retenta ~1000 vezes. Em CI isso queima runner até o job
+estourar. A corrigida **falha fechada em 15s** com mensagem explicativa, e `--force`
+não contorna.
+
+Duas decisões do executor melhores que o plano: `--force` **nunca** cobre falha de
+download (estado não verificável não se força), e `net:max-retries` só na conexão da
+guarda, deixando o upload real tolerante a blip.
+
+⚠️ **Efeito colateral do teste, que o operador deve saber**: o volume de conexões SSH
+durante a revisão tropeçou no `MaxStartups` do `sshd` uma vez (`Connection refused`
+transitório; `nc` mostrou a porta aberta logo depois). Um laço de retry no CI pode
+esbarrar no mesmo limite.
+
+### Pendências pequenas que apareceram
+
+- `test_ai_required.py` imprime linhas com prefixo `::error::` (é ele testando que
+  payload ruim é rejeitado). O GitHub lê isso como **anotação**, então um run verde
+  aparece com 2 marcações vermelhas. Inofensivo, confuso.
+- O `README.md` afirma em 3 lugares (linhas 5, 68, 87) que o Actions está morto por
+  billing, e **se contradiz** (linha 5 diz que coleta sozinho; linha 87 diz que não é
+  caminho de coleta). Ambas agora falsas.
+- `deploy.yml` usa `StrictHostKeyChecking=no`; os scripts usam `yes` + `known_hosts`
+  com justificativa anti-MITM escrita. O mesmo conteúdo viaja sob dois modelos de
+  confiança. Exige um secret novo — decisão à parte.
+- `.painel-config.prod.php` não tem `CLIENTES_DB_PATH`, `LOJA_WEBHOOK_TOKEN`,
+  `LOJA_API/APP_KEY` nem `BOT_API_TOKEN`. Reconstruir o servidor a partir dela mata o
+  tempo real em silêncio.
+- Os **15.294 produtos** (preço, estoque, SKU) são gravados pelo webhook direto no
+  host e **existem só lá** — 0 linhas na cópia local, sem PII, sem cópia durável.
+
+### O que fica desbloqueado
+
+O workflow de **coleta diária** — que é o pedido original do operador — agora pode
+ser escrito com segurança: a guarda impede o modo de falha que o tornava perigoso.
+Os 24 secrets já estão no Actions e o collector foi escrito para CI de propósito
+(`ig_api.py:22-23`).
+
 ## Lote 2026-08-04 (improve deep) — O seletor de período (168-169)
 
 Pedido do operador, com print da tela Orgânico: *"tudo nessa parte de data
