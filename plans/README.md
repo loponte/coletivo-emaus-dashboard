@@ -64,6 +64,45 @@ O que faltava era isso estar **escrito** em algum lugar: é o **165**.
 | 166 | "catálogo ao vivo de 7d atrás" — o selo diz a verdade, o texto é que mente | **P1** | S | — | **DONE — APROVADO** 2026-08-03, branch `advisor/166-selo-catalogo` (não mergeado) |
 | 164 | Apagar as duas seções de IA de anúncio que ninguém mais lê | P2 | S | — | **DONE — APROVADO** 2026-08-03, branch `advisor/164-ia-anuncio-orfa` (não mergeado) |
 
+### Acréscimo 2026-08-04 (167) — o operador pediu a semana
+
+Pedido verbatim ao ver o painel: *"eu preciso do 7 dias, para termos o q foi legal
+na última semana"*.
+
+Diagnóstico ficou mais preciso que "devolver um card": o Orgânico **já tem**
+seletor 7/14/30 (plano 155) e posts, engajamento, retenção, horários e IA já
+obedecem. O bloco de crescimento era a única exceção, e o código admitia —
+`renderGrowth()` vivia sob `// ---------- static (não-janelado) ----------`, rodava
+uma vez no boot, e `applyOrgView()` não o chamava. Clicar em "7 dias" virava a
+página inteira **menos** os seguidores, sem avisar.
+
+O dado da semana já existia desde o 163 (`liquido_7d`) e **nenhuma linha do front
+o lia**. Medido no histórico real: **−391 em 7d contra −205 em 30d** — a perda está
+concentrada na última semana, que é exatamente o que o operador queria ver e a tela
+de 30 dias escondia.
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 167 | O bloco de crescimento passa a obedecer o seletor de período | **P1** | S | 163 ✅ | **DONE — APROVADO** 2026-08-04 (2 rodadas de revisão) |
+
+**Duas rodadas de revisão, as duas por defeito do PLANO, não da execução:**
+
+1. **O teste que escrevi não guardava o que dizia guardar.** Ele refazia o laço de
+   `analyze.WINDOWS` dentro do próprio teste, então trocar o laço do `collect.py`
+   por uma lista à mão passava batido — reproduzi a mutação e a suíte ficou verde.
+   Corrigido: o teste novo chama `build_growth_series()` de verdade, com
+   `ig_api.follower_count_series` trocada por fixture (sem rede). Agora a mutação
+   quebra com `AssertionError: ['30d', '7d']`.
+2. **O rótulo mentia no fallback.** Com `dashboard.json` antigo (código no ar antes
+   do dado), escolher 7d mostrava `Novos follows (7d) +4800` — o número de 30 dias
+   sob rótulo de 7. É o defeito que este plano existe para tirar da tela,
+   reintroduzido no caminho de fallback. Corrigido com `brutoJanela`, que faz o
+   rótulo seguir o número (mesma convenção que o card de líquido já usava).
+
+O executor sinalizou os dois em vez de dar por bom, e recusou duas vezes maquiar
+código para um critério meu mal escrito passar (o `grep -c` de 3 que era 2). É o
+comportamento certo.
+
 ### Revisão da execução (2026-08-03, `improve execute`)
 
 Cada plano foi executado por um subagente numa worktree isolada, e o diff revisado
