@@ -366,15 +366,27 @@ def build_growth_series(current_followers: int) -> dict:
     # REAL foi +393 — 4.412 unfollows (~170/dia) que o bruto não enxerga.
     # Enquanto os dois moravam no mesmo campo, o painel anunciava "+1,81%/mês"
     # numa janela em que a conta PERDEU 205 seguidores.
+    # Uma entrada POR JANELA — o front tem seletor de período (7/14/30, plano 155) e
+    # até o 167 o bloco de crescimento ignorava esse seletor: a página inteira virava
+    # semana e os cards de seguidores continuavam em 30 dias, sem avisar.
+    # As janelas saem de analyze.WINDOWS (fonte única) — nunca de uma lista escrita à
+    # mão aqui: foi assim que 14d e 60d sumiram do painel sem ninguém notar.
     gain_vals = [g["gain"] for g in api_gains]
-    novos_brutos_30d = sum(gain_vals[-30:])
-    novos_brutos_7d = sum(gain_vals[-7:])
+    liquido_por_janela: dict[str, dict] = {}
+    novos_brutos_por_janela: dict[str, int] = {}
+    for chave, dias in analyze.WINDOWS.items():
+        var, pct, jan = _liquido_medido(snapshots, dias)
+        liquido_por_janela[chave] = {"liquido": var, "taxa_mensal_pct": pct, "janela": jan}
+        novos_brutos_por_janela[chave] = sum(gain_vals[-dias:])
 
-    # Crescimento LÍQUIDO: só sai da MEDIÇÃO. Sem dois snapshots com pelo menos
-    # ~25 dias entre eles, devolvemos None — o front escreve "medindo…" em vez de
-    # mostrar um número que não temos.
-    liquido_30d, taxa_mensal_pct, janela_medida = _liquido_medido(snapshots, 30)
-    liquido_7d, _, _ = _liquido_medido(snapshots, 7)
+    # Os campos soltos de 30d continuam por compatibilidade — ver a nota de nomes
+    # legados no return.
+    liquido_30d = liquido_por_janela["30d"]["liquido"]
+    taxa_mensal_pct = liquido_por_janela["30d"]["taxa_mensal_pct"]
+    janela_medida = liquido_por_janela["30d"]["janela"]
+    novos_brutos_30d = novos_brutos_por_janela["30d"]
+    liquido_7d = liquido_por_janela["7d"]["liquido"]
+    novos_brutos_7d = novos_brutos_por_janela["7d"]
 
     last7 = gain_vals[-7:]
     prev7 = gain_vals[-14:-7]
@@ -403,6 +415,10 @@ def build_growth_series(current_followers: int) -> dict:
         # BRUTO (API) — quantos passaram a seguir; NÃO é crescimento
         "novos_brutos_30d": novos_brutos_30d,
         "novos_brutos_7d": novos_brutos_7d,
+        # POR JANELA (plano 167) — o que o seletor de período do front consome.
+        # Chaves = analyze.WINDOWS: 7d, 14d, 30d, 60d, 90d.
+        "liquido_por_janela": liquido_por_janela,
+        "novos_brutos_por_janela": novos_brutos_por_janela,
         "avg_daily_7d": round(avg_last7, 1),
         "trend": trend,
         "note": _nota_growth(measured, series),

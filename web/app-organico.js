@@ -93,7 +93,7 @@ function renderStatic() {
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;
 
-  renderGrowth();
+  renderGrowth(WINDOW);
   renderDemographics();
   renderAI();
 
@@ -101,7 +101,7 @@ function renderStatic() {
   $('gaps-note').innerHTML = Object.values(g).map((x) => '• ' + x).join('  ');
 }
 
-function renderGrowth() {
+function renderGrowth(win) {
   const gr = DATA.growth || {};
   const pts = gr.series || [];
   $('growth-since').textContent = pts.length ? `${dmy(pts[0].date)} → hoje · ${pts.length} dias` : '';
@@ -109,23 +109,39 @@ function renderGrowth() {
     ? `<i data-lucide="info" class="w-3.5 h-3.5"></i> ${gr.note}`
     : '';
 
+  /* Até o plano 167 este bloco era "não-janelado": rodava uma vez no boot e ficava
+     preso em 30 dias enquanto o resto da página seguia o seletor. O operador clicava
+     em "7 dias", tudo virava semana, e os seguidores continuavam no mês — número
+     certo com o rótulo errado ao lado de outros que mudaram.
+     `por` cai para o payload antigo (campos soltos de 30d) quando o dashboard.json
+     ainda não foi regerado: código e dado sobem por canais de deploy diferentes. */
+  const pj = gr.liquido_por_janela || {};
+  const por = pj[win] || { liquido: gr.liquido_30d, taxa_mensal_pct: gr.taxa_mensal_pct, janela: gr.janela_medida };
+  /* Como no card de líquido, o RÓTULO tem de dizer a janela que o número realmente é.
+     No fallback (dashboard.json antigo) só existe o 30d solto: mostrar esse valor sob
+     um rótulo "(7d)" seria número certo com rótulo errado — o defeito que este plano
+     existe para tirar da tela. */
+  const nbj = gr.novos_brutos_por_janela || {};
+  const brutoJanela = nbj[win] != null ? win : '30d';
+  const bruto = nbj[win] ?? gr.novos_brutos_30d;
+
   // KPIs de crescimento (líquido medido, separado do bruto — plano 163)
   const k = $('growth-kpis');
   k.innerHTML = '';
   // O '+' era FIXO nos dois cards — com número negativo a tela escrevia "+-205".
   const sinal = (v) => (v > 0 ? '+' : '') + nf(v);
-  const jm = gr.janela_medida;
+  const jm = por.janela;
   const cards = [
     ['Seguidores', nf((DATA.account || {}).followers), 'users', C.green],
     // LÍQUIDO: o que a conta realmente ganhou ou perdeu. Pode ser negativo.
     [jm ? `Crescimento (${jm.dias}d medidos)` : 'Crescimento',
-     gr.liquido_30d != null ? sinal(gr.liquido_30d) : 'medindo…',
-     'user-plus', (gr.liquido_30d ?? 0) >= 0 ? C.green : C.red],
+     por.liquido != null ? sinal(por.liquido) : 'medindo…',
+     'user-plus', (por.liquido ?? 0) >= 0 ? C.green : C.red],
     ['Taxa de crescimento',
-     gr.taxa_mensal_pct != null ? `${gr.taxa_mensal_pct > 0 ? '+' : ''}${gr.taxa_mensal_pct}%/mês` : 'medindo…',
-     'activity', (gr.taxa_mensal_pct ?? 0) >= 0 ? C.violet : C.red],
+     por.taxa_mensal_pct != null ? `${por.taxa_mensal_pct > 0 ? '+' : ''}${por.taxa_mensal_pct}%/mês` : 'medindo…',
+     'activity', (por.taxa_mensal_pct ?? 0) >= 0 ? C.violet : C.red],
     // BRUTO: quantos passaram a seguir. NÃO é crescimento — não desconta unfollow.
-    ['Novos follows (30d)', gr.novos_brutos_30d != null ? '+' + nf(gr.novos_brutos_30d) : '—',
+    [`Novos follows (${brutoJanela})`, bruto != null ? '+' + nf(bruto) : '—',
      'user-check', C.blue],
   ];
   cards.forEach(([t, v, ico, col]) => {
@@ -299,7 +315,8 @@ function setWindow(w) {
 }
 
 // Render unificado: usa a janela 7/14/30/60/90 ou, se ORG_RANGE, recompõe os KPIs de série/gráficos
-// diários pelo intervalo. Rankings (top/low), retenção, timing e IA seguem SEMPRE na janela.
+// diários pelo intervalo. Rankings (top/low), retenção, timing, IA e o bloco de crescimento
+// (plano 167) seguem SEMPRE na janela.
 function applyOrgView() {
   renderDiagRecs(WINDOW);
   const custom = !!(ORG_RANGE && ORG_RANGE.de && ORG_RANGE.ate);
@@ -310,6 +327,7 @@ function applyOrgView() {
     win = { ...win, overview: overviewFromDaily(daily), daily };   // série pelo intervalo; resto pela janela
     if (note) note.textContent = `intervalo ${dmy(ORG_RANGE.de)} a ${dmy(ORG_RANGE.ate)} · ${daily.length} dia(s) · posts/retenção/IA seguem na janela ${WINDOW}`;
   } else if (note) { note.textContent = ''; }
+  renderGrowth(WINDOW);
   renderKPIs(win);
   renderOverviewChart(win);
   renderEngagement(win);

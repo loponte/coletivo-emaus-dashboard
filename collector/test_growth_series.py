@@ -72,6 +72,60 @@ def teste_bruto_e_liquido_sao_campos_diferentes():
     assert liquido < 0 < bruto, "bruto positivo e líquido negativo: são perguntas diferentes"
 
 
+def teste_uma_entrada_por_janela_de_analyze():
+    """A janela de 7 dias existe e mede 7 dias exatos — o pedido do operador no plano 167.
+    NÃO guarda o laço do collect.py (ele refaz o laço aqui dentro); quem faz isso é
+    teste_payload_tem_uma_janela_por_analyze_windows, abaixo."""
+    import analyze
+    snaps = {"2026-07-04": 270986, "2026-07-27": 271172, "2026-08-03": 270781}
+    por = {}
+    for chave, dias in analyze.WINDOWS.items():
+        var, pct, jan = collect._liquido_medido(snaps, dias)
+        por[chave] = {"liquido": var, "taxa_mensal_pct": pct, "janela": jan}
+    assert set(por) == set(analyze.WINDOWS), set(por)
+    assert "7d" in por, por.keys()
+    # 27/07 -> 03/08 = 7 dias exatos, -391
+    assert por["7d"]["liquido"] == -391, por["7d"]
+    assert por["7d"]["janela"]["dias"] == 7, por["7d"]
+
+
+def teste_semana_e_mes_podem_discordar():
+    """O motivo de existir o seletor: a semana pode ser MUITO pior que o mês, e com
+    um só número o operador não vê. Medido em 04/08/2026: -391 em 7d, -205 em 30d."""
+    snaps = {"2026-07-04": 270986, "2026-07-27": 271172, "2026-08-03": 270781}
+    sete, _, _ = collect._liquido_medido(snaps, 7)
+    trinta, _, _ = collect._liquido_medido(snaps, 30)
+    assert sete == -391 and trinta == -205, (sete, trinta)
+    assert sete < trinta, "a semana tem de poder ser pior que o mês"
+
+
+def teste_payload_tem_uma_janela_por_analyze_windows():
+    """Guarda o CAMINHO REAL: build_growth_series tem de emitir uma entrada por janela de
+    analyze.WINDOWS. O teste acima refazia o laço dentro do próprio teste, então uma lista
+    escrita à mão no collect.py passava despercebida — que é exatamente o bug pelo qual
+    14d e 60d sumiram do painel sem ninguém notar.
+    Sem rede: troca ig_api.follower_count_series por uma fixture e devolve no finally."""
+    import analyze
+    real = collect.ig_api.follower_count_series
+    collect.ig_api.follower_count_series = lambda dias=90: [
+        {"date": d, "gain": 160} for d in _dias("2026-05-20", "2026-08-03")
+    ]
+    try:
+        g = collect.build_growth_series(270781)
+    finally:
+        collect.ig_api.follower_count_series = real
+
+    assert set(g["liquido_por_janela"]) == set(analyze.WINDOWS), sorted(g["liquido_por_janela"])
+    assert set(g["novos_brutos_por_janela"]) == set(analyze.WINDOWS), sorted(g["novos_brutos_por_janela"])
+    for chave in analyze.WINDOWS:
+        campos = set(g["liquido_por_janela"][chave])
+        assert campos == {"liquido", "taxa_mensal_pct", "janela"}, (chave, campos)
+    # os campos soltos de 30d continuam batendo com a entrada de 30d (compatibilidade
+    # com dashboard.json antigo: código e dado sobem por canais de deploy diferentes)
+    assert g["liquido_30d"] == g["liquido_por_janela"]["30d"]["liquido"]
+    assert g["novos_brutos_7d"] == g["novos_brutos_por_janela"]["7d"]
+
+
 if __name__ == "__main__":
     for nome, fn in sorted(globals().items()):
         if nome.startswith("teste_"):
