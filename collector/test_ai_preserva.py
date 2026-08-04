@@ -98,6 +98,22 @@ def test_json_corrompido_nao_derruba_a_coleta():
         assert collect._ai_a_gravar(p, None) is None
 
 
+def test_checkout_limpo_perde_a_ia_por_isso_a_guarda_e_no_publish():
+    """Documenta POR QUE a guarda vive no deploy-data.sh e não aqui.
+
+    Num checkout limpo (CI), o arquivo não existe -> prev={} -> `--no-ai` devolve
+    None e o painel publicaria "ai": null por cima do texto autoral. O collector NÃO
+    tem como saber que perdeu algo: localmente não há o que comparar. Quem sabe é o
+    servidor. Se um dia alguém "consertar" isto dentro do collect.py, este teste
+    explica por que não é lá. (plano 170)
+    """
+    import collect
+    from pathlib import Path
+    ausente = Path("/tmp/nao-existe-170.json")
+    assert not ausente.exists()
+    assert collect._ai_a_gravar(ausente, None) is None
+
+
 if __name__ == "__main__":
     ns = dict(globals())
     for nome, fn in ns.items():
