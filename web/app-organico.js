@@ -109,18 +109,24 @@ function renderGrowth() {
     ? `<i data-lucide="info" class="w-3.5 h-3.5"></i> ${gr.note}`
     : '';
 
-  // KPIs de crescimento (agora com dados reais)
-  const trendIco = gr.trend === 'acelerando' ? 'trending-up'
-    : gr.trend === 'desacelerando' ? 'trending-down' : 'minus';
-  const trendCol = gr.trend === 'acelerando' ? C.green
-    : gr.trend === 'desacelerando' ? C.red : C.slate;
+  // KPIs de crescimento (líquido medido, separado do bruto — plano 163)
   const k = $('growth-kpis');
   k.innerHTML = '';
+  // O '+' era FIXO nos dois cards — com número negativo a tela escrevia "+-205".
+  const sinal = (v) => (v > 0 ? '+' : '') + nf(v);
+  const jm = gr.janela_medida;
   const cards = [
     ['Seguidores', nf((DATA.account || {}).followers), 'users', C.green],
-    ['Novos (30d)', gr.net_30d != null ? '+' + nf(gr.net_30d) : '—', 'user-plus', C.blue],
-    ['Taxa de crescimento', gr.growth_rate_monthly_pct != null ? '+' + gr.growth_rate_monthly_pct + '%/mês' : 'coletando…', 'activity', C.violet],
-    ['Tendência (7d)', gr.trend || '—', trendIco, trendCol],
+    // LÍQUIDO: o que a conta realmente ganhou ou perdeu. Pode ser negativo.
+    [jm ? `Crescimento (${jm.dias}d medidos)` : 'Crescimento',
+     gr.liquido_30d != null ? sinal(gr.liquido_30d) : 'medindo…',
+     'user-plus', (gr.liquido_30d ?? 0) >= 0 ? C.green : C.red],
+    ['Taxa de crescimento',
+     gr.taxa_mensal_pct != null ? `${gr.taxa_mensal_pct > 0 ? '+' : ''}${gr.taxa_mensal_pct}%/mês` : 'medindo…',
+     'activity', (gr.taxa_mensal_pct ?? 0) >= 0 ? C.violet : C.red],
+    // BRUTO: quantos passaram a seguir. NÃO é crescimento — não desconta unfollow.
+    ['Novos follows (30d)', gr.novos_brutos_30d != null ? '+' + nf(gr.novos_brutos_30d) : '—',
+     'user-check', C.blue],
   ];
   cards.forEach(([t, v, ico, col]) => {
     const c = el('div', 'card rounded-2xl p-4 flex items-center gap-3');
@@ -144,7 +150,7 @@ function renderGrowth() {
         fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2, order: 1,
       },
       {
-        type: 'bar', label: 'Novos/dia', yAxisID: 'y1',
+        type: 'bar', label: 'Novos follows/dia (bruto)', yAxisID: 'y1',
         data: pts.map((p) => netByDate[p.date] ?? null),
         backgroundColor: barFill('rgba(59,130,246,0.45)'), borderRadius: 3, order: 2,
       },

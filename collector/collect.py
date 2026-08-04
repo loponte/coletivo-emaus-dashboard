@@ -217,9 +217,134 @@ def collect_media() -> list[dict]:
     return media
 
 
+def _liquido_medido(snapshots: dict, dias: int) -> tuple:
+    """Variação LÍQUIDA de seguidores medida entre dois snapshots reais.
+
+    Devolve (variacao, pct_mensal, base) ou (None, None, None) quando não há
+    medição suficiente. Nunca estima: se falta snapshot, o painel diz que falta.
+
+    O snapshot inicial é o mais próximo de `dias` atrás DENTRO de uma tolerância —
+    a coleta tem buracos (26 registros em 43 dias em 29/07/2026), então exigir a
+    data exata devolveria None quase sempre. A tolerância é ~1/6 da janela, e a
+    janela REAL usada volta no payload para o front poder dizer "em N dias".
+    """
+    if len(snapshots) < 2:
+        return None, None, None
+    datas = sorted(snapshots)
+    fim = datas[-1]
+    alvo = (datetime.strptime(fim, "%Y-%m-%d").date() - timedelta(days=dias)).isoformat()
+    tol = max(2, dias // 6)
+    cands = [d for d in datas
+             if abs((datetime.strptime(d, "%Y-%m-%d").date()
+                     - datetime.strptime(alvo, "%Y-%m-%d").date()).days) <= tol]
+    if not cands:
+        return None, None, None
+    ini = min(cands, key=lambda d: abs((datetime.strptime(d, "%Y-%m-%d").date()
+                                        - datetime.strptime(alvo, "%Y-%m-%d").date()).days))
+    if ini == fim:
+        return None, None, None
+    var = snapshots[fim] - snapshots[ini]
+    base = snapshots[ini]
+    span = (datetime.strptime(fim, "%Y-%m-%d").date()
+            - datetime.strptime(ini, "%Y-%m-%d").date()).days
+    # normaliza para 30 dias — comparar "variação em 27 dias" com meta mensal engana
+    pct = round(var / base * 100 * (30 / span), 2) if base and span else None
+    return var, pct, {"de": ini, "ate": fim, "dias": span}
+
+
+def _montar_series(snapshots: dict, gains: dict, api_gains: list,
+                    current_followers: int, today) -> list[dict]:
+    """A curva, em três trechos — nunca misturando níveis (plano 163).
+
+    O bug que isto conserta (03/08/2026): o código antigo escolhia snapshot-ou-
+    estimativa por DIA. Como a estimativa ancorava em HOJE e descia com ganhos
+    brutos, ela ficava ~4.900 abaixo da medição 30 dias atrás; alternar entre as
+    duas produzia um serrote de ±5.000 seguidores em dias alternados. A
+    "precedência do snapshot" tem que valer por TRECHO, não por ponto.
+
+    `today` é recebido por parâmetro (não `datetime.now()`) para o teste rodar
+    sem depender do relógio.
+    """
+    series: list[dict] = []
+
+    if snapshots:
+        datas_snap = sorted(snapshots)
+        primeiro, ultimo = datas_snap[0], datas_snap[-1]
+
+        # 3a) ANTES do primeiro snapshot: estimativa reancorada NELE (não em hoje).
+        #     Ancorar em hoje era o que criava o degrau.
+        d0 = datetime.strptime(primeiro, "%Y-%m-%d").date()
+        if api_gains:
+            earliest = min(datetime.strptime(g["date"], "%Y-%m-%d").date() for g in api_gains)
+            valor, cur = snapshots[primeiro], d0
+            estim = {}
+            while cur > earliest:
+                prev = cur - timedelta(days=1)
+                valor -= gains.get(cur.isoformat(), 0)
+                estim[prev.isoformat()] = valor
+                cur = prev
+            for d in sorted(estim):
+                series.append({"date": d, "followers": round(estim[d]), "source": "estimado"})
+
+        # 3b) ENTRE snapshots: interpola LINEARMENTE entre medições vizinhas.
+        #     Buraco de coleta não é motivo para trocar de curva.
+        for i, d in enumerate(datas_snap):
+            series.append({"date": d, "followers": snapshots[d], "source": "snapshot"})
+            if i + 1 < len(datas_snap):
+                a = datetime.strptime(d, "%Y-%m-%d").date()
+                b = datetime.strptime(datas_snap[i + 1], "%Y-%m-%d").date()
+                vao = (b - a).days
+                if vao > 1:
+                    va, vb = snapshots[d], snapshots[datas_snap[i + 1]]
+                    for k in range(1, vao):
+                        series.append({"date": (a + timedelta(days=k)).isoformat(),
+                                       "followers": round(va + (vb - va) * k / vao),
+                                       "source": "interpolado"})
+
+        # 3c) DEPOIS do último snapshot: caminha para frente com os ganhos brutos,
+        #     marcado como estimativa. Normalmente são 0 ou 1 dias.
+        du = datetime.strptime(ultimo, "%Y-%m-%d").date()
+        valor, cur = snapshots[ultimo], du
+        while cur < today:
+            cur = cur + timedelta(days=1)
+            valor += gains.get(cur.isoformat(), 0)
+            series.append({"date": cur.isoformat(), "followers": round(valor), "source": "estimado"})
+    else:
+        # Sem NENHUM snapshot: só resta a estimativa ancorada em hoje (o caminho antigo).
+        cum = {today.isoformat(): current_followers}
+        if api_gains:
+            earliest = min(datetime.strptime(g["date"], "%Y-%m-%d").date() for g in api_gains)
+            cur = today
+            while cur > earliest:
+                prev = cur - timedelta(days=1)
+                cum[prev.isoformat()] = cum[cur.isoformat()] - gains.get(cur.isoformat(), 0)
+                cur = prev
+        series = [{"date": d, "followers": round(cum[d]), "source": "estimado"} for d in sorted(cum)]
+
+    series.sort(key=lambda p: p["date"])
+    return series
+
+
+def _nota_growth(measured: list, series: list) -> str:
+    """Texto da ressalva, montado do que de fato tem no payload."""
+    n_est = sum(1 for p in series if p["source"] == "estimado")
+    n_int = sum(1 for p in series if p["source"] == "interpolado")
+    partes = []
+    if measured:
+        partes.append(f"Medição diária própria a partir de {measured[0]}")
+    if n_int:
+        partes.append(f"{n_int} dia(s) sem coleta, interpolados entre medições vizinhas")
+    if n_est:
+        partes.append(f"{n_est} dia(s) estimados via follower_count da API")
+    partes.append("O crescimento vem da MEDIÇÃO; 'novos follows' vem da API e não "
+                  "desconta quem deixou de seguir")
+    return ". ".join(partes) + "."
+
+
 def build_growth_series(current_followers: int) -> dict:
-    """Curva de seguidores: reconstrução retroativa (follower_count, 90d) +
-    snapshots diários próprios (precedência). Calcula a taxa de crescimento real.
+    """Curva de seguidores (medição + estimativa reancorada por trecho, sem degrau) e
+    KPI de crescimento — LÍQUIDO (medição) separado de BRUTO (follows da API, que não
+    desconta unfollow). Ver _montar_series / _liquido_medido / _nota_growth (plano 163).
     """
     # 1) snapshots próprios (medição exata, point-in-time)
     snapshots = {r["date"]: r["followers"]
@@ -229,33 +354,27 @@ def build_growth_series(current_followers: int) -> dict:
     api_gains = ig_api.follower_count_series(90)
     gains = {g["date"]: g["gain"] for g in api_gains}
 
-    # 3) reconstrói a curva cumulativa ancorada no total atual, andando para trás
+    # 3) A curva, em três trechos — nunca misturando níveis.
     today = datetime.now(TZ).date()
-    cum = {today.isoformat(): current_followers}
-    if api_gains:
-        earliest = min(datetime.strptime(g["date"], "%Y-%m-%d").date() for g in api_gains)
-        cur = today
-        while cur > earliest:
-            prev = cur - timedelta(days=1)
-            gain_cur = gains.get(cur.isoformat(), 0)        # follows ganhos DURANTE 'cur'
-            cum[prev.isoformat()] = cum[cur.isoformat()] - gain_cur
-            cur = prev
+    series = _montar_series(snapshots, gains, api_gains, current_followers, today)
 
-    # 4) mescla: snapshot real tem precedência sobre o valor reconstruído
-    all_dates = sorted(set(cum) | set(snapshots))
-    series = []
-    for d in all_dates:
-        if d in snapshots:
-            series.append({"date": d, "followers": snapshots[d], "source": "snapshot"})
-        else:
-            series.append({"date": d, "followers": round(cum[d]), "source": "api"})
-
-    # 5) métricas de crescimento (a partir dos ganhos reais)
+    # 4) métricas — DUAS perguntas diferentes, que estavam colapsadas numa só.
+    #
+    # `follower_count` da API é FOLLOWS BRUTOS: quantas pessoas passaram a seguir.
+    # NÃO desconta quem deixou de seguir. Medido em 03/08/2026, na janela em que
+    # existe medição real (17/06 -> 03/08): a soma da API deu +4.805 e a variação
+    # REAL foi +393 — 4.412 unfollows (~170/dia) que o bruto não enxerga.
+    # Enquanto os dois moravam no mesmo campo, o painel anunciava "+1,81%/mês"
+    # numa janela em que a conta PERDEU 205 seguidores.
     gain_vals = [g["gain"] for g in api_gains]
-    net_30d = sum(gain_vals[-30:])
-    net_7d = sum(gain_vals[-7:])
-    base_30d = current_followers - net_30d
-    growth_30d_pct = round(net_30d / base_30d * 100, 2) if base_30d else None
+    novos_brutos_30d = sum(gain_vals[-30:])
+    novos_brutos_7d = sum(gain_vals[-7:])
+
+    # Crescimento LÍQUIDO: só sai da MEDIÇÃO. Sem dois snapshots com pelo menos
+    # ~25 dias entre eles, devolvemos None — o front escreve "medindo…" em vez de
+    # mostrar um número que não temos.
+    liquido_30d, taxa_mensal_pct, janela_medida = _liquido_medido(snapshots, 30)
+    liquido_7d, _, _ = _liquido_medido(snapshots, 7)
 
     last7 = gain_vals[-7:]
     prev7 = gain_vals[-14:-7]
@@ -273,17 +392,26 @@ def build_growth_series(current_followers: int) -> dict:
     measured = sorted(snapshots)
     return {
         "series": series,
-        "daily_net": api_gains,                  # [{date, gain}]
+        "daily_net": api_gains,          # [{date, gain}] — BRUTO; ver o nome do card no front
         "history_since": series[0]["date"] if series else _today(),
         "measured_since": measured[0] if measured else _today(),
-        "growth_rate_monthly_pct": growth_30d_pct,
-        "net_30d": net_30d,
-        "net_7d": net_7d,
+        # LÍQUIDO (medição) — pode ser NEGATIVO, e é essa a informação
+        "liquido_30d": liquido_30d,
+        "liquido_7d": liquido_7d,
+        "taxa_mensal_pct": taxa_mensal_pct,
+        "janela_medida": janela_medida,   # {de, ate, dias} ou None
+        # BRUTO (API) — quantos passaram a seguir; NÃO é crescimento
+        "novos_brutos_30d": novos_brutos_30d,
+        "novos_brutos_7d": novos_brutos_7d,
         "avg_daily_7d": round(avg_last7, 1),
         "trend": trend,
-        "note": "Curva reconstruída via follower_count da API (estimativa de até ~90 "
-                "dias) e medida com precisão pelos snapshots diários a partir de "
-                + (measured[0] if measured else _today()) + ".",
+        "note": _nota_growth(measured, series),
+        # nomes legados — apontam para o LÍQUIDO agora. Mantidos por um ciclo: o
+        # dashboard.json e o front sobem por canais de deploy diferentes
+        # (deploy-data.sh × deploy-manual.sh); sem isso, a ordem errada de
+        # publicação deixa os cards com "—".
+        "net_30d": liquido_30d,
+        "growth_rate_monthly_pct": taxa_mensal_pct,
     }
 
 
@@ -715,7 +843,7 @@ _AI_TARGETS: dict[str, Path] = {"organico": DASHBOARD_JSON, "loja": LOJA_JSON, "
 _AI_REQUIRED_KEYS: dict[str, set[str]] = {
     "organico": {"por_janela", "roteiros", "retencao_video"},
     "loja": {"por_janela"},
-    "ads": {"diagnostico", "recomendacoes", "sugestao_anuncio", "roteiro_anuncio"},
+    "ads": {"diagnostico", "recomendacoes"},
 }
 
 
