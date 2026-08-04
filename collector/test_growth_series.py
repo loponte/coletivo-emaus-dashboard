@@ -73,9 +73,9 @@ def teste_bruto_e_liquido_sao_campos_diferentes():
 
 
 def teste_uma_entrada_por_janela_de_analyze():
-    """As janelas do payload têm de sair de analyze.WINDOWS, nunca de lista à mão
-    (foi assim que 14d e 60d sumiram do painel sem ninguém notar). E a janela de 7
-    dias tem de existir — é o pedido do operador no plano 167."""
+    """A janela de 7 dias existe e mede 7 dias exatos — o pedido do operador no plano 167.
+    NÃO guarda o laço do collect.py (ele refaz o laço aqui dentro); quem faz isso é
+    teste_payload_tem_uma_janela_por_analyze_windows, abaixo."""
     import analyze
     snaps = {"2026-07-04": 270986, "2026-07-27": 271172, "2026-08-03": 270781}
     por = {}
@@ -97,6 +97,33 @@ def teste_semana_e_mes_podem_discordar():
     trinta, _, _ = collect._liquido_medido(snaps, 30)
     assert sete == -391 and trinta == -205, (sete, trinta)
     assert sete < trinta, "a semana tem de poder ser pior que o mês"
+
+
+def teste_payload_tem_uma_janela_por_analyze_windows():
+    """Guarda o CAMINHO REAL: build_growth_series tem de emitir uma entrada por janela de
+    analyze.WINDOWS. O teste acima refazia o laço dentro do próprio teste, então uma lista
+    escrita à mão no collect.py passava despercebida — que é exatamente o bug pelo qual
+    14d e 60d sumiram do painel sem ninguém notar.
+    Sem rede: troca ig_api.follower_count_series por uma fixture e devolve no finally."""
+    import analyze
+    real = collect.ig_api.follower_count_series
+    collect.ig_api.follower_count_series = lambda dias=90: [
+        {"date": d, "gain": 160} for d in _dias("2026-05-20", "2026-08-03")
+    ]
+    try:
+        g = collect.build_growth_series(270781)
+    finally:
+        collect.ig_api.follower_count_series = real
+
+    assert set(g["liquido_por_janela"]) == set(analyze.WINDOWS), sorted(g["liquido_por_janela"])
+    assert set(g["novos_brutos_por_janela"]) == set(analyze.WINDOWS), sorted(g["novos_brutos_por_janela"])
+    for chave in analyze.WINDOWS:
+        campos = set(g["liquido_por_janela"][chave])
+        assert campos == {"liquido", "taxa_mensal_pct", "janela"}, (chave, campos)
+    # os campos soltos de 30d continuam batendo com a entrada de 30d (compatibilidade
+    # com dashboard.json antigo: código e dado sobem por canais de deploy diferentes)
+    assert g["liquido_30d"] == g["liquido_por_janela"]["30d"]["liquido"]
+    assert g["novos_brutos_7d"] == g["novos_brutos_por_janela"]["7d"]
 
 
 if __name__ == "__main__":
