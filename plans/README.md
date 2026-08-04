@@ -59,10 +59,66 @@ O que faltava era isso estar **escrito** em algum lugar: é o **165**.
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
-| 163 | A curva de seguidores para de serrilhar e o KPI de crescimento passa a dizer a verdade | **P1** | M | — | TODO |
-| 165 | A skill `painel-atualiza` para de mentir sobre o que a coleta mexe — e ganha cópia no git | **P1** | S | 164 (só o Passo 4) | TODO |
-| 166 | "catálogo ao vivo de 7d atrás" — o selo diz a verdade, o texto é que mente | **P1** | S | — | TODO |
-| 164 | Apagar as duas seções de IA de anúncio que ninguém mais lê | P2 | S | — | TODO |
+| 163 | A curva de seguidores para de serrilhar e o KPI de crescimento passa a dizer a verdade | **P1** | M | — | **DONE — APROVADO** 2026-08-03, branch `advisor/163-curva-de-seguidores` (não mergeado) |
+| 165 | A skill `painel-atualiza` para de mentir sobre o que a coleta mexe — e ganha cópia no git | **P1** | S | 164 ✅ | **DONE — APROVADO** 2026-08-03, branch `advisor/165-skill-painel-atualiza` (contém o 164; não mergeado) |
+| 166 | "catálogo ao vivo de 7d atrás" — o selo diz a verdade, o texto é que mente | **P1** | S | — | **DONE — APROVADO** 2026-08-03, branch `advisor/166-selo-catalogo` (não mergeado) |
+| 164 | Apagar as duas seções de IA de anúncio que ninguém mais lê | P2 | S | — | **DONE — APROVADO** 2026-08-03, branch `advisor/164-ia-anuncio-orfa` (não mergeado) |
+
+### Revisão da execução (2026-08-03, `improve execute`)
+
+Cada plano foi executado por um subagente numa worktree isolada, e o diff revisado
+aqui — critérios re-rodados por mim, não aceitos do relatório do executor.
+
+**163 — APROVADO.** Escopo limpo (3 arquivos, todos previstos). Fiz mutação
+**independente** do executor: reimplementei o algoritmo antigo sobre a mesma
+fixture e o degrau deu **7.287** seguidores (o teste quebra), contra **160** no
+algoritmo novo. Contra o dado REAL do operador: 48 pontos, variação diária máxima
+de **0,037%** (teto do plano: 2%), composição **27 medições + 21 interpolações e
+ZERO pontos estimados** dentro da janela medida — a estimativa da API parou de
+vazar para dentro do trecho medido, que era o bug. O card de Crescimento dá
+exatamente **−205**, como a STOP condition exigia.
+
+**164 — APROVADO.** Confirmei por AST que `_ads_fallback` não ficou com nenhuma
+variável órfã, que `best` continua sendo lido (o plano mandava manter se fosse) e
+que `candidatos_anuncio` segue vivo em `collect.py` e `web/app-anuncios.js:441` —
+o uso removido no fallback era mesmo morto. O teste novo quebra sob mutação.
+
+**166 — APROVADO com uma ressalva no PLANO, não na execução.** Um done criterion
+meu estava mal formulado: `grep -c "catálogo ao vivo" → 0`, sendo que o próprio
+plano mandava escrever, verbatim, um comentário que **cita** a string antiga para
+explicar por que ela era errada. O executor acertou em não maquiar o comentário
+para o grep passar, e sinalizou. Provei o que o critério queria dizer removendo
+comentários do arquivo: **zero** ocorrências de "catálogo ao vivo", "espelho ao
+vivo" ou "ao vivo de" em código executável. Testei a função `catalogoIdade` de
+verdade nos 6 casos, incluindo a regressão que importa (modo snapshot volta a
+ficar vermelho em 48h).
+
+**165 — APROVADO.** Este editava um arquivo **fora do git**
+(`~/.claude/skills/painel-atualiza/SKILL.md`), então a revisão foi mais dura: comparei
+o resultado contra o texto original, seção por seção, e **nada foi apagado** — versão
+global, não-usar-API, os 4 passos, as 5 janelas, o aviso do `git add` e o
+`_ai_a_gravar` continuam intactos; o único parágrafo reescrito foi o que o Passo 5
+mandava reescrever. O espelho `docs/painel-atualiza.SKILL.md` bate **byte a byte** com
+a skill viva, e o frontmatter carrega (a skill aparece na lista de disponíveis).
+
+### Como mesclar (os branches não estão mergeados)
+
+| branch | contém |
+|---|---|
+| `advisor/163-curva-de-seguidores` | 163 (2 commits) |
+| `advisor/165-skill-painel-atualiza` | **164 + 165** (o 165 foi feito em cima do 164) |
+| `advisor/166-selo-catalogo` | 166 |
+
+Verificado com `git merge-tree` (read-only): os três **mesclam limpo** entre si, aos
+pares. 163 e 164 tocam o mesmo `collect.py` mas em regiões distantes
+(`build_growth_series` ~220-400 × `_AI_REQUIRED_KEYS` na 718).
+
+**Decisão que sobrou para o operador (163):** o card **"Tendência (7d)"
+desapareceu** do Orgânico. O bloco de código do Passo 5 do plano listava 4 cards
+e não incluía esse — mas as Maintenance notes do MESMO plano falavam em
+*renomeá-lo* depois. Plano internamente contraditório; o executor seguiu o código
+literal e sinalizou. O campo `trend` continua calculado e no payload, então
+devolver o card é mudança de 2 linhas.
 
 **Dependências e ordem sugerida**: `164 → 165`, porque o 165 documenta o schema
 que o 164 muda (se o 164 não rodar, o 165 tem uma instrução explícita para pular
