@@ -9,6 +9,99 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-08-04 (improve deep) — O seletor de período (168-169)
+
+Pedido do operador, com print da tela Orgânico: *"tudo nessa parte de data
+personalizada o layout ta quebrado e acho que ele está pegando somente os 30
+dias"*, mais o pedido de puxar dado do Meta/GA4 sob demanda e de mover a rotina
+diária para a nuvem.
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 168 | O seletor de período para de quebrar, de mentir e de aceitar data que não existe | **P1** | M | — | TODO |
+| 169 | Na Loja, o intervalo personalizado conta dinheiro devolvido como receita | **P1** | M | — | TODO |
+
+Os dois tocam `web/app-loja.js`, mas em **regiões distintas** (168 em
+`bindPeriods` ~660; 169 em `windowFromRange` ~217). Podem ir em paralelo — mas
+confira o merge.
+
+### O que a auditoria mediu
+
+- **O corte é de layout, não do componente.** O controle vira um bloco de ~150px
+  ao abrir "Personalizado", dentro de uma topbar de altura **fixa** `h-16 lg:h-20`
+  (80px) com `items-center`, sob um `overflow-x: clip` que impede rolar. Atinge
+  exatamente **3 páginas** — `index.php`, `anuncios.php`, `loja.php`. As outras
+  quatro telas com período já põem o seletor num card no corpo e não quebram: **a
+  correção já existe no repo, quatro vezes.**
+- **O "só 30 dias" sai de uma frase fixa.** `app-shared.js:284-287` é a mesma
+  ressalva nas três telas: fala em *"investimento, cliques"* (vocabulário de
+  Anúncios, que não existe no Orgânico nem na Loja) e diz **"janela de 30 dias"
+  literalmente** — clique em 7 dias e ela continua dizendo 30. O componente já tem
+  a opção certa e não usada para isso (`dicaCustom`, já escapada).
+- **Data fora do alcance vira zero silencioso.** Os `<input type="date">` saem sem
+  `min`/`max`. Pisos reais medidos: Orgânico e Anúncios **2026-05-06**, Loja
+  ~**2026-05-01**.
+- 🔴 **Na Loja o intervalo personalizado soma dinheiro devolvido.**
+  `windowFromRange` filtra **só por data** — sem `PEDIDO_PAGO_SQL`. Medido no
+  `loja.json` de 04/08: **R$ 269.018,66 contra R$ 260.874,86**, ou seja **+3,03%**
+  (R$ 8.143,80 em 36 pedidos "Pagamento devolvido"). É o mesmo dinheiro que o
+  Plano 153 já tirou dos presets — o caminho do intervalo nunca foi alinhado.
+
+### Direção: puxar Meta/GA4 sob demanda — o terreno, medido
+
+Dividido em três casos que **não** devem ser tratados como um só:
+
+- **Já dá, sem API nenhuma** — Orgânico dentro de 90 dias. A série diária já está
+  publicada no `dashboard.json` (68 pontos com alcance/views/engajamento) e o front
+  já sabe fatiar. Falta rotular, não buscar.
+- **Dá, e o código já sabe** — Anúncios: `ads_api.py:98-112` já constrói
+  `time_range` com datas absolutas (feito para o 60d, que a Meta não tem preset).
+  GA4 é mais barato ainda: a API aceita `YYYY-MM-DD` no mesmo campo onde hoje vai
+  `"30daysAgo"`. ⚠️ Mas o GA4 **não guarda nenhuma série diária** — `date` nunca é
+  pedido como dimensão, então hoje um intervalo em Tráfego×Vendas não tem nada
+  para fatiar.
+- **Impossível** — seguidores além de ~30 dias: a Meta só retém `follower_count`
+  por 30 dias (pedimos 90, veio 30). Stories somem em 24h. O único registro é
+  `data/history/*.jsonl`, que não é regenerável.
+
+⚠️ Um endpoint PHP ao vivo exigiria pôr tokens do Meta e a **chave privada do
+service account do GA4 na hospedagem compartilhada** — hoje só existem no Mac e no
+cofre do GitHub. Superfície de risco nova num host sem shell.
+
+### Direção: a rotina diária na nuvem
+
+**Tudo já está provisionado — na nuvem do GitHub, não na do Claude.** Os **24
+secrets já estão cadastrados** no Actions (Instagram, Meta Ads, GA4 service account
+em base64, Loja, *e* SSH/FTP de deploy). O collector foi escrito para CI de
+propósito: `collector/ig_api.py:22-23` — *"collector/.env é a ÚNICA fonte;
+`override=False` → secrets do ambiente vencem (Actions)"*. Existe até
+`collector/sync_secrets.py`. Os 4 workflows estão `active`, e **60 de 60 runs
+morrem em `startup_failure` a 0s** desde 23/07 — bloqueio de conta, não de código
+(GitHub parseou os arquivos: mostra nome e ID de cada workflow).
+
+Rotina do Claude foi **avaliada e não recomendada** para este job: exigiria os
+tokens vivos dentro do prompt da rotina (hoje estão num cofre) e gastaria tokens de
+modelo num trabalho que é `uv run collect.py && ./deploy/deploy-data.sh` — zero
+inteligência necessária, contra a diretriz do próprio operador ([[quem-atualiza-o-que-sem-claude]]).
+Fica como plano B se o billing não for destravável.
+
+**Ideia que liga as duas direções**: com o Actions vivo, um intervalo fora do
+alcance pode disparar `workflow_dispatch` com as datas — o collector já roda por
+janela, os secrets já estão lá, o deploy já é automático. Seria "gerar relatório"
+(minutos), não instantâneo, e **não cria segredo novo no host**.
+
+### Achados apresentados e NÃO selecionados nesta rodada
+
+- **CTR de Anúncios em intervalo custom é média não ponderada** — a série diária só
+  traz `spend` e `ctr`, sem impressões, então a média correta é impossível a partir
+  dela. Medido: 2,231% contra 2,13% reais em 30d. `app-anuncios.js:191-196`.
+- **Orgânico: 7 de 9 seções ficam no preset** durante um intervalo. O 168 as faz
+  **dizer** isso; fazer as pré-computadas seguirem o recorte é outro problema.
+- **`window.__rerender` morto** em 4 páginas (sobra do tema escuro, plano 154) — e
+  pior que morto: chama `setWindow(WINDOW)`, que zera o intervalo personalizado.
+- **60d e 90d são calculados e nunca exibidos** (`PERIODO_PADRAO` só oferece
+  7/14/30) — exceto como fonte oculta do re-fatiamento. Merece decisão, não deriva.
+
 ## Lote 2026-08-03 · noite (improve deep) — Coleta, automação e dado que mente (163-166)
 
 Segunda auditoria do mesmo dia, **depois** do lote 154-162 já mergeado e no ar
