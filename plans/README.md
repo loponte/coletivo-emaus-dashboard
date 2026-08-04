@@ -9,6 +9,174 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-08-03 · noite (improve deep) — Coleta, automação e dado que mente (163-166)
+
+Segunda auditoria do mesmo dia, **depois** do lote 154-162 já mergeado e no ar
+(commit `7c342cc`). Três perguntas do operador, verbatim:
+
+1. sobre o gráfico "Evolução de seguidores" (print): *"aqui precisamos arrumar,
+   tem algum bug"*;
+2. *"precisamos ver se a o /painel-atualiza esta atualizado para novas
+   configuracoes, para nao bagunçar com webhook e coisas que salvam na host"*;
+3. *"pode atualizar informacoes de coleta `uv run collect.py --no-ai` … mas nao
+   pode quebrar nada do webhook que atualiza produtos, estoque e clientes de forma
+   automatica … lembre-se que o painel tem que funcionar de forma automatica, usar
+   o claude somente para gerar as interacoes e analises de i.a"*.
+
+E, no meio da execução, uma quarta (print da aba Produtos): *"depois precisamos
+corrigir esse … ao vivo 7 dias?"* — daí o **166**.
+
+**A resposta direta à pergunta 3, que é a que dava medo: pode rodar a coleta.**
+`collect.py` escreve num sqlite **local**, no Mac (`collect.py:402-406`). O banco
+que alimenta o painel vive na HostGator e só recebe escrita dos webhooks. A coleta
+não encosta nele. O único comando que atravessaria os dois mundos é
+`deploy/deploy-clientes-db.sh` — e ele **não** faz parte da skill `painel-atualiza`.
+O que faltava era isso estar **escrito** em algum lugar: é o **165**.
+
+### O que a auditoria mediu (e não só supôs)
+
+- **Seguidores**: a série do gráfico mistura duas curvas em níveis diferentes,
+  ponto a ponto, porque `follower_count` do Instagram é **bruto** (quem entrou),
+  não líquido. O KPI de crescimento herda o mesmo erro e **reporta o sinal
+  trocado** — este é o achado grave, não o serrilhado (**163**).
+- **Campos de IA órfãos**: `sugestao_anuncio` e `roteiro_anuncio` são
+  **obrigatórios** (`collect.py:718`, `llm.py:792`) e não têm **nenhum** consumidor
+  em `web/` desde o Plano 158. Toda semana o operador escreve um roteiro de vídeo
+  completo, à mão, que vai direto para o lixo (**164**).
+- **Guarda do merge de banco**: `merge-clientes.sql:56` diz que só deixa o local
+  vencer "quando ele de fato viu algo mais novo", mas a coleta carimba
+  `updated_at = datetime('now')` em toda linha que toca (`clientes_db.py:374`) —
+  então, logo após coletar, a guarda passa sempre. **Documentado, não consertado**
+  (é decisão do Plano 140 e o remédio tem risco médio) — ver **165**.
+- **Webhook de produto, medido em PRODUÇÃO por SFTP**: última escrita
+  `2026-07-28 00:37` (**7 dias**) enquanto o de pedido gravou **hoje**, com 97
+  pedidos em 7 dias. A infra está viva. Isso **prova** o que antes era suspeita de
+  15 minutos: a LI não dispara webhook de produto por venda. Logo
+  `produtos.estoque_quantidade` **não desconta o que foi vendido** — o selo
+  vermelho estava certo, o texto ao lado dele é que se contradizia (**166**).
+
+### Ordem e status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 163 | A curva de seguidores para de serrilhar e o KPI de crescimento passa a dizer a verdade | **P1** | M | — | **DONE — APROVADO** 2026-08-03, branch `advisor/163-curva-de-seguidores` (não mergeado) |
+| 165 | A skill `painel-atualiza` para de mentir sobre o que a coleta mexe — e ganha cópia no git | **P1** | S | 164 ✅ | **DONE — APROVADO** 2026-08-03, branch `advisor/165-skill-painel-atualiza` (contém o 164; não mergeado) |
+| 166 | "catálogo ao vivo de 7d atrás" — o selo diz a verdade, o texto é que mente | **P1** | S | — | **DONE — APROVADO** 2026-08-03, branch `advisor/166-selo-catalogo` (não mergeado) |
+| 164 | Apagar as duas seções de IA de anúncio que ninguém mais lê | P2 | S | — | **DONE — APROVADO** 2026-08-03, branch `advisor/164-ia-anuncio-orfa` (não mergeado) |
+
+### Acréscimo 2026-08-04 (167) — o operador pediu a semana
+
+Pedido verbatim ao ver o painel: *"eu preciso do 7 dias, para termos o q foi legal
+na última semana"*.
+
+Diagnóstico ficou mais preciso que "devolver um card": o Orgânico **já tem**
+seletor 7/14/30 (plano 155) e posts, engajamento, retenção, horários e IA já
+obedecem. O bloco de crescimento era a única exceção, e o código admitia —
+`renderGrowth()` vivia sob `// ---------- static (não-janelado) ----------`, rodava
+uma vez no boot, e `applyOrgView()` não o chamava. Clicar em "7 dias" virava a
+página inteira **menos** os seguidores, sem avisar.
+
+O dado da semana já existia desde o 163 (`liquido_7d`) e **nenhuma linha do front
+o lia**. Medido no histórico real: **−391 em 7d contra −205 em 30d** — a perda está
+concentrada na última semana, que é exatamente o que o operador queria ver e a tela
+de 30 dias escondia.
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 167 | O bloco de crescimento passa a obedecer o seletor de período | **P1** | S | 163 ✅ | **DONE — APROVADO** 2026-08-04 (2 rodadas de revisão) |
+
+**Duas rodadas de revisão, as duas por defeito do PLANO, não da execução:**
+
+1. **O teste que escrevi não guardava o que dizia guardar.** Ele refazia o laço de
+   `analyze.WINDOWS` dentro do próprio teste, então trocar o laço do `collect.py`
+   por uma lista à mão passava batido — reproduzi a mutação e a suíte ficou verde.
+   Corrigido: o teste novo chama `build_growth_series()` de verdade, com
+   `ig_api.follower_count_series` trocada por fixture (sem rede). Agora a mutação
+   quebra com `AssertionError: ['30d', '7d']`.
+2. **O rótulo mentia no fallback.** Com `dashboard.json` antigo (código no ar antes
+   do dado), escolher 7d mostrava `Novos follows (7d) +4800` — o número de 30 dias
+   sob rótulo de 7. É o defeito que este plano existe para tirar da tela,
+   reintroduzido no caminho de fallback. Corrigido com `brutoJanela`, que faz o
+   rótulo seguir o número (mesma convenção que o card de líquido já usava).
+
+O executor sinalizou os dois em vez de dar por bom, e recusou duas vezes maquiar
+código para um critério meu mal escrito passar (o `grep -c` de 3 que era 2). É o
+comportamento certo.
+
+### Revisão da execução (2026-08-03, `improve execute`)
+
+Cada plano foi executado por um subagente numa worktree isolada, e o diff revisado
+aqui — critérios re-rodados por mim, não aceitos do relatório do executor.
+
+**163 — APROVADO.** Escopo limpo (3 arquivos, todos previstos). Fiz mutação
+**independente** do executor: reimplementei o algoritmo antigo sobre a mesma
+fixture e o degrau deu **7.287** seguidores (o teste quebra), contra **160** no
+algoritmo novo. Contra o dado REAL do operador: 48 pontos, variação diária máxima
+de **0,037%** (teto do plano: 2%), composição **27 medições + 21 interpolações e
+ZERO pontos estimados** dentro da janela medida — a estimativa da API parou de
+vazar para dentro do trecho medido, que era o bug. O card de Crescimento dá
+exatamente **−205**, como a STOP condition exigia.
+
+**164 — APROVADO.** Confirmei por AST que `_ads_fallback` não ficou com nenhuma
+variável órfã, que `best` continua sendo lido (o plano mandava manter se fosse) e
+que `candidatos_anuncio` segue vivo em `collect.py` e `web/app-anuncios.js:441` —
+o uso removido no fallback era mesmo morto. O teste novo quebra sob mutação.
+
+**166 — APROVADO com uma ressalva no PLANO, não na execução.** Um done criterion
+meu estava mal formulado: `grep -c "catálogo ao vivo" → 0`, sendo que o próprio
+plano mandava escrever, verbatim, um comentário que **cita** a string antiga para
+explicar por que ela era errada. O executor acertou em não maquiar o comentário
+para o grep passar, e sinalizou. Provei o que o critério queria dizer removendo
+comentários do arquivo: **zero** ocorrências de "catálogo ao vivo", "espelho ao
+vivo" ou "ao vivo de" em código executável. Testei a função `catalogoIdade` de
+verdade nos 6 casos, incluindo a regressão que importa (modo snapshot volta a
+ficar vermelho em 48h).
+
+**165 — APROVADO.** Este editava um arquivo **fora do git**
+(`~/.claude/skills/painel-atualiza/SKILL.md`), então a revisão foi mais dura: comparei
+o resultado contra o texto original, seção por seção, e **nada foi apagado** — versão
+global, não-usar-API, os 4 passos, as 5 janelas, o aviso do `git add` e o
+`_ai_a_gravar` continuam intactos; o único parágrafo reescrito foi o que o Passo 5
+mandava reescrever. O espelho `docs/painel-atualiza.SKILL.md` bate **byte a byte** com
+a skill viva, e o frontmatter carrega (a skill aparece na lista de disponíveis).
+
+### Como mesclar (os branches não estão mergeados)
+
+| branch | contém |
+|---|---|
+| `advisor/163-curva-de-seguidores` | 163 (2 commits) |
+| `advisor/165-skill-painel-atualiza` | **164 + 165** (o 165 foi feito em cima do 164) |
+| `advisor/166-selo-catalogo` | 166 |
+
+Verificado com `git merge-tree` (read-only): os três **mesclam limpo** entre si, aos
+pares. 163 e 164 tocam o mesmo `collect.py` mas em regiões distantes
+(`build_growth_series` ~220-400 × `_AI_REQUIRED_KEYS` na 718).
+
+**Decisão que sobrou para o operador (163):** o card **"Tendência (7d)"
+desapareceu** do Orgânico. O bloco de código do Passo 5 do plano listava 4 cards
+e não incluía esse — mas as Maintenance notes do MESMO plano falavam em
+*renomeá-lo* depois. Plano internamente contraditório; o executor seguiu o código
+literal e sinalizou. O campo `trend` continua calculado e no payload, então
+devolver o card é mudança de 2 linhas.
+
+**Dependências e ordem sugerida**: `164 → 165`, porque o 165 documenta o schema
+que o 164 muda (se o 164 não rodar, o 165 tem uma instrução explícita para pular
+só o Passo 4). O **163** e o **166** são independentes de tudo e entre si —
+mexem em `collector/collect.py` + `app-organico.js` (163) e em `app-gestao.js`
+(166), sem sobreposição.
+
+**Risco a avisar antes de executar o 163**: o número na tela **vai mudar e pode
+ficar negativo**. É o conserto, não um efeito colateral — o painel vinha
+reportando crescimento onde havia perda.
+
+### Achado apresentado e NÃO selecionado
+
+- **Não existe automação de coleta.** O `daily.yml` foi removido (decisão do
+  operador, 27/07) e o Actions está morto por billing, então Instagram, GA4 e Meta
+  Ads só atualizam quando alguém roda a skill `painel-atualiza` à mão. Um `launchd`
+  no Mac resolveria — mesmo mecanismo que já supervisiona o bot de WhatsApp. Não
+  virou plano: depende de decisão do operador sobre passar a rodar sozinho.
+
 ## Lote 2026-08-03 (improve deep) — Layout e organização do painel (154-161)
 
 Pedido do operador, verbatim: *"calendário 7 14 30 e personalizado em todas as
