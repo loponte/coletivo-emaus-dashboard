@@ -1,0 +1,71 @@
+name: Testes do collector
+
+# Verificação sem segredo, sem rede e sem deploy: roda os testes de
+# collector/ com `uv run` (a convenção do repo — não pytest, não é
+# declarado em pyproject.toml). É o primeiro workflow a religar depois do
+# bloqueio do GitHub Actions que durou de 10/07 a 04/08/2026: se este job
+# ficar vermelho, quebrou um teste, não a infraestrutura.
+
+on:
+  push:
+    paths:
+      - "collector/**"
+      - ".github/workflows/testes.yml"
+  pull_request:
+    paths:
+      - "collector/**"
+      - ".github/workflows/testes.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Rodar os testes do collector
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Rodar os 15 testes (uv run, um a um, sem parar no primeiro erro)
+        working-directory: collector
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(test_*.py)
+          count=${#files[@]}
+          # Guarda contra glob vazio (passaria verde por engano) E contra
+          # crescimento silencioso da suíte: o número 15 é fixado de propósito.
+          # Quando o 16º teste for criado, este job fica vermelho até alguém
+          # atualizar este número — é o lembrete barato de que o teste novo
+          # precisa entrar no CI.
+          if [ "$count" -ne 15 ]; then
+            echo "::error::esperava exatamente 15 arquivos de teste (test_*.py), achou $count"
+            exit 1
+          fi
+
+          pass=0
+          failed=()
+          for f in "${files[@]}"; do
+            echo "::group::$f"
+            if uv run "$f"; then
+              pass=$((pass + 1))
+            else
+              failed+=("$f")
+            fi
+            echo "::endgroup::"
+          done
+
+          echo "$pass/$count passaram"
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::falharam: ${failed[*]}"
+            exit 1
+          fi
