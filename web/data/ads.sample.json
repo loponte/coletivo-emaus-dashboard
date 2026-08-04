@@ -57,48 +57,6 @@
       { "acao": "Escalar o remarketing de 7d (ROAS 4.8×) e ampliar a janela para 14d", "justificativa": "Melhor ROAS da conta com gasto baixo — dinheiro na mesa.", "impacto": "alto" },
       { "acao": "Pausar/renovar o criativo 'Found by Jesus v1' (ROAS 1.1, freq 4.6×)", "justificativa": "Frequência alta + ROAS baixo + hook fraco = fadiga; está queimando verba.", "impacto": "alto", "economia_projetada": "Pausar realoca ~R$ 700/período do criativo saturado para o de melhor retorno." },
       { "acao": "Subir 2–3 criativos novos no padrão do Reel YHWH", "justificativa": "É o ângulo de maior CTR e retenção; variações reduzem a fadiga geral.", "impacto": "médio" }
-    ],
-    "sugestao_anuncio": {
-      "publico_alvo": "Mulheres 18–34, fãs de conteúdo cristão/streetwear, lookalike 1% dos compradores + remarketing 14d.",
-      "angulo_criativo": "Reel testemunho na voz de mensagem (YHWH/Ezequiel) — clímax emocional e CTA seco pro site.",
-      "produto_a_empurrar": "Camiseta Oversized YHWH Preta (campeã de receita na Loja) — repor antes de subir o anúncio.",
-      "baseado_em": "Melhor reel orgânico (YHWH) × campanha de maior CTR × produto nº1 em receita."
-    },
-    "roteiro_anuncio": [
-      {
-        "conceito": "Escalar como anúncio o Reel YHWH que viralizou no orgânico",
-        "baseado_em": "Reels (score 95) — 549 compart., 12.05% eng., 12.5s assistidos.",
-        "objetivo": "conversão",
-        "publico_alvo": "Lookalike 1% dos compradores + remarketing 7–14 dias.",
-        "gancho_3s": "Abrir com a pergunta de impacto que prendeu no orgânico: 'E se Jesus montasse um time?'.",
-        "estrutura": [
-          "Gancho do reel que reteve (pergunta de impacto)",
-          "Peça real no corpo, em cena de quebrada",
-          "Clímax na voz de mensagem (YHWH)",
-          "Oferta + CTA seco pro site"
-        ],
-        "prova_social": "549 compartilhamentos no post orgânico original.",
-        "oferta": "Frete grátis na primeira compra desta semana.",
-        "cta": "Compre no site — link no anúncio.",
-        "produto": "Camiseta Oversized YHWH Preta (campeã de receita)."
-      },
-      {
-        "conceito": "Renovar o ângulo de 'Found by Jesus' que saturou",
-        "baseado_em": "Criativo saturado (freq 4.6×, ROAS 1.1) — trocar o gancho.",
-        "objetivo": "conversão",
-        "publico_alvo": "Frio por interesses cristãos + retargeting de engajadores 30d.",
-        "gancho_3s": "Trocar a abertura lenta por um corte de reação real nos 2 primeiros segundos.",
-        "estrutura": [
-          "Corte de reação nos 2s iniciais",
-          "Peça real em close",
-          "Depoimento curto",
-          "CTA + oferta"
-        ],
-        "prova_social": "Comentários reais do público engajado.",
-        "oferta": "Cupom de 10% por tempo limitado.",
-        "cta": "Garanta a sua — link no anúncio.",
-        "produto": "Linha Found by Jesus."
-      }
     ]
   }
 }

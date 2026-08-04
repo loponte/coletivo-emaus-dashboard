@@ -759,37 +759,8 @@ _ADS_SCHEMA = {
                 "required": ["acao", "justificativa", "impacto"],
             },
         },
-        "sugestao_anuncio": {
-            "type": "object",
-            "properties": {
-                "publico_alvo": {"type": "string"},
-                "angulo_criativo": {"type": "string"},
-                "produto_a_empurrar": {"type": "string"},
-                "baseado_em": {"type": "string"},
-            },
-            "required": ["publico_alvo", "angulo_criativo", "produto_a_empurrar", "baseado_em"],
-        },
-        "roteiro_anuncio": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "conceito": {"type": "string"},
-                    "baseado_em": {"type": "string"},
-                    "objetivo": {"type": "string"},
-                    "publico_alvo": {"type": "string"},
-                    "gancho_3s": {"type": "string"},
-                    "estrutura": {"type": "array", "items": {"type": "string"}},
-                    "prova_social": {"type": "string"},
-                    "oferta": {"type": "string"},
-                    "cta": {"type": "string"},
-                    "produto": {"type": "string"},
-                },
-                "required": ["conceito", "gancho_3s", "estrutura", "cta"],
-            },
-        },
     },
-    "required": ["diagnostico", "recomendacoes", "sugestao_anuncio", "roteiro_anuncio"],
+    "required": ["diagnostico", "recomendacoes"],
 }
 
 _ADS_SYSTEM = (
@@ -839,16 +810,7 @@ def build_ads(ads_body: dict, organico_context: dict | None = None) -> tuple[str
           "e em maior número: escalar o criativo de melhor ROAS, pausar/renovar o fatigado, "
           "testar novos ângulos, ajustar público/orçamento) — quando der para estimar a "
           "verba realocada/economizada A PARTIR DOS NÚMEROS dados, preencha 'economia_projetada' "
-          "(ex.: 'realoca ~R$X/período do criativo saturado'); senão omita o campo, nunca invente; "
-          "(3) UMA sugestao_anuncio cruzando melhor conteúdo orgânico × campanha de melhor "
-          "performance × produto campeão da loja; e (4) 1 a 2 itens em 'roteiro_anuncio' — "
-          "conceitos de criativo PAGO focados em conversão: um escalando o que já funciona "
-          "(melhor criativo/campanha), e, se houver candidato orgânico forte, outro transformando "
-          "um reel que viralizou em anúncio. Cada roteiro: conceito, baseado_em, objetivo, "
-          "publico_alvo, gancho_3s (o que prende nos 3 primeiros segundos), estrutura (beats), "
-          "prova_social, oferta, cta (com chamada pro site) e produto. O roteiro deve ter gancho "
-          "IMBATÍVEL nos 3s e ser CURTO (15–30s), feito para conversão — sem enrolação antes do "
-          "gancho. Lembre: a peça vestida é real."
+          "(ex.: 'realoca ~R$X/período do criativo saturado'); senão omita o campo, nunca invente."
         # VOZ (_TOM_GUIA + _NARRAÇÕES) migrou para o cache_prefix (_VOZ) — Plan 016
     )
     return prompt, _ADS_SCHEMA, _VOZ
@@ -866,7 +828,6 @@ def _ads_fallback(ads_body: dict, reason: str) -> dict:
     ov = ads_body.get("overview", {})
     camps = ads_body.get("by_campaign") or []
     ads = ads_body.get("by_ad") or []
-    cands = ads_body.get("candidatos_anuncio") or []
     best = max(camps, key=lambda c: (c.get("roas") or 0), default=None)
     worst = min(camps, key=lambda c: (c.get("roas") if c.get("roas") is not None else 9e9), default=None)
     sat = next((a for a in ads if a.get("saturado")), None)
@@ -905,38 +866,6 @@ def _ads_fallback(ads_body: dict, reason: str) -> dict:
                  "justificativa": "Variações reduzem a fadiga e sustentam o CTR.",
                  "impacto": "médio"})
 
-    # roteiro de anúncio factual: prioriza um candidato orgânico forte; senão a melhor campanha
-    roteiro = []
-    if cands:
-        c0 = cands[0]
-        prova = f"{int(c0.get('shares'))} compart. no orgânico" if c0.get("shares") else "Reações reais do público."
-        roteiro.append({
-            "conceito": "Escalar como anúncio o conteúdo que já viralizou no orgânico",
-            "baseado_em": f"{c0.get('format')} (score {c0.get('score')}) — {c0.get('motivo')}",
-            "objetivo": "conversão",
-            "publico_alvo": "Lookalike dos compradores + remarketing 7–14 dias.",
-            "gancho_3s": "Abrir com o trecho de maior retenção do conteúdo orgânico.",
-            "estrutura": ["Gancho do reel que reteve", "Peça real no corpo em cena",
-                          "Prova/reação do público", "Oferta + CTA pro site"],
-            "prova_social": prova,
-            "oferta": "(definir a oferta da semana)",
-            "cta": "Compre no site — link no anúncio.",
-            "produto": "Produto campeão de receita da loja (repor antes de anunciar).",
-        })
-    elif best:
-        roteiro.append({
-            "conceito": f"Escalar o ângulo da campanha de melhor ROAS ('{best.get('nome')}')",
-            "baseado_em": f"Melhor ROAS ({best.get('roas')}×) no período.",
-            "objetivo": "conversão",
-            "publico_alvo": "Lookalike dos compradores + remarketing recente.",
-            "gancho_3s": "Repetir o gancho do criativo de maior CTR.",
-            "estrutura": ["Gancho de maior CTR", "Peça real no corpo", "Benefício/mensagem", "Oferta + CTA"],
-            "prova_social": "Depoimentos/reações reais.",
-            "oferta": "(definir a oferta da semana)",
-            "cta": "Compre no site — link no anúncio.",
-            "produto": "Produto campeão de receita da loja.",
-        })
-
     return {
         "_source": "fallback",
         "_reason": reason,
@@ -946,11 +875,4 @@ def _ads_fallback(ads_body: dict, reason: str) -> dict:
             "maior_gap": gap,
         },
         "recomendacoes": recs,
-        "sugestao_anuncio": {
-            "publico_alvo": "Lookalike dos compradores + remarketing recente (defina ao conectar a conta).",
-            "angulo_criativo": "Reel testemunho na voz de mensagem (maior CTR orgânico).",
-            "produto_a_empurrar": "Produto campeão de receita da loja (repor antes de anunciar).",
-            "baseado_em": "Melhor campanha por ROAS × ângulo de maior CTR.",
-        },
-        "roteiro_anuncio": roteiro,
     }
