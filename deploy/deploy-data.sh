@@ -46,15 +46,29 @@ done
 [ -d "$REPO_ROOT/web/data" ] || { echo "Erro: $REPO_ROOT/web/data não existe — rode o collector primeiro." >&2; exit 1; }
 [ -f "$SECRETS_FILE" ]       || { echo "Erro: $SECRETS_FILE não existe (SSH_HOST/SSH_USER/SSH_PORT/SSH_PASSPHRASE)." >&2; exit 1; }
 [ -f "$KEY_FILE" ]           || { echo "Erro: $KEY_FILE não existe." >&2; exit 1; }
+# Preserva SSH_HOST/SSH_PORT se já vierem definidos no ambiente (usado pelos testes do
+# Plano 170 para apontar a guarda para um host inalcançável, ex.: `SSH_HOST=127.0.0.1
+# SSH_PORT=1 ./deploy-data.sh --checar-ia`). Sem isto, o `source` abaixo sempre
+# reescrevia com o valor de $SECRETS_FILE e não dava pra testar a guarda contra um
+# servidor que não responde. Uso normal (sem override) não muda: source vale integral.
+_SSH_HOST_ENV="${SSH_HOST-}"
+_SSH_PORT_ENV="${SSH_PORT-}"
 # shellcheck disable=SC1090
 source "$SECRETS_FILE"
+[ -n "$_SSH_HOST_ENV" ] && SSH_HOST="$_SSH_HOST_ENV"
+[ -n "$_SSH_PORT_ENV" ] && SSH_PORT="$_SSH_PORT_ENV"
 : "${SSH_HOST:?defina SSH_HOST em $SECRETS_FILE}"
 
 cd "$REPO_ROOT"
 
 TMP_KEY="$(mktemp)"
-# web/data/loja.json carrega PII (nome, e-mail, CEP por pedido) — o tmpdir de checagem
-# só recebe os 3 JSON de IA, nunca loja.json, e o trap apaga tudo ao sair.
+# Os 3 JSON com `ai` (dashboard/loja/ads) são baixados aqui para inspeção — loja.json
+# INCLUSIVE, que além de `ai._source` carrega PII de cliente (nome, e-mail, CEP por
+# pedido). Isso é esperado: sem baixar loja.json não dá pra proteger a IA dele também.
+# A garantia de privacidade não é "não baixar" — é: tmpdir criado por `mktemp -d`
+# (imprevisível, só o dono lê), nunca copiado para dentro do repositório, e apagado
+# pelo `trap` assim que o processo termina, sucesso ou falha. Se este script um dia
+# rodar em CI: loja.json NUNCA pode virar artifact de job nem ser cacheado.
 TMP_CHECK_DIR="$(mktemp -d)"
 cleanup() { rm -f "$TMP_KEY"; rm -rf "$TMP_CHECK_DIR"; }
 trap cleanup EXIT
@@ -66,31 +80,73 @@ ssh-keygen -p -P "${SSH_PASSPHRASE:-}" -N "" -f "$TMP_KEY" >/dev/null
 # Mesma verificação de identidade do servidor do deploy de código: se a HostGator trocar
 # a chave do host, o script FALHA em vez de conectar em silêncio. (139)
 CONN="set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.emaus-deploy/known_hosts -p ${SSH_PORT:-22}'; set net:timeout 25;"
+# Mesma identidade/chave/CONN acima, só que com net:max-retries baixo — usado SÓ pelas
+# checagens da guarda (Plano 170), nunca pelo mirror de publicação no fim do arquivo.
+# O default do lftp é 1000 tentativas com backoff crescente (15s -> 300s): um host
+# inalcançável não falharia rápido, ficaria tentando por HORAS, o que na prática é tão
+# ruim quanto travar pra sempre. A guarda tem que falhar FECHADA em segundos, não em
+# horas. O mirror de publicação de verdade mantém o retry generoso do lftp — uma
+# transferência grande merece tolerar uma soluço de rede, a checagem não.
+CONN_CHECK="${CONN} set net:max-retries 2;"
 
 AI_FILES=(dashboard.json loja.json ads.json)
 
 # Verifica a guarda de IA. Argumento 1 = "1" quando --force está ativo (converte um
 # ABORT em aviso + segue; não afeta a falha por download quebrado, que é sempre fatal).
 # Devolve 0 (seguro publicar / --force cobriu) ou 1 (recusado).
+#
+# NÃO confia no exit code do lftp sozinho para decidir "deu certo": um host
+# inalcançável já devolveu rc=0 sem nunca ter conectado (achado ao testar este plano).
+# Por isso toda decisão aqui vem de uma PROVA POSITIVA sobre o que de fato chegou:
+#   1) uma listagem (`cls`) do diretório remoto, exigindo sucesso E saída não vazia —
+#      é a pergunta "consigo enxergar o servidor?", respondida uma vez só;
+#   2) "arquivo ausente no servidor" só conta quando o nome dele NÃO aparece nessa
+#      listagem — fato positivo, não silêncio interpretado como ausência;
+#   3) depois de cada `get`, o arquivo baixado tem que existir e não estar vazio
+#      (`-s`) — se a listagem disse que existe lá mas nada chegou aqui, é falha.
+# Cada passo abaixo captura o comando dentro de um `if`/`else` explícito (não um
+# `rc=$?` solto): sob `set -e`, uma atribuição com substituição de comando que falhar
+# fora de um contexto testado mata o script ali mesmo, ANTES da checagem — e isso
+# aconteceria de um jeito diferente dependendo de quem chamou verificar_ia (dentro de
+# `|| exit 1` o -e é ignorado; numa chamada solta, não). Não dá pra confiar em nenhum
+# dos dois; por isso cada comando arriscado já nasce dentro do seu próprio `if`.
 verificar_ia() {
   local force_ativo="$1"
-  local arquivo destino saida rc
+  local listagem arquivo destino saida_get
+
+  if listagem="$(lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
+      ${CONN_CHECK}
+      cls public_html/data/;
+      bye
+    " 2>&1)"; then
+    :
+  else
+    listagem=""
+  fi
+  if [ -z "$listagem" ]; then
+    echo "ERRO: não consegui listar public_html/data/ no servidor para checar a IA." >&2
+    echo "Falhando fechado: sem confirmar o estado do servidor, este script não publica." >&2
+    echo "Repita depois que a conexão estiver ok — --force NÃO contorna esta falha." >&2
+    return 1
+  fi
 
   for arquivo in "${AI_FILES[@]}"; do
+    if ! printf '%s\n' "$listagem" | grep -qxF "public_html/data/${arquivo}"; then
+      continue   # ausente no servidor (confirmado pela listagem): primeira publicação, sem risco
+    fi
+
     destino="${TMP_CHECK_DIR}/${arquivo}"
-    saida="$(lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
-      ${CONN}
-      get public_html/data/${arquivo} -o ${destino};
-      bye
-    " 2>&1)"
-    rc=$?
-    if [ "$rc" -ne 0 ]; then
-      if printf '%s' "$saida" | grep -q 'No such file'; then
-        continue   # ausente no servidor: primeira publicação, sem risco
-      fi
-      echo "ERRO: falha ao baixar ${arquivo} do servidor para checar a IA (motivo abaixo)." >&2
-      printf '%s\n' "$saida" >&2
-      echo "Falhando fechado: sem confirmar o estado do servidor, este script não publica." >&2
+    if saida_get="$(lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
+        ${CONN_CHECK}
+        get public_html/data/${arquivo} -o ${destino};
+        bye
+      " 2>&1)"; then
+      :
+    fi
+    if [ ! -s "$destino" ]; then
+      echo "ERRO: a listagem mostrou ${arquivo} no servidor, mas o download não trouxe nada." >&2
+      printf '%s\n' "${saida_get:-}" >&2
+      echo "Falhando fechado: sem confirmar o conteúdo, este script não publica." >&2
       echo "Repita depois que a conexão estiver ok — --force NÃO contorna esta falha." >&2
       return 1
     fi
