@@ -49,11 +49,14 @@ OK -> loja.json:      _source=claude:code-max
 OK -> ads.json:       _source=claude:code-max
 Guarda de IA: publicar não apagaria texto autoral. Seguro.
 ==> Publicando web/data/ -> ***:public_html/data/
-Sem mudanças em data/history/ para commitar.
+[main 46cece5] chore: coleta diária (2026-08-04)
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+   baf9952..46cece5  main -> main
 ```
 
-A última linha confirma que o upsert por data funciona: a coleta manual da manhã já
-tinha gravado a linha de hoje, e o CI não duplicou. Verificado em produção por SFTP:
+O commit prova o **upsert por data**: a coleta manual da manhã já tinha gravado a
+linha de hoje, e o CI a **substituiu** em vez de duplicar — `followers.jsonl` foi de
+270.813 para 270.739 (medição mais tarde no dia), com **28 linhas antes e 28 depois**. Verificado em produção por SFTP:
 `dashboard.json` 17:52, `ads.json` 18:05 (o run do CI), substituindo o deploy manual
 das 08:43.
 
