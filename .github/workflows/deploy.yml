@@ -9,6 +9,13 @@ on:
     paths: ["web/**"]
   workflow_dispatch:
 
+# Dois pushes seguidos disparavam dois mirrors simultâneos no mesmo public_html/.
+# `cancel-in-progress: false` de propósito: cancelar um mirror pela metade deixa o
+# servidor num estado misto — melhor enfileirar e deixar o segundo terminar.
+concurrency:
+  group: deploy-hostgator
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -36,7 +43,12 @@ jobs:
           ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$HOME/.ssh/id_deploy"
           # SFTP (subsistema do sshd) NÃO passa pelo shell -> ignora o banner ("is your shell clean?")
           # -u "user," = usuário + senha vazia (auth real é a chave do connect-program)
-          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25; mirror -R --verbose --ignore-time --no-perms --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/; bye"
+          # Alinhado ao deploy/deploy-manual.sh (plano 170): mesmas opções de mirror nas
+          # duas invocações lftp deste arquivo. Sem comparar por conteúdo (não só
+          # tamanho), o --ignore-time faz o lftp pular em silêncio um arquivo alterado
+          # que manteve o mesmo tamanho; sem excluir a pasta de dado do mirror, o canal
+          # de CÓDIGO carrega DADO e um deploy de CSS publica JSON velho por cima do fresco.
+          lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25; mirror -R --verbose --ignore-time --transfer-all --no-perms --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/; bye"
 
       # ---- Fallback: FTPS (lftp) — usado só se SSH_HOST não estiver setado ----
       - name: Subir web/ por FTPS (lftp)
@@ -52,7 +64,12 @@ jobs:
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           set net:timeout 20
-          mirror -R --verbose --no-perms --ignore-time --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/}
+          # Alinhado ao deploy/deploy-manual.sh (plano 170): mesmas opções de mirror nas
+          # duas invocações lftp deste arquivo. Sem comparar por conteúdo (não só
+          # tamanho), o --ignore-time faz o lftp pular em silêncio um arquivo alterado
+          # que manteve o mesmo tamanho; sem excluir a pasta de dado do mirror, o canal
+          # de CÓDIGO carrega DADO e um deploy de CSS publica JSON velho por cima do fresco.
+          mirror -R --verbose --no-perms --ignore-time --transfer-all --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/}
           bye
           LFTP
 
