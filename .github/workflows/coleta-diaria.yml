@@ -1,0 +1,217 @@
+name: Coleta diária do painel
+
+# Roda a coleta diária (Instagram, GA4, Meta Ads e Loja Integrada) e publica os
+# dados em produção pelo deploy/deploy-data.sh — Plano 172.
+#
+# 🔴 Por que RESTAURA web/data/ do servidor ANTES de coletar: a função que decide
+# o texto de IA a gravar (`_ai_a_gravar`, em collector/collect.py) preserva o
+# diagnóstico anterior lendo o bloco `ai` do JSON que já está em disco. Os JSON de
+# web/data/ são gitignored — só existem na máquina de quem coletou — então um
+# checkout limpo de CI não tem esse arquivo. Sem restaurar antes, o coletor
+# gravaria "ai": null por cima do diagnóstico autoral que está no ar, e a guarda
+# de publicação recusaria o job todos os dias. O servidor é, por definição, o que
+# está publicado agora: baixar de lá dá ao CI o mesmo ponto de partida que o Mac
+# do operador tem.
+#
+# Este workflow NÃO gera texto de IA: isso continua manual, feito pelo operador
+# via skill local (Claude Code, plano Max). Por isso a coleta roda com a flag
+# --no-ai e a chave paga da API da Anthropic/Claude nunca entra neste ambiente.
+# Também não roda o script de mesclagem do banco de clientes (sqlite): proibido
+# aqui porque no CI esse banco está sempre frio, e a primeira-semente sobrescreveria
+# dado real de produção. E não publica código — isso é o workflow de deploy do
+# site, que já existe e roda em push.
+#
+# A ordem dos passos é o desenho, não otimização:
+#   restaurar credenciais -> restaurar web/data/ do servidor -> conferir a IA
+#   restaurada -> cache dos caches do collector -> coletar -> conferir que a IA
+#   sobreviveu -> publicar (sem passar a flag que ignora a guarda) -> commitar
+#   data/history/.
+
+on:
+  schedule:
+    # 09:13 UTC = 06:13 em São Paulo. Minuto != 0 de propósito: em ponto todo
+    # mundo agenda e o GitHub atrasa a fila de runners.
+    - cron: "13 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # precisa para commitar data/history/
+
+concurrency:
+  group: coleta-diaria
+  # cancelar uma coleta pela metade deixa data/history e o servidor em estados
+  # diferentes — melhor enfileirar e deixar a anterior terminar.
+  cancel-in-progress: false
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+
+      # ffprobe lê a duração dos reels para o % assistido. Tolerante: se faltar,
+      # o coletor cai no ranking por tempo absoluto (não quebra), mas instalamos
+      # para ter o dado completo.
+      - name: Garantir ffmpeg (ffprobe)
+        run: ffprobe -version >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+
+      # Materializa os 3 arquivos que deploy/deploy-data.sh espera encontrar em
+      # ~/.emaus-deploy/. A chave FICA com a passphrase: é o próprio script que a
+      # remove, numa cópia efêmera, na hora de publicar (Plano 170).
+      - name: Restaurar credenciais de deploy (~/.emaus-deploy/)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.emaus-deploy"
+          chmod 700 "$HOME/.emaus-deploy"
+          printf 'SSH_HOST=%s\n' "$SSH_HOST" > "$HOME/.emaus-deploy/secrets.env"
+          printf 'SSH_USER=%s\n' "$SSH_USER" >> "$HOME/.emaus-deploy/secrets.env"
+          printf 'SSH_PORT=%s\n' "$SSH_PORT" >> "$HOME/.emaus-deploy/secrets.env"
+          printf 'SSH_PASSPHRASE=%s\n' "$SSH_PASSPHRASE" >> "$HOME/.emaus-deploy/secrets.env"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.emaus-deploy/id_deploy"
+          chmod 600 "$HOME/.emaus-deploy/id_deploy"
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > "$HOME/.emaus-deploy/known_hosts" 2>/dev/null
+
+      # 🔴 O passo que faz este workflow existir: sem isto, `_ai_a_gravar()` não
+      # encontra o texto anterior no disco e o coletor gravaria "ai": null.
+      - name: Restaurar web/data/ do servidor (ponto de partida da IA)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          mkdir -p web/data
+          TMP_KEY="$(mktemp)"
+          cp "$HOME/.emaus-deploy/id_deploy" "$TMP_KEY"
+          chmod 600 "$TMP_KEY"
+          # Cópia efêmera sem passphrase, só para esta conexão — a chave original
+          # em ~/.emaus-deploy/id_deploy não é tocada (deploy-data.sh precisa dela
+          # intacta mais tarde, no passo de publicação).
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$TMP_KEY" >/dev/null
+          CONN="set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.emaus-deploy/known_hosts -p ${SSH_PORT:-22}'; set net:timeout 25;"
+          # Mirror de DESCIDA (sem -R): source = remoto, target = local. Publicar é o
+          # inverso (feito só por deploy/deploy-data.sh, nunca por este passo).
+          lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
+            ${CONN}
+            mirror --verbose --no-perms --ignore-time --transfer-all public_html/data/ ./web/data/;
+            bye
+          "
+          rm -f "$TMP_KEY"
+
+      # Prova positiva de que a restauração trouxe IA de verdade — não só que os
+      # arquivos existem. Se qualquer um faltar ou vier sem _source claude/gemini,
+      # falha aqui e NÃO segue para a coleta (a ordem é a segurança).
+      - name: Conferir que a IA restaurada é real (senão, não coletar)
+        run: |
+          set -euo pipefail
+          command -v jq >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq jq)
+          erro=0
+          for nome in dashboard.json loja.json ads.json; do
+            arq="web/data/$nome"
+            if [ ! -f "$arq" ]; then
+              echo "ERRO: $nome não veio do servidor na restauração." >&2
+              erro=1
+              continue
+            fi
+            fonte="$(jq -r '.ai._source // ""' "$arq")"
+            case "$fonte" in
+              claude*|gemini*) echo "OK -> $nome: _source=$fonte" ;;
+              *) echo "ERRO: $nome restaurado sem IA autoral (_source=$fonte)." >&2; erro=1 ;;
+            esac
+          done
+          if [ "$erro" -eq 1 ]; then
+            echo "Restauração de web/data/ incompleta — não seguindo para a coleta." >&2
+            exit 1
+          fi
+
+      - name: Data de hoje (chave do cache)
+        id: hoje
+        run: echo "data=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      # Sem este cache, enrich_items() refaz ~1.444 GETs de detalhe de pedido (janela
+      # de 95 dias) na Loja Integrada a cada run. Chave por dia, com restore-keys
+      # caindo no cache do dia anterior quando o de hoje ainda não existe.
+      # web/data/ (PII de cliente) NUNCA entra aqui — nem na chave, nem no path.
+      - name: Cache dos caches do collector (loja_cache + media_insights)
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/cache
+            collector/data/loja_cache.json
+          key: coleta-cache-${{ steps.hoje.outputs.data }}
+          restore-keys: |
+            coleta-cache-
+
+      - name: Coletar (Instagram + GA4 + Meta Ads + Loja) — sem IA
+        working-directory: collector
+        env:
+          INSTAGRAM_BUSINESS_ID: ${{ secrets.INSTAGRAM_BUSINESS_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          META_API_VERSION: ${{ secrets.META_API_VERSION }}
+          LOJA_API_KEY: ${{ secrets.LOJA_API_KEY }}
+          LOJA_APP_KEY: ${{ secrets.LOJA_APP_KEY }}
+          ADS_ACCESS_TOKEN: ${{ secrets.ADS_ACCESS_TOKEN }}
+          ADS_ACCOUNT_ID: ${{ secrets.ADS_ACCOUNT_ID }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+          GA4_SA_JSON_B64: ${{ secrets.GA4_SA_JSON_B64 }}
+        run: uv run collect.py --no-ai
+
+      # Segunda prova positiva, agora depois da coleta e antes de publicar: o
+      # --no-ai devolve None, e _ai_a_gravar() deveria ter preservado o bloco
+      # restaurado no passo acima. Se não preservou, falha ANTES de publicar.
+      - name: Conferir que a IA sobreviveu à coleta (antes de publicar)
+        run: |
+          set -euo pipefail
+          command -v jq >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq jq)
+          erro=0
+          for nome in dashboard.json loja.json ads.json; do
+            arq="web/data/$nome"
+            if [ ! -f "$arq" ]; then
+              echo "ERRO: $nome não existe depois da coleta." >&2
+              erro=1
+              continue
+            fi
+            fonte="$(jq -r '.ai._source // ""' "$arq")"
+            case "$fonte" in
+              claude*|gemini*) echo "OK -> $nome: _source=$fonte" ;;
+              *) echo "ERRO: $nome ficou sem IA autoral depois da coleta (_source=$fonte)." >&2; erro=1 ;;
+            esac
+          done
+          if [ "$erro" -eq 1 ]; then
+            echo "IA não sobreviveu à coleta — não publicando." >&2
+            exit 1
+          fi
+
+      # A guarda de IA (Plano 170) é a rede de segurança real: se ela recusar
+      # ("RECUSADO" no log), a resposta é investigar a restauração, nunca passar a
+      # flag que ignora a guarda.
+      - name: Publicar dados (deploy/deploy-data.sh)
+        run: ./deploy/deploy-data.sh
+
+      # Roda por último e só se tudo antes teve sucesso (sem `if:` = default do
+      # Actions): se a coleta falhou, não existe histórico novo confiável para
+      # commitar.
+      - name: Commitar data/history/
+        run: |
+          set -euo pipefail
+          git config user.name "emaus-dashboard-bot"
+          git config user.email "bot@coletivoemaus.com"
+          git add data/history
+          if git diff --staged --quiet; then
+            echo "Sem mudanças em data/history/ para commitar."
+          else
+            git commit -m "chore: coleta diária ($(date -u +%F))"
+            git push
+          fi
