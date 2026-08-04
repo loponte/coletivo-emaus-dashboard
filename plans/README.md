@@ -9,6 +9,178 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-08-04 · noite — Actions destravado (170-171)
+
+**O GitHub Actions voltou em 04/08/2026.** Ficou morto de 10/07 a 04/08 (60/60 runs
+em `startup_failure` a 0s). **Era billing — método de pagamento ausente**, apesar de
+Pro ativo e uso $0. Registrado com o teste de 1 comando em
+[[actions-quebrado-billing]]: plano ativo, uso zero, `enabled:true` e YAML válido
+**não provam nada**; a única prova é disparar e ver.
+
+| Plano | Título | Prioridade | Esforço | Status |
+|---|---|---|---|---|
+| 170 | Publicar nunca apaga a IA autoral, e o deploy do CI para de divergir | **P0** | M | **DONE — APROVADO** (2 rodadas) · branch `worktree-agent-aa3356854f5a6ac84` |
+| 171 | Os 15 testes do collector passam a rodar no CI | **P1** | S | **DONE — APROVADO** · branch `worktree-agent-a627a0fad4669dbe9` |
+
+### O achado que bloqueava a coleta automática (170)
+
+Uma coleta em checkout limpo **apagaria o texto de IA do painel**. `_ai_a_gravar()`
+lê o bloco anterior **do disco** (`collect.py:466-476`) e os 4 JSON são gitignored →
+no CI `prev={}` → grava `"ai": null` → `deploy-data.sh` publica por cima. Sem backup.
+
+O `.gitignore` justifica o destrackeamento com *"o Actions morreu (billing) … a razão
+foi junto"* — **premissa que caiu em 04/08**.
+
+A guarda **não** foi para o collector: localmente ele não tem como saber que perdeu
+algo, o arquivo simplesmente não existe. Quem sabe é o servidor. Foi para o
+`deploy-data.sh`, que é o único caminho de publicação e protege qualquer origem.
+
+### Revisão — o que os executores pegaram, e o que eu errei
+
+**171 — aprovado de primeira.** Verifiquei o run real no GitHub
+(`30936522433`, `success`, log com `15/15 passaram`) e fiz **mutação independente**
+(quebrei `test_growth_series.py`, arquivo diferente do que ele usou): `14/15` +
+`::error::falharam: test_growth_series.py` + `exit=1`. O job sabe ficar vermelho e
+nomeia quem quebrou.
+
+**170 — 2 rodadas.** Eu relatei que a guarda "falhava aberta", com um repro que
+mandava `SSH_HOST=127.0.0.1`. **Estava errado**: o script faz `source
+"$SECRETS_FILE"` DEPOIS, sobrescrevendo a variável — meu teste batia em **produção**,
+o servidor respondia, e `"Seguro/exit=0"` era a resposta certa. O executor pegou isso
+e disse na cara.
+
+**Mas havia defeito real, outro.** Testando de forma justa (fakehome com
+`127.0.0.1:1`), a versão original **pendurava**: 10 minutos sem retornar, porque o
+`lftp` sem `net:max-retries` retenta ~1000 vezes. Em CI isso queima runner até o job
+estourar. A corrigida **falha fechada em 15s** com mensagem explicativa, e `--force`
+não contorna.
+
+Duas decisões do executor melhores que o plano: `--force` **nunca** cobre falha de
+download (estado não verificável não se força), e `net:max-retries` só na conexão da
+guarda, deixando o upload real tolerante a blip.
+
+⚠️ **Efeito colateral do teste, que o operador deve saber**: o volume de conexões SSH
+durante a revisão tropeçou no `MaxStartups` do `sshd` uma vez (`Connection refused`
+transitório; `nc` mostrou a porta aberta logo depois). Um laço de retry no CI pode
+esbarrar no mesmo limite.
+
+### Pendências pequenas que apareceram
+
+- `test_ai_required.py` imprime linhas com prefixo `::error::` (é ele testando que
+  payload ruim é rejeitado). O GitHub lê isso como **anotação**, então um run verde
+  aparece com 2 marcações vermelhas. Inofensivo, confuso.
+- O `README.md` afirma em 3 lugares (linhas 5, 68, 87) que o Actions está morto por
+  billing, e **se contradiz** (linha 5 diz que coleta sozinho; linha 87 diz que não é
+  caminho de coleta). Ambas agora falsas.
+- `deploy.yml` usa `StrictHostKeyChecking=no`; os scripts usam `yes` + `known_hosts`
+  com justificativa anti-MITM escrita. O mesmo conteúdo viaja sob dois modelos de
+  confiança. Exige um secret novo — decisão à parte.
+- `.painel-config.prod.php` não tem `CLIENTES_DB_PATH`, `LOJA_WEBHOOK_TOKEN`,
+  `LOJA_API/APP_KEY` nem `BOT_API_TOKEN`. Reconstruir o servidor a partir dela mata o
+  tempo real em silêncio.
+- Os **15.294 produtos** (preço, estoque, SKU) são gravados pelo webhook direto no
+  host e **existem só lá** — 0 linhas na cópia local, sem PII, sem cópia durável.
+
+### O que fica desbloqueado
+
+O workflow de **coleta diária** — que é o pedido original do operador — agora pode
+ser escrito com segurança: a guarda impede o modo de falha que o tornava perigoso.
+Os 24 secrets já estão no Actions e o collector foi escrito para CI de propósito
+(`ig_api.py:22-23`).
+
+## Lote 2026-08-04 (improve deep) — O seletor de período (168-169)
+
+Pedido do operador, com print da tela Orgânico: *"tudo nessa parte de data
+personalizada o layout ta quebrado e acho que ele está pegando somente os 30
+dias"*, mais o pedido de puxar dado do Meta/GA4 sob demanda e de mover a rotina
+diária para a nuvem.
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 168 | O seletor de período para de quebrar, de mentir e de aceitar data que não existe | **P1** | M | — | TODO |
+| 169 | Na Loja, o intervalo personalizado conta dinheiro devolvido como receita | **P1** | M | — | TODO |
+
+Os dois tocam `web/app-loja.js`, mas em **regiões distintas** (168 em
+`bindPeriods` ~660; 169 em `windowFromRange` ~217). Podem ir em paralelo — mas
+confira o merge.
+
+### O que a auditoria mediu
+
+- **O corte é de layout, não do componente.** O controle vira um bloco de ~150px
+  ao abrir "Personalizado", dentro de uma topbar de altura **fixa** `h-16 lg:h-20`
+  (80px) com `items-center`, sob um `overflow-x: clip` que impede rolar. Atinge
+  exatamente **3 páginas** — `index.php`, `anuncios.php`, `loja.php`. As outras
+  quatro telas com período já põem o seletor num card no corpo e não quebram: **a
+  correção já existe no repo, quatro vezes.**
+- **O "só 30 dias" sai de uma frase fixa.** `app-shared.js:284-287` é a mesma
+  ressalva nas três telas: fala em *"investimento, cliques"* (vocabulário de
+  Anúncios, que não existe no Orgânico nem na Loja) e diz **"janela de 30 dias"
+  literalmente** — clique em 7 dias e ela continua dizendo 30. O componente já tem
+  a opção certa e não usada para isso (`dicaCustom`, já escapada).
+- **Data fora do alcance vira zero silencioso.** Os `<input type="date">` saem sem
+  `min`/`max`. Pisos reais medidos: Orgânico e Anúncios **2026-05-06**, Loja
+  ~**2026-05-01**.
+- 🔴 **Na Loja o intervalo personalizado soma dinheiro devolvido.**
+  `windowFromRange` filtra **só por data** — sem `PEDIDO_PAGO_SQL`. Medido no
+  `loja.json` de 04/08: **R$ 269.018,66 contra R$ 260.874,86**, ou seja **+3,03%**
+  (R$ 8.143,80 em 36 pedidos "Pagamento devolvido"). É o mesmo dinheiro que o
+  Plano 153 já tirou dos presets — o caminho do intervalo nunca foi alinhado.
+
+### Direção: puxar Meta/GA4 sob demanda — o terreno, medido
+
+Dividido em três casos que **não** devem ser tratados como um só:
+
+- **Já dá, sem API nenhuma** — Orgânico dentro de 90 dias. A série diária já está
+  publicada no `dashboard.json` (68 pontos com alcance/views/engajamento) e o front
+  já sabe fatiar. Falta rotular, não buscar.
+- **Dá, e o código já sabe** — Anúncios: `ads_api.py:98-112` já constrói
+  `time_range` com datas absolutas (feito para o 60d, que a Meta não tem preset).
+  GA4 é mais barato ainda: a API aceita `YYYY-MM-DD` no mesmo campo onde hoje vai
+  `"30daysAgo"`. ⚠️ Mas o GA4 **não guarda nenhuma série diária** — `date` nunca é
+  pedido como dimensão, então hoje um intervalo em Tráfego×Vendas não tem nada
+  para fatiar.
+- **Impossível** — seguidores além de ~30 dias: a Meta só retém `follower_count`
+  por 30 dias (pedimos 90, veio 30). Stories somem em 24h. O único registro é
+  `data/history/*.jsonl`, que não é regenerável.
+
+⚠️ Um endpoint PHP ao vivo exigiria pôr tokens do Meta e a **chave privada do
+service account do GA4 na hospedagem compartilhada** — hoje só existem no Mac e no
+cofre do GitHub. Superfície de risco nova num host sem shell.
+
+### Direção: a rotina diária na nuvem
+
+**Tudo já está provisionado — na nuvem do GitHub, não na do Claude.** Os **24
+secrets já estão cadastrados** no Actions (Instagram, Meta Ads, GA4 service account
+em base64, Loja, *e* SSH/FTP de deploy). O collector foi escrito para CI de
+propósito: `collector/ig_api.py:22-23` — *"collector/.env é a ÚNICA fonte;
+`override=False` → secrets do ambiente vencem (Actions)"*. Existe até
+`collector/sync_secrets.py`. Os 4 workflows estão `active`, e **60 de 60 runs
+morrem em `startup_failure` a 0s** desde 23/07 — bloqueio de conta, não de código
+(GitHub parseou os arquivos: mostra nome e ID de cada workflow).
+
+Rotina do Claude foi **avaliada e não recomendada** para este job: exigiria os
+tokens vivos dentro do prompt da rotina (hoje estão num cofre) e gastaria tokens de
+modelo num trabalho que é `uv run collect.py && ./deploy/deploy-data.sh` — zero
+inteligência necessária, contra a diretriz do próprio operador ([[quem-atualiza-o-que-sem-claude]]).
+Fica como plano B se o billing não for destravável.
+
+**Ideia que liga as duas direções**: com o Actions vivo, um intervalo fora do
+alcance pode disparar `workflow_dispatch` com as datas — o collector já roda por
+janela, os secrets já estão lá, o deploy já é automático. Seria "gerar relatório"
+(minutos), não instantâneo, e **não cria segredo novo no host**.
+
+### Achados apresentados e NÃO selecionados nesta rodada
+
+- **CTR de Anúncios em intervalo custom é média não ponderada** — a série diária só
+  traz `spend` e `ctr`, sem impressões, então a média correta é impossível a partir
+  dela. Medido: 2,231% contra 2,13% reais em 30d. `app-anuncios.js:191-196`.
+- **Orgânico: 7 de 9 seções ficam no preset** durante um intervalo. O 168 as faz
+  **dizer** isso; fazer as pré-computadas seguirem o recorte é outro problema.
+- **`window.__rerender` morto** em 4 páginas (sobra do tema escuro, plano 154) — e
+  pior que morto: chama `setWindow(WINDOW)`, que zera o intervalo personalizado.
+- **60d e 90d são calculados e nunca exibidos** (`PERIODO_PADRAO` só oferece
+  7/14/30) — exceto como fonte oculta do re-fatiamento. Merece decisão, não deriva.
+
 ## Lote 2026-08-03 · noite (improve deep) — Coleta, automação e dado que mente (163-166)
 
 Segunda auditoria do mesmo dia, **depois** do lote 154-162 já mergeado e no ar
