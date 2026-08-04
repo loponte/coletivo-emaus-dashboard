@@ -88,7 +88,7 @@
           <!-- Plano 156: a identidade da CONTA ANALISADA mora dentro da página que a
                analisa. O topo direito passou a ser de quem está LOGADO (user_chip). -->
           <div class="flex items-center gap-3">
-            <img id="acc-pic" alt="Foto do perfil da conta" class="w-11 h-11 rounded-xl object-cover bg-ink-500" />
+            <img id="acc-pic" alt="Foto do perfil da conta" class="brand-logo w-11 h-11 rounded-xl object-cover bg-ink-500" />
             <div class="leading-tight">
               <p class="text-base font-semibold text-white" id="acc-name">@coletivo_emaus</p>
               <p class="text-[12px] text-slate-400 tnum" id="acc-followers">—</p>
