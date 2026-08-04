@@ -9,6 +9,79 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-08-03 · noite (improve deep) — Coleta, automação e dado que mente (163-166)
+
+Segunda auditoria do mesmo dia, **depois** do lote 154-162 já mergeado e no ar
+(commit `7c342cc`). Três perguntas do operador, verbatim:
+
+1. sobre o gráfico "Evolução de seguidores" (print): *"aqui precisamos arrumar,
+   tem algum bug"*;
+2. *"precisamos ver se a o /painel-atualiza esta atualizado para novas
+   configuracoes, para nao bagunçar com webhook e coisas que salvam na host"*;
+3. *"pode atualizar informacoes de coleta `uv run collect.py --no-ai` … mas nao
+   pode quebrar nada do webhook que atualiza produtos, estoque e clientes de forma
+   automatica … lembre-se que o painel tem que funcionar de forma automatica, usar
+   o claude somente para gerar as interacoes e analises de i.a"*.
+
+E, no meio da execução, uma quarta (print da aba Produtos): *"depois precisamos
+corrigir esse … ao vivo 7 dias?"* — daí o **166**.
+
+**A resposta direta à pergunta 3, que é a que dava medo: pode rodar a coleta.**
+`collect.py` escreve num sqlite **local**, no Mac (`collect.py:402-406`). O banco
+que alimenta o painel vive na HostGator e só recebe escrita dos webhooks. A coleta
+não encosta nele. O único comando que atravessaria os dois mundos é
+`deploy/deploy-clientes-db.sh` — e ele **não** faz parte da skill `painel-atualiza`.
+O que faltava era isso estar **escrito** em algum lugar: é o **165**.
+
+### O que a auditoria mediu (e não só supôs)
+
+- **Seguidores**: a série do gráfico mistura duas curvas em níveis diferentes,
+  ponto a ponto, porque `follower_count` do Instagram é **bruto** (quem entrou),
+  não líquido. O KPI de crescimento herda o mesmo erro e **reporta o sinal
+  trocado** — este é o achado grave, não o serrilhado (**163**).
+- **Campos de IA órfãos**: `sugestao_anuncio` e `roteiro_anuncio` são
+  **obrigatórios** (`collect.py:718`, `llm.py:792`) e não têm **nenhum** consumidor
+  em `web/` desde o Plano 158. Toda semana o operador escreve um roteiro de vídeo
+  completo, à mão, que vai direto para o lixo (**164**).
+- **Guarda do merge de banco**: `merge-clientes.sql:56` diz que só deixa o local
+  vencer "quando ele de fato viu algo mais novo", mas a coleta carimba
+  `updated_at = datetime('now')` em toda linha que toca (`clientes_db.py:374`) —
+  então, logo após coletar, a guarda passa sempre. **Documentado, não consertado**
+  (é decisão do Plano 140 e o remédio tem risco médio) — ver **165**.
+- **Webhook de produto, medido em PRODUÇÃO por SFTP**: última escrita
+  `2026-07-28 00:37` (**7 dias**) enquanto o de pedido gravou **hoje**, com 97
+  pedidos em 7 dias. A infra está viva. Isso **prova** o que antes era suspeita de
+  15 minutos: a LI não dispara webhook de produto por venda. Logo
+  `produtos.estoque_quantidade` **não desconta o que foi vendido** — o selo
+  vermelho estava certo, o texto ao lado dele é que se contradizia (**166**).
+
+### Ordem e status
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 163 | A curva de seguidores para de serrilhar e o KPI de crescimento passa a dizer a verdade | **P1** | M | — | TODO |
+| 165 | A skill `painel-atualiza` para de mentir sobre o que a coleta mexe — e ganha cópia no git | **P1** | S | 164 (só o Passo 4) | TODO |
+| 166 | "catálogo ao vivo de 7d atrás" — o selo diz a verdade, o texto é que mente | **P1** | S | — | TODO |
+| 164 | Apagar as duas seções de IA de anúncio que ninguém mais lê | P2 | S | — | TODO |
+
+**Dependências e ordem sugerida**: `164 → 165`, porque o 165 documenta o schema
+que o 164 muda (se o 164 não rodar, o 165 tem uma instrução explícita para pular
+só o Passo 4). O **163** e o **166** são independentes de tudo e entre si —
+mexem em `collector/collect.py` + `app-organico.js` (163) e em `app-gestao.js`
+(166), sem sobreposição.
+
+**Risco a avisar antes de executar o 163**: o número na tela **vai mudar e pode
+ficar negativo**. É o conserto, não um efeito colateral — o painel vinha
+reportando crescimento onde havia perda.
+
+### Achado apresentado e NÃO selecionado
+
+- **Não existe automação de coleta.** O `daily.yml` foi removido (decisão do
+  operador, 27/07) e o Actions está morto por billing, então Instagram, GA4 e Meta
+  Ads só atualizam quando alguém roda a skill `painel-atualiza` à mão. Um `launchd`
+  no Mac resolveria — mesmo mecanismo que já supervisiona o bot de WhatsApp. Não
+  virou plano: depende de decisão do operador sobre passar a rodar sozinho.
+
 ## Lote 2026-08-03 (improve deep) — Layout e organização do painel (154-161)
 
 Pedido do operador, verbatim: *"calendário 7 14 30 e personalizado em todas as
