@@ -61,6 +61,43 @@ function nav_script(array $me): void {
      . ';</script>';
 }
 
+/** Chip de identidade do topo direito: QUEM está logado, com o papel (plano 156).
+ *
+ * Até aqui esse canto mostrava `@coletivo_emaus` — a conta de INSTAGRAM da marca —
+ * em todas as páginas e para todos os usuários. O painel tem sete papéis e cada um
+ * enxerga um menu diferente; sem isto, quem abre não sabe com qual conta está, e o
+ * vendedor que não acha uma aba não tem como saber se é permissão ou defeito.
+ *
+ * Renderizado no PHP (não no JS) porque é shell, e porque o dado já está em $me —
+ * passar por window.__USER só abriria uma janela em que a página aparece com o
+ * valor errado. As iniciais entram no lugar de foto: não há avatar de usuário no
+ * sistema, e um placeholder cinza não identifica ninguém.
+ *
+ * Sem `hidden xl:flex`: a versão anterior escondia a identidade abaixo de 1280px.
+ * Deixou de ser <a> de propósito — era um link "voltar ao início" vestido de conta,
+ * duas funções no mesmo controle e nenhuma legível. O logo da sidebar já é o
+ * caminho de volta, com o mesmo title. */
+function user_chip(array $me): string {
+  $nome  = trim((string) ($me['name'] ?? '')) ?: (string) $me['email'];
+  $papel = ROLE_LABEL[$me['role']] ?? $me['role'];
+
+  // mb_* porque nome com acento é a regra, não a exceção ("Ângela Nóbrega").
+  $partes = preg_split('/\s+/u', $nome, -1, PREG_SPLIT_NO_EMPTY) ?: [$nome];
+  $ini = mb_strtoupper(mb_substr($partes[0], 0, 1));
+  if (count($partes) > 1) $ini .= mb_strtoupper(mb_substr((string) end($partes), 0, 1));
+
+  return '<div class="flex items-center gap-2.5 rounded-xl pl-1.5 pr-3 py-1.5 glass"'
+       . ' title="' . h($nome . ' · ' . $me['email'] . ' · ' . $papel) . '">'
+       . '<span aria-hidden="true" class="grid place-items-center w-8 h-8 shrink-0 rounded-lg'
+       . ' bg-brand-blue/15 text-brand-blue text-xs font-semibold">' . h($ini) . '</span>'
+       . '<span class="leading-tight min-w-0">'
+       .   '<span class="block text-sm font-semibold text-white truncate max-w-[10rem]">' . h($nome) . '</span>'
+       .   '<span class="block text-[11px] text-slate-400 truncate max-w-[10rem]">' . h($papel) . '</span>'
+       . '</span>'
+       . '<span class="sr-only">Você está logado como ' . h($nome) . ', perfil ' . h($papel) . '</span>'
+       . '</div>';
+}
+
 function render_403(array $u): void {
   http_response_code(403);
   $home = default_page_for($u['role']);
@@ -68,7 +105,7 @@ function render_403(array $u): void {
      . '<meta name="viewport" content="width=device-width,initial-scale=1">'
      . '<title>Sem acesso</title><script src="https://cdn.tailwindcss.com/3.4.17"></script>'
      . '<link rel="stylesheet" href="theme.css"></head>'
-     . '<body class="dark bg-ink-900 text-slate-200 min-h-screen grid place-items-center font-sans">'
+     . '<body class="bg-ink-900 text-slate-200 min-h-screen grid place-items-center font-sans">'
      . '<div class="text-center max-w-md p-8"><div class="text-5xl mb-4">🔒</div>'
      . '<h1 class="text-2xl font-bold text-white mb-2">Acesso negado</h1>'
      . '<p class="text-slate-400 mb-6">Seu perfil (<b>' . h(ROLE_LABEL[$u['role']] ?? $u['role'])

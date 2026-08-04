@@ -93,6 +93,20 @@ pecas AS (
     AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
     AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
   GROUP BY p.cliente_id
+),
+/* Plano 160 — receita pelo critério ESTRITO (PEDIDO_PAGO_SQL), SÓ para o
+   comparativo da faixa de totais. As LINHAS da tabela continuam saindo de `agg`,
+   com `cancelado = 0` — a divergência consciente acima não foi tocada.
+   O predicado vem da constante com o alias trocado por str_replace, e não
+   reescrito à mão: reescrever foi como as duas cópias divergiram da primeira vez
+   (ver inc/clientes_db.php:22-25). */
+pagos AS (
+  SELECT p.cliente_id AS cid, SUM(p.valor_total) AS receita_paga
+  FROM pedidos p
+  WHERE " . str_replace(['cancelado', 'situacao'], ['p.cancelado', 'p.situacao'], PEDIDO_PAGO_SQL) . "
+    AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+    AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+  GROUP BY p.cliente_id
 )
 ";
 
@@ -117,7 +131,26 @@ if ($inativoOnly) {
                         OR CAST(julianday('now') - julianday(agg.ultima_compra) AS INTEGER) >= 60) ";
 }
 
-$joinTail = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id " . $whereExtra;
+/* Plano 160 — DECISÃO DO OPERADOR (2026-08-03): o período passa a filtrar a LISTA.
+ *
+ * Até aqui `de`/`ate` entravam só nos CTEs `agg`/`pecas`, e a lista saía de
+ * `FROM clientes c LEFT JOIN agg` — ou seja, recortavam os NÚMEROS de cada cliente
+ * e não quem aparecia. Escolher "30 dias" mantinha as 49.287 linhas da base, das
+ * quais 235 tinham compra na janela. Um filtro que não filtra.
+ *
+ * As DUAS exceções abaixo não são detalhe; sem elas trocaríamos um defeito por outro:
+ *
+ *  - BUSCA: procurar por nome tem de achar qualquer pessoa, sempre. Com o período
+ *    restringindo, buscar alguém que não comprou naquela janela devolveria vazio —
+ *    e a tela é usada justamente para achar cliente pelo nome/e-mail/nº de pedido.
+ *
+ *  - SÓ INATIVOS: "inativo" É a ausência de compra. Cruzar com "quem comprou no
+ *    período" é contradição por construção — e note que `agg.ultima_compra` já é
+ *    period-filtered, então a combinação sempre foi incoerente, não é regressão. */
+$filtraLista = ($de !== null || $ate !== null) && $busca === '' && !$inativoOnly;
+if ($filtraLista) $whereExtra .= " AND agg.cid IS NOT NULL ";
+
+$joinTail = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id " . $whereExtra;
 
 // total (sem paginação) — statement independente
 $countSt = $pdo->prepare($cte . "SELECT COUNT(*) " . $joinTail);
@@ -126,6 +159,34 @@ foreach ($params as $k => $v) {
 }
 $countSt->execute();
 $total = (int) $countSt->fetchColumn();
+
+/* Totais do recorte (plano 160). A aba se chama "Clientes & Vendas" e até aqui só
+   mostrava a CONTAGEM de clientes — nenhum número de venda.
+
+   Duas receitas de propósito:
+     receita      -> mesmo critério das linhas da tabela (cancelado = 0), para bater
+                     com a soma das colunas que estão na tela;
+     receita_paga -> PEDIDO_PAGO_SQL, o critério de metas.php/cupons.php.
+   A diferença é real (0,88% no histórico, 5,8% nos últimos 90 dias) e a tela
+   precisa MOSTRÁ-LA: quem compara as duas páginas hoje acha que uma está quebrada. */
+$totSt = $pdo->prepare($cte . "SELECT
+    COUNT(*)                                    AS clientes,
+    COALESCE(SUM(agg.total_pedidos), 0)         AS pedidos,
+    COALESCE(SUM(agg.total_gasto), 0.0)         AS receita,
+    COALESCE(SUM(pagos.receita_paga), 0.0)      AS receita_paga " . $joinTail);
+foreach ($params as $k => $v) {
+  $totSt->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
+}
+$totSt->execute();
+$t = $totSt->fetch() ?: ['clientes' => 0, 'pedidos' => 0, 'receita' => 0, 'receita_paga' => 0];
+$totais = [
+  'clientes'     => (int) $t['clientes'],
+  'pedidos'      => (int) $t['pedidos'],
+  'receita'      => (float) $t['receita'],
+  'receita_paga' => (float) $t['receita_paga'],
+  'ticket'       => ((int) $t['pedidos']) > 0 ? round(((float) $t['receita']) / ((int) $t['pedidos']), 2) : 0.0,
+  'lista_filtrada_por_periodo' => $filtraLista,
+];
 
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
 $selectCols = "
@@ -159,5 +220,6 @@ $range = $pdo->query("SELECT MIN(substr(data_criacao,1,10)) AS mn, MAX(substr(da
 $wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHERE origem = 'webhook'")->fetch();
 
 json_out(['ok' => true, 'total' => $total, 'rows' => $rows, 'page' => $page, 'per' => $per,
+          'totais' => $totais,
           'range' => ['min' => $range['mn'] ?? null, 'max' => $range['mx'] ?? null, 'de' => $de, 'ate' => $ate],
           'webhook' => ['ultimo' => $wh['ult'] ?? null, 'total' => (int)($wh['n'] ?? 0)]]);

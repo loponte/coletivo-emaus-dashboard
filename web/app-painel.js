@@ -6,22 +6,24 @@
    setor, api/op.php:12-18.) */
 
 let PAN = null;
-let PAN_WIN = '7';        // '1' (hoje) | '7' | '30'
+let PAN_WIN = '7d';       // preset ativo (plano 155): '7d' | '14d' | '30d' | 'custom'
+let PAN_DE = null, PAN_ATE = null;   // usados só quando PAN_WIN === 'custom'
 const PAN_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
 const PAN_LABEL = { corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura', arremate: 'Arremate', estoque: 'Estoque' };
 const PAN_COR   = { corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber, estoque: C.pink };
 // 1=Urgente, 2=Alta, 3=Normal (mesma escala da ficha, app-ficha.js PRIO).
 // As listas vêm ordenadas por prioridade do servidor; o pontinho deixa isso legível.
-const PAN_PRIO  = { 1: ['Urgente', C.red], 2: ['Alta', C.amber], 3: ['Normal', '#94a3b8'] };
+const PAN_PRIO  = { 1: ['Urgente', C.red], 2: ['Alta', C.amber], 3: ['Normal', C.slate] };
 const prioDe    = (o) => PAN_PRIO[Number(o.prioridade)] || PAN_PRIO[3];
 const prioDot   = (o) => { const [rot, cor] = prioDe(o);
   return `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${cor}" title="Prioridade: ${rot}" aria-label="Prioridade ${rot}"></span>`; };
 
 function panRange() {
-  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const hoje = new Date();
-  const de = new Date(hoje); de.setDate(de.getDate() - (Number(PAN_WIN) - 1));
-  return { de: iso(de), ate: iso(hoje) };
+  if (PAN_WIN === 'custom' && PAN_DE && PAN_ATE) return { de: PAN_DE, ate: PAN_ATE };
+  // ultimosNDias vem de app-shared.js (plano 155) — mesma conta que estava aqui,
+  // agora numa função só para as 7 telas com data.
+  const [de, ate] = ultimosNDias(parseInt(PAN_WIN, 10) || 7);
+  return { de, ate };
 }
 
 function panDur(s) {
@@ -36,7 +38,6 @@ function panDur(s) {
 async function boot() {
   buildTopNav('painel');
   bindShellControls();
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Processos' });   // logo Emaús local + nome/sub (padrão das outras páginas)
   applyTheme(currentTheme(), false);
   // o app-ficha.js liga estes no bootFicha(), que não roda aqui (guardado) → ligamos nós
   if (typeof closePeek === 'function') {
@@ -63,8 +64,7 @@ async function load() {
 
 function draw() {
   const d = PAN, r = d.resumo || {};
-  const winBtns = [['1', 'Hoje'], ['7', '7 dias'], ['30', '30 dias']].map(([k, label]) =>
-    `<button data-pwin="${k}" class="pwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === PAN_WIN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
+  const winBtns = periodoControl({ id: 'pan', valor: PAN_WIN, de: PAN_DE, ate: PAN_ATE, modo: 'exato' });
 
   const kpi = (rotulo, valor, sub, ico, cor) => `
     <div class="card rounded-2xl p-4">
@@ -80,7 +80,7 @@ function draw() {
 
   $('content').innerHTML = `
     <div class="flex flex-wrap items-center gap-2 mb-1">
-      <div class="flex gap-1">${winBtns}</div>
+      <div>${winBtns}</div>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -127,8 +127,14 @@ function draw() {
   drawAbertos();
   drawMapa();
 
-  document.querySelectorAll('.pwin-btn').forEach((b) =>
-    b.addEventListener('click', () => { PAN_WIN = b.dataset.pwin; load(); }));
+  periodoBind(document.body, { id: 'pan', de: PAN_DE, ate: PAN_ATE, onChange: (v, r) => {
+    PAN_WIN = v;
+    if (v === 'custom') {
+      PAN_DE = r.de; PAN_ATE = r.ate;
+      if (!r.de || !r.ate) { draw(); return; }   // só mostra os campos; espera o Aplicar
+    }
+    load();
+  } });
   lucide.createIcons();
 }
 
@@ -194,8 +200,8 @@ function drawAbertos() {
     </tr></thead><tbody>` +
     abertos.map((o) => {
       const badge = o.atrasada
-        ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}22;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}22;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
+        ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}0f;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}0f;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
       return `<tr class="border-t border-line">
         <td class="py-2 pr-3 max-w-[240px]">
           <div class="flex items-center gap-2 min-w-0">

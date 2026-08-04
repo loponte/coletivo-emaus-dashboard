@@ -1,7 +1,6 @@
-/* tailwind-config.js — config do Tailwind Play CDN, compartilhada pelas 3 páginas.
+/* tailwind-config.js — config do Tailwind Play CDN, compartilhada por todas as páginas.
    Carregar logo APÓS o <script src="cdn.tailwindcss.com">. */
 tailwind.config = {
-  darkMode: 'class',
   theme: {
     extend: {
       fontFamily: {
@@ -9,11 +8,19 @@ tailwind.config = {
         display: ['Space Grotesk', 'Inter', 'sans-serif'],
       },
       colors: {
-        // Plano 118: escala repintada de azul-acinzentado para roxo-escuro,
-        // para casar com --aur-base (#080511) em vez de brigar com ele.
-        ink: { 900: '#070412', 800: '#0c0819', 700: '#120c24', 600: '#191131', 500: '#221741' },
-        line: 'rgba(255,255,255,0.06)',
-        brand: { blue: '#3b82f6', violet: '#8b5cf6', amber: '#f59e0b', pink: '#ec4899', green: '#10b981', red: '#ef4444', cyan: '#22d3ee' },
+        /* Tema claro único (plano 154). Os NOMES da escala continuam os mesmos —
+           são ~900 usos de bg-ink-* / text-slate-* / border-line espalhados pelo
+           painel, e trocar VALOR é uma linha enquanto trocar NOME é um diff de
+           900 com 900 chances de errar. Leia a escala como PROFUNDIDADE, não
+           como luminosidade: 900 = canvas (mais ao fundo) … 500 = tinta mais forte. */
+        ink: { 900: '#f4f6fc', 800: '#ffffff', 700: '#ffffff', 600: '#eef0fa', 500: '#e7e9f5' },
+        line: 'rgba(20,18,43,0.09)',
+        /* `blue` nomeia o PAPEL primário (chip ativo, nav selecionada, botão),
+           não o matiz: a referência do operador pede roxo. Renomear para
+           `primary` fica para depois — ver plans/154. Os demais tons foram
+           escurecidos para passar 4,5:1 sobre branco; os antigos eram calibrados
+           contra #080511 e davam ~2:1 em texto (brand-green #10b981 = 2,1:1). */
+        brand: { blue: '#5b4be0', violet: '#6d28d9', amber: '#92400e', pink: '#be185d', green: '#047857', red: '#b91c1c', cyan: '#0e7490' },
       },
     },
   },

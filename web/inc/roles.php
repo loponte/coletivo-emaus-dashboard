@@ -28,6 +28,13 @@ const ACCESS = [
   // e isso não é leitura de quem opera a loja. 'admin' fica porque é o dono do painel
   // (todo recurso o inclui); tirá-lo trancaria o próprio operador para fora.
   'relatorios' => ['admin', 'analitico'],
+  // Plano 159: Metas saiu de dentro da Gestão e virou página. O público é
+  // EXATAMENTE o que a aba tinha em GESTAO_TABS['metas'] — mover de lugar não pode
+  // mudar quem vê. Ela aparece SOB "Relatórios" no menu (NAV_TREE) mas NÃO herda
+  // ACCESS['relatorios'], que é só admin+analitico: agrupamento é apresentação,
+  // permissão é aqui. Confirmado pelo operador em 03/08/2026: "metas continuam
+  // para loja" — isto é requisito, não default provisório.
+  'metas'      => ['admin', 'analitico', 'loja'],
   'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
   'admin'    => ['admin'],
   // 'membro' vê só o Orgânico (Plano 047); 'vendedor' vê só Clientes&Vendas+Produtos dentro da Gestão (Plano 064); 'ficha' vê só a Ficha Técnica (Plano 072)
@@ -37,8 +44,8 @@ const ACCESS = [
 // app-gestao.js) TAMBÉM vale aqui. social = só tráfego; vendedor = clientes+produtos.
 const GESTAO_SUB = [
   'clientes' => ['admin', 'analitico', 'loja', 'vendedor'],
-  'metas'    => ['admin', 'analitico', 'loja'],
-  'cupons'   => ['admin', 'analitico', 'loja'],
+  // 'metas' e 'cupons' saíram no plano 159 — viraram ACCESS['metas'], porque
+  // deixaram de ser sub-abas da Gestão.
   'ga4'      => ['admin', 'analitico', 'loja', 'social'],
   // Plano 111. INATIVO E OCULTO desde 2026-07-21 (decisão do operador): a visão de
   // produção virou a página "Processos" (recurso 'painel'). Lista vazia = some do menu
@@ -56,7 +63,8 @@ function gestao_sub_can(string $role, string $sub): bool {
 // via ROLE_GES_TABS (app-gestao.js) — este plano NÃO muda permissão, só onde o menu aparece.
 const GESTAO_TABS = [
   ['clientes',  'Clientes & Vendas', 'users',       ['admin', 'analitico', 'loja', 'vendedor']],
-  ['metas',     'Metas',             'target',      ['admin', 'analitico', 'loja']],
+  // 'metas' saiu para metas.php no plano 159 (2026-08-03). NÃO devolva aqui: seriam
+  // duas telas com o mesmo localStorage de meta anual, divergindo sem ninguém ver.
   ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'analitico', 'loja', 'social']],
   ['produtos',  'Produtos',          'boxes',       ['admin', 'analitico', 'loja', 'vendedor']],
   // INATIVO E OCULTO (2026-07-21) — virou a página "Processos". Papéis vazios = não
@@ -92,7 +100,10 @@ const PAGE_META = [
   'admin'    => ['admin.php',    'Administração',  'shield'],
   // Fica por ÚLTIMO de propósito: default_page_for pega a primeira permitida, e
   // relatório é leitura ocasional — ninguém deve cair aqui ao logar.
-  'relatorios' => ['relatorios.php', 'Relatórios',  'file-text'],
+  'relatorios' => ['relatorios.php', 'Da loja',     'file-text'],
+  // Também por último: relatório e meta são leitura ocasional, ninguém deve cair
+  // aqui ao logar. (default_page_for pega a PRIMEIRA permitida.)
+  'metas'      => ['metas.php',      'Metas',       'target'],
 ];
 
 // Plano 117: agrupamento da sidebar. Cada item é ['page', <chave de PAGE_META>]
@@ -102,7 +113,11 @@ const PAGE_META = [
 const NAV_TREE = [
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios']],
   ['page',  'gestao'],
-  ['page',  'relatorios'],
+  // Plano 159: grupo de APRESENTAÇÃO. Um grupo só aparece se ao menos um filho for
+  // permitido — para o papel `loja`, ele aparece com só "Metas" dentro, que é o
+  // comportamento certo. O rótulo da PÁGINA relatorios.php virou "Publicados" para
+  // o menu não ler "Relatórios › Relatórios".
+  ['group', 'Relatórios', 'file-text', ['relatorios', 'metas']],
   ['page',  'painel'],   // Processos — logo acima da Ficha Técnica (operador, 2026-07-21)
   ['page',  'ficha'],
   ['page',  'studio'],

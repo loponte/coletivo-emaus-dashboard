@@ -13,7 +13,13 @@ const NAV = [
   ['sec-timing', 'Formatos & horários', 'calendar-clock'],
   ['sec-diagnosis', 'Diagnóstico', 'stethoscope'],
   ['sec-recs', 'Recomendações', 'list-checks'],
-  ['sec-scripts', 'Roteiros', 'clapperboard'],
+  /* Plano 158: 'Roteiros' saiu da TELA por decisão do operador (2026-08-03).
+     A GERAÇÃO continua: `ai.roteiros` segue no dashboard.json e collect.py tem um
+     mecanismo dedicado a não perdê-lo (`_roteiros_author`). E dashboard.json é
+     gitignored — apagar a geração destruiria texto autoral sem cópia de segurança.
+     Para trazer de volta: descomente a linha abaixo e a <section id="sec-scripts">
+     em index.php. Nada precisa ser regerado. */
+  // ['sec-scripts', 'Roteiros', 'clapperboard'],
 ];
 
 let DATA = null;
@@ -57,21 +63,24 @@ function buildNav() {
       nav.appendChild(a);
     });
   });
-  // seletor de período (janelas 7/14/30/60/90d)
-  document.querySelectorAll('.period-btn').forEach((b) =>
-    b.addEventListener('click', () => setWindow(b.dataset.window)));
-  // intervalo custom De/Até (Plan 015) — afeta só os KPIs de série + gráficos diários
-  const apply = $('org-range-apply');
-  if (apply) apply.addEventListener('click', () => {
-    const de = $('org-de').value, ate = $('org-ate').value;
-    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
-    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
-    ORG_RANGE = { de, ate }; applyOrgView();
-  });
-  const clear = $('org-range-clear');
-  if (clear) clear.addEventListener('click', () => {
-    ORG_RANGE = null; $('org-de').value = ''; $('org-ate').value = ''; applyOrgView();
-  });
+  desenhaPeriodo();
+}
+
+/* Seletor de período (plano 155): componente único de app-shared.js, no lugar dos
+   5 chips + 2 campos soltos que existiam aqui. `modo: 'aproximado'` porque os
+   números vêm de janelas pré-computadas no dashboard.json — só a série diária
+   pode seguir um intervalo arbitrário, e o componente desenha essa ressalva. */
+function desenhaPeriodo() {
+  const box = $('periodo'); if (!box) return;
+  const r0 = ORG_RANGE || {};
+  box.innerHTML = periodoControl({ id: 'per', valor: ORG_RANGE ? 'custom' : WINDOW,
+    de: r0.de, ate: r0.ate, modo: 'aproximado' });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    if (v === 'custom') {
+      if (!r.de || !r.ate) { ORG_RANGE = { de: r.de, ate: r.ate }; desenhaPeriodo(); return; }
+      ORG_RANGE = { de: r.de, ate: r.ate }; applyOrgView(); desenhaPeriodo();
+    } else { setWindow(v); desenhaPeriodo(); }
+  } });
 }
 
 // ---------- static (não-janelado) ----------
@@ -115,7 +124,7 @@ function renderGrowth() {
   ];
   cards.forEach(([t, v, ico, col]) => {
     const c = el('div', 'card rounded-2xl p-4 flex items-center gap-3');
-    c.innerHTML = `<div class="grid place-items-center w-10 h-10 rounded-xl shrink-0" style="background:${col}1f">
+    c.innerHTML = `<div class="grid place-items-center w-10 h-10 rounded-xl shrink-0" style="background:${col}0f">
         <i data-lucide="${ico}" class="w-5 h-5" style="color:${col}"></i></div>
       <div class="min-w-0"><p class="text-xs text-slate-400">${t}</p>
       <p class="font-display text-xl font-bold text-white tnum capitalize">${v}</p></div>`;
@@ -195,11 +204,12 @@ function renderAI() {
   // Diagnóstico + recomendações são por janela (Plan 004) — ver renderDiagRecs(win),
   // chamado por setWindow. Aqui ficam só roteiros e retenção (baseados em 30d).
 
-  $('scripts').innerHTML = '';
+  const alvoRoteiros = $('scripts');
+  if (alvoRoteiros) alvoRoteiros.innerHTML = '';
   const sec = (label, color, html) => html ? `<div><p class="text-[11px] font-semibold uppercase tracking-wide mb-1.5" style="color:${color}">${label}</p>${html}</div>` : '';
   const beats = (arr, tag, cls) => `<${tag} class="${cls}">${(arr || []).map((s) => `<li>${esc(s)}</li>`).join('')}</${tag}>`;
   const chip = (t) => t ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-500/12 text-slate-300 border border-slate-500/20">${esc(t)}</span>` : '';
-  (ai.roteiros || []).forEach((r, i) => {
+  (alvoRoteiros ? (ai.roteiros || []) : []).forEach((r, i) => {
     const c = el('div', 'card rounded-2xl p-5 sm:p-6 space-y-4');
     c.innerHTML = `
       <div class="flex flex-wrap items-center gap-2">
@@ -220,7 +230,7 @@ function renderAI() {
       ${r.legenda ? `<div class="rounded-xl bg-slate-500/10 border border-slate-500/20 p-3">
         <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Legenda IG</p>
         <p class="text-sm text-slate-200">${esc(r.legenda)}</p></div>` : ''}`;
-    $('scripts').appendChild(c);
+    alvoRoteiros.appendChild(c);
   });
 
   // --- RETENÇÃO DE VÍDEO (seção 6, parte de IA — 30d) ---
@@ -254,7 +264,7 @@ function renderDiagRecs(win) {
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
           <p class="font-semibold text-white">${esc(r.acao)}</p>
-          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto)}</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}0f;color:${col}">impacto ${esc(r.impacto)}</span>
         </div>
         <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa)}</p>
       </div>`;
@@ -279,7 +289,6 @@ function overviewFromDaily(daily) {
 function setWindow(w) {
   WINDOW = w;
   ORG_RANGE = null;            // clicar num preset cancela o intervalo
-  $('org-de').value = ''; $('org-ate').value = '';
   applyOrgView();
 }
 
@@ -287,24 +296,14 @@ function setWindow(w) {
 // diários pelo intervalo. Rankings (top/low), retenção, timing e IA seguem SEMPRE na janela.
 function applyOrgView() {
   renderDiagRecs(WINDOW);
-  const custom = !!ORG_RANGE;
-  document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = !custom && b.dataset.window === WINDOW;
-    b.classList.toggle('bg-brand-blue', on);
-    b.classList.toggle('text-white', on);
-    b.classList.toggle('text-slate-400', !on);
-  });
+  const custom = !!(ORG_RANGE && ORG_RANGE.de && ORG_RANGE.ate);
   let win = DATA.analysis.windows[WINDOW];
-  const note = $('org-range-note'), clr = $('org-range-clear');
+  const note = $('org-range-note');
   if (custom) {
     const daily = dailyInRange(ORG_RANGE.de, ORG_RANGE.ate);
     win = { ...win, overview: overviewFromDaily(daily), daily };   // série pelo intervalo; resto pela janela
     if (note) note.textContent = `intervalo ${dmy(ORG_RANGE.de)} a ${dmy(ORG_RANGE.ate)} · ${daily.length} dia(s) · posts/retenção/IA seguem na janela ${WINDOW}`;
-    if (clr) clr.classList.remove('hidden');
-  } else {
-    if (note) note.textContent = '';
-    if (clr) clr.classList.add('hidden');
-  }
+  } else if (note) { note.textContent = ''; }
   renderKPIs(win);
   renderOverviewChart(win);
   renderEngagement(win);
@@ -330,7 +329,7 @@ function renderKPIs(win) {
     c.innerHTML = `
       <div class="flex items-center justify-between">
         <p class="text-sm text-slate-400">${t}</p>
-        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}1f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
+        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
       </div>
       <p class="font-display text-3xl font-bold text-white tnum mt-3">${v}</p>
       <div class="mt-2">${deltaBadge(dl)} <span class="text-xs text-slate-500">vs. período anterior</span></div>`;
@@ -386,7 +385,7 @@ function postCard(p, metric) {
   a.innerHTML = `${thumb}
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
-        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${(FMT_COLOR[p.format] || C.blue)}22;color:${FMT_COLOR[p.format] || C.blue}">${p.format}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${(FMT_COLOR[p.format] || C.blue)}0f;color:${FMT_COLOR[p.format] || C.blue}">${p.format}</span>
         <span class="text-xs text-slate-500">${p.date_label}</span>
       </div>
       <p class="font-display font-bold text-white tnum mt-1">${main}</p>
@@ -436,7 +435,7 @@ function retentionCard(p, medianPct, medianWatch, scaleMaxWatch) {
       ${thumb}
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
-          <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${fmtCol}22;color:${fmtCol}">${p.format}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded" style="background:${fmtCol}0f;color:${fmtCol}">${p.format}</span>
           <span class="text-xs text-slate-500">${p.date_label || ''}</span>
         </div>
         <p class="text-xs text-slate-400 mt-1">${compact(p.views)} views · ${nf(p.engagement)} interações</p>

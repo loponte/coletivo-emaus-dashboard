@@ -44,7 +44,6 @@ async function boot() {
   buildTopNav('loja');
   bindShellControls();
   applyTheme(currentTheme(), false);
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Loja Integrada' });
   window.__rerender = () => { if (LOJA && LOJA.status === 'ok') renderWindow(); };
   loadIdentity();
   try {
@@ -91,15 +90,7 @@ function scaffold() {
     <section id="sec-loja-top" class="scroll-mt-24 space-y-4">
       <div class="flex items-center gap-2"><i data-lucide="flame" class="w-5 h-5 text-brand-amber"></i>
         <h2 class="font-display text-lg font-semibold text-white">1 · O que mais sai</h2></div>
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span class="text-slate-400">ou intervalo:</span>
-        <input id="loja-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <span class="text-slate-500">→</span>
-        <input id="loja-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="loja-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
-        <button id="loja-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white hidden">Limpar</button>
-        <span id="loja-range-label" class="text-xs text-brand-amber ml-1"></span>
-      </div>
+      <p id="loja-range-label" class="text-[12px] text-brand-amber"></p>
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="loja-kpis"></div>
       <div class="card rounded-2xl p-5">
         <div class="flex items-center justify-between mb-4">
@@ -253,19 +244,16 @@ function windowFromRange(de, ate) {
 
 function renderWindow() {
   const custom = !!LOJA_RANGE;
-  document.querySelectorAll('.period-btn').forEach((b) => {
-    const on = !custom && b.dataset.window === LOJA_WINDOW;
-    b.classList.toggle('bg-brand-blue', on);
-    b.classList.toggle('text-white', on);
-    b.classList.toggle('text-slate-400', !on);
-  });
-  const lbl = $('loja-range-label'); const clr = $('loja-range-clear');
-  if (custom) {
-    if (lbl) lbl.textContent = `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · IA segue na janela selecionada`;
-    if (clr) clr.classList.remove('hidden');
-  } else {
-    if (lbl) lbl.textContent = '';
-    if (clr) clr.classList.add('hidden');
+  const lbl = $('loja-range-label');
+  /* Antes, um preset sem janela no JSON era ESCONDIDO ("botão que não existe é
+     melhor que botão que mente"). Com o seletor único isso viraria uma tela
+     diferente das outras — que é o defeito que o plano 155 conserta. A intenção
+     fica, virando AVISO: o botão aparece em toda tela e a tela diz a verdade. */
+  const faltando = !custom && LOJA.windows && !LOJA.windows[LOJA_WINDOW];
+  if (lbl) {
+    lbl.textContent = custom
+      ? `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · a IA segue na janela selecionada`
+      : (faltando ? `a janela de ${LOJA_WINDOW} não veio na última coleta — os números abaixo podem estar vazios por isso, não por falta de venda` : '');
   }
   const win = custom ? windowFromRange(LOJA_RANGE.de, LOJA_RANGE.ate) : ((LOJA.windows || {})[LOJA_WINDOW] || {});
   renderKPIs(win);
@@ -289,7 +277,7 @@ function renderKPIs(win) {
     const c = el('div', 'card rounded-2xl p-5');
     c.innerHTML = `<div class="flex items-center justify-between">
         <p class="text-sm text-slate-400">${t}</p>
-        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}1f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
+        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
       <p class="font-display text-2xl sm:text-3xl font-bold text-white tnum mt-3">${v}</p>`;
     wrap.appendChild(c);
   });
@@ -326,9 +314,9 @@ function renderActions(win) {
   arr.forEach((a) => {
     const col = PRIO[a.prioridade] || C.slate;
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
-    c.innerHTML = `<div class="grid place-items-center w-9 h-9 rounded-lg shrink-0" style="background:${col}1f"><i data-lucide="${ico[a.tipo] || 'circle-dot'}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
+    c.innerHTML = `<div class="grid place-items-center w-9 h-9 rounded-lg shrink-0" style="background:${col}0f"><i data-lucide="${ico[a.tipo] || 'circle-dot'}" class="w-4.5 h-4.5" style="color:${col}"></i></div>
       <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(a.titulo)}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">${esc(a.prioridade || '')}</span></div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}0f;color:${col}">${esc(a.prioridade || '')}</span></div>
         <p class="text-sm text-slate-400 mt-1">${esc(a.detalhe || '')}</p></div>`;
     wrap.appendChild(c);
   });
@@ -421,9 +409,9 @@ function renderCustomers() {
   const rows = slice.map((c) => `<tr class="border-t border-line">
     <td class="py-2 pr-4 text-white">${liLink(cliUrl(c.cliente_id), esc(c.nome_completo || '—'))}</td>
     <td class="py-2 pr-4">${c.atacado
-      ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}22;color:${C.amber}">Atacado</span>`
-      : `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.slate}22;color:${C.slate}">Varejo</span>`}</td>
-    <td class="py-2 pr-4">${c.inativo ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.red}22;color:${C.red}">inativo</span>` : '<span class="text-slate-500 text-xs">ativo</span>'}</td>
+      ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}0f;color:${C.amber}">Atacado</span>`
+      : `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.slate}0f;color:${C.slate}">Varejo</span>`}</td>
+    <td class="py-2 pr-4">${c.inativo ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.red}0f;color:${C.red}">inativo</span>` : '<span class="text-slate-500 text-xs">ativo</span>'}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.dias_sem_comprar)} dias</td>
     <td class="py-2 pr-4 text-slate-400">${dmy(c.ultima_compra)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
@@ -548,8 +536,8 @@ function renderPedidos() {
       <td class="py-2 pr-4 text-white tnum">${p.numero ?? '—'}</td>
       <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data)}</td>
       <td class="py-2 pr-4 text-white">${liLink(cliUrl(p.cliente_id), esc(p.cliente_nome || '—'))}<br><span class="text-[11px] text-slate-500">${esc(p.email || '')}</span></td>
-      <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap" style="background:${C.slate}22;color:${C.slate}">${esc(p.situacao || '—')}</span></td>
-      <td class="py-2 pr-4 text-slate-300">${motoboy ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}22;color:${C.amber}">${esc(p.forma_envio)}</span>` : esc(p.forma_envio || '—')}</td>
+      <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap" style="background:${C.slate}0f;color:${C.slate}">${esc(p.situacao || '—')}</span></td>
+      <td class="py-2 pr-4 text-slate-300">${motoboy ? `<span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${C.amber}0f;color:${C.amber}">${esc(p.forma_envio)}</span>` : esc(p.forma_envio || '—')}</td>
       <td class="py-2 pr-4 text-slate-400">${esc(p.forma_pagamento || '—')}</td>
       <td class="py-2 pr-4 text-white tnum whitespace-nowrap">${brl(p.total)}</td>
       <td class="py-2 text-[11px] text-slate-500 max-w-[260px] truncate" title="${itens}">${itens}</td></tr>`;
@@ -659,7 +647,7 @@ function renderDiagRecs(win) {
     const c = el('div', 'card rounded-2xl p-4 flex gap-4 items-start');
     c.innerHTML = `<div class="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-display font-bold on-accent" style="background:${C.green}">${i + 1}</div>
       <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><p class="font-semibold text-white">${esc(r.acao)}</p>
-        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}22;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:${col}0f;color:${col}">impacto ${esc(r.impacto || '—')}</span></div>
         <p class="text-sm text-slate-400 mt-1">${esc(r.justificativa || '')}</p></div>`;
     wrap.appendChild(c);
   });
@@ -667,26 +655,21 @@ function renderDiagRecs(win) {
 }
 
 // ---------- nav/spy/period ----------
+/* Seletor de período (plano 155): componente único de app-shared.js.
+   `modo: 'aproximado'` — as janelas vêm prontas do snapshot; um intervalo
+   arbitrário é recomposto de `windowFromRange`, mas a IA segue na janela. */
 function bindPeriods() {
-  // Só mostra botão de janela que existe no JSON (mesma regra do app-gestao.js). Código e
-  // dado sobem por canais separados (deploy-manual.sh exclui data/), então o front pode
-  // chegar em produção antes da coleta nova: sem isto, clicar 14d escreveria "Sem vendas no
-  // período." numa janela que teve vendas — botão que não existe é melhor que botão que mente.
-  document.querySelectorAll('.period-btn').forEach((b) =>
-    b.classList.toggle('hidden', !!(LOJA.windows && !LOJA.windows[b.dataset.window])));
-  document.querySelectorAll('.period-btn').forEach((b) =>
-    b.addEventListener('click', () => { LOJA_RANGE = null; LOJA_WINDOW = b.dataset.window; renderWindow(); }));
-  const apply = $('loja-range-apply');
-  if (apply) apply.addEventListener('click', () => {
-    const de = $('loja-de').value, ate = $('loja-ate').value;
-    if (!de || !ate) { alert('Escolha as duas datas (de e até).'); return; }
-    if (de > ate) { alert('A data inicial não pode ser maior que a final.'); return; }
-    LOJA_RANGE = { de, ate }; renderWindow();
-  });
-  const clear = $('loja-range-clear');
-  if (clear) clear.addEventListener('click', () => {
-    LOJA_RANGE = null; $('loja-de').value = ''; $('loja-ate').value = ''; renderWindow();
-  });
+  const box = $('periodo'); if (!box) return;
+  const r0 = LOJA_RANGE || {};
+  box.innerHTML = periodoControl({ id: 'per', valor: LOJA_RANGE ? 'custom' : LOJA_WINDOW,
+    de: r0.de, ate: r0.ate, modo: 'aproximado' });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    if (v === 'custom') {
+      if (!r.de || !r.ate) { LOJA_RANGE = { de: r.de, ate: r.ate }; bindPeriods(); return; }
+      LOJA_RANGE = { de: r.de, ate: r.ate };
+    } else { LOJA_RANGE = null; LOJA_WINDOW = v; }
+    renderWindow(); bindPeriods();
+  } });
 }
 
 function buildSectionNav(items) {

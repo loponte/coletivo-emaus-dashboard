@@ -13,7 +13,7 @@ const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || w
 // 'processos' saiu em 2026-07-21: virou a página "Processos" (painel.php). Fora desta
 // lista, ?tab=processos cai na aba padrão — o renderProcessos continua no arquivo,
 // só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
-const GES_TABS_VALIDAS = ['clientes', 'metas', 'trafego', 'produtos'];
+const GES_TABS_VALIDAS = ['clientes', 'trafego', 'produtos'];
 const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
                      : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
 let GES_TAB = (() => {
@@ -23,8 +23,10 @@ let GES_TAB = (() => {
 let LOJA = null;
 let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapshot-Mtime, Plano 096)
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
-let GA4_WIN = '30d';      // janela ativa da aba Tráfego (7/14/30/60/90d — sem intervalo custom, operador 2026-07-07)
-let GA4_CAT = null;       // bucket de categoria selecionado na aba Tráfego (Plano 049)
+let GA4_WIN = '30d';      // preset ativo da aba Tráfego: '7d' | '14d' | '30d' | 'custom' (plano 155)
+let GA4_DE = null, GA4_ATE = null;   // usados só quando GA4_WIN === 'custom'
+let GA4_CAT = null;       // ID do nó de categoria filtrado na aba Tráfego (plano 157; era nome de balde)
+let GA4_CAT_ABERTA = null;// ID da categoria-mãe expandida (só uma por vez)
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
 // Links pro painel da Loja Integrada (portado de app-loja.js — Planos 029/030). Só linka id numérico.
@@ -33,9 +35,8 @@ const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id
 const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
 
 /* ---------- helpers ---------- */
-function gesTag(text, hex) {
-  return `<span class="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium" style="background:${hex}22;color:${hex};border:1px solid ${hex}55">${esc(text)}</span>`;
-}
+// gesTag foi para app-shared.js no plano 159: passou a ser usado por duas telas
+// (Gestão e a nova página Metas), e helper com dois donos não mora em nenhum deles.
 // nome "CAMISETA X Tamanho:P" → "CAMISETA X" (nome do pai)
 function baseName(nome) { return String(nome || '').replace(/\s*Tamanho:.*$/i, '').trim(); }
 // nome utilizável (lista vem com nome vazio em variações)
@@ -172,7 +173,6 @@ async function boot() {
   buildTopNav('gestao:' + GES_TAB);
   bindShellControls();
   applyTheme(currentTheme(), false);
-  setIdentity({ name: 'Coletivo Emaús', sub: 'Gestão' });
   loadIdentity();
   try {
     const r = await fetch('api/data.php?f=loja', { cache: 'no-store' });
@@ -195,500 +195,27 @@ function scaffold() {
 }
 function renderTab() {
   if (GES_TAB === 'clientes') return renderClientes();
-  if (GES_TAB === 'metas') return renderMetas();
   if (GES_TAB === 'trafego') return renderTrafego();
   if (GES_TAB === 'produtos') return renderProdutos();
   if (GES_TAB === 'processos') return renderProcessos();
 }
 
-/* ====================== METAS (Plano 069) — Sistema de Metas determinístico (api/metas.php).
-   3 sub-abas: Metas (dia/semana/mês vs realizado) · Top clientes (10/15/20) · Perfil do cliente
-   (ticket médio geral/estado/cidade). UM fetch em api/metas.php (cacheado em METAS_DATA); Top
-   clientes reusa api/clientes.php?recorte=top&n=. O front NUNCA soma receita — só divide a meta e
-   compara com o realizado do endpoint (que já exclui cancelado/pendente/estorno). ====================== */
-let METAS_DATA = null;        // cache do fetch único de api/metas.php
-let METAS_SUB = 'metas';      // metas | top | perfil | cupons
-let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
-const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (por operador, localStorage)
-const METAS_SEM_MES = 4.345;  // semanas médias por mês
-let CUP_JAN = '30';            // janela da sub-aba Cupons: 7 | 30 | 90 | tudo | custom (Planos 070/119)
-let CUP_DATA = null;           // cache do fetch de api/cupons.php — PRÓPRIO, fora de METAS_DATA (trocar janela refaz o fetch)
-let CUP_DE = null, CUP_ATE = null;   // Plano 119: usados só quando CUP_JAN === 'custom'
-
-const metaAnualBase = () => (METAS_DATA ? (METAS_DATA.meta_anual_base || 0) : 0);
-function metaAnualOverride() { const v = parseFloat(localStorage.getItem(METAS_KEY) || ''); return (isFinite(v) && v > 0) ? v : null; }
-const metaAnual = () => (metaAnualOverride() ?? metaAnualBase());
-
-async function renderMetas() {
-  $('ges-body').innerHTML = `
-    <div class="card rounded-2xl p-4">
-      <div class="flex items-center gap-2 mb-3">
-        <i data-lucide="target" class="w-4 h-4 text-brand-blue"></i>
-        <h3 class="font-display font-semibold text-white text-sm">Metas</h3>
-        <span class="text-[11px] text-slate-500">· números do banco, sem IA — só faturamento pago</span>
-      </div>
-      <div class="flex gap-1 flex-wrap">
-        <button data-msub="metas"  class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Metas</button>
-        <button data-msub="top"    class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Top clientes</button>
-        <button data-msub="perfil" class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Perfil do cliente</button>
-        <button data-msub="cupons" class="msub-btn min-h-11 cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Cupons</button>
-      </div>
-    </div>
-    <div id="metas-body" class="mt-3"></div>`;
-  document.querySelectorAll('.msub-btn').forEach((b) => b.addEventListener('click', () => { METAS_SUB = b.dataset.msub; paintMetasSubBtns(); drawMetasSub(); }));
-  paintMetasSubBtns();
-  lucide.createIcons();
-
-  if (METAS_DATA) { drawMetasSub(); return; }
-  $('metas-body').innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
-  const j = await fetch('api/metas.php', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-  if (GES_TAB !== 'metas' || !$('metas-body')) return;   // trocou de aba enquanto carregava
-  if (!j || j.ok === false) {
-    const awaiting = j && j.status === 'awaiting';
-    $('metas-body').innerHTML = `<div class="card rounded-2xl p-4"><p class="text-sm ${awaiting ? 'text-slate-500' : 'text-brand-red'} py-2">${awaiting ? 'Banco de clientes ainda não publicado no servidor.' : 'Não consegui carregar as metas agora.'}</p></div>`;
-    return;
-  }
-  METAS_DATA = j;
-  drawMetasSub();
-}
-
-function paintMetasSubBtns() {
-  document.querySelectorAll('.msub-btn').forEach((x) => {
-    const on = x.dataset.msub === METAS_SUB;
-    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-  });
-}
-
-function drawMetasSub() {
-  if (METAS_SUB === 'top') return metasSubTop();
-  if (METAS_SUB === 'perfil') return metasSubPerfil();
-  if (METAS_SUB === 'cupons') return metasSubCupons();
-  return metasSubMetas();
-}
-
-// selo adiantado/atrasado: compara realizado com a fatia da meta esperada até agora (pró-rata).
-function metaSelo(realizado, esperado) {
-  const diff = realizado - esperado;
-  const pct = esperado > 0 ? (diff / esperado * 100) : 0;
-  const ok = diff >= 0;
-  const cor = ok ? C.green : (realizado >= esperado * 0.9 ? C.amber : C.red);
-  const sinal = diff >= 0 ? '+' : '−';
-  return gesTag(`${ok ? 'adiantado' : 'atrasado'} ${sinal}${brl(Math.abs(diff))} · ${sinal}${Math.abs(pct).toFixed(0)}%`, cor);
-}
-
-function metaCard(titulo, meta, realizado, esperado, contexto) {
-  return `<div class="card rounded-2xl p-4">
-    <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">${esc(titulo)}</div>
-    <div class="text-2xl font-display font-semibold text-white tnum">${brl(realizado)}</div>
-    <div class="text-[12px] text-slate-400 mt-0.5">meta ${brl(meta)}${contexto ? ' · ' + esc(contexto) : ''}</div>
-    <div class="mt-2">${metaSelo(realizado, esperado)}</div>
-  </div>`;
-}
-
-function metasSubMetas() {
-  const d = METAS_DATA, rz = d.realizado;
-  const diasMes = rz.dias_no_mes || 30, diaMes = rz.dia_do_mes || 1;
-  const anual = metaAnual();
-  const mMes = anual / 12, mSem = mMes / METAS_SEM_MES, mDia = mMes / diasMes;
-  // pró-rata até agora: mês = dia_do_mes/dias_no_mes; semana = dia da semana (seg→dom) /7; dia = meta cheia.
-  const diaSemana = ((new Date().getDay() + 6) % 7) + 1;   // seg=1 … dom=7
-  const espMes = mMes * (diaMes / diasMes);
-  const espSem = mSem * (diaSemana / 7);
-  const espDia = mDia;
-
-  // série anual em barras CSS (gestao.php não carrega Chart.js — mkChart quebraria).
-  const anos = d.serie_anual || [];
-  const maxRec = Math.max(1, ...anos.map((a) => a.receita));
-  const barras = anos.map((a) => `<div class="flex items-center gap-2 text-[12px]">
-      <span class="w-10 shrink-0 text-slate-400 tnum">${esc(a.ano)}</span>
-      <div class="flex-1 min-w-0 bg-ink-700/60 rounded"><div class="h-4 rounded bg-brand-blue" style="width:${Math.max(2, a.receita / maxRec * 100)}%"></div></div>
-      <span class="w-24 shrink-0 text-right text-slate-300 tnum">${brl(a.receita)}</span>
-    </div>`).join('');
-
-  const ovr = metaAnualOverride();
-  $('metas-body').innerHTML = `
-    <div class="card rounded-2xl p-4 mb-3 border border-brand-blue/25">
-      <div class="flex flex-wrap items-center gap-2">
-        <label class="text-sm text-slate-300">Meta anual (R$)</label>
-        <input id="meta-anual-in" type="number" min="0" step="1000" value="${ovr != null ? ovr : ''}" placeholder="${nf(metaAnualBase())}" class="w-40 bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="meta-anual-reset" class="cursor-pointer px-3 py-1.5 rounded-lg text-slate-400 hover:text-white text-sm">usar base (últimos 12 meses)</button>
-        <span class="text-[11px] text-slate-500">base derivada: ${brl(metaAnualBase())}/ano · usando ${brl(anual)}</span>
-      </div>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-      ${metaCard('Hoje', mDia, rz.dia.receita, espDia, `${nf(rz.dia.pedidos)} pedidos`)}
-      ${metaCard('Esta semana', mSem, rz.semana.receita, espSem, `${nf(rz.semana.pedidos)} pedidos`)}
-      ${metaCard('Este mês', mMes, rz.mes.receita, espMes, `dia ${diaMes}/${diasMes} · ${nf(rz.mes.pedidos)} pedidos`)}
-    </div>
-    <div class="card rounded-2xl p-4 mb-3">
-      <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Como a meta se divide</div>
-      <p class="text-sm text-slate-300">Meta anual ${brl(anual)} ÷ 12 = <strong class="text-white">${brl(mMes)}/mês</strong> · ÷ ${METAS_SEM_MES} = <strong class="text-white">${brl(mSem)}/semana</strong> · ÷ ${diasMes} dias = <strong class="text-white">${brl(mDia)}/dia</strong>.</p>
-      <p class="text-[12px] text-slate-500 mt-1">O selo compara o realizado com a fatia da meta esperada até agora (mês: dia ${diaMes} de ${diasMes}; a meta do dia é o alvo cheio do dia corrente).</p>
-    </div>
-    <div class="card rounded-2xl p-4 mb-3">
-      <div class="flex items-center gap-2 mb-2"><i data-lucide="bar-chart-3" class="w-4 h-4 text-brand-blue"></i><h4 class="font-display font-semibold text-white text-sm">Faturamento por ano (média do ano)</h4></div>
-      <div class="space-y-1.5">${barras || '<p class="text-sm text-slate-500">Sem dados.</p>'}</div>
-    </div>
-    <div class="card rounded-2xl p-4">
-      <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Contexto de sazonalidade</div>
-      <p class="text-sm text-slate-300">Out/Nov/Dez são os meses fortes; Jan/Fev os mais fracos. Dentro do mês, a 1ª dezena (dias 1–10) costuma vender mais que a 2ª (11–20), e essa mais que a 3ª (21–30). Considere isso ao ler o "atrasado" no começo do mês.</p>
-    </div>`;
-  const inp = $('meta-anual-in');
-  inp.addEventListener('change', () => {
-    const v = parseFloat(inp.value);
-    if (isFinite(v) && v > 0) localStorage.setItem(METAS_KEY, String(Math.round(v)));
-    else localStorage.removeItem(METAS_KEY);
-    metasSubMetas();
-  });
-  $('meta-anual-reset').addEventListener('click', () => { localStorage.removeItem(METAS_KEY); metasSubMetas(); });
-  lucide.createIcons();
-}
-
-function metasSubTop() {
-  $('metas-body').innerHTML = `
-    <div class="card rounded-2xl p-4">
-      <div class="flex items-center gap-2 mb-3">
-        <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
-        <h4 class="font-display font-semibold text-white text-sm">Top clientes — quem mais gastou</h4>
-        <span class="ml-auto flex gap-1">
-          ${[10, 15, 20].map((n) => `<button data-topn="${n}" class="topn-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400">${n}</button>`).join('')}
-        </span>
-      </div>
-      <div id="metas-top-table"><p class="text-sm text-slate-500 py-2">Carregando…</p></div>
-    </div>`;
-  document.querySelectorAll('.topn-btn').forEach((b) => b.addEventListener('click', () => { METAS_TOP_N = +b.dataset.topn; paintTopNBtns(); fetchMetasTop(); }));
-  paintTopNBtns();
-  lucide.createIcons();
-  fetchMetasTop();
-}
-
-function paintTopNBtns() {
-  document.querySelectorAll('.topn-btn').forEach((x) => {
-    const on = +x.dataset.topn === METAS_TOP_N;
-    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-  });
-}
-
-async function fetchMetasTop() {
-  const box = $('metas-top-table'); if (!box) return;
-  const j = await fetch(`api/clientes.php?recorte=top&n=${METAS_TOP_N}&sort=total_gasto&dir=desc`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-  if (!box.isConnected) return;
-  if (!j || j.ok === false) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar agora.</p>'; return; }
-  const rows = j.rows || [];
-  if (!rows.length) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados suficientes.</p>'; return; }
-  const body = rows.map((c, i) => `<tr class="border-t border-line">
-    <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
-    <td class="py-2 pr-4 text-white min-w-0"><div class="min-w-0">${esc(c.nome || '—')}${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}</div></td>
-    <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
-    <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
-  box.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
-    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
-      <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
-      <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
-}
-
-function metasSubPerfil() {
-  const t = METAS_DATA.ticket_medio, g = t.geral;
-  const estRows = (t.por_estado || []).map((e) => `<tr class="border-t border-line">
-    <td class="py-2 pr-4 text-white">${esc(e.estado)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(e.ticket)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum">${nf(e.pedidos)}</td>
-    <td class="py-2 text-slate-400 tnum whitespace-nowrap">${brl(e.receita)}</td></tr>`).join('');
-  const cidRows = (t.por_cidade || []).map((c) => `<tr class="border-t border-line">
-    <td class="py-2 pr-4 text-white">${esc(c.cidade)}${c.estado ? ` <span class="text-slate-500">/ ${esc(c.estado)}</span>` : ''}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.ticket)}</td>
-    <td class="py-2 text-slate-300 tnum">${nf(c.pedidos)}</td></tr>`).join('');
-
-  $('metas-body').innerHTML = `
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Ticket médio geral</div><div class="text-2xl font-display font-semibold text-white tnum">${brl(g.ticket)}</div></div>
-      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Pedidos pagos</div><div class="text-2xl font-display font-semibold text-white tnum">${nf(g.pedidos)}</div></div>
-      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Faturamento total</div><div class="text-2xl font-display font-semibold text-white tnum">${brl(g.receita)}</div></div>
-    </div>
-    <p class="text-[12px] text-slate-500 mb-3">ticket médio = faturamento pago ÷ nº de pedidos pagos (exclui cancelado e pendente).</p>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-      <div class="card rounded-2xl p-4">
-        <h4 class="font-display font-semibold text-white text-sm mb-2">Por estado</h4>
-        <div class="overflow-x-auto"><table class="w-full text-sm">
-          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500"><th class="pb-2 pr-4 font-medium">UF</th><th class="pb-2 pr-4 font-medium">Ticket médio</th><th class="pb-2 pr-4 font-medium">Pedidos</th><th class="pb-2 font-medium">Faturamento</th></tr></thead>
-          <tbody>${estRows || '<tr><td class="py-2 text-slate-500" colspan="4">Sem dados.</td></tr>'}</tbody></table></div>
-      </div>
-      <div class="card rounded-2xl p-4">
-        <h4 class="font-display font-semibold text-white text-sm mb-2">Por cidade (top 30)</h4>
-        <div class="overflow-x-auto"><table class="w-full text-sm">
-          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500"><th class="pb-2 pr-4 font-medium">Cidade / UF</th><th class="pb-2 pr-4 font-medium">Ticket médio</th><th class="pb-2 font-medium">Pedidos</th></tr></thead>
-          <tbody>${cidRows || '<tr><td class="py-2 text-slate-500" colspan="3">Sem dados.</td></tr>'}</tbody></table></div>
-      </div>
-    </div>`;
-  lucide.createIcons();
-}
-
-/* ---- Cupons (Plano 070): cupons mais usados + rank de influenciadores (api/cupons.php).
-   Estado PRÓPRIO (CUP_JAN/CUP_DATA), fora de METAS_DATA — trocar a janela refaz o fetch.
-   FRONTEIRA DE DADOS: cupom só existe nos pedidos onde origem <> 'seed' — o ranking cobre
-   2013-2020 (backfill) e 05/04/2026 em diante; os pedidos importados de planilha (2021 a
-   04/2026) NÃO têm cupom registrado (ver api/cupons.php e Plano 070 §0.1). */
-function metasSubCupons() {
-  fetchCupons();
-}
-
-async function fetchCupons() {
-  const box = $('metas-body'); if (!box) return;
-  const jan = CUP_JAN, cde = CUP_DE, cate = CUP_ATE;
-  box.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>';
-  const qs = (jan === 'custom' && cde && cate)
-    ? `de=${encodeURIComponent(cde)}&ate=${encodeURIComponent(cate)}`
-    : `janela=${encodeURIComponent(jan)}`;
-  const j = await fetch(`api/cupons.php?${qs}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-  // guarda de corrida: o await volta depois de trocar de aba/janela (idioma de :204 e :333)
-  // Plano 119: as datas entram na guarda — trocar só o intervalo também invalida a resposta.
-  if (GES_TAB !== 'metas' || METAS_SUB !== 'cupons' || jan !== CUP_JAN
-      || cde !== CUP_DE || cate !== CUP_ATE || !box.isConnected) return;
-  if (!j || j.ok === false) {
-    const awaiting = j && j.status === 'awaiting';
-    box.innerHTML = `<div class="card rounded-2xl p-4"><p class="text-sm ${awaiting ? 'text-slate-500' : 'text-brand-red'} py-2">${awaiting ? 'Banco de clientes ainda não publicado no servidor.' : 'Não consegui carregar os cupons agora.'}</p></div>`;
-    return;
-  }
-  CUP_DATA = j;
-  drawCupons();
-}
-
-// ponytail: sem paintCwinBtns() separada — fetchCupons() (código do Plano 070) reescreve
-// #metas-body inteiro a cada troca de janela (mesmo idioma de metasSubMetas()), então o
-// estado ativo do botão já sai certo no template de drawCupons() abaixo.
-
-// Chip de um cupom dentro da linha do influenciador — carrega o estado (usos + alerta).
-function cupChip(c) {
-  return gesTag(`${esc(c.codigo)} · ${nf(c.usos)} uso${c.usos === 1 ? '' : 's'}`, c.alerta ? C.red : C.slate);
-}
-
-function rankBarra(receita, maxRec) {
-  // O piso de 2% só vale QUEM FATUROU: ele existe p/ a barra não sumir numa receita
-  // pequena, mas aplicado a receita 0 pintaria um segmento azul para as ~24 pessoas
-  // com R$ 0,00 (a maior parte da tabela em 30d). Faturou 0 = barra 0; o trilho
-  // (bg-brand-blue/15) continua lá, mostrando "tem barra aqui, está vazia".
-  const pct = receita > 0 ? Math.max(2, receita / maxRec * 100) : 0;
-  return `<div class="h-2 rounded bg-brand-blue/15"><div class="h-2 rounded bg-brand-blue" style="width:${pct}%"></div></div>`;
-}
-
-function drawCupons() {
-  const box = $('metas-body'); if (!box) return;
-  const d = CUP_DATA;
-  const alertas = d.alertas || [];
-  const rank = d.rank_influenciadores || [];
-  const cupons = d.cupons || [];
-  // separa quem vendeu (payload já vem ordenado por receita desc — só cortamos nos 10
-  // primeiros) de quem ainda não vendeu (sem corte, vira o bloco "Ainda sem venda" abaixo).
-  const venderam = rank.filter((r) => r.receita > 0).slice(0, 10);
-  const semVenda = rank.filter((r) => r.receita === 0);
-  const maxRec = Math.max(1, ...venderam.map((r) => r.receita || 0));   // o mesmo Math.max(1,…) de :259 — guarda contra maxRec=0 (NaN%)
-
-  // Plano 119: 7/30/90/Tudo + Personalizado
-  const winBtns = [['7', '7d'], ['30', '30d'], ['90', '90d'], ['tudo', 'Tudo'], ['custom', 'Personalizado']].map(([k, label]) =>
-    `<button data-cwin="${k}" class="cwin-btn min-h-11 cursor-pointer px-3 text-sm rounded-lg ${k === CUP_JAN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${label}</button>`).join('');
-
-  // Plano 119: campos de data só aparecem na janela personalizada. Os valores vêm
-  // do que o BACKEND aplicou (d.de/d.ate), não do que foi digitado.
-  const cupRange = CUP_JAN === 'custom'
-    ? `<div class="flex flex-wrap items-center gap-2 mt-2">
-         <input type="date" id="cup-de"  value="${esc(CUP_DE  || d.de  || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
-         <span class="text-slate-500 text-sm">até</span>
-         <input type="date" id="cup-ate" value="${esc(CUP_ATE || d.ate || '')}" class="bg-ink-700 border border-line rounded-lg px-2 py-1.5 text-sm text-slate-200" />
-         <button id="cup-go" class="min-h-11 px-3 text-sm rounded-lg bg-brand-blue text-white cursor-pointer">Aplicar</button>
-       </div>`
-    : '';
-
-  // faixa de alerta — só renderiza se houver alerta. Copy derivada do dado (§0.5): nunca fixa.
-  // Os TRÊS blocos são independentes e cada título conta SÓ a sua categoria: contar
-  // categorias juntas no mesmo título faz o card mentir (o número contradiz os
-  // chips logo abaixo, e "3 vão travar" com zero travando é simplesmente falso).
-  // 'invertido' (cadastro trocado na LI) vem primeiro — é o mais grave e o mais acionável.
-  const invAlerts = alertas.filter((a) => a.tipo === 'invertido');
-  const tetoAlerts = alertas.filter((a) => a.tipo === 'teto');
-  const vencAlerts = alertas.filter((a) => a.tipo === 'vencido');
-  const inv = invAlerts.length, t = tetoAlerts.length, v = vencAlerts.length;
-  // sem nenhum travando/invertido, o card é só de vencidos → âmbar, não o vermelho de urgência.
-  // Classe INTEIRA nos dois ramos (nunca `border-brand-${cor}/40`): o Tailwind Play CDN gera
-  // CSS a partir das classes que vê, e um nome montado por interpolação é frágil de propósito.
-  const cardCor = (inv || t)
-    ? 'border-brand-red/40 bg-gradient-to-r from-brand-red/10 to-transparent'
-    : 'border-brand-amber/40 bg-gradient-to-r from-brand-amber/10 to-transparent';
-  const alertaHtml = alertas.length ? `
-    <div class="card rounded-2xl p-4 mb-3 border ${cardCor}">
-      ${inv ? `
-      <div class="flex items-center gap-2 mb-1">
-        <i data-lucide="arrow-left-right" class="w-4 h-4 text-brand-red"></i>
-        <h4 class="font-display font-medium text-brand-red text-sm">${inv} ${inv === 1 ? 'cupom está' : 'cupons estão'} com os campos invertidos na Loja Integrada.</h4>
-      </div>
-      <div class="flex flex-wrap gap-1 mt-2">${invAlerts.map((a) => gesTag(`${esc(a.codigo)} — total ${a.quantidade}, por cliente ${a.por_cliente}`, C.red)).join('')}</div>
-      <p class="text-[12px] text-slate-400 mt-2">Está trocado: o total de usos do cupom é menor que o limite por cliente. Deve ser o contrário — total alto, 1 por cliente, como no RAPHA10. Do jeito que está, o primeiro seguidor que comprar zera o cupom para todos.</p>` : ''}
-      ${t ? `
-      <div class="flex items-center gap-2 mb-1 ${inv ? 'mt-3' : ''}">
-        <i data-lucide="alert-triangle" class="w-4 h-4 text-brand-red"></i>
-        <h4 class="font-display font-medium text-brand-red text-sm">${t} ${t === 1 ? 'cupom' : 'cupons'} de influenciador ${t === 1 ? 'vai' : 'vão'} travar em breve.</h4>
-      </div>
-      <div class="flex flex-wrap gap-1 mt-2">${tetoAlerts.map((a) => gesTag(`${esc(a.codigo)} — ${a.restante === 1 ? 'resta 1 uso' : `restam ${a.restante} usos`}`, C.red)).join('')}</div>` : ''}
-      ${v ? `
-      <div class="flex items-center gap-2 mb-1 ${(inv || t) ? 'mt-3' : ''}">
-        <i data-lucide="calendar-x" class="w-4 h-4 text-brand-amber"></i>
-        <h4 class="font-display font-medium text-brand-amber text-sm">${v} ${v === 1 ? 'cupom' : 'cupons'} de influenciador ${v === 1 ? 'está vencido' : 'estão vencidos'}.</h4>
-      </div>
-      <div class="flex flex-wrap gap-1 mt-2">${vencAlerts.map((a) => gesTag(`${esc(a.codigo)} — vencido em ${dmy(a.validade)}`, C.amber)).join('')}</div>` : ''}
-      <p class="text-[12px] text-slate-400 mt-2">Ajuste o limite de uso / a validade no painel da Loja Integrada antes de divulgar.</p>
-    </div>` : '';
-
-  // rank de influenciadores — desktop (tabela larga: precisa de wrapper + min-w, senão
-  // overflow-x:clip do theme.css corta em silêncio) e mobile (cards).
-  const rankRowsDesktop = venderam.map((r, i) => {
-    const semUso = r.usos === 0;
-    const chips = (r.cupons || []).map(cupChip).join(' ');
-    return `<tr class="border-t border-line">
-      <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
-      <td class="py-2 pr-4 min-w-0">
-        <div class="${semUso ? 'text-slate-500' : 'text-white'}">${esc(r.nome)}${r.instagram ? ` <span class="text-slate-500">@${esc(r.instagram)}</span>` : ''}${r.confirmar ? ' ' + gesTag('a confirmar', C.slate) : ''}${semUso ? ' ' + gesTag('sem uso ainda', C.slate) : ''}</div>
-        <div class="flex flex-wrap gap-1 mt-1">${chips}</div>
-      </td>
-      <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(r.usos)}</td>
-      <td class="py-2 pr-4 w-[140px]">
-        <div class="text-[12px] text-slate-300 tnum mb-0.5 whitespace-nowrap">${brl(r.receita)}</div>
-        ${rankBarra(r.receita, maxRec)}
-      </td>
-      <td class="py-2 pr-4 text-slate-300 tnum text-right whitespace-nowrap">${brl(r.ticket)}</td>
-      <td class="py-2 text-slate-300 tnum text-right">${nf(r.cancelados)}</td>
-    </tr>`;
-  }).join('');
-
-  const rankCardsMobile = venderam.map((r, i) => {
-    const semUso = r.usos === 0;
-    const chips = (r.cupons || []).map(cupChip).join(' ');
-    return `<div class="rounded-xl border border-line p-3 mb-2">
-      <div class="flex items-start gap-2">
-        <span class="text-[11px] text-slate-500 tnum shrink-0">#${i + 1}</span>
-        <div class="min-w-0 flex-1">
-          <div class="${semUso ? 'text-slate-500' : 'text-white'} break-words">${esc(r.nome)}${r.instagram ? ` <span class="text-slate-500">@${esc(r.instagram)}</span>` : ''}</div>
-          <div class="flex flex-wrap gap-1 mt-1">${chips}${r.confirmar ? ' ' + gesTag('a confirmar', C.slate) : ''}${semUso ? ' ' + gesTag('sem uso ainda', C.slate) : ''}</div>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
-        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Usos</div><div class="text-slate-300 tnum">${nf(r.usos)}</div></div>
-        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Ticket</div><div class="text-slate-300 tnum">${brl(r.ticket)}</div></div>
-        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Cancelados</div><div class="text-slate-300 tnum">${nf(r.cancelados)}</div></div>
-        <div><div class="text-[10px] uppercase tracking-wide text-slate-500">Desconto dado</div><div class="text-slate-300 tnum">${brl(r.desconto)}</div></div>
-      </div>
-      <div class="mt-2">
-        <div class="text-right text-[12px] text-slate-300 tnum mb-0.5">${brl(r.receita)}</div>
-        ${rankBarra(r.receita, maxRec)}
-      </div>
-    </div>`;
-  }).join('');
-
-  // ranking geral — colunas próprias (não são as do rank de pessoa). "Cancelados" precisa
-  // estar aqui: o endpoint traz cupom com 0 usos que teve cancelamento (HAVING usos > 0 OR
-  // cancelados > 0 — proposital, o cancelado é informação de negócio). Sem a coluna, um
-  // ALAN15 com 0 usos e R$ 0,00 lê como bug em vez de "atraiu comprador que cancelou".
-  const cupomRows = cupons.map((c, i) => `<tr class="border-t border-line">
-    <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
-    <td class="py-2 pr-4 text-white">${esc(c.codigo)}</td>
-    <td class="py-2 pr-4">${c.is_influencer ? gesTag('influenciador', C.violet) : gesTag('campanha', C.slate)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(c.usos)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.receita)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum whitespace-nowrap">${brl(c.ticket)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum text-right">${nf(c.cancelados)}</td>
-    <td class="py-2 text-slate-400 whitespace-nowrap">${dmy(c.ultimo_uso)}</td>
-  </tr>`).join('');
-
-  // "Ainda sem venda" — destaque em sequência: primeiro quem tem cupom prestes a travar
-  // (alerta:true), depois os demais na ordem em que vieram do payload (filter preserva ordem).
-  const semVendaOrdenado = [
-    ...semVenda.filter((p) => (p.cupons || []).some((c) => c.alerta)),
-    ...semVenda.filter((p) => !(p.cupons || []).some((c) => c.alerta)),
-  ];
-  const semVendaRows = semVendaOrdenado.map((p) => {
-    const temAlerta = (p.cupons || []).some((c) => c.alerta);
-    const chips = (p.cupons || []).map(cupChip).join(' ');
-    return `<div class="flex flex-wrap items-center gap-2 py-2 border-t border-line ${temAlerta ? 'border-l-2 border-l-brand-red pl-2' : ''}">
-      <span class="text-slate-300">${esc(p.nome)}${p.confirmar ? ' ' + gesTag('a confirmar', C.slate) : ''}</span>
-      ${chips}
-    </div>`;
-  }).join('');
-
-  box.innerHTML = `
-    ${alertaHtml}
-    <div class="card rounded-2xl p-4 mb-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Janela">${winBtns}</div>
-      </div>
-      ${cupRange}
-      <p class="text-[12px] text-slate-400 mt-2">Cupom não existe nos pedidos importados de planilha (2021 a 04/2026). O ranking cobre 2013–2020 e de 05/04/2026 em diante.</p>
-    </div>
-    <div class="card rounded-2xl p-4 mb-3">
-      <div class="flex items-center gap-2 mb-3 flex-wrap">
-        <i data-lucide="star" class="w-4 h-4 text-brand-violet"></i>
-        <h4 class="font-display font-semibold text-white text-sm">Rank de influenciadores</h4>
-        ${d.catalogo_em ? `<span class="text-[11px] text-slate-500">· catálogo de ${dmy(d.catalogo_em)}</span>` : ''}
-      </div>
-      ${venderam.length ? `
-        <div class="md:hidden">${rankCardsMobile}</div>
-        <div class="overflow-x-auto"><table class="hidden md:table w-full text-sm min-w-[900px]">
-          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-            <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Influenciador</th>
-            <th class="pb-2 pr-4 font-medium text-right">Usos</th><th class="pb-2 pr-4 font-medium">Receita</th>
-            <th class="pb-2 pr-4 font-medium text-right">Ticket</th><th class="pb-2 font-medium text-right">Cancelados</th>
-          </tr></thead><tbody>${rankRowsDesktop}</tbody></table></div>`
-        : '<p class="text-sm text-slate-500 py-2">Nenhum influenciador vendeu nessa janela ainda.</p>'}
-    </div>
-    ${semVenda.length ? `
-    <div class="card rounded-2xl p-4 mb-3">
-      <div class="flex items-center gap-2 mb-2 flex-wrap">
-        <i data-lucide="user-plus" class="w-4 h-4 text-slate-400"></i>
-        <h4 class="font-display font-semibold text-white text-sm">Ainda sem venda</h4>
-        <span class="text-[11px] text-slate-500">· ${semVenda.length} influenciador${semVenda.length === 1 ? '' : 'es'}</span>
-      </div>
-      ${semVendaRows}
-    </div>` : ''}
-    <div class="card rounded-2xl p-4">
-      <div class="flex items-center gap-2 mb-3">
-        <i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i>
-        <h4 class="font-display font-semibold text-white text-sm">Cupons mais usados</h4>
-      </div>
-      ${cupons.length ? `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
-          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-            <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cupom</th>
-            <th class="pb-2 pr-4 font-medium">Tipo</th><th class="pb-2 pr-4 font-medium text-right">Usos</th>
-            <th class="pb-2 pr-4 font-medium">Receita</th><th class="pb-2 pr-4 font-medium">Ticket</th>
-            <th class="pb-2 pr-4 font-medium text-right">Cancelados</th><th class="pb-2 font-medium">Último uso</th>
-          </tr></thead><tbody>${cupomRows}</tbody></table></div>`
-        : '<p class="text-sm text-slate-500 py-2">Nenhum cupom usado nessa janela.</p>'}
-    </div>`;
-
-  // Plano 119: trocar de janela refaz o fetch. 'custom' só dispara ao clicar Aplicar.
-  document.querySelectorAll('.cwin-btn').forEach((b) => b.addEventListener('click', () => {
-    CUP_JAN = b.dataset.cwin;
-    if (CUP_JAN === 'custom') {
-      CUP_DE = CUP_DE || CUP_DATA?.de || null;
-      CUP_ATE = CUP_ATE || CUP_DATA?.ate || null;
-      if (!CUP_DE || !CUP_ATE) { drawCupons(); return; }   // só mostra os campos; espera o Aplicar
-    }
-    fetchCupons();
-  }));
-  const cupGo = $('cup-go');
-  if (cupGo) cupGo.addEventListener('click', () => {
-    const de = $('cup-de').value, ate = $('cup-ate').value;
-    if (!de || !ate) return;
-    CUP_DE = de; CUP_ATE = ate; fetchCupons();
-  });
-  lucide.createIcons();
-}
+/* METAS saiu daqui no plano 159 (2026-08-03): virou a página metas.php +
+   app-metas.js, no estilo do Processos. Cupons foi junto, porque era sub-aba de
+   Metas. NÃO recrie aqui — seriam duas telas com o mesmo localStorage de meta
+   anual (`emaus-meta-anual`), divergindo sem ninguém perceber. */
 
 /* ====================== CLIENTES & VENDAS (Plano 062) — banco local (api/clientes.php), ao vivo, com drilldown ======================
    Fusão de Clientes+Vendas (reunião 2026-07-08): clique no cliente expande os pedidos dele
    (número+data); clique num pedido expande os itens. Nada filtra localmente — cada mudança de
    filtro/página/ordenação chama fetchClientes() no servidor (banco local SQLite, Plano 060/061). */
-let CLI_RECORTE = 'lista';        // 'lista' | 'atacado' — Top 20 virou seção própria (Plano 066), não é mais recorte
+let CLI_ATACADO = false;          // filtro Atacado (plano 160; era CLI_RECORTE, um toggle de string
+                                  // com um botão só e sem estado "Todos" visível na tela)
+let CLI_TOTAIS = null;            // agregados do recorte, vindos do endpoint (plano 160)
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
+let CLI_JAN = '';                 // preset ativo (plano 155). '' = nenhum = período COMPLETO,
+                                  // que é o estado inicial certo: a lista de clientes é histórica.
 let CLI_DE = null;                // 'YYYY-MM-DD' ou null (null = usa o mínimo disponível)
 let CLI_ATE = null;               // idem, teto
 let CLI_SORT = { key: 'ultima_compra', dir: -1 };   // default: mais recente primeiro (Plano 066); reusa a FORMA do helper de app-shared.js
@@ -711,7 +238,7 @@ async function fetchClientes() {
   CLI_EXPANDED = null; CLI_PED_EXPANDED = null;   // toda busca/filtro novo fecha qualquer drilldown aberto
   drawClientesTable();
   const qs = new URLSearchParams({
-    recorte: CLI_RECORTE,
+    recorte: CLI_ATACADO ? 'atacado' : 'lista',
     sort: CLI_SORT.key || 'ultima_compra',
     dir: CLI_SORT.dir === 1 ? 'asc' : 'desc',
     per: String(CLI_PER),
@@ -736,18 +263,16 @@ async function fetchClientes() {
   CLI_ROWS = j.rows || [];
   CLI_TOTAL = j.total || 0;
   CLI_WEBHOOK = j.webhook || null;
+  CLI_TOTAIS = j.totais || null;
   const whBadge = $('cli-webhook-badge');
   if (whBadge) {
     whBadge.innerHTML = (CLI_WEBHOOK && CLI_WEBHOOK.total === 0)
       ? '<span class="text-amber-400">pedidos ao vivo via webhook · webhook ainda sem pedidos gravados</span>'
       : `pedidos ao vivo via webhook · último ${frescorBadge(CLI_WEBHOOK ? Date.parse(CLI_WEBHOOK.ultimo + 'Z') : 0, 'pedido')}`;
   }
-  if (CLI_RANGE.min == null && j.range) {
-    CLI_RANGE = j.range;
-    const de = $('cli-de'), ate = $('cli-ate');
-    if (de && !de.value)  de.value  = CLI_RANGE.min || '';
-    if (ate && !ate.value) ate.value = CLI_RANGE.max || '';
-  }
+  // Os limites reais do banco chegam no 1º fetch e viram o valor inicial do
+  // Personalizado — sem eles o calendário abriria em branco.
+  if (CLI_RANGE.min == null && j.range) { CLI_RANGE = j.range; desenhaCliPeriodo(); }
   // Busca por número de pedido (reunião 2026-07-08): se o termo é só dígitos e
   // achou exatamente 1 cliente, abre ele direto e mira no pedido que bateu —
   // "buscar o número do pedido, o nome da pessoa, porque aí vai juntar".
@@ -779,37 +304,32 @@ async function fetchPedidosDeCliente(cid) {
 // localmente).
 function renderClientes() {
   $('ges-body').innerHTML = `
-    <div class="card rounded-2xl p-4 mb-3 border border-brand-blue/25">
-      <div class="flex items-center gap-2 mb-2">
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex items-center gap-2 mb-2.5">
         <i data-lucide="calendar" class="w-4 h-4 text-brand-blue"></i>
         <h3 class="font-display font-semibold text-white text-sm">Período</h3>
-        <span id="cli-range-hint" class="text-[11px] text-slate-500"></span>
+        <span id="cli-range-hint" class="text-[12px] text-slate-500"></span>
       </div>
-      <div class="flex flex-wrap gap-2 items-center">
-        <input id="cli-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/40">
-        <span class="text-slate-500 text-sm">até</span>
-        <input id="cli-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/40">
-        <button id="cli-range-reset" class="cursor-pointer px-3 py-1.5 rounded-lg text-slate-400 hover:text-white text-sm">período completo</button>
-      </div>
+      <div id="cli-periodo"></div>
     </div>
+    <div id="cli-totais" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
+    <p id="cli-criterio" class="text-[12px] text-slate-500 -mt-1 mb-3"></p>
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
         <h3 class="font-display font-semibold text-white text-sm">Clientes & Vendas</h3>
-        <span id="cli-count" class="text-[11px] text-slate-500"></span>
+        <span id="cli-count" class="text-[12px] text-slate-500"></span>
       </div>
-      <div class="flex flex-wrap gap-2 items-center mb-3">
-        <div class="flex gap-1">
-          <button id="cli-rec-atacado" data-cli="atacado" class="cli-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Atacado</button>
+      <div class="flex flex-wrap gap-2 items-center mb-2">
+        <div class="glass inline-flex p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
+          <button type="button" data-fil="todos"   class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Todos</button>
+          <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Atacado</button>
+          <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Sem comprar há tempo</button>
         </div>
-        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-slate-400 cursor-pointer select-none">
-          <input id="cli-inativo" type="checkbox" class="accent-brand-blue cursor-pointer">
-          Só inativos
-        </label>
-        <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[220px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="cli-export" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
+        <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[240px] min-h-11 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
       </div>
-      <p class="text-[11px] text-slate-500 mb-2">clique no cliente para <strong class="text-slate-400 font-medium">abrir a lista de pedidos</strong> (nº + data); clique num pedido para ver os <strong class="text-slate-400 font-medium">produtos</strong></p>
+      <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
@@ -818,20 +338,22 @@ function renderClientes() {
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
         <h3 class="font-display font-semibold text-white text-sm">Top 20 — quem mais gastou</h3>
+        <span class="text-[12px] text-slate-500">· sempre no histórico completo, independente dos filtros acima</span>
       </div>
       <div id="cli-top20"></div>
     </div>`;
 
-  document.querySelectorAll('.cli-btn').forEach((b) => b.addEventListener('click', () => {
-    CLI_RECORTE = (CLI_RECORTE === b.dataset.cli) ? 'lista' : b.dataset.cli;   // clicar de novo desliga
-    document.querySelectorAll('.cli-btn').forEach((x) => {
-      const on = x.dataset.cli === CLI_RECORTE;
-      x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-    });
-    CLI_PAGE = 1; fetchClientes();
+  /* Atacado e "Sem comprar há tempo" COMPÕEM (o backend já trata `inativo` como
+     filtro independente). "Todos" desliga os dois. Antes eram dois idiomas
+     diferentes — um botão-interruptor sem estado "off" visível e um checkbox. */
+  document.querySelectorAll('.cli-fil').forEach((b) => b.addEventListener('click', () => {
+    const f = b.dataset.fil;
+    if (f === 'todos') { CLI_ATACADO = false; CLI_INATIVO = false; }
+    else if (f === 'atacado') CLI_ATACADO = !CLI_ATACADO;
+    else CLI_INATIVO = !CLI_INATIVO;
+    CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
   }));
-  const inat = $('cli-inativo');
-  inat.addEventListener('change', () => { CLI_INATIVO = inat.checked; CLI_PAGE = 1; fetchClientes(); });
+  pintaCliFiltros();
 
   const busca = $('cli-busca');
   busca.addEventListener('input', () => {
@@ -839,20 +361,81 @@ function renderClientes() {
     _cliBuscaTimer = setTimeout(() => { CLI_BUSCA = busca.value.trim(); CLI_PAGE = 1; fetchClientes(); }, 300);
   });
 
-  const de = $('cli-de'), ate = $('cli-ate');
-  de.addEventListener('change',  () => { CLI_DE  = de.value  || null; CLI_PAGE = 1; fetchClientes(); });
-  ate.addEventListener('change', () => { CLI_ATE = ate.value || null; CLI_PAGE = 1; fetchClientes(); });
-  $('cli-range-reset').addEventListener('click', () => {
-    CLI_DE = null; CLI_ATE = null;
-    de.value = CLI_RANGE.min || ''; ate.value = CLI_RANGE.max || '';
-    CLI_PAGE = 1; fetchClientes();
-  });
+  desenhaCliPeriodo();
 
   $('cli-export').addEventListener('click', exportClientesCSV);
 
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
+}
+
+/* Pinta os chips e ESCREVE a legenda a partir do estado (plano 160).
+   A legenda é derivada, nunca texto fixo: filtro ligado sem explicação na tela era
+   metade da confusão desta aba. O critério de "Atacado" só existia num title= de
+   tooltip, e "inativo" não era explicado em lugar nenhum. */
+function pintaCliFiltros() {
+  const ativo = { todos: !CLI_ATACADO && !CLI_INATIVO, atacado: CLI_ATACADO, inativo: CLI_INATIVO };
+  document.querySelectorAll('.cli-fil').forEach((b) => {
+    const on = !!ativo[b.dataset.fil];
+    b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
+    b.classList.toggle('font-medium', on);   b.classList.toggle('text-slate-400', !on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const partes = [];
+  if (CLI_ATACADO) partes.push('<b>Atacado</b> = pessoa jurídica, ou quem levou 6 peças ou mais no período');
+  if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
+  const el = $('cli-legenda');
+  if (el) el.innerHTML = partes.length ? partes.join(' · ')
+    : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
+}
+
+/* Faixa de totais do recorte (plano 160). A aba se chama "Clientes & Vendas" e o
+   único agregado era "· N no filtro" — nenhum número de venda. */
+function drawCliTotais() {
+  const box = $('cli-totais'); if (!box) return;
+  const t = CLI_TOTAIS;
+  if (!t) { box.innerHTML = ''; return; }
+  const kpi = (rot, val, extra) => `<div class="card rounded-2xl p-4">
+    <div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div>
+    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5">${val}</div>
+    ${extra ? `<div class="text-[12px] text-slate-500 mt-0.5">${extra}</div>` : ''}
+  </div>`;
+  /* A diferença entre os dois critérios só aparece quando EXISTE. Mostrar
+     "R$ 0,00 aguardando" em todo carregamento seria ruído; mostrar nada quando há
+     R$ 15 mil de diferença é o que confundia quem comparava com a página Metas. */
+  const dif = (t.receita || 0) - (t.receita_paga || 0);
+  const notaPago = dif > 0.005 ? `${brl(t.receita_paga)} já pagos · ${brl(dif)} aguardando pagamento` : 'tudo pago';
+  box.innerHTML = kpi('Clientes no filtro', nf(t.clientes))
+    + kpi('Pedidos', nf(t.pedidos))
+    + kpi('Receita', brl(t.receita), notaPago)
+    + kpi('Ticket médio', brl(t.ticket));
+  const crit = $('cli-criterio');
+  if (crit) crit.innerHTML = 'Receita aqui conta todo pedido não cancelado, inclusive o que ainda aguarda pagamento. '
+    + 'A página <b>Metas</b> conta só o que já foi pago — é por isso que os dois números diferem.';
+}
+
+/* Seletor de período (plano 155). Esta tela é a única com `limpavel`: as outras
+   têm um preset natural (30 dias), esta não — a base de clientes é histórica e o
+   estado inicial correto é "tudo". O ✕ é a saída depois de escolher um preset. */
+function desenhaCliPeriodo() {
+  const box = $('cli-periodo'); if (!box) return;
+  /* Plano 160, decidido pelo operador: o período FILTRA a lista (quem comprou na
+     janela), com duas exceções que o endpoint trata — busca e "sem comprar há
+     tempo" ignoram o período. Ver a nota longa em api/clientes.php. */
+  box.innerHTML = periodoControl({ id: 'cli', valor: CLI_JAN, limpavel: true, modo: 'exato',
+    de: CLI_DE || CLI_RANGE.min, ate: CLI_ATE || CLI_RANGE.max,
+    nota: CLI_JAN
+      ? 'mostrando quem comprou no período · a busca ignora o período e acha qualquer cliente'
+      : 'mostrando o período completo' });
+  periodoBind(box, { id: 'cli', de: CLI_DE, ate: CLI_ATE, onChange: (v, r) => {
+    CLI_JAN = v;
+    if (!v)                  { CLI_DE = null; CLI_ATE = null; }              // ✕ -> período completo
+    else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
+    else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
+    CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
+  } });
+  if (window.lucide) lucide.createIcons();
 }
 
 // Seção Top 20 (Plano 066): read-only, sem drilldown, imune ao filtro corrente da lista.
@@ -871,7 +454,13 @@ async function fetchTop20() {
     <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
     <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
-  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
+  /* Avisar é mais barato — e mais honesto — do que fazer o Top 20 seguir o filtro:
+     ele é um ranking HISTÓRICO por decisão do plano 066, e mudá-lo mudaria o que a
+     seção significa. O defeito real era ignorar o filtro EM SILÊNCIO. */
+  const comFiltro = CLI_DE || CLI_ATE || CLI_ATACADO || CLI_INATIVO;
+  const aviso = comFiltro
+    ? '<p class="text-[12px] text-brand-amber mb-2">Você tem filtros ativos na lista acima — este ranking não os usa.</p>' : '';
+  el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
       <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
@@ -884,6 +473,8 @@ function drawClientesTable(estado) {
   const hint = $('cli-range-hint');
   if (hint && CLI_RANGE.min) hint.textContent = `· dados de ${dmy(CLI_RANGE.min)} até ${dmy(CLI_RANGE.max)}`;
   if ($('cli-count')) $('cli-count').textContent = CLI_LOADING ? '· carregando…' : `· ${nf(CLI_TOTAL)} no filtro`;
+
+  drawCliTotais();
 
   const tbl = $('cli-table');
   if (estado === 'awaiting') { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Banco de clientes ainda não publicado no servidor.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
@@ -975,18 +566,26 @@ function drawClientesTable(estado) {
   // (não reordena localmente).
   bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
   drawCliPager();
+  fetchTop20();   // redesenha para o aviso de "ignora os filtros" acompanhar o estado
   lucide.createIcons();
 }
 
 // Cor por situação (reunião 2026-07-08: a tag de pedido em Vendas era sempre
 // cinza — não diferenciava pago/cancelado/pendente). Heurística por nome —
 // mesma lista de valores já observada em `loja_analyze.py`/export.
+/* Plano 160: a cor do chip agora ESPELHA o `PEDIDO_PAGO_SQL` de inc/clientes_db.php,
+   que é a definição de venda paga do painel inteiro:
+     cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'
+   Antes, verde exigia casar /pago|aprovad|conclu/ — então "Pedido Entregue",
+   "Pedido Enviado" e "Faturado", que CONTAM como pagos nos totais, apareciam em
+   âmbar, a cor de "aguardando". A tela contradizia o próprio número que exibia.
+   Se o predicado mudar em clientes_db.php, mude aqui junto. */
 function sitColor(situacao, cancelado) {
   if (cancelado) return C.red;
   const s = String(situacao || '').toLowerCase();
-  if (/cancelad/.test(s)) return C.red;
-  if (/pago|aprovad|conclu/.test(s)) return C.green;
-  return C.amber;   // aguardando pagamento, em separação, etc.
+  if (s.includes('ancelad')) return C.red;
+  if (s.includes('agamento')) return C.amber;   // "Aguardando pagamento", "Pagamento devolvido/em análise"
+  return C.green;                                // o que sobra é o conjunto que o painel conta como pago
 }
 
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
@@ -994,7 +593,16 @@ function sitColor(situacao, cancelado) {
 function pedidosDoClienteHtml(cid) {
   if (!CLI_PEDIDOS_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando pedidos…</p>';
   const pedidos = CLI_PEDIDOS_CACHE.get(cid);
-  if (!pedidos.length) return '<p class="text-xs text-slate-500 py-2">Sem pedidos no período total.</p>';
+  if (!pedidos.length) return '<p class="text-xs text-slate-500 py-2">Sem pedidos registrados.</p>';
+  /* Plano 160: o endpoint `?pedidos_de=` NÃO recebe de/ate, então esta lista é o
+     histórico COMPLETO do cliente — enquanto a linha da tabela mostra o período
+     filtrado. Dois números diferentes sem explicação é mais um motivo de confusão,
+     então a frase diz qual é qual. */
+  const naoCancelados = pedidos.filter((p) => !p.cancelado);
+  const cabecalho = `<p class="text-[12px] text-slate-400 mb-1.5">Histórico completo deste cliente:
+     ${nf(pedidos.length)} pedido${pedidos.length === 1 ? '' : 's'}
+     · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}
+     · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}</p>`;
   const rows = pedidos.map((p) => {
     const aberto = CLI_PED_EXPANDED === p.numero;
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
@@ -1005,7 +613,7 @@ function pedidosDoClienteHtml(cid) {
     if (!aberto) return main;
     return main + `<tr class="bg-ink-800/40"><td colspan="4" class="px-3 pb-2 pt-1">${itensDoPedidoHtml(p)}</td></tr>`;
   }).join('');
-  return `<table class="w-full text-sm">
+  return cabecalho + `<table class="w-full text-sm">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-1.5 pr-4 font-medium">Pedido</th><th class="pb-1.5 pr-4 font-medium">Data</th>
       <th class="pb-1.5 pr-4 font-medium">Situação</th><th class="pb-1.5 font-medium">Total</th></tr></thead>
@@ -1043,7 +651,7 @@ function itensDoPedidoHtml(p) {
 
 function drawCliPager() {
   const wrap = $('cli-pager'); if (!wrap) return;
-  const pages = (CLI_RECORTE === 'top20') ? 1 : Math.max(1, Math.ceil(CLI_TOTAL / CLI_PER));
+  const pages = Math.max(1, Math.ceil(CLI_TOTAL / CLI_PER));   // 'top20' saiu: nunca era atribuído (plano 066)
   if (pages <= 1) { wrap.innerHTML = ''; return; }
   const btn = (label, page, on, dis) =>
     `<button class="cli-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
@@ -1071,7 +679,7 @@ async function exportClientesCSV() {
   const per = 200;
   for (let page = 1; page <= 200; page++) {           // teto de segurança: 200×200 = 40.000 linhas
     const qs = new URLSearchParams({
-      recorte: CLI_RECORTE, sort: CLI_SORT.key || 'ultima_compra',
+      recorte: CLI_ATACADO ? 'atacado' : 'lista', sort: CLI_SORT.key || 'ultima_compra',
       dir: CLI_SORT.dir === 1 ? 'asc' : 'desc', per: String(per), page: String(page),
     });
     if (CLI_INATIVO) qs.set('inativo', '1');
@@ -1081,7 +689,7 @@ async function exportClientesCSV() {
     const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
     if (!j || !j.ok || !j.rows.length) break;
     rows.push(...j.rows);
-    if (rows.length >= j.total || j.rows.length < per || CLI_RECORTE === 'top20') break;
+    if (rows.length >= j.total || j.rows.length < per) break;
   }
   const cols = [
     ['Cliente', (c) => c.nome || ''],
@@ -1102,7 +710,7 @@ async function exportClientesCSV() {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `clientes-${CLI_RECORTE}${CLI_INATIVO ? '-inativos' : ''}.csv`;
+  a.href = url; a.download = `clientes-${CLI_ATACADO ? 'atacado' : 'lista'}${CLI_INATIVO ? '-inativos' : ''}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
   btn.textContent = label; btn.disabled = false;
@@ -1204,30 +812,80 @@ function drawTrafego() {
     return;
   }
   const wins = d.windows || {};
-  if (!wins[GA4_WIN]) GA4_WIN = Object.keys(wins)[0] || '30d';
-  const w = wins[GA4_WIN] || {};
-  const cats = w.categorias || [];
-  const inCat = (r) => !GA4_CAT || (r.cats || []).includes(GA4_CAT);
+  /* 'custom' não tem janela própria no ga4.json — os quadrantes vêm prontos do
+     collector, por janela fixa. Ele lê a de 30d, e a ressalva do modo
+     'aproximado' é o que impede a tela de mentir sobre isso. */
+  if (GA4_WIN !== 'custom' && !wins[GA4_WIN]) GA4_WIN = wins['30d'] ? '30d' : (Object.keys(wins)[0] || '30d');
+  const w = wins[GA4_WIN === 'custom' ? '30d' : GA4_WIN] || {};
+  const arv = w.categorias_arvore || [];
+  /* `cat_ids` (plano 157) traz o nó E os ancestrais, então filtrar por uma MÃE já
+     inclui as filhas sem caminhar a árvore aqui. O fallback para `cats` existe
+     porque o ga4.json e o front sobem por canais de deploy DIFERENTES: um front
+     novo pode encontrar um JSON antigo. */
+  const inCat = (r) => !GA4_CAT || (r.cat_ids || []).includes(GA4_CAT) || (r.cats || []).includes(GA4_CAT);
   const mv = (w.muito_visto_pouco_vendido || []).filter(inCat);
   const bc = (w.boa_conversao_pouca_visibilidade || []).filter(inCat);
   const cross = (w.cross || []).filter(inCat);
-  const catBtns = cats.map((c) => `<button data-cat="${esc(c.categoria)}" class="gcat-btn shrink-0 card rounded-xl px-3 py-2 text-left cursor-pointer hover:ring-1 hover:ring-brand-blue/40 ${GA4_CAT === c.categoria ? 'ring-1 ring-brand-blue bg-brand-blue/10' : ''}">
-    <p class="text-xs font-medium text-white">${esc(c.categoria)}</p>
-    <p class="text-[11px] text-slate-400 tnum">${nBR(c.views)} visitas · ${nBR(c.sold)} vendas · conv ${c.conv_rate}%</p>
-  </button>`).join('');
-  const winBtns = ['7d', '14d', '30d', '60d', '90d'].filter((k) => wins[k]).map((k) =>
-    `<button data-gwin="${k}" class="gwin-btn cursor-pointer px-3 py-1.5 text-xs rounded-lg ${k === GA4_WIN ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${k}</button>`).join('');
+  const raizes = arv.filter((n) => !n.pai).slice(0, 8);
+  const filhasDe = (id) => arv.filter((n) => n.pai === id).sort((a, b) => b.conv_rate - a.conv_rate);
+  const nomeDe = (id) => (arv.find((n) => n.id === id) || {}).nome || id;
+
+  const campeao = (n) => n.top_conversao ? `<p class="pl-3 pb-2 text-[12px] text-slate-500">
+      melhor conversão aqui: <a href="${esc(LOJA_URL + n.top_conversao.page)}" target="_blank" rel="noopener noreferrer"
+      class="text-slate-300 hover:text-brand-blue underline-offset-2 hover:underline">${esc(n.top_conversao.nome)}</a>
+      · ${n.top_conversao.conv_rate}% (${nBR(n.top_conversao.sold)} ${n.top_conversao.sold === 1 ? 'venda' : 'vendas'} em ${nBR(n.top_conversao.views)} visitas)</p>` : '';
+
+  const linhaFilha = (n) => `
+    <button type="button" data-cat="${esc(n.id)}"
+      class="gcat-btn w-full text-left min-h-11 flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-ink-700/40 ${GA4_CAT === n.id ? 'bg-brand-blue/10 ring-1 ring-brand-blue' : ''}">
+      <span class="flex-1 min-w-0 text-sm text-slate-200 truncate">${esc(n.nome)}</span>
+      <span class="text-[12px] text-slate-500 tnum shrink-0">${nBR(n.produtos)} prod · ${nBR(n.views)} visitas · ${nBR(n.sold)} vendas</span>
+      <span class="text-sm font-semibold tnum shrink-0 w-16 text-right ${n.conv_rate >= 1 ? 'text-brand-green' : 'text-slate-400'}">${n.conv_rate}%</span>
+    </button>${campeao(n)}`;
+
+  const blocoRaiz = (n) => {
+    const kids = filhasDe(n.id);
+    const aberta = GA4_CAT_ABERTA === n.id;
+    return `<div class="card rounded-2xl overflow-hidden">
+      <button type="button" data-abre="${esc(n.id)}"
+        class="gcat-head w-full text-left min-h-11 flex items-center gap-3 px-4 py-3 hover:bg-ink-700/30 cursor-pointer">
+        <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-slate-500 shrink-0"></i>
+        <span class="flex-1 min-w-0 font-medium text-white truncate">${esc(n.nome)}</span>
+        <span class="text-[12px] text-slate-500 tnum shrink-0">${nBR(n.produtos)} produtos · ${nBR(n.views)} visitas · ${nBR(n.sold)} vendas</span>
+      </button>
+      ${aberta ? `<div class="border-t border-line px-1 pb-1">
+        ${kids.length ? kids.map(linhaFilha).join('')
+                      : '<p class="px-3 py-2 text-sm text-slate-500">Sem subcategoria com tráfego nesta janela.</p>'}
+        ${n.direto ? `<button type="button" data-cat="${esc(n.id)}"
+           class="gcat-btn w-full text-left min-h-11 flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-ink-700/40 border-t border-line/60 ${GA4_CAT === n.id ? 'bg-brand-blue/10 ring-1 ring-brand-blue' : ''}">
+           <span class="flex-1 text-sm text-slate-400 italic">só em ${esc(n.nome)}, sem subcategoria</span>
+           <span class="text-[12px] text-slate-500 tnum">${nBR(n.direto)} produto${n.direto === 1 ? '' : 's'}</span>
+         </button>` : ''}
+      </div>` : ''}
+    </div>`;
+  };
   const sug = sugestoesTrafego(cross);
 
   $('ges-body').innerHTML = `
-    <div class="flex flex-wrap items-center gap-2 mb-3">
-      <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${winBtns}</div>
-      <p class="text-[11px] text-slate-500 ml-1 w-full sm:w-auto">visitas do site (GA4) × vendas da Loja, na janela</p>
+    <div class="mb-3">${periodoControl({
+      id: 'ga4', valor: GA4_WIN, de: GA4_DE, ate: GA4_ATE, modo: 'aproximado',
+      nota: 'visitas do site (GA4) × vendas da Loja, na janela',
+    })}</div>
+    ${raizes.length ? `
+    <div class="flex items-center gap-2 mb-2">
+      <i data-lucide="folder-tree" class="w-4 h-4 text-brand-blue"></i>
+      <h3 class="font-display font-semibold text-white text-sm">Categorias</h3>
+      <span class="text-[12px] text-slate-500">clique para abrir as subcategorias</span>
+      ${GA4_CAT ? `<button id="gtraf-cat-clear" class="ml-auto min-h-11 px-3 text-sm rounded-lg text-slate-400 hover:text-white cursor-pointer">Limpar filtro: ${esc(nomeDe(GA4_CAT))}</button>` : ''}
     </div>
-    ${cats.length ? `<div class="flex gap-2 overflow-x-auto pb-1 mb-1" id="gtraf-cats">${catBtns}
-      ${GA4_CAT ? `<button id="gtraf-cat-clear" class="shrink-0 px-3 py-2 text-xs rounded-xl text-slate-400 hover:text-white cursor-pointer">Todas</button>` : ''}
-    </div>
-    <p class="text-[11px] text-slate-600 mb-3">categorias não são exclusivas — um produto pode contar em mais de uma.</p>` : ''}
+    <div class="space-y-2 mb-2" id="gtraf-cats">${raizes.map(blocoRaiz).join('')}</div>
+    <p class="text-[12px] text-slate-500 mb-4">
+      Um produto pode estar em várias categorias ao mesmo tempo — uma camiseta oversized masculina em promoção
+      conta em Masculino, Camisetas e Outlet. Por isso a soma das categorias supera o total de
+      <b>${nBR((w.soma_supera_total || {}).produtos_no_cross || cross.length)}</b> produtos com tráfego.
+      A conversão aparece nas subcategorias, onde é comparável: a da categoria-mãe é a média de tudo que está dentro dela.
+      Só entram produtos com pelo menos 30 visitas na janela.
+    </p>` : ''}
     <h3 class="font-display font-semibold text-white text-sm mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões</h3>
     <div class="grid md:grid-cols-2 gap-3">
       <div class="card rounded-2xl p-4 min-w-0">
@@ -1262,8 +920,17 @@ function drawTrafego() {
     </details>
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
 
-  document.querySelectorAll('.gwin-btn').forEach((b) => b.addEventListener('click', () => { GA4_WIN = b.dataset.gwin; drawTrafego(); }));
-  document.querySelectorAll('.gcat-btn').forEach((b) => b.addEventListener('click', () => { GA4_CAT = (GA4_CAT === b.dataset.cat) ? null : b.dataset.cat; drawTrafego(); }));
+  periodoBind($('ges-body'), { id: 'ga4', de: GA4_DE, ate: GA4_ATE,
+    onChange: (v, r) => { GA4_WIN = v; GA4_DE = r.de; GA4_ATE = r.ate; drawTrafego(); } });
+  document.querySelectorAll('.gcat-head').forEach((b) => b.addEventListener('click', () => {
+    GA4_CAT_ABERTA = (GA4_CAT_ABERTA === b.dataset.abre) ? null : b.dataset.abre;
+    drawTrafego();
+  }));
+  document.querySelectorAll('.gcat-btn').forEach((b) => b.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;   // o link do produto campeão abre o site, não filtra
+    GA4_CAT = (GA4_CAT === b.dataset.cat) ? null : b.dataset.cat;
+    drawTrafego();
+  }));
   const catClear = $('gtraf-cat-clear');
   if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });
   document.querySelectorAll('.gtraf-exp').forEach((b) => b.addEventListener('click', () => toggleTrafVariacoes(b)));

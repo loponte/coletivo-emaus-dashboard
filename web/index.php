@@ -1,6 +1,6 @@
 <?php require __DIR__ . "/inc/guard.php"; $me = require_role("organico"); ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,11 +17,6 @@
   <link rel="stylesheet" href="theme.css" />
 </head>
 <body class="font-sans text-slate-200 antialiased">
-  <!-- Aurora animada (fundo que o Liquid Glass refrata) -->
-  <div id="aurora" aria-hidden="true">
-    <span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span>
-  </div>
-  <div id="stars" aria-hidden="true"></div>
 
   <div class="flex min-h-screen">
 
@@ -70,27 +65,9 @@
               <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
-              <!-- period selector (desktop) -->
-              <div class="hidden lg:inline-flex glass rounded-xl p-1 shrink-0" role="tablist" aria-label="Período">
-                <button data-window="7d"  class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">7d</button>
-                <button data-window="14d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">14d</button>
-                <button data-window="30d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">30d</button>
-                <button data-window="60d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">60d</button>
-                <button data-window="90d" class="period-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">90d</button>
-              </div>
+              <div id="periodo" class="shrink-0"></div>
               <!-- account chip (telas grandes) -->
-              <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início"
-                 class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5 hover:ring-2 hover:ring-brand-blue/30 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
-                <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
-                <div class="leading-tight">
-                  <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
-                  <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
-                </div>
-              </a>
-              <!-- toggle tema -->
-              <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro">
-                <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
-              </button>
+              <?= user_chip($me) ?>
               <!-- logout -->
               <a href="api/logout.php" id="logout-btn"
                  class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
@@ -98,16 +75,6 @@
                 <i data-lucide="log-out" class="w-4 h-4"></i>
                 <span class="hidden md:inline">Sair</span>
               </a>
-            </div>
-          </div>
-          <!-- linha 2 (mobile): seletor de período full-width -->
-          <div class="lg:hidden pb-3">
-            <div class="glass flex w-full p-1 rounded-xl" role="tablist" aria-label="Período">
-              <button data-window="7d"  class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">7d</button>
-              <button data-window="14d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">14d</button>
-              <button data-window="30d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">30d</button>
-              <button data-window="60d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">60d</button>
-              <button data-window="90d" class="period-btn flex-1 text-center cursor-pointer py-2 text-sm rounded-lg text-slate-400">90d</button>
             </div>
           </div>
         </div>
@@ -118,19 +85,22 @@
 
         <!-- 1. VISÃO GERAL -->
         <section id="sec-overview" class="scroll-mt-24 space-y-4">
+          <!-- Plano 156: a identidade da CONTA ANALISADA mora dentro da página que a
+               analisa. O topo direito passou a ser de quem está LOGADO (user_chip). -->
+          <div class="flex items-center gap-3">
+            <div class="grid place-items-center w-11 h-11 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0">
+              <img id="acc-pic" alt="Foto do perfil da conta" class="brand-logo w-full h-full object-contain" />
+            </div>
+            <div class="leading-tight">
+              <p class="text-base font-semibold text-white" id="acc-name">@coletivo_emaus</p>
+              <p class="text-[12px] text-slate-400 tnum" id="acc-followers">—</p>
+            </div>
+          </div>
           <div class="flex items-center gap-2">
             <i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
             <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral do período</h2>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-sm">
-            <span class="text-slate-400">ou intervalo:</span>
-            <input id="org-de" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-            <span class="text-slate-500">→</span>
-            <input id="org-ate" type="date" class="bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-            <button id="org-range-apply" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25">Aplicar</button>
-            <button id="org-range-clear" class="cursor-pointer px-3 py-1.5 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white hidden">Limpar</button>
-            <span id="org-range-note" class="text-xs text-brand-amber"></span>
-          </div>
+          <p id="org-range-note" class="text-[12px] text-brand-amber"></p>
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="kpi-cards"></div>
           <div class="card rounded-2xl p-5">
             <div class="flex items-center justify-between mb-4">
@@ -305,14 +275,7 @@
           <div class="space-y-3" id="recs"></div>
         </section>
 
-        <!-- 10. ROTEIROS -->
-        <section id="sec-scripts" class="scroll-mt-24 space-y-4">
-          <div class="flex items-center gap-2">
-            <i data-lucide="clapperboard" class="w-5 h-5 text-brand-cyan"></i>
-            <h2 class="font-display text-lg font-semibold text-white">10 · Roteiros — no padrão dos melhores vídeos de mensagem</h2>
-          </div>
-          <div class="space-y-5" id="scripts"></div>
-        </section>
+        <!-- 10. ROTEIROS — oculta no plano 158; ver a nota em app-organico.js -->
 
         <footer class="pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line">
           <p id="gaps-note" class="max-w-3xl mx-auto leading-relaxed"></p>

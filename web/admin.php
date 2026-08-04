@@ -3,7 +3,7 @@ require __DIR__ . '/inc/guard.php';
 $me   = require_role('admin');
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,22 +17,24 @@ $me   = require_role('admin');
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
   <style>
-    .inp{ width:100%; background:rgba(255,255,255,.05); border:1px solid var(--line,rgba(255,255,255,.12));
-          border-radius:10px; padding:9px 12px; font-size:14px; color:#e2e8f0; outline:none; }
-    .inp:focus{ border-color:#3b82f6; }
-    html.light .inp{ background:#fff; color:#0b1220; border-color:rgba(15,23,42,.14); }
+    /* Plano 154: tema claro único. Estas regras eram escuras na base com um
+       `html.light` sobrescrevendo; a variante deixou de existir, então o valor
+       claro virou a base. As cores de badge eram texto CLARO sobre fundo
+       translúcido (#c4b5fd etc.) — sobre branco ficariam ilegíveis; agora usam o
+       mesmo tom da paleta `brand`, que passa 4,5:1. */
+    .inp{ width:100%; background:#fff; border:1px solid var(--hairline);
+          border-radius:10px; padding:9px 12px; font-size:14px; color:#14122b; outline:none; }
+    .inp:focus{ border-color:#5b4be0; }
     .badge{ font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; }
-    .b-admin{ background:rgba(139,92,246,.18); color:#c4b5fd; }
-    .b-analitico{ background:rgba(59,130,246,.18); color:#93c5fd; }
-    .b-loja{ background:rgba(16,185,129,.18); color:#6ee7b7; }
-    .b-social{ background:rgba(236,72,153,.18); color:#f9a8d4; }
-    .b-membro{ background:rgba(148,163,184,.18); color:#cbd5e1; }
-    .b-ficha{ background:rgba(245,158,11,.18); color:#fcd34d; }
+    .b-admin{ background:rgba(109,40,217,.12); color:#6d28d9; }
+    .b-analitico{ background:rgba(91,75,224,.12); color:#5b4be0; }
+    .b-loja{ background:rgba(4,120,87,.12); color:#047857; }
+    .b-social{ background:rgba(190,24,93,.12); color:#be185d; }
+    .b-membro{ background:rgba(107,113,146,.14); color:#6b7192; }
+    .b-ficha{ background:rgba(180,83,9,.12); color:#b45309; }
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
-  <div id="aurora" aria-hidden="true"><span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span></div>
-  <div id="stars" aria-hidden="true"></div>
 
   <div class="flex min-h-screen">
     <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen">
@@ -61,7 +63,7 @@ $me   = require_role('admin');
           </div>
           <div class="ml-auto flex items-center gap-2">
             <button id="btn-add" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i><span class="hidden sm:inline">Adicionar</span></button>
-            <button id="theme-toggle" class="glass rounded-xl p-2 text-slate-300 hover:text-white" title="Tema"><span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span></button>
+            <?= user_chip($me) ?>
             <a href="api/logout.php" class="glass inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">Sair</span></a>
           </div>
         </div>

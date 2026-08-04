@@ -2,7 +2,7 @@
    SEM login. Lê ?id=&t= da URL (client-side) e fala com api/op.php.
    Mesmo docroot do painel → reusa theme.css/tailwind-config.js/assets. */ ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,15 +17,19 @@
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
   <style>
-    .inp{ width:100%; background:rgba(255,255,255,.04); border:1px solid var(--line,rgba(255,255,255,.10));
-          border-radius:12px; padding:12px 14px; font-size:16px; color:#e2e8f0; outline:none; }
-    .opt-btn{ width:100%; text-align:left; border:1px solid var(--line,rgba(255,255,255,.12));
-              border-radius:12px; padding:14px 16px; font-size:16px; color:#cbd5e1; background:rgba(255,255,255,.03);
+    /* Plano 154: tema claro único. Tela de bipe do chão de fábrica, usada em
+       celular — contraste aqui não é estética, é conseguir ler sob luz de galpão.
+       `var(--line, …)` saiu: `--line` nunca foi definido (o token é `--hairline`),
+       então o fallback escuro era o que valia sempre. */
+    .inp{ width:100%; background:#fff; border:1px solid var(--hairline);
+          border-radius:12px; padding:12px 14px; font-size:16px; color:#14122b; outline:none; }
+    .opt-btn{ width:100%; text-align:left; border:1px solid var(--hairline);
+              border-radius:12px; padding:14px 16px; font-size:16px; color:#4a5170; background:#fff;
               cursor:pointer; display:flex; align-items:center; gap:10px; min-height:52px; }
-    .opt-btn.active{ border-color:#3b82f6; background:rgba(59,130,246,.16); color:#fff; }
+    .opt-btn.active{ border-color:#5b4be0; background:rgba(91,75,224,.10); color:#5b4be0; font-weight:600; }
     .opt-btn:disabled{ opacity:.55; cursor:default; }
     .btn-primary{ width:100%; border-radius:12px; padding:14px 16px; font-size:16px; font-weight:600; color:#fff;
-                  background:#2563eb; cursor:pointer; min-height:52px; }
+                  background:#5b4be0; cursor:pointer; min-height:52px; }
     .btn-primary:disabled{ opacity:.5; cursor:not-allowed; }
   </style>
 </head>

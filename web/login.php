@@ -8,7 +8,7 @@ if ($me) { header('Location: ' . default_page_for($me['role'])); exit; }
 $googleId = '';   // '' = só login por e-mail (botão Google + script GIS não são renderizados)
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -23,24 +23,25 @@ $googleId = '';   // '' = só login por e-mail (botão Google + script GIS não 
   <link rel="stylesheet" href="theme.css" />
   <?php if ($googleId): ?><script src="https://accounts.google.com/gsi/client" async defer></script><?php endif; ?>
   <style>
-    .inp{ width:100%; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12);
-          border-radius:12px; padding:12px 14px; font-size:15px; color:#e2e8f0; outline:none; transition:.15s; }
-    .inp:focus{ border-color:#3b82f6; background:rgba(59,130,246,.07); }
+    /* Plano 154: tema claro único. Esta é a PRIMEIRA tela do painel — os tons
+       claros de texto (#e2e8f0, #cbd5e1, #fca5a5) eram para fundo quase preto e
+       sobre o canvas claro sumiriam. Trocados pela paleta de brand. */
+    .inp{ width:100%; background:#fff; border:1px solid var(--hairline);
+          border-radius:12px; padding:12px 14px; font-size:15px; color:#14122b; outline:none; transition:.15s; }
+    .inp:focus{ border-color:#5b4be0; background:rgba(91,75,224,.04); }
     .code-inp{ letter-spacing:.5em; text-align:center; font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; }
     .btn{ width:100%; border-radius:12px; padding:12px 16px; font-weight:600; font-size:15px; cursor:pointer;
           transition:.15s; display:flex; align-items:center; justify-content:center; gap:8px; }
-    .btn-primary{ background:#3b82f6; color:#fff; } .btn-primary:hover{ background:#2f73e6; }
+    .btn-primary{ background:#5b4be0; color:#fff; } .btn-primary:hover{ background:#4a3bcc; }
     .btn-primary:disabled{ opacity:.55; cursor:not-allowed; }
-    .btn-ghost{ background:rgba(255,255,255,.05); color:#cbd5e1; border:1px solid rgba(255,255,255,.12); }
-    .btn-ghost:hover{ color:#fff; background:rgba(255,255,255,.09); }
+    .btn-ghost{ background:#fff; color:#4a5170; border:1px solid var(--hairline); }
+    .btn-ghost:hover{ color:#14122b; background:rgba(91,75,224,.06); }
     .msg{ font-size:13px; border-radius:10px; padding:9px 12px; margin-top:4px; display:none; }
-    .msg.err{ display:block; background:rgba(239,68,68,.12); color:#fca5a5; border:1px solid rgba(239,68,68,.25); }
-    .msg.ok{ display:block; background:rgba(16,185,129,.12); color:#6ee7b7; border:1px solid rgba(16,185,129,.25); }
+    .msg.err{ display:block; background:rgba(220,38,38,.08); color:#dc2626; border:1px solid rgba(220,38,38,.22); }
+    .msg.ok{ display:block; background:rgba(4,120,87,.08); color:#047857; border:1px solid rgba(4,120,87,.22); }
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased min-h-screen grid place-items-center px-4">
-  <div id="aurora" aria-hidden="true"><span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span></div>
-  <div id="stars" aria-hidden="true"></div>
 
   <main class="w-full max-w-sm">
     <div class="lg-strong rounded-3xl p-7 sm:p-8">

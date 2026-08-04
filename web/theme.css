@@ -1,178 +1,143 @@
-/* theme.css — Liquid Glass + aurora + light/dark, compartilhado pelas 3 páginas
-   (Orgânico · Anúncios · Loja Integrada). Extraído do index.html sem alterações visuais. */
+/* theme.css — tema CLARO ÚNICO, compartilhado por todas as páginas do painel.
+   Plano 154 (2026-08-03), decisão do operador: "deixar o layout apenas no tema claro".
+
+   O que saiu, e por quê:
+   - a variante `html.light`, que reescrevia cada token com !important. Ela já tinha
+     causado dois defeitos no ar (texto branco sobre branco no hover, campo cinza-chumbo
+     dentro de card branco), porque cada componente novo nascia devendo um retinte.
+     Agora não há variante para esquecer: o que está aqui é o tema.
+   - a aurora animada, as partículas e o `backdrop-filter` do Liquid Glass. O vidro
+     existia para refratar a aurora; sem aurora ele só custava GPU em ~20 cards por página.
+
+   A escala `ink` (tailwind-config.js) é PROFUNDIDADE, não luminosidade:
+   900 = canvas … 500 = tinta mais forte. */
+
 :root {
-  /* Plano 118: roxo-escuro minimalista. Fundo quase preto com tom arroxeado;
-     vidro chapado; brilho só onde há significado (nav ativa, alertas). */
-  --bg: #080511; --scroll: #241b38; --nav-active: #fff; --hairline: rgba(255,255,255,0.06);
-  /* aurora — presente, mas discreta: dá profundidade sem competir com os números */
-  --aur-base: #080511;
-  --aur-1: rgba(124,58,237,0.26); --aur-2: rgba(76,29,149,0.20);
-  --aur-3: rgba(139,92,246,0.16); --aur-4: rgba(88,28,135,0.22);
-  /* superfícies — quase opacas, saturação e brilho perto do neutro */
-  --lg-blur: 16px; --lg-sat: 130%; --lg-bri: 1.02;
-  --lg-fill-a: rgba(160,140,220,0.06); --lg-fill-b: rgba(255,255,255,0.02);
-  --lgst-a: rgba(14,10,26,0.86); --lgst-b: rgba(10,7,20,0.90);
-  --lgs-a: rgba(19,14,33,0.82); --lgs-b: rgba(15,11,27,0.86);
-  --lg-rim-top: rgba(190,175,235,0.20); --lg-rim-bot: rgba(139,92,246,0.05);
-  --lg-sheen: rgba(200,185,240,0.04);
-  --lg-shadow: 0 12px 32px -20px rgba(0,0,0,0.80);
-  --lg-inset: rgba(200,185,240,0.07); --lg-glow: rgba(139,92,246,0.07);
-  color-scheme: dark;
-}
-html.light {
-  --bg: #e9eef8; --scroll: #c3ccdb; --nav-active: #0b1220; --hairline: rgba(15,23,42,0.10);
-  /* aurora (claro) — mais saturado e visível */
-  --aur-base: #eaeef8;
-  --aur-1: rgba(139,92,246,0.46); --aur-2: rgba(59,130,246,0.44);
-  --aur-3: rgba(236,72,153,0.40); --aur-4: rgba(34,211,238,0.42);
-  /* Liquid Glass — claro (BEM evidente) */
-  --lg-blur: 22px; --lg-sat: 200%; --lg-bri: 1.10;
-  --lg-fill-a: rgba(255,255,255,0.55); --lg-fill-b: rgba(255,255,255,0.26);
-  --lgst-a: rgba(255,255,255,0.78); --lgst-b: rgba(255,255,255,0.60);
-  --lgs-a: rgba(255,255,255,0.72); --lgs-b: rgba(255,255,255,0.55);
-  --lg-rim-top: rgba(255,255,255,0.98); --lg-rim-bot: rgba(255,255,255,0.30);
-  --lg-sheen: rgba(255,255,255,0.70);
-  --lg-shadow: 0 18px 46px -20px rgba(30,41,59,0.40);
-  --lg-inset: rgba(255,255,255,0.90); --lg-glow: rgba(255,255,255,0.30);
+  --bg: #f4f6fc;                       /* canvas: branco com um frio lavanda, para o card branco subir */
+  --surface: #ffffff;
+  --scroll: #d5d9ea;
+  --nav-active: #14122b;
+  --hairline: rgba(20,18,43,0.09);
+  /* duas camadas de propósito: a de 1px dá contato, a espalhada dá elevação.
+     Uma só sombra ou fica dura ou fica frouxa. */
+  --card-shadow: 0 1px 2px rgba(20,18,43,.05), 0 8px 24px -14px rgba(20,18,43,.18);
   color-scheme: light;
 }
+
 html, body { overflow-x: clip; }
-body { min-height: 100vh; background: var(--aur-base); }
-
-/* ===== Aurora animada (a luz que o vidro refrata) ===== */
-#aurora { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-#aurora span { position: absolute; border-radius: 50%; filter: blur(64px); opacity: .92; will-change: transform; }
-.aur-a { width: 48vw; height: 48vw; left: -8vw; top: -8vw;  background: radial-gradient(circle at 35% 35%, var(--aur-1), transparent 70%); animation: drift1 27s ease-in-out infinite alternate; }
-.aur-b { width: 52vw; height: 52vw; right:-12vw; top: -12vw; background: radial-gradient(circle at 60% 40%, var(--aur-2), transparent 70%); animation: drift2 33s ease-in-out infinite alternate; }
-.aur-c { width: 46vw; height: 46vw; left:  8vw; bottom:-18vw; background: radial-gradient(circle at 50% 50%, var(--aur-3), transparent 70%); animation: drift3 30s ease-in-out infinite alternate; }
-.aur-d { width: 40vw; height: 40vw; right:  2vw; bottom:-12vw; background: radial-gradient(circle at 50% 50%, var(--aur-4), transparent 70%); animation: drift1 38s ease-in-out infinite alternate-reverse; }
-@keyframes drift1 { from { transform: translate3d(0,0,0) scale(1);    } to { transform: translate3d(6vw,4vw,0) scale(1.12);  } }
-@keyframes drift2 { from { transform: translate3d(0,0,0) scale(1.05); } to { transform: translate3d(-5vw,6vw,0) scale(0.96); } }
-@keyframes drift3 { from { transform: translate3d(0,0,0) scale(1);    } to { transform: translate3d(4vw,-5vw,0) scale(1.1); } }
-
-/* ===== Partículas sutis (só dark) — estilo nebulosa da referência ===== */
-#stars { position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background-image:
-    radial-gradient(1.5px 1.5px at 12% 18%, rgba(196,210,255,0.9), transparent),
-    radial-gradient(1.5px 1.5px at 78% 10%, rgba(255,180,232,0.85), transparent),
-    radial-gradient(1px 1px   at 33% 64%, rgba(150,225,255,0.85), transparent),
-    radial-gradient(1.5px 1.5px at 88% 52%, rgba(190,170,255,0.9), transparent),
-    radial-gradient(1px 1px   at 58% 30%, rgba(255,255,255,0.7),  transparent),
-    radial-gradient(1.5px 1.5px at 22% 84%, rgba(140,220,255,0.8), transparent),
-    radial-gradient(1px 1px   at 67% 78%, rgba(255,190,240,0.8),  transparent),
-    radial-gradient(1.5px 1.5px at 45% 14%, rgba(180,160,255,0.85), transparent),
-    radial-gradient(1px 1px   at 92% 86%, rgba(160,235,255,0.8),  transparent),
-    radial-gradient(1px 1px   at 7%  46%, rgba(255,255,255,0.6),   transparent);
-  animation: twinkle 7s ease-in-out infinite alternate; }
-@keyframes twinkle { from { opacity: .4; } to { opacity: .95; } }
-/* Plano 118: estrelas desligadas — o tema minimalista não usa partículas.
-   O markup #stars continua nas páginas (aditivo); só deixa de pintar. */
-#stars { display: none; }
+body { min-height: 100vh; background: var(--bg); color: #14122b; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 
-/* ===== Liquid Glass — material ===== */
+/* ===== Material ===== */
+/* `position: relative` fica: várias telas posicionam filho absoluto dentro de
+   .card/.glass contando com isso. Os pseudo-elementos de sheen/rim é que saíram. */
 .lg, .lg-strong, .lg-solid, .card, .glass {
-  position: relative; isolation: isolate; border: 0;
-  background: linear-gradient(135deg, var(--lg-fill-a), var(--lg-fill-b));
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bri));
-  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bri));
-  box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-inset), inset 0 -26px 42px -32px var(--lg-glow);
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
 }
-.card, .lg-solid { background: linear-gradient(135deg, var(--lgs-a), var(--lgs-b));
-  /* sem backdrop-filter nos ~20 cards de dados (perf: aurora animada não reborra cada um) */
-  -webkit-backdrop-filter: none; backdrop-filter: none; }
-.lg-strong { background: linear-gradient(135deg, var(--lgst-a), var(--lgst-b)); }
-/* sheen no topo */
-.lg::before, .lg-strong::before, .lg-solid::before, .card::before, .glass::before {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
-  background: linear-gradient(180deg, var(--lg-sheen) 0%, transparent 44%);
-}
-/* rim especular (brilho de borda + leve cromático) */
-.lg::after, .lg-strong::after, .lg-solid::after, .card::after, .glass::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
-  background: linear-gradient(135deg, var(--lg-rim-top) 0%, rgba(180,220,255,0.20) 22%, rgba(255,255,255,0) 48%, var(--lg-rim-bot) 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-}
-/* conteúdo acima dos pseudos */
-.lg > *, .lg-strong > *, .lg-solid > *, .card > *, .glass > * { position: relative; z-index: 3; }
-/* hover líquido (só chips/botões/links de vidro) */
-.glass { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease; }
-.glass:hover { transform: translateY(-1px); }
+/* header + sidebar são uma superfície contínua: sem sombra, só a hairline que os
+   separa do conteúdo (mesma intenção da regra antiga que zerava o rim deles). */
+header.lg-strong { box-shadow: none; border: 0; border-bottom: 1px solid var(--hairline); }
+aside.lg-strong:not(#drawer-panel) { box-shadow: none; border: 0; border-right: 1px solid var(--hairline); }
+/* O drawer mobile mantém sombra — ele flutua sobre o conteúdo. */
+#drawer-panel { box-shadow: 0 24px 60px -20px rgba(20,18,43,.35); }
 
-/* Header + sidebar = uma só superfície de vidro (sem rim/sheen/sombra/linhas).
-   Drawer mobile mantém o vidro completo. */
-header.lg-strong, aside.lg-strong:not(#drawer-panel) { box-shadow: none; border: 0; }
-header.lg-strong::before, header.lg-strong::after,
-aside.lg-strong:not(#drawer-panel)::before, aside.lg-strong:not(#drawer-panel)::after { display: none; }
+.glass { transition: box-shadow .2s ease, background .2s ease; }
+/* o translateY(-1px) do tema escuro saiu: sobre fundo claro ele lê como
+   instabilidade, não como material. A sombra faz o mesmo trabalho. */
+.glass:hover { box-shadow: 0 2px 4px rgba(20,18,43,.06), 0 10px 28px -14px rgba(20,18,43,.22); }
 
+/* ===== Utilidades ===== */
 .on-accent { color: #fff !important; }
-html.light .brand-logo { filter: invert(1); }
+/* o ícone da marca é branco; sobre canvas claro precisa inverter sempre */
+.brand-logo { filter: invert(1); }
 .tnum { font-variant-numeric: tabular-nums; }
-.nav-link.active { background: rgba(59,130,246,0.18); color: var(--nav-active); }
-.nav-link.active .nav-ico { color: #60a5fa; }
-html:not(.light) .nav-link.active { background: rgba(139,92,246,0.22);
-  box-shadow: inset 0 0 0 1px rgba(139,92,246,0.40), 0 0 20px -8px rgba(139,92,246,0.6); }
-html:not(.light) .nav-link.active .nav-ico { color: #a78bfa; }
+.nav-link.active { background: rgba(91,75,224,0.10); color: var(--nav-active); font-weight: 600; }
+.nav-link.active .nav-ico { color: #5b4be0; }
 .heat-cell { transition: transform .12s ease; }
-.heat-cell:hover { transform: scale(1.18); outline: 1px solid rgba(120,120,120,0.45); }
+.heat-cell:hover { transform: scale(1.18); outline: 1px solid rgba(20,18,43,0.35); }
 [x-cloak] { display: none; }
 
-/* ===== Light mode: re-tint as utilidades de cor usadas ===== */
-html.light body { color: #1e293b; }
-html.light .text-white { color: #0b1220 !important; }
-html.light .text-slate-200 { color: #1e293b !important; }
-html.light .text-slate-300 { color: #334155 !important; }
-html.light .text-slate-400 { color: #475569 !important; }
-html.light .text-slate-500 { color: #64748b !important; }
-html.light .bg-ink-900\/80 { background: rgba(248,250,252,0.85) !important; }
-html.light .bg-ink-800\/60 { background: rgba(248,250,252,0.70) !important; }
-html.light .bg-ink-700 { background: #ffffff !important; }
-html.light .bg-ink-600 { background: #e2e8f0 !important; }
-html.light .bg-ink-500 { background: #e2e8f0 !important; }
-html.light .border-line { border-color: rgba(15,23,42,0.10) !important; }
-/* Inputs no claro: a escala ink é fixa (escura), e as utilidades bg-ink-*/opacidade
-   não são re-tintadas 1 a 1 → campos ficavam cinza-escuro sobre card branco.
-   Regra por TAG pega todos (data, busca, número), independente da classe. */
-html.light input:not([type=checkbox]):not([type=radio]),
-html.light textarea, html.light select {
-  background: #ffffff !important; color: #1e293b !important;
-  color-scheme: light; border-color: rgba(15,23,42,0.12) !important;
-}
-html.light input::placeholder, html.light textarea::placeholder { color: #94a3b8 !important; }
-html.light .bg-ink-700\/60 { background: rgba(255,255,255,0.90) !important; }
-html.light .bg-ink-700\/40 { background: rgba(255,255,255,0.80) !important; }
+/* ===== Retinte das utilidades do Tailwind =====
+   Estas regras vinham prefixadas por `html.light` e eram OVERRIDE; agora são a base.
+   Os !important continuam: sem eles, `.text-white` (especificidade 0,1,0) perde para
+   `.hover\:text-white:hover` (0,2,0) — foi exatamente assim que o hover pintava texto
+   branco sobre fundo branco. Ver o bloco de variantes de hover mais abaixo. */
+.text-white     { color: #14122b !important; }
+.text-slate-200 { color: #14122b !important; }
+.text-slate-300 { color: #3c4260 !important; }
+.text-slate-400 { color: #4a5170 !important; }
+.text-slate-500 { color: #63698a !important; }
+.text-slate-600 { color: #5c6280 !important; }
+/* Utilitários da paleta própria do Tailwind usados direto no markup (não passam
+   por `brand`): eram tons -300/-400, calibrados para brilhar sobre quase-preto.
+   Sobre branco davam 1,5:1 — medido. Levados para o tom equivalente de `brand`. */
+.text-emerald-400 { color: #047857 !important; }
+.text-amber-400, .text-amber-400\/80, .text-amber-300 { color: #92400e !important; }
+.text-red-400 { color: #b91c1c !important; }
 
-/* VARIANTES HOVER no claro. As regras acima re-tintam a classe BASE (.text-white,
-   .bg-ink-700\/60), mas o Tailwind gera a variante como `.hover\:text-white:hover` —
-   outro seletor, que passava batido. Dava dois defeitos ao mesmo tempo: o hover
-   pintava cinza-chumbo por baixo (a escala ink é fixa e escura) e texto BRANCO por
-   cima, invisível assim que o fundo clareasse. São 77 usos de hover:text-white —
-   nenhum sobre fundo colorido, por isso a regra central é segura.
-   Hover = o MESMO azul da seleção (.nav-link.active, rgba(59,130,246,0.18)), só que
-   mais fraco: passar o mouse insinua a seleção, não compete com ela. */
-html.light .hover\:text-white:hover    { color: #0b1220 !important; }
-html.light .hover\:text-slate-300:hover { color: #334155 !important; }
-html.light .hover\:bg-ink-700\/60:hover,
-html.light .hover\:bg-ink-700\/40:hover,
-html.light .hover\:bg-ink-700\/30:hover { background: rgba(59,130,246,0.10) !important; }
-html.light .hover\:bg-white\/5:hover    { background: rgba(59,130,246,0.07) !important; }
+/* `.text-white` virou quase-preto acima porque é texto primário em quase todo uso.
+   Sobre fundo de MARCA, porém, ele tem de continuar branco — sem esta regra o chip
+   selecionado ficava com texto escuro sobre roxo (3,06:1, medido no navegador).
+   Cobre o caso estático (class="bg-brand-blue text-white") e o dinâmico, em que o
+   JS faz classList.toggle('bg-brand-blue') e classList.toggle('text-white'). */
+.bg-brand-blue.text-white,   .bg-brand-blue .text-white,
+.bg-brand-red.text-white,    .bg-brand-red .text-white,
+.bg-brand-violet.text-white, .bg-brand-violet .text-white,
+.bg-brand-green.text-white,  .bg-brand-green .text-white,
+.bg-brand-blue\/90 .text-white,  .bg-brand-blue\/90.text-white,
+.bg-brand-red\/90 .text-white,   .bg-brand-red\/90.text-white,
+.bg-brand-violet\/90 .text-white, .bg-brand-violet\/90.text-white { color: #ffffff !important; }
+
+/* Fundos tingidos: a 15-25% de opacidade eles derrubavam o texto da MESMA cor
+   para ~4,4:1 (o botão "Aplicar" media 4,45). Aliviados para 7-10%: o realce
+   continua legível como realce e o texto volta a passar. */
+.bg-brand-blue\/10, .bg-brand-blue\/15  { background: rgba(91,75,224,.07) !important; }
+.bg-brand-blue\/20, .bg-brand-blue\/25, .bg-brand-blue\/30 { background: rgba(91,75,224,.11) !important; }
+.bg-brand-red\/10,  .bg-brand-red\/15,  .bg-brand-red\/20  { background: rgba(185,28,28,.07) !important; }
+.bg-brand-green\/15, .bg-brand-green\/25 { background: rgba(4,120,87,.07) !important; }
+.bg-brand-cyan\/15   { background: rgba(14,116,144,.07) !important; }
+.bg-brand-amber\/10, .bg-brand-amber\/15, .bg-brand-amber\/20, .bg-brand-amber\/25 { background: rgba(146,64,14,.07) !important; }
+.bg-brand-violet\/15, .bg-brand-violet\/25 { background: rgba(109,40,217,.07) !important; }
+.bg-ink-900\/80 { background: rgba(255,255,255,0.85) !important; }
+.bg-ink-800\/60 { background: rgba(255,255,255,0.70) !important; }
+.bg-ink-800\/40 { background: #f8f9fd !important; }
+.bg-ink-700\/60 { background: #ffffff !important; }
+.bg-ink-700\/40 { background: #ffffff !important; }
+.bg-ink-700\/30 { background: #f8f9fd !important; }
+.bg-ink-700\/20 { background: #f8f9fd !important; }
+.border-line    { border-color: var(--hairline) !important; }
+
+/* Campos: a escala ink é usada em classes com opacidade que não são retintadas
+   1 a 1, então a regra vai por TAG e pega todos (data, busca, número). */
+input:not([type=checkbox]):not([type=radio]), textarea, select {
+  background: #ffffff !important; color: #14122b !important;
+  color-scheme: light; border-color: var(--hairline) !important;
+}
+input::placeholder, textarea::placeholder { color: #9aa0ba !important; }
+
+/* VARIANTES de hover — ver a nota acima. São 77 usos de hover:text-white, nenhum
+   sobre fundo colorido, por isso a regra central é segura.
+   Hover = o MESMO roxo da seleção (.nav-link.active), só que mais fraco: passar o
+   mouse insinua a seleção, não compete com ela. */
+.hover\:text-white:hover     { color: #14122b !important; }
+.hover\:text-slate-300:hover { color: #4a5170 !important; }
+.hover\:bg-ink-700\/60:hover,
+.hover\:bg-ink-700\/40:hover,
+.hover\:bg-ink-700\/30:hover { background: rgba(91,75,224,0.08) !important; }
+.hover\:bg-white\/5:hover    { background: rgba(91,75,224,0.06) !important; }
 
 /* ===== Drawer mobile ===== */
 #drawer.hidden { display: none; }
 
-/* ===== Performance no mobile: menos blur, sem hover-lift ===== */
 @media (max-width: 640px) {
-  .lg, .lg-strong, .glass {
-    -webkit-backdrop-filter: blur(13px) saturate(170%) brightness(var(--lg-bri));
-    backdrop-filter: blur(13px) saturate(170%) brightness(var(--lg-bri));
-  }
-  #aurora span { filter: blur(52px); }
-  .glass:hover { transform: none; }
+  .glass:hover { box-shadow: var(--card-shadow); }   /* no toque, hover gruda: não anima */
 }
 @media (prefers-reduced-motion: reduce) {
-  *, #aurora span { animation: none !important; transition: none !important; }
+  * { animation: none !important; transition: none !important; }
 }

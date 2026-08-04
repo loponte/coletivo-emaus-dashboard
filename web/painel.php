@@ -1,6 +1,6 @@
 <?php require __DIR__ . "/inc/guard.php"; $me = require_role("painel"); ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -22,11 +22,6 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 </head>
 <body class="font-sans text-slate-200 antialiased">
-  <!-- Aurora animada (fundo que o Liquid Glass refrata) -->
-  <div id="aurora" aria-hidden="true">
-    <span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span>
-  </div>
-  <div id="stars" aria-hidden="true"></div>
 
   <div class="flex min-h-screen">
 
@@ -73,18 +68,7 @@
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
               <!-- account chip (telas grandes) -->
-              <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início"
-                 class="hidden xl:flex items-center gap-2.5 glass rounded-xl pl-2 pr-3 py-1.5 hover:ring-2 hover:ring-brand-blue/30 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
-                <img id="acc-pic" alt="Foto do perfil" class="w-8 h-8 rounded-lg object-cover bg-ink-500" />
-                <div class="leading-tight">
-                  <p class="text-sm font-semibold text-white" id="acc-name">@coletivo_emaus</p>
-                  <p class="text-[11px] text-slate-400 tnum" id="acc-followers">—</p>
-                </div>
-              </a>
-              <!-- toggle tema -->
-              <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro">
-                <span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span>
-              </button>
+              <?= user_chip($me) ?>
               <!-- logout -->
               <a href="api/logout.php" id="logout-btn"
                  class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"

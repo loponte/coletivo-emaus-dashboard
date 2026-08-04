@@ -1,6 +1,6 @@
 <?php require __DIR__ . "/inc/guard.php"; $me = require_role("ficha"); ?>
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -20,29 +20,32 @@
        formulário e o @media print, que apenas SOBRESCREVE as regras da folha. -->
   <link rel="stylesheet" href="ficha-sheet.css" />
   <style>
-    /* ====== controles do formulário (tema escuro/claro) ====== */
-    .lbl{ display:block; font-size:11px; font-weight:600; color:#94a3b8; margin-bottom:4px; letter-spacing:.01em; }
-    .inp{ width:100%; background:rgba(255,255,255,.04); border:1px solid var(--line,rgba(255,255,255,.10));
-          border-radius:10px; padding:8px 10px; font-size:14px; color:#e2e8f0; outline:none; transition:border-color .15s,background .15s; }
-    .inp:focus{ border-color:#3b82f6; background:rgba(59,130,246,.06); }
-    html.light .inp{ background:#fff; color:#0b1220; border-color:rgba(15,23,42,.14); }
-    html.light .lbl{ color:#475569; }
-    .chk{ display:inline-flex; align-items:center; gap:7px; font-size:13px; color:#cbd5e1; cursor:pointer; user-select:none; }
-    html.light .chk{ color:#0b1220; }
-    .chk input{ width:16px; height:16px; accent-color:#3b82f6; cursor:pointer; }
-    #grade-form input{ width:46px; background:rgba(255,255,255,.04); border:1px solid var(--line,rgba(255,255,255,.10));
-          border-radius:8px; padding:5px 2px; font-size:13px; color:#e2e8f0; text-align:center; outline:none; }
-    #grade-form input:focus{ border-color:#10b981; }
-    html.light #grade-form input{ background:#fff; color:#0b1220; border-color:rgba(15,23,42,.14); }
-    #grade-form td.total{ font-weight:700; color:#10b981; }
-    .saved-item{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; cursor:pointer; color:#cbd5e1; }
-    .saved-item:hover{ background:rgba(255,255,255,.05); color:#fff; }
-    .saved-item.active{ background:rgba(59,130,246,.14); color:#fff; }
+    /* ====== controles do formulário (tema claro único — plano 154) ======
+       Eram regras escuras na base com um `html.light` por cima. A variante deixou
+       de existir, então o valor claro virou a base. Dois detalhes que precisavam
+       de conserto de verdade, não só de prefixo removido:
+         - `var(--line, …)`: `--line` NUNCA foi definido (o token do painel é
+           `--hairline`), então o fallback escuro era o que valia sempre.
+         - `.brand-btn.active` etc. pintavam `color:#fff` sobre um fundo
+           levemente tingido — no claro isso é branco sobre quase-branco. */
+    .lbl{ display:block; font-size:11px; font-weight:600; color:#6b7192; margin-bottom:4px; letter-spacing:.01em; }
+    .inp{ width:100%; background:#fff; border:1px solid var(--hairline);
+          border-radius:10px; padding:8px 10px; font-size:14px; color:#14122b; outline:none; transition:border-color .15s,background .15s; }
+    .inp:focus{ border-color:#5b4be0; background:rgba(91,75,224,.04); }
+    .chk{ display:inline-flex; align-items:center; gap:7px; font-size:13px; color:#14122b; cursor:pointer; user-select:none; }
+    .chk input{ width:16px; height:16px; accent-color:#5b4be0; cursor:pointer; }
+    #grade-form input{ width:46px; background:#fff; border:1px solid var(--hairline);
+          border-radius:8px; padding:5px 2px; font-size:13px; color:#14122b; text-align:center; outline:none; }
+    #grade-form input:focus{ border-color:#047857; }
+    #grade-form td.total{ font-weight:700; color:#047857; }
+    .saved-item{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; cursor:pointer; color:#4a5170; }
+    .saved-item:hover{ background:rgba(91,75,224,.07); color:#14122b; }
+    .saved-item.active{ background:rgba(91,75,224,.12); color:#14122b; font-weight:600; }
 
     /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
-    .brand-btn.active, .prio-btn.active{ background:rgba(59,130,246,.16); color:#fff; border-color:#3b82f6; }
-    .modelo-btn.active{ background:rgba(16,185,129,.16); color:#fff; border-color:#10b981; }
-    .cor-swatch{ width:34px; height:34px; padding:0; border:1px solid var(--line,rgba(255,255,255,.14));
+    .brand-btn.active, .prio-btn.active{ background:rgba(91,75,224,.12); color:#5b4be0; border-color:#5b4be0; font-weight:600; }
+    .modelo-btn.active{ background:rgba(4,120,87,.12); color:#047857; border-color:#047857; font-weight:600; }
+    .cor-swatch{ width:34px; height:34px; padding:0; border:1px solid var(--hairline);
       border-radius:50%; background:transparent; cursor:pointer; }
     .cor-swatch::-webkit-color-swatch-wrapper{ padding:0; }
     .cor-swatch::-webkit-color-swatch{ border:none; border-radius:50%; }
@@ -64,8 +67,6 @@
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
-  <div id="aurora" aria-hidden="true"><span class="aur-a"></span><span class="aur-b"></span><span class="aur-c"></span><span class="aur-d"></span></div>
-  <div id="stars" aria-hidden="true"></div>
 
   <div class="flex min-h-screen">
     <!-- ===== SIDEBAR ===== -->
@@ -112,7 +113,7 @@
               <!-- ações compactas (mobile/topbar) -->
               <button id="btn-pdf-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Exportar PDF"><i data-lucide="printer" class="w-5 h-5"></i></button>
               <button id="btn-save-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Salvar"><i data-lucide="save" class="w-5 h-5"></i></button>
-              <button id="theme-toggle" class="glass rounded-xl p-2 cursor-pointer text-slate-300 hover:text-white shrink-0" title="Tema claro/escuro"><span id="theme-icon-wrap"><i data-lucide="sun" class="w-5 h-5"></i></span></button>
+              <?= user_chip($me) ?>
               <a href="index.php" id="logout-btn" class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0" title="Voltar ao painel"><i data-lucide="arrow-left" class="w-4 h-4"></i><span class="hidden md:inline">Painel</span></a>
             </div>
           </div>
