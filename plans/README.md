@@ -9,6 +9,160 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## Lote 2026-08-05 (improve deep) — a auditoria profunda (173-181)
+
+Pedido do operador: *"pode criar os planos que precisar para arrumar toda essa
+parte, planeje bem"*, depois do deploy dos planos 168+169.
+
+**Escala**: 8 frentes em paralelo cobrindo as 9 categorias do playbook, sobre as
+**24.209 linhas escritas à mão** do repo (14 páginas PHP, 12 JS, 21 endpoints, 12
+includes, collector Python, 10 scripts de deploy, 6 workflows).
+**95 achados brutos → 50 consolidados + 4 de direção.** Destes, os que abri e
+confirmei linha a linha viraram os 9 planos abaixo.
+
+| Plano | Título | Prioridade | Esforço | Risco | Depende de | Status |
+|---|---|---|---|---|---|---|
+| 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | TODO |
+| 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | TODO |
+| 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | TODO |
+| 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | TODO |
+| 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | TODO |
+| 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | TODO |
+| 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | TODO |
+| 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | TODO |
+| 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | TODO |
+
+### Ordem sugerida e por quê
+
+1. **173** primeiro — é o único que destrói dado **irreversível**. Cada dia que
+   passa é mais pedido perdendo os itens.
+2. **176** e **177** logo em seguida: são os que impedem a recorrência de todo o
+   resto. Depois deles, quebrar o painel com erro de sintaxe deixa de ser possível
+   e o CI para de reportar verde falso.
+3. **175** e **174** — o caminho de autenticação e as fronteiras de papel.
+4. **178**, **179**, **180** — integridade do que a coleta publica e higiene do CI.
+5. **181** por último: documentação que descreve o estado depois dos outros.
+
+### ⚠️ Colisões entre planos deste lote
+
+Três planos mexem no **número da guarda de contagem** de `.github/workflows/testes.yml`
+(`-ne 15`), porque cada um cria um arquivo de teste novo:
+
+- **173** cria `test_webhook_itens.py`
+- **178** cria `test_rede_nao_vira_zero.py`
+- **179** cria `test_history_atomico.py`
+
+Cada um manda ajustar para `ls collector/test_*.py | wc -l`. **Se forem executados
+em paralelo, o número diverge** — o último a mesclar precisa reconferir. Os três já
+carregam o aviso.
+
+**176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
+novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### Os 5 achados mais graves, confirmados por mim
+
+1. 🔴 **Os dois webhooks apagam `pedido_itens` incondicionalmente** e regravam de um
+   `itens` que pode não vir (`web/inc/clientes_db.php:328`, gêmeo em
+   `collector/clientes_db.py:382`). O webhook é DELTA: item perdido **não volta**.
+   Atinge preferencialmente os pedidos recentes — cada mudança de situação (pago →
+   separação → enviado → entregue) é uma nova chance de perder. → **plano 173**
+2. 🔴 **`pedido` está no whitelist do `loja_proxy.php`**, que devolve o JSON CRU da
+   Loja Integrada. O portão é `ACCESS['loja']`, que inclui `social` e `vendedor` —
+   os mesmos papéis que `GESTAO_SUB['clientes']` barra da aba Clientes. → **174**
+3. 🔴 **O rate limit de OTP nunca disparou.** `otp.php:24` faz
+   `DELETE FROM otps WHERE email=?` cinco linhas depois do `COUNT(*)` da linha 17 —
+   a tabela nunca tem mais de 1 linha, o teto de 5 nunca é atingido. No único fator
+   de login. → **175**
+4. 🔴 **4 dos 15 testes (27%) saem `rc=0` sem executar asserção nenhuma** —
+   `test_segredos`, `test_retry`, `test_loja_catalogo`, `test_vendas_por_sku` não
+   têm bloco `__main__`. O CI reporta "15/15 passaram". Quando validei isso no plano
+   171, contei processos que saíram zero, não asserções que rodaram. → **177**
+5. 🔴 **13 mil linhas de PHP/JS aterrissam em produção sem `php -l` nem
+   `node --check`** — `deploy.yml` tem 3 steps (checkout, mirror, aviso) e
+   `testes.yml` só dispara em `collector/**`. Sem build, sem staging, sem rollback.
+   → **176**
+
+### Achados confirmados que NÃO viraram plano (registrados para não se perderem)
+
+Todos foram conferidos; ficaram de fora por leverage menor, não por dúvida.
+
+- **`SEC-04`** — `web/op.php` (a **única** página sem login, aberta por QR no chão
+  de fábrica) tem `innerHTML` sem `esc()` nas linhas 304, 323 e 328, embora o
+  arquivo **defina** `esc()` na linha 127 e o use corretamente em outros pontos.
+  Nome de cliente com `&` ou `<` quebra o cabeçalho. Bom candidato a plano próprio.
+- **`CORR-04`** — `web/api/op.php:212-230`: o caminho LEGADO do apontamento não tem
+  o piso 0 que o caminho novo (linhas 190-195) tem, com comentário explicando que
+  "um POST forjado furava". `producao_apontamentos` é append-only e tudo lê `SUM(qtd)`.
+- **`CORR-21`** — `PEDIDO_PAGO_SQL` com `situacao` NULL vira NULL (lógica de 3
+  valores), não `false`: o pedido some das DUAS pontas (nem pago, nem não-pago) mas
+  continua no `COUNT(*)`. Exige medir quantas linhas têm NULL em produção antes.
+- **`CORR-13`/`CORR-22`** — `deploy/deploy-clientes-db.sh` escreve direto por cima do
+  `clientes.sqlite` vivo (deveria subir com nome temporário e renomear), e decide o
+  galho "primeiro seed" por saída vazia de `cls`.
+- **`CORR-19`** — a guarda de IA do `deploy-data.sh` captura `2>&1`, então erro do
+  lftp entra na mesma variável da listagem e vira "primeira publicação" → "Seguro".
+- **`CORR-08`** — `sync-config.yml` detecta que o painel quebrou e vai embora
+  deixando o config quebrado no ar; e o health-check só reage a **exatamente** 500.
+- **`DEBT-01`** — ~230 linhas mortas em `app-gestao.js` (o bloco `processos`,
+  inalcançável desde que saiu de `GES_TABS_VALIDAS`) e `loja_write.php`.
+- **`DEBT-02`** — 22 dos 24 pontos de fetch do front mostram sessão expirada como
+  "painel quebrado"; só `app-admin.js` e `app-ficha.js` redirecionam para o login.
+- **`DEBT-03`** — `metas.php:121` carrega `app-ficha.js` (1.107 linhas, 54 KB) sem
+  usar nada dele.
+- **`DEBT-07`** — o CTR do intervalo personalizado de Anúncios é **média de médias**
+  (`app-anuncios.js:203-204`, com o comentário do próprio autor admitindo), sob uma
+  legenda que promete "recorte exato".
+- **`SEC-10`** — `https://unpkg.com/lucide@latest` (sem versão, sem SRI) em 13
+  páginas, enquanto Tailwind, Chart.js e JSZip ao lado estão todos pinados.
+- **`SEC-07`** — `DATA_DIR` aponta para dentro do docroot, ao contrário de `DB_PATH`,
+  `PRIV_DIR` e `CLIENTES_DB_PATH`. A proteção é uma linha de `.htaccess`.
+- **`DEBT-04`** — o CI roda `uv run` sem `--locked`; `requires-python = ">=3.9"`
+  (EOL) obriga o lock a resolver para um Python que ninguém usa.
+- **`DEBT-09`** — 2.924 linhas de Shopify (código + 776 linhas de teste) no CI, para
+  um subsistema PARADO por decisão registrada.
+
+### Direção (opções para o operador, não defeitos)
+
+- **`DIR-01`** — a tabela `audit` já registra cada entrega de webhook, cada rejeição
+  de token e cada erro, com IP e timestamp. São **45 chamadas de `audit(...)`** em
+  `web/` e **uma** leitura (`bot_cliente.php`). A resposta para "o webhook ainda
+  está entregando?" já está no banco e ninguém consegue olhar sem abrir o sqlite por
+  SFTP. Uma tela custa pouco.
+- **`DIR-02`** — não existe conferência do pipeline de entrada: se a Loja Integrada
+  parar de entregar, a tela continua mostrando o último estado com cara de estado
+  atual. `registrar_webhook.py` só cadastra e remove; não lista nem confere.
+- **`DIR-03`** — o bot de WhatsApp lê o catálogo do retrato de ontem
+  (`loja_catalogo.json`, 1×/dia) enquanto `api/produtos.php` já serve `?indice=1` e
+  `?estoque=1` da tabela que o webhook mantém em tempo real. Preço errado numa
+  conversa é assunto de CDC art. 30.
+- **`DIR-04`** — a matriz de papéis vive em **três** cópias (`roles.php:45-57`,
+  `roles.php:66-75`, `app-gestao.js:16`) mantidas por edição sincronizada em duas
+  linguagens, no arquivo de maior churn do repo.
+
+### Rejeitado na conferência
+
+- **"`loja_api._get_json` ficou sem o teto de 60 s do backoff"** — FALSO. Abri
+  `collector/loja_api.py`: a linha do `backoff = min(backoff * 2, 60)` está lá, com
+  o comentário do incidente de 18/07. Um plano escrito em cima disso mandaria
+  acrescentar código que já existe.
+- **"Dois escritores automáticos brigam por `data/history/`"** — NÃO PROCEDE hoje.
+  Os plists estão como `.disabled` em `~/Library/LaunchAgents/` e `launchctl list`
+  não mostra nenhum agente `emaus`. A automação do Mac está desligada; só o CI
+  escreve. O que sobrou de real (escrita não-atômica, push sem rebase) virou o
+  plano 179, com a correção registrada lá.
+- **"Falta `busy_timeout`/WAL em `clientes_db()`"** — rejeitado pela própria
+  auditoria: o PDO_SQLITE já aplica 60 s por padrão, e WAL quebraria o
+  `deploy-clientes-db.sh`, que move um arquivo só por SFTP (sem `-wal`/`-shm`).
+
+### O que NÃO foi auditado
+
+- **Nada foi executado em navegador** nem contra o banco de produção. Vários achados
+  trazem a consulta de medição no esboço, mas os números de produção (quantos
+  pedidos já perderam itens, quantas linhas têm `situacao` NULL) não foram medidos.
+- `collector/.venv/`, `node_modules/`, `shopify-app/` — excluídos de propósito.
+- `web/app-studio.js` levou passada mais rasa (editor local, sem dado de servidor).
+- O repositório do bot de WhatsApp é outro repo e ficou fora.
+
 ## Lote 2026-08-04 · noite — Actions destravado (170-171)
 
 **O GitHub Actions voltou em 04/08/2026.** Ficou morto de 10/07 a 04/08 (60/60 runs
