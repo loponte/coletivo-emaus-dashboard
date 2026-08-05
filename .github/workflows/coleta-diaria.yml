@@ -77,10 +77,20 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/.emaus-deploy"
           chmod 700 "$HOME/.emaus-deploy"
-          printf 'SSH_HOST=%s\n' "$SSH_HOST" > "$HOME/.emaus-deploy/secrets.env"
-          printf 'SSH_USER=%s\n' "$SSH_USER" >> "$HOME/.emaus-deploy/secrets.env"
-          printf 'SSH_PORT=%s\n' "$SSH_PORT" >> "$HOME/.emaus-deploy/secrets.env"
-          printf 'SSH_PASSPHRASE=%s\n' "$SSH_PASSPHRASE" >> "$HOME/.emaus-deploy/secrets.env"
+          # Aspas simples + escape (plano 180): este arquivo é lido com `source`
+          # pelo deploy-data.sh, ou seja, é EXECUTADO como shell. Com `%s` cru,
+          # uma passphrase com espaço quebra o source, e com backtick, $(...) ou
+          # ';' o VALOR DO SEGREDO executa comandos dentro do processo que segura
+          # a chave de deploy. Hoje não dispara — é armadilha guardada para a
+          # próxima rotação de senha.
+          esc() { printf "%s" "$1" | sed "s/'/'\\\\''/g"; }
+          {
+            printf "SSH_HOST='%s'\n"       "$(esc "$SSH_HOST")"
+            printf "SSH_USER='%s'\n"       "$(esc "$SSH_USER")"
+            printf "SSH_PORT='%s'\n"       "$(esc "$SSH_PORT")"
+            printf "SSH_PASSPHRASE='%s'\n" "$(esc "$SSH_PASSPHRASE")"
+          } > "$HOME/.emaus-deploy/secrets.env"
+          chmod 600 "$HOME/.emaus-deploy/secrets.env"
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.emaus-deploy/id_deploy"
           chmod 600 "$HOME/.emaus-deploy/id_deploy"
           ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > "$HOME/.emaus-deploy/known_hosts" 2>/dev/null
@@ -148,12 +158,19 @@ jobs:
       # de 95 dias) na Loja Integrada a cada run. Chave por dia, com restore-keys
       # caindo no cache do dia anterior quando o de hoje ainda não existe.
       # web/data/ (PII de cliente) NUNCA entra aqui — nem na chave, nem no path.
+      #
+      # `collector/data/loja_cache.json` SAIU daqui (plano 180): ele carrega
+      # cliente_nome, email, cep, cidade, estado, rastreamento e forma_pagamento
+      # por pedido — o mesmo conjunto de PII do loja.json, e o próprio
+      # deploy/checar-pii-no-git.sh o classifica como arquivo que não pode ser
+      # versionado. O cache do Actions tem retenção própria e é legível por
+      # qualquer execução de workflow do repositório. O comentário logo acima
+      # dizia que PII "NUNCA entra aqui" — e entrava, por esta linha.
       - name: Cache dos caches do collector (loja_cache + media_insights)
         uses: actions/cache@v4
         with:
           path: |
             data/cache
-            collector/data/loja_cache.json
           key: coleta-cache-${{ steps.hoje.outputs.data }}
           restore-keys: |
             coleta-cache-
