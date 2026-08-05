@@ -777,6 +777,11 @@ def run_ads(no_ai: bool = False, emit_to: list | None = None) -> None:
         # 'body' = janela de 30d (referência p/ candidatos orgânicos e IA); fallback à 1ª.
         body = windows.get("30d") or next(iter(windows.values()))
         # ponte ORGÂNICO→ANÚNCIO: ranqueia conteúdos orgânicos que merecem virar anúncio
+        # `dash` precisa existir mesmo quando DASHBOARD_JSON não existe: nem o `if`
+        # nem o `except` rodavam nesse caso, e o `dash.get(...)` mais abaixo levantava
+        # UnboundLocalError — jogando fora as 5 janelas da Meta já buscadas, com o log
+        # dizendo apenas '[ads] pulada', que parece credencial faltando (plano 178).
+        dash = {}
         try:
             if DASHBOARD_JSON.exists():
                 dash = json.loads(DASHBOARD_JSON.read_text(encoding="utf-8"))
@@ -784,7 +789,7 @@ def run_ads(no_ai: bool = False, emit_to: list | None = None) -> None:
                 if cands:
                     body["candidatos_anuncio"] = cands
         except (json.JSONDecodeError, OSError):
-            dash = {}
+            pass
         ai = None
         if not no_ai or emit_to is not None:
             import llm
