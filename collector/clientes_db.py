@@ -379,12 +379,17 @@ def upsert_from_raw(conn: sqlite3.Connection, raw: dict) -> int:
             slim.get("cep"), slim.get("cidade"), slim.get("estado"),
             _text_or_none(slim.get("cupom")), slim.get("utm_campaign"), slim.get("rastreamento"),
         ))
-        conn.execute("DELETE FROM pedido_itens WHERE pedido_numero=?", (numero,))
-        for it in (slim.get("itens") or []):
-            conn.execute(
-                "INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)",
-                (numero, it.get("sku"), it.get("nome"), float(it.get("qtd") or 0)),
-            )
+        # Só apaga os itens se vieram com que substituir (plano 173) — mesma regra do
+        # webhook em web/inc/clientes_db.php. Ausente ≠ vazio: lista vazia explícita
+        # apaga (é afirmação), chave faltando preserva (é silêncio).
+        itens = slim.get("itens")
+        if isinstance(itens, list):
+            conn.execute("DELETE FROM pedido_itens WHERE pedido_numero=?", (numero,))
+            for it in itens:
+                conn.execute(
+                    "INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)",
+                    (numero, it.get("sku"), it.get("nome"), float(it.get("qtd") or 0)),
+                )
         if cid:
             conn.execute("INSERT OR IGNORE INTO clientes (id, origem) VALUES (?, 'api')", (cid,))
             conn.execute("""
