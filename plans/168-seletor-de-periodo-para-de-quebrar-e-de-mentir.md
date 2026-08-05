@@ -1,5 +1,29 @@
 # Plan 168: o seletor de período para de quebrar, para de mentir e para de aceitar data que não existe
 
+> ✅ **EXECUTADO E REVISADO em 05/08/2026** — branch
+> `worktree-agent-af32f50c95cb75138`, commit `cc5cb8e`. Aguarda merge (decisão do
+> operador). Merge com o 169 verificado limpo. Detalhes em `plans/README.md`.
+>
+> 🔴 **ERRATA 1 — o Step 1b tem um critério que ele mesmo viola.** O comentário que
+> o passo manda escrever contém literalmente `investimento, cliques` e
+> `janela de 30 dias`, e o verify do MESMO passo exige essas strings em **zero**
+> ocorrências. Quem copiar ao pé da letra reprova o próprio critério. A saída é
+> parafrasear o comentário preservando o sentido — foi o que o executor fez.
+>
+> 🔴 **ERRATA 2 — a frase prescrita para o Orgânico está errada.** "os 2 gráficos
+> seguem o recorte exato" induz a erro: são **3** gráficos na tela e **1 não segue**
+> (`chart-fmt-eng`, engajamento por FORMATO, lê `win.by_format`, que não é
+> recomposto). O texto que foi para produção nomeia os gráficos um a um.
+>
+> 🔴 **ERRATA 3 — o `max` não pode ser `new Date()`.** O plano sugeria
+> `ultimosNDias(1)[1]` (hoje), mas a série termina antes de hoje — isso deixaria
+> escolher um dia sem dado, que é o zero silencioso que este plano existe para matar.
+> O teto sai do último ponto da série, simétrico ao piso.
+>
+> 📏 **Medição real do defeito** (harness em navegador, componente real): bloco de
+> **134px** dentro de header de **81px**, **27px cortados acima** e 26px transbordando
+> abaixo, com os **4 chips** cortados. O plano estimava ~150px e ~35px de cada lado.
+
 > **Executor instructions**: siga o plano passo a passo. Rode toda verificação e
 > confirme o resultado esperado antes de seguir. Se cair em alguma "STOP
 > condition", pare e reporte — não improvise. NÃO atualize `plans/README.md`;

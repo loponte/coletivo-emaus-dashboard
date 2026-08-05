@@ -155,12 +155,66 @@ diária para a nuvem.
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
-| 168 | O seletor de período para de quebrar, de mentir e de aceitar data que não existe | **P1** | M | — | TODO |
+| 168 | O seletor de período para de quebrar, de mentir e de aceitar data que não existe | **P1** | M | — | **DONE (revisado, aguarda merge)** |
 | 169 | Na Loja, o intervalo personalizado conta dinheiro devolvido como receita | **P1** | M | — | **DONE (revisado, aguarda merge)** |
 
 Os dois tocam `web/app-loja.js`, mas em **regiões distintas** (168 em
 `bindPeriods` ~660; 169 em `windowFromRange` ~217). Podem ir em paralelo — mas
 confira o merge.
+
+#### 168 — executado e revisado em 05/08/2026
+
+Branch `worktree-agent-af32f50c95cb75138`, commit `cc5cb8e`. Escopo: os 7 arquivos
+previstos, nada além. **Não mesclado** — decisão do operador.
+✅ **`git merge-tree` com a branch do 169 fecha LIMPO** (verificado, não presumido).
+
+**O defeito foi reproduzido e medido em navegador**, num harness estático que carrega
+o `periodoControl` real dos dois lados (antes = componente da base, depois = o do
+executor), dentro do mesmo header `h-16 lg:h-20` + `overflow-x: clip` da produção:
+
+| | antes | depois |
+|---|---|---|
+| altura do bloco ÷ altura do header | **134px ÷ 81px** | 150px em fluxo normal |
+| cortado acima (fora da tela, `sticky top:0`) | **27px** | 0 |
+| transborda abaixo do header | 26px | — |
+| chips cortados | **os 4** | nenhum |
+| bloco inteiro visível | ❌ | ✅ |
+
+Os outros dois defeitos também foram provados por execução, não por leitura:
+
+- **Recusa de data fora do alcance** — 5 casos pelo `periodoBind` real: antes do piso
+  → *"Só temos dados a partir de 06/05/2026."*; depois do teto → recusa; invertida →
+  recusa; válida → aplica; **exatamente nas bordas → aplica** (inclusivo, sem
+  off-by-one). Em nenhuma recusa o `onChange` disparou — a tela não vai a zero.
+- **As 4 telas exemplares seguem intactas** — chamei o componente como elas chamam
+  (sem `min`/`max`, sem `dicaCustom`): campos sem `min`/`max`, sem ressalva fixa,
+  ✕ de limpar no lugar, e datas de 2019 e 2030 aplicam sem mensagem nova. Era o item
+  que o próprio plano marcou como o mais importante do test plan.
+- **Pisos/tetos** rodando as expressões reais do executor contra o dado de produção:
+  Orgânico e Anúncios 2026-05-06→2026-08-03, Loja 2026-05-01→2026-08-04. Batem.
+
+Desvios documentados, todos julgados como procedentes:
+
+1. 🔴 **Erro MEU no plano, pego pelo executor**: o comentário que o Step 1b mandava
+   escrever continha literalmente `investimento, cliques` e `janela de 30 dias` — as
+   mesmas strings que o verify do mesmo passo exige em **zero** ocorrências. Copiar ao
+   pé da letra reprovaria o próprio critério. Ele parafraseou preservando o sentido.
+   É a **segunda vez** que escrevo um critério que o próprio texto do plano viola
+   (a primeira foi o plano 170).
+2. **Guarda de null em `desenhaPeriodo`** — `buildNav()` chama antes do fetch, então
+   `DATA` é `null` no primeiro desenho. Sem guarda, o boot inteiro quebraria. Conferi
+   que Anúncios e Loja **não** precisam: lá o bind roda dentro do `else` que já exige
+   o objeto carregado. A assimetria está certa.
+3. **Card em `anuncios.php`/`loja.php` foi antes de `#content`**, não "antes do bloco
+   1 · Visão geral" como o plano dizia — nessas duas páginas o corpo é montado por JS,
+   então aquele bloco não existe no PHP. O executor espelhou as classes do container
+   (`px-5 sm:px-8`, `max-w-[1400px] mx-auto`) e o card alinha com o conteúdo.
+4. **4 comentários a mais corrigidos** (1 em `app-shared.js`, 3 nos chamadores) que
+   diziam *"o componente desenha a ressalva"* — mentira criada pela própria mudança.
+
+**Não verificado**: o painel real, com dado e sessão. O harness prova o componente e o
+layout; não prova a integração com `applyOrgView`/`render`/`renderWindow` na página
+carregada. Imagens em `168-antes.png` / `168-depois.png` na raiz da worktree.
 
 #### 169 — executado e revisado em 05/08/2026
 
