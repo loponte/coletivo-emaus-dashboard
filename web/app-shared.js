@@ -62,6 +62,22 @@ function deltaBadge(v) {
     <i data-lucide="${ico}" class="w-3.5 h-3.5"></i>${up ? '+' : ''}${v}%</span>`;
 }
 
+/* Espelho em JS do PEDIDO_PAGO_SQL de `inc/clientes_db.php` — a definição de venda
+   paga do painel inteiro:
+     cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'
+   Existe porque `windowFromRange` (Loja, intervalo personalizado) somava TODO pedido
+   da faixa — contava como venda tudo que o PEDIDO_PAGO_SQL exclui: 5,59% da receita
+   medido em 04/08/2026 (R$ 15.041,15 de R$ 269.018,66) — 3,03% "Pagamento devolvido"
+   (dinheiro que voltou pro cliente) e 2,56% pagamento ainda não confirmado ("em
+   análise"/"aguardando") (plano 169).
+   `sitColor` em app-gestao.js espelha o mesmo predicado, mas devolve 3 cores em vez
+   de booleano — se o predicado mudar em clientes_db.php, mude nos DOIS. */
+function pedidoPago(situacao, cancelado) {
+  if (cancelado) return false;
+  const s = String(situacao || '').toLowerCase();
+  return !s.includes('ancelad') && !s.includes('agamento');
+}
+
 function showError(msg) {
   const b = $('error-banner');
   if (!b) return;
@@ -244,11 +260,18 @@ function gesTag(text, hex) {
                     (Cupons, Clientes & Vendas, Processos).
      'aproximado' → os números vêm de janelas pré-computadas no JSON do collector.
                     Um intervalo arbitrário só pode ser honrado no que é somável
-                    da série diária; o resto segue na janela. Nesse modo o
-                    componente DESENHA a ressalva — a tela não precisa lembrar. */
+                    da série diária; o resto segue na janela. Quem avisa disso é
+                    a PÁGINA, via `dicaCustom` — não o componente (plano 168). */
 const PERIODO_PADRAO = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias']];
 
-/* opts: { id, valor, de, ate, extras, limpavel, modo, nota, dicaCustom } */
+/* opts: { id, valor, de, ate, extras, limpavel, modo, nota, dicaCustom, min, max } */
+/* A ressalva do intervalo personalizado é de CADA PÁGINA, via `dicaCustom` — não do
+   componente. Havia uma frase fixa aqui que mentia nas três telas onde aparecia:
+   citava vocabulário de Anúncios (cliques e valor investido) que não existe no
+   Orgânico nem na Loja, e citava um número de dias fixo (trinta) mesmo quando o
+   preset ativo era outro — foi de onde saiu o "acho que está pegando só os 30
+   dias" do operador (plano 168). Quem sabe o que segue o recorte é a página.
+   `modo` ficou sem uso no componente; as páginas continuam passando-o sem efeito. */
 function periodoControl(o) {
   const id = o.id;
   const presets = [...PERIODO_PADRAO, ...(o.extras || []), ['custom', 'Personalizado']];
@@ -271,9 +294,11 @@ function periodoControl(o) {
   const campos = o.valor === 'custom' ? `
     <div class="flex flex-wrap items-center gap-2 mt-2.5">
       <input type="date" id="${id}-de"  value="${esc(o.de || '')}"
+             ${o.min ? `min="${esc(o.min)}"` : ''} ${o.max ? `max="${esc(o.max)}"` : ''}
              class="min-h-11 bg-ink-700 border border-line rounded-lg px-2.5 text-sm" aria-label="Data inicial">
       <span class="text-slate-500 text-sm">até</span>
       <input type="date" id="${id}-ate" value="${esc(o.ate || '')}"
+             ${o.min ? `min="${esc(o.min)}"` : ''} ${o.max ? `max="${esc(o.max)}"` : ''}
              class="min-h-11 bg-ink-700 border border-line rounded-lg px-2.5 text-sm" aria-label="Data final">
       <button type="button" id="${id}-go"
               class="min-h-11 px-4 text-sm rounded-lg bg-brand-blue text-white cursor-pointer font-medium">Aplicar</button>
@@ -281,18 +306,13 @@ function periodoControl(o) {
     </div>
     ${o.dicaCustom ? `<p class="text-[12px] text-slate-500 mt-1.5">${esc(o.dicaCustom)}</p>` : ''}` : '';
 
-  const ressalva = (o.modo === 'aproximado' && o.valor === 'custom')
-    ? `<p class="text-[12px] text-slate-500 mt-2">No intervalo personalizado só o que é somável dia a dia
-       (investimento, cliques e o gráfico) segue o recorte exato. Os demais números continuam na
-       janela de 30 dias — eles são calculados na coleta, não aqui.</p>` : '';
-
   return `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${chips}${limpar}</div>
       ${o.nota ? `<p class="text-[12px] text-slate-500">${esc(o.nota)}</p>` : ''}
-    </div>${campos}${ressalva}`;
+    </div>${campos}`;
 }
 
-/* opts: { id, de, ate, onChange(valor, {de, ate}) } */
+/* opts: { id, de, ate, min, max, onChange(valor, {de, ate}) } */
 function periodoBind(root, o) {
   if (!root) return;
   const id = o.id;
@@ -313,6 +333,11 @@ function periodoBind(root, o) {
     const dizer = (m) => { if (erro) erro.textContent = m; };
     if (!de || !ate) return dizer('Escolha as duas datas.');
     if (de > ate)    return dizer('A data inicial não pode ser maior que a final.');
+    // Fora do alcance dos dados: o filtro é um .filter() seco, então uma data
+    // anterior ao piso devolve [] e a tela mostra "0 alcance / R$ 0,00 / 0 pedidos"
+    // como se fossem medições. Zero com cara de medição é pior que recusar (168).
+    if (o.min && de < o.min) return dizer(`Só temos dados a partir de ${dmy(o.min)}.`);
+    if (o.max && ate > o.max) return dizer(`Não há dados depois de ${dmy(o.max)}.`);
     dizer('');
     o.onChange('custom', { de, ate });
   });

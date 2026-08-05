@@ -867,9 +867,16 @@ function drawTrafego() {
   const sug = sugestoesTrafego(cross);
 
   $('ges-body').innerHTML = `
+    <!-- o componente não desenha mais ressalva própria (plano 168) — esta tela
+         precisa da dica personalizada abaixo porque a linha 819 força tudo pra
+         janela de 30d quando GA4_WIN é 'custom' (o cruzamento vem pronto do
+         collector), e sem essa dica não sobra aviso nenhum disso na tela. -->
     <div class="mb-3">${periodoControl({
       id: 'ga4', valor: GA4_WIN, de: GA4_DE, ate: GA4_ATE, modo: 'aproximado',
       nota: 'visitas do site (GA4) × vendas da Loja, na janela',
+      dicaCustom: 'Nesta aba o intervalo personalizado ainda não muda nada: o cruzamento '
+        + 'tráfego × vendas é calculado na coleta, e todos os números abaixo continuam '
+        + 'na janela de 30 dias.',
     })}</div>
     ${raizes.length ? `
     <div class="flex items-center gap-2 mb-2">

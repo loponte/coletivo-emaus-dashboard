@@ -12,6 +12,14 @@
    -> { criterio, receita_estimada, janelas: { "7d": {overview, mais_vendidos,
         ranking_receita}, ... } }
 
+   GET ?de=YYYY-MM-DD&ate=YYYY-MM-DD   (intervalo exato; devolve janelas.custom)
+   Existe porque o intervalo personalizado da página Loja era o ÚNICO caminho do
+   painel que somava receita SEM o PEDIDO_PAGO_SQL — contava como venda tudo que o
+   PEDIDO_PAGO_SQL exclui: 5,59% da receita medido em 04/08/2026 (R$ 15.041,15 de
+   R$ 269.018,66) — 3,03% "Pagamento devolvido" (dinheiro que voltou pro cliente) e
+   2,56% pagamento ainda não confirmado ("em análise"/"aguardando") — e lia o
+   snapshot do Mac em vez do sqlite vivo. Plano 169.
+
    A forma de cada janela é a MESMA do `loja.json` de propósito — o front usa as duas fontes
    de forma intercambiável, então divergir aqui quebra o painel em silêncio.
 
@@ -36,6 +44,29 @@ const TOP_N = 12;   // = TOP_N do loja_analyze.py
 $pedidas = array_filter(array_map('trim', explode(',', (string)($_GET['janelas'] ?? ''))));
 $janelas = $pedidas ? array_intersect_key(JANELAS_DIAS, array_flip($pedidas)) : JANELAS_DIAS;
 if (!$janelas) { http_response_code(400); exit('{"ok":false,"error":"janela inválida"}'); }
+
+/* Modo intervalo (Plano 169): `de`/`ate` substituem as janelas fixas por UM recorte exato.
+   Validação copiada de relatorios_loja.php:36-50 (regex de formato + checkdate + de<=ate +
+   teto de 366 dias) — depois que o regex passa, a string é só dígitos e hífen, então
+   interpolar em SQL abaixo é seguro (o arquivo inteiro já interpola `$corte`, nunca faz bind). */
+$custom = isset($_GET['de']) || isset($_GET['ate']);
+if ($custom) {
+  $reData = '/^\d{4}-\d{2}-\d{2}$/';
+  $de  = (string) ($_GET['de']  ?? '');
+  $ate = (string) ($_GET['ate'] ?? '');
+  if (!preg_match($reData, $de) || !preg_match($reData, $ate)) {
+    http_response_code(400); exit('{"ok":false,"error":"datas inválidas (use YYYY-MM-DD)"}');
+  }
+  if (!checkdate((int) substr($de, 5, 2), (int) substr($de, 8, 2), (int) substr($de, 0, 4))
+   || !checkdate((int) substr($ate, 5, 2), (int) substr($ate, 8, 2), (int) substr($ate, 0, 4))) {
+    http_response_code(400); exit('{"ok":false,"error":"datas inválidas"}');
+  }
+  if ($de > $ate) { http_response_code(400); exit('{"ok":false,"error":"a data inicial não pode ser maior que a final"}'); }
+  if ((strtotime($ate) - strtotime($de)) / 86400 > 366) {
+    http_response_code(400); exit('{"ok":false,"error":"intervalo máximo de 366 dias"}');
+  }
+  $janelas = ['custom' => null];   // uma janela só; $dias não se aplica (ver $corte abaixo)
+}
 
 /* `pedido_itens.preco_subtotal`/`preco_venda` só existem para pedido que entrou DEPOIS do
    Plano 153. Para os antigos cai no preço de HOJE (JOIN com produtos) — o que erra em peça
@@ -99,8 +130,12 @@ foreach ($janelas as $chave => $dias) {
      3. `>=` com `date()` = janela de DIAS-CALENDÁRIO (hoje + N-1 anteriores). O collector usa
         um corte de timestamp (N×24 h), então a janela dele é um pouco mais estreita — daí
         uma diferença de poucos pedidos na fronteira, além da diferença de critério de pago.
-        Escolha consciente: dia-calendário não muda de valor ao longo do dia. */
-  $corte = "date(p.data_criacao) >= date('now', '-3 hours', '-$dias day')";
+        Escolha consciente: dia-calendário não muda de valor ao longo do dia.
+     No modo intervalo (custom), as duas bordas vêm de `$de`/`$ate` já validados por regex
+     (dígitos e hífen só) — comparar via `date()` dos dois lados evita o mesmo erro do 'T'. */
+  $corte = $custom
+    ? "date(p.data_criacao) >= date('$de') AND date(p.data_criacao) <= date('$ate')"
+    : "date(p.data_criacao) >= date('now', '-3 hours', '-$dias day')";
 
   $ov = $pdo->query("
     SELECT COUNT(*) AS pedidos, COALESCE(SUM(p.valor_total), 0) AS receita

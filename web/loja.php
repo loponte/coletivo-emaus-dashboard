@@ -61,7 +61,6 @@
               <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
-              <div id="periodo" class="shrink-0"></div>
               <?= user_chip($me) ?>
               <a href="api/logout.php" id="logout-btn"
                  class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40"
@@ -73,6 +72,16 @@
           </div>
         </div>
       </header>
+
+      <div class="px-5 sm:px-8 pt-6 max-w-[1400px] mx-auto">
+        <div class="card rounded-2xl p-4">
+          <div class="flex items-center gap-2 mb-2.5">
+            <i data-lucide="calendar" class="w-4 h-4 text-brand-blue"></i>
+            <h3 class="font-display font-semibold text-white text-sm">Período</h3>
+          </div>
+          <div id="periodo"></div>
+        </div>
+      </div>
 
       <div class="px-5 sm:px-8 py-6 space-y-12 max-w-[1400px] mx-auto" id="content">
         <!-- Conteúdo injetado por app-loja.js -->

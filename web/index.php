@@ -65,7 +65,6 @@
               <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
-              <div id="periodo" class="shrink-0"></div>
               <!-- account chip (telas grandes) -->
               <?= user_chip($me) ?>
               <!-- logout -->
@@ -95,6 +94,13 @@
               <p class="text-base font-semibold text-white" id="acc-name">@coletivo_emaus</p>
               <p class="text-[12px] text-slate-400 tnum" id="acc-followers">—</p>
             </div>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <div class="flex items-center gap-2 mb-2.5">
+              <i data-lucide="calendar" class="w-4 h-4 text-brand-blue"></i>
+              <h3 class="font-display font-semibold text-white text-sm">Período</h3>
+            </div>
+            <div id="periodo"></div>
           </div>
           <div class="flex items-center gap-2">
             <i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
