@@ -70,6 +70,9 @@ return [
   // IMPORTANTE: verifique o domínio painelemaus.site em resend.com/domains (registros SPF/DKIM no DNS)
   // antes de usar 'resend' — senão o envio retorna 403 "domain is not verified".
   'MAIL' => [
+    // Obrigatório. Sem este valor (ou com valor fora da lista) o envio FALHA de
+    // propósito — antes caía em 'log' silenciosamente e trancava todo mundo para
+    // fora sem erro (plano 175).
     'PROVIDER'       => 'resend',               // 'resend' | 'brevo' | 'log' (log só p/ teste local)
     'FROM_EMAIL'     => 'painel@painelemaus.site',
     'FROM_NAME'      => 'Painel Coletivo Emaús',

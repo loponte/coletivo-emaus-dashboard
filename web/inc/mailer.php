@@ -6,7 +6,15 @@
 function send_otp_email(string $email, string $code): bool {
   $cfg = $GLOBALS['CFG'];
   $m   = $cfg['MAIL'] ?? [];
-  $provider = $m['PROVIDER'] ?? 'log';
+  /* Sem default silencioso (plano 175): antes, a AUSÊNCIA de MAIL.PROVIDER — ou
+     qualquer valor fora da lista, um 'Resend' com maiúscula basta — caía no modo
+     'log', que grava o código num arquivo e devolve true. O painel dizia "enviamos",
+     a auditoria registrava otp_sent, o e-mail nunca saía, e como o OTP é o ÚNICO
+     fator de login, todo mundo ficava trancado do lado de fora sem nenhum sinal de
+     erro. O cabeçalho deste arquivo já dizia "NUNCA usar em produção" e o código
+     escolhia esse modo sozinho. Agora provider desconhecido FALHA — o login mostra
+     erro e alguém conserta a config. 'log' continua existindo, mas só EXPLÍCITO. */
+  $provider = strtolower(trim((string)($m['PROVIDER'] ?? '')));
 
   $subject = 'Seu código de acesso ao Painel Emaús';
   $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#0f172a">'
@@ -21,11 +29,14 @@ function send_otp_email(string $email, string $code): bool {
   if ($provider === 'resend') {
     return _mail_resend($m, $email, $subject, $html);
   }
+  if ($provider === 'log') {
+    $dir = $cfg['PRIV_DIR'] ?? sys_get_temp_dir();
+    @file_put_contents(rtrim($dir, '/') . '/otp_dev.log', date('c') . "  $email  $code\n", FILE_APPEND);
+    return true;
+  }
 
-  // dev/log
-  $dir = $cfg['PRIV_DIR'] ?? sys_get_temp_dir();
-  @file_put_contents(rtrim($dir, '/') . '/otp_dev.log', date('c') . "  $email  $code\n", FILE_APPEND);
-  return true;
+  error_log('[mailer] MAIL.PROVIDER ausente ou desconhecido — OTP não enviado');
+  return false;
 }
 
 function _mail_brevo(array $m, string $email, string $subject, string $html): bool {
