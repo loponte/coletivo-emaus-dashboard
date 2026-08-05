@@ -69,13 +69,28 @@ function buildNav() {
 /* Seletor de período (plano 155): componente único de app-shared.js, no lugar dos
    5 chips + 2 campos soltos que existiam aqui. `modo: 'aproximado'` porque os
    números vêm de janelas pré-computadas no dashboard.json — só a série diária
-   pode seguir um intervalo arbitrário, e o componente desenha essa ressalva. */
+   pode seguir um intervalo arbitrário. A ressalva de quem segue o quê é desta
+   página, via a opção de ressalva do componente (plano 168) — o componente
+   em si não desenha mais isso.
+   min/max saem do próprio dado (piso/teto da série de 90d): sem eles, pedir uma
+   data fora do alcance cai num .filter() seco e a tela mostra zero como medição. */
 function desenhaPeriodo() {
   const box = $('periodo'); if (!box) return;
   const r0 = ORG_RANGE || {};
+  // DATA pode ainda ser null aqui: buildNav()→desenhaPeriodo() roda antes do fetch
+  // no boot(). Guarda evita TypeError; nesse primeiro desenho valor ainda não é
+  // 'custom' (ORG_RANGE começa null), então min/max vazios não aparecem na tela.
+  const w90 = (DATA && DATA.analysis && DATA.analysis.windows && DATA.analysis.windows['90d']) || {};
+  const d90 = w90.daily || [];
+  const piso = d90.length ? String(d90[0].date).slice(0, 10) : '';
+  const teto = d90.length ? String(d90[d90.length - 1].date).slice(0, 10) : '';
   box.innerHTML = periodoControl({ id: 'per', valor: ORG_RANGE ? 'custom' : WINDOW,
-    de: r0.de, ate: r0.ate, modo: 'aproximado' });
-  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    de: r0.de, ate: r0.ate, modo: 'aproximado', min: piso, max: teto,
+    dicaCustom: `No intervalo, os 4 cards do topo e os gráficos diários (alcance/views `
+      + `e engajamento por dia) seguem o recorte exato. Engajamento por formato, `
+      + `Crescimento, Top conteúdos, Baixo desempenho, Retenção, Formatos & horários `
+      + `e a IA continuam na janela de ${WINDOW} — são calculados na coleta, não aqui.` });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, min: piso, max: teto, onChange: (v, r) => {
     if (v === 'custom') {
       if (!r.de || !r.ate) { ORG_RANGE = { de: r.de, ate: r.ate }; desenhaPeriodo(); return; }
       ORG_RANGE = { de: r.de, ate: r.ate }; applyOrgView(); desenhaPeriodo();
@@ -325,7 +340,7 @@ function applyOrgView() {
   if (custom) {
     const daily = dailyInRange(ORG_RANGE.de, ORG_RANGE.ate);
     win = { ...win, overview: overviewFromDaily(daily), daily };   // série pelo intervalo; resto pela janela
-    if (note) note.textContent = `intervalo ${dmy(ORG_RANGE.de)} a ${dmy(ORG_RANGE.ate)} · ${daily.length} dia(s) · posts/retenção/IA seguem na janela ${WINDOW}`;
+    if (note) note.textContent = `intervalo ${dmy(ORG_RANGE.de)} a ${dmy(ORG_RANGE.ate)} · ${daily.length} dia(s) · rankings/retenção/IA seguem na janela ${WINDOW}`;
   } else if (note) { note.textContent = ''; }
   renderGrowth(WINDOW);
   renderKPIs(win);

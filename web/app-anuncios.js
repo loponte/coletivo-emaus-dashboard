@@ -150,13 +150,22 @@ function scaffold() {
 /* Seletor de período (plano 155): componente único de app-shared.js, no lugar
    dos 5 chips + 2 campos soltos. `modo: 'aproximado'` porque só Investimento,
    CTR e o gráfico seguem um intervalo arbitrário — o resto vem de janela
-   pré-computada pela Meta, e o componente desenha essa ressalva. */
+   pré-computada pela Meta. A ressalva é desta página, via a opção de ressalva
+   do componente (plano 168). min/max saem do piso/teto da série de 90d — sem
+   eles, uma data fora do alcance cai num .filter() seco e mostra R$ 0,00 como
+   se fosse medição. */
 function bindAdsPeriods() {
   const box = $('periodo'); if (!box) return;
   const r0 = ADS_RANGE || {};
+  const t90 = ((ADS.windows && ADS.windows['90d']) || {}).trend || [];
+  const piso = t90.length ? String(t90[0].date).slice(0, 10) : '';
+  const teto = t90.length ? String(t90[t90.length - 1].date).slice(0, 10) : '';
   box.innerHTML = periodoControl({ id: 'per', valor: ADS_RANGE ? 'custom' : ADS_WINDOW,
-    de: r0.de, ate: r0.ate, modo: 'aproximado' });
-  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    de: r0.de, ate: r0.ate, modo: 'aproximado', min: piso, max: teto,
+    dicaCustom: `No intervalo, só Investimento, CTR e o gráfico seguem o recorte exato. `
+      + `ROAS, CPC, CPM, Alcance, Frequência, Cliques, campanhas, criativos e a IA `
+      + `continuam na janela de ${ADS_WINDOW}.` });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, min: piso, max: teto, onChange: (v, r) => {
     if (v === 'custom') {
       if (!r.de || !r.ate) { ADS_RANGE = { de: r.de, ate: r.ate }; bindAdsPeriods(); return; }
       ADS_RANGE = { de: r.de, ate: r.ate };

@@ -684,13 +684,25 @@ function renderDiagRecs(win) {
 // ---------- nav/spy/period ----------
 /* Seletor de período (plano 155): componente único de app-shared.js.
    `modo: 'aproximado'` — as janelas vêm prontas do snapshot; um intervalo
-   arbitrário é recomposto de `windowFromRange`, mas a IA segue na janela. */
+   arbitrário é recomposto de `windowFromRange`. A ressalva é desta página, via
+   a opção de ressalva do componente (plano 168). min/max saem do menor/maior
+   `p.data` dos pedidos — sem eles, uma data fora do alcance cai num .filter()
+   seco e mostra 0 pedidos como se fosse medição. */
 function bindPeriods() {
   const box = $('periodo'); if (!box) return;
   const r0 = LOJA_RANGE || {};
+  let piso = '', teto = '';
+  (LOJA.pedidos || []).forEach((p) => {
+    const d = String(p.data || '').slice(0, 10);
+    if (!d) return;
+    if (!piso || d < piso) piso = d;
+    if (!teto || d > teto) teto = d;
+  });
   box.innerHTML = periodoControl({ id: 'per', valor: LOJA_RANGE ? 'custom' : LOJA_WINDOW,
-    de: r0.de, ate: r0.ate, modo: 'aproximado' });
-  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, onChange: (v, r) => {
+    de: r0.de, ate: r0.ate, modo: 'aproximado', min: piso, max: teto,
+    dicaCustom: `No intervalo, os KPIs e os rankings de produto são recompostos para o `
+      + `recorte exato. A IA continua na janela de ${LOJA_WINDOW}.` });
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, min: piso, max: teto, onChange: (v, r) => {
     if (v === 'custom') {
       if (!r.de || !r.ate) { LOJA_RANGE = { de: r.de, ate: r.ate }; bindPeriods(); return; }
       LOJA_RANGE = { de: r.de, ate: r.ate };
