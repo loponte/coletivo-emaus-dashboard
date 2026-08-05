@@ -1,5 +1,18 @@
 # Plan 169: na Loja, o intervalo personalizado conta dinheiro devolvido como receita
 
+> ✅ **EXECUTADO E REVISADO em 05/08/2026** — branch
+> `worktree-agent-a3105b41881fa158b`, commits `fc186c2` + `7cc8732`. Aguarda merge
+> (decisão do operador). Detalhes da verificação em `plans/README.md`.
+>
+> 🔴 **ERRATA — o número deste plano está errado.** Onde se lê **3,03% /
+> R$ 8.143,80 / 36 pedidos** como a queda de receita, o correto é **5,59% /
+> R$ 15.041,15 / 39 pedidos**. Erro de aritmética de quem escreveu: subtraí só a
+> linha "Pagamento devolvido" e esqueci que o `PEDIDO_PAGO_SQL` também exclui
+> "Pagamento em análise" (2 pedidos, R$ 6.797,00) e "Aguardando pagamento"
+> (1 pedido, R$ 100,35). ANTES R$ 269.018,66 → DEPOIS **R$ 253.977,51**.
+> Os 3,03% seguem corretos **como a fatia do devolvido**, não como o total.
+> Os comentários gravados no código já usam o número certo.
+
 > **Executor instructions**: siga o plano passo a passo. Rode toda verificação e
 > confirme o resultado esperado antes de seguir. Se cair em alguma "STOP
 > condition", pare e reporte — não improvise. NÃO atualize `plans/README.md`;

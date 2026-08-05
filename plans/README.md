@@ -156,11 +156,39 @@ diária para a nuvem.
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
 | 168 | O seletor de período para de quebrar, de mentir e de aceitar data que não existe | **P1** | M | — | TODO |
-| 169 | Na Loja, o intervalo personalizado conta dinheiro devolvido como receita | **P1** | M | — | TODO |
+| 169 | Na Loja, o intervalo personalizado conta dinheiro devolvido como receita | **P1** | M | — | **DONE (revisado, aguarda merge)** |
 
 Os dois tocam `web/app-loja.js`, mas em **regiões distintas** (168 em
 `bindPeriods` ~660; 169 em `windowFromRange` ~217). Podem ir em paralelo — mas
 confira o merge.
+
+#### 169 — executado e revisado em 05/08/2026
+
+Branch `worktree-agent-a3105b41881fa158b`, commits `fc186c2` + `7cc8732`.
+Escopo limpo: só `web/api/loja_vendas.php`, `web/app-loja.js`, `web/app-shared.js`.
+**Não mesclado** — decisão do operador.
+
+Verificação independente do revisor (não o relatório do executor):
+
+- **Endpoint real executado** contra sqlite sintético com stubs de bootstrap:
+  bordas inclusivas nos dois lados, separador `'T'` tratado por `date()`,
+  devolvido/cancelado/aguardando fora **inclusive do ranking de itens**,
+  injeção de SQL recusada pelo regex, presets intactos.
+- **`windowFromRange` real** contra o snapshot, com **mutação**: removendo o
+  filtro o número volta a R$ 269.018,66 — o filtro é carga viva, não enfeite.
+- Guarda de resposta fora de ordem (exigida pelo revisor, não estava no plano):
+  captura `de`/`ate` antes do `await` e confere **duas vezes** (pós-fetch e
+  pós-parse). Sem ela, trocar o intervalo duas vezes podia pintar a receita do
+  intervalo errado.
+
+🔴 **Correção de um erro MEU no plano.** O plano dizia que a queda seria de
+**3,03%** — eu calculei `DEPOIS = ANTES − 8.143,80` subtraindo só os
+"Pagamento devolvido" e esqueci que o `PEDIDO_PAGO_SQL` também exclui
+"Pagamento em análise" e "Aguardando pagamento". A queda real é **5,59%**.
+O executor mediu certo mas explicou a divergência como "snapshot mais recente",
+o que era falso (mesmo snapshot: 1.206 pedidos, ANTES idêntico ao centavo) —
+os comentários no código foram corrigidos para o número certo pelo commit
+`7cc8732`.
 
 ### O que a auditoria mediu
 
@@ -180,9 +208,21 @@ confira o merge.
   ~**2026-05-01**.
 - 🔴 **Na Loja o intervalo personalizado soma dinheiro devolvido.**
   `windowFromRange` filtra **só por data** — sem `PEDIDO_PAGO_SQL`. Medido no
-  `loja.json` de 04/08: **R$ 269.018,66 contra R$ 260.874,86**, ou seja **+3,03%**
-  (R$ 8.143,80 em 36 pedidos "Pagamento devolvido"). É o mesmo dinheiro que o
-  Plano 153 já tirou dos presets — o caminho do intervalo nunca foi alinhado.
+  `loja.json` de 04/08: **R$ 269.018,66 contra R$ 253.977,51**, ou seja **+5,59%**
+  (R$ 15.041,15 em 39 pedidos). É o mesmo dinheiro que o Plano 153 já tirou dos
+  presets — o caminho do intervalo nunca foi alinhado. Repartição:
+  | situação | pedidos | valor | % |
+  |---|---|---|---|
+  | Pagamento devolvido - sem retorno de item | 36 | R$ 8.143,80 | 3,03% |
+  | Pagamento em análise | 2 | R$ 6.797,00 | 2,53% |
+  | Aguardando pagamento | 1 | R$ 100,35 | 0,04% |
+  | cancelado / "Cancelado" | 0 | R$ 0,00 | — |
+
+  ⚠️ Este bloco dizia **3,03%** até 05/08 — erro de aritmética de quem escreveu o
+  plano (subtraiu só a linha "devolvido"). O número certo é **5,59%**, e a
+  distinção importa: R$ 8.143,80 é dinheiro que **voltou** pro cliente, R$ 6.897,35
+  é pagamento que **ainda não confirmou** (pode virar venda). Os dois saem da conta
+  porque o painel inteiro usa um critério só.
 
 ### Direção: puxar Meta/GA4 sob demanda — o terreno, medido
 
