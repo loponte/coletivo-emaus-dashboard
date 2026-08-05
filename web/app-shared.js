@@ -66,8 +66,10 @@ function deltaBadge(v) {
    paga do painel inteiro:
      cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'
    Existe porque `windowFromRange` (Loja, intervalo personalizado) somava TODO pedido
-   da faixa, inclusive "Pagamento devolvido" — dinheiro que voltou pro cliente contado
-   como receita, +3,03% medido em 04/08/2026 (plano 169).
+   da faixa — contava como venda tudo que o PEDIDO_PAGO_SQL exclui: 5,59% da receita
+   medido em 04/08/2026 (R$ 15.041,15 de R$ 269.018,66) — 3,03% "Pagamento devolvido"
+   (dinheiro que voltou pro cliente) e 2,56% pagamento ainda não confirmado ("em
+   análise"/"aguardando") (plano 169).
    `sitColor` em app-gestao.js espelha o mesmo predicado, mas devolve 3 cores em vez
    de booleano — se o predicado mudar em clientes_db.php, mude nos DOIS. */
 function pedidoPago(situacao, cancelado) {

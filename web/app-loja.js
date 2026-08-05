@@ -220,7 +220,9 @@ function windowFromRange(de, ate) {
   const ped = (LOJA.pedidos || []).filter((p) => {
     const d = String(p.data || '').slice(0, 10);
     // pedidoPago: mesma definição de venda paga do painel inteiro (app-shared.js).
-    // Sem ela, "Pagamento devolvido" entrava como receita — +3,03% (plano 169).
+    // Sem ela, contava como venda tudo que o PEDIDO_PAGO_SQL exclui — 5,59% da
+    // receita medido em 04/08/2026: 3,03% "Pagamento devolvido" + 2,56% pagamento
+    // ainda não confirmado ("em análise"/"aguardando") (plano 169).
     return d && d >= de && d <= ate && pedidoPago(p.situacao, p.cancelado);
   });
   const receita = ped.reduce((s, p) => s + (Number(p.total) || 0), 0);

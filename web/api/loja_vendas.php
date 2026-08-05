@@ -14,9 +14,11 @@
 
    GET ?de=YYYY-MM-DD&ate=YYYY-MM-DD   (intervalo exato; devolve janelas.custom)
    Existe porque o intervalo personalizado da página Loja era o ÚNICO caminho do
-   painel que somava receita SEM o PEDIDO_PAGO_SQL — contava "Pagamento devolvido"
-   como venda (+3,03% medido em 04/08/2026) e lia o snapshot do Mac em vez do
-   sqlite vivo. Plano 169.
+   painel que somava receita SEM o PEDIDO_PAGO_SQL — contava como venda tudo que o
+   PEDIDO_PAGO_SQL exclui: 5,59% da receita medido em 04/08/2026 (R$ 15.041,15 de
+   R$ 269.018,66) — 3,03% "Pagamento devolvido" (dinheiro que voltou pro cliente) e
+   2,56% pagamento ainda não confirmado ("em análise"/"aguardando") — e lia o
+   snapshot do Mac em vez do sqlite vivo. Plano 169.
 
    A forma de cada janela é a MESMA do `loja.json` de propósito — o front usa as duas fontes
    de forma intercambiável, então divergir aqui quebra o painel em silêncio.
