@@ -23,10 +23,10 @@ confirmei linha a linha viraram os 9 planos abaixo.
 | Plano | Título | Prioridade | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
 | 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **NO AR** · PR #30 mesclado, deploy verde em `a295f1a` |
-| 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | 🔄 em execução |
+| 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | ✅ **NO AR** · PR #33 mesclado, deploy verde em `5d5e61e` |
 | 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | ✅ **APROVADO** · PR #31 · ⛔ **merge travado**: ver nota abaixo |
-| 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | TODO |
-| 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | 🔄 3 de 4 provados · gerou o **182** |
+| 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | 🔄 em execução |
+| 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #32 · CI verde em `a5a9055` · gerou o **182** |
 | **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | **177** | TODO — nasceu da mutação do 177 |
 | 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | TODO |
 | 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | TODO |
@@ -64,6 +64,31 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### ⚠️ Meus critérios `grep -c` erraram 6 vezes neste lote — todas pegas pelos executores
+
+Padrão: escrevo `test $(grep -c 'X' arquivo) -eq 1` contando só as ocorrências no
+**código**, e esqueço as que estão dentro do **comentário que o próprio plano manda
+o executor colar**.
+
+| plano | critério | real | a ocorrência extra |
+|---|---|---|---|
+| 177 | `grep -c '__main__' = 1` | 2 | "Sem este bloco `__main__`…" |
+| 177 | `grep -c '15 testes' = 0` | 1 | "4 dos 15 testes" — frase historicamente correta |
+| 174 | `grep -c 'TRUSTED_PROXIES' = 1` | 2 | "…listar em `TRUSTED_PROXIES` no painel-config" |
+| 175 | `grep -c "expires_at = 0" = 4` | 5 | o comentário explicando o mecanismo |
+
+(Mais dois no lote anterior: 168 e a integração 168+169.)
+
+**Por que importa**: um critério errado empurra o executor a *editar o comentário*
+para o número bater — apagando justamente a explicação que dá valor à mudança. Um
+deles escreveu que não adaptaria "porque seria forçar o número em vez de reportar a
+divergência". Estava certo.
+
+**O conserto, aplicado a partir do 176**: preferir `-ge 1` a `-eq N` quando o número
+exato não importa, ancorar o padrão no código (`grep -c '^\s*\$temItens = array_key_exists'`)
+em vez da palavra solta, e **avisar o executor** de que os critérios podem estar
+errados e que a divergência deve ser reportada, nunca contornada.
 
 ### ⛔ O 175 está pronto e NÃO pode ser mesclado sem esta resposta
 
