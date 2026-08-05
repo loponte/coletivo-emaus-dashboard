@@ -62,6 +62,20 @@ function deltaBadge(v) {
     <i data-lucide="${ico}" class="w-3.5 h-3.5"></i>${up ? '+' : ''}${v}%</span>`;
 }
 
+/* Espelho em JS do PEDIDO_PAGO_SQL de `inc/clientes_db.php` — a definição de venda
+   paga do painel inteiro:
+     cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'
+   Existe porque `windowFromRange` (Loja, intervalo personalizado) somava TODO pedido
+   da faixa, inclusive "Pagamento devolvido" — dinheiro que voltou pro cliente contado
+   como receita, +3,03% medido em 04/08/2026 (plano 169).
+   `sitColor` em app-gestao.js espelha o mesmo predicado, mas devolve 3 cores em vez
+   de booleano — se o predicado mudar em clientes_db.php, mude nos DOIS. */
+function pedidoPago(situacao, cancelado) {
+  if (cancelado) return false;
+  const s = String(situacao || '').toLowerCase();
+  return !s.includes('ancelad') && !s.includes('agamento');
+}
+
 function showError(msg) {
   const b = $('error-banner');
   if (!b) return;
