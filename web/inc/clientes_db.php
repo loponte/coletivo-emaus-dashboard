@@ -325,26 +325,36 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
     $cupom['codigo'] ?? null, $payload['utm_campaign'] ?? null, $envio0['objeto'] ?? null,
   ]);
 
-  $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$numero]);
-  /* Preço do MOMENTO DA VENDA (Plano 153): o payload traz preco_venda/preco_subtotal por
-     item. Sem guardar, a receita por produto só podia ser reconstruída com o preço de HOJE —
-     errado em qualquer peça que já esteve em promoção. As colunas são acrescentadas por
-     _pedido_itens_tem_preco() porque o banco de produção JÁ EXISTIA sem elas. */
-  $ins = $comPreco
-    ? $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade,
-                       preco_venda, preco_subtotal, produto_id) VALUES (?,?,?,?,?,?,?)')
-    : $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
-  foreach (($payload['itens'] ?? []) as $it) {
-    $base = [$numero, $it['sku'] ?? null, $it['nome'] ?? null, (float)($it['quantidade'] ?? 0)];
-    if ($comPreco) {
-      // `preco_promocional` tem precedência sobre `preco_venda`? NÃO: no payload do pedido o
-      // `preco_venda` JÁ é o valor cobrado (é venda consumada, não vitrine). Não inverter
-      // isto — a inversão foi exatamente o bug do loja_viva.js do bot (CDC art. 30).
-      $base[] = isset($it['preco_venda']) ? (float)$it['preco_venda'] : null;
-      $base[] = isset($it['preco_subtotal']) ? (float)$it['preco_subtotal'] : null;
-      $base[] = isset($it['produto_id']) ? (int)$it['produto_id'] : null;
+  /* Só apaga os itens se o payload traz com que substituí-los (plano 173).
+     O webhook é DELTA: uma entrega de MUDANÇA DE SITUAÇÃO (pago → separação →
+     enviado → entregue) não precisa carregar o carrinho, e um pedido comum recebe
+     3 a 5 dessas. Apagar sem substituto perdia a linha de venda PARA SEMPRE — não
+     existe recoleta item a item na API da LI, e o snapshot cobre só 95 dias.
+     Ausente ≠ vazio: `itens: []` explícito é uma afirmação do remetente e é
+     respeitada; a chave faltando é silêncio, e silêncio preserva. */
+  $temItens = array_key_exists('itens', $payload) && is_array($payload['itens']);
+  if ($temItens) {
+    $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$numero]);
+    /* Preço do MOMENTO DA VENDA (Plano 153): o payload traz preco_venda/preco_subtotal por
+       item. Sem guardar, a receita por produto só podia ser reconstruída com o preço de HOJE —
+       errado em qualquer peça que já esteve em promoção. As colunas são acrescentadas por
+       _pedido_itens_tem_preco() porque o banco de produção JÁ EXISTIA sem elas. */
+    $ins = $comPreco
+      ? $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade,
+                         preco_venda, preco_subtotal, produto_id) VALUES (?,?,?,?,?,?,?)')
+      : $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
+    foreach ($payload['itens'] as $it) {
+      $base = [$numero, $it['sku'] ?? null, $it['nome'] ?? null, (float)($it['quantidade'] ?? 0)];
+      if ($comPreco) {
+        // `preco_promocional` tem precedência sobre `preco_venda`? NÃO: no payload do pedido o
+        // `preco_venda` JÁ é o valor cobrado (é venda consumada, não vitrine). Não inverter
+        // isto — a inversão foi exatamente o bug do loja_viva.js do bot (CDC art. 30).
+        $base[] = isset($it['preco_venda']) ? (float)$it['preco_venda'] : null;
+        $base[] = isset($it['preco_subtotal']) ? (float)$it['preco_subtotal'] : null;
+        $base[] = isset($it['produto_id']) ? (int)$it['produto_id'] : null;
+      }
+      $ins->execute($base);
     }
-    $ins->execute($base);
   }
 
     $pdo->commit();
