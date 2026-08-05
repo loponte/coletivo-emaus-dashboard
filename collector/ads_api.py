@@ -125,8 +125,13 @@ def _insights(extra: dict) -> list[dict]:
     while nxt and guard < 20:
         try:
             r = requests.get(nxt, timeout=_TIMEOUT).json()
-        except Exception:
-            break
+        except Exception as exc:
+            # Truncar em silêncio some com campanha do ads.json mantendo status ok —
+            # subnotifica gasto e resultado na janela. Levanta RuntimeError porque é a
+            # convenção que esta própria função já usa na 1ª página (linha ~119) e que
+            # os dois call sites já tratam: o bloco "Essenciais" devolve
+            # {"status": "error"} e o _safe() registra e segue. (plano 178)
+            raise RuntimeError(f"paginação de insights interrompida: {exc}") from exc
         out.extend(r.get("data", []))
         nxt = (r.get("paging") or {}).get("next")
         guard += 1
@@ -148,7 +153,11 @@ def _creatives() -> dict:
     while nxt and guard < 20:
         try:
             r = requests.get(nxt, timeout=_TIMEOUT).json()
-        except Exception:
+        except Exception as exc:
+            # Tolerante de propósito (thumbnail, não dinheiro): ao contrário de
+            # _insights, aqui NÃO levanta — abortaria as 7 janelas de run_ads por uma
+            # falha decorativa. Só deixa rastro do truncamento (plano 178).
+            print(f"  [ads] paginação de criativos interrompida: {exc}", file=sys.stderr)
             break
         rows.extend(r.get("data", []))
         nxt = (r.get("paging") or {}).get("next")

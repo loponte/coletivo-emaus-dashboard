@@ -55,8 +55,8 @@ jobs:
           # Quando o 17º teste for criado, este job fica vermelho até alguém
           # atualizar este número — é o lembrete barato de que o teste novo
           # precisa entrar no CI.
-          if [ "$count" -ne 16 ]; then
-            echo "::error::esperava exatamente 16 arquivos de teste (test_*.py), achou $count"
+          if [ "$count" -ne 17 ]; then
+            echo "::error::esperava exatamente 17 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 
