@@ -212,12 +212,18 @@ function renderStaticLoja() {
 }
 
 // ---------- janelado (7/14/30/60/90d) ----------
-// Agrega KPIs + ranking a partir dos pedidos crus (Plan 013) num intervalo [de,ate].
-// Mesma forma de LOJA.windows[w] → renderKPIs/MaisVendidos/Ranking funcionam sem mudança.
+// FALLBACK do intervalo personalizado: só roda quando api/loja_vendas.php?de=&ate= falha
+// (renderWindow tenta o endpoint ao vivo primeiro). Agrega KPIs + ranking a partir do
+// snapshot de pedidos crus (Plan 013) num intervalo [de,ate]. Mesma forma de
+// LOJA.windows[w] → renderKPIs/MaisVendidos/Ranking funcionam sem mudança.
 function windowFromRange(de, ate) {
   const ped = (LOJA.pedidos || []).filter((p) => {
     const d = String(p.data || '').slice(0, 10);
-    return d && d >= de && d <= ate;
+    // pedidoPago: mesma definição de venda paga do painel inteiro (app-shared.js).
+    // Sem ela, contava como venda tudo que o PEDIDO_PAGO_SQL exclui — 5,59% da
+    // receita medido em 04/08/2026: 3,03% "Pagamento devolvido" + 2,56% pagamento
+    // ainda não confirmado ("em análise"/"aguardando") (plano 169).
+    return d && d >= de && d <= ate && pedidoPago(p.situacao, p.cancelado);
   });
   const receita = ped.reduce((s, p) => s + (Number(p.total) || 0), 0);
   const n = ped.length;
@@ -242,7 +248,10 @@ function windowFromRange(de, ate) {
   };
 }
 
-function renderWindow() {
+/* async (plano 169): o modo intervalo tenta o sqlite ao vivo antes de cair no snapshot.
+   renderWindow tem 3 chamadores (boot, __rerender, bindPeriods) — nenhum aguarda o
+   retorno nem usa o valor, então virar async não muda nada neles. */
+async function renderWindow() {
   const custom = !!LOJA_RANGE;
   const lbl = $('loja-range-label');
   /* Antes, um preset sem janela no JSON era ESCONDIDO ("botão que não existe é
@@ -250,12 +259,30 @@ function renderWindow() {
      diferente das outras — que é o defeito que o plano 155 conserta. A intenção
      fica, virando AVISO: o botão aparece em toda tela e a tela diz a verdade. */
   const faltando = !custom && LOJA.windows && !LOJA.windows[LOJA_WINDOW];
+  // fallback: snapshot local, filtrado pelo mesmo critério de venda paga (windowFromRange).
+  let win = custom ? windowFromRange(LOJA_RANGE.de, LOJA_RANGE.ate) : ((LOJA.windows || {})[LOJA_WINDOW] || {});
+  let fonte = 'snapshot da última coleta';
+  if (custom) {
+    // Guarda de resposta fora de ordem (plano 169): captura de/ate ANTES do await. Se o
+    // operador trocar o intervalo de novo enquanto esta chamada voa, LOJA_RANGE muda e a
+    // resposta (de outra pergunta) é descartada — sem isso, a última a chegar pintava a
+    // tela, podendo mostrar a receita de OUTRO intervalo.
+    const { de, ate } = LOJA_RANGE;
+    try {
+      const r = await fetch(`api/loja_vendas.php?de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`, { cache: 'no-store' });
+      if (!LOJA_RANGE || LOJA_RANGE.de !== de || LOJA_RANGE.ate !== ate) return;   // fora de ordem: descarta
+      if (r.ok) {
+        const j = await r.json();
+        if (!LOJA_RANGE || LOJA_RANGE.de !== de || LOJA_RANGE.ate !== ate) return;   // idem, pós-parse
+        if (j && j.ok && j.janelas && j.janelas.custom) { win = j.janelas.custom; fonte = 'sqlite ao vivo'; }
+      }
+    } catch (_) { /* fica no fallback do snapshot, mesma disciplina de sobreporVendasVivo */ }
+  }
   if (lbl) {
     lbl.textContent = custom
-      ? `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · a IA segue na janela selecionada`
+      ? `intervalo ${dmy(LOJA_RANGE.de)} a ${dmy(LOJA_RANGE.ate)} · fonte: ${fonte} · a IA segue na janela selecionada`
       : (faltando ? `a janela de ${LOJA_WINDOW} não veio na última coleta — os números abaixo podem estar vazios por isso, não por falta de venda` : '');
   }
-  const win = custom ? windowFromRange(LOJA_RANGE.de, LOJA_RANGE.ate) : ((LOJA.windows || {})[LOJA_WINDOW] || {});
   renderKPIs(win);
   renderMaisVendidos(win);
   renderActions(win);
