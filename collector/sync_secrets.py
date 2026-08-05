@@ -52,8 +52,17 @@ CONFIG_KEYS = [
 # por GA4_SA_JSON) — ver _derived(): o headless não tem o arquivo, só o base64.
 GA4_KEYS = ["GA4_PROPERTY_ID"]
 
-# Tudo é sincronizado para o Actions (fonte única = collector/.env). Infra (SSH_*/FTP_*) fica fora.
-ACTIONS_KEYS = ROTATING_KEYS + CONFIG_KEYS + GA4_KEYS
+# A chave paga da Anthropic NÃO vai para os secrets do repositório (plano 180):
+# .github/workflows/coleta-diaria.yml declara que "a chave paga da API da
+# Anthropic/Claude nunca entra neste ambiente", e o texto de IA do painel é gerado
+# pela skill `painel-atualiza` no Claude Code local — nenhum workflow usa a chave.
+# Depositá-la no cofre do repositório só ampliava a superfície de exposição de uma
+# credencial que ninguém lá consome. Rotação local continua valendo (ROTATING_KEYS).
+NAO_VAO_PARA_ACTIONS = {"ANTHROPIC_API_KEY"}
+
+# Tudo o mais é sincronizado para o Actions (fonte única = collector/.env). Infra
+# (SSH_*/FTP_*) fica fora.
+ACTIONS_KEYS = [k for k in (ROTATING_KEYS + CONFIG_KEYS + GA4_KEYS) if k not in NAO_VAO_PARA_ACTIONS]
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 
