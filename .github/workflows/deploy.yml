@@ -19,12 +19,45 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Teto de tempo (plano 176): sem ele, servidor fora do ar consome as 6 h de
+    # runner e — com cancel-in-progress: false — enfileira a execução do dia
+    # seguinte atrás da travada. Duas manhãs ruins e a publicação para em silêncio.
+    timeout-minutes: 15
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # Gate de publicação (plano 176). Antes disto, um ';' faltando em qualquer .php
+      # virava tela branca em painelemaus.site no minuto seguinte: não há build, não há
+      # restart, não há staging, e como nenhum mirror usa --delete, nem tirar o arquivo
+      # do repo o remove do servidor — o conserto era outro push ou SFTP à mão.
+      # Roda ANTES do mirror de propósito: falhar aqui significa não publicar.
+      - name: Verificar sintaxe de web/ (php -l + node --check)
+        run: |
+          set -euo pipefail
+          erros=0
+          n_php=0
+          while IFS= read -r -d '' f; do
+            n_php=$((n_php+1))
+            php -l "$f" > /dev/null || { echo "::error file=$f::erro de sintaxe PHP"; erros=1; }
+          done < <(find web -name '*.php' -not -path 'web/data/*' -print0)
+          n_js=0
+          shopt -s nullglob
+          for f in web/*.js; do
+            n_js=$((n_js+1))
+            node --check "$f" || { echo "::error file=$f::erro de sintaxe JS"; erros=1; }
+          done
+          echo "conferidos: $n_php PHP, $n_js JS"
+          # Guarda de contagem: se o find/glob parar de casar (renomeação de pasta,
+          # mudança de layout), o gate passaria vazio e verde — pior que não existir.
+          if [ "$n_php" -lt 10 ] || [ "$n_js" -lt 5 ]; then
+            echo "::error::o gate encontrou arquivos de menos ($n_php PHP, $n_js JS) — o padrão de busca quebrou"
+            erros=1
+          fi
+          exit $erros
 
       # ---- Primário: rsync por SSH (chave) ----
       - name: Deploy web/ via SFTP (lftp + chave SSH)

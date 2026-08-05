@@ -10,10 +10,14 @@ on:
   push:
     paths:
       - "collector/**"
+      - "web/**"
+      - "deploy/**"
       - ".github/workflows/testes.yml"
   pull_request:
     paths:
       - "collector/**"
+      - "web/**"
+      - "deploy/**"
       - ".github/workflows/testes.yml"
   workflow_dispatch:
 
@@ -28,6 +32,10 @@ jobs:
   testes:
     name: Rodar os testes do collector
     runs-on: ubuntu-latest
+    # Teto de tempo (plano 176): sem ele, servidor fora do ar consome as 6 h de
+    # runner e — com cancel-in-progress: false — enfileira a execução do dia
+    # seguinte atrás da travada. Duas manhãs ruins e a publicação para em silêncio.
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -78,3 +86,21 @@ jobs:
             echo "::error::falharam: ${failed[*]}"
             exit 1
           fi
+
+      # Os dois testes shell já existiam e ninguém os executava (plano 176).
+      # test-loja-vendas.sh é o ÚNICO teste automatizado de DINHEIRO do repo:
+      # sobe `php -S` em localhost, monta config e sqlite sintéticos e confere o
+      # critério de pago, a fronteira da janela e o separador 'T' da data.
+      # Nenhum dos dois toca a rede externa nem lê segredo.
+      - name: Testes shell (endpoint de vendas + merge de clientes)
+        run: |
+          set -euo pipefail
+          bash deploy/test-loja-vendas.sh
+          bash deploy/test-merge-clientes.sh
+
+      # A guarda de PII existia desde o plano 139 e a ÚNICA menção a ela em todo o
+      # repositório era o comentário de uso dentro do próprio script. O repo tem o
+      # hábito documentado de `git add -f` para contornar o .gitignore — que é
+      # exatamente o gesto que esta guarda existe para pegar.
+      - name: Nenhuma PII de cliente versionada
+        run: bash deploy/checar-pii-no-git.sh

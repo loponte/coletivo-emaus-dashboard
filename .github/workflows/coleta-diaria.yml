@@ -46,6 +46,10 @@ concurrency:
 jobs:
   coleta:
     runs-on: ubuntu-latest
+    # Teto de tempo (plano 176): o próprio plano 172 registra 10-12 min com cache
+    # frio; 45 min é folga larga sem deixar um servidor fora do ar consumir as 6 h
+    # do runner e, com cancel-in-progress: false, enfileirar o dia seguinte atrás.
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
