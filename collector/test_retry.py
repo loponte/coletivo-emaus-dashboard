@@ -1,4 +1,9 @@
-"""Retry do collector: erro nomeado em vez de UnboundLocalError, e teto de backoff (Plano 138)."""
+"""Retry do collector: erro nomeado em vez de UnboundLocalError, e teto de backoff (Plano 138).
+
+Sem este bloco __main__ o arquivo saía com código 0 SEM executar asserção nenhuma:
+o CI roda `uv run <arquivo>`, que só executa o topo do módulo. Ficou assim por
+4 dos 15 testes da suíte, e o job reportava "15/15 passaram" (plano 177).
+"""
 from unittest import mock
 import requests
 import ads_api
@@ -20,3 +25,9 @@ def test_backoff_tem_teto():
          mock.patch.object(ads_api.time, "sleep", side_effect=esperas.append):
         ads_api._get("qualquer", {}, retries=10)
     assert max(esperas) <= 60, f"backoff passou do teto: {esperas}"
+
+
+if __name__ == "__main__":
+    test_todas_tentativas_de_rede_falham_devolve_erro_nomeado()
+    test_backoff_tem_teto()
+    print("OK test_retry")

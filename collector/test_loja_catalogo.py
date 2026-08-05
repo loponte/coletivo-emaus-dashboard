@@ -1,4 +1,9 @@
-"""O catálogo enxuto que o bot lê não pode conter PII de cliente (Plano 142)."""
+"""O catálogo enxuto que o bot lê não pode conter PII de cliente (Plano 142).
+
+Sem este bloco __main__ o arquivo saía com código 0 SEM executar asserção nenhuma:
+o CI roda `uv run <arquivo>`, que só executa o topo do módulo. Ficou assim por
+4 dos 15 testes da suíte, e o job reportava "15/15 passaram" (plano 177).
+"""
 import json, tempfile, pathlib
 import collect
 
@@ -34,3 +39,8 @@ def test_catalogo_nao_tem_pii():
     blob = json.dumps(cat, ensure_ascii=False).lower()
     for termo in ("nome_completo", "cliente_nome", "@y.com", "01000-000", "beltrano"):
         assert termo.lower() not in blob, f"vazou PII: {termo}"
+
+
+if __name__ == "__main__":
+    test_catalogo_nao_tem_pii()
+    print("OK test_loja_catalogo")
