@@ -21,9 +21,20 @@ function otp_issue(string $email): array {
   $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
   $ttl  = (int)($cfg['OTP_TTL'] ?? 600);
 
-  db()->prepare('DELETE FROM otps WHERE email=?')->execute([$email]);  // invalida anteriores
+  /* O teto de envios precisa contar ENVIOS, e o DELETE amplo apagava justamente o
+     histórico que o COUNT acima lê — a tabela nunca tinha mais de 1 linha por
+     e-mail, então `>= $max` nunca era verdade e o rate limit nunca existiu
+     (plano 175). Agora invalidamos o código anterior sem apagar o registro:
+     `expires_at = 0` mata o código (otp_verify compara com time()) e a linha
+     continua contando na janela de OTP_RESEND_WINDOW. */
+  db()->prepare('UPDATE otps SET expires_at = 0 WHERE email=?')->execute([$email]);
   db()->prepare('INSERT INTO otps (email, code_hash, expires_at, created_at) VALUES (?,?,?,?)')
       ->execute([$email, otp_hash($email, $code), time() + $ttl, time()]);
+
+  /* Faxina: só o que já saiu da janela de contagem. Sem isto a tabela cresce
+     para sempre. NÃO reduza este intervalo — apagar dentro da janela é
+     exatamente o bug que este plano conserta. */
+  db()->prepare('DELETE FROM otps WHERE created_at <= ?')->execute([time() - $win]);
   return [true, $code];
 }
 
@@ -37,17 +48,17 @@ function otp_verify(string $email, string $code): array {
   if (!$row) return [false, 'nocode'];
 
   if (time() > (int)$row['expires_at']) {
-    db()->prepare('DELETE FROM otps WHERE email=?')->execute([$email]);
+    db()->prepare('UPDATE otps SET expires_at = 0 WHERE email=?')->execute([$email]);
     return [false, 'expired'];
   }
   if ((int)$row['attempts'] >= (int)($cfg['OTP_MAX_ATTEMPTS'] ?? 5)) {
-    db()->prepare('DELETE FROM otps WHERE email=?')->execute([$email]);
+    db()->prepare('UPDATE otps SET expires_at = 0 WHERE email=?')->execute([$email]);
     return [false, 'attempts'];
   }
   db()->prepare('UPDATE otps SET attempts = attempts + 1 WHERE id=?')->execute([$row['id']]);
 
   if (!hash_equals($row['code_hash'], otp_hash($email, $code))) return [false, 'wrong'];
 
-  db()->prepare('DELETE FROM otps WHERE email=?')->execute([$email]);  // sucesso → consome
+  db()->prepare('UPDATE otps SET expires_at = 0 WHERE email=?')->execute([$email]);  // sucesso → consome
   return [true, 'ok'];
 }
