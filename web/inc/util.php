@@ -17,10 +17,26 @@ function body_json(): array {
 function norm_email($e): string { return strtolower(trim((string)$e)); }
 function valid_email($e): bool { return (bool)filter_var((string)$e, FILTER_VALIDATE_EMAIL); }
 
+/* IP do cliente. NÃO confiar em X-Forwarded-For por padrão (plano 174): esse
+   cabeçalho é escrito por quem faz a requisição, e é ele que alimentava o único
+   rate limit por IP do painel (api/bot_cliente.php, teto de 20/min) e a coluna
+   `ip` de TODA a tabela audit — o rastro de investigação. Trocar um cabeçalho
+   zerava o teto e envenenava a auditoria.
+
+   Se um dia o painel ficar atrás de um proxy/CDN de verdade, o caminho é listar
+   os proxies confiáveis em `TRUSTED_PROXIES` no painel-config.php e só então
+   ler o cabeçalho — nunca confiar nele de forma incondicional. */
 function client_ip(): string {
-  $fwd = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
-  if ($fwd) return trim(explode(',', $fwd)[0]);
-  return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+  $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+  $confia = $GLOBALS['CFG']['TRUSTED_PROXIES'] ?? [];
+  if ($confia && in_array($remote, (array) $confia, true)) {
+    $fwd = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+    if ($fwd) {
+      $primeiro = trim(explode(',', $fwd)[0]);
+      if (filter_var($primeiro, FILTER_VALIDATE_IP)) return $primeiro;
+    }
+  }
+  return $remote;
 }
 
 function audit(string $action, ?string $email = null, ?string $detail = null): void {

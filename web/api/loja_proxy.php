@@ -9,8 +9,17 @@ $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
 if (!role_can($u['role'], 'loja')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
-// whitelist de recursos legíveis (prefixo do path)
-$ALLOW = ['produto', 'produto_estoque', 'produto_preco', 'pedido', 'marca', 'categoria'];
+/* whitelist de recursos legíveis (prefixo do path).
+
+   `pedido` SAIU (plano 174): este proxy devolve o JSON CRU da Loja Integrada, sem
+   recorte de campo, e o único portão é ACCESS['loja'] — que inclui `social` e
+   `vendedor`, exatamente os papéis que GESTAO_SUB['clientes'] barra da aba
+   Clientes & Vendas. Ou seja: a tela dizia "você não vê cliente" e o proxy
+   entregava nome, e-mail e endereço de entrega. Pedido no painel vem de
+   api/clientes.php e api/loja_vendas.php, que leem o sqlite local com recorte de
+   campo e com o gate certo. Se algum dia precisar de pedido AO VIVO, o caminho é
+   um endpoint próprio que escolhe os campos — não abrir o proxy cru. */
+$ALLOW = ['produto', 'produto_estoque', 'produto_preco', 'marca', 'categoria'];
 $path = ltrim((string) ($_GET['path'] ?? ''), '/');
 if (strpos($path, '..') !== false) { http_response_code(400); exit('{"ok":false,"error":"path inválido"}'); }
 $res  = strtok($path, '/');

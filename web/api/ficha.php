@@ -75,7 +75,13 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'get') {
   $imgs = json_decode($f['images'] ?? '{}', true);
   if (is_array($imgs) && $imgs) $f['payload']['images'] = $imgs;
   unset($f['images']);
-  $f['op_url']  = op_url($f['id']);
+  /* op_url só para quem tem o recurso 'ficha' (plano 174). O `t=` dentro dessa URL
+     é a CREDENCIAL de escrita da OP: api/op.php declara no cabeçalho que não usa
+     login nem CSRF e que a autorização é o token — e aceita `confirmar` e `apontar`,
+     que gravam etapa e quantidade produzida. Entregá-lo no preview de leitura
+     contradizia o comentário da própria exceção acima, que existe para o papel
+     'loja' NÃO ganhar poder de editar. */
+  $f['op_url']  = $podeFicha ? op_url($f['id']) : null;
   json_out(['ok' => true, 'ficha' => $f]);
 }
 
