@@ -276,7 +276,13 @@ async function renderWindow() {
         if (!LOJA_RANGE || LOJA_RANGE.de !== de || LOJA_RANGE.ate !== ate) return;   // idem, pós-parse
         if (j && j.ok && j.janelas && j.janelas.custom) { win = j.janelas.custom; fonte = 'sqlite ao vivo'; }
       }
-    } catch (_) { /* fica no fallback do snapshot, mesma disciplina de sobreporVendasVivo */ }
+    } catch (_) {
+      // A guarda tem que valer aqui também: se esta chamada já está obsoleta e ela
+      // FALHOU, cair no fallback repintaria os números do intervalo antigo sob o
+      // rótulo do novo. Descarta em silêncio, como no caminho de sucesso.
+      if (!LOJA_RANGE || LOJA_RANGE.de !== de || LOJA_RANGE.ate !== ate) return;
+      /* senão: fica com o snapshot, mesma disciplina de sobreporVendasVivo */
+    }
   }
   if (lbl) {
     lbl.textContent = custom
@@ -685,24 +691,22 @@ function renderDiagRecs(win) {
 /* Seletor de período (plano 155): componente único de app-shared.js.
    `modo: 'aproximado'` — as janelas vêm prontas do snapshot; um intervalo
    arbitrário é recomposto de `windowFromRange`. A ressalva é desta página, via
-   a opção de ressalva do componente (plano 168). min/max saem do menor/maior
-   `p.data` dos pedidos — sem eles, uma data fora do alcance cai num .filter()
-   seco e mostra 0 pedidos como se fosse medição. */
+   a opção de ressalva do componente (plano 168).
+   Sem `min` de propósito (plano 169 + 168): o intervalo personalizado é respondido
+   pelo sqlite AO VIVO, que tem anos de histórico — enquanto LOJA.pedidos é o
+   snapshot de 95 dias (RECENT_DAYS). Derivar o piso do snapshot faria a tela
+   recusar com "Só temos dados a partir de ..." uma data que o servidor sabe
+   responder: mentira, que é o defeito que o 168 existe para matar. `max` fica
+   porque data no futuro não tem dado em fonte nenhuma. */
 function bindPeriods() {
   const box = $('periodo'); if (!box) return;
   const r0 = LOJA_RANGE || {};
-  let piso = '', teto = '';
-  (LOJA.pedidos || []).forEach((p) => {
-    const d = String(p.data || '').slice(0, 10);
-    if (!d) return;
-    if (!piso || d < piso) piso = d;
-    if (!teto || d > teto) teto = d;
-  });
+  const hoje = ultimosNDias(1)[1];
   box.innerHTML = periodoControl({ id: 'per', valor: LOJA_RANGE ? 'custom' : LOJA_WINDOW,
-    de: r0.de, ate: r0.ate, modo: 'aproximado', min: piso, max: teto,
+    de: r0.de, ate: r0.ate, modo: 'aproximado', max: hoje,
     dicaCustom: `No intervalo, os KPIs e os rankings de produto são recompostos para o `
       + `recorte exato. A IA continua na janela de ${LOJA_WINDOW}.` });
-  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, min: piso, max: teto, onChange: (v, r) => {
+  periodoBind(box, { id: 'per', de: r0.de, ate: r0.ate, max: hoje, onChange: (v, r) => {
     if (v === 'custom') {
       if (!r.de || !r.ate) { LOJA_RANGE = { de: r.de, ate: r.ate }; bindPeriods(); return; }
       LOJA_RANGE = { de: r.de, ate: r.ate };
