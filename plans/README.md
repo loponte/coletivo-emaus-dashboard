@@ -148,6 +148,74 @@ Os 24 secrets já estão no Actions e o collector foi escrito para CI de propós
 
 ## Lote 2026-08-04 (improve deep) — O seletor de período (168-169)
 
+> 🟢 **NO AR desde 05/08/2026, 01:34 BRT.** Os dois mesclados juntos pelo PR **#27**
+> (`main` em `69fd481`), deploy automático do `deploy.yml` verde em 49s pelo caminho
+> SSH. Verificado em produção: os 7 estáticos batem **md5** com a branch revisada,
+> as 7 páginas PHP respondem 302 (vivas), `api/loja_vendas.php` responde 401 nas
+> três variantes (subiu e parseia), e `data/` segue 403 — o dado e o texto de IA
+> não foram tocados.
+>
+> 🔴 **Mesclar os dois não bastava.** Cada plano estava certo sozinho; a árvore
+> COMBINADA tinha 3 defeitos, dois deles fazendo o painel afirmar coisa falsa —
+> justamente o que os dois planos existem para acabar. Ver "Os 3 consertos da
+> combinação" abaixo. A lição: **revisar dois planos separadamente não é revisar a
+> combinação deles.** `git merge-tree` limpo prova ausência de conflito textual,
+> não ausência de defeito.
+
+### Os 3 consertos da combinação (commit `2f53299`)
+
+**1. A aba Tráfego (Gestão) ficou sem aviso nenhum.** `web/app-gestao.js:871` é o
+**quarto** consumidor do componente em `modo: 'aproximado'`, e o plano 168 o declarou
+fora de escopo olhando só para o layout — mas ele dependia da ressalva fixa que o 168
+apagou. O mecanismo está em `app-gestao.js:819`:
+
+```js
+const w = wins[GA4_WIN === 'custom' ? '30d' : GA4_WIN] || {};
+```
+
+Escolher "Personalizado" ali acende o chip e mostra as datas, mas a tela inteira cai
+**literalmente** na janela de 30 dias. A ressalva antiga dizia *"os demais números
+continuam na janela de 30 dias"* — o que **naquela tela era verdade**. Sem ela, não
+sobrava aviso. Agora a aba escreve a sua própria.
+
+**2. Na Loja, o piso do seletor afirmaria algo falso.** O 168 tirava `min`/`max` de
+`LOJA.pedidos` — o snapshot de 95 dias (`RECENT_DAYS`, `collector/loja_api.py:50`),
+piso 2026-05-01. Mas o 169 fez o intervalo ser respondido pelo **sqlite ao vivo**, com
+anos de histórico. Pedir 2026-03-01 seria recusado com *"Só temos dados a partir de
+01/05/2026."* — falso. Agora a Loja **não passa `min`** e passa só `max` = hoje (data
+futura não tem dado em fonte nenhuma; essa recusa é verdadeira).
+
+**3. O `catch` do intervalo pulava a guarda de resposta obsoleta.** A guarda do 169 só
+existia no caminho de sucesso. Se a chamada do intervalo A ficasse obsoleta **e**
+falhasse, o `catch` repintava os números de A sob o rótulo de B — dinheiro de um
+recorte com o nome de outro. A guarda agora se repete no `catch` (3 ocorrências).
+
+### Achados registrados, NÃO consertados (candidatos a plano)
+
+- 🟡 **`min`/`max` só guardam as BORDAS da série.** Um intervalo inteiramente dentro
+  de um buraco (a série de 90d do Orgânico tem 68 pontos para 90 dias) passa na
+  validação e produz o mesmo zero-com-cara-de-medição que o 168 diz matar. Conserto
+  coerente: se `dailyInRange`/`trendInRange` voltar vazio, dizer "sem dado coletado
+  nesse intervalo".
+- 🟡 **O seletor deixou de ser sempre visível.** Saiu do header `sticky` e virou card
+  no corpo: em `loja.php`, trocar de período a partir do fim da página exige rolar até
+  o topo. Trade-off real do conserto. Barato: `sticky top-[Xpx]` no card.
+- 🟡 **Sem estado de carregamento na Loja.** Entre "Aplicar" e a resposta do sqlite, o
+  seletor já mostra o intervalo novo enquanto KPIs e rótulo ainda são do anterior.
+- 🟡 **`window.__rerender` é código morto** — 4 atribuições, nenhuma chamada. O
+  comentário do 169 cita "3 chamadores" e vai enganar quem ler depois.
+- 🟡 **O 2º argumento de `pedidoPago` é sempre `undefined`** — o snapshot não carrega a
+  chave `cancelado` (o collector já filtra). Metade da guarda fica inerte.
+- 🔴 **Dívida do canal de deploy** (pré-existente, nenhum PR tocou): `deploy.yml:51`
+  usa `StrictHostKeyChecking=no` + `UserKnownHostsFile=/dev/null`, enquanto
+  `deploy-manual.sh:46` pina o `known_hosts` — os outros três canais SFTP do repo
+  verificam, só o do CI não. E o upload não é atômico (`--transfer-all` reescreve os
+  ~74 arquivos sobre os nomes vivos, sem `xfer:use-temp-file`): um POST de webhook que
+  caia na janela de escrita de um `.php` pode falhar, e o webhook da LI é DELTA.
+- 🟡 **`web/.htpasswd` (hash de senha Apache) está versionado** e é republicado a cada
+  deploy. Resíduo do Basic Auth aposentado.
+
+
 Pedido do operador, com print da tela Orgânico: *"tudo nessa parte de data
 personalizada o layout ta quebrado e acho que ele está pegando somente os 30
 dias"*, mais o pedido de puxar dado do Meta/GA4 sob demanda e de mover a rotina
