@@ -24,11 +24,12 @@ confirmei linha a linha viraram os 9 planos abaixo.
 |---|---|---|---|---|---|---|
 | 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **NO AR** · PR #30 mesclado, deploy verde em `a295f1a` |
 | 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | ✅ **NO AR** · PR #33 mesclado, deploy verde em `5d5e61e` |
-| 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | ✅ **APROVADO** · PR #31 · ⛔ **merge travado**: ver nota abaixo |
+| 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | ✅ **NO AR** · PR #31 · operador confirmou o e-mail · deploy verde em `47d20f8` |
 | 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #34 · CI verde em `57099a6` |
 | 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #32 · CI verde em `a5a9055` · gerou o **182** |
 | **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | **177** | TODO — nasceu da mutação do 177 |
-| 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | TODO |
+| 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | 🔄 Steps 1-2 feitos · **errata no Step 3** (erro do plano) |
+| 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #35 |
 | 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | TODO |
 | 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | TODO |
 | 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | TODO |
@@ -64,6 +65,31 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### 🔴 O buraco do `secrets.env` era EXPLORÁVEL, não teórico (plano 180)
+
+O plano descrevia o risco. Eu montei o ataque e ele **funcionou**: com o valor
+`x$(touch CANARIO)y` e o `printf` cru antigo, o `source` do `deploy-data.sh`
+**executou o comando** e criou o arquivo canário. Com o escape, não injeta e o valor
+chega intacto.
+
+Ou seja: o valor de um segredo rodava comandos dentro do processo que segura a chave
+de deploy. Não disparava porque as senhas atuais são benignas — era uma mina esperando
+a próxima rotação. 12 casos de escape verificados (7 do plano + 5 meus).
+
+### ⚠️ Anomalia em produção que NÃO sei explicar (registrada, não diagnosticada)
+
+Depois do deploy do 175, `https://painelemaus.site/inc/mailer.php` responde **409**,
+enquanto os outros 8 includes (`otp`, `db`, `util`, `roles`, `auth`, `bootstrap`,
+`clientes_db`, `loja_client`) respondem **403**. Estável em 3/3 tentativas.
+
+**O que posso afirmar**: não é 500 (nenhum erro de PHP), nenhum dos dois códigos vaza
+conteúdo, e o login funciona (`login.php` → 200 com o formulário, `auth_start.php` →
+405, vivo).
+
+**O que NÃO posso afirmar**: se é novo. Não medi esse arquivo antes do deploy. Não vou
+atribuir a causa ao nome do arquivo nem a regra de WAF sem prova — se alguém precisar
+saber, o caminho é comparar com o log do servidor.
 
 ### 🔴 AÇÃO DO OPERADOR: a chave paga da Anthropic ESTÁ no cofre de secrets do repo
 
