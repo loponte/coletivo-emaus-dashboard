@@ -22,7 +22,7 @@ confirmei linha a linha viraram os 9 planos abaixo.
 
 | Plano | Título | Prioridade | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
-| 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | TODO |
+| 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **EXECUTADO E APROVADO** · PR #30 (draft, aguarda merge) |
 | 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | TODO |
 | 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | TODO |
 | 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | TODO |
@@ -48,16 +48,50 @@ confirmei linha a linha viraram os 9 planos abaixo.
 Três planos mexem no **número da guarda de contagem** de `.github/workflows/testes.yml`
 (`-ne 15`), porque cada um cria um arquivo de teste novo:
 
-- **173** cria `test_webhook_itens.py`
-- **178** cria `test_rede_nao_vira_zero.py`
-- **179** cria `test_history_atomico.py`
+- **173** cria `test_webhook_itens.py` — ✅ **já executado: o contador foi de 15 para 16** (PR #30)
+- **178** cria `test_rede_nao_vira_zero.py` — deve ir para **17**
+- **179** cria `test_history_atomico.py` — deve ir para **18**
 
 Cada um manda ajustar para `ls collector/test_*.py | wc -l`. **Se forem executados
 em paralelo, o número diverge** — o último a mesclar precisa reconferir. Os três já
 carregam o aviso.
 
+⚠️ **178 e 179 serão escritos contra um `testes.yml` que ainda diz `15` no `main`**
+enquanto o PR #30 não for mesclado. Se algum deles rodar antes do merge, o executor
+vai ver `15`, não `16` — o aviso do próprio plano (`ajuste para o valor certo e diga
+isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mesclar.
+
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### Execução do 173 (2026-08-05) — aprovado, com um achado a mais
+
+Executor em worktree isolada, revisão independente com **mutação** nos dois lados.
+Escopo limpo: exatamente os 4 arquivos previstos.
+
+**O plano previa 3 casos; a prova do revisor rodou 6 e encontrou um quarto caminho
+destrutivo que o plano não tinha visto**: `itens: null` explícito **também** apagava,
+porque o `?? []` do PHP converte `null` em lista vazia. A guarda escolhida
+(`array_key_exists && is_array`) já cobre — mas por sorte de desenho, não por
+previsão. Fica a nota: ao auditar um `?? []`, `null` e ausente colapsam no mesmo
+ramo, e só um dos dois costuma estar no teste.
+
+| caso | com a guarda | com o bug revertido |
+|---|---|---|
+| sem a chave `itens` | 2 ✅ | **0** ❌ |
+| `itens: null` | 2 ✅ | **0** ❌ |
+| `itens: []` | 0 ✅ | 0 |
+| substituição por 3 | 3 ✅ | 3 |
+
+Lado Python: `test_webhook_itens.py` submetido a mutação — revertendo a guarda,
+`test_sem_chave_itens_preserva` fica vermelho na asserção certa. Não é teste
+decorativo. Suíte 16/16 verde; `seed_from_exports` (o importador de CSV) intacto.
+
+**O que ainda não foi feito**: medir o estrago em produção. A cópia local está
+limpa (1 pedido sem itens — cancelado, valor 0), mas **ela não é a que sofre o
+defeito**: quem a alimenta é a coleta, e a coleta sempre traz `itens`. Quem apanha
+é o `clientes.sqlite` do servidor, escrito pelos webhooks PHP. A consulta está no
+plano; rodar exige SFTP.
 
 ### Os 5 achados mais graves, confirmados por mim
 
