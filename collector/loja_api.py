@@ -58,6 +58,13 @@ class LojaError(RuntimeError):
     pass
 
 
+class LojaRedeIndisponivel(RuntimeError):
+    """Todas as tentativas de rede falharam. Existe para o chamador distinguir
+    'a Loja não respondeu' de 'a Loja respondeu vazio' — antes o `return resp` com
+    a variável nunca atribuída levantava UnboundLocalError, que parece bug de
+    código e é queda de rede (mesmo caso do ads_api.py:83-86, plano 178)."""
+
+
 # ---- Formatos de autenticação a testar ---------------------------------------
 # A Loja Integrada documenta o header Authorization no formato
 # "chave_api <api> aplicacao <app>". Também testamos variações por querystring
@@ -119,7 +126,7 @@ def _request(path: str, params: dict | None, auth: dict, *, retries: int = 3):
             print(f"  [transitório] HTTP {resp.status_code} — retry em {backoff}s", file=sys.stderr)
             time.sleep(backoff); backoff = min(backoff * 2, 60); continue
         return resp
-    return resp
+    raise LojaRedeIndisponivel(f"rede indisponível após {retries} tentativas: {url}")
 
 
 # ---- Probe de autenticação ----------------------------------------------------
@@ -374,7 +381,14 @@ def recent_orders(days: int = RECENT_DAYS, max_pages: int = 240) -> list:
     out, offset = [], 0
     for _ in range(max_pages):
         data = _get_json("pedido/", {"limit": 50, "offset": offset, "order_by": "-data_criacao"})
-        objs = (data or {}).get("objects") or []
+        if data is None:
+            # Falha de rede não é fim-de-lista (plano 178). Antes, `(data or {})`
+            # transformava None em vazio e o `break` publicava a lista PARCIAL com
+            # status ok: falha na 1ª página virava receita R$ 0 na tela, falha no
+            # meio virava receita menor — e nada denuncia, porque a guarda do
+            # deploy-data.sh confere só o bloco `ai`.
+            raise LojaRedeIndisponivel(f"falha ao paginar pedido/ no offset {offset}")
+        objs = data.get("objects") or []
         if not objs:
             break
         stop = False
@@ -427,7 +441,14 @@ def orders_since(desde=None, ate=None, max_pages: int = 5000) -> list:
     out, offset = [], 0
     for _ in range(max_pages):
         data = _get_json("pedido/", {"limit": 50, "offset": offset, "order_by": "-data_criacao"})
-        objs = (data or {}).get("objects") or []
+        if data is None:
+            # Falha de rede não é fim-de-lista (plano 178). Antes, `(data or {})`
+            # transformava None em vazio e o `break` publicava a lista PARCIAL com
+            # status ok: falha na 1ª página virava receita R$ 0 na tela, falha no
+            # meio virava receita menor — e nada denuncia, porque a guarda do
+            # deploy-data.sh confere só o bloco `ai`.
+            raise LojaRedeIndisponivel(f"falha ao paginar pedido/ no offset {offset}")
+        objs = data.get("objects") or []
         if not objs:
             break
         stop = False
