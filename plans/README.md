@@ -25,7 +25,7 @@ confirmei linha a linha viraram os 9 planos abaixo.
 | 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **NO AR** · PR #30 mesclado, deploy verde em `a295f1a` |
 | 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | ✅ **NO AR** · PR #33 mesclado, deploy verde em `5d5e61e` |
 | 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | ✅ **APROVADO** · PR #31 · ⛔ **merge travado**: ver nota abaixo |
-| 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | 🔄 em execução |
+| 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #34 · CI verde em `57099a6` |
 | 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #32 · CI verde em `a5a9055` · gerou o **182** |
 | **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | **177** | TODO — nasceu da mutação do 177 |
 | 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | TODO |
@@ -65,7 +65,42 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
 
-### ⚠️ Meus critérios `grep -c` erraram 6 vezes neste lote — todas pegas pelos executores
+### 🔴 AÇÃO DO OPERADOR: a chave paga da Anthropic ESTÁ no cofre de secrets do repo
+
+**Confirmado por `gh secret list` em 05/08/2026**: `ANTHROPIC_API_KEY` está entre os
+24 secrets do repositório. Ou seja, `collector/sync_secrets.py --apply` já foi rodado
+alguma vez, e a hipótese do plano 180 é **fato**.
+
+O `coleta-diaria.yml:16-18` declara que *"a chave paga da API da Anthropic/Claude
+nunca entra neste ambiente"* — e nenhum workflow a consome de fato (o texto de IA vem
+da skill `painel-atualiza`, local). Ela está lá sem uso, só ampliando superfície.
+
+**O plano 180 a remove da lista que vai para o Actions. Isso não basta.** Remover
+apaga do cofre; **não desfaz o tempo em que esteve lá**. A resposta certa é
+**rotacionar a chave** no console da Anthropic. Isso é ação sua — o executor não deve
+(e não vai) tocar em credencial.
+
+### ✅ Respondido pelo run real: o runner tem `php` e `sqlite3`
+
+O plano 176 deixou em aberto se o `ubuntu-latest` traria os binários que os testes
+shell exigem. O merge respondeu: **CI verde em `57099a6`**, com
+`test-loja-vendas.sh` (15/15 checks) e `test-merge-clientes.sh` rodando de verdade.
+Não precisou de `setup-php` nem de `setup-node`.
+
+### ⛔ Dívida registrada: os 3 workflows que transportam segredo seguem sem verificar host
+
+O Step 5 do plano 180 previa duas saídas. Conferi: **não existe secret com a chave do
+host** (`SSH_KNOWN_HOSTS` ou equivalente) entre os 24 do repositório. Então
+`sync-config.yml`, `diag-server.yml` e `update-session-config.yml` **continuam** com
+`StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null` — inclusive o
+`sync-config.yml`, que baixa e re-envia o `painel-config.php`, o arquivo que carrega
+os segredos de produção.
+
+Decidi que o executor **documenta e segue**, em vez de parar o plano inteiro: os
+outros passos do 180 são independentes e valem por si. Criar o secret com a chave do
+host é decisão do operador — `deploy/deploy-manual.sh:46` é o exemplar de como ficaria.
+
+### ⚠️ Meus critérios `grep -c` erraram 7 vezes neste lote — todas pegas pelos executores
 
 Padrão: escrevo `test $(grep -c 'X' arquivo) -eq 1` contando só as ocorrências no
 **código**, e esqueço as que estão dentro do **comentário que o próprio plano manda
