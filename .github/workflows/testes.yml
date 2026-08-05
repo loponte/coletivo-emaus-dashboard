@@ -35,7 +35,7 @@ jobs:
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Rodar os 15 testes (uv run, um a um, sem parar no primeiro erro)
+      - name: Rodar os 16 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
         run: |
           set -euo pipefail
@@ -56,10 +56,19 @@ jobs:
           failed=()
           for f in "${files[@]}"; do
             echo "::group::$f"
-            if uv run "$f"; then
-              pass=$((pass + 1))
-            else
+            # Exige SAÍDA, não só rc=0 (plano 177): um arquivo que só define
+            # `def test_*()` e nunca as chama sai com código 0 sem executar
+            # asserção nenhuma — foi o estado de 4 dos 15 testes, com o job
+            # reportando "15/15 passaram". Silêncio agora é falha.
+            saida="$(uv run "$f" 2>&1)"; rc=$?
+            printf '%s\n' "$saida"
+            if [ "$rc" -ne 0 ]; then
               failed+=("$f")
+            elif [ -z "$(printf '%s' "$saida" | tr -d '[:space:]')" ]; then
+              echo "::error::$f saiu 0 mas não imprimiu NADA — provavelmente não executou nenhum teste"
+              failed+=("$f")
+            else
+              pass=$((pass + 1))
             fi
             echo "::endgroup::"
           done
