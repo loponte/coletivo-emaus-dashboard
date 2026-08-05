@@ -28,10 +28,9 @@ confirmei linha a linha viraram os 9 planos abaixo.
 | 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #34 · CI verde em `57099a6` |
 | 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #32 · CI verde em `a5a9055` · gerou o **182** |
 | **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | **177** | TODO — nasceu da mutação do 177 |
-| 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | 🔄 Steps 1-2 feitos · **errata no Step 3** (erro do plano) |
+| 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | ✅ **MESCLADO** · PR #36 · com **errata no Step 3** (erro do plano) |
+| 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | 🔄 em execução |
 | 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #35 |
-| 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | TODO |
-| 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | TODO |
 | 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | TODO |
 
 ### Ordem sugerida e por quê
@@ -65,6 +64,19 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### 📌 `grep` não é verificação — a prova mais limpa disso veio do 178
+
+Ao mutar o `collect.py` de volta ao estado com bug, o critério
+`grep -c 'dash = {}'` deu **1 nas duas versões** — porque no código original a
+linha existe, só que **dentro do `except`**, que é exatamente o defeito. O grep não
+viu diferença nenhuma.
+
+**O teste viu.** Ficou vermelho na versão com bug e verde na corrigida.
+
+Isso fecha o argumento sobre os meus critérios `grep -c` errados (abaixo): o
+problema não é só o número — é que contar ocorrências de texto nunca prova
+comportamento. Onde o plano puder exigir um teste em vez de um `grep`, exija.
 
 ### 🔴 O buraco do `secrets.env` era EXPLORÁVEL, não teórico (plano 180)
 
