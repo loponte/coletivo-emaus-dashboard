@@ -19,8 +19,66 @@ Pro ativo e uso $0. Registrado com o teste de 1 comando em
 
 | Plano | Título | Prioridade | Esforço | Status |
 |---|---|---|---|---|
-| 170 | Publicar nunca apaga a IA autoral, e o deploy do CI para de divergir | **P0** | M | **DONE — APROVADO** (2 rodadas) · branch `worktree-agent-aa3356854f5a6ac84` |
-| 171 | Os 15 testes do collector passam a rodar no CI | **P1** | S | **DONE — APROVADO** · branch `worktree-agent-a627a0fad4669dbe9` |
+| 170 | Publicar nunca apaga a IA autoral, e o deploy do CI para de divergir | **P0** | M | **MERGEADO** (PR #23) · 2 rodadas de revisão |
+| 171 | Os 15 testes do collector passam a rodar no CI | **P1** | S | **MERGEADO** (PR #23) |
+| 172 | A coleta diária volta a rodar sozinha, no Actions | **P1** | M | **MERGEADO** (PR #24) · **run real verde, verificado em produção** |
+
+### 172 — a coleta diária está no ar
+
+`cron: "13 9 * * *"` = **06:13 em São Paulo**, mais disparo manual. Minuto ≠ 0 de
+propósito (em ponto todo mundo agenda e o GitHub atrasa a fila).
+
+**O passo que faz o plano existir**: `_ai_a_gravar()` lê o texto anterior **do disco**,
+e num checkout de CI os JSON não existem (gitignored) → `prev={}` → `--no-ai` grava
+`"ai": null`. Com a guarda do 170 no lugar isso não destrói nada — o job
+**falharia todo dia sem publicar nunca**. Correto e inútil. A correção é dar ao CI o
+mesmo ponto de partida do Mac: baixar do servidor o que está no ar.
+
+**A ordem é o desenho**: restaurar credenciais → restaurar `web/data/` → conferir que
+a IA restaurada é real → cache → coletar (`--no-ai`) → conferir que a IA sobreviveu →
+publicar (sem `--force`) → commitar `data/history/`.
+
+O executor foi **além do plano** num ponto certo: fez **duas** provas positivas de IA
+(depois de restaurar e depois de coletar), quando o plano só pedia a segunda.
+
+**Run real, assistido** (`30949638766`, `success`, 17 passos verdes):
+
+```
+OK -> dashboard.json: _source=claude:code-max
+OK -> loja.json:      _source=claude:code-max
+OK -> ads.json:       _source=claude:code-max
+Guarda de IA: publicar não apagaria texto autoral. Seguro.
+==> Publicando web/data/ -> ***:public_html/data/
+[main 46cece5] chore: coleta diária (2026-08-04)
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+   baf9952..46cece5  main -> main
+```
+
+O commit prova o **upsert por data**: a coleta manual da manhã já tinha gravado a
+linha de hoje, e o CI a **substituiu** em vez de duplicar — `followers.jsonl` foi de
+270.813 para 270.739 (medição mais tarde no dia), com **28 linhas antes e 28 depois**. Verificado em produção por SFTP:
+`dashboard.json` 17:52, `ads.json` 18:05 (o run do CI), substituindo o deploy manual
+das 08:43.
+
+**O executor parou no Step 3 e parou CERTO**: o GitHub exige que um workflow com
+`workflow_dispatch` exista na branch **padrão** antes de aceitar o disparo, e as
+restrições dele proibiam mergear. Reportou em vez de improvisar um contorno (push
+temporário para a main, PR, gatilho `push` só para registrar). O merge destravou e o
+run foi feito na revisão.
+
+⚠️ **Achado de plano meu, 4ª vez nesta sessão**: o script de verificação do Step 1
+fazia `assert 'ANTHROPIC_API_KEY' not in txt` contra o **arquivo inteiro** — então
+escrever no comentário *por que* a chave não entra também reprovaria. O executor
+contornou reescrevendo os comentários sem as strings literais. Funciona, mas deixa o
+comentário menos greppável. **Checagem de proibido tem que olhar linha executável,
+não prosa.**
+
+### O que continua manual, de propósito
+
+- **O texto de IA** (skill `painel-atualiza`). `IA_VIA_API` off por default; o
+  workflow roda `--no-ai` e a chave paga não entra no ambiente do CI.
+- **`deploy-clientes-db.sh`** — no CI o sqlite local é sempre frio e o ramo de
+  primeira-semente subiria um toco por cima de ~70 mil pedidos.
 
 ### O achado que bloqueava a coleta automática (170)
 
@@ -90,6 +148,74 @@ Os 24 secrets já estão no Actions e o collector foi escrito para CI de propós
 
 ## Lote 2026-08-04 (improve deep) — O seletor de período (168-169)
 
+> 🟢 **NO AR desde 05/08/2026, 01:34 BRT.** Os dois mesclados juntos pelo PR **#27**
+> (`main` em `69fd481`), deploy automático do `deploy.yml` verde em 49s pelo caminho
+> SSH. Verificado em produção: os 7 estáticos batem **md5** com a branch revisada,
+> as 7 páginas PHP respondem 302 (vivas), `api/loja_vendas.php` responde 401 nas
+> três variantes (subiu e parseia), e `data/` segue 403 — o dado e o texto de IA
+> não foram tocados.
+>
+> 🔴 **Mesclar os dois não bastava.** Cada plano estava certo sozinho; a árvore
+> COMBINADA tinha 3 defeitos, dois deles fazendo o painel afirmar coisa falsa —
+> justamente o que os dois planos existem para acabar. Ver "Os 3 consertos da
+> combinação" abaixo. A lição: **revisar dois planos separadamente não é revisar a
+> combinação deles.** `git merge-tree` limpo prova ausência de conflito textual,
+> não ausência de defeito.
+
+### Os 3 consertos da combinação (commit `2f53299`)
+
+**1. A aba Tráfego (Gestão) ficou sem aviso nenhum.** `web/app-gestao.js:871` é o
+**quarto** consumidor do componente em `modo: 'aproximado'`, e o plano 168 o declarou
+fora de escopo olhando só para o layout — mas ele dependia da ressalva fixa que o 168
+apagou. O mecanismo está em `app-gestao.js:819`:
+
+```js
+const w = wins[GA4_WIN === 'custom' ? '30d' : GA4_WIN] || {};
+```
+
+Escolher "Personalizado" ali acende o chip e mostra as datas, mas a tela inteira cai
+**literalmente** na janela de 30 dias. A ressalva antiga dizia *"os demais números
+continuam na janela de 30 dias"* — o que **naquela tela era verdade**. Sem ela, não
+sobrava aviso. Agora a aba escreve a sua própria.
+
+**2. Na Loja, o piso do seletor afirmaria algo falso.** O 168 tirava `min`/`max` de
+`LOJA.pedidos` — o snapshot de 95 dias (`RECENT_DAYS`, `collector/loja_api.py:50`),
+piso 2026-05-01. Mas o 169 fez o intervalo ser respondido pelo **sqlite ao vivo**, com
+anos de histórico. Pedir 2026-03-01 seria recusado com *"Só temos dados a partir de
+01/05/2026."* — falso. Agora a Loja **não passa `min`** e passa só `max` = hoje (data
+futura não tem dado em fonte nenhuma; essa recusa é verdadeira).
+
+**3. O `catch` do intervalo pulava a guarda de resposta obsoleta.** A guarda do 169 só
+existia no caminho de sucesso. Se a chamada do intervalo A ficasse obsoleta **e**
+falhasse, o `catch` repintava os números de A sob o rótulo de B — dinheiro de um
+recorte com o nome de outro. A guarda agora se repete no `catch` (3 ocorrências).
+
+### Achados registrados, NÃO consertados (candidatos a plano)
+
+- 🟡 **`min`/`max` só guardam as BORDAS da série.** Um intervalo inteiramente dentro
+  de um buraco (a série de 90d do Orgânico tem 68 pontos para 90 dias) passa na
+  validação e produz o mesmo zero-com-cara-de-medição que o 168 diz matar. Conserto
+  coerente: se `dailyInRange`/`trendInRange` voltar vazio, dizer "sem dado coletado
+  nesse intervalo".
+- 🟡 **O seletor deixou de ser sempre visível.** Saiu do header `sticky` e virou card
+  no corpo: em `loja.php`, trocar de período a partir do fim da página exige rolar até
+  o topo. Trade-off real do conserto. Barato: `sticky top-[Xpx]` no card.
+- 🟡 **Sem estado de carregamento na Loja.** Entre "Aplicar" e a resposta do sqlite, o
+  seletor já mostra o intervalo novo enquanto KPIs e rótulo ainda são do anterior.
+- 🟡 **`window.__rerender` é código morto** — 4 atribuições, nenhuma chamada. O
+  comentário do 169 cita "3 chamadores" e vai enganar quem ler depois.
+- 🟡 **O 2º argumento de `pedidoPago` é sempre `undefined`** — o snapshot não carrega a
+  chave `cancelado` (o collector já filtra). Metade da guarda fica inerte.
+- 🔴 **Dívida do canal de deploy** (pré-existente, nenhum PR tocou): `deploy.yml:51`
+  usa `StrictHostKeyChecking=no` + `UserKnownHostsFile=/dev/null`, enquanto
+  `deploy-manual.sh:46` pina o `known_hosts` — os outros três canais SFTP do repo
+  verificam, só o do CI não. E o upload não é atômico (`--transfer-all` reescreve os
+  ~74 arquivos sobre os nomes vivos, sem `xfer:use-temp-file`): um POST de webhook que
+  caia na janela de escrita de um `.php` pode falhar, e o webhook da LI é DELTA.
+- 🟡 **`web/.htpasswd` (hash de senha Apache) está versionado** e é republicado a cada
+  deploy. Resíduo do Basic Auth aposentado.
+
+
 Pedido do operador, com print da tela Orgânico: *"tudo nessa parte de data
 personalizada o layout ta quebrado e acho que ele está pegando somente os 30
 dias"*, mais o pedido de puxar dado do Meta/GA4 sob demanda e de mover a rotina
@@ -97,12 +223,94 @@ diária para a nuvem.
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
-| 168 | O seletor de período para de quebrar, de mentir e de aceitar data que não existe | **P1** | M | — | TODO |
-| 169 | Na Loja, o intervalo personalizado conta dinheiro devolvido como receita | **P1** | M | — | TODO |
+| 168 | O seletor de período para de quebrar, de mentir e de aceitar data que não existe | **P1** | M | — | **DONE (revisado, aguarda merge)** |
+| 169 | Na Loja, o intervalo personalizado conta dinheiro devolvido como receita | **P1** | M | — | **DONE (revisado, aguarda merge)** |
 
 Os dois tocam `web/app-loja.js`, mas em **regiões distintas** (168 em
 `bindPeriods` ~660; 169 em `windowFromRange` ~217). Podem ir em paralelo — mas
 confira o merge.
+
+#### 168 — executado e revisado em 05/08/2026
+
+Branch `worktree-agent-af32f50c95cb75138`, commit `cc5cb8e`. Escopo: os 7 arquivos
+previstos, nada além. **Não mesclado** — decisão do operador.
+✅ **`git merge-tree` com a branch do 169 fecha LIMPO** (verificado, não presumido).
+
+**O defeito foi reproduzido e medido em navegador**, num harness estático que carrega
+o `periodoControl` real dos dois lados (antes = componente da base, depois = o do
+executor), dentro do mesmo header `h-16 lg:h-20` + `overflow-x: clip` da produção:
+
+| | antes | depois |
+|---|---|---|
+| altura do bloco ÷ altura do header | **134px ÷ 81px** | 150px em fluxo normal |
+| cortado acima (fora da tela, `sticky top:0`) | **27px** | 0 |
+| transborda abaixo do header | 26px | — |
+| chips cortados | **os 4** | nenhum |
+| bloco inteiro visível | ❌ | ✅ |
+
+Os outros dois defeitos também foram provados por execução, não por leitura:
+
+- **Recusa de data fora do alcance** — 5 casos pelo `periodoBind` real: antes do piso
+  → *"Só temos dados a partir de 06/05/2026."*; depois do teto → recusa; invertida →
+  recusa; válida → aplica; **exatamente nas bordas → aplica** (inclusivo, sem
+  off-by-one). Em nenhuma recusa o `onChange` disparou — a tela não vai a zero.
+- **As 4 telas exemplares seguem intactas** — chamei o componente como elas chamam
+  (sem `min`/`max`, sem `dicaCustom`): campos sem `min`/`max`, sem ressalva fixa,
+  ✕ de limpar no lugar, e datas de 2019 e 2030 aplicam sem mensagem nova. Era o item
+  que o próprio plano marcou como o mais importante do test plan.
+- **Pisos/tetos** rodando as expressões reais do executor contra o dado de produção:
+  Orgânico e Anúncios 2026-05-06→2026-08-03, Loja 2026-05-01→2026-08-04. Batem.
+
+Desvios documentados, todos julgados como procedentes:
+
+1. 🔴 **Erro MEU no plano, pego pelo executor**: o comentário que o Step 1b mandava
+   escrever continha literalmente `investimento, cliques` e `janela de 30 dias` — as
+   mesmas strings que o verify do mesmo passo exige em **zero** ocorrências. Copiar ao
+   pé da letra reprovaria o próprio critério. Ele parafraseou preservando o sentido.
+   É a **segunda vez** que escrevo um critério que o próprio texto do plano viola
+   (a primeira foi o plano 170).
+2. **Guarda de null em `desenhaPeriodo`** — `buildNav()` chama antes do fetch, então
+   `DATA` é `null` no primeiro desenho. Sem guarda, o boot inteiro quebraria. Conferi
+   que Anúncios e Loja **não** precisam: lá o bind roda dentro do `else` que já exige
+   o objeto carregado. A assimetria está certa.
+3. **Card em `anuncios.php`/`loja.php` foi antes de `#content`**, não "antes do bloco
+   1 · Visão geral" como o plano dizia — nessas duas páginas o corpo é montado por JS,
+   então aquele bloco não existe no PHP. O executor espelhou as classes do container
+   (`px-5 sm:px-8`, `max-w-[1400px] mx-auto`) e o card alinha com o conteúdo.
+4. **4 comentários a mais corrigidos** (1 em `app-shared.js`, 3 nos chamadores) que
+   diziam *"o componente desenha a ressalva"* — mentira criada pela própria mudança.
+
+**Não verificado**: o painel real, com dado e sessão. O harness prova o componente e o
+layout; não prova a integração com `applyOrgView`/`render`/`renderWindow` na página
+carregada. Imagens em `168-antes.png` / `168-depois.png` na raiz da worktree.
+
+#### 169 — executado e revisado em 05/08/2026
+
+Branch `worktree-agent-a3105b41881fa158b`, commits `fc186c2` + `7cc8732`.
+Escopo limpo: só `web/api/loja_vendas.php`, `web/app-loja.js`, `web/app-shared.js`.
+**Não mesclado** — decisão do operador.
+
+Verificação independente do revisor (não o relatório do executor):
+
+- **Endpoint real executado** contra sqlite sintético com stubs de bootstrap:
+  bordas inclusivas nos dois lados, separador `'T'` tratado por `date()`,
+  devolvido/cancelado/aguardando fora **inclusive do ranking de itens**,
+  injeção de SQL recusada pelo regex, presets intactos.
+- **`windowFromRange` real** contra o snapshot, com **mutação**: removendo o
+  filtro o número volta a R$ 269.018,66 — o filtro é carga viva, não enfeite.
+- Guarda de resposta fora de ordem (exigida pelo revisor, não estava no plano):
+  captura `de`/`ate` antes do `await` e confere **duas vezes** (pós-fetch e
+  pós-parse). Sem ela, trocar o intervalo duas vezes podia pintar a receita do
+  intervalo errado.
+
+🔴 **Correção de um erro MEU no plano.** O plano dizia que a queda seria de
+**3,03%** — eu calculei `DEPOIS = ANTES − 8.143,80` subtraindo só os
+"Pagamento devolvido" e esqueci que o `PEDIDO_PAGO_SQL` também exclui
+"Pagamento em análise" e "Aguardando pagamento". A queda real é **5,59%**.
+O executor mediu certo mas explicou a divergência como "snapshot mais recente",
+o que era falso (mesmo snapshot: 1.206 pedidos, ANTES idêntico ao centavo) —
+os comentários no código foram corrigidos para o número certo pelo commit
+`7cc8732`.
 
 ### O que a auditoria mediu
 
@@ -122,9 +330,21 @@ confira o merge.
   ~**2026-05-01**.
 - 🔴 **Na Loja o intervalo personalizado soma dinheiro devolvido.**
   `windowFromRange` filtra **só por data** — sem `PEDIDO_PAGO_SQL`. Medido no
-  `loja.json` de 04/08: **R$ 269.018,66 contra R$ 260.874,86**, ou seja **+3,03%**
-  (R$ 8.143,80 em 36 pedidos "Pagamento devolvido"). É o mesmo dinheiro que o
-  Plano 153 já tirou dos presets — o caminho do intervalo nunca foi alinhado.
+  `loja.json` de 04/08: **R$ 269.018,66 contra R$ 253.977,51**, ou seja **+5,59%**
+  (R$ 15.041,15 em 39 pedidos). É o mesmo dinheiro que o Plano 153 já tirou dos
+  presets — o caminho do intervalo nunca foi alinhado. Repartição:
+  | situação | pedidos | valor | % |
+  |---|---|---|---|
+  | Pagamento devolvido - sem retorno de item | 36 | R$ 8.143,80 | 3,03% |
+  | Pagamento em análise | 2 | R$ 6.797,00 | 2,53% |
+  | Aguardando pagamento | 1 | R$ 100,35 | 0,04% |
+  | cancelado / "Cancelado" | 0 | R$ 0,00 | — |
+
+  ⚠️ Este bloco dizia **3,03%** até 05/08 — erro de aritmética de quem escreveu o
+  plano (subtraiu só a linha "devolvido"). O número certo é **5,59%**, e a
+  distinção importa: R$ 8.143,80 é dinheiro que **voltou** pro cliente, R$ 6.897,35
+  é pagamento que **ainda não confirmou** (pode virar venda). Os dois saem da conta
+  porque o painel inteiro usa um critério só.
 
 ### Direção: puxar Meta/GA4 sob demanda — o terreno, medido
 
