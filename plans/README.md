@@ -22,11 +22,12 @@ confirmei linha a linha viraram os 9 planos abaixo.
 
 | Plano | Título | Prioridade | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
-| 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **EXECUTADO E APROVADO** · PR #30 (draft, aguarda merge) |
-| 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | TODO |
-| 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | TODO |
+| 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **NO AR** · PR #30 mesclado, deploy verde em `a295f1a` |
+| 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | 🔄 em execução |
+| 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | ✅ **APROVADO** · PR #31 · ⛔ **merge travado**: ver nota abaixo |
 | 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | TODO |
-| 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | TODO |
+| 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | 🔄 3 de 4 provados · gerou o **182** |
+| **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | **177** | TODO — nasceu da mutação do 177 |
 | 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | TODO |
 | 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | TODO |
 | 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | TODO |
@@ -63,6 +64,67 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### ⛔ O 175 está pronto e NÃO pode ser mesclado sem esta resposta
+
+O plano 175 faz o login **falhar** quando `MAIL.PROVIDER` está ausente ou fora da
+lista — é o ponto dele: hoje cai em modo `log` silenciosamente e ninguém recebe
+e-mail. Mas isso significa que, **se a produção estiver hoje rodando em modo `log`
+sem ninguém ter notado, mesclar o PR #31 tranca todo mundo para fora do painel** —
+o OTP é o único fator de login, não há senha nem segundo fator.
+
+Não consegui responder sozinho:
+- `sync-config.yml` troca cirurgicamente só o *valor* de `RESEND_API_KEY`/`OTP_PEPPER`,
+  **não** o `PROVIDER` — este vive no `config.php` escrito à mão no servidor.
+- `RESEND_API_KEY` existe nos secrets do GitHub (indício forte, não prova).
+- `diag-server.yml` só faz `cls -la` (lista arquivos), não lê conteúdo.
+- Não há `config.php` no repo (é gitignored, e deve continuar sendo).
+
+**A pergunta para o operador**: você recebe o código de acesso por e-mail ao entrar
+no painel? Se sim, `PROVIDER` está correto e o #31 pode ser mesclado. Se você entra
+por outro caminho (Google) e nunca testou o e-mail, confira o `MAIL.PROVIDER` do
+`painel-config.php` por SFTP antes.
+
+### Execução do 175 (2026-08-05) — aprovado por 12 casos + mutação
+
+Prova independente do revisor, além dos 3 casos que o plano pedia:
+
+| caso | com a correção | com o bug de volta |
+|---|---|---|
+| 4ª emissão recusada (max=3) | recusa ✅ | **passa** ❌ |
+| a tabela guarda as 3 linhas | **3** ✅ | **1** ❌ |
+| último código válido entra | ok ✅ | **falha** ❌ |
+| replay do mesmo código | `expired` ✅ | — |
+| login bem-sucedido não zera o teto | recusa ✅ | **passa** ❌ |
+| faxina libera fora da janela | ✅ | ✅ |
+| outro e-mail não é afetado | ✅ | ✅ |
+
+⚠️ **Mudança de comportamento a observar depois do deploy**: o teto passa a valer
+pela primeira vez, e **login bem-sucedido não zera mais o contador** (antes o
+`DELETE` zerava). Com `OTP_MAX_SENDS = 5`, são 5 emissões por hora por e-mail. Se
+incomodar quem entra de vários dispositivos, o ajuste é a config — **não** voltar
+o `DELETE`.
+
+O executor reportou honestamente uma divergência do plano: verificar um código
+antigo devolve `wrong`, não `expired`. Confirmei a causa dele — `otp_verify` sempre
+lê a linha mais nova (`ORDER BY id DESC LIMIT 1`). O que importa se mantém: código
+antigo nunca valida como `ok`.
+
+### Execução do 177 (2026-08-05) — parou numa STOP condition, e foi o certo
+
+3 dos 4 testes estão provados por mutação (`segredos`, `retry`, `vendas_por_sku`).
+O quarto revelou um defeito **que a auditoria não tinha visto** e que virou o
+plano **182**: `test_loja_catalogo.py` define `_emitir()`, uma cópia manual do
+bloco de `collect.py:576-581` — o docstring dela admite, "espelha o bloco de
+emissão do run_loja". O teste exercita a cópia, não o original. Mutando o código
+real (acrescentando `clientes` ao dict), o teste continuou **verde**.
+
+Confirmei linha a linha: são dois lugares independentes. O teste que guarda a PII
+do bot é estruturalmente incapaz de detectar a regressão que diz guardar.
+
+**A lição, e o motivo do 182 existir**: fazer um teste *executar* (o que o 177 faz)
+não prova que ele afirma algo. Só a mutação prova. Um teste que espelha a lógica de
+produção testa a si mesmo.
 
 ### Execução do 173 (2026-08-05) — aprovado, com um achado a mais
 
