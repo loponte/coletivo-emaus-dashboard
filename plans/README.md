@@ -2687,6 +2687,39 @@ que existiam e **nunca rodavam no CI**):
 
 **3. `.gitignore`** — 195, 196 e 198 acrescentam blocos distintos. Todos ficam.
 
+### 🚨 O GitHub Actions está TRAVADO (descoberto em 2026-08-06, ~20:30 UTC)
+
+Ao mesclar o lote, os workflows **dispararam mas não executam** — ficam em `queued`
+indefinidamente:
+
+- `testes.yml` do merge (`13f0768`): enfileirado às **20:33**, mais de uma hora sem sair da fila;
+- um `workflow_dispatch` manual: mesmo comportamento;
+- `deploy.yml`: **nem chegou a criar run** para o merge — o último deploy é de **05/08**.
+
+O Actions funcionava **hoje de manhã** (a coleta diária rodou às 11:32 com sucesso),
+então travou durante o dia. Este repositório já teve exatamente isso, e a causa foi
+**billing** (ver `actions-quebrado-billing`): plano ativo e uso zerado **não** provam
+que está ok — a única prova é disparar, e disparar hoje deixa na fila.
+
+**O que isso quebra se não for destravado:**
+
+| | |
+|---|---|
+| `coleta-diaria.yml` (06:13 BRT) | o painel para de receber dado novo |
+| `deploy.yml` | código mesclado não chega em produção sozinho |
+| `testes.yml` | nada mais é validado no merge |
+
+**Contorno usado hoje**: publiquei por `./deploy/deploy-manual.sh`, que é o caminho
+manual documentado e independe do Actions. Verificado em produção: `login.php` 200,
+páginas protegidas 302, `.htpasswd` 403, e os endpoints novos do lote
+(`api/correlacao.php`, `api/metas_config.php`) respondendo **401** — existem e exigem
+login. **O lote está no ar.**
+
+**Ação do operador**: conferir o billing do GitHub Actions. Enquanto não destravar, a
+coleta diária precisa ser feita à mão (`cd collector && uv run collect.py --no-ai`,
+seguido de `./deploy/deploy-data.sh`) — e atenção ao aviso do README de não rodar no
+mesmo dia em que o CI rodou, para não duplicar escrita em `data/history/`.
+
 ### 🚨 O `.htpasswd` VOLTA sozinho se o 195 não for mesclado primeiro
 
 Apagá-lo do servidor (feito em 2026-08-06) **não é definitivo**, e a razão é
@@ -2710,7 +2743,7 @@ que o contém — ANTES ou JUNTO com qualquer outro.** Depois disso, o próprio 
 | O quê | Plano |
 |---|---|
 | ~~Apagar `public_html/.htpasswd` por SFTP~~ — ✅ **FEITO em 2026-08-06**, autorizado pelo operador. Confirmado: era 212 bytes, agora "No such file"; `.htaccess` intacto; painel no ar (login 200, páginas 302, `.htpasswd` 403). **Mas veja o aviso abaixo — é reversível por deploy.** | 195 |
-| **Rotacionar** as senhas dos 3 logins do Basic Auth: o hash esteve versionado; bcrypt resiste, mas a senha está queimada | 195 |
+| ~~Rotacionar as senhas dos 3 logins~~ — ✅ **ENCERRADO em 2026-08-06, sem ação necessária.** O operador confirmou: as senhas (`loponte`, `tomdoemaus`, `jacobjun2`) **não foram reusadas em lugar nenhum** e o Basic Auth já não é usado — o acesso é OTP por e-mail. Some-se a isso o que foi verificado: repositório **privado**, **um único colaborador**, hash **bcrypt**, e zero diretivas `AuthType`/`AuthUserFile` ativas. Não houve exposição a terceiros; não há o que rotacionar. | 195 |
 | Medir os apontamentos órfãos **em produção** (o banco local está vazio) e decidir se limpa | 197 |
 | ~~Conferir as telas no navegador~~ — ✅ **FEITO em 2026-08-06**, contra o config e os bancos REAIS (apontados por `PAINEL_CONFIG`, sem copiar o arquivo). `metas.php`, `gestao.php` (clientes/produtos/tráfego) e `painel.php` → **HTTP 200, zero erro fatal**. E os endpoints devolveram exatamente os números previstos: `publico=atacado` → **464**; `locais=1` → SP com **16.403** clientes; `correlacao` → 1ª sugestão FEMININA ZION com **lift 11**; `data.php?f=loja` → **nenhum bloco de PII**, `produtos_index` presente. | 186, 187, 188, 189 |
 | Daqui a um mês: rodar a contagem de dias faltantes de `followers.jsonl` e ver se parou de crescer | 192 |
