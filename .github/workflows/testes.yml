@@ -105,6 +105,18 @@ jobs:
           bash deploy/test-correlacao.sh
           bash deploy/test-metas-config.sh
 
+      # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
+      # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php
+      # é o novo teste deste plano: a guarda de ordem do webhook de pedido (ramo B — registra
+      # regressão em audit(), não bloqueia; ver o comentário no upsert em clientes_db.php).
+      - name: Testes PHP de borda (webhook e preço de item)
+        run: |
+          set -euo pipefail
+          php deploy/test-webhook-tx.php
+          php deploy/test-webhook-produto.php
+          php deploy/test-item-preco.php
+          php deploy/test-webhook-ordem.php
+
       # A guarda de PII existia desde o plano 139 e a ÚNICA menção a ela em todo o
       # repositório era o comentário de uso dentro do próprio script. O repo tem o
       # hábito documentado de `git add -f` para contornar o .gitignore — que é

@@ -138,10 +138,11 @@ function _normaliza_fuso_pedidos(PDO $pdo): void {
  *
  * Tudo aqui é idempotente e guardado. Chamar SEMPRE FORA de transação — o ALTER seria
  * desfeito por um rollback deixando o cache dizendo que a coluna existe. */
-function _migrar_banco(PDO $pdo): bool {
+function _migrar_banco(PDO $pdo): array {
   $comPreco = _pedido_itens_tem_preco($pdo);
+  $comWebhookEm = _pedidos_tem_webhook_em($pdo);
   _normaliza_fuso_pedidos($pdo);
-  return $comPreco;
+  return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm];
 }
 
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
@@ -168,6 +169,32 @@ function _pedido_itens_tem_preco(PDO $pdo): bool {
     foreach ([['preco_venda', 'REAL'], ['preco_subtotal', 'REAL'], ['produto_id', 'INTEGER']] as [$n, $t]) {
       if (!in_array($n, $cols, true)) $pdo->exec("ALTER TABLE pedido_itens ADD COLUMN $n $t");
     }
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Garante a coluna `webhook_em` em `pedidos` e diz se está disponível (Plano 194, ramo B).
+ *
+ * A LI não manda nenhum carimbo de versão no payload de pedido (só `situacao_alterada`,
+ * um booleano) — sem ele não dá para saber qual entrega é mais nova, então este ramo NÃO
+ * bloqueia escrita fora de ordem. `webhook_em` é só o relógio de RECEBIMENTO, para dar
+ * material de investigação se a regressão registrada em `audit()` virar caso concreto.
+ *
+ * Mesmo padrão de `_pedido_itens_tem_preco()`: cache por conexão, `CREATE TABLE IF NOT
+ * EXISTS` não acrescenta coluna em tabela que já existe, e falha de ALTER não pode
+ * derrubar o webhook — devolve false e o INSERT segue sem a coluna. O par em Python é
+ * `clientes_db._COLUNAS_NOVAS`. */
+function _pedidos_tem_webhook_em(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
+    if (!$cols) return $cache[$k] = false;                // tabela não existe
+    if (!in_array('webhook_em', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN webhook_em TEXT");
     return $cache[$k] = true;
   } catch (Throwable $e) {
     return $cache[$k] = false;
@@ -276,6 +303,23 @@ function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
   }
 }
 
+/* Avalia PEDIDO_PAGO_SQL para um par (situacao, cancelado) SEM reimplementar o predicado em
+ * PHP — roda a MESMA constante contra uma linha virtual de 1 valor. Usada só pelo alerta de
+ * regressão do ramo B do Plano 194 (ver abaixo); nunca decide o que é gravado.
+ *
+ * `bindValue` com tipo EXPLÍCITO, não `execute([...])`: PDO_SQLITE manda todo parâmetro do
+ * array como TEXT, e `cancelado = 0` compara contra um literal INTEGER — sem coluna real de
+ * origem (é uma subquery de 1 linha), não há afinidade de tabela para converter '0' em 0, e
+ * a comparação falha em silêncio (nenhuma linha bate). Medido rodando este código: sem o tipo
+ * explícito, TODO pedido pago era lido como não-pago. */
+function _pedido_esta_pago(PDO $pdo, ?string $situacao, int $cancelado): bool {
+  $st = $pdo->prepare('SELECT 1 FROM (SELECT ? AS cancelado, ? AS situacao) WHERE ' . PEDIDO_PAGO_SQL);
+  $st->bindValue(1, $cancelado, PDO::PARAM_INT);
+  $st->bindValue(2, $situacao, PDO::PARAM_STR);
+  $st->execute();
+  return (bool) $st->fetchColumn();
+}
+
 /* Upsert de UM pedido a partir do payload do Webhook Pedidos da Loja
  * Integrada (Plano 063). Único ponto de ESCRITA neste arquivo — o resto
  * (usado por api/clientes.php) é somente leitura. $payload = json_decode do
@@ -287,7 +331,9 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   /* FORA da transação, de propósito: o ALTER TABLE seria desfeito por um rollback, mas o
      `static` da função continuaria dizendo que a coluna existe — e aí os INSERT seguintes
      deste mesmo processo apontariam para coluna inexistente. Migrar antes de abrir. */
-  $comPreco = _migrar_banco($pdo);
+  $mig = _migrar_banco($pdo);
+  $comPreco = $mig['itens_preco'];
+  $comWebhookEm = $mig['pedidos_webhook_em'];
 
   /* Transação: os itens são regravados com DELETE + N×INSERT. Sem isto, falha no meio
      (timeout do PHP, disco) persiste o pedido COM ZERO ITENS — e o merge não conserta
@@ -340,11 +386,32 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
   $formaPag = $pag0['forma_pagamento']['nome'] ?? null;
   $formaEnvio = $envio0['forma_envio']['nome'] ?? null;
 
+  /* Plano 194, ramo B: sem carimbo do remetente não dá para saber qual entrega é a mais
+     nova, então NÃO bloqueamos — bloquear com base numa ordem de situações inventada
+     por nós descartaria transição legítima, e perder pedido é pior que o defeito.
+     O que dá para fazer é PARAR DE SER SILENCIOSO: quando um pedido sai de um estado
+     pago para um não-pago, registra em audit. Se aparecer no log, aí sim temos caso
+     concreto para levar à Loja Integrada e para justificar uma guarda de verdade. */
+  $linhaAntes = $pdo->prepare('SELECT situacao, cancelado FROM pedidos WHERE numero = ?');
+  $linhaAntes->execute([$numero]);
+  $antes = $linhaAntes->fetch();
+  if ($antes && _pedido_esta_pago($pdo, $antes['situacao'], (int)$antes['cancelado'])
+      && !_pedido_esta_pago($pdo, $situNome, $cancelado)) {
+    if (function_exists('audit')) {
+      audit('webhook_pedido_regressao', null, "numero=$numero '{$antes['situacao']}' -> '$situNome'");
+    }
+  }
+
+  // `webhook_em`: só entra na coluna se a migração conseguiu criá-la (ver
+  // _pedidos_tem_webhook_em) — falha de ALTER não pode derrubar o upsert.
+  $colWebhookEm = $comWebhookEm ? ', webhook_em' : '';
+  $valWebhookEm = $comWebhookEm ? ", datetime('now')" : '';
+  $updWebhookEm = $comWebhookEm ? ", webhook_em=datetime('now')" : '';
   $pdo->prepare("
     INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
       forma_pagamento, forma_envio, valor_subtotal, valor_envio, valor_desconto,
-      valor_total, cep, cidade, estado, cupom, utm_campaign, rastreamento, origem, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'webhook', datetime('now'))
+      valor_total, cep, cidade, estado, cupom, utm_campaign, rastreamento, origem, updated_at$colWebhookEm)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'webhook', datetime('now')$valWebhookEm)
     ON CONFLICT(numero) DO UPDATE SET
       cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
       situacao=excluded.situacao, cancelado=excluded.cancelado,
@@ -353,7 +420,7 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
       valor_desconto=excluded.valor_desconto, valor_total=excluded.valor_total,
       cep=excluded.cep, cidade=excluded.cidade, estado=excluded.estado,
       cupom=excluded.cupom, utm_campaign=excluded.utm_campaign,
-      rastreamento=excluded.rastreamento, origem='webhook', updated_at=datetime('now')
+      rastreamento=excluded.rastreamento, origem='webhook', updated_at=datetime('now')$updWebhookEm
   ")->execute([
     $numero, $cid, $dataCriacao, $situNome, $cancelado,
     $formaPag, $formaEnvio,
