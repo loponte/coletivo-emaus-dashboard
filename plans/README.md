@@ -32,7 +32,7 @@ medidos no banco real.
 | 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | ✅ **APROVADO** — `advisor/186-clientes-por-localizacao`, commit `07316a8` (em cima do 185). **Não mesclado.** |
 | 188 | A meta de venda passa a existir no servidor, mês a mês | P1 | M | 187 | ✅ **APROVADO** — `advisor/188-meta-no-servidor`, `99d69c9`. **Não mesclado.** |
 | 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | 191 | ✅ **APROVADO** — `advisor/193-janelas-honestas`, `f0d506a`. **Não mesclado.** |
-| 194 | O webhook de pedido para de aceitar entrega fora de ordem | P1 | S/M | — | TODO |
+| 194 | O webhook de pedido para de aceitar entrega fora de ordem | P1 | S/M | 184 | ✅ **APROVADO** (ramo B) — `advisor/194-webhook-guarda-de-ordem`, `c52c952`. **Não mesclado.** |
 | 195 | O `.htpasswd` aposentado sai do repositório | P1 | S | — | ✅ **APROVADO** — `advisor/195-remover-htpasswd`, `ca64d85`. **Não mesclado.** |
 | 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | **195** | 🔄 2ª tentativa (a 1ª parou em 2 defeitos do plano, corrigidos) |
 | 187 | O cartão de meta mostra a meta primeiro | P2 | S | — | ✅ **APROVADO** — `advisor/187-cartao-de-meta`, `d4cafbc`. **Não mesclado.** |
