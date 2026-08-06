@@ -175,6 +175,20 @@ $realizado = [
 $mb = $pdo->query("SELECT SUM(valor_total) AS receita, COUNT(*) AS pedidos FROM pedidos WHERE $PAGA AND data_criacao >= date('now','-3 hours','-12 months')")->fetch();
 $meta_anual_base = (float)$mb['receita'];
 
+/* Plano 188 — as metas cadastradas vêm junto para a página não precisar de um
+   segundo fetch antes de desenhar o primeiro cartão. Elas vivem no app.sqlite
+   (db()), não no banco de pedidos deste arquivo — por isso a chamada separada. */
+$metas_cadastradas = [];
+try {
+  foreach (db()->query("SELECT ano_mes, valor FROM metas_venda") as $r) {
+    $metas_cadastradas[$r['ano_mes']] = (float)$r['valor'];
+  }
+} catch (Throwable $e) {
+  // Tabela ainda não migrada (deploy do PHP antes do db_migrate rodar): a página
+  // cai na base derivada em vez de quebrar. Mesmo espírito do 'awaiting' acima.
+  $metas_cadastradas = [];
+}
+
 json_out([
   'ok' => true,
   'serie_anual'     => $serie_anual,
@@ -183,5 +197,6 @@ json_out([
   'realizado'       => $realizado,
   'periodo'         => $periodo,   // null quando ?de/?ate não vieram (plano 162)
   'meta_anual_base' => $meta_anual_base,
+  'metas_cadastradas' => $metas_cadastradas,
   'gerado_em'       => gmdate('c'),
 ]);

@@ -19,8 +19,8 @@
 let METAS_DATA = null;        // cache do fetch único de api/metas.php
 let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
 let METAS_TOP_PUBLICO = 'varejo';   // Plano 185 — público do Top clientes, nasce em VAREJO
-const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (localStorage) — MESMA chave da aba antiga
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
+let METAS_MES_EDITAR = null;  // mês selecionado no editor de meta do admin (plano 188)
 /* Período livre (plano 162): ano · mês · intervalo. Nasce no mês corrente porque
    é o recorte que se olha todo dia; o resto é a dois cliques. */
 let PER_ANO = null, PER_MES = '', PER_DE = null, PER_ATE = null, PER_MODO = 'mes';
@@ -30,9 +30,35 @@ let CUP_JAN = '30d';          // preset do bloco Cupons (plano 155)
 let CUP_DATA = null;          // cache próprio do fetch de api/cupons.php
 let CUP_DE = null, CUP_ATE = null;
 
+/* Plano 188: a meta passou a morar no servidor, por mês (api/metas_config.php).
+   O localStorage continua sendo LIDO por uma razão só: quem já tinha digitado uma
+   meta no navegador não pode ver o alvo mudar sozinho no dia do deploy. Ele vira
+   sugestão na caixa de importação (passo 4c) e some assim que a meta do mês for
+   gravada no servidor. Não escreva mais nele. */
+const METAS_KEY = 'emaus-meta-anual';   // legado — só leitura, para a importação
+
 const metaAnualBase = () => (METAS_DATA ? (METAS_DATA.meta_anual_base || 0) : 0);
-function metaAnualOverride() { const v = parseFloat(localStorage.getItem(METAS_KEY) || ''); return (isFinite(v) && v > 0) ? v : null; }
-const metaAnual = () => (metaAnualOverride() ?? metaAnualBase());
+function metaLegadoLocal() { const v = parseFloat(localStorage.getItem(METAS_KEY) || ''); return (isFinite(v) && v > 0) ? v : null; }
+
+/* Chave 'YYYY-MM' do mês corrente em horário local. NUNCA use toISOString() aqui:
+   ele devolve UTC e, entre 21h e meia-noite BRT, viraria o mês seguinte no último
+   dia do mês. É a mesma pegadinha documentada em `dmy` (app-shared.js). */
+function mesCorrente() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/* A meta do MÊS, com degrau explícito de origem:
+     1. meta cadastrada para este mês  -> o que o operador definiu
+     2. base derivada / 12             -> régua histórica, marcada como tal na tela
+   Nunca invente um terceiro caminho silencioso: a tela precisa dizer qual dos dois
+   está mostrando (é o que faltava e fez o operador procurar "as metas de venda"). */
+function metaDoMes() {
+  const cad = (METAS_DATA && METAS_DATA.metas_cadastradas) || {};
+  const m = cad[mesCorrente()];
+  if (m > 0) return { valor: m, origem: 'cadastrada' };
+  return { valor: metaAnualBase() / 12, origem: 'derivada' };
+}
 
 async function boot() {
   buildTopNav('metas');
@@ -79,42 +105,104 @@ function metaSelo(realizado, esperado) {
   const diff = realizado - esperado;
   const pct = esperado > 0 ? (diff / esperado * 100) : 0;
   const ok = diff >= 0;
-  const cor = ok ? C.green : (realizado >= esperado * 0.9 ? C.amber : C.red);
+  /* Plano 187 (operador, 2026-08-06): "o atrasado em vermelho". O degrau âmbar
+     de "atrasado mas acima de 90% do esperado" saiu — atrasado é atrasado, e a
+     porcentagem no próprio selo já diz o quão longe está. */
+  const cor = ok ? C.green : C.red;
   const sinal = diff >= 0 ? '+' : '−';
   return gesTag(`${ok ? 'adiantado' : 'atrasado'} ${sinal}${brl(Math.abs(diff))} · ${sinal}${Math.abs(pct).toFixed(0)}%`, cor);
 }
 
+/* Plano 187 — hierarquia invertida a pedido do operador (2026-08-06):
+   "inverteu metas para deixar em negrito maior, e o que foi feito hoje (...) em vermelho".
+   Antes o número grande era o REALIZADO e a meta era legenda cinza de 12px: a página
+   chamada Metas respondia "quanto vendi" em vez de "qual é o alvo". Agora a meta é o
+   número principal (24px, negrito) e o realizado vem logo abaixo, em vermelho, com o
+   rótulo explícito — sem o rótulo, dois valores em BRL empilhados viram adivinhação. */
 function metaCard(titulo, meta, realizado, esperado, contexto) {
   return `<div class="card rounded-2xl p-4">
     <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">${esc(titulo)}</div>
-    <div class="text-2xl font-display font-semibold text-white tnum">${brl(realizado)}</div>
-    <div class="text-[12px] text-slate-400 mt-0.5">meta ${brl(meta)}${contexto ? ' · ' + esc(contexto) : ''}</div>
+    <div class="text-2xl font-display font-bold text-white tnum">meta ${brl(meta)}</div>
+    <div class="text-lg font-display font-semibold text-brand-red tnum mt-0.5">${brl(realizado)} <span class="text-[12px] font-normal text-slate-500">feito${contexto ? ' · ' + esc(contexto) : ''}</span></div>
     <div class="mt-2">${metaSelo(realizado, esperado)}</div>
   </div>`;
+}
+
+/* Meses que o admin pode editar no seletor: do mês passado até 12 meses à frente —
+   "definir a meta de meses futuros sem esperar chegar" (nota do plano 188). */
+function mesesParaEditar() {
+  const out = [];
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  for (let i = 0; i < 14; i++) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    d.setMonth(d.getMonth() + 1);
+  }
+  return out;
+}
+function rotuloMesAno(ymKey) {
+  const [ano, mes] = ymKey.split('-');
+  const nome = (PER_MESES.find(([k]) => k === mes) || [, mes])[1];
+  return `${nome} de ${ano}`;
+}
+
+async function recarregarMetas() {
+  const j = await fetch('api/metas.php', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  if (j && j.ok !== false) METAS_DATA = j;
+  drawMetas();
+}
+
+async function salvarMetaMes(anoMes, valor, isImport) {
+  const status = $('meta-mes-status');
+  const v = parseFloat(valor);
+  if (!isFinite(v) || v <= 0) { if (status) status.textContent = 'Valor precisa ser maior que zero.'; return; }
+  if (status) status.textContent = 'Salvando…';
+  const j = await fetch('api/metas_config.php', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'save', csrf: window.__CSRF, ano_mes: anoMes, valor: v }),
+  }).then((r) => r.json()).catch(() => null);
+  if (!j || j.ok === false) { if (status) status.textContent = (j && j.message) || 'Não consegui salvar agora.'; return; }
+  if (isImport) localStorage.removeItem(METAS_KEY);
+  await recarregarMetas();
 }
 
 function drawMetas() {
   const d = METAS_DATA, rz = d.realizado;
   const diasMes = rz.dias_no_mes || 30, diaMes = rz.dia_do_mes || 1;
-  const anual = metaAnual();
-  const mMes = anual / 12, mSem = mMes / METAS_SEM_MES, mDia = mMes / diasMes;
+  const alvo = metaDoMes();
+  const mMes = alvo.valor, mSem = mMes / METAS_SEM_MES, mDia = mMes / diasMes;
   // pró-rata até agora: mês = dia_do_mes/dias_no_mes; semana = dia da semana (seg→dom) /7; dia = meta cheia.
   const diaSemana = ((new Date().getDay() + 6) % 7) + 1;   // seg=1 … dom=7
   const espMes = mMes * (diaMes / diasMes);
   const espSem = mSem * (diaSemana / 7);
   const espDia = mDia;
 
+  const isAdmin = window.__ROLE === 'admin';
+  if (!METAS_MES_EDITAR) METAS_MES_EDITAR = mesCorrente();
+  const cad = d.metas_cadastradas || {};
+  const legado = metaLegadoLocal();
+  const semMetaEsteMes = !(cad[mesCorrente()] > 0);
+  const valorEditar = cad[METAS_MES_EDITAR] != null ? cad[METAS_MES_EDITAR] : '';
+
   // A série anual saiu daqui: virou gráfico em drawGraficos(). Era desenhada com
   // barras de CSS porque um comentário dizia que gestao.php não carregava Chart.js.
-  const ovr = metaAnualOverride();
   $('sec-metas').innerHTML = `
     <div class="card rounded-2xl p-4 mb-3 border border-brand-blue/25">
+      ${isAdmin ? `
       <div class="flex flex-wrap items-center gap-2">
-        <label class="text-sm text-slate-300">Meta anual (R$)</label>
-        <input id="meta-anual-in" type="number" min="0" step="1000" value="${ovr != null ? ovr : ''}" placeholder="${nf(metaAnualBase())}" class="w-40 bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="meta-anual-reset" class="cursor-pointer px-3 py-1.5 rounded-lg text-slate-400 hover:text-white text-sm">usar base (últimos 12 meses)</button>
-        <span class="text-[11px] text-slate-500">base derivada: ${brl(metaAnualBase())}/ano · usando ${brl(anual)}</span>
+        <label class="text-sm text-slate-300">Meta de venda de</label>
+        <select id="meta-mes-sel" class="min-h-11 bg-ink-700 border border-line rounded-lg px-3 text-sm cursor-pointer">
+          ${mesesParaEditar().map((ym) => `<option value="${ym}"${ym === METAS_MES_EDITAR ? ' selected' : ''}>${esc(rotuloMesAno(ym))}</option>`).join('')}
+        </select>
+        <input id="meta-mes-in" type="number" min="0" step="1000" value="${valorEditar}" placeholder="R$" class="w-40 bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="meta-mes-salvar" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue text-white text-sm font-medium">Salvar meta deste mês</button>
+        <span id="meta-mes-status" class="text-[12px] text-slate-500"></span>
       </div>
+      ${alvo.origem === 'derivada' ? `<p class="text-[12px] text-slate-500 mt-2">Nenhuma meta definida para ${esc(rotuloMesAno(mesCorrente()))}. Usando a média dos últimos 12 meses (${brl(metaAnualBase() / 12)}/mês) como referência.</p>` : ''}
+      ${(legado != null && semMetaEsteMes) ? `<button id="meta-importar-legado" class="cursor-pointer mt-2 px-3 py-1.5 rounded-lg text-brand-blue hover:underline text-[12px]">Importar a meta que estava salva neste navegador (${brl(legado)}/ano → ${brl(legado / 12)}/mês)</button>` : ''}
+      ` : `
+      <div class="text-sm text-slate-300">Meta de ${esc(rotuloMesAno(mesCorrente()))}: <strong class="text-white">${brl(mMes)}</strong>
+        <span class="text-[11px] text-slate-500">${alvo.origem === 'cadastrada' ? '· definida pelo admin' : '· referência (média dos últimos 12 meses) — nenhuma meta cadastrada'}</span></div>
+      `}
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
       ${metaCard('Hoje', mDia, rz.dia.receita, espDia, `${nf(rz.dia.pedidos)} pedidos`)}
@@ -123,21 +211,20 @@ function drawMetas() {
     </div>
     <div class="card rounded-2xl p-4 mb-3">
       <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Como a meta se divide</div>
-      <p class="text-sm text-slate-300">Meta anual ${brl(anual)} ÷ 12 = <strong class="text-white">${brl(mMes)}/mês</strong> · ÷ ${METAS_SEM_MES} = <strong class="text-white">${brl(mSem)}/semana</strong> · ÷ ${diasMes} dias = <strong class="text-white">${brl(mDia)}/dia</strong>.</p>
+      <p class="text-lg text-slate-300">Meta do mês ${brl(mMes)} ÷ ${METAS_SEM_MES} = <strong class="text-white font-semibold">${brl(mSem)}/semana</strong> · ÷ ${diasMes} dias = <strong class="text-white font-semibold">${brl(mDia)}/dia</strong>.</p>
       <p class="text-[12px] text-slate-500 mt-1">O selo compara o realizado com a fatia da meta esperada até agora (mês: dia ${diaMes} de ${diasMes}; a meta do dia é o alvo cheio do dia corrente).</p>
     </div>
     <div class="card rounded-2xl p-4">
       <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Contexto de sazonalidade</div>
       <p class="text-sm text-slate-300">Out/Nov/Dez são os meses fortes; Jan/Fev os mais fracos. Dentro do mês, a 1ª dezena (dias 1–10) costuma vender mais que a 2ª (11–20), e essa mais que a 3ª (21–30). Considere isso ao ler o "atrasado" no começo do mês.</p>
     </div>`;
-  const inp = $('meta-anual-in');
-  inp.addEventListener('change', () => {
-    const v = parseFloat(inp.value);
-    if (isFinite(v) && v > 0) localStorage.setItem(METAS_KEY, String(Math.round(v)));
-    else localStorage.removeItem(METAS_KEY);
-    drawMetas(); drawGraficos();
-  });
-  $('meta-anual-reset').addEventListener('click', () => { localStorage.removeItem(METAS_KEY); drawMetas(); drawGraficos(); });
+
+  if (isAdmin) {
+    $('meta-mes-sel').addEventListener('change', (e) => { METAS_MES_EDITAR = e.target.value; drawMetas(); });
+    $('meta-mes-salvar').addEventListener('click', () => salvarMetaMes(METAS_MES_EDITAR, $('meta-mes-in').value));
+    const btnImportar = $('meta-importar-legado');
+    if (btnImportar) btnImportar.addEventListener('click', () => salvarMetaMes(mesCorrente(), Math.round(legado / 12), true));
+  }
   lucide.createIcons();
 }
 
