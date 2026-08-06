@@ -34,7 +34,7 @@ medidos no banco real.
 | 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | 191 | ✅ **APROVADO** — `advisor/193-janelas-honestas`, `f0d506a`. **Não mesclado.** |
 | 194 | O webhook de pedido para de aceitar entrega fora de ordem | P1 | S/M | 184 | ✅ **APROVADO** (ramo B) — `advisor/194-webhook-guarda-de-ordem`, `c52c952`. **Não mesclado.** |
 | 195 | O `.htpasswd` aposentado sai do repositório | P1 | S | — | ✅ **APROVADO** — `advisor/195-remover-htpasswd`, `ca64d85`. **Não mesclado.** |
-| 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | **195** | 🔄 2ª tentativa (a 1ª parou em 2 defeitos do plano, corrigidos) |
+| 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | **195** | ✅ **APROVADO** (2ª tentativa) — `advisor/196-guarda-de-credencial`, `c355cfc`. **Não mesclado.** |
 | 187 | O cartão de meta mostra a meta primeiro | P2 | S | — | ✅ **APROVADO** — `advisor/187-cartao-de-meta`, `d4cafbc`. **Não mesclado.** |
 | 189 | O painel sugere produto por correlação de compra | P2 | L | 184, 186 | TODO |
 | 197 | Apagar ficha para de deixar apontamento órfão | P2 | S | — | ✅ **APROVADO** — `advisor/197-ficha-delete-cascata`, `1976abe`. **Não mesclado.** |
