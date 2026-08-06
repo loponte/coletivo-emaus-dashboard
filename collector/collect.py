@@ -552,6 +552,26 @@ def _emit_vendas_por_sku(janela_dias: int = 30) -> None:
         print(f"  [vendas_por_sku] pulado: {exc}", file=sys.stderr)
 
 
+def catalogo_enxuto(body: dict, generated_at: str) -> dict:
+    """O catálogo que o bot de WhatsApp lê. PII-free POR CONSTRUÇÃO (142).
+
+    Função separada de propósito (plano 182): esta seleção de campos É a guarda
+    contra vazar nome/e-mail/CEP de cliente para o bot, e antes ela vivia inline
+    dentro de run_loja — o teste que dizia protegê-la mantinha uma CÓPIA da regra
+    e nunca exercitava esta. Mutar o dicionário real deixava o teste verde.
+    Quem mexer aqui muda a regra de verdade, e test_loja_catalogo.py acusa.
+
+    Só acrescente chave aqui depois de responder: este campo pode carregar dado
+    de pessoa? Em caso de dúvida, não acrescente.
+    """
+    return {
+        "generated_at": generated_at,
+        "status": "ok",
+        "produtos_index": body.get("produtos_index", []),
+        "estoque": body.get("estoque", {}),
+    }
+
+
 def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
     """Coleta da Loja Integrada (somente leitura, tolerante a falha). Escreve loja.json.
     Nunca levanta exceção: sem credencial → status awaiting; erro → preserva o último bom.
@@ -598,12 +618,7 @@ def run_loja(no_ai: bool = False, emit_to: list | None = None) -> None:
         # O bot de WhatsApp lê SÓ produtos_index+estoque; o loja.json inteiro carrega
         # PII de cliente (nome/email/CEP) que o bot não usa e não deve ter no heap.
         # Este enxuto é PII-free POR CONSTRUÇÃO: só derivado de catálogo/estoque. (142)
-        _write_json(LOJA_CATALOGO_JSON, {
-            "generated_at": out["generated_at"],
-            "status": "ok",
-            "produtos_index": body.get("produtos_index", []),
-            "estoque": body.get("estoque", {}),
-        })
+        _write_json(LOJA_CATALOGO_JSON, catalogo_enxuto(body, out["generated_at"]))
         c = raw.get("counts", {})
         print(f"  OK -> {LOJA_JSON} ({c.get('orders', 0)} pedidos · "
               f"{c.get('produtos', 0)} produtos · {c.get('itens_cache', 0)} no cache de itens)")
