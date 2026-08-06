@@ -66,6 +66,19 @@ ser zero.
    Isso escreve `collector/data/ai_prompts.json` com 3 entradas, uma por seção:
    `{"id": "organico"|"loja"|"ads", "instrucoes": "<prompt completo>", "voz": "<guia de voz ou vazio>", "schema": {<json schema>}}`.
 
+   O `--emit-ai` **sempre coleta** — é assim por desenho (`collect.py` linha 13: "coleta
+   + despeja os 3 prompts"). Não existe modo de reuso: os prompts são montados a partir
+   dos dados vivos, e `ai_prompts.json` não é artefato publicado. Quem NÃO coleta é o
+   `--apply-ai`, no passo 3.
+
+   Isso NÃO duplica o trabalho do CI: o `coleta-diaria.yml` das 06:13 publica os
+   NÚMEROS; esta skill gera o TEXTO, e precisa dos dados na mão para montar o prompt.
+   Sobre a coleta em si ser inofensiva para produção, ver "🔴 A coleta é segura para o
+   webhook" acima.
+
+   ⚠️ Mas evite rodar no mesmo dia em que o CI já rodou sem necessidade: os dois
+   escrevem `data/history/*.jsonl`, que é série acumulada e **não regenerável**.
+
 2. **Gerar as 3 respostas você mesmo.** Leia
    `/Users/mac/Documents/Emaus/Dashboard/collector/data/ai_prompts.json`. Para CADA
    entrada:
