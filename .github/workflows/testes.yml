@@ -92,7 +92,7 @@ jobs:
       # sobe `php -S` em localhost, monta config e sqlite sintéticos e confere o
       # critério de pago, a fronteira da janela e o separador 'T' da data.
       # Nenhum dos dois toca a rede externa nem lê segredo.
-      - name: Testes shell (endpoint de vendas + merge de clientes + atacado)
+      - name: Testes shell (endpoint de vendas + merge de clientes + atacado + etapas da ficha)
         run: |
           set -euo pipefail
           bash deploy/test-loja-vendas.sh
@@ -104,6 +104,7 @@ jobs:
           bash deploy/test-clientes-locais.sh
           bash deploy/test-correlacao.sh
           bash deploy/test-metas-config.sh
+          bash deploy/test-etapas-da-ficha.sh
 
       # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
       # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php
