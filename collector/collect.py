@@ -90,6 +90,30 @@ def _today() -> str:
     return datetime.now(TZ).strftime("%Y-%m-%d")
 
 
+def _funde_registro(anterior: dict, novo: dict) -> dict:
+    """Funde o registro do dia com o que já estava lá, SEM NUNCA perder chave medida.
+
+    Existe porque `ig_api.get_safe()` devolve None em qualquer IGError (inclusive
+    depois de esgotar as 4 tentativas de rate-limit), e as funções snapshot_* montam o
+    dicionário só com as chaves que voltaram. Medido em 2026-08-06: 24 dos 30 registros
+    de account_reach.jsonl tinham apenas ('day','views_day') no lugar das quatro chaves.
+
+    Sem esta fusão, um SEGUNDO run no mesmo dia (retry manual, workflow_dispatch) que
+    pegasse rate-limit trocava um registro COMPLETO por um degradado — em dado que a API
+    não devolve retroativo. O plano 178 aplicou esta mesma lição em loja_api/ads_api; o
+    caminho do Instagram, o único não regenerável, tinha ficado de fora.
+
+    Regra: valor não-nulo do NOVO vence (medição fresca é melhor); chave ausente ou
+    nula no novo PRESERVA a do anterior. Ausente nunca apaga — é a mesma distinção
+    entre "ausente" e "vazio" que o webhook de pedido faz em web/inc/clientes_db.php:335.
+    """
+    fundido = dict(anterior)
+    for k, v in novo.items():
+        if v is not None:
+            fundido[k] = v
+    return fundido
+
+
 def _upsert_daily(path: Path, record: dict) -> None:
     """Append diário idempotente: substitui o registro de hoje se já existir.
 
@@ -101,6 +125,9 @@ def _upsert_daily(path: Path, record: dict) -> None:
     temporário no MESMO diretório e troca com os.replace, que é atômico — o
     arquivo original só deixa de existir quando o novo já está completo em disco.
     """
+    anterior = next((r for r in _read_jsonl(path) if r.get("date") == record["date"]), None)
+    if anterior:
+        record = _funde_registro(anterior, record)
     existing = [r for r in _read_jsonl(path) if r.get("date") != record["date"]]
     existing.append(record)
     existing.sort(key=lambda r: r.get("date", ""))
@@ -141,7 +168,18 @@ def snapshot_demographics() -> dict:
 def snapshot_account_reach() -> dict:
     print("· alcance da conta...")
     ar = ig_api.account_reach()
-    _upsert_daily(HISTORY / "account_reach.jsonl", {"date": _today(), **ar})
+    # As chaves esperadas quando a coleta vem inteira. CONFIRA no ig_api antes de
+    # colar (comando logo abaixo): se o nome divergir, `faltando` acusa falta em
+    # todo run e polui a série com _incompleto falso.
+    esperadas = {"day", "week", "days_28", "views_day"}
+    faltando = sorted(esperadas - {k for k, v in ar.items() if v is not None})
+    reg = {"date": _today(), **ar}
+    if faltando:
+        # Sem esta marca, "não medido" e "zero" ficam indistinguíveis no arquivo —
+        # e foi assim que 24 registros pela metade passaram meses sem ninguém notar.
+        reg["_incompleto"] = faltando
+        print(f"  ⚠ alcance incompleto: faltou {', '.join(faltando)}")
+    _upsert_daily(HISTORY / "account_reach.jsonl", reg)
     return ar
 
 
@@ -366,6 +404,30 @@ def _nota_growth(measured: list, series: list) -> str:
     return ". ".join(partes) + "."
 
 
+def _bruto_na_janela(api_gains: list[dict], dias: int) -> int | None:
+    """Novos seguidores BRUTOS na janela, somados POR DATA — nunca por posição na lista.
+
+    Era `sum(gain_vals[-dias:])`. Como `gain_vals` tem só o que a retenção da Meta
+    devolveu (30 pontos em 2026-08-06), `[-60:]` e `[-90:]` de uma lista de 30
+    devolviam os MESMOS 30 elementos, sem erro e sem aviso: o painel mostrava
+    4.780 novos seguidores em 30d, 60d E 90d. Quem trocava o seletor via o mesmo
+    número e concluía que a conta tinha parado de crescer.
+
+    Devolve None quando a série é mais curta que a janela pedida. É a mesma convenção
+    de _liquido_medido, que já devolve None honestamente — os dois campos moram no
+    mesmo card, e um mentir enquanto o outro diz a verdade é pior que os dois calarem.
+    """
+    if not api_gains:
+        return None
+    corte = (datetime.now(TZ).date() - timedelta(days=dias)).isoformat()
+    datas = [g["date"] for g in api_gains]
+    # A série não alcança o início da janela: não há o que somar, e repetir o
+    # que existe seria inventar. None -> a tela desenha "—".
+    if min(datas) > corte:
+        return None
+    return sum(g["gain"] for g in api_gains if g["date"] >= corte)
+
+
 def build_growth_series(current_followers: int) -> dict:
     """Curva de seguidores (medição + estimativa reancorada por trecho, sem degrau) e
     KPI de crescimento — LÍQUIDO (medição) separado de BRUTO (follows da API, que não
@@ -402,7 +464,7 @@ def build_growth_series(current_followers: int) -> dict:
     for chave, dias in analyze.WINDOWS.items():
         var, pct, jan = _liquido_medido(snapshots, dias)
         liquido_por_janela[chave] = {"liquido": var, "taxa_mensal_pct": pct, "janela": jan}
-        novos_brutos_por_janela[chave] = sum(gain_vals[-dias:])
+        novos_brutos_por_janela[chave] = _bruto_na_janela(api_gains, dias)
 
     # Os campos soltos de 30d continuam por compatibilidade — ver a nota de nomes
     # legados no return.
