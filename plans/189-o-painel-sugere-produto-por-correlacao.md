@@ -356,8 +356,21 @@ mão**, e precisa conter a armadilha do best-seller:
 - Produto `B` — comprado por 35 clientes, **30 deles também compraram A**
 - Produto `C` (o "best-seller") — comprado por 200 clientes, **35 deles compraram
   A** (mais em número absoluto que B, mas proporcionalmente igual à média)
-- Produto `D` — comprado por 5 clientes, 4 deles compraram A (abaixo do piso)
+- Produto `D` — comprado por 5 clientes, 4 deles compraram A. Serve **só** para o
+  caso "alvo com base pequena" (`?produto=D` → `motivo: 'base_pequena'`).
+- Produto `F` — comprado por **20** clientes, **15** deles compraram A. Serve **só**
+  para isolar o piso `CORRELACAO_MIN_BASE`: está **acima** do piso de `juntos` (10)
+  e **abaixo** do piso de `base` (30).
 - Um cliente `900` que comprou **A e C**, mas não B
+
+> ⚠️ **Por que D e F são produtos diferentes** (descoberto ao executar este plano em
+> 2026-08-06): a primeira versão pedia que o D fizesse os dois papéis, e eles são
+> **matematicamente incompatíveis**. Se D tem 5 compradores no total, `juntos(A,D)`
+> nunca passa de 5 — logo já é barrado pelo piso de `juntos` **sozinho**. Remover o
+> piso de `base` não mudaria nada, o check "D não aparece" continuaria verde, e a
+> prova por mutação daria **falso positivo**. Só um produto que passa num piso e
+> falha no outro isola a prova. Verificado: com o F, a mutação que neutraliza
+> `CORRELACAO_MIN_BASE` derruba exatamente esse check.
 
 Checks obrigatórios:
 
@@ -383,10 +396,22 @@ Prova por mutação:
 #     o check "primeira sugestao de A e B" TEM de falhar (viria C, o best-seller).
 #  2) remova o DISTINCT do CTE cp:
 #     o check "comprar 3x nao infla" TEM de falhar.
-#  3) remova o piso CORRELACAO_MIN_BASE:
-#     o check "D nao aparece" TEM de falhar.
+#  3) remova (ou zere) o piso CORRELACAO_MIN_BASE:
+#     o check "F nao aparece" TEM de falhar. NÃO use o D para esta prova — ele já é
+#     barrado pelo piso de `juntos` sozinho, então o check ficaria verde por engano.
 # Os três precisam falhar. Se algum ficar verde, o teste não cobre aquela decisão.
 ```
+
+Duas ambiguidades do plano que o executor precisou resolver — a decisão dele está
+registrada aqui para quem reexecutar não reabrir:
+
+- **`porque`, no modo `?cliente=`**: quando o cliente já tem vários produtos, o
+  ranking soma o lift do candidato através de todos eles, mas o texto exibe o
+  **par individual mais forte** (maior lift). A soma nunca vai para a tela —
+  mostrar "11× mais provável" com um número que é soma de dois lifts seria mentira.
+- **`compradores`, no modo `?produto=`**: é a **lista** (`cliente_id` + `nome`), com
+  a contagem derivada dela. Atende ao "mostra os clientes que já compraram" do
+  operador sem devolver e-mail.
 
 **Verifique**: `bash deploy/test-correlacao.sh` → `TODOS OS CHECKS PASSARAM`
 **Verifique as três mutações**: aplique cada uma, confirme a falha, desfaça.

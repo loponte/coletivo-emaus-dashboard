@@ -36,7 +36,7 @@ medidos no banco real.
 | 195 | O `.htpasswd` aposentado sai do repositório | P1 | S | — | ✅ **APROVADO** — `advisor/195-remover-htpasswd`, `ca64d85`. **Não mesclado.** |
 | 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | **195** | ✅ **APROVADO** (2ª tentativa) — `advisor/196-guarda-de-credencial`, `c355cfc`. **Não mesclado.** |
 | 187 | O cartão de meta mostra a meta primeiro | P2 | S | — | ✅ **APROVADO** — `advisor/187-cartao-de-meta`, `d4cafbc`. **Não mesclado.** |
-| 189 | O painel sugere produto por correlação de compra | P2 | L | 184, 186 | TODO |
+| 189 | O painel sugere produto por correlação de compra | P2 | L | 184, 186 | ✅ **APROVADO** — `advisor/189-correlacao-de-produtos`, `3d3f30f`. **Não mesclado.** |
 | 197 | Apagar ficha para de deixar apontamento órfão | P2 | S | — | ✅ **APROVADO** — `advisor/197-ficha-delete-cascata`, `1976abe`. **Não mesclado.** |
 | 198 | O Shopify parado sai do collector | P3 | S | 191 | ✅ **APROVADO** — `advisor/198-remover-shopify-parado`, `2e6a241`. **Não mesclado.** |
 
@@ -2622,3 +2622,99 @@ explícita de LGPD sobre contato frio via WhatsApp. Não escrevi planos
 separados para essas fases futuras (o operador não pediu ainda) — só deixei
 mapeadas nas "Maintenance notes" do 071 pra não se perderem.
 | — | API paga da Anthropic desligada por default no collector | P2 | S | — | **DONE (não-mergeado)** 2026-07-27, pedido do operador ("as atualizações de i.a não é por api ... vamos usar sempre aqui"). `IA_VIA_API` no `llm.py`, off por default; o texto vem da skill `painel-atualiza` (`--emit-ai`/`--apply-ai`). Antes, todo run tentava a API, tomava "credit balance too low" e caía no fallback. Ancorado em `test_provider.py` + mutação. |
+
+---
+
+## 🗺️ GUIA DE MERGE — os 15 planos, 2026-08-06
+
+**Todos os 15 foram executados e aprovados. Nenhum foi mesclado — é decisão do
+operador.** Cada plano rodou num worktree isolado, por um executor separado, e foi
+revisado re-rodando os critérios e construindo mutações próprias em cópias
+descartáveis (nunca confiando no relatório do executor).
+
+### As cadeias (mesclar a ponta traz tudo)
+
+| Cadeia | Ordem | Mesclar |
+|---|---|---|
+| Briefing / clientes | 184 → 185 → 186 → 187 → 188 → 189* | `advisor/189-correlacao-de-produtos` traz 184-186; `advisor/188-meta-no-servidor` traz 184-188 |
+| Coleta | 191 → 193 · 191 → 198 | `advisor/193-janelas-honestas` e `advisor/198-remover-shopify-parado` (ambas contêm 191) |
+| Segurança | 195 → 196 | `advisor/196-guarda-de-credencial` traz as duas |
+| Independentes | — | `advisor/190-recorte-pii-no-snapshot`, `advisor/192-commit-history-sempre`, `advisor/194-webhook-guarda-de-ordem` |
+
+\* o 189 partiu de 186, **não** de 188 — as duas pontas (188 e 189) precisam ser
+mescladas separadamente. Elas não conflitam: 188 mexe em `app-metas.js`/`metas.php`,
+189 em `app-gestao.js`/`correlacao.php`.
+
+### ⚠️ O conflito: `.github/workflows/testes.yml`
+
+**Todos** tocam esse arquivo, em duas regiões:
+
+**1. O gate dos testes Python** (`-ne N`, por volta da linha 58) — duas branches mexem:
+- **191** sobe 19 → 20 (criou `test_snapshot_degradado.py`)
+- **198** desce 20 → 18 (removeu `test_shopify.py` e `test_colecoes.py`)
+
+**O valor final correto é `18`**, e o nome do step e a mensagem de erro têm de dizer
+o mesmo número. Confira depois de mesclar tudo:
+```
+ls collector/test_*.py | wc -l          # tem de bater com o -ne do workflow
+```
+
+**2. O step "Testes shell"** — sete planos acrescentam uma linha cada, logo após
+`bash deploy/test-merge-clientes.sh`. **Todas devem ficar.** Estado final correto:
+
+```yaml
+          bash deploy/test-loja-vendas.sh
+          bash deploy/test-merge-clientes.sh
+          bash deploy/test-data-recorte.sh        # 190
+          bash deploy/test-workflow-history.sh    # 192
+          bash deploy/test-clientes-atacado.sh    # 184
+          bash deploy/test-clientes-publico.sh    # 185
+          bash deploy/test-clientes-locais.sh     # 186
+          bash deploy/test-metas-config.sh        # 188
+          bash deploy/test-correlacao.sh          # 189
+```
+
+E um step de **testes PHP de borda**, que 194 e 197 criam (o 194 inclui três testes
+que existiam e **nunca rodavam no CI**):
+
+```yaml
+          php deploy/test-webhook-tx.php
+          php deploy/test-webhook-produto.php
+          php deploy/test-item-preco.php
+          php deploy/test-webhook-ordem.php       # 194
+          php deploy/test-ficha-delete.php        # 197
+```
+
+**3. `.gitignore`** — 195, 196 e 198 acrescentam blocos distintos. Todos ficam.
+
+### Ações humanas pendentes (nenhum executor pode fazer)
+
+| O quê | Plano |
+|---|---|
+| Apagar `public_html/.htpasswd` **por SFTP** — o deploy usa `mirror -R` sem `--delete`, então o arquivo segue vivo em produção mesmo depois do commit | 195 |
+| **Rotacionar** as senhas dos 3 logins do Basic Auth: o hash esteve versionado; bcrypt resiste, mas a senha está queimada | 195 |
+| Medir os apontamentos órfãos **em produção** (o banco local está vazio) e decidir se limpa | 197 |
+| Conferir no navegador as telas de Metas, Clientes e Produtos (nenhum worktree tem `painel-config.php`) | 186, 187, 188, 189 |
+| Daqui a um mês: rodar a contagem de dias faltantes de `followers.jsonl` e ver se parou de crescer | 192 |
+
+### O que a execução ensinou — 6 defeitos dos PLANOS, achados pelos executores
+
+Todos corrigidos nos arquivos de plano:
+
+1. **184** — a mutação especificada não reintroduzia o bug (mexia no limiar, não no
+   `GROUP BY` do CTE). Dava falsa confiança no teste.
+2. **184** — o export CSV lia os campos antigos; sairia com "Tipo" sempre PF e
+   "Atacado" sempre "Não", **errado em silêncio**.
+3. **185** — `const comFiltro = ... || CLI_ATACADO || ...` em `fetchTop20()` não
+   estava listado. `node --check` passa e a tela quebra com `ReferenceError`.
+4. **186** — duplo-escape no chip: `esc()` dentro de `gesTag()`, que já escapa.
+   "Santa Bárbara D'Oeste" (88 pedidos) viraria `D&#39;Oeste` na tela.
+5. **189** — o produto `D` da fixture recebia **dois papéis incompatíveis**; a prova
+   por mutação do piso de base daria falso positivo. Precisou de um produto `F`.
+6. **196** — o padrão `.env` acusava `collector/.env.example` (template com
+   placeholders), e a dependência do 195 não estava declarada.
+
+E o padrão que apareceu **quatro vezes**: critério `grep ... → 0` que casa os
+próprios comentários que o plano manda colar. Três executores resistiram a apagar a
+explicação para o número fechar — um deles citando a regra do operador. Os critérios
+agora dizem explicitamente que comentário citando o valor antigo **deve ficar**.
