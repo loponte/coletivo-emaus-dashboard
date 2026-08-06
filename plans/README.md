@@ -64,6 +64,37 @@ quebra em SILÊNCIO"). O plano 199 cria a fonte única; os outros três consomem
 | 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 ✅ | TODO |
 | 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 ✅ | TODO |
 
+### ⏸️ PAUSADO em 2026-08-06 a pedido do operador — como retomar
+
+Os três executores (200, 201, 202) foram **parados no meio**. Nada foi perdido, mas o
+estado de cada um é diferente. Baseline de todos: `advisor/199-etapas-da-ficha` (`32f9ce8`),
+que já é o 199 aprovado.
+
+| Plano | Onde parou | Branch | Trabalho commitado? |
+|---|---|---|---|
+| **200** | verificando o Passo 4 (campo de nome) | `advisor/200-op-do-qr` | ❌ **NÃO** — o branch está em `32f9ce8` (só o 199). O que ele fez está **solto no worktree** `.claude/worktrees/agent-aaa97a67d255d3440`. `deploy/test-op-qr.sh` ainda não foi criado. |
+| **201** | sanity pass final (praticamente pronto) | `advisor/201-data-de-envio` (`fca4faa`) | ✅ **SIM** — 3 arquivos: `web/ficha.php` (+2), `web/app-ficha.js` (+38/−5), `web/api/ficha.php` (+2). Bate com os passos 1–4 do plano. **Falta a minha revisão.** |
+| **202** | rodando a regressão do 199, antes de escrever o teste | — | ❌ **NÃO** — nem criou branch. Trabalho parcial no worktree `.claude/worktrees/agent-a798205525eacdb9a`. `deploy/test-processos-colunas.sh` ainda não existe. |
+
+**⚠️ O trabalho não commitado do 200 e do 202 é frágil** — vive só no working tree
+daqueles worktrees. Se eles forem removidos, some. Como nenhum dos dois chegou ao teste
+(que é a parte mais longa), **relançar do zero custa pouco** e é mais seguro que tentar
+resgatar meio passo.
+
+**Para retomar**, na ordem de menor esforço:
+
+1. **Revisar e fechar o 201** — é o único com trabalho commitado e completo. Basta
+   `git diff advisor/199-etapas-da-ficha..advisor/201-data-de-envio`, re-rodar os
+   critérios e conferir o preview/PDF no navegador (a prova visual dele nunca foi feita).
+2. **Relançar 200 e 202** do zero, com os mesmos prompts, partindo de
+   `git merge --ff-only advisor/199-etapas-da-ficha`.
+
+**Pendência que atravessa tudo**: nenhuma prova de navegador foi executada em nenhum dos
+planos, porque o painel só aceita login por Google OAuth ou OTP por e-mail e não há
+credencial de teste no ambiente. Isso vale para o 199 (aba Produção), o 201 (preview e
+PDF da ficha Walk) e valerá para 200 e 202. **Essa é a verificação que pega
+`ReferenceError`** — nenhum `php -l` ou `node --check` a substitui.
+
 ### ✅ 199 executado e revisado (2026-08-06)
 
 Executor: subagente Sonnet em worktree isolado. Revisão feita re-rodando os critérios,
