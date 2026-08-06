@@ -585,9 +585,12 @@ function drawLocais() {
 // tabela de clientes, derivado do estado, nunca texto fixo.
 function drawCliLocalChip() {
   const el = $('cli-local-chip'); if (!el) return;
+  /* Sem esc() aqui: gesTag() já escapa o texto internamente (app-shared.js).
+     Escapar duas vezes fazia "Santa Bárbara D'Oeste" — 88 pedidos na base —
+     aparecer como "Santa Bárbara D&#39;Oeste" na tela. */
   const chipLocal = (CLI_UF || CLI_CIDADE)
     ? `<button id="cli-local-limpar" class="cursor-pointer" title="Remover o filtro de local">
-         ${gesTag(`${esc(CLI_CIDADE || CLI_UF)} ✕`, C.blue)}</button>`
+         ${gesTag(`${CLI_CIDADE || CLI_UF} ✕`, C.blue)}</button>`
     : '';
   el.innerHTML = chipLocal;
   const btn = $('cli-local-limpar');
