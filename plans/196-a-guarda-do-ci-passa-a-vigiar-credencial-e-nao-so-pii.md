@@ -14,7 +14,12 @@
 - **Prioridade**: P1
 - **Esforço**: S
 - **Risco**: LOW — só acrescenta padrões a uma guarda que já existe
-- **Depende de**: nenhum. Complementa o `plans/195-o-htpasswd-aposentado-sai-do-repositorio.md`.
+- **Depende de**: `plans/195-o-htpasswd-aposentado-sai-do-repositorio.md` — **obrigatório**.
+  O padrão `(^|/)\.htpasswd$` deste plano acusa `web/.htpasswd`, que **está
+  versionado hoje**. Se o 195 (que o remove) não tiver rodado antes, a guarda falha
+  na hora e o executor bate na condição de PARADA "acusou algo já versionado" —
+  aconteceu exatamente isso na primeira tentativa, em 2026-08-06. Execute o 195
+  primeiro, ou parta da branch dele.
 - **Categoria**: security
 - **Planejado em**: commit `28dc3f3`, 2026-08-06
 
@@ -145,11 +150,18 @@ seção nova:
 # GCP — remover do índice não desfaz. Por isso a falha aqui manda ROTACIONAR, não só
 # apagar.
 CRED_PERMITIDOS='collector/roteiros_claude.json'
-for padrao in '\.env$' '(^|/)\.env\.' '\.pem$' '\.p12$' '\.pfx$' \
+# TEMPLATES nunca são credencial: `.example`/`.sample`/`.template`/`.dist` é a convenção
+# universal de "arquivo de exemplo, sem valor real", e este repo a usa de verdade —
+# `collector/.env.example` (23 chaves, todas com placeholder tipo "cole aqui...") e
+# `web/config.sample.php` são versionados DE PROPÓSITO. Excluí-los aqui é precisão do
+# padrão, não afrouxamento: eles não contêm segredo nenhum. (Medido em 2026-08-06,
+# depois de a primeira versão deste padrão acusar `.env.example` como credencial.)
+TEMPLATES='\.(example|sample|template|dist)$'
+for padrao in '(^|/)\.env($|\.)' '\.pem$' '\.p12$' '\.pfx$' \
               '(^|/)id_(rsa|dsa|ecdsa|ed25519)$' '(^|/)\.htpasswd$' \
               '.*service.?account.*\.json$' '.*-[0-9a-f]{12}\.json$' \
               '.*token.*\.json$' '(^|/)creds\.json$'; do
-  achados="$(git ls-files | grep -E "$padrao" | grep -vxF "$CRED_PERMITIDOS" || true)"
+  achados="$(git ls-files | grep -E "$padrao" | grep -vE "$TEMPLATES" | grep -vxF "$CRED_PERMITIDOS" || true)"
   if [ -n "$achados" ]; then
     echo "FALHA: CREDENCIAL versionada — remova do índice E ROTACIONE no provedor:"
     echo "$achados" | sed 's/^/    /'

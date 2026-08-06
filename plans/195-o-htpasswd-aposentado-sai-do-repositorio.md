@@ -170,6 +170,19 @@ Basic Auth.
 
 **Verifique**: a página de login carrega e o formulário aparece.
 
+> ⚠️ **Se você estiver num worktree limpo, este passo NÃO é executável**: o
+> `painel-config.php` é gitignored e vive acima do docroot, então `php -S` sobe mas
+> a página devolve 500 "Config do painel ausente". Nesse caso marque o passo como
+> **SKIPPED** com o motivo.
+>
+> **Não copie o `painel-config.php` real para dentro do worktree** para contornar.
+> Ele contém segredos (caminhos de banco, `OTP_PEPPER`, token de webhook), e trazer
+> um arquivo desses para dentro de uma árvore de git é risco desnecessário — mesmo
+> com o `.gitignore` cobrindo, mesmo apagando depois. Um executor fez isso em
+> 2026-08-06; não vazou (o commit ficou limpo, verificado), mas o certo era pular.
+> A remoção do `.htpasswd` não afeta o login: nada no código lê aquele arquivo, e o
+> passo 1 já prova isso.
+
 ## Plano de teste
 
 Sem teste novo: não há lógica a testar, e a guarda contra o retorno do arquivo é
