@@ -259,7 +259,25 @@ passo**.
 - [ ] `node --check web/app-organico.js` → exit 0
 - [ ] `cd collector && uv run test_growth_series.py` → imprime, exit 0
 - [ ] A mutação do passo 3 derruba os dois casos (testado e desfeito)
-- [ ] `grep -c "gain_vals\[-" collector/collect.py` → `0` (nenhuma fatia por posição sobrou)
+- [ ] **Nenhuma fatia por posição sobrou DENTRO DO LAÇO DE JANELAS.**
+      `grep -n "gain_vals\[-" collector/collect.py` → as ocorrências que restam têm
+      de ser **apenas** estas duas, e nenhuma delas dentro do `for chave, dias in
+      analyze.WINDOWS.items()`:
+      ```
+      last7 = gain_vals[-7:]
+      prev7 = gain_vals[-14:-7]
+      ```
+      Elas alimentam a tendência semana-contra-semana, já existiam antes deste plano
+      e **não sofrem o defeito** (7 e 14 sempre cabem no que a API devolve). Some a
+      isso a ocorrência dentro do docstring de `_bruto_na_janela`, que cita
+      `sum(gain_vals[-dias:])` como documentação do bug antigo.
+
+      > ⚠️ A primeira versão deste critério pedia `grep -c ... → 0`, o que é
+      > **inalcançável**: o próprio docstring que o plano manda colar contém a
+      > string, e as duas linhas de `last7`/`prev7` são legítimas. Um executor
+      > honesto reportou a divergência em vez de apagar a explicação para o número
+      > fechar — que é exatamente o que este repositório já registrou doze vezes.
+      > **Não apague comentário para zerar grep.**
 - [ ] `ls collector/test_*.py | wc -l` → **o mesmo número de antes** (nenhum arquivo novo)
 - [ ] Suíte inteira sem "FALHOU"
 - [ ] Linha do 193 atualizada em `plans/README.md`

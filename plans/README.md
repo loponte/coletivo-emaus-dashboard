@@ -30,15 +30,15 @@ medidos no banco real.
 | 184 | Atacado passa a ser 10 peças num pedido só | P1 | S | — | ✅ **APROVADO** — `advisor/184-atacado-por-pedido`, commit `ae606fd`. **Não mesclado.** |
 | 185 | Top 20 e inativos passam a poder ser só de varejo | P1 | S | **184** | ✅ **APROVADO** — `advisor/185-publico-varejo-atacado`, commit `7099926` (em cima do 184). **Não mesclado.** |
 | 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | ✅ **APROVADO** — `advisor/186-clientes-por-localizacao`, commit `07316a8` (em cima do 185). **Não mesclado.** |
-| 188 | A meta de venda passa a existir no servidor, mês a mês | P1 | M | — | TODO |
-| 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | — | TODO |
+| 188 | A meta de venda passa a existir no servidor, mês a mês | P1 | M | 187 | ✅ **APROVADO** — `advisor/188-meta-no-servidor`, `99d69c9`. **Não mesclado.** |
+| 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | 191 | ✅ **APROVADO** — `advisor/193-janelas-honestas`, `f0d506a`. **Não mesclado.** |
 | 194 | O webhook de pedido para de aceitar entrega fora de ordem | P1 | S/M | — | TODO |
-| 195 | O `.htpasswd` aposentado sai do repositório | P1 | S | — | TODO |
-| 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | — | TODO |
-| 187 | O cartão de meta mostra a meta primeiro | P2 | S | — | TODO |
+| 195 | O `.htpasswd` aposentado sai do repositório | P1 | S | — | ✅ **APROVADO** — `advisor/195-remover-htpasswd`, `ca64d85`. **Não mesclado.** |
+| 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | **195** | 🔄 2ª tentativa (a 1ª parou em 2 defeitos do plano, corrigidos) |
+| 187 | O cartão de meta mostra a meta primeiro | P2 | S | — | ✅ **APROVADO** — `advisor/187-cartao-de-meta`, `d4cafbc`. **Não mesclado.** |
 | 189 | O painel sugere produto por correlação de compra | P2 | L | 184, 186 | TODO |
-| 197 | Apagar ficha para de deixar apontamento órfão | P2 | S | — | TODO |
-| 198 | O Shopify parado sai do collector | P3 | S | — | TODO |
+| 197 | Apagar ficha para de deixar apontamento órfão | P2 | S | — | ✅ **APROVADO** — `advisor/197-ficha-delete-cascata`, `1976abe`. **Não mesclado.** |
+| 198 | O Shopify parado sai do collector | P3 | S | 191 | ✅ **APROVADO** — `advisor/198-remover-shopify-parado`, `2e6a241`. **Não mesclado.** |
 
 Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo) | REJEITADO (com o motivo)
 
