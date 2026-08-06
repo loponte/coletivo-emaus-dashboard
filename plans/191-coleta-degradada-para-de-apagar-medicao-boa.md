@@ -189,7 +189,9 @@ marca de degradação:
 def snapshot_account_reach() -> dict:
     print("· alcance da conta...")
     ar = ig_api.account_reach()
-    /* mantenha o nome exato das chaves que account_reach() devolve quando tudo dá certo */
+    # As chaves esperadas quando a coleta vem inteira. CONFIRA no ig_api antes de
+    # colar (comando logo abaixo): se o nome divergir, `faltando` acusa falta em
+    # todo run e polui a série com _incompleto falso.
     esperadas = {"day", "week", "days_28", "views_day"}
     faltando = sorted(esperadas - {k for k, v in ar.items() if v is not None})
     reg = {"date": _today(), **ar}
@@ -201,10 +203,6 @@ def snapshot_account_reach() -> dict:
     _upsert_daily(HISTORY / "account_reach.jsonl", reg)
     return ar
 ```
-
-> ⚠️ O comentário acima usa `/* */`, que **não é sintaxe Python**. Ao escrever o
-> código de verdade, use `#`. Este é um teste de atenção: se você copiar
-> literalmente, `uv run` vai falhar na hora — e é para falhar.
 
 Confirme antes as chaves que `ig_api.account_reach()` devolve:
 
