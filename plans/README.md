@@ -9,6 +9,230 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 184-198 — reunião 2026-08-06 + auditoria (escrito em 2026-08-06)
+
+Escrito contra o commit `28dc3f3`. **Nada foi implementado** — são 15 planos, e
+cada um é auto-contido.
+
+Origem: o operador mandou o áudio de uma reunião (`transcript painel.txt`) e um
+briefing derivado dele. Os planos **184-189** vêm do que ele pediu; os
+**190-198** vêm de uma auditoria `deep` do repositório feita na mesma sessão.
+Todos os achados foram conferidos abrindo o código citado e, quando possível,
+medidos no banco real.
+
+### Ordem recomendada e status
+
+| # | Plano | P | Esf. | Depende de | Status |
+|---|---|---|---|---|---|
+| 190 | O snapshot da loja para de servir PII a quem não vê cliente | **P0** | S | — | ✅ **APROVADO** — branch `advisor/190-recorte-pii-no-snapshot`, commit `dc6b751`. **Não mesclado.** |
+| 191 | Coleta degradada para de apagar medição boa | **P0** | M | — | ✅ **APROVADO** — branch `advisor/191-upsert-nao-regride`, commit `3c1c785`. **Não mesclado.** |
+| 192 | A série histórica é commitada mesmo quando a publicação falha | **P0** | S | 191 | ✅ **APROVADO** — branch `advisor/192-commit-history-sempre`, commit `419a425`. **Não mesclado.** |
+| 184 | Atacado passa a ser 10 peças num pedido só | P1 | S | — | ✅ **APROVADO** — `advisor/184-atacado-por-pedido`, commit `ae606fd`. **Não mesclado.** |
+| 185 | Top 20 e inativos passam a poder ser só de varejo | P1 | S | **184** | ✅ **APROVADO** — `advisor/185-publico-varejo-atacado`, commit `7099926` (em cima do 184). **Não mesclado.** |
+| 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | ✅ **APROVADO** — `advisor/186-clientes-por-localizacao`, commit `07316a8` (em cima do 185). **Não mesclado.** |
+| 188 | A meta de venda passa a existir no servidor, mês a mês | P1 | M | 187 | ✅ **APROVADO** — `advisor/188-meta-no-servidor`, `99d69c9`. **Não mesclado.** |
+| 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | 191 | ✅ **APROVADO** — `advisor/193-janelas-honestas`, `f0d506a`. **Não mesclado.** |
+| 194 | O webhook de pedido para de aceitar entrega fora de ordem | P1 | S/M | 184 | ✅ **APROVADO** (ramo B) — `advisor/194-webhook-guarda-de-ordem`, `c52c952`. **Não mesclado.** |
+| 195 | O `.htpasswd` aposentado sai do repositório | P1 | S | — | ✅ **APROVADO** — `advisor/195-remover-htpasswd`, `ca64d85`. **Não mesclado.** |
+| 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | **195** | ✅ **APROVADO** (2ª tentativa) — `advisor/196-guarda-de-credencial`, `c355cfc`. **Não mesclado.** |
+| 187 | O cartão de meta mostra a meta primeiro | P2 | S | — | ✅ **APROVADO** — `advisor/187-cartao-de-meta`, `d4cafbc`. **Não mesclado.** |
+| 189 | O painel sugere produto por correlação de compra | P2 | L | 184, 186 | ✅ **APROVADO** — `advisor/189-correlacao-de-produtos`, `3d3f30f`. **Não mesclado.** |
+| 197 | Apagar ficha para de deixar apontamento órfão | P2 | S | — | ✅ **APROVADO** — `advisor/197-ficha-delete-cascata`, `1976abe`. **Não mesclado.** |
+| 198 | O Shopify parado sai do collector | P3 | S | 191 | ✅ **APROVADO** — `advisor/198-remover-shopify-parado`, `2e6a241`. **Não mesclado.** |
+
+Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo) | REJEITADO (com o motivo)
+
+### ✅ 190, 191 e 192 executados e revisados (2026-08-06)
+
+Executados por agentes separados, cada um em worktree isolado, e revisados um a um
+pelo advisor — re-rodando os critérios, lendo o diff inteiro e **construindo
+mutações próprias** em cópias descartáveis, sem confiar no relatório do executor.
+Os três estão em branch, **nenhum foi mesclado**: isso é decisão do operador.
+
+| Plano | Branch | Commit | O que o revisor verificou por conta própria |
+|---|---|---|---|
+| 190 | `advisor/190-recorte-pii-no-snapshot` | `dc6b751` | 12/12 checks; mutação (`if (false)`) derruba **6**, incluindo o central (PII na resposta). Payload real medido: **1.599 KB → 348 KB (−78,2%)**. `json_decode` no `loja.json` real de 2,1 MB devolve array → a condição de PARADA do plano **não se aplica**. |
+| 191 | `advisor/191-upsert-nao-regride` | `3c1c785` | 20/20 testes; `data/history/` intocado; gate do CI 19→20 inclusive no comentário. **Duas** mutações construídas pelo revisor — `return novo` e `if k not in fundido` — e o teste pega as duas. |
+| 192 | `advisor/192-commit-history-sempre` | `419a425` | YAML carregado e comparado step a step: **12 steps antes e depois**, corpo do `run` **idêntico byte a byte** (1085 chars — nada perdido no recorte), commit movido de #11 para #9 (entre Coletar e Conferir-IA), `if` de `None` → `always()`, nenhum outro step alterado. Guarda passa (4/4) e falha ao remover o `if: always()`. |
+
+### ✅ 184, 185 e 186 executados e revisados (2026-08-06)
+
+A cadeia do briefing. Diferente do lote 190-192, estes **dependem uns dos outros**:
+cada executor recebeu instrução de fazer `git merge` da branch anterior antes de
+começar, senão pararia na primeira condição de PARADA. As branches são lineares —
+186 contém 185, que contém 184.
+
+| Plano | Branch | Commit | O que o revisor verificou por conta própria |
+|---|---|---|---|
+| 184 | `advisor/184-atacado-por-pedido` | `ae606fd` | 21/21 checks. Mutação **correta** (reverter o `GROUP BY` do CTE) derruba **4** checks, incluindo os dois do cliente "6 pedidos de 2 peças". Premissa fechada no banco real: `quantidade` é sempre inteira (0 fracionários em 144.429 linhas). |
+| 185 | `advisor/185-publico-varejo-atacado` | `7099926` | 10/10 checks. **Duas** mutações: remover o ramo do varejo derruba 4; **inverter o comparador `<`→`>=` derruba 3** — este é o decisivo, porque a *contagem* continuaria 2 e só a lista muda. Teste do 184 migrado com a **mesma contagem de checks** (22 → 22). |
+| 186 | `advisor/186-clientes-por-localizacao` | `07316a8` | 14/14 checks. Mutações isolam limpo: sem `DISTINCT` cai só "SP tem 2 clientes"; com a janela neutralizada (binds mantidos) cai só "período honrado". `metas.php` e `app-metas.js` byte-a-byte intocados. |
+
+#### O que a execução revelou — e virou correção de plano
+
+Três erros **dos planos**, achados pelos executores e corrigidos aqui:
+
+1. **184 — a mutação especificada não provava nada.** Baixar o limiar mantém o CTE
+   correto de pé, então o cliente que compra pouco muitas vezes nunca flipa. A
+   mutação certa bate no `GROUP BY` do CTE. Registrado no plano com o porquê.
+2. **184 — o export CSV lia os campos antigos** e ficaria com "Tipo" sempre PF e
+   "Atacado" sempre "Não". Errado **em silêncio**: CSV não quebra, só mente.
+3. **185 — `const comFiltro = ... || CLI_ATACADO || ...`** dentro de `fetchTop20()`,
+   que nenhum passo listava. `node --check` passa e a tela quebra com
+   `ReferenceError`. Virou o passo 4e.
+4. **186 — duplo-escape no chip de local.** `esc()` dentro de `gesTag()`, que já
+   escapa. Medido na base: **"Santa Bárbara D'Oeste" (88 pedidos)**, "Dias D'Ávila",
+   "Pingo-D'Água" e outras apareceriam como `D&#39;Oeste` na tela.
+5. **186 — `?uf=XX` não é "inválido"**: casa a regex de 2 letras e vira filtro real
+   com resultado vazio. O teste usa `?uf=1`.
+
+E uma lição de processo, o **11º caso** do padrão já registrado neste repositório:
+o critério `grep "recorte=atacado" → 0` casava também os **comentários** que o
+próprio plano mandava colar. O executor reescreveu três frases para o número
+fechar (preservando o sentido, mas ainda assim). Os critérios agora dizem
+explicitamente que comentário citando o valor antigo é legítimo e **não deve ser
+apagado para o grep zerar**.
+
+#### ⚠️ Conflito de merge previsto — `.github/workflows/testes.yml`
+
+**Todos os seis** tocam esse arquivo. Duas regiões:
+
+- **Gate dos testes Python** (`-ne 19`, por volta da linha 58): só o **191** mexe
+  (19 → 20). Não conflita com nada.
+- **Step "Testes shell"** (logo após `bash deploy/test-merge-clientes.sh`): **190**,
+  **192** e a cadeia **184→185→186** acrescentam linhas ali. Conflitam entre si.
+
+A resolução é trivial — **todas** as linhas devem ficar. Estado final correto:
+
+```yaml
+      - name: Testes shell (...)
+        run: |
+          set -euo pipefail
+          bash deploy/test-loja-vendas.sh
+          bash deploy/test-merge-clientes.sh
+          bash deploy/test-data-recorte.sh        # 190
+          bash deploy/test-workflow-history.sh    # 192
+          bash deploy/test-clientes-atacado.sh    # 184
+          bash deploy/test-clientes-publico.sh    # 185
+          bash deploy/test-clientes-locais.sh     # 186
+```
+
+E o gate dos testes Python fica em **20** (só o 191 acrescenta `collector/test_*.py`;
+os outros criam testes shell, que não entram naquela contagem).
+
+#### O que ficou pendente de ação humana
+
+- **190**: nada. O passo do navegador foi pulado no worktree (falta o
+  `painel-config.php`, que é gitignored) — mas o teste automatizado monta o próprio
+  config e cobre o comportamento. Vale conferir a aba Tráfego×Vendas depois do deploy.
+- **192**: os **21 dias já perdidos não voltam**. A régua para saber se o conserto
+  funcionou é rodar o comando do passo 1 daqui a um mês e ver se "faltam N" parou
+  de crescer.
+
+### Dependências que importam
+
+- **185 → 184 é obrigatório.** O 185 usa `ATACADO_MIN_PECAS_PEDIDO` e o CTE
+  `pecas` na forma que o 184 deixa. Rodar antes produz um recorte de "varejo"
+  baseado na regra errada — que é justamente o que estamos consertando.
+- **192 depois do 191.** O 192 faz o histórico ser commitado sempre; sem a fusão
+  do 191, isso significaria versionar mais registros pela metade.
+- **189 por último** — e é o próprio operador quem manda: *"primeiro passo,
+  velho: pegar os clientes de geral (top 10, top 20, inativo). Matou isso aí,
+  deixou redondo, é entender o que esse cliente já comprou."*
+- **198 conflita com 191 e 193 no gate dos N testes** do `testes.yml`. O 191
+  acrescenta um teste (19→20), o 198 remove dois. Quem rodar por último **tem de
+  contar**, não assumir o número. É o 11º caso deste padrão neste repositório.
+
+### O que a reunião pediu, e o que foi medido
+
+**Atacado estava classificando errado.** O operador abriu o filtro e disse *"mas
+esse aqui não é cliente de atacado"*. A regra era `PJ OU ≥6 peças somadas no
+período`; a dele é `≥10 peças num único pedido`. Medido em `clientes.sqlite`:
+**3.336 clientes marcados hoje → 464 pela regra certa. 2.872 estavam errados
+(86%), e nenhum cliente novo entra.** Dos 387 PJ da base, 274 nunca fizeram um
+pedido de 10 peças.
+
+**Decisão do operador (2026-08-06)**: limiar **10**, e **PJ deixa de ser
+critério** — vira etiqueta informativa.
+
+**Por que ele pediu "top 20 de varejo".** Medido: **os 20 clientes do ranking
+atual são todos atacado** pela regra correta. Não aparece um varejista sequer.
+E dos 34.918 inativos, 34.459 são varejo e 459 atacado — hoje a tela não separa.
+
+**"E as metas de venda, onde que tá?"** Ele não achou porque não existem como
+dado: a meta anual é um `<input>` gravado no **localStorage do navegador**
+(`app-metas.js:21`). Cada pessoa vê uma meta diferente, e não há meta por mês —
+tudo sai de `anual ÷ 12`, numa loja em que o próprio painel avisa que
+"Out/Nov/Dez são os meses fortes". **Decisão do operador**: meta no servidor,
+**por mês**.
+
+**Localização.** O agregado por estado/cidade existe, mas na página **Metas**,
+sem período e sem descer até o cliente — e mostra "pedidos por estado", que ele
+recusou explicitamente (*"não é tantos pedidos por estado, eu quero saber quem
+são os clientes do estado"*). Cobertura do dado: 100% dos 70.646 pedidos têm
+estado, 27 UFs, 2.602 cidades.
+
+**Sugestão de produto.** Ele rejeitou o critério de ticket (*"não precisa"*) e
+pediu correlação. O dev levantou a dúvida certa — como associar sem olhar a
+estampa. **Não precisa de IA**: 17.050 clientes compraram ≥2 produtos distintos e
+a consulta roda em 0,15 s. O que decide a qualidade é ordenar por **lift**, não
+por contagem: para a Metanoia (a peça que ele citou), contagem devolve os
+campeões de venda (JESUS IS KING, TRINITY); lift devolve afinidade real (FEMININA
+ZION, **11×** mais provável). Com piso duplo — 30 compradores no total, 10 em
+comum — porque 1.566 dos 3.440 produtos têm menos de 10 compradores e para eles a
+resposta honesta é "ainda não dá para sugerir".
+
+**Metas (aparência).** "Inverteu metas": a meta vira o número grande em negrito,
+o realizado desce em vermelho, o selo "atrasado" fica vermelho (some o degrau
+âmbar) e a meta dividida cresce. Layout aprovado pelo operador em 2026-08-06.
+
+### O que a auditoria achou (conferido no código, medido no dado)
+
+| Achado | Evidência medida |
+|---|---|
+| **PII (190)** | `api/data.php:12` só checa `ACCESS['loja']`, que inclui `social` — papel que `GESTAO_SUB['clientes']` **exclui**. `loja.json` entrega 1.206 pedidos com nome/e-mail/CEP. Bônus: `pedidos`+`clientes` são **78% do payload** (1,26 MB de 1,6 MB) e **nenhuma tela viva os lê** — `app-gestao.js` usa só `produtos_index`. |
+| **Histórico (192)** | `coleta-diaria.yml:227` commita por último, só em sucesso — atrás da publicação por SFTP. `followers.jsonl`: **30 registros em 51 dias, 21 faltando (41%)**, em buracos de 3-4 dias seguidos. Dado que a API não devolve retroativo. |
+| **Coleta parcial (191)** | `account_reach.jsonl`: **24 de 30 registros** têm 2 das 4 chaves. `_upsert_daily` **substitui** sem comparar, então um retry no mesmo dia troca um registro completo por um degradado. |
+| **Janelas (193)** | `dashboard.json`: `{30d: 4780, 60d: 4780, 90d: 4780}`. `sum(gain_vals[-dias:])` fatia por **posição**, e a lista tem 30 elementos. A tela desenha os três (`app-organico.js:139`). O vizinho `liquido_por_janela` devolve `None` honestamente — um campo mente ao lado do outro. |
+| **Webhook (194)** | `clientes_db.php:311` grava `situacao` sem guarda de versão; o upsert de **produto**, 100 linhas acima, tem (`:205`). A LI entrega 3-5 mudanças por pedido e re-entrega em 5xx. `PEDIDO_PAGO_SQL` decide receita por `situacao`. |
+| **`.htpasswd` (195)** | Rastreado no git, 3 hashes de senha, Basic Auth aposentado (`.htaccess:2-3`), nenhum consumidor. ⚠️ O deploy **não apaga** no servidor: remoção é manual por SFTP. |
+| **Guarda (196)** | `checar-pii-no-git.sh:13` não tem padrão de credencial. Há chave de service account do GCP e token OAuth em `collector/`, protegidos só pelo glob `collector/*.json` — e `roteiros_claude.json` está **versionado apesar dele**, prova de que o `git add -f` acontece. |
+| **Ficha (197)** | `ficha.php:139` apaga sem cascata; `producao_apontamentos` não tem FK. `producao.php` soma a tabela inteira mas lista OPs com join — dois números da mesma tela param de fechar, e a meta do dia é rateada em cima deles. |
+| **Shopify (198)** | 3.139 linhas em 6 arquivos, **776 delas rodando no CI** a cada push. Zero importadores no pipeline. Migração PARADA desde 28/07/2026 (commit `3a589f4`). |
+
+### Considerados e REJEITADOS (para ninguém reauditar)
+
+- **Vazamento de PII para o papel `vendedor`** — o subagente reportou junto com
+  `social`. Falso: `vendedor` **está** em `GESTAO_SUB['clientes']`, então vê
+  cliente por design. Só `social` é vazamento.
+- **Prompt-injection via legenda do Instagram** (`llm.py:214/230/250` injetam
+  `caption` cru). As legendas são da própria marca e o pipeline não coleta
+  comentário de terceiro. Vira achado no dia em que comentário ou avaliação de
+  cliente forem coletados.
+- **A divergência `cancelado = 0` vs `PEDIDO_PAGO_SQL` em `api/clientes.php`** —
+  está documentada em `clientes.php:73-78` como decisão consciente do operador,
+  com o aviso "NÃO CONSERTAR SEM O OPERADOR". Não é achado.
+- **Mover o bloco "Por estado/cidade" da página Metas** — responde outra pergunta
+  (ticket médio por região) e tem outro público. O plano 186 **duplica em vez de
+  mover**, de propósito.
+- **Acrescentar `FOREIGN KEY` a `producao_apontamentos`** — o SQLite não permite
+  em tabela existente; exigiria recriar tabela de produção em banco vivo. A
+  cascata do 197 resolve com 3 linhas.
+- **Alinhar a regra de atacado do `collector/loja_analyze.py`** — alimenta só
+  `app-loja.js`, de página aposentada. O 184 deixa só um aviso.
+- **Secret scanning com ferramenta externa** (`gitleaks`/`trufflehog`) — o 196
+  resolve com 15 linhas de `grep`, sem dependência nova no CI.
+
+### Aberto, dependendo do operador
+
+- **194**: o payload de pedido da LI tem carimbo de versão? O plano tem dois
+  ramos e manda **PARAR** se a investigação for inconclusiva — guarda baseada em
+  campo que às vezes vem vazio descartaria pedido legítimo.
+- **195**: apagar `public_html/.htpasswd` por SFTP (o deploy não apaga) e pedir
+  rotação das 3 senhas onde tenham sido reusadas.
+- **198**: confirmar que a migração Shopify segue parada antes de apagar 3.139
+  linhas.
+
 ## ✅ LOTE 173-182 FECHADO — 10 de 10 no ar (2026-08-05)
 
 `main` em `c9d54cc`. PRs **#29 a #39** mesclados. Estado verificado por mim ao fechar:
@@ -18,15 +242,56 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 - **Produção**: `login.php` → 200 com formulário; páginas → 302; `inc/` → 403; webhook → 401
 - **Deploys**: verdes, e desde o 176 todos passam por gate de sintaxe antes do mirror
 
-### 🔴 Duas ações que dependem do operador
+### ✅ As duas ações do operador — resolvidas em 05/08/2026
 
-1. **Rotacionar a `ANTHROPIC_API_KEY`.** Ela está no cofre de secrets do repositório
-   (confirmado por `gh secret list`), sem nenhum workflow usá-la. O plano 180 impede
-   que volte a ser depositada — mas **não desfaz o tempo em que esteve lá**.
-2. **Re-copiar a skill** `docs/painel-atualiza.SKILL.md` para
-   `~/.claude/skills/painel-atualiza/`. O commit do 181 não atualiza a cópia
-   instalada, e é ela que o agente executa. Sem isso, ele continua lendo a versão
-   que manda refazer a coleta e afirma que o Actions está morto.
+1. **`ANTHROPIC_API_KEY` fora do cofre.** `gh secret list | grep -c ANTHROPIC` agora
+   devolve **0**. Ela estava lá quando este lote fechou; foi removida depois. O plano
+   180 impede que volte a ser depositada, mas **não desfaz o tempo em que esteve lá** —
+   a rotação continua sendo a decisão prudente.
+2. **Skill re-copiada** para `~/.claude/skills/painel-atualiza/`, e conferida: a
+   listagem do sistema voltou a mostrar a descrição correta.
+   ⚠️ **A cópia quebrou a skill na primeira tentativa** e isso virou o plano **183**:
+   `cp` na direção repo → instalada arrasta o comentário de espelho para o topo e
+   empurra o frontmatter YAML para baixo da linha 1; a skill perde nome e descrição.
+   O `diff` dizendo "IDÊNTICOS" **confirma o defeito em vez de pegá-lo**. Use
+   `tail -n +13`, e confira que `head -1` do arquivo instalado é `---`, não `<!--`.
+
+## ✅ Plano 183 — a automação do Mac não volta por acidente (2026-08-05)
+
+| # | Plano | P | Esforço | Risco | Status |
+|---|---|---|---|---|---|
+| 183 | O Mac não volta a coletar por acidente | P1 | S | BAIXO | ✅ **PR #41** · CI verde |
+
+**O que estava errado.** A coleta migrou para o Actions (06:13 BRT) e os plists
+*instalados* em `~/Library/LaunchAgents/` estão `.disabled` — mas os do **repositório**
+não estavam, e `automation/install.sh` existe para instalá-los e carregá-los. Três fatos
+medidos: o `daily.plist` tem **`RunAtLoad`**, então `install.sh` coletaria **na hora**;
+o agendamento 06:30/12:00/20:00 briga com o CI das 06:13 por `data/history/*.jsonl`,
+que é série acumulada e **não regenerável**; e um segundo job rodaria a cada 10 minutos.
+Nenhum workflow, script ou documento invoca `install.sh` — por isso P1 e não P0: é
+armadilha para o futuro, não incêndio.
+
+**O conserto.** Guarda no topo do `install.sh` (recusa por padrão, com o caminho de
+escape `EMAUS_LAUNCHD_SIM=1` documentado para o caso de o Actions cair de novo — e o
+lembrete de desativar o `schedule` antes), aviso dentro dos dois plists, o aviso de
+direção no espelho da skill, e `collector/test_automacao_desligada.py`.
+
+**Por que o teste não é decorativo.** Ele **executa** o script. Sob mutação (guarda
+deslocada para depois do `echo "copiando scripts"`), **duas das três asserções
+continuaram verdes** — o script ainda sai ≠ 0 e ainda menciona o Actions, só passou a
+fazer isso *depois de já ter agido*. Só `assert "copiando scripts" not in saida` pegou o
+defeito. Um teste que procurasse a palavra "desligado" no arquivo teria passado com o
+estrago feito.
+
+**Errata (erro do plano, não do executor).** O critério de pronto mandava conferir
+`tail -n +8` na skill — número calculado **antes** da edição que o próprio Step 3 manda
+fazer. O bloco novo tem 5 linhas e empurra o frontmatter para a **13**. O executor
+ajustou o comando documentado e **não** encurtou comentário nenhum para o número fechar.
+**É o décimo caso do mesmo padrão** — ver a lição sobre `grep -c` mais abaixo.
+
+**Achado extra do executor**, corrigido junto: o `testes.yml` anunciava "Rodar os 16
+testes" e falava do "17º" enquanto a guarda checava 18. Já estava defasado antes deste
+plano.
 
 ### Dívidas registradas (decisão do operador, não falha)
 
@@ -2357,3 +2622,117 @@ explícita de LGPD sobre contato frio via WhatsApp. Não escrevi planos
 separados para essas fases futuras (o operador não pediu ainda) — só deixei
 mapeadas nas "Maintenance notes" do 071 pra não se perderem.
 | — | API paga da Anthropic desligada por default no collector | P2 | S | — | **DONE (não-mergeado)** 2026-07-27, pedido do operador ("as atualizações de i.a não é por api ... vamos usar sempre aqui"). `IA_VIA_API` no `llm.py`, off por default; o texto vem da skill `painel-atualiza` (`--emit-ai`/`--apply-ai`). Antes, todo run tentava a API, tomava "credit balance too low" e caía no fallback. Ancorado em `test_provider.py` + mutação. |
+
+---
+
+## 🗺️ GUIA DE MERGE — os 15 planos, 2026-08-06
+
+**Todos os 15 foram executados e aprovados. Nenhum foi mesclado — é decisão do
+operador.** Cada plano rodou num worktree isolado, por um executor separado, e foi
+revisado re-rodando os critérios e construindo mutações próprias em cópias
+descartáveis (nunca confiando no relatório do executor).
+
+### As cadeias (mesclar a ponta traz tudo)
+
+| Cadeia | Ordem | Mesclar |
+|---|---|---|
+| Briefing / clientes | 184 → 185 → 186 → 187 → 188 → 189* | `advisor/189-correlacao-de-produtos` traz 184-186; `advisor/188-meta-no-servidor` traz 184-188 |
+| Coleta | 191 → 193 · 191 → 198 | `advisor/193-janelas-honestas` e `advisor/198-remover-shopify-parado` (ambas contêm 191) |
+| Segurança | 195 → 196 | `advisor/196-guarda-de-credencial` traz as duas |
+| Independentes | — | `advisor/190-recorte-pii-no-snapshot`, `advisor/192-commit-history-sempre`, `advisor/194-webhook-guarda-de-ordem` |
+
+\* o 189 partiu de 186, **não** de 188 — as duas pontas (188 e 189) precisam ser
+mescladas separadamente. Elas não conflitam: 188 mexe em `app-metas.js`/`metas.php`,
+189 em `app-gestao.js`/`correlacao.php`.
+
+### ⚠️ O conflito: `.github/workflows/testes.yml`
+
+**Todos** tocam esse arquivo, em duas regiões:
+
+**1. O gate dos testes Python** (`-ne N`, por volta da linha 58) — duas branches mexem:
+- **191** sobe 19 → 20 (criou `test_snapshot_degradado.py`)
+- **198** desce 20 → 18 (removeu `test_shopify.py` e `test_colecoes.py`)
+
+**O valor final correto é `18`**, e o nome do step e a mensagem de erro têm de dizer
+o mesmo número. Confira depois de mesclar tudo:
+```
+ls collector/test_*.py | wc -l          # tem de bater com o -ne do workflow
+```
+
+**2. O step "Testes shell"** — sete planos acrescentam uma linha cada, logo após
+`bash deploy/test-merge-clientes.sh`. **Todas devem ficar.** Estado final correto:
+
+```yaml
+          bash deploy/test-loja-vendas.sh
+          bash deploy/test-merge-clientes.sh
+          bash deploy/test-data-recorte.sh        # 190
+          bash deploy/test-workflow-history.sh    # 192
+          bash deploy/test-clientes-atacado.sh    # 184
+          bash deploy/test-clientes-publico.sh    # 185
+          bash deploy/test-clientes-locais.sh     # 186
+          bash deploy/test-metas-config.sh        # 188
+          bash deploy/test-correlacao.sh          # 189
+```
+
+E um step de **testes PHP de borda**, que 194 e 197 criam (o 194 inclui três testes
+que existiam e **nunca rodavam no CI**):
+
+```yaml
+          php deploy/test-webhook-tx.php
+          php deploy/test-webhook-produto.php
+          php deploy/test-item-preco.php
+          php deploy/test-webhook-ordem.php       # 194
+          php deploy/test-ficha-delete.php        # 197
+```
+
+**3. `.gitignore`** — 195, 196 e 198 acrescentam blocos distintos. Todos ficam.
+
+### 🚨 O `.htpasswd` VOLTA sozinho se o 195 não for mesclado primeiro
+
+Apagá-lo do servidor (feito em 2026-08-06) **não é definitivo**, e a razão é
+mecânica:
+
+- `web/.htpasswd` **ainda está versionado na `main`** — o plano 195, que o remove,
+  está em branch e não foi mesclado;
+- `.github/workflows/deploy.yml` dispara em **todo push na `main` que toca
+  `web/**`**, e espelha `web/` para `public_html/`.
+
+Ou seja: **o primeiro merge deste lote que toque `web/` recria o arquivo em
+produção.** E nove dos quinze planos tocam `web/` (184, 185, 186, 187, 188, 189,
+190, 194, 197).
+
+**Mescle `advisor/195-remover-htpasswd` — ou a ponta `advisor/196-guarda-de-credencial`,
+que o contém — ANTES ou JUNTO com qualquer outro.** Depois disso, o próprio plano
+196 impede que o arquivo volte ao índice por `git add -f`.
+
+### Ações humanas pendentes (nenhum executor pode fazer)
+
+| O quê | Plano |
+|---|---|
+| ~~Apagar `public_html/.htpasswd` por SFTP~~ — ✅ **FEITO em 2026-08-06**, autorizado pelo operador. Confirmado: era 212 bytes, agora "No such file"; `.htaccess` intacto; painel no ar (login 200, páginas 302, `.htpasswd` 403). **Mas veja o aviso abaixo — é reversível por deploy.** | 195 |
+| **Rotacionar** as senhas dos 3 logins do Basic Auth: o hash esteve versionado; bcrypt resiste, mas a senha está queimada | 195 |
+| Medir os apontamentos órfãos **em produção** (o banco local está vazio) e decidir se limpa | 197 |
+| ~~Conferir as telas no navegador~~ — ✅ **FEITO em 2026-08-06**, contra o config e os bancos REAIS (apontados por `PAINEL_CONFIG`, sem copiar o arquivo). `metas.php`, `gestao.php` (clientes/produtos/tráfego) e `painel.php` → **HTTP 200, zero erro fatal**. E os endpoints devolveram exatamente os números previstos: `publico=atacado` → **464**; `locais=1` → SP com **16.403** clientes; `correlacao` → 1ª sugestão FEMININA ZION com **lift 11**; `data.php?f=loja` → **nenhum bloco de PII**, `produtos_index` presente. | 186, 187, 188, 189 |
+| Daqui a um mês: rodar a contagem de dias faltantes de `followers.jsonl` e ver se parou de crescer | 192 |
+
+### O que a execução ensinou — 6 defeitos dos PLANOS, achados pelos executores
+
+Todos corrigidos nos arquivos de plano:
+
+1. **184** — a mutação especificada não reintroduzia o bug (mexia no limiar, não no
+   `GROUP BY` do CTE). Dava falsa confiança no teste.
+2. **184** — o export CSV lia os campos antigos; sairia com "Tipo" sempre PF e
+   "Atacado" sempre "Não", **errado em silêncio**.
+3. **185** — `const comFiltro = ... || CLI_ATACADO || ...` em `fetchTop20()` não
+   estava listado. `node --check` passa e a tela quebra com `ReferenceError`.
+4. **186** — duplo-escape no chip: `esc()` dentro de `gesTag()`, que já escapa.
+   "Santa Bárbara D'Oeste" (88 pedidos) viraria `D&#39;Oeste` na tela.
+5. **189** — o produto `D` da fixture recebia **dois papéis incompatíveis**; a prova
+   por mutação do piso de base daria falso positivo. Precisou de um produto `F`.
+6. **196** — o padrão `.env` acusava `collector/.env.example` (template com
+   placeholders), e a dependência do 195 não estava declarada.
+
+E o padrão que apareceu **quatro vezes**: critério `grep ... → 0` que casa os
+próprios comentários que o plano manda colar. Três executores resistiram a apagar a
+explicação para o número fechar — um deles citando a regra do operador. Os critérios
+agora dizem explicitamente que comentário citando o valor antigo **deve ficar**.

@@ -156,6 +156,25 @@ function db_migrate(PDO $pdo, array $cfg): void {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )");
 
+  /* Plano 188 — a meta de venda, que até aqui morava no localStorage do navegador
+     de quem digitou. Duas pessoas viam alvos diferentes na mesma página e nenhuma
+     sabia. Reunião de 2026-08-06: o operador procurou "as metas de venda" na tela e
+     não achou — porque não existiam como dado.
+
+     Por MÊS, e não uma anual dividida por 12: a própria página avisa que
+     "Out/Nov/Dez são os meses fortes; Jan/Fev os mais fracos", e um alvo achatado
+     torna o selo "atrasado" de janeiro uma informação falsa.
+
+     Mora no app.sqlite (banco do painel), NUNCA no clientes.sqlite: aquele é
+     espelho da Loja Integrada, republicado inteiro pelo deploy-clientes-db.sh —
+     a meta seria apagada numa republicação. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS metas_venda (
+    ano_mes    TEXT PRIMARY KEY,          -- 'YYYY-MM'
+    valor      REAL NOT NULL,             -- meta de faturamento do mês, em R$
+    por        TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )");
+
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');
   if ($owner !== '') {

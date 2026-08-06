@@ -137,8 +137,14 @@ function renderGrowth(win) {
      um rótulo "(7d)" seria número certo com rótulo errado — o defeito que este plano
      existe para tirar da tela. */
   const nbj = gr.novos_brutos_por_janela || {};
-  const brutoJanela = nbj[win] != null ? win : '30d';
-  const bruto = nbj[win] ?? gr.novos_brutos_30d;
+  /* Plano 193: `null` significa "a série não alcança essa janela" e tem de virar "—".
+     O fallback antigo (?? campo solto de 30 dias) devolvia esse número para 60d e
+     90d — que É o defeito que este plano conserta. `??` só cai no fallback em
+     null/undefined, então ele reintroduziria o problema inteiro. Sem número emprestado
+     de outra janela, o rótulo também não precisa mais recuar para "30d": é sempre `win`. */
+  const temBruto = Object.prototype.hasOwnProperty.call(nbj, win) && nbj[win] !== null;
+  const bruto = temBruto ? nbj[win] : null;
+  const brutoJanela = win;
 
   // KPIs de crescimento (líquido medido, separado do bruto — plano 163)
   const k = $('growth-kpis');

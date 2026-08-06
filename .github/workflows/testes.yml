@@ -43,7 +43,7 @@ jobs:
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Rodar os 19 testes (uv run, um a um, sem parar no primeiro erro)
+      - name: Rodar os 18 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
         run: |
           set -euo pipefail
@@ -51,12 +51,12 @@ jobs:
           files=(test_*.py)
           count=${#files[@]}
           # Guarda contra glob vazio (passaria verde por engano) E contra
-          # crescimento silencioso da suíte: o número 19 é fixado de propósito.
-          # Quando o 20º teste for criado, este job fica vermelho até alguém
+          # crescimento silencioso da suíte: o número 18 é fixado de propósito.
+          # Quando o 19º teste for criado, este job fica vermelho até alguém
           # atualizar este número — é o lembrete barato de que o teste novo
           # precisa entrar no CI.
-          if [ "$count" -ne 19 ]; then
-            echo "::error::esperava exatamente 19 arquivos de teste (test_*.py), achou $count"
+          if [ "$count" -ne 18 ]; then
+            echo "::error::esperava exatamente 18 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 
@@ -92,11 +92,33 @@ jobs:
       # sobe `php -S` em localhost, monta config e sqlite sintéticos e confere o
       # critério de pago, a fronteira da janela e o separador 'T' da data.
       # Nenhum dos dois toca a rede externa nem lê segredo.
-      - name: Testes shell (endpoint de vendas + merge de clientes)
+      - name: Testes shell (endpoint de vendas + merge de clientes + atacado)
         run: |
           set -euo pipefail
           bash deploy/test-loja-vendas.sh
           bash deploy/test-merge-clientes.sh
+          bash deploy/test-data-recorte.sh
+          bash deploy/test-workflow-history.sh
+          bash deploy/test-clientes-atacado.sh
+          bash deploy/test-clientes-publico.sh
+          bash deploy/test-clientes-locais.sh
+          bash deploy/test-correlacao.sh
+          bash deploy/test-metas-config.sh
+
+      # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
+      # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php
+      # é o novo teste deste plano: a guarda de ordem do webhook de pedido (ramo B — registra
+      # regressão em audit(), não bloqueia; ver o comentário no upsert em clientes_db.php).
+      - name: Testes PHP de borda (webhook e preço de item)
+        run: |
+          set -euo pipefail
+          php deploy/test-webhook-tx.php
+          php deploy/test-webhook-produto.php
+          php deploy/test-item-preco.php
+          php deploy/test-webhook-ordem.php
+          # Plano 197: delete de ficha em cascata (os apontamentos de produção somem
+          # junto). Sobe `php -S` de verdade com sessão forjada, mesmo espírito dos acima.
+          php deploy/test-ficha-delete.php
 
       # A guarda de PII existia desde o plano 139 e a ÚNICA menção a ela em todo o
       # repositório era o comentário de uso dentro do próprio script. O repo tem o

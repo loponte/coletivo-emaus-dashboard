@@ -68,7 +68,12 @@ CREATE TABLE IF NOT EXISTS pedidos (
   utm_campaign    TEXT,
   rastreamento    TEXT,
   origem          TEXT NOT NULL DEFAULT 'seed',
-  updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  -- Carimbo de RECEBIMENTO do webhook, não de alteração na LI (Plano 194, ramo B): a LI não
+  -- manda nenhum campo de versão no payload de pedido, só `situacao_alterada` (booleano). Sem
+  -- carimbo do remetente não dá pra bloquear entrega fora de ordem; isto só ajuda a investigar
+  -- se uma regressão registrada em audit() virar caso concreto pra levar à Loja Integrada.
+  webhook_em      TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente   ON pedidos(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_pedidos_data      ON pedidos(data_criacao);
@@ -128,6 +133,7 @@ _COLUNAS_NOVAS = [
     ("pedido_itens", "preco_venda", "REAL"),      # Plano 153
     ("pedido_itens", "preco_subtotal", "REAL"),   # Plano 153
     ("pedido_itens", "produto_id", "INTEGER"),    # Plano 153
+    ("pedidos", "webhook_em", "TEXT"),            # Plano 194
 ]
 
 
