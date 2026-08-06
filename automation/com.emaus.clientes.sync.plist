@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ⛔ NÃO INSTALE. Desligado em 05/08/2026 junto com o daily: roda
+     sync_pedidos_rapido.py a cada 10 minutos no Mac. Ver automation/install.sh. -->
 <plist version="1.0">
 <dict>
     <key>Label</key>

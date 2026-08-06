@@ -11,6 +11,23 @@
 #
 # Uso: bash automation/install.sh   (re-rode sempre que editar os scripts/plists)
 set -euo pipefail
+
+# ⛔ DESLIGADO EM 05/08/2026 — a coleta mudou para o GitHub Actions.
+# Quem coleta hoje é .github/workflows/coleta-diaria.yml (cron 13 9 * * * = 06:13 BRT).
+# Rodar este script de volta cria DOIS escritores em data/history/*.jsonl, que é série
+# acumulada e NÃO regenerável (o git é a única cópia). Pior: o daily.plist tem RunAtLoad,
+# então o bootstrap abaixo dispararia uma coleta na hora, sem esperar horário nenhum.
+# Os arquivos ficam aqui porque a explicação de TCC/FDA neles ainda vale se um dia
+# precisarmos voltar — não porque o agendamento deva voltar.
+if [ "${EMAUS_LAUNCHD_SIM:-}" != "1" ]; then
+  echo "install.sh está desligado: a coleta roda no GitHub Actions às 06:13 (BRT)." >&2
+  echo "Reativar agenda no Mac cria dois escritores em data/history/ e perde dado." >&2
+  echo "Se você realmente precisa (ex.: o Actions caiu), rode:" >&2
+  echo "    EMAUS_LAUNCHD_SIM=1 bash automation/install.sh" >&2
+  echo "e DESATIVE o schedule de coleta-diaria.yml antes, para não ter os dois." >&2
+  exit 1
+fi
+
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE_DIR="$HOME/Library/Application Support/emaus-automation"
 AGENTS="$HOME/Library/LaunchAgents"
