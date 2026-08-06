@@ -469,9 +469,20 @@ No corpo do PR (ou na mensagem final), escreva literalmente:
 - O `GET api/metas.php` passar a devolver 500 depois do passo 3. É sinal de que
   `db()` não está disponível ali — o `try/catch` deveria cobrir, então investigue
   em vez de remover o bloco.
-- Você descobrir que já existe outra tela escrevendo em `emaus-meta-anual`. Rode
-  `grep -rn "emaus-meta-anual" web/` — se aparecer fora de `app-metas.js`, há uma
-  segunda dona da meta e este plano precisa cobri-la também. PARE e reporte.
+- Você descobrir que já existe outra tela **escrevendo** em `emaus-meta-anual`.
+  Rode `grep -rn "emaus-meta-anual" web/`.
+
+  > ⚠️ **Já verificado pelo revisor em 2026-08-06 — não é PARADA.** O grep devolve
+  > DUAS ocorrências: `web/app-metas.js` (o consumidor real) e
+  > `web/app-gestao.js:206`, que está **dentro de um comentário** explicando por
+  > que Metas saiu da Gestão no plano 159 — *"NÃO recrie aqui — seriam duas telas
+  > com o mesmo localStorage de meta anual"*. Comentário não é consumidor.
+  > **Deixe esse comentário como está**: ele continua verdadeiro e é justamente o
+  > aviso que impede alguém de recriar a duplicação.
+  >
+  > A PARADA vale só se aparecer `localStorage.setItem('emaus-meta-anual'...)` ou
+  > `localStorage.getItem(...)` em CÓDIGO fora de `app-metas.js`. Confira com:
+  > `grep -rn "emaus-meta-anual" web/ | grep -v "^\S*:[0-9]*: *[/*]"`
 
 ## Notas de manutenção
 

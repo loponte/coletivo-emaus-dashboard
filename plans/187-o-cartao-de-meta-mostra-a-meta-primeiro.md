@@ -269,11 +269,26 @@ A verificação é:
 
 - [ ] `node --check web/app-metas.js` → exit 0
 - [ ] `grep -c "text-brand-red" web/app-metas.js` → ≥ 1
-- [ ] `grep -c "meta \${brl(meta)}" web/app-metas.js` → 1 (a meta virou o valor principal)
-- [ ] `git diff --stat web/` mostra **só** `web/app-metas.js`
-- [ ] `git diff web/app-metas.js | grep "^[-+]" | grep -c "METAS_SEM_MES\|espMes\|espSem\|espDia\|mMes\|mSem\|mDia ="` → `0` (nenhuma conta foi tocada)
-- [ ] Os 6 itens do passo 4 conferidos no navegador
-- [ ] Linha do 187 atualizada em `plans/README.md`
+- [ ] `grep -cF 'meta ${brl(meta)}' web/app-metas.js` → 1 (a meta virou o valor
+      principal). **Aspas simples e `-F`**: com aspas duplas o shell expande
+      `${brl(meta)}` e o grep procura a coisa errada.
+- [ ] **Nenhuma conta foi tocada** — as quatro linhas de cálculo continuam
+      textualmente idênticas. Rode cada uma e confirme `1`:
+      ```
+      grep -cF 'const mMes = anual / 12, mSem = mMes / METAS_SEM_MES, mDia = mMes / diasMes;' web/app-metas.js
+      grep -cF 'const espMes = mMes * (diaMes / diasMes);' web/app-metas.js
+      grep -cF 'const espSem = mSem * (diaSemana / 7);' web/app-metas.js
+      grep -cF 'const espDia = mDia;' web/app-metas.js
+      ```
+      > Este critério é ancorado no ARQUIVO de propósito. A versão anterior usava
+      > `git diff | grep -c ... → 0`, que é trivialmente verdadeiro depois do
+      > commit (o diff fica vazio) — passava sozinho sem provar nada.
+- [ ] `git status --short` limpo depois do commit, e o commit toca **só**
+      `web/app-metas.js` (`git show --stat HEAD`)
+- [ ] Conferência visual do passo 4: **SKIPPED se não houver `painel-config.php`**
+      (é gitignored e não existe em checkout limpo). Diga isso no relatório em vez
+      de fabricar um config.
+- [ ] Linha do 187 em `plans/README.md` ← **PULE, o revisor faz**
 
 ## Condições de PARADA
 
