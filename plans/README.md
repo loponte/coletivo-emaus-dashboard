@@ -2687,11 +2687,29 @@ que existiam e **nunca rodavam no CI**):
 
 **3. `.gitignore`** — 195, 196 e 198 acrescentam blocos distintos. Todos ficam.
 
+### 🚨 O `.htpasswd` VOLTA sozinho se o 195 não for mesclado primeiro
+
+Apagá-lo do servidor (feito em 2026-08-06) **não é definitivo**, e a razão é
+mecânica:
+
+- `web/.htpasswd` **ainda está versionado na `main`** — o plano 195, que o remove,
+  está em branch e não foi mesclado;
+- `.github/workflows/deploy.yml` dispara em **todo push na `main` que toca
+  `web/**`**, e espelha `web/` para `public_html/`.
+
+Ou seja: **o primeiro merge deste lote que toque `web/` recria o arquivo em
+produção.** E nove dos quinze planos tocam `web/` (184, 185, 186, 187, 188, 189,
+190, 194, 197).
+
+**Mescle `advisor/195-remover-htpasswd` — ou a ponta `advisor/196-guarda-de-credencial`,
+que o contém — ANTES ou JUNTO com qualquer outro.** Depois disso, o próprio plano
+196 impede que o arquivo volte ao índice por `git add -f`.
+
 ### Ações humanas pendentes (nenhum executor pode fazer)
 
 | O quê | Plano |
 |---|---|
-| Apagar `public_html/.htpasswd` **por SFTP** — o deploy usa `mirror -R` sem `--delete`, então o arquivo segue vivo em produção mesmo depois do commit | 195 |
+| ~~Apagar `public_html/.htpasswd` por SFTP~~ — ✅ **FEITO em 2026-08-06**, autorizado pelo operador. Confirmado: era 212 bytes, agora "No such file"; `.htaccess` intacto; painel no ar (login 200, páginas 302, `.htpasswd` 403). **Mas veja o aviso abaixo — é reversível por deploy.** | 195 |
 | **Rotacionar** as senhas dos 3 logins do Basic Auth: o hash esteve versionado; bcrypt resiste, mas a senha está queimada | 195 |
 | Medir os apontamentos órfãos **em produção** (o banco local está vazio) e decidir se limpa | 197 |
 | Conferir no navegador as telas de Metas, Clientes e Produtos (nenhum worktree tem `painel-config.php`) | 186, 187, 188, 189 |
