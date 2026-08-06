@@ -97,6 +97,7 @@ jobs:
           set -euo pipefail
           bash deploy/test-loja-vendas.sh
           bash deploy/test-merge-clientes.sh
+          bash deploy/test-data-recorte.sh
 
       # A guarda de PII existia desde o plano 139 e a ÚNICA menção a ela em todo o
       # repositório era o comentário de uso dentro do próprio script. O repo tem o
