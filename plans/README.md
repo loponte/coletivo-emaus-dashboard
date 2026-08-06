@@ -24,9 +24,9 @@ medidos no banco real.
 
 | # | Plano | P | Esf. | Depende de | Status |
 |---|---|---|---|---|---|
-| 190 | O snapshot da loja para de servir PII a quem não vê cliente | **P0** | S | — | TODO |
-| 191 | Coleta degradada para de apagar medição boa | **P0** | M | — | TODO |
-| 192 | A série histórica é commitada mesmo quando a publicação falha | **P0** | S | 191 | TODO |
+| 190 | O snapshot da loja para de servir PII a quem não vê cliente | **P0** | S | — | ✅ **APROVADO** — branch `advisor/190-recorte-pii-no-snapshot`, commit `dc6b751`. **Não mesclado.** |
+| 191 | Coleta degradada para de apagar medição boa | **P0** | M | — | ✅ **APROVADO** — branch `advisor/191-upsert-nao-regride`, commit `3c1c785`. **Não mesclado.** |
+| 192 | A série histórica é commitada mesmo quando a publicação falha | **P0** | S | 191 | ✅ **APROVADO** — branch `advisor/192-commit-history-sempre`, commit `419a425`. **Não mesclado.** |
 | 184 | Atacado passa a ser 10 peças num pedido só | P1 | S | — | TODO |
 | 185 | Top 20 e inativos passam a poder ser só de varejo | P1 | S | **184** | TODO |
 | 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | TODO |
@@ -41,6 +41,48 @@ medidos no banco real.
 | 198 | O Shopify parado sai do collector | P3 | S | — | TODO |
 
 Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo) | REJEITADO (com o motivo)
+
+### ✅ 190, 191 e 192 executados e revisados (2026-08-06)
+
+Executados por agentes separados, cada um em worktree isolado, e revisados um a um
+pelo advisor — re-rodando os critérios, lendo o diff inteiro e **construindo
+mutações próprias** em cópias descartáveis, sem confiar no relatório do executor.
+Os três estão em branch, **nenhum foi mesclado**: isso é decisão do operador.
+
+| Plano | Branch | Commit | O que o revisor verificou por conta própria |
+|---|---|---|---|
+| 190 | `advisor/190-recorte-pii-no-snapshot` | `dc6b751` | 12/12 checks; mutação (`if (false)`) derruba **6**, incluindo o central (PII na resposta). Payload real medido: **1.599 KB → 348 KB (−78,2%)**. `json_decode` no `loja.json` real de 2,1 MB devolve array → a condição de PARADA do plano **não se aplica**. |
+| 191 | `advisor/191-upsert-nao-regride` | `3c1c785` | 20/20 testes; `data/history/` intocado; gate do CI 19→20 inclusive no comentário. **Duas** mutações construídas pelo revisor — `return novo` e `if k not in fundido` — e o teste pega as duas. |
+| 192 | `advisor/192-commit-history-sempre` | `419a425` | YAML carregado e comparado step a step: **12 steps antes e depois**, corpo do `run` **idêntico byte a byte** (1085 chars — nada perdido no recorte), commit movido de #11 para #9 (entre Coletar e Conferir-IA), `if` de `None` → `always()`, nenhum outro step alterado. Guarda passa (4/4) e falha ao remover o `if: always()`. |
+
+#### ⚠️ Conflito de merge previsto — `.github/workflows/testes.yml`
+
+Os três tocam esse arquivo, mas em regiões diferentes:
+
+- **191** muda o contador do gate (`-ne 19` → `-ne 20`), por volta da linha 55 — **não conflita**;
+- **190 e 192** acrescentam, cada um, uma linha ao **mesmo** step "Testes shell",
+  logo após `bash deploy/test-merge-clientes.sh` (linha 99) — **conflitam entre si**.
+
+A resolução é trivial e as **duas** linhas devem ficar:
+
+```
+          bash deploy/test-loja-vendas.sh
+          bash deploy/test-merge-clientes.sh
+          bash deploy/test-data-recorte.sh        # do 190
+          bash deploy/test-workflow-history.sh    # do 192
+```
+
+O gate final correto é **20** (só o 191 acrescenta teste Python; 190 e 192 criam
+testes shell, que não entram naquela contagem).
+
+#### O que ficou pendente de ação humana
+
+- **190**: nada. O passo do navegador foi pulado no worktree (falta o
+  `painel-config.php`, que é gitignored) — mas o teste automatizado monta o próprio
+  config e cobre o comportamento. Vale conferir a aba Tráfego×Vendas depois do deploy.
+- **192**: os **21 dias já perdidos não voltam**. A régua para saber se o conserto
+  funcionou é rodar o comando do passo 1 daqui a um mês e ver se "faltam N" parou
+  de crescer.
 
 ### Dependências que importam
 
