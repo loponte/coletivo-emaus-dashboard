@@ -126,6 +126,59 @@ def teste_payload_tem_uma_janela_por_analyze_windows():
     assert g["novos_brutos_7d"] == g["novos_brutos_por_janela"]["7d"]
 
 
+def teste_bruto_na_janela_soma_por_data():
+    """Série cobre exatamente a janela pedida: soma bate com a soma dos ganhos, por DATA."""
+    hoje = datetime.now(collect.TZ).date()
+    ganhos = [{"date": (hoje - timedelta(days=i)).isoformat(), "gain": 10} for i in range(1, 31)]
+    assert collect._bruto_na_janela(ganhos, 30) == 300, "30 pontos de 10, janela 30, tinha que dar 300"
+
+
+def teste_bruto_na_janela_curta_devolve_none_em_60_e_90():
+    """O bug original: série de 30 pontos (retenção da Meta) não cobre 60d nem 90d.
+    Antes, sum(gain_vals[-60:]) e sum(gain_vals[-90:]) repetiam os mesmos 30 pontos do
+    campo de 30d — o painel mostrava o MESMO número nos três seletores."""
+    hoje = datetime.now(collect.TZ).date()
+    ganhos = [{"date": (hoje - timedelta(days=i)).isoformat(), "gain": 10} for i in range(1, 31)]
+    assert collect._bruto_na_janela(ganhos, 60) is None, "série de 30 dias não cobre 60d"
+    assert collect._bruto_na_janela(ganhos, 90) is None, "série de 30 dias não cobre 90d"
+
+
+def teste_bruto_na_janela_serie_longa_nao_vaza_pra_janela_curta():
+    """O bug original em outra roupa: sum(gain_vals[-dias:]) fatiava por POSIÇÃO na lista.
+    Com série de 90 pontos e janela de 30, só os últimos 30 dias por DATA podem entrar
+    na soma — os outros 60 dias de fora da janela não podem vazar pra dentro."""
+    hoje = datetime.now(collect.TZ).date()
+    ganhos = [{"date": (hoje - timedelta(days=i)).isoformat(), "gain": 10} for i in range(1, 91)]
+    assert collect._bruto_na_janela(ganhos, 30) == 300, "vazaram dias de fora da janela de 30"
+
+
+def teste_bruto_na_janela_serie_vazia():
+    assert collect._bruto_na_janela([], 30) is None
+
+
+def teste_bruto_na_janela_buraco_nao_extrapola():
+    """Dias sem coleta no MEIO da janela: soma só o que existe — não estima, não interpola
+    o que falta pra completar os 30 dias."""
+    hoje = datetime.now(collect.TZ).date()
+    dias = [i for i in range(1, 31) if i not in (10, 11, 12)]  # 3 dias faltando no meio
+    ganhos = [{"date": (hoje - timedelta(days=i)).isoformat(), "gain": 10} for i in dias]
+    assert collect._bruto_na_janela(ganhos, 30) == 270, "buraco no meio não pode virar 300"
+
+
+def teste_bruto_na_janela_fronteira_hoje_menos_dias_entra():
+    """Ponto exatamente em hoje-dias é o LIMITE da janela e tem de ENTRAR na soma
+    (>=, não >) — senão a cobertura mínima possível já cai em None por 1 dia de diferença."""
+    hoje = datetime.now(collect.TZ).date()
+    ganhos = [{"date": (hoje - timedelta(days=30)).isoformat(), "gain": 42}]
+    assert collect._bruto_na_janela(ganhos, 30) == 42, "o ponto na fronteira sumiu da soma"
+
+
+# PROVA POR MUTAÇÃO (à mão, fora do CI):
+#   troque o corpo de _bruto_na_janela por `return sum(g["gain"] for g in api_gains)`
+#   (o defeito antigo, em outra roupa). Os casos "janela 60 -> None" e
+#   "serie de 90, janela 30" TÊM de falhar. Se ficarem verdes, o teste não morde.
+
+
 if __name__ == "__main__":
     for nome, fn in sorted(globals().items()):
         if nome.startswith("teste_"):
