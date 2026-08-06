@@ -205,12 +205,22 @@ function renderTab() {
    Metas. NÃO recrie aqui — seriam duas telas com o mesmo localStorage de meta
    anual (`emaus-meta-anual`), divergindo sem ninguém perceber. */
 
+/* ====================== SUGESTÃO POR CORRELAÇÃO (Plano 189) — api/correlacao.php.
+   Usada em DOIS pontos de entrada (o operador descreveu os dois na reunião de
+   2026-08-06): a aba Produtos ("quem comprou este também levou", 4a) e o
+   drilldown de cliente na aba Clientes ("sugestões para este cliente", 4b).
+   Sem IA: a associação sai de SQL (lift = P(Y|X)/P(Y), com piso duplo). ====================== */
+const CORRELACAO_NOTA = 'Sugestão por correlação de compra: quem levou esta peça levou aquela com mais frequência que a média. Não considera preço nem estampa.';
+
 /* ====================== CLIENTES & VENDAS (Plano 062) — banco local (api/clientes.php), ao vivo, com drilldown ======================
    Fusão de Clientes+Vendas (reunião 2026-07-08): clique no cliente expande os pedidos dele
    (número+data); clique num pedido expande os itens. Nada filtra localmente — cada mudança de
    filtro/página/ordenação chama fetchClientes() no servidor (banco local SQLite, Plano 060/061). */
-let CLI_ATACADO = false;          // filtro Atacado (plano 160; era CLI_RECORTE, um toggle de string
-                                  // com um botão só e sem estado "Todos" visível na tela)
+/* Plano 185: era um booleano só de atacado. Virou público de 3 valores porque o
+   operador pediu "top 20 de varejo" e "inativos de varejo, não de atacado" —
+   varejo deixou de ser "o que sobra" e virou recorte de primeira classe. */
+let CLI_PUBLICO = 'todos';        // 'todos' | 'varejo' | 'atacado'
+let CLI_TOP_PUBLICO = 'varejo';   // público da seção Top 20 — nasce em VAREJO (ver passo 5)
 let CLI_TOTAIS = null;            // agregados do recorte, vindos do endpoint (plano 160)
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
@@ -229,8 +239,17 @@ let CLI_FETCH_SEQ = 0;            // descarta resposta desatualizada (2 fetches 
 let CLI_EXPANDED = null;          // cliente_id com os pedidos abertos (só 1 por vez)
 let CLI_PED_EXPANDED = null;      // número do pedido aberto DENTRO do cliente expandido (só 1 por vez)
 const CLI_PEDIDOS_CACHE = new Map();   // cliente_id -> pedidos[] já buscados (evita refetch ao reabrir)
+const CLI_SUG_CACHE = new Map();  // cliente_id -> resposta de api/correlacao.php?cliente= (Plano 189, mesmo idioma do cache acima)
 let CLI_WEBHOOK = null;           // { ultimo, total } do webhook — frescor ao vivo (Plano 096)
 let _cliBuscaTimer = null;
+
+/* Plano 186 — entrada por geografia (reunião 2026-08-06: "quem são os clientes
+   do estado/cidade", não vive só na página Metas). */
+let LOC_ROWS = [];          // linhas do nível corrente (estados ou cidades)
+let LOC_UF_ABERTA = null;   // UF expandida — só uma por vez, idioma de CLI_EXPANDED
+let LOC_CIDADES = [];       // cidades da UF aberta
+let CLI_UF = null;          // filtro geográfico aplicado À LISTA
+let CLI_CIDADE = null;
 
 async function fetchClientes() {
   const seq = ++CLI_FETCH_SEQ;
@@ -238,7 +257,8 @@ async function fetchClientes() {
   CLI_EXPANDED = null; CLI_PED_EXPANDED = null;   // toda busca/filtro novo fecha qualquer drilldown aberto
   drawClientesTable();
   const qs = new URLSearchParams({
-    recorte: CLI_ATACADO ? 'atacado' : 'lista',
+    recorte: 'lista',
+    publico: CLI_PUBLICO,
     sort: CLI_SORT.key || 'ultima_compra',
     dir: CLI_SORT.dir === 1 ? 'asc' : 'desc',
     per: String(CLI_PER),
@@ -248,6 +268,8 @@ async function fetchClientes() {
   if (CLI_BUSCA) qs.set('busca', CLI_BUSCA);
   if (CLI_DE) qs.set('de', CLI_DE);
   if (CLI_ATE) qs.set('ate', CLI_ATE);
+  if (CLI_UF) qs.set('uf', CLI_UF);
+  if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
   let j = null;
   try {
     const r = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' });
@@ -284,6 +306,7 @@ async function fetchClientes() {
       if (pedidos.some((p) => p.numero === numeroAlvo)) CLI_PED_EXPANDED = numeroAlvo;
       drawClientesTable();
     });
+    fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
   }
   drawClientesTable();
 }
@@ -296,6 +319,16 @@ async function fetchPedidosDeCliente(cid) {
   const pedidos = (j && j.ok) ? j.pedidos : [];
   CLI_PEDIDOS_CACHE.set(cid, pedidos);
   return pedidos;
+}
+
+// Busca (e cacheia) as sugestões por correlação de UM cliente (Plano 189) — mesmo
+// idioma de fetchPedidosDeCliente, disparada junto no mesmo clique de abertura.
+async function fetchSugestoesDeCliente(cid) {
+  if (CLI_SUG_CACHE.has(cid)) return CLI_SUG_CACHE.get(cid);
+  const j = await fetch('api/correlacao.php?cliente=' + encodeURIComponent(cid), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  CLI_SUG_CACHE.set(cid, j);
+  return j;
 }
 
 // Shell da aba: calendário EM DESTAQUE + recortes (Top 20/Atacado, sem "Todos")
@@ -314,6 +347,14 @@ function renderClientes() {
     </div>
     <div id="cli-totais" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
     <p id="cli-criterio" class="text-[12px] text-slate-500 -mt-1 mb-3"></p>
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="map-pin" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Por localização</h3>
+        <span class="text-[12px] text-slate-500">· clique num estado para ver as cidades, e numa cidade para filtrar os clientes abaixo</span>
+      </div>
+      <div id="cli-locais"></div>
+    </div>
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
@@ -323,6 +364,7 @@ function renderClientes() {
       <div class="flex flex-wrap gap-2 items-center mb-2">
         <div class="glass inline-flex p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
           <button type="button" data-fil="todos"   class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Todos</button>
+          <button type="button" data-fil="varejo"  class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Varejo</button>
           <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Atacado</button>
           <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Sem comprar há tempo</button>
         </div>
@@ -331,14 +373,18 @@ function renderClientes() {
       </div>
       <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
+      <div id="cli-local-chip" class="mb-2"></div>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
     </div>
     <div class="card rounded-2xl p-4 mt-3">
-      <div class="flex items-center gap-2 mb-3">
+      <div class="flex items-center gap-2 mb-3 flex-wrap">
         <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
-        <h3 class="font-display font-semibold text-white text-sm">Top 20 — quem mais gastou</h3>
+        <h3 id="cli-top20-titulo" class="font-display font-semibold text-white text-sm"></h3>
         <span class="text-[12px] text-slate-500">· sempre no histórico completo, independente dos filtros acima</span>
+        <span class="ml-auto flex gap-1">
+          ${['varejo', 'atacado', 'todos'].map((p) => `<button data-top20p="${p}" class="top20p-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400 capitalize">${p}</button>`).join('')}
+        </span>
       </div>
       <div id="cli-top20"></div>
     </div>`;
@@ -348,9 +394,9 @@ function renderClientes() {
      diferentes — um botão-interruptor sem estado "off" visível e um checkbox. */
   document.querySelectorAll('.cli-fil').forEach((b) => b.addEventListener('click', () => {
     const f = b.dataset.fil;
-    if (f === 'todos') { CLI_ATACADO = false; CLI_INATIVO = false; }
-    else if (f === 'atacado') CLI_ATACADO = !CLI_ATACADO;
-    else CLI_INATIVO = !CLI_INATIVO;
+    if (f === 'inativo') CLI_INATIVO = !CLI_INATIVO;
+    else if (f === 'todos') { CLI_PUBLICO = 'todos'; CLI_INATIVO = false; }
+    else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
   }));
   pintaCliFiltros();
@@ -365,9 +411,22 @@ function renderClientes() {
 
   $('cli-export').addEventListener('click', exportClientesCSV);
 
+  document.querySelectorAll('.top20p-btn').forEach((b) => b.addEventListener('click', () => {
+    CLI_TOP_PUBLICO = b.dataset.top20p; pintaTop20Btns(); fetchTop20();
+  }));
+  pintaTop20Btns();
+
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
+  fetchLocais().then((r) => { LOC_ROWS = r; drawLocais(); });
+}
+
+function pintaTop20Btns() {
+  document.querySelectorAll('.top20p-btn').forEach((x) => {
+    const on = x.dataset.top20p === CLI_TOP_PUBLICO;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+  });
 }
 
 /* Pinta os chips e ESCREVE a legenda a partir do estado (plano 160).
@@ -375,7 +434,11 @@ function renderClientes() {
    metade da confusão desta aba. O critério de "Atacado" só existia num title= de
    tooltip, e "inativo" não era explicado em lugar nenhum. */
 function pintaCliFiltros() {
-  const ativo = { todos: !CLI_ATACADO && !CLI_INATIVO, atacado: CLI_ATACADO, inativo: CLI_INATIVO };
+  const ativo = {
+    todos: CLI_PUBLICO === 'todos' && !CLI_INATIVO,
+    varejo: CLI_PUBLICO === 'varejo', atacado: CLI_PUBLICO === 'atacado',
+    inativo: CLI_INATIVO,
+  };
   document.querySelectorAll('.cli-fil').forEach((b) => {
     const on = !!ativo[b.dataset.fil];
     b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
@@ -383,7 +446,8 @@ function pintaCliFiltros() {
     b.setAttribute('aria-pressed', String(on));
   });
   const partes = [];
-  if (CLI_ATACADO) partes.push('<b>Atacado</b> = pessoa jurídica, ou quem levou 6 peças ou mais no período');
+  if (CLI_PUBLICO === 'atacado') partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
+  if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
@@ -434,6 +498,7 @@ function desenhaCliPeriodo() {
     else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
+    fetchLocais().then((r) => { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); });
   } });
   if (window.lucide) lucide.createIcons();
 }
@@ -442,7 +507,10 @@ function desenhaCliPeriodo() {
 // Busca própria em recorte=top&n=20 por total_gasto desc — não reusa CLI_ROWS.
 async function fetchTop20() {
   const el = $('cli-top20'); if (!el) return;
-  const j = await fetch('api/clientes.php?recorte=top&n=20&sort=total_gasto&dir=desc', { cache: 'no-store' })
+  const rotulo = { varejo: 'de varejo', atacado: 'de atacado', todos: '' }[CLI_TOP_PUBLICO] || '';
+  const tt = $('cli-top20-titulo');
+  if (tt) tt.textContent = `Top 20 ${rotulo} — quem mais gastou`.replace('  ', ' ');
+  const j = await fetch(`api/clientes.php?recorte=top&n=20&publico=${CLI_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   if (!el.isConnected) return;
   if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 20 agora.</p>'; return; }
@@ -457,7 +525,7 @@ async function fetchTop20() {
   /* Avisar é mais barato — e mais honesto — do que fazer o Top 20 seguir o filtro:
      ele é um ranking HISTÓRICO por decisão do plano 066, e mudá-lo mudaria o que a
      seção significa. O defeito real era ignorar o filtro EM SILÊNCIO. */
-  const comFiltro = CLI_DE || CLI_ATE || CLI_ATACADO || CLI_INATIVO;
+  const comFiltro = CLI_DE || CLI_ATE || CLI_PUBLICO !== 'todos' || CLI_INATIVO;
   const aviso = comFiltro
     ? '<p class="text-[12px] text-brand-amber mb-2">Você tem filtros ativos na lista acima — este ranking não os usa.</p>' : '';
   el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm">
@@ -465,6 +533,89 @@ async function fetchTop20() {
       <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
       <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
       <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+/* Plano 186. Duas chamadas rasas em vez de uma árvore inteira: a base tem 2.602
+   cidades e mandar todas de uma vez seria payload maior que a página. O período
+   e o público da lista NÃO entram aqui de propósito — esta tabela é o mapa da
+   base, e ela precisa continuar mostrando um estado mesmo quando o filtro atual
+   deixou a lista vazia. Se um dia isso confundir, a saída é anotar na tela, não
+   sincronizar os dois. */
+async function fetchLocais(uf) {
+  const qs = new URLSearchParams({ locais: '1' });
+  if (uf) qs.set('estado', uf);
+  if (CLI_DE) qs.set('de', CLI_DE);
+  if (CLI_ATE) qs.set('ate', CLI_ATE);
+  const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  return (j && j.ok) ? j.linhas : [];
+}
+
+/* Tabela "Por localização": nível 1 são os ESTADOS (LOC_ROWS); clicar expande as
+   CIDADES daquele estado (LOC_CIDADES) numa linha inline — mesmo idioma visual
+   do drilldown cliente→pedidos que já existe nesta aba
+   (`<tr class="bg-ink-700/20"><td colspan="…">`). Clicar numa cidade seta o
+   filtro geográfico da lista de clientes abaixo e rola até ela. */
+function drawLocais() {
+  const el = $('cli-locais'); if (!el) return;
+  if (!LOC_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados de localização no período.</p>'; return; }
+  const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
+  const linha = (r, nivel) => {
+    const attrs = nivel === 'estado' ? `data-uf="${esc(r.chave)}"` : `data-uf="${esc(r.estado)}" data-cidade="${esc(r.chave)}"`;
+    const cls = nivel === 'estado' ? 'loc-estado' : 'loc-cidade';
+    const aberto = nivel === 'estado' && LOC_UF_ABERTA === r.chave;
+    return `<tr class="${cls} border-t border-line cursor-pointer hover:bg-ink-700/30" ${attrs}>
+      <td class="py-2 pr-4 text-white">${nivel === 'estado' ? chevron(aberto) + ' ' : ''}${esc(r.chave)}</td>
+      <td class="py-2 pr-4 text-slate-300 tnum">${nf(r.clientes)}</td>
+      <td class="py-2 pr-4 text-slate-300 tnum">${nf(r.pedidos)}</td>
+      <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(r.receita)}</td></tr>`;
+  };
+  const body = LOC_ROWS.map((r) => {
+    const row = linha(r, 'estado');
+    if (LOC_UF_ABERTA !== r.chave) return row;
+    const cidadesBody = LOC_CIDADES.length
+      ? LOC_CIDADES.map((c) => linha(c, 'cidade')).join('')
+      : '<tr><td colspan="4" class="py-2 text-slate-500 text-sm">Carregando…</td></tr>';
+    return row + `<tr class="bg-ink-700/20"><td colspan="4" class="px-3 pb-2 pt-1">
+      <table class="w-full text-sm"><tbody>${cidadesBody}</tbody></table>
+    </td></tr>`;
+  }).join('');
+  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-2 pr-4 font-medium">Estado</th><th class="pb-2 pr-4 font-medium">Clientes</th>
+      <th class="pb-2 pr-4 font-medium">Pedidos</th><th class="pb-2 font-medium">Faturamento</th></tr></thead>
+    <tbody>${body}</tbody></table></div>`;
+  el.querySelectorAll('.loc-estado').forEach((tr) => tr.addEventListener('click', () => {
+    const uf = tr.dataset.uf;
+    if (LOC_UF_ABERTA === uf) { LOC_UF_ABERTA = null; LOC_CIDADES = []; drawLocais(); return; }
+    LOC_UF_ABERTA = uf; LOC_CIDADES = []; drawLocais();
+    fetchLocais(uf).then((rows) => { if (LOC_UF_ABERTA === uf) { LOC_CIDADES = rows; drawLocais(); } });
+  }));
+  el.querySelectorAll('.loc-cidade').forEach((tr) => tr.addEventListener('click', (e) => {
+    e.stopPropagation();
+    CLI_UF = tr.dataset.uf; CLI_CIDADE = tr.dataset.cidade;
+    CLI_PAGE = 1; fetchClientes();
+    const tbl = $('cli-table'); if (tbl) tbl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  lucide.createIcons();
+}
+
+// Chip removível do filtro geográfico aplicado à lista (Plano 186) — acima da
+// tabela de clientes, derivado do estado, nunca texto fixo.
+function drawCliLocalChip() {
+  const el = $('cli-local-chip'); if (!el) return;
+  /* Sem esc() aqui: gesTag() já escapa o texto internamente (app-shared.js).
+     Escapar duas vezes fazia "Santa Bárbara D'Oeste" — 88 pedidos na base —
+     aparecer como "Santa Bárbara D&#39;Oeste" na tela. */
+  const chipLocal = (CLI_UF || CLI_CIDADE)
+    ? `<button id="cli-local-limpar" class="cursor-pointer" title="Remover o filtro de local">
+         ${gesTag(`${CLI_CIDADE || CLI_UF} ✕`, C.blue)}</button>`
+    : '';
+  el.innerHTML = chipLocal;
+  const btn = $('cli-local-limpar');
+  if (btn) btn.addEventListener('click', () => {
+    CLI_UF = null; CLI_CIDADE = null; CLI_PAGE = 1; fetchClientes();
+  });
 }
 
 // Redesenha SÓ tabela+pager+contagem (o shell/calendário/botões já estão montados).
@@ -475,6 +626,7 @@ function drawClientesTable(estado) {
   if ($('cli-count')) $('cli-count').textContent = CLI_LOADING ? '· carregando…' : `· ${nf(CLI_TOTAL)} no filtro`;
 
   drawCliTotais();
+  drawCliLocalChip();
 
   const tbl = $('cli-table');
   if (estado === 'awaiting') { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Banco de clientes ainda não publicado no servidor.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
@@ -484,10 +636,15 @@ function drawClientesTable(estado) {
 
   const podeLinkLI = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // só quem já acessa a LI de verdade
   const diasTxt = (c) => c.dias_sem_comprar == null ? 'nunca comprou' : `${nf(c.dias_sem_comprar)} dias`;
+  /* Plano 184: atacado = 10+ peças num pedido só (decisão do operador, 2026-08-06).
+     PJ virou etiqueta separada — deixou de ser critério, mas continua sendo
+     informação útil na hora de emitir nota. As duas podem aparecer juntas. */
   const tipoTag = (c) => {
-    const atacado = !!(c.atacado_pj * 1 || c.atacado_volume * 1);
-    const motivo = c.atacado_pj ? 'Pessoa jurídica' : (c.atacado_volume ? 'Volume ≥ 6 peças no período' : '');
-    return atacado ? `<span title="${esc(motivo)}">${gesTag('Atacado', C.amber)}</span>` : gesTag('Varejo', C.slate);
+    const pj = c.pessoa_juridica * 1 ? gesTag('PJ', C.violet) : '';
+    const tag = c.atacado * 1
+      ? `<span title="Maior pedido: ${nf(c.max_pecas_pedido)} peças">${gesTag('Atacado', C.amber)}</span>`
+      : gesTag('Varejo', C.slate);
+    return tag + (pj ? ' ' + pj : '');
   };
   // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
@@ -508,7 +665,7 @@ function drawClientesTable(estado) {
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
       <td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td></tr>`;
     if (!aberto) return main;
-    return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}</td></tr>`;
+    return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</td></tr>`;
   }).join('');
   // mobile: cards (md:hidden) — mesma fonte (CLI_ROWS), pares rótulo→valor em grid 2 col.
   const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
@@ -532,7 +689,7 @@ function drawClientesTable(estado) {
         ${par('Total gasto', brl(c.total_gasto))}
       </div>
     </div>`;
-    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}</div>` : '';
+    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</div>` : '';
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
   tbl.innerHTML = `<div class="md:hidden">${cards}</div>
@@ -554,7 +711,10 @@ function drawClientesTable(estado) {
     CLI_EXPANDED = abrindo ? cid : null;
     CLI_PED_EXPANDED = null;   // fecha qualquer pedido aberto do cliente anterior
     drawClientesTable();
-    if (abrindo) fetchPedidosDeCliente(cid).then(() => drawClientesTable());
+    if (abrindo) {
+      fetchPedidosDeCliente(cid).then(() => drawClientesTable());
+      fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
+    }
   }));
   tbl.querySelectorAll('.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();   // não fecha o cliente pai (a linha do pedido está DENTRO da linha do cliente)
@@ -623,6 +783,32 @@ function pedidosDoClienteHtml(cid) {
   // aqui dentro (o HTML ainda não está no DOM neste ponto).
 }
 
+/* "Sugestões para este cliente" (Plano 189, 4b) — bloco fixo dentro do drilldown do
+   cliente, ao lado dos pedidos. Lê do cache (síncrono), mesmo idioma de
+   pedidosDoClienteHtml: fetchSugestoesDeCliente já populou (ou está populando) o
+   cache no clique de abertura da linha. Os 4 estados obrigatórios (não são enfeite —
+   são o que impede a tela de mentir): sem cache ainda / erro de rede / cliente sem
+   nenhuma compra / sem sugestão forte o bastante. */
+function sugestoesClienteHtml(cid) {
+  if (!CLI_SUG_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando sugestões…</p>';
+  const j = CLI_SUG_CACHE.get(cid);
+  if (!j || j.ok === false) return '<p class="text-xs text-brand-red py-2">Não consegui carregar as sugestões agora.</p>';
+  if (!j.ja_tem || !j.ja_tem.length) return '<p class="text-xs text-slate-500 py-2">Este cliente ainda não comprou nada.</p>';
+  if (!j.sugestoes || !j.sugestoes.length) {
+    return `<p class="text-[13px] font-semibold text-white mt-3 mb-1">Sugestões para este cliente</p>
+      <p class="text-xs text-slate-500 py-1">Nenhuma combinação forte o bastante apareceu.</p>`;
+  }
+  // Copy derivada do dado, nunca fixa — mesma regra do resto desta aba (ver
+  // o comentário de pintaCliFiltros, app-gestao.js:373-376).
+  const razao = (s) => `${nf(s.juntos)} de quem levou ${esc(s.porque)} também levou esta · ${s.lift.toFixed(1)}× mais provável que a média`;
+  const linhas = j.sugestoes.map((s) => `<li class="py-1.5 border-t border-line/40 first:border-0">
+      <span class="text-slate-200">${esc(s.produto)}</span>
+      <span class="block text-[11px] text-slate-500">${razao(s)}</span></li>`).join('');
+  return `<p class="text-[13px] font-semibold text-white mt-3 mb-1">Sugestões para este cliente</p>
+    <ul>${linhas}</ul>
+    <p class="text-[11px] text-slate-500 mt-2">${CORRELACAO_NOTA}</p>`;
+}
+
 // Nível 3: itens de UM pedido (qtd × produto + metadados). Modelo portado de
 // `detalhePedido()` do Plano 030 — mesma ideia, sem preço por item (o banco
 // novo/Plano 060 não guarda isso; ver Current state).
@@ -679,13 +865,15 @@ async function exportClientesCSV() {
   const per = 200;
   for (let page = 1; page <= 200; page++) {           // teto de segurança: 200×200 = 40.000 linhas
     const qs = new URLSearchParams({
-      recorte: CLI_ATACADO ? 'atacado' : 'lista', sort: CLI_SORT.key || 'ultima_compra',
+      recorte: 'lista', publico: CLI_PUBLICO, sort: CLI_SORT.key || 'ultima_compra',
       dir: CLI_SORT.dir === 1 ? 'asc' : 'desc', per: String(per), page: String(page),
     });
     if (CLI_INATIVO) qs.set('inativo', '1');
     if (CLI_BUSCA) qs.set('busca', CLI_BUSCA);
     if (CLI_DE) qs.set('de', CLI_DE);
     if (CLI_ATE) qs.set('ate', CLI_ATE);
+    if (CLI_UF) qs.set('uf', CLI_UF);
+    if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
     const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
     if (!j || !j.ok || !j.rows.length) break;
     rows.push(...j.rows);
@@ -694,8 +882,8 @@ async function exportClientesCSV() {
   const cols = [
     ['Cliente', (c) => c.nome || ''],
     ['E-mail', (c) => c.email || ''],
-    ['Tipo', (c) => (c.atacado_pj ? 'PJ' : 'PF')],
-    ['Atacado', (c) => ((c.atacado_pj || c.atacado_volume) ? 'Sim' : 'Não')],
+    ['Tipo', (c) => (c.pessoa_juridica ? 'PJ' : 'PF')],
+    ['Atacado', (c) => (c.atacado ? 'Sim' : 'Não')],
     ['Cidade', (c) => c.cidade || ''],
     ['Estado', (c) => c.estado || ''],
     ['Dias sem comprar', (c) => (c.dias_sem_comprar ?? '')],
@@ -710,7 +898,7 @@ async function exportClientesCSV() {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `clientes-${CLI_ATACADO ? 'atacado' : 'lista'}${CLI_INATIVO ? '-inativos' : ''}.csv`;
+  a.href = url; a.download = `clientes-${CLI_PUBLICO}${CLI_INATIVO ? '-inativos' : ''}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
   btn.textContent = label; btn.disabled = false;
@@ -1107,11 +1295,49 @@ async function toggleProdutoParent(node, row) {
     vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
   }
   if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado ao vivo.</p>'; return; }
-  det.innerHTML = varTableRO(vars);
+  det.innerHTML = varTableRO(vars) + '<div class="prod-correl"></div>';
   const tot = vars.reduce((s, o) => s + (o._qtd || 0), 0);
   const totEl = node.querySelector('.es-tot');
   totEl.textContent = tot <= 0 ? 'esgotado' : nf(tot) + ' un';
   totEl.className = 'es-tot text-[11px] tnum w-20 text-right shrink-0 ' + (tot <= 0 ? 'text-brand-red' : 'text-slate-400');
+  carregarCorrelacaoProduto(row.nome, det.querySelector('.prod-correl'));   // Plano 189, 4a
+}
+
+/* "Quem comprou este também levou" (Plano 189, 4a): busca e desenha a correlação do
+   produto expandido em `el`. Também serve para o drill-down (clicar numa sugestão
+   abre a correlação DAQUELA peça, no mesmo lugar — passo 4a do plano). */
+async function carregarCorrelacaoProduto(nome, el) {
+  el.innerHTML = '<p class="text-xs text-slate-500 py-2 mt-2">Carregando sugestões…</p>';
+  const j = await fetch('api/correlacao.php?produto=' + encodeURIComponent(nome), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (!j || j.ok === false) { el.innerHTML = '<p class="text-xs text-brand-red py-2 mt-2">Não consegui carregar as sugestões agora.</p>'; return; }
+  el.innerHTML = correlacaoProdutoHtml(j);
+  el.querySelectorAll('.correl-row').forEach((tr) => tr.addEventListener('click', () => {
+    carregarCorrelacaoProduto(tr.dataset.produto, el);   // clique na linha: drill na sugestão
+  }));
+}
+
+// Estados obrigatórios (plano 189, passo 4): base pequena / sem combinação forte / lista normal.
+function correlacaoProdutoHtml(j) {
+  const nComp = (j.compradores || []).length;
+  const titulo = `<p class="text-[12px] text-slate-500 mt-3 mb-1.5">${nf(nComp)} pessoa${nComp === 1 ? '' : 's'} compraram este produto</p>`;
+  if (j.motivo === 'base_pequena') {
+    return titulo + '<p class="text-xs text-slate-500 py-1">Poucas pessoas compraram esta peça ainda — não dá para sugerir com confiança.</p>';
+  }
+  if (!j.sugestoes || !j.sugestoes.length) {
+    return titulo + '<p class="text-xs text-slate-500 py-1">Nenhuma combinação forte o bastante apareceu.</p>';
+  }
+  const rows = j.sugestoes.map((s) => `<tr class="correl-row border-t border-line/60 cursor-pointer hover:bg-ink-700/30" data-produto="${esc(s.produto)}">
+      <td class="py-1.5 pr-3 text-slate-200">${esc(s.produto)}</td>
+      <td class="py-1.5 pr-3 text-slate-300 tnum text-right">${nf(s.juntos)}</td>
+      <td class="py-1.5 pr-3 text-brand-cyan tnum text-right">${s.lift.toFixed(1)}×</td>
+      <td class="py-1.5 text-slate-400 tnum text-right">${nf(s.base)}</td></tr>`).join('');
+  return titulo + `<p class="text-[13px] font-semibold text-white mb-1.5">Quem comprou este também levou</p>
+    <table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-1.5 pr-3 font-medium">Produto</th><th class="pb-1.5 pr-3 font-medium text-right">Clientes em comum</th>
+      <th class="pb-1.5 pr-3 font-medium text-right">Afinidade</th><th class="pb-1.5 font-medium text-right">Total de compradores</th>
+    </tr></thead><tbody>${rows}</tbody></table>
+    <p class="text-[11px] text-slate-500 mt-2">${CORRELACAO_NOTA}</p>`;
 }
 
 // Tabela de variações SOMENTE LEITURA (Planos 051/050): tamanho · SKU · estoque · status.

@@ -24,6 +24,43 @@
  * Quem for somar/contar venda: use esta constante. NÃO reescreva o predicado no chamador. */
 const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'";
 
+/* Quantas peças, NUM ÚNICO PEDIDO, fazem de alguém cliente de atacado.
+ *
+ * Decisão do operador na reunião de 2026-08-06: "10, 15 peças e um pedido só".
+ * O ponto que ele levantou foi o "um pedido só" — a regra anterior somava as peças de
+ * TODOS os pedidos do período, então quem comprava 1 camiseta por mês virava atacadista.
+ * Medido no banco real na época da troca: a regra antiga marcava 3.336 clientes, esta
+ * marca 464, e os 464 são subconjunto — ninguém novo entra, 2.872 param de aparecer errado.
+ *
+ * Ser PJ NÃO é mais critério (eram 387 clientes, 274 deles sem nenhum pedido de 10 peças).
+ * O `tipo = 'PJ'` continua vindo no payload como etiqueta informativa — útil na emissão
+ * de nota —, mas não decide mais o recorte.
+ *
+ * Vive aqui, e não dentro do SQL de api/clientes.php, pelo mesmo motivo do PEDIDO_PAGO_SQL
+ * logo acima: quando o plano 189 (sugestão por correlação) precisar separar atacado de
+ * varejo, tem de perguntar a MESMA coisa. Duas telas com dois limiares é como a regra
+ * antiga divergiu de collector/loja_analyze.py. */
+const ATACADO_MIN_PECAS_PEDIDO = 10;
+
+/* Pisos da sugestão por correlação (plano 189).
+ *
+ * Sem piso, "lift" premia coincidência: dois clientes que compraram as mesmas duas
+ * peças raras produzem afinidade infinita e uma recomendação que não se sustenta.
+ * Medido no banco real na época: dos 3.440 produtos com venda, 1.566 têm menos de 10
+ * compradores — para eles a resposta honesta da tela é "ainda não dá para sugerir",
+ * e não uma lista fraca com cara de recomendação.
+ *
+ * CORRELACAO_MIN_BASE  = quantos clientes o produto SUGERIDO precisa ter ao todo
+ * CORRELACAO_MIN_JUNTOS = quantos clientes precisam ter comprado OS DOIS
+ *
+ * Por que lift e não contagem: ordenar por nº de compradores em comum devolve os
+ * campeões de venda para QUALQUER produto clicado (medido: JESUS IS KING, TRINITY e
+ * SALVATION IS HERE apareciam no topo de tudo). Lift = P(Y|X) / P(Y) responde
+ * "quem levou X tem QUANTAS VEZES mais chance de levar Y do que um cliente qualquer",
+ * que é a pergunta que o operador fez na reunião de 2026-08-06. */
+const CORRELACAO_MIN_BASE   = 30;
+const CORRELACAO_MIN_JUNTOS = 10;
+
 function clientes_db(): ?PDO {
   static $pdo = null;
   static $tried = false;
