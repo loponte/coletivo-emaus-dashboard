@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ⛔ NÃO INSTALE. Desligado em 05/08/2026: a coleta roda no GitHub Actions
+     (.github/workflows/coleta-diaria.yml, 06:13 BRT). Este plist tem RunAtLoad e
+     agenda 06:30/12:00/20:00 — carregá-lo coleta na hora e cria um segundo escritor
+     em data/history/*.jsonl, série acumulada e não regenerável. Ver automation/install.sh. -->
 <plist version="1.0">
 <dict>
     <key>Label</key>

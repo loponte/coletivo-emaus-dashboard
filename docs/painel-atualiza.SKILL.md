@@ -3,7 +3,12 @@
      em silêncio antes (29/07/2026: mandava publicar por `git add`, prática
      recusada desde o PR #10, e não havia diff para ninguém revisar).
      Ao editar a skill, copie de novo:
-       cp ~/.claude/skills/painel-atualiza/SKILL.md docs/painel-atualiza.SKILL.md -->
+       cp ~/.claude/skills/painel-atualiza/SKILL.md docs/painel-atualiza.SKILL.md
+     ⚠️ A cópia só vale NESTA direção. Copiar repo → instalada arrasta este
+     comentário para o topo, empurra o frontmatter YAML para baixo da linha 1 e a
+     skill perde nome e descrição (aconteceu em 05/08/2026). Para restaurar a
+     instalada a partir daqui, pule este bloco:
+       tail -n +13 docs/painel-atualiza.SKILL.md > ~/.claude/skills/painel-atualiza/SKILL.md -->
 
 ---
 name: painel-atualiza
