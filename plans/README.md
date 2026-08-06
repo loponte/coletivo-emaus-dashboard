@@ -29,7 +29,7 @@ confirmei linha a linha viraram os 9 planos abaixo.
 | 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #32 · CI verde em `a5a9055` · gerou o **182** |
 | **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | **177** | TODO — nasceu da mutação do 177 |
 | 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | ✅ **MESCLADO** · PR #36 · com **errata no Step 3** (erro do plano) |
-| 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | 🔄 em execução |
+| 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #37 |
 | 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #35 |
 | 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | TODO |
 
@@ -64,6 +64,23 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### 🔬 A prova de atomicidade do 179 — o que a interrupção real faz
+
+O teste do executor prova que o upsert funciona. **Isso não prova atomicidade.**
+Montei 10 dias de histórico e injetei uma exceção na 5ª de 11 linhas da escrita:
+
+| | resultado |
+|---|---|
+| **com a correção** | arquivo original **intacto**: 10 linhas, todas JSON válido |
+| **com o `open("w")` antigo** | **4 de 11 linhas** — 6 dias evaporaram |
+
+O `.tmp` que sobra da tentativa falha é lixo detectável, não perda; o upsert
+seguinte funciona normal. `wc -l` e md5 dos 4 arquivos de `data/history/` idênticos
+antes e depois.
+
+Observação do revisor: `_append_jsonl` (linha 61) usa `open("a")`, que não trunca —
+e é **definido e nunca usado**. Código morto, não um segundo ponto de risco.
 
 ### 📌 `grep` não é verificação — a prova mais limpa disso veio do 178
 
