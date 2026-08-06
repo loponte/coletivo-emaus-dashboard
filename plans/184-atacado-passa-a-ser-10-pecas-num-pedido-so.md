@@ -306,6 +306,19 @@ Em `web/app-gestao.js`:
   if (CLI_ATACADO) partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
 ```
 
+**3c.** O **export CSV** do mesmo arquivo também lê os campos antigos. Troque as
+duas linhas (hoje 697-698):
+
+```js
+    ['Tipo', (c) => (c.pessoa_juridica ? 'PJ' : 'PF')],
+    ['Atacado', (c) => (c.atacado ? 'Sim' : 'Não')],
+```
+
+> Esta linha **não estava** na primeira versão deste plano — foi achada pelo
+> executor em 2026-08-06, seguindo a condição de PARADA que manda conferir todas
+> as ocorrências. Sem ela o arquivo baixado sai com "Tipo" sempre `PF` e "Atacado"
+> sempre `Não`: errado **em silêncio**, porque o CSV não quebra, só mente.
+
 **Verifique**: `node --check web/app-gestao.js` → exit 0, sem saída
 
 **Verifique também** que nenhum consumidor dos nomes antigos ficou para trás:
@@ -382,19 +395,41 @@ morde:
 
 ```bash
 # PROVA POR MUTAÇÃO (rode à mão, não faz parte do CI):
-#   troque em web/api/clientes.php o filtro por
-#     " AND ((c.tipo = 'PJ') OR (COALESCE(pecas.max_pecas_pedido,0) >= 6)) "
-#   e rode este script. O check "6 pedidos de 2 pecas = VAREJO" e o
-#   "PJ com 1 peca = VAREJO" TÊM de falhar. Se passarem, o teste é decorativo.
+#   Em web/api/clientes.php, reverta o CTE `pecas` para a forma ANTIGA — a que somava
+#   peças ENTRE pedidos —, mantendo o nome novo da coluna para o resto compilar:
+#
+#     pecas AS (
+#       SELECT p.cliente_id AS cid, SUM(i.quantidade) AS max_pecas_pedido
+#       FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+#       WHERE p.cancelado = 0
+#         AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+#         AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+#       GROUP BY p.cliente_id
+#     ),
+#
+#   Rode este script. TÊM de falhar os checks do cliente "6 pedidos de 2 peças":
+#   o `atacado` dele vira 1, o `max_pecas_pedido` vira 12, e ele passa a aparecer
+#   em `recorte=atacado`. Se passarem, o teste não exercita a agregação por pedido.
+#
+#   NÃO use "baixar o limiar para 6 + OR PJ" como mutação: ela mantém o CTE correto,
+#   então o cliente de 6 pedidos segue com max_pecas_pedido=2 e o defeito original
+#   NÃO é reintroduzido. Ela derruba a fronteira (9 peças) e o PJ, que é outra coisa.
 ```
 
 **Verifique**: `bash deploy/test-clientes-atacado.sh` → última linha
 `test-clientes-atacado: TODOS OS CHECKS PASSARAM`
 
 **Verifique a mutação** (obrigatório, não pule): aplique a mutação descrita
-acima, rode o script, confirme que **pelo menos 2 checks falham**, e desfaça a
-mutação. Se nenhum check falhar, o teste não testa nada — volte e conserte-o
-antes de seguir.
+acima — **reverter o CTE**, não mexer no limiar —, rode o script, confirme que os
+checks do cliente "6 pedidos de 2 peças" falham, e desfaça. Se nenhum falhar, o
+teste não testa nada: volte e conserte-o antes de seguir.
+
+> ⚠️ **Por que a mutação é no CTE e não no limiar** (aprendido ao executar este
+> plano em 2026-08-06): mexer no limiar do filtro deixa o CTE correto de pé, então
+> o cliente que compra pouco muitas vezes continua com `max_pecas_pedido` baixo e
+> nunca flipa. O defeito que este plano conserta **mora no `GROUP BY` do CTE** — é
+> lá que a mutação tem de bater. Uma mutação que não reintroduz o bug original dá
+> falsa confiança no teste.
 
 ### Passo 6: pôr o teste no CI
 

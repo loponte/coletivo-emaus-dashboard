@@ -131,6 +131,10 @@ E o CSV, `web/app-gestao.js:682`:
 - `web/app-gestao.js`
 - `web/app-metas.js`
 - `deploy/test-clientes-publico.sh` (criar)
+- `deploy/test-clientes-atacado.sh` — **migrar** as chamadas (passo 3e). O teste
+  que o plano 184 criou usa `?recorte=atacado`, e este plano tira esse valor de
+  circulação: sem a migração ele quebra, e quebra **em silêncio** (o filtro deixa
+  de ser aplicado e a lista vem inteira).
 - `.github/workflows/testes.yml`
 
 **Fora de escopo**:
@@ -229,7 +233,30 @@ E o nome do arquivo baixado (linha ~713) passa a refletir o público:
   const j = await fetch(`api/clientes.php?recorte=top&n=${METAS_TOP_N}&publico=${METAS_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
 ```
 
-**Verifique**: `grep -rn "recorte=atacado\|recorte: 'atacado'\|'atacado' : 'lista'" web/` → **nenhum resultado**
+**3e.** O teste `deploy/test-clientes-atacado.sh`, criado pelo plano 184, também é
+um chamador — e o mais fácil de esquecer, porque ele passa a **falhar em
+silêncio**: sem `recorte=atacado`, o endpoint cai na lista normal e devolve
+**todos** os clientes, então os checks de "NÃO inclui" acusam presença.
+
+Troque a chamada (hoje por volta da linha 144):
+
+```bash
+curl -s -b "PAINELSID=t184" "http://127.0.0.1:$PORT/api/clientes.php?publico=atacado&per=50" -o "$JA"
+```
+
+e o **texto** dos 7 checks que dizem `recorte=atacado` passa a dizer
+`publico=atacado` (é rótulo, mas rótulo mentiroso num teste é o que já custou
+caro neste repo). Não altere nenhum valor esperado — a resposta tem de continuar
+sendo exatamente `[101, 102]`.
+
+**Verifique**: `grep -c "recorte=atacado" deploy/test-clientes-atacado.sh` → `0`
+(o comentário de prova-por-mutação no fim do arquivo cita os checks pelo nome —
+atualize aqueles nomes também, senão ele aponta para checks que não existem mais)
+
+**Verifique**: `bash deploy/test-clientes-atacado.sh` → continua
+`TODOS OS CHECKS PASSARAM`, com a mesma quantidade de checks de antes
+
+**Verifique**: `grep -rn "recorte=atacado\|recorte: 'atacado'\|'atacado' : 'lista'" web/ deploy/` → **nenhum resultado**
 
 ### Passo 4: trocar o estado e os botões na aba Clientes
 
@@ -398,11 +425,13 @@ Em `.github/workflows/testes.yml`, no step dos testes shell, acrescente:
 
 - [ ] `php -l web/api/clientes.php` → sem erro
 - [ ] `node --check web/app-gestao.js && node --check web/app-metas.js` → exit 0
-- [ ] `grep -rn "recorte=atacado\|recorte: 'atacado'" web/` → nenhum resultado
+- [ ] `grep -rn "recorte=atacado\|recorte: 'atacado'" web/ deploy/` → nenhum resultado
 - [ ] `grep -rn "CLI_ATACADO" web/` → nenhum resultado (a variável foi substituída)
 - [ ] `bash deploy/test-clientes-publico.sh` → TODOS OS CHECKS PASSARAM
 - [ ] Mutação do passo 6 derruba o check do varejo (testado e desfeito)
-- [ ] `bash deploy/test-clientes-atacado.sh` → continua passando
+- [ ] `bash deploy/test-clientes-atacado.sh` → continua passando, **com o mesmo
+      número de checks de antes** (se algum sumiu, você apagou check em vez de
+      migrar a chamada)
 - [ ] `grep -c "test-clientes-publico.sh" .github/workflows/testes.yml` → 1
 - [ ] `git status` sem arquivo fora do escopo
 - [ ] Linha do 185 atualizada em `plans/README.md`
