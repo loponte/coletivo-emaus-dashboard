@@ -9,6 +9,143 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 184-198 — reunião 2026-08-06 + auditoria (escrito em 2026-08-06)
+
+Escrito contra o commit `28dc3f3`. **Nada foi implementado** — são 15 planos, e
+cada um é auto-contido.
+
+Origem: o operador mandou o áudio de uma reunião (`transcript painel.txt`) e um
+briefing derivado dele. Os planos **184-189** vêm do que ele pediu; os
+**190-198** vêm de uma auditoria `deep` do repositório feita na mesma sessão.
+Todos os achados foram conferidos abrindo o código citado e, quando possível,
+medidos no banco real.
+
+### Ordem recomendada e status
+
+| # | Plano | P | Esf. | Depende de | Status |
+|---|---|---|---|---|---|
+| 190 | O snapshot da loja para de servir PII a quem não vê cliente | **P0** | S | — | TODO |
+| 191 | Coleta degradada para de apagar medição boa | **P0** | M | — | TODO |
+| 192 | A série histórica é commitada mesmo quando a publicação falha | **P0** | S | 191 | TODO |
+| 184 | Atacado passa a ser 10 peças num pedido só | P1 | S | — | TODO |
+| 185 | Top 20 e inativos passam a poder ser só de varejo | P1 | S | **184** | TODO |
+| 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | TODO |
+| 188 | A meta de venda passa a existir no servidor, mês a mês | P1 | M | — | TODO |
+| 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | — | TODO |
+| 194 | O webhook de pedido para de aceitar entrega fora de ordem | P1 | S/M | — | TODO |
+| 195 | O `.htpasswd` aposentado sai do repositório | P1 | S | — | TODO |
+| 196 | A guarda do CI passa a vigiar credencial, e não só PII | P1 | S | — | TODO |
+| 187 | O cartão de meta mostra a meta primeiro | P2 | S | — | TODO |
+| 189 | O painel sugere produto por correlação de compra | P2 | L | 184, 186 | TODO |
+| 197 | Apagar ficha para de deixar apontamento órfão | P2 | S | — | TODO |
+| 198 | O Shopify parado sai do collector | P3 | S | — | TODO |
+
+Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo) | REJEITADO (com o motivo)
+
+### Dependências que importam
+
+- **185 → 184 é obrigatório.** O 185 usa `ATACADO_MIN_PECAS_PEDIDO` e o CTE
+  `pecas` na forma que o 184 deixa. Rodar antes produz um recorte de "varejo"
+  baseado na regra errada — que é justamente o que estamos consertando.
+- **192 depois do 191.** O 192 faz o histórico ser commitado sempre; sem a fusão
+  do 191, isso significaria versionar mais registros pela metade.
+- **189 por último** — e é o próprio operador quem manda: *"primeiro passo,
+  velho: pegar os clientes de geral (top 10, top 20, inativo). Matou isso aí,
+  deixou redondo, é entender o que esse cliente já comprou."*
+- **198 conflita com 191 e 193 no gate dos N testes** do `testes.yml`. O 191
+  acrescenta um teste (19→20), o 198 remove dois. Quem rodar por último **tem de
+  contar**, não assumir o número. É o 11º caso deste padrão neste repositório.
+
+### O que a reunião pediu, e o que foi medido
+
+**Atacado estava classificando errado.** O operador abriu o filtro e disse *"mas
+esse aqui não é cliente de atacado"*. A regra era `PJ OU ≥6 peças somadas no
+período`; a dele é `≥10 peças num único pedido`. Medido em `clientes.sqlite`:
+**3.336 clientes marcados hoje → 464 pela regra certa. 2.872 estavam errados
+(86%), e nenhum cliente novo entra.** Dos 387 PJ da base, 274 nunca fizeram um
+pedido de 10 peças.
+
+**Decisão do operador (2026-08-06)**: limiar **10**, e **PJ deixa de ser
+critério** — vira etiqueta informativa.
+
+**Por que ele pediu "top 20 de varejo".** Medido: **os 20 clientes do ranking
+atual são todos atacado** pela regra correta. Não aparece um varejista sequer.
+E dos 34.918 inativos, 34.459 são varejo e 459 atacado — hoje a tela não separa.
+
+**"E as metas de venda, onde que tá?"** Ele não achou porque não existem como
+dado: a meta anual é um `<input>` gravado no **localStorage do navegador**
+(`app-metas.js:21`). Cada pessoa vê uma meta diferente, e não há meta por mês —
+tudo sai de `anual ÷ 12`, numa loja em que o próprio painel avisa que
+"Out/Nov/Dez são os meses fortes". **Decisão do operador**: meta no servidor,
+**por mês**.
+
+**Localização.** O agregado por estado/cidade existe, mas na página **Metas**,
+sem período e sem descer até o cliente — e mostra "pedidos por estado", que ele
+recusou explicitamente (*"não é tantos pedidos por estado, eu quero saber quem
+são os clientes do estado"*). Cobertura do dado: 100% dos 70.646 pedidos têm
+estado, 27 UFs, 2.602 cidades.
+
+**Sugestão de produto.** Ele rejeitou o critério de ticket (*"não precisa"*) e
+pediu correlação. O dev levantou a dúvida certa — como associar sem olhar a
+estampa. **Não precisa de IA**: 17.050 clientes compraram ≥2 produtos distintos e
+a consulta roda em 0,15 s. O que decide a qualidade é ordenar por **lift**, não
+por contagem: para a Metanoia (a peça que ele citou), contagem devolve os
+campeões de venda (JESUS IS KING, TRINITY); lift devolve afinidade real (FEMININA
+ZION, **11×** mais provável). Com piso duplo — 30 compradores no total, 10 em
+comum — porque 1.566 dos 3.440 produtos têm menos de 10 compradores e para eles a
+resposta honesta é "ainda não dá para sugerir".
+
+**Metas (aparência).** "Inverteu metas": a meta vira o número grande em negrito,
+o realizado desce em vermelho, o selo "atrasado" fica vermelho (some o degrau
+âmbar) e a meta dividida cresce. Layout aprovado pelo operador em 2026-08-06.
+
+### O que a auditoria achou (conferido no código, medido no dado)
+
+| Achado | Evidência medida |
+|---|---|
+| **PII (190)** | `api/data.php:12` só checa `ACCESS['loja']`, que inclui `social` — papel que `GESTAO_SUB['clientes']` **exclui**. `loja.json` entrega 1.206 pedidos com nome/e-mail/CEP. Bônus: `pedidos`+`clientes` são **78% do payload** (1,26 MB de 1,6 MB) e **nenhuma tela viva os lê** — `app-gestao.js` usa só `produtos_index`. |
+| **Histórico (192)** | `coleta-diaria.yml:227` commita por último, só em sucesso — atrás da publicação por SFTP. `followers.jsonl`: **30 registros em 51 dias, 21 faltando (41%)**, em buracos de 3-4 dias seguidos. Dado que a API não devolve retroativo. |
+| **Coleta parcial (191)** | `account_reach.jsonl`: **24 de 30 registros** têm 2 das 4 chaves. `_upsert_daily` **substitui** sem comparar, então um retry no mesmo dia troca um registro completo por um degradado. |
+| **Janelas (193)** | `dashboard.json`: `{30d: 4780, 60d: 4780, 90d: 4780}`. `sum(gain_vals[-dias:])` fatia por **posição**, e a lista tem 30 elementos. A tela desenha os três (`app-organico.js:139`). O vizinho `liquido_por_janela` devolve `None` honestamente — um campo mente ao lado do outro. |
+| **Webhook (194)** | `clientes_db.php:311` grava `situacao` sem guarda de versão; o upsert de **produto**, 100 linhas acima, tem (`:205`). A LI entrega 3-5 mudanças por pedido e re-entrega em 5xx. `PEDIDO_PAGO_SQL` decide receita por `situacao`. |
+| **`.htpasswd` (195)** | Rastreado no git, 3 hashes de senha, Basic Auth aposentado (`.htaccess:2-3`), nenhum consumidor. ⚠️ O deploy **não apaga** no servidor: remoção é manual por SFTP. |
+| **Guarda (196)** | `checar-pii-no-git.sh:13` não tem padrão de credencial. Há chave de service account do GCP e token OAuth em `collector/`, protegidos só pelo glob `collector/*.json` — e `roteiros_claude.json` está **versionado apesar dele**, prova de que o `git add -f` acontece. |
+| **Ficha (197)** | `ficha.php:139` apaga sem cascata; `producao_apontamentos` não tem FK. `producao.php` soma a tabela inteira mas lista OPs com join — dois números da mesma tela param de fechar, e a meta do dia é rateada em cima deles. |
+| **Shopify (198)** | 3.139 linhas em 6 arquivos, **776 delas rodando no CI** a cada push. Zero importadores no pipeline. Migração PARADA desde 28/07/2026 (commit `3a589f4`). |
+
+### Considerados e REJEITADOS (para ninguém reauditar)
+
+- **Vazamento de PII para o papel `vendedor`** — o subagente reportou junto com
+  `social`. Falso: `vendedor` **está** em `GESTAO_SUB['clientes']`, então vê
+  cliente por design. Só `social` é vazamento.
+- **Prompt-injection via legenda do Instagram** (`llm.py:214/230/250` injetam
+  `caption` cru). As legendas são da própria marca e o pipeline não coleta
+  comentário de terceiro. Vira achado no dia em que comentário ou avaliação de
+  cliente forem coletados.
+- **A divergência `cancelado = 0` vs `PEDIDO_PAGO_SQL` em `api/clientes.php`** —
+  está documentada em `clientes.php:73-78` como decisão consciente do operador,
+  com o aviso "NÃO CONSERTAR SEM O OPERADOR". Não é achado.
+- **Mover o bloco "Por estado/cidade" da página Metas** — responde outra pergunta
+  (ticket médio por região) e tem outro público. O plano 186 **duplica em vez de
+  mover**, de propósito.
+- **Acrescentar `FOREIGN KEY` a `producao_apontamentos`** — o SQLite não permite
+  em tabela existente; exigiria recriar tabela de produção em banco vivo. A
+  cascata do 197 resolve com 3 linhas.
+- **Alinhar a regra de atacado do `collector/loja_analyze.py`** — alimenta só
+  `app-loja.js`, de página aposentada. O 184 deixa só um aviso.
+- **Secret scanning com ferramenta externa** (`gitleaks`/`trufflehog`) — o 196
+  resolve com 15 linhas de `grep`, sem dependência nova no CI.
+
+### Aberto, dependendo do operador
+
+- **194**: o payload de pedido da LI tem carimbo de versão? O plano tem dois
+  ramos e manda **PARAR** se a investigação for inconclusiva — guarda baseada em
+  campo que às vezes vem vazio descartaria pedido legítimo.
+- **195**: apagar `public_html/.htpasswd` por SFTP (o deploy não apaga) e pedir
+  rotação das 3 senhas onde tenham sido reusadas.
+- **198**: confirmar que a migração Shopify segue parada antes de apagar 3.139
+  linhas.
+
 ## ✅ LOTE 173-182 FECHADO — 10 de 10 no ar (2026-08-05)
 
 `main` em `c9d54cc`. PRs **#29 a #39** mesclados. Estado verificado por mim ao fechar:
