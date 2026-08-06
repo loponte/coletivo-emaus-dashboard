@@ -15,6 +15,16 @@ collector/*service-account*.json
 *-service-account.json
 gcp-*.json
 
+# Credenciais nomeadas (plano 196). O glob `collector/*.json` acima já as pega, mas
+# ele é largo demais para ser óbvio: `collector/roteiros_claude.json` está versionado
+# apesar de casar com ele (entrou por `git add -f`). Nome explícito = quem lê o
+# .gitignore vê o que é segredo, e a guarda do CI tem o que checar.
+# (collector/*service-account*.json já existe acima — não duplicado.)
+collector/*token*.json
+**/*.pem
+**/id_rsa
+**/id_ed25519
+
 # Clientes e Pedidos (exports manuais da Loja Integrada — PII, nunca versionar)
 collector/*.csv
 collector/*.xlsx
