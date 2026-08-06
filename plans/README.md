@@ -9,6 +9,54 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## ✅ LOTE 173-182 FECHADO — 10 de 10 no ar (2026-08-05)
+
+`main` em `c9d54cc`. PRs **#29 a #39** mesclados. Estado verificado por mim ao fechar:
+
+- **CI**: 6 runs consecutivos verdes
+- **Suíte**: 18/18, e o contador do workflow bate (18 = 18)
+- **Produção**: `login.php` → 200 com formulário; páginas → 302; `inc/` → 403; webhook → 401
+- **Deploys**: verdes, e desde o 176 todos passam por gate de sintaxe antes do mirror
+
+### 🔴 Duas ações que dependem do operador
+
+1. **Rotacionar a `ANTHROPIC_API_KEY`.** Ela está no cofre de secrets do repositório
+   (confirmado por `gh secret list`), sem nenhum workflow usá-la. O plano 180 impede
+   que volte a ser depositada — mas **não desfaz o tempo em que esteve lá**.
+2. **Re-copiar a skill** `docs/painel-atualiza.SKILL.md` para
+   `~/.claude/skills/painel-atualiza/`. O commit do 181 não atualiza a cópia
+   instalada, e é ela que o agente executa. Sem isso, ele continua lendo a versão
+   que manda refazer a coleta e afirma que o Actions está morto.
+
+### Dívidas registradas (decisão do operador, não falha)
+
+- Os 3 workflows que transportam segredo (`sync-config`, `diag-server`,
+  `update-session-config`) seguem com `StrictHostKeyChecking=no` — falta um secret
+  com a chave do host. `deploy/deploy-manual.sh:46` é o exemplar.
+- `deploy.yml` também não verifica o host (não transporta segredo, só publica).
+- Sem o cache do `loja_cache.json`, a coleta refaz ~1.444 GETs por run. **Observe a
+  coleta das 06:13** — se esbarrar em 429, a saída é cachear só o `catalog` (a PII
+  está em `items`, confirmei), o que é plano de código.
+- A guarda do `deploy-data.sh` continua conferindo só o bloco `ai`, nunca os números.
+- `inc/mailer.php` responde 409 em produção enquanto os outros includes respondem
+  403. Não é 500, não vaza conteúdo, o login funciona — e **não medi antes do
+  deploy**, então não afirmo que seja novo.
+
+### As 4 lições de método deste lote
+
+1. **Só a mutação prova.** Fazer um teste executar não prova que ele afirma algo — foi
+   assim que se descobriu que `test_loja_catalogo.py` testava a si mesmo.
+2. **`grep` não é verificação.** No 178, o mesmo `grep -c` deu 1 na versão correta e
+   na versão com bug. Onde o plano puder exigir um teste, exija.
+3. **Ler o `--help` antes de afirmar o que um comando faz.** O Step 3b do 181 pediu
+   um modo de reuso que não existe.
+4. **Ler a assinatura antes de mandar mudar um retorno.** O Step 3 do 178 mandou
+   devolver dict de uma função que retorna lista.
+
+As três últimas são erros meus, todos pegos pelos executores.
+
+---
+
 ## Lote 2026-08-05 (improve deep) — a auditoria profunda (173-181)
 
 Pedido do operador: *"pode criar os planos que precisar para arrumar toda essa
@@ -31,7 +79,7 @@ confirmei linha a linha viraram os 9 planos abaixo.
 | 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | ✅ **MESCLADO** · PR #36 · com **errata no Step 3** (erro do plano) |
 | 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #37 |
 | 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #35 |
-| 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | TODO |
+| 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | ✅ **MESCLADO** · PR #39 · com **errata no Step 3b** (erro do plano) |
 
 ### Ordem sugerida e por quê
 
