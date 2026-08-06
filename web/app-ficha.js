@@ -4,15 +4,6 @@
    Salvar/listar: servidor (window.__CSRF) ou localStorage como fallback.
    Carrega DEPOIS de app-shared.js (usa $, buildTopNav, bindShellControls, applyTheme, currentTheme). */
 
-// ---- aba Produção: etapas canônicas do acompanhamento (Plano 053). Mudou aqui,
-// muda também em FICHA_ETAPAS (api/ficha.php) — os dois lados precisam bater. ----
-const ETAPAS = [
-  ['corte',      'Corte',      'scissors'],
-  ['estamparia', 'Estamparia', 'stamp'],
-  ['costura',    'Costura',    'pen-tool'],
-  ['arremate',   'Arremate',   'sparkles'],
-  ['estoque',    'Estoque',    'package'],
-];
 // Plano 154: tons da paleta `brand` (claros o bastante para fundo preto davam ~2:1 sobre branco).
 const PRIO = { 1: ['Urgente', '#dc2626'], 2: ['Alta', '#b45309'], 3: ['Normal', '#6b7192'] };
 
@@ -675,12 +666,15 @@ function fmtWho(por) { return por ? esc(String(por).split('@')[0]) : ''; }
 
 function prodCard(f) {
   const proc = f.processo || {};
-  const doneCount = ETAPAS.filter(([k]) => proc[k]?.done).length;
+  // Plano 199: as etapas dependem da ficha (Walk tem 'Pedido finalizado' + 'Envio';
+  // DTF renomeia a Estamparia). `f.brand`/`f.dtf` vêm de api/ficha.php?action=list.
+  const etapas = etapasDaFicha(f);
+  const doneCount = etapas.filter(([k]) => proc[k]?.done).length;
   const concluida = f.status === 'concluida';
-  const nextIdx = ETAPAS.findIndex(([k]) => !proc[k]?.done);
+  const nextIdx = etapas.findIndex(([k]) => !proc[k]?.done);
   const [prioLabel, prioColor] = PRIO[f.prioridade] || PRIO[3];
 
-  const steps = ETAPAS.map(([k, label], i) => {
+  const steps = etapas.map(([k, label], i) => {
     const info = proc[k];
     const isDone = !!info?.done;
     const isNext = i === nextIdx && !isDone;
@@ -693,7 +687,7 @@ function prodCard(f) {
     const who = isDone ? `<span class="text-[9px] text-slate-500 leading-tight text-center">${fmtWho(info.por)}${info.ts ? ' · ' + dmd(info.ts) : ''}</span>` : '';
     const hasObs = !!(info && info.obs);
     const edit = `<button type="button" class="prod-edit text-[9px] inline-flex items-center gap-0.5 leading-tight cursor-pointer ${hasObs ? 'text-brand-amber hover:text-amber-300' : 'text-slate-600 hover:text-slate-300'}" data-id="${esc(f.id)}" data-etapa="${k}" aria-label="Editar data e observação da etapa ${esc(label)}" title="${hasObs ? esc(info.obs) : 'Adicionar data / observação'}"><i data-lucide="${hasObs ? 'sticky-note' : 'pencil'}" class="w-2.5 h-2.5"></i>${hasObs ? 'obs' : ''}</button>`;
-    const line = i < ETAPAS.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
+    const line = i < etapas.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
     return `<div class="flex flex-col items-center gap-1 w-16 shrink-0">
         <button type="button" class="prod-node w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold cursor-pointer ${circleCls}" data-id="${esc(f.id)}" data-etapa="${k}" title="${esc(label)}">${icon}</button>
         <span class="text-[9px] text-slate-400 text-center leading-tight">${esc(label)}</span>
@@ -708,14 +702,14 @@ function prodCard(f) {
   const aberta = PROD_ABERTAS.has(f.id);
   // fase = a última etapa marcada
   let fase = null;
-  ETAPAS.forEach(([k, label]) => { if (proc[k]?.done) fase = label; });
+  etapas.forEach(([k, label]) => { if (proc[k]?.done) fase = label; });
 
   const detalhe = aberta ? `
     <div class="mt-3 pt-3 border-t border-line space-y-3">
       <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
-      <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / ETAPAS.length * 100)}%"></div></div>
+      <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / etapas.length * 100)}%"></div></div>
       <div class="flex items-center justify-between">
-        <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
+        <p class="text-[10px] text-slate-500">${doneCount}/${etapas.length} etapas</p>
         ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
       </div>
     </div>` : '';
@@ -731,7 +725,7 @@ function prodCard(f) {
         <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
       </div>
       ${fase && !concluida ? `<span class="hidden sm:inline text-[10px] text-slate-400 shrink-0">${esc(fase)}</span>` : ''}
-      <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${doneCount}/${ETAPAS.length}</span>
+      <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${doneCount}/${etapas.length}</span>
       <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#0478570f' : prioColor + '0f'};color:${concluida ? '#047857' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
     </div>
     ${detalhe}
@@ -815,7 +809,7 @@ async function toggleEtapa(id, etapa) {
   } else {
     delete f.processo[etapa];
   }
-  f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+  f.status = statusDaFicha(f, f.processo);
   renderProdList();
 
   try {
@@ -824,7 +818,7 @@ async function toggleEtapa(id, etapa) {
     f.processo = d.processo; f.status = d.status;
   } catch (_) {
     f.processo = snap;
-    f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+    f.status = statusDaFicha(f, f.processo);
     setStatus('Erro ao atualizar etapa.');
   }
   renderProdList();
@@ -914,7 +908,7 @@ let ETAPA_EDIT = null;   // { id, etapa }
 function openEtapaModal(id, etapa) {
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
   const info = (f.processo || {})[etapa] || {};
-  const label = (ETAPAS.find(([k]) => k === etapa) || [null, etapa])[1];
+  const label = (etapasDaFicha(f).find(([k]) => k === etapa) || [null, etapa])[1];
   const done = !!info.done;
   ETAPA_EDIT = { id, etapa };
   $('modal-etapa-title').textContent = label;
@@ -935,7 +929,7 @@ async function openAjusteModal(id) {
   $('modal-ajuste-title').textContent = 'Ajustar — ' + fichaTitle(f);
   $('modal-ajuste-msg').classList.add('hidden');
   $('modal-ajuste-obs').value = '';
-  $('modal-ajuste-etapa').innerHTML = ETAPAS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
+  $('modal-ajuste-etapa').innerHTML = etapasDaFicha(f).map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
   $('modal-ajuste-grid').innerHTML = '<p class="text-sm text-slate-500 py-2">Carregando…</p>';
   $('modal-ajuste').classList.remove('hidden');
   lucide.createIcons();
