@@ -138,11 +138,11 @@ check "105: PJ com 1 peca = pessoa_juridica=1 (etiqueta, nao mais criterio)" "$(
 check "106: pedido cancelado de 20 pecas nao conta = Varejo"     "$(row "$J" 106 atacado)" "0"
 check "101/102/103/104/106: nao sao PJ (pessoa_juridica=0)"      "$(row "$J" 104 pessoa_juridica)" "0"
 
-# recorte=atacado -> só quem bate o critério novo. Compara a LISTA de cliente_id, não a
+# publico=atacado -> só quem bate o critério novo. Compara a LISTA de cliente_id, não a
 # contagem (uma contagem que batesse por acaso não provaria que são OS clientes certos).
 JA="$W/atacado.json"
-curl -s -b "PAINELSID=t184" "http://127.0.0.1:$PORT/api/clientes.php?recorte=atacado&per=50" -o "$JA"
-check "recorte=atacado: a lista inteira é exatamente [101, 102]" "$(python3 -c "
+curl -s -b "PAINELSID=t184" "http://127.0.0.1:$PORT/api/clientes.php?publico=atacado&per=50" -o "$JA"
+check "publico=atacado: a lista inteira é exatamente [101, 102]" "$(python3 -c "
 import json;d=json.load(open('$JA'))
 print(sorted(r['cliente_id'] for r in d['rows']))")" "[101, 102]"
 
@@ -154,12 +154,12 @@ in_atacado() { # json, cliente_id -> "1" ou "0"
 import json;d=json.load(open('$1'))
 print(1 if $2 in [r['cliente_id'] for r in d['rows']] else 0)"
 }
-check "recorte=atacado inclui 101 (10 pecas 1 pedido)"          "$(in_atacado "$JA" 101)" "1"
-check "recorte=atacado inclui 102 (12 pecas 1 pedido)"          "$(in_atacado "$JA" 102)" "1"
-check "recorte=atacado NAO inclui 103 (6 pedidos de 2 pecas)"   "$(in_atacado "$JA" 103)" "0"
-check "recorte=atacado NAO inclui 104 (9 pecas, fronteira)"     "$(in_atacado "$JA" 104)" "0"
-check "recorte=atacado NAO inclui 105 (PJ com 1 peca)"          "$(in_atacado "$JA" 105)" "0"
-check "recorte=atacado NAO inclui 106 (cancelado, 20 pecas)"    "$(in_atacado "$JA" 106)" "0"
+check "publico=atacado inclui 101 (10 pecas 1 pedido)"          "$(in_atacado "$JA" 101)" "1"
+check "publico=atacado inclui 102 (12 pecas 1 pedido)"          "$(in_atacado "$JA" 102)" "1"
+check "publico=atacado NAO inclui 103 (6 pedidos de 2 pecas)"   "$(in_atacado "$JA" 103)" "0"
+check "publico=atacado NAO inclui 104 (9 pecas, fronteira)"     "$(in_atacado "$JA" 104)" "0"
+check "publico=atacado NAO inclui 105 (PJ com 1 peca)"          "$(in_atacado "$JA" 105)" "0"
+check "publico=atacado NAO inclui 106 (cancelado, 20 pecas)"    "$(in_atacado "$JA" 106)" "0"
 
 if [ "$falhas" = 0 ]; then echo "test-clientes-atacado: TODOS OS CHECKS PASSARAM"; else echo "test-clientes-atacado: $falhas CHECK(S) FALHARAM"; exit 1; fi
 
@@ -179,8 +179,8 @@ if [ "$falhas" = 0 ]; then echo "test-clientes-atacado: TODOS OS CHECKS PASSARAM
 #   Rode este script. TÊM de falhar exatamente estes 4 checks:
 #     · "103: 6 pedidos de 2 pecas (12 no total) = Varejo"      (vem 1, esperado 0)
 #     · "103: nao soma entre pedidos (max_pecas_pedido = 2)"    (vem 12, esperado 2)
-#     · "recorte=atacado: a lista inteira é exatamente [101, 102]"  (vem [101,102,103])
-#     · "recorte=atacado NAO inclui 103 (6 pedidos de 2 pecas)"
+#     · "publico=atacado: a lista inteira é exatamente [101, 102]"  (vem [101,102,103])
+#     · "publico=atacado NAO inclui 103 (6 pedidos de 2 pecas)"
 #   Se algum deles passar, o teste não está exercitando a agregação por pedido.
 #
 #   NÃO use "baixar o limiar para 6 + OR PJ" como mutação: ela mantém o CTE correto,

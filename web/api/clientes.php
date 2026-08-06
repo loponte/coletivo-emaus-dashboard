@@ -1,11 +1,11 @@
 <?php
 /* api/clientes.php — clientes/pedidos do banco local (Plano 060/061), filtrado/
    ordenado/paginado no SERVIDOR (nunca manda o banco inteiro pro navegador).
-   GET ?recorte=lista|top20|atacado&inativo=1&busca=&de=YYYY-MM-DD&ate=YYYY-MM-DD
-       &sort=nome|total_gasto|total_pedidos|ultima_compra|dias_sem_comprar
+   GET ?recorte=lista|top|top20&publico=todos|varejo|atacado&inativo=1&busca=
+       &de=YYYY-MM-DD&ate=YYYY-MM-DD&sort=nome|total_gasto|total_pedidos|ultima_compra|dias_sem_comprar
        &dir=asc|desc&per=25&page=1
-   `inativo=1` é um filtro INDEPENDENTE de `recorte` — compõe (AND) com qualquer
-   aba, não é um 4º valor de recorte.
+   `inativo=1` e `publico` são filtros INDEPENDENTES de `recorte` — compõem (AND)
+   com qualquer forma de listagem, não são valores de `recorte` (Plano 185).
    Papel: gestao (mesma regra de api/loja_proxy.php — leitura). Somente leitura. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
@@ -64,6 +64,15 @@ $inativoOnly = !empty($_GET['inativo']);            // filtro INDEPENDENTE — c
 $isTop = ($recorte === 'top' || $recorte === 'top20');
 $n = ($recorte === 'top20') ? 20
    : (in_array((int)($_GET['n'] ?? 20), [10, 15, 20], true) ? (int)$_GET['n'] : 20);
+
+/* Plano 185 — PÚBLICO é dimensão separada de RECORTE.
+   `recorte` diz a FORMA da listagem (lista paginada ou Top N); `publico` diz QUEM
+   entra (todos, varejo, atacado). Estavam misturados: o valor `atacado` de `recorte`
+   ocupava o mesmo campo que `recorte=top`, e por isso "Top 20 de varejo" — que o operador
+   pediu na reunião de 2026-08-06 — era impossível de expressar.
+   Mesmo idioma do `inativo` logo acima: compõe (AND) com qualquer recorte. */
+$PUBLICOS = ['todos', 'varejo', 'atacado'];
+$publico = in_array($_GET['publico'] ?? '', $PUBLICOS, true) ? $_GET['publico'] : 'todos';
 
 $params = [':de' => $de, ':ate' => $ate];
 
@@ -138,8 +147,13 @@ if ($busca !== '') {
   }
   $params[':busca'] = '%' . $busca . '%';
 }
-if ($recorte === 'atacado') {
+/* O público entra como AND, então compõe com Top N e com "sem comprar há tempo".
+   `varejo` é a negação exata de `atacado` — o COALESCE cobre cliente sem nenhum
+   pedido (max_pecas_pedido NULL), que é varejo por definição, não "indefinido". */
+if ($publico === 'atacado') {
   $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) ";
+} elseif ($publico === 'varejo') {
+  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) <  {$minPecas}) ";
 }
 if ($inativoOnly) {
   // AND independente do recorte — dá pra ver, ex., "Top 20 que ficaram inativos".
@@ -202,6 +216,7 @@ $totais = [
   'receita_paga' => (float) $t['receita_paga'],
   'ticket'       => ((int) $t['pedidos']) > 0 ? round(((float) $t['receita']) / ((int) $t['pedidos']), 2) : 0.0,
   'lista_filtrada_por_periodo' => $filtraLista,
+  'publico'      => $publico,
 ];
 
 // página — statement independente (mesmo $cte, mesmo $whereExtra)

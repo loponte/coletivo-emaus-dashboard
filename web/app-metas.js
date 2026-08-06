@@ -18,6 +18,7 @@
 
 let METAS_DATA = null;        // cache do fetch único de api/metas.php
 let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
+let METAS_TOP_PUBLICO = 'varejo';   // Plano 185 — público do Top clientes, nasce em VAREJO
 const METAS_KEY = 'emaus-meta-anual';   // override manual da meta anual (localStorage) — MESMA chave da aba antiga
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
 /* Período livre (plano 162): ano · mês · intervalo. Nasce no mês corrente porque
@@ -361,13 +362,16 @@ function drawTop() {
         <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
         <h4 class="font-display font-semibold text-white text-sm">Top clientes — quem mais gastou</h4>
         <span class="ml-auto flex gap-1">
+          ${['varejo', 'atacado', 'todos'].map((p) => `<button data-topp="${p}" class="topp-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400 capitalize">${p}</button>`).join('')}
           ${[10, 15, 20].map((n) => `<button data-topn="${n}" class="topn-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400">${n}</button>`).join('')}
         </span>
       </div>
       <div id="metas-top-table"><p class="text-sm text-slate-500 py-2">Carregando…</p></div>
     </div>`;
   document.querySelectorAll('.topn-btn').forEach((b) => b.addEventListener('click', () => { METAS_TOP_N = +b.dataset.topn; paintTopNBtns(); fetchMetasTop(); }));
+  document.querySelectorAll('.topp-btn').forEach((b) => b.addEventListener('click', () => { METAS_TOP_PUBLICO = b.dataset.topp; paintTopPBtns(); fetchMetasTop(); }));
   paintTopNBtns();
+  paintTopPBtns();
   lucide.createIcons();
   fetchMetasTop();
 }
@@ -379,9 +383,16 @@ function paintTopNBtns() {
   });
 }
 
+function paintTopPBtns() {
+  document.querySelectorAll('.topp-btn').forEach((x) => {
+    const on = x.dataset.topp === METAS_TOP_PUBLICO;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+  });
+}
+
 async function fetchMetasTop() {
   const box = $('metas-top-table'); if (!box) return;
-  const j = await fetch(`api/clientes.php?recorte=top&n=${METAS_TOP_N}&sort=total_gasto&dir=desc`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  const j = await fetch(`api/clientes.php?recorte=top&n=${METAS_TOP_N}&publico=${METAS_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
   if (!box.isConnected) return;
   if (!j || j.ok === false) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar agora.</p>'; return; }
   const rows = j.rows || [];

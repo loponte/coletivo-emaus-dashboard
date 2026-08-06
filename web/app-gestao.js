@@ -209,8 +209,11 @@ function renderTab() {
    Fusão de Clientes+Vendas (reunião 2026-07-08): clique no cliente expande os pedidos dele
    (número+data); clique num pedido expande os itens. Nada filtra localmente — cada mudança de
    filtro/página/ordenação chama fetchClientes() no servidor (banco local SQLite, Plano 060/061). */
-let CLI_ATACADO = false;          // filtro Atacado (plano 160; era CLI_RECORTE, um toggle de string
-                                  // com um botão só e sem estado "Todos" visível na tela)
+/* Plano 185: era um booleano só de atacado. Virou público de 3 valores porque o
+   operador pediu "top 20 de varejo" e "inativos de varejo, não de atacado" —
+   varejo deixou de ser "o que sobra" e virou recorte de primeira classe. */
+let CLI_PUBLICO = 'todos';        // 'todos' | 'varejo' | 'atacado'
+let CLI_TOP_PUBLICO = 'varejo';   // público da seção Top 20 — nasce em VAREJO (ver passo 5)
 let CLI_TOTAIS = null;            // agregados do recorte, vindos do endpoint (plano 160)
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
@@ -238,7 +241,8 @@ async function fetchClientes() {
   CLI_EXPANDED = null; CLI_PED_EXPANDED = null;   // toda busca/filtro novo fecha qualquer drilldown aberto
   drawClientesTable();
   const qs = new URLSearchParams({
-    recorte: CLI_ATACADO ? 'atacado' : 'lista',
+    recorte: 'lista',
+    publico: CLI_PUBLICO,
     sort: CLI_SORT.key || 'ultima_compra',
     dir: CLI_SORT.dir === 1 ? 'asc' : 'desc',
     per: String(CLI_PER),
@@ -323,6 +327,7 @@ function renderClientes() {
       <div class="flex flex-wrap gap-2 items-center mb-2">
         <div class="glass inline-flex p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
           <button type="button" data-fil="todos"   class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Todos</button>
+          <button type="button" data-fil="varejo"  class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Varejo</button>
           <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Atacado</button>
           <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Sem comprar há tempo</button>
         </div>
@@ -335,10 +340,13 @@ function renderClientes() {
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
     </div>
     <div class="card rounded-2xl p-4 mt-3">
-      <div class="flex items-center gap-2 mb-3">
+      <div class="flex items-center gap-2 mb-3 flex-wrap">
         <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
-        <h3 class="font-display font-semibold text-white text-sm">Top 20 — quem mais gastou</h3>
+        <h3 id="cli-top20-titulo" class="font-display font-semibold text-white text-sm"></h3>
         <span class="text-[12px] text-slate-500">· sempre no histórico completo, independente dos filtros acima</span>
+        <span class="ml-auto flex gap-1">
+          ${['varejo', 'atacado', 'todos'].map((p) => `<button data-top20p="${p}" class="top20p-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400 capitalize">${p}</button>`).join('')}
+        </span>
       </div>
       <div id="cli-top20"></div>
     </div>`;
@@ -348,9 +356,9 @@ function renderClientes() {
      diferentes — um botão-interruptor sem estado "off" visível e um checkbox. */
   document.querySelectorAll('.cli-fil').forEach((b) => b.addEventListener('click', () => {
     const f = b.dataset.fil;
-    if (f === 'todos') { CLI_ATACADO = false; CLI_INATIVO = false; }
-    else if (f === 'atacado') CLI_ATACADO = !CLI_ATACADO;
-    else CLI_INATIVO = !CLI_INATIVO;
+    if (f === 'inativo') CLI_INATIVO = !CLI_INATIVO;
+    else if (f === 'todos') { CLI_PUBLICO = 'todos'; CLI_INATIVO = false; }
+    else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
   }));
   pintaCliFiltros();
@@ -365,9 +373,21 @@ function renderClientes() {
 
   $('cli-export').addEventListener('click', exportClientesCSV);
 
+  document.querySelectorAll('.top20p-btn').forEach((b) => b.addEventListener('click', () => {
+    CLI_TOP_PUBLICO = b.dataset.top20p; pintaTop20Btns(); fetchTop20();
+  }));
+  pintaTop20Btns();
+
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
+}
+
+function pintaTop20Btns() {
+  document.querySelectorAll('.top20p-btn').forEach((x) => {
+    const on = x.dataset.top20p === CLI_TOP_PUBLICO;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
+  });
 }
 
 /* Pinta os chips e ESCREVE a legenda a partir do estado (plano 160).
@@ -375,7 +395,11 @@ function renderClientes() {
    metade da confusão desta aba. O critério de "Atacado" só existia num title= de
    tooltip, e "inativo" não era explicado em lugar nenhum. */
 function pintaCliFiltros() {
-  const ativo = { todos: !CLI_ATACADO && !CLI_INATIVO, atacado: CLI_ATACADO, inativo: CLI_INATIVO };
+  const ativo = {
+    todos: CLI_PUBLICO === 'todos' && !CLI_INATIVO,
+    varejo: CLI_PUBLICO === 'varejo', atacado: CLI_PUBLICO === 'atacado',
+    inativo: CLI_INATIVO,
+  };
   document.querySelectorAll('.cli-fil').forEach((b) => {
     const on = !!ativo[b.dataset.fil];
     b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
@@ -383,7 +407,8 @@ function pintaCliFiltros() {
     b.setAttribute('aria-pressed', String(on));
   });
   const partes = [];
-  if (CLI_ATACADO) partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
+  if (CLI_PUBLICO === 'atacado') partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
+  if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
@@ -442,7 +467,10 @@ function desenhaCliPeriodo() {
 // Busca própria em recorte=top&n=20 por total_gasto desc — não reusa CLI_ROWS.
 async function fetchTop20() {
   const el = $('cli-top20'); if (!el) return;
-  const j = await fetch('api/clientes.php?recorte=top&n=20&sort=total_gasto&dir=desc', { cache: 'no-store' })
+  const rotulo = { varejo: 'de varejo', atacado: 'de atacado', todos: '' }[CLI_TOP_PUBLICO] || '';
+  const tt = $('cli-top20-titulo');
+  if (tt) tt.textContent = `Top 20 ${rotulo} — quem mais gastou`.replace('  ', ' ');
+  const j = await fetch(`api/clientes.php?recorte=top&n=20&publico=${CLI_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   if (!el.isConnected) return;
   if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 20 agora.</p>'; return; }
@@ -457,7 +485,7 @@ async function fetchTop20() {
   /* Avisar é mais barato — e mais honesto — do que fazer o Top 20 seguir o filtro:
      ele é um ranking HISTÓRICO por decisão do plano 066, e mudá-lo mudaria o que a
      seção significa. O defeito real era ignorar o filtro EM SILÊNCIO. */
-  const comFiltro = CLI_DE || CLI_ATE || CLI_ATACADO || CLI_INATIVO;
+  const comFiltro = CLI_DE || CLI_ATE || CLI_PUBLICO !== 'todos' || CLI_INATIVO;
   const aviso = comFiltro
     ? '<p class="text-[12px] text-brand-amber mb-2">Você tem filtros ativos na lista acima — este ranking não os usa.</p>' : '';
   el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm">
@@ -684,7 +712,7 @@ async function exportClientesCSV() {
   const per = 200;
   for (let page = 1; page <= 200; page++) {           // teto de segurança: 200×200 = 40.000 linhas
     const qs = new URLSearchParams({
-      recorte: CLI_ATACADO ? 'atacado' : 'lista', sort: CLI_SORT.key || 'ultima_compra',
+      recorte: 'lista', publico: CLI_PUBLICO, sort: CLI_SORT.key || 'ultima_compra',
       dir: CLI_SORT.dir === 1 ? 'asc' : 'desc', per: String(per), page: String(page),
     });
     if (CLI_INATIVO) qs.set('inativo', '1');
@@ -715,7 +743,7 @@ async function exportClientesCSV() {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `clientes-${CLI_ATACADO ? 'atacado' : 'lista'}${CLI_INATIVO ? '-inativos' : ''}.csv`;
+  a.href = url; a.download = `clientes-${CLI_PUBLICO}${CLI_INATIVO ? '-inativos' : ''}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
   btn.textContent = label; btn.disabled = false;
