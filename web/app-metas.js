@@ -79,16 +79,25 @@ function metaSelo(realizado, esperado) {
   const diff = realizado - esperado;
   const pct = esperado > 0 ? (diff / esperado * 100) : 0;
   const ok = diff >= 0;
-  const cor = ok ? C.green : (realizado >= esperado * 0.9 ? C.amber : C.red);
+  /* Plano 187 (operador, 2026-08-06): "o atrasado em vermelho". O degrau âmbar
+     de "atrasado mas acima de 90% do esperado" saiu — atrasado é atrasado, e a
+     porcentagem no próprio selo já diz o quão longe está. */
+  const cor = ok ? C.green : C.red;
   const sinal = diff >= 0 ? '+' : '−';
   return gesTag(`${ok ? 'adiantado' : 'atrasado'} ${sinal}${brl(Math.abs(diff))} · ${sinal}${Math.abs(pct).toFixed(0)}%`, cor);
 }
 
+/* Plano 187 — hierarquia invertida a pedido do operador (2026-08-06):
+   "inverteu metas para deixar em negrito maior, e o que foi feito hoje (...) em vermelho".
+   Antes o número grande era o REALIZADO e a meta era legenda cinza de 12px: a página
+   chamada Metas respondia "quanto vendi" em vez de "qual é o alvo". Agora a meta é o
+   número principal (24px, negrito) e o realizado vem logo abaixo, em vermelho, com o
+   rótulo explícito — sem o rótulo, dois valores em BRL empilhados viram adivinhação. */
 function metaCard(titulo, meta, realizado, esperado, contexto) {
   return `<div class="card rounded-2xl p-4">
     <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">${esc(titulo)}</div>
-    <div class="text-2xl font-display font-semibold text-white tnum">${brl(realizado)}</div>
-    <div class="text-[12px] text-slate-400 mt-0.5">meta ${brl(meta)}${contexto ? ' · ' + esc(contexto) : ''}</div>
+    <div class="text-2xl font-display font-bold text-white tnum">meta ${brl(meta)}</div>
+    <div class="text-lg font-display font-semibold text-brand-red tnum mt-0.5">${brl(realizado)} <span class="text-[12px] font-normal text-slate-500">feito${contexto ? ' · ' + esc(contexto) : ''}</span></div>
     <div class="mt-2">${metaSelo(realizado, esperado)}</div>
   </div>`;
 }
@@ -123,7 +132,7 @@ function drawMetas() {
     </div>
     <div class="card rounded-2xl p-4 mb-3">
       <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Como a meta se divide</div>
-      <p class="text-sm text-slate-300">Meta anual ${brl(anual)} ÷ 12 = <strong class="text-white">${brl(mMes)}/mês</strong> · ÷ ${METAS_SEM_MES} = <strong class="text-white">${brl(mSem)}/semana</strong> · ÷ ${diasMes} dias = <strong class="text-white">${brl(mDia)}/dia</strong>.</p>
+      <p class="text-lg text-slate-300">Meta anual ${brl(anual)} ÷ 12 = <strong class="text-white font-semibold">${brl(mMes)}/mês</strong> · ÷ ${METAS_SEM_MES} = <strong class="text-white font-semibold">${brl(mSem)}/semana</strong> · ÷ ${diasMes} dias = <strong class="text-white font-semibold">${brl(mDia)}/dia</strong>.</p>
       <p class="text-[12px] text-slate-500 mt-1">O selo compara o realizado com a fatia da meta esperada até agora (mês: dia ${diaMes} de ${diasMes}; a meta do dia é o alvo cheio do dia corrente).</p>
     </div>
     <div class="card rounded-2xl p-4">
