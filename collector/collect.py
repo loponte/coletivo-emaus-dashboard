@@ -1034,8 +1034,8 @@ def main() -> int:
         # Orgânico quebrado (ex.: token IG inválido/190) NÃO derruba Anúncios/Loja,
         # que têm credenciais próprias (Ads = System User durável). O dashboard.json
         # não é sobrescrito → mantém o último válido. O run sai 1 (alerta visível),
-        # mas o commit do daily.yml roda com if:always() e publica o que Anúncios/Loja
-        # tiverem atualizado.
+        # mas o commit de data/history/ no coleta-diaria.yml roda com if: always()
+        # (plano 192) e publica o que Anúncios/Loja tiverem atualizado.
         print(f"::error::ORGÂNICO falhou — {exc}", file=sys.stderr)
         print("  Token do Instagram inválido/expirado: gere um novo e atualize o "
               "secret INSTAGRAM_ACCESS_TOKEN (dashboard.json mantido; Anúncios/Loja seguem).",

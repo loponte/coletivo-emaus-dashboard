@@ -189,6 +189,53 @@ jobs:
           GA4_SA_JSON_B64: ${{ secrets.GA4_SA_JSON_B64 }}
         run: uv run collect.py --no-ai
 
+      # Plano 192 — ANTES de conferir a IA e ANTES de publicar, com if: always().
+      #
+      # Este step era o ÚLTIMO e sem `if:`, o que no Actions significa success(): ele
+      # só rodava se a conferência de IA E a publicação por SFTP tivessem passado.
+      # Resultado medido em 2026-08-06: followers.jsonl tinha 30 registros num intervalo
+      # de 51 dias — 21 dias perdidos, em buracos de 3 e 4 dias seguidos, o padrão de
+      # servidor fora do ar. É o ÚNICO dado do repositório que a API não devolve
+      # retroativo, e o runner é efêmero: o que não é commitado some com ele.
+      #
+      # A publicação continua podendo falhar, e continua deixando o job vermelho. O que
+      # muda é que o dia coletado deixa de depender dela para sobreviver.
+      #
+      # `always()` e não `success() || failure()`: queremos o commit até se o job for
+      # cancelado no meio (timeout do runner), que é justamente quando mais se perde.
+      - name: Commitar data/history/
+        if: always()
+        run: |
+          set -euo pipefail
+          git config user.name "emaus-dashboard-bot"
+          git config user.email "bot@coletivoemaus.com"
+          git add data/history
+          if git diff --staged --quiet; then
+            echo "Sem mudanças em data/history/ para commitar."
+          else
+            git commit -m "chore: coleta diária ($(date -u +%F))"
+            # Rebase + retry (plano 179): o checkout fixou o SHA no início do job e a
+            # publicação em produção já aconteceu no step anterior. Sem isto, qualquer
+            # commit que entre no main nesse meio-tempo faz o push falhar — o job fica
+            # vermelho DEPOIS de publicar e a linha do dia se perde se ninguém reparar,
+            # em dado que não dá para recoletar.
+            for tentativa in 1 2 3; do
+              if git push; then
+                echo "push ok na tentativa $tentativa"
+                break
+              fi
+              echo "push recusado — rebase e nova tentativa ($tentativa/3)"
+              git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || {
+                echo "::error::rebase falhou — conflito em data/history/ exige decisão humana"
+                exit 1
+              }
+              if [ "$tentativa" = "3" ]; then
+                echo "::error::push falhou 3 vezes"
+                exit 1
+              fi
+            done
+          fi
+
       # Segunda prova positiva, agora depois da coleta e antes de publicar: o
       # --no-ai devolve None, e _ai_a_gravar() deveria ter preservado o bloco
       # restaurado no passo acima. Se não preservou, falha ANTES de publicar.
@@ -220,38 +267,3 @@ jobs:
       # flag que ignora a guarda.
       - name: Publicar dados (deploy/deploy-data.sh)
         run: ./deploy/deploy-data.sh
-
-      # Roda por último e só se tudo antes teve sucesso (sem `if:` = default do
-      # Actions): se a coleta falhou, não existe histórico novo confiável para
-      # commitar.
-      - name: Commitar data/history/
-        run: |
-          set -euo pipefail
-          git config user.name "emaus-dashboard-bot"
-          git config user.email "bot@coletivoemaus.com"
-          git add data/history
-          if git diff --staged --quiet; then
-            echo "Sem mudanças em data/history/ para commitar."
-          else
-            git commit -m "chore: coleta diária ($(date -u +%F))"
-            # Rebase + retry (plano 179): o checkout fixou o SHA no início do job e a
-            # publicação em produção já aconteceu no step anterior. Sem isto, qualquer
-            # commit que entre no main nesse meio-tempo faz o push falhar — o job fica
-            # vermelho DEPOIS de publicar e a linha do dia se perde se ninguém reparar,
-            # em dado que não dá para recoletar.
-            for tentativa in 1 2 3; do
-              if git push; then
-                echo "push ok na tentativa $tentativa"
-                break
-              fi
-              echo "push recusado — rebase e nova tentativa ($tentativa/3)"
-              git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || {
-                echo "::error::rebase falhou — conflito em data/history/ exige decisão humana"
-                exit 1
-              }
-              if [ "$tentativa" = "3" ]; then
-                echo "::error::push falhou 3 vezes"
-                exit 1
-              fi
-            done
-          fi
