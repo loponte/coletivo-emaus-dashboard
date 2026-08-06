@@ -27,8 +27,8 @@ medidos no banco real.
 | 190 | O snapshot da loja para de servir PII a quem não vê cliente | **P0** | S | — | ✅ **APROVADO** — branch `advisor/190-recorte-pii-no-snapshot`, commit `dc6b751`. **Não mesclado.** |
 | 191 | Coleta degradada para de apagar medição boa | **P0** | M | — | ✅ **APROVADO** — branch `advisor/191-upsert-nao-regride`, commit `3c1c785`. **Não mesclado.** |
 | 192 | A série histórica é commitada mesmo quando a publicação falha | **P0** | S | 191 | ✅ **APROVADO** — branch `advisor/192-commit-history-sempre`, commit `419a425`. **Não mesclado.** |
-| 184 | Atacado passa a ser 10 peças num pedido só | P1 | S | — | TODO |
-| 185 | Top 20 e inativos passam a poder ser só de varejo | P1 | S | **184** | TODO |
+| 184 | Atacado passa a ser 10 peças num pedido só | P1 | S | — | ✅ **APROVADO** — `advisor/184-atacado-por-pedido`, commit `ae606fd`. **Não mesclado.** |
+| 185 | Top 20 e inativos passam a poder ser só de varejo | P1 | S | **184** | ✅ **APROVADO** — `advisor/185-publico-varejo-atacado`, commit `7099926` (em cima do 184). **Não mesclado.** |
 | 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | TODO |
 | 188 | A meta de venda passa a existir no servidor, mês a mês | P1 | M | — | TODO |
 | 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | — | TODO |

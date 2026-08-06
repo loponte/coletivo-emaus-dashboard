@@ -316,7 +316,21 @@ function pintaCliFiltros() {
 }
 ```
 
+**4e.** Ainda em `web/app-gestao.js`, dentro de `fetchTop20()`, há um uso de
+`CLI_ATACADO` **fora** de todos os pontos citados acima — o que monta o aviso de
+filtros ativos:
+
+```js
+  const comFiltro = CLI_DE || CLI_ATE || CLI_PUBLICO !== 'todos' || CLI_INATIVO;
+```
+
+> Este passo não existia na primeira versão do plano; foi achado na execução de
+> 2026-08-06. Sem ele o arquivo passa em `node --check` e **quebra na tela**:
+> `ReferenceError: CLI_ATACADO is not defined` quando o Top 20 desenha. Checagem
+> de sintaxe não pega variável inexistente — só o navegador pega.
+
 **Verifique**: `node --check web/app-gestao.js` → exit 0
+**Verifique**: `grep -c "CLI_ATACADO" web/app-gestao.js` → `0`
 
 ### Passo 5: dar ao Top 20 um seletor de público, começando em Varejo
 
@@ -426,7 +440,20 @@ Em `.github/workflows/testes.yml`, no step dos testes shell, acrescente:
 - [ ] `php -l web/api/clientes.php` → sem erro
 - [ ] `node --check web/app-gestao.js && node --check web/app-metas.js` → exit 0
 - [ ] `grep -rn "recorte=atacado\|recorte: 'atacado'" web/ deploy/` → nenhum resultado
-- [ ] `grep -rn "CLI_ATACADO" web/` → nenhum resultado (a variável foi substituída)
+      **em linha de CÓDIGO**. Comentário que cita o valor antigo como contexto
+      histórico é legítimo e deve FICAR — se o grep casar só dentro de um `/* */`,
+      `//` ou `#`, o critério está satisfeito. **Não reescreva nem apague
+      comentário para o número fechar**: este repositório já registrou dez casos
+      de "critério de grep que empurrou o executor a apagar a explicação", e a
+      explicação vale mais que o zero.
+- [ ] `grep -rn "CLI_ATACADO" web/` → nenhum resultado (mesma ressalva sobre comentário)
+- [ ] **`grep -rn "CLI_ATACADO" web/app-gestao.js` tem de dar zero MESMO em
+      `fetchTop20`** — há um uso fora dos pontos citados nos passos:
+      `const comFiltro = CLI_DE || CLI_ATE || CLI_ATACADO || CLI_INATIVO;`, que
+      monta o aviso "você tem filtros ativos". Troque por
+      `CLI_PUBLICO !== 'todos'`. `node --check` **não** pega isso: é
+      `ReferenceError` só em runtime, e a seção Top 20 quebra na tela sem erro de
+      sintaxe. (Achado na execução de 2026-08-06.)
 - [ ] `bash deploy/test-clientes-publico.sh` → TODOS OS CHECKS PASSARAM
 - [ ] Mutação do passo 6 derruba o check do varejo (testado e desfeito)
 - [ ] `bash deploy/test-clientes-atacado.sh` → continua passando, **com o mesmo
