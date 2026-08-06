@@ -93,6 +93,9 @@ _backup_singlepage/
 #   ele espelha só web/data/. Logo o git é a única cópia fora deste disco. 86 KB,
 #   append-only. Commite junto com a coleta.
 # (web/data/dashboard.json saiu daqui em 28/07 — ver o bloco de retratos lá em cima.)
+# Temporário da escrita atômica de _upsert_daily (plano 179) — nunca deve ficar no
+# disco depois de um upsert bem-sucedido; se sobrar (interrupção), não é para versionar.
+data/history/*.tmp
 
 # Fontes de design pesadas (PSD/PDF/variantes) — NÃO vão pro host público.
 # Só o PNG exportado que o app usa (ficha_walk_2026v2_plate.png) é versionado.

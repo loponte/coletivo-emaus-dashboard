@@ -234,5 +234,24 @@ jobs:
             echo "Sem mudanças em data/history/ para commitar."
           else
             git commit -m "chore: coleta diária ($(date -u +%F))"
-            git push
+            # Rebase + retry (plano 179): o checkout fixou o SHA no início do job e a
+            # publicação em produção já aconteceu no step anterior. Sem isto, qualquer
+            # commit que entre no main nesse meio-tempo faz o push falhar — o job fica
+            # vermelho DEPOIS de publicar e a linha do dia se perde se ninguém reparar,
+            # em dado que não dá para recoletar.
+            for tentativa in 1 2 3; do
+              if git push; then
+                echo "push ok na tentativa $tentativa"
+                break
+              fi
+              echo "push recusado — rebase e nova tentativa ($tentativa/3)"
+              git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || {
+                echo "::error::rebase falhou — conflito em data/history/ exige decisão humana"
+                exit 1
+              }
+              if [ "$tentativa" = "3" ]; then
+                echo "::error::push falhou 3 vezes"
+                exit 1
+              fi
+            done
           fi

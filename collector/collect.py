@@ -17,6 +17,7 @@ Uso:  uv run collect.py                       (coleta normal, IA via API Claude)
 from __future__ import annotations
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -64,16 +65,24 @@ def _append_jsonl(path: Path, record: dict) -> None:
 
 
 def _read_jsonl(path: Path) -> list[dict]:
+    """Lê o jsonl. Linha ilegível NÃO é descartada (plano 179): como o
+    _upsert_daily reescreve o arquivo com o que esta função devolveu, um `pass`
+    aqui apagava a linha corrompida em definitivo no run seguinte, sem aviso — em
+    dado que não dá para recoletar. Agora avisa alto e devolve um marcador que
+    preserva o texto original, para o arquivo continuar carregando o que houver.
+    """
     if not path.exists():
         return []
     out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = line.strip()
-        if line:
-            try:
-                out.append(json.loads(line))
-            except json.JSONDecodeError:
-                pass
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            print(f"  [history] {path.name}:{n} ilegível — PRESERVADA como está", file=sys.stderr)
+            out.append({"_raw": line})
     return out
 
 
@@ -82,14 +91,30 @@ def _today() -> str:
 
 
 def _upsert_daily(path: Path, record: dict) -> None:
-    """Append diário idempotente: substitui o registro de hoje se já existir."""
+    """Append diário idempotente: substitui o registro de hoje se já existir.
+
+    Escrita ATÔMICA (plano 179): `data/history/*.jsonl` é o único dado do repo que
+    NÃO dá para recoletar — a API do Instagram não devolve retroativo e o git é a
+    única cópia fora do disco. O `open("w")` truncava o arquivo ANTES de reescrever
+    linha a linha, então qualquer interrupção (queda do runner efêmero do Actions,
+    disco cheio, Ctrl-C) deixava o histórico pela metade. Agora escreve num
+    temporário no MESMO diretório e troca com os.replace, que é atômico — o
+    arquivo original só deixa de existir quando o novo já está completo em disco.
+    """
     existing = [r for r in _read_jsonl(path) if r.get("date") != record["date"]]
     existing.append(record)
     existing.sort(key=lambda r: r.get("date", ""))
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
         for r in existing:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            if "_raw" in r and len(r) == 1:
+                f.write(r["_raw"] + "\n")
+            else:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 # ---- etapas ------------------------------------------------------------------
