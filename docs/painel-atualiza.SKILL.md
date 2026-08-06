@@ -16,10 +16,8 @@ Atualiza a IA do Painel Emaús (dashboard.json, loja.json, ads.json) gerando as 
 diagnóstico, recomendações e roteiros aqui mesmo, no Claude Code (plano Max — sem custo por
 token), em vez de pagar a API Claude a cada run.
 
-**Esta skill é a ÚNICA coisa que atualiza os números do painel.** O `daily.yml` foi removido
-(decisão do operador, 27/07/2026) e o Actions está quebrado por billing — ninguém coleta
-sozinho. O passo 1 aqui não é "refrescar" um dado quase novo: é a coleta inteira de
-Instagram, GA4 e Meta Ads, do zero. Ela demora.
+**Esta skill gera o TEXTO de IA do painel** — diagnóstico, recomendações e roteiros.
+Os NÚMEROS já vêm do `coleta-diaria.yml`, que roda sozinho às 06:13 (BRT) e publica.
 
 **O que esta skill NÃO precisa atualizar:** pedido, produto, preço e estoque chegam por
 webhook da Loja Integrada direto no sqlite do host e já estão ao vivo no painel. As telas
@@ -67,6 +65,19 @@ ser zero.
    ```
    Isso escreve `collector/data/ai_prompts.json` com 3 entradas, uma por seção:
    `{"id": "organico"|"loja"|"ads", "instrucoes": "<prompt completo>", "voz": "<guia de voz ou vazio>", "schema": {<json schema>}}`.
+
+   O `--emit-ai` **sempre coleta** — é assim por desenho (`collect.py` linha 13: "coleta
+   + despeja os 3 prompts"). Não existe modo de reuso: os prompts são montados a partir
+   dos dados vivos, e `ai_prompts.json` não é artefato publicado. Quem NÃO coleta é o
+   `--apply-ai`, no passo 3.
+
+   Isso NÃO duplica o trabalho do CI: o `coleta-diaria.yml` das 06:13 publica os
+   NÚMEROS; esta skill gera o TEXTO, e precisa dos dados na mão para montar o prompt.
+   Sobre a coleta em si ser inofensiva para produção, ver "🔴 A coleta é segura para o
+   webhook" acima.
+
+   ⚠️ Mas evite rodar no mesmo dia em que o CI já rodou sem necessidade: os dois
+   escrevem `data/history/*.jsonl`, que é série acumulada e **não regenerável**.
 
 2. **Gerar as 3 respostas você mesmo.** Leia
    `/Users/mac/Documents/Emaus/Dashboard/collector/data/ai_prompts.json`. Para CADA
@@ -120,8 +131,10 @@ ser zero.
    ⚠️ **Não tente `git add web/data/*.json`.** Desde o PR #10 (28/07/2026) os retratos
    `dashboard.json`, `loja.json`, `ads.json`, `ga4.json` e `cupons.json` estão no `.gitignore`
    e destrackeados — o `git add` recusa, o commit sai vazio e a skill "termina bem" sem ter
-   publicado nada. Silencioso e fácil de não perceber. O `deploy.yml` também não salva:
-   o Actions está morto por billing, todo run dá `startup_failure`.
+   publicado nada. Silencioso e fácil de não perceber. O `deploy.yml` também não publica
+   `data/`: ele espelha `web/` para `public_html/` só quando o push toca `web/**`, e mesmo
+   assim não é o caminho de dado — é por isso que a publicação de dado tem que ser
+   `./deploy/deploy-data.sh`, aqui ou no `coleta-diaria.yml`.
 
 ## Notas
 
