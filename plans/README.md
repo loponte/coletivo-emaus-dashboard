@@ -18,15 +18,56 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 - **Produção**: `login.php` → 200 com formulário; páginas → 302; `inc/` → 403; webhook → 401
 - **Deploys**: verdes, e desde o 176 todos passam por gate de sintaxe antes do mirror
 
-### 🔴 Duas ações que dependem do operador
+### ✅ As duas ações do operador — resolvidas em 05/08/2026
 
-1. **Rotacionar a `ANTHROPIC_API_KEY`.** Ela está no cofre de secrets do repositório
-   (confirmado por `gh secret list`), sem nenhum workflow usá-la. O plano 180 impede
-   que volte a ser depositada — mas **não desfaz o tempo em que esteve lá**.
-2. **Re-copiar a skill** `docs/painel-atualiza.SKILL.md` para
-   `~/.claude/skills/painel-atualiza/`. O commit do 181 não atualiza a cópia
-   instalada, e é ela que o agente executa. Sem isso, ele continua lendo a versão
-   que manda refazer a coleta e afirma que o Actions está morto.
+1. **`ANTHROPIC_API_KEY` fora do cofre.** `gh secret list | grep -c ANTHROPIC` agora
+   devolve **0**. Ela estava lá quando este lote fechou; foi removida depois. O plano
+   180 impede que volte a ser depositada, mas **não desfaz o tempo em que esteve lá** —
+   a rotação continua sendo a decisão prudente.
+2. **Skill re-copiada** para `~/.claude/skills/painel-atualiza/`, e conferida: a
+   listagem do sistema voltou a mostrar a descrição correta.
+   ⚠️ **A cópia quebrou a skill na primeira tentativa** e isso virou o plano **183**:
+   `cp` na direção repo → instalada arrasta o comentário de espelho para o topo e
+   empurra o frontmatter YAML para baixo da linha 1; a skill perde nome e descrição.
+   O `diff` dizendo "IDÊNTICOS" **confirma o defeito em vez de pegá-lo**. Use
+   `tail -n +13`, e confira que `head -1` do arquivo instalado é `---`, não `<!--`.
+
+## ✅ Plano 183 — a automação do Mac não volta por acidente (2026-08-05)
+
+| # | Plano | P | Esforço | Risco | Status |
+|---|---|---|---|---|---|
+| 183 | O Mac não volta a coletar por acidente | P1 | S | BAIXO | ✅ **PR #41** · CI verde |
+
+**O que estava errado.** A coleta migrou para o Actions (06:13 BRT) e os plists
+*instalados* em `~/Library/LaunchAgents/` estão `.disabled` — mas os do **repositório**
+não estavam, e `automation/install.sh` existe para instalá-los e carregá-los. Três fatos
+medidos: o `daily.plist` tem **`RunAtLoad`**, então `install.sh` coletaria **na hora**;
+o agendamento 06:30/12:00/20:00 briga com o CI das 06:13 por `data/history/*.jsonl`,
+que é série acumulada e **não regenerável**; e um segundo job rodaria a cada 10 minutos.
+Nenhum workflow, script ou documento invoca `install.sh` — por isso P1 e não P0: é
+armadilha para o futuro, não incêndio.
+
+**O conserto.** Guarda no topo do `install.sh` (recusa por padrão, com o caminho de
+escape `EMAUS_LAUNCHD_SIM=1` documentado para o caso de o Actions cair de novo — e o
+lembrete de desativar o `schedule` antes), aviso dentro dos dois plists, o aviso de
+direção no espelho da skill, e `collector/test_automacao_desligada.py`.
+
+**Por que o teste não é decorativo.** Ele **executa** o script. Sob mutação (guarda
+deslocada para depois do `echo "copiando scripts"`), **duas das três asserções
+continuaram verdes** — o script ainda sai ≠ 0 e ainda menciona o Actions, só passou a
+fazer isso *depois de já ter agido*. Só `assert "copiando scripts" not in saida` pegou o
+defeito. Um teste que procurasse a palavra "desligado" no arquivo teria passado com o
+estrago feito.
+
+**Errata (erro do plano, não do executor).** O critério de pronto mandava conferir
+`tail -n +8` na skill — número calculado **antes** da edição que o próprio Step 3 manda
+fazer. O bloco novo tem 5 linhas e empurra o frontmatter para a **13**. O executor
+ajustou o comando documentado e **não** encurtou comentário nenhum para o número fechar.
+**É o décimo caso do mesmo padrão** — ver a lição sobre `grep -c` mais abaixo.
+
+**Achado extra do executor**, corrigido junto: o `testes.yml` anunciava "Rodar os 16
+testes" e falava do "17º" enquanto a guarda checava 18. Já estava defasado antes deste
+plano.
 
 ### Dívidas registradas (decisão do operador, não falha)
 
