@@ -42,6 +42,25 @@ const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND sit
  * antiga divergiu de collector/loja_analyze.py. */
 const ATACADO_MIN_PECAS_PEDIDO = 10;
 
+/* Pisos da sugestão por correlação (plano 189).
+ *
+ * Sem piso, "lift" premia coincidência: dois clientes que compraram as mesmas duas
+ * peças raras produzem afinidade infinita e uma recomendação que não se sustenta.
+ * Medido no banco real na época: dos 3.440 produtos com venda, 1.566 têm menos de 10
+ * compradores — para eles a resposta honesta da tela é "ainda não dá para sugerir",
+ * e não uma lista fraca com cara de recomendação.
+ *
+ * CORRELACAO_MIN_BASE  = quantos clientes o produto SUGERIDO precisa ter ao todo
+ * CORRELACAO_MIN_JUNTOS = quantos clientes precisam ter comprado OS DOIS
+ *
+ * Por que lift e não contagem: ordenar por nº de compradores em comum devolve os
+ * campeões de venda para QUALQUER produto clicado (medido: JESUS IS KING, TRINITY e
+ * SALVATION IS HERE apareciam no topo de tudo). Lift = P(Y|X) / P(Y) responde
+ * "quem levou X tem QUANTAS VEZES mais chance de levar Y do que um cliente qualquer",
+ * que é a pergunta que o operador fez na reunião de 2026-08-06. */
+const CORRELACAO_MIN_BASE   = 30;
+const CORRELACAO_MIN_JUNTOS = 10;
+
 function clientes_db(): ?PDO {
   static $pdo = null;
   static $tried = false;

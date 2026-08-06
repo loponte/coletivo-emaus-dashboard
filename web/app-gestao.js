@@ -205,6 +205,13 @@ function renderTab() {
    Metas. NÃO recrie aqui — seriam duas telas com o mesmo localStorage de meta
    anual (`emaus-meta-anual`), divergindo sem ninguém perceber. */
 
+/* ====================== SUGESTÃO POR CORRELAÇÃO (Plano 189) — api/correlacao.php.
+   Usada em DOIS pontos de entrada (o operador descreveu os dois na reunião de
+   2026-08-06): a aba Produtos ("quem comprou este também levou", 4a) e o
+   drilldown de cliente na aba Clientes ("sugestões para este cliente", 4b).
+   Sem IA: a associação sai de SQL (lift = P(Y|X)/P(Y), com piso duplo). ====================== */
+const CORRELACAO_NOTA = 'Sugestão por correlação de compra: quem levou esta peça levou aquela com mais frequência que a média. Não considera preço nem estampa.';
+
 /* ====================== CLIENTES & VENDAS (Plano 062) — banco local (api/clientes.php), ao vivo, com drilldown ======================
    Fusão de Clientes+Vendas (reunião 2026-07-08): clique no cliente expande os pedidos dele
    (número+data); clique num pedido expande os itens. Nada filtra localmente — cada mudança de
@@ -232,6 +239,7 @@ let CLI_FETCH_SEQ = 0;            // descarta resposta desatualizada (2 fetches 
 let CLI_EXPANDED = null;          // cliente_id com os pedidos abertos (só 1 por vez)
 let CLI_PED_EXPANDED = null;      // número do pedido aberto DENTRO do cliente expandido (só 1 por vez)
 const CLI_PEDIDOS_CACHE = new Map();   // cliente_id -> pedidos[] já buscados (evita refetch ao reabrir)
+const CLI_SUG_CACHE = new Map();  // cliente_id -> resposta de api/correlacao.php?cliente= (Plano 189, mesmo idioma do cache acima)
 let CLI_WEBHOOK = null;           // { ultimo, total } do webhook — frescor ao vivo (Plano 096)
 let _cliBuscaTimer = null;
 
@@ -298,6 +306,7 @@ async function fetchClientes() {
       if (pedidos.some((p) => p.numero === numeroAlvo)) CLI_PED_EXPANDED = numeroAlvo;
       drawClientesTable();
     });
+    fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
   }
   drawClientesTable();
 }
@@ -310,6 +319,16 @@ async function fetchPedidosDeCliente(cid) {
   const pedidos = (j && j.ok) ? j.pedidos : [];
   CLI_PEDIDOS_CACHE.set(cid, pedidos);
   return pedidos;
+}
+
+// Busca (e cacheia) as sugestões por correlação de UM cliente (Plano 189) — mesmo
+// idioma de fetchPedidosDeCliente, disparada junto no mesmo clique de abertura.
+async function fetchSugestoesDeCliente(cid) {
+  if (CLI_SUG_CACHE.has(cid)) return CLI_SUG_CACHE.get(cid);
+  const j = await fetch('api/correlacao.php?cliente=' + encodeURIComponent(cid), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  CLI_SUG_CACHE.set(cid, j);
+  return j;
 }
 
 // Shell da aba: calendário EM DESTAQUE + recortes (Top 20/Atacado, sem "Todos")
@@ -646,7 +665,7 @@ function drawClientesTable(estado) {
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
       <td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td></tr>`;
     if (!aberto) return main;
-    return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}</td></tr>`;
+    return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</td></tr>`;
   }).join('');
   // mobile: cards (md:hidden) — mesma fonte (CLI_ROWS), pares rótulo→valor em grid 2 col.
   const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
@@ -670,7 +689,7 @@ function drawClientesTable(estado) {
         ${par('Total gasto', brl(c.total_gasto))}
       </div>
     </div>`;
-    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}</div>` : '';
+    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</div>` : '';
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
   tbl.innerHTML = `<div class="md:hidden">${cards}</div>
@@ -692,7 +711,10 @@ function drawClientesTable(estado) {
     CLI_EXPANDED = abrindo ? cid : null;
     CLI_PED_EXPANDED = null;   // fecha qualquer pedido aberto do cliente anterior
     drawClientesTable();
-    if (abrindo) fetchPedidosDeCliente(cid).then(() => drawClientesTable());
+    if (abrindo) {
+      fetchPedidosDeCliente(cid).then(() => drawClientesTable());
+      fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
+    }
   }));
   tbl.querySelectorAll('.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();   // não fecha o cliente pai (a linha do pedido está DENTRO da linha do cliente)
@@ -759,6 +781,32 @@ function pedidosDoClienteHtml(cid) {
   // Bind do clique em .ped-row acontece em drawClientesTable via delegação —
   // ver nota logo abaixo desta função sobre por que isso não pode ser feito
   // aqui dentro (o HTML ainda não está no DOM neste ponto).
+}
+
+/* "Sugestões para este cliente" (Plano 189, 4b) — bloco fixo dentro do drilldown do
+   cliente, ao lado dos pedidos. Lê do cache (síncrono), mesmo idioma de
+   pedidosDoClienteHtml: fetchSugestoesDeCliente já populou (ou está populando) o
+   cache no clique de abertura da linha. Os 4 estados obrigatórios (não são enfeite —
+   são o que impede a tela de mentir): sem cache ainda / erro de rede / cliente sem
+   nenhuma compra / sem sugestão forte o bastante. */
+function sugestoesClienteHtml(cid) {
+  if (!CLI_SUG_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando sugestões…</p>';
+  const j = CLI_SUG_CACHE.get(cid);
+  if (!j || j.ok === false) return '<p class="text-xs text-brand-red py-2">Não consegui carregar as sugestões agora.</p>';
+  if (!j.ja_tem || !j.ja_tem.length) return '<p class="text-xs text-slate-500 py-2">Este cliente ainda não comprou nada.</p>';
+  if (!j.sugestoes || !j.sugestoes.length) {
+    return `<p class="text-[13px] font-semibold text-white mt-3 mb-1">Sugestões para este cliente</p>
+      <p class="text-xs text-slate-500 py-1">Nenhuma combinação forte o bastante apareceu.</p>`;
+  }
+  // Copy derivada do dado, nunca fixa — mesma regra do resto desta aba (ver
+  // o comentário de pintaCliFiltros, app-gestao.js:373-376).
+  const razao = (s) => `${nf(s.juntos)} de quem levou ${esc(s.porque)} também levou esta · ${s.lift.toFixed(1)}× mais provável que a média`;
+  const linhas = j.sugestoes.map((s) => `<li class="py-1.5 border-t border-line/40 first:border-0">
+      <span class="text-slate-200">${esc(s.produto)}</span>
+      <span class="block text-[11px] text-slate-500">${razao(s)}</span></li>`).join('');
+  return `<p class="text-[13px] font-semibold text-white mt-3 mb-1">Sugestões para este cliente</p>
+    <ul>${linhas}</ul>
+    <p class="text-[11px] text-slate-500 mt-2">${CORRELACAO_NOTA}</p>`;
 }
 
 // Nível 3: itens de UM pedido (qtd × produto + metadados). Modelo portado de
@@ -1247,11 +1295,49 @@ async function toggleProdutoParent(node, row) {
     vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
   }
   if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado ao vivo.</p>'; return; }
-  det.innerHTML = varTableRO(vars);
+  det.innerHTML = varTableRO(vars) + '<div class="prod-correl"></div>';
   const tot = vars.reduce((s, o) => s + (o._qtd || 0), 0);
   const totEl = node.querySelector('.es-tot');
   totEl.textContent = tot <= 0 ? 'esgotado' : nf(tot) + ' un';
   totEl.className = 'es-tot text-[11px] tnum w-20 text-right shrink-0 ' + (tot <= 0 ? 'text-brand-red' : 'text-slate-400');
+  carregarCorrelacaoProduto(row.nome, det.querySelector('.prod-correl'));   // Plano 189, 4a
+}
+
+/* "Quem comprou este também levou" (Plano 189, 4a): busca e desenha a correlação do
+   produto expandido em `el`. Também serve para o drill-down (clicar numa sugestão
+   abre a correlação DAQUELA peça, no mesmo lugar — passo 4a do plano). */
+async function carregarCorrelacaoProduto(nome, el) {
+  el.innerHTML = '<p class="text-xs text-slate-500 py-2 mt-2">Carregando sugestões…</p>';
+  const j = await fetch('api/correlacao.php?produto=' + encodeURIComponent(nome), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (!j || j.ok === false) { el.innerHTML = '<p class="text-xs text-brand-red py-2 mt-2">Não consegui carregar as sugestões agora.</p>'; return; }
+  el.innerHTML = correlacaoProdutoHtml(j);
+  el.querySelectorAll('.correl-row').forEach((tr) => tr.addEventListener('click', () => {
+    carregarCorrelacaoProduto(tr.dataset.produto, el);   // clique na linha: drill na sugestão
+  }));
+}
+
+// Estados obrigatórios (plano 189, passo 4): base pequena / sem combinação forte / lista normal.
+function correlacaoProdutoHtml(j) {
+  const nComp = (j.compradores || []).length;
+  const titulo = `<p class="text-[12px] text-slate-500 mt-3 mb-1.5">${nf(nComp)} pessoa${nComp === 1 ? '' : 's'} compraram este produto</p>`;
+  if (j.motivo === 'base_pequena') {
+    return titulo + '<p class="text-xs text-slate-500 py-1">Poucas pessoas compraram esta peça ainda — não dá para sugerir com confiança.</p>';
+  }
+  if (!j.sugestoes || !j.sugestoes.length) {
+    return titulo + '<p class="text-xs text-slate-500 py-1">Nenhuma combinação forte o bastante apareceu.</p>';
+  }
+  const rows = j.sugestoes.map((s) => `<tr class="correl-row border-t border-line/60 cursor-pointer hover:bg-ink-700/30" data-produto="${esc(s.produto)}">
+      <td class="py-1.5 pr-3 text-slate-200">${esc(s.produto)}</td>
+      <td class="py-1.5 pr-3 text-slate-300 tnum text-right">${nf(s.juntos)}</td>
+      <td class="py-1.5 pr-3 text-brand-cyan tnum text-right">${s.lift.toFixed(1)}×</td>
+      <td class="py-1.5 text-slate-400 tnum text-right">${nf(s.base)}</td></tr>`).join('');
+  return titulo + `<p class="text-[13px] font-semibold text-white mb-1.5">Quem comprou este também levou</p>
+    <table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-1.5 pr-3 font-medium">Produto</th><th class="pb-1.5 pr-3 font-medium text-right">Clientes em comum</th>
+      <th class="pb-1.5 pr-3 font-medium text-right">Afinidade</th><th class="pb-1.5 font-medium text-right">Total de compradores</th>
+    </tr></thead><tbody>${rows}</tbody></table>
+    <p class="text-[11px] text-slate-500 mt-2">${CORRELACAO_NOTA}</p>`;
 }
 
 // Tabela de variações SOMENTE LEITURA (Planos 051/050): tamanho · SKU · estoque · status.

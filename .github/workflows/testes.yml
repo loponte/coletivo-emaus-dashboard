@@ -100,6 +100,7 @@ jobs:
           bash deploy/test-clientes-atacado.sh
           bash deploy/test-clientes-publico.sh
           bash deploy/test-clientes-locais.sh
+          bash deploy/test-correlacao.sh
 
       # A guarda de PII existia desde o plano 139 e a ÚNICA menção a ela em todo o
       # repositório era o comentário de uso dentro do próprio script. O repo tem o
