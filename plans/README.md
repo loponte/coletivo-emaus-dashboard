@@ -2687,38 +2687,36 @@ que existiam e **nunca rodavam no CI**):
 
 **3. `.gitignore`** — 195, 196 e 198 acrescentam blocos distintos. Todos ficam.
 
-### 🚨 O GitHub Actions está TRAVADO (descoberto em 2026-08-06, ~20:30 UTC)
+### ⚠️ O Actions ficou fora do ar em 2026-08-06 — era INCIDENTE DO GITHUB
 
-Ao mesclar o lote, os workflows **dispararam mas não executam** — ficam em `queued`
-indefinidamente:
+Ao mesclar o lote, os workflows dispararam e ficaram em `queued` por mais de uma
+hora; o `deploy.yml` nem criou run. **Meu primeiro diagnóstico foi errado**: supus
+billing, por analogia com o episódio de 10/07–04/08 registrado em
+`actions-quebrado-billing`. O operador mostrou o painel de consumo — **90 de 3.000
+minutos usados, storage zerado, sem cobrança pendente** — o que derrubou a hipótese.
 
-- `testes.yml` do merge (`13f0768`): enfileirado às **20:33**, mais de uma hora sem sair da fila;
-- um `workflow_dispatch` manual: mesmo comportamento;
-- `deploy.yml`: **nem chegou a criar run** para o merge — o último deploy é de **05/08**.
+A causa real, confirmada em `githubstatus.com`: **`Actions: major_outage`**. Não era
+a conta, era o GitHub. O run do merge acabou saindo da fila e terminou como
+`cancelled`, com **zero steps executados** — assinatura de infraestrutura, não de
+teste reprovado. **Nada do lote foi reprovado pelo CI.**
 
-O Actions funcionava **hoje de manhã** (a coleta diária rodou às 11:32 com sucesso),
-então travou durante o dia. Este repositório já teve exatamente isso, e a causa foi
-**billing** (ver `actions-quebrado-billing`): plano ativo e uso zerado **não** provam
-que está ok — a única prova é disparar, e disparar hoje deixa na fila.
+**Lição** (vale para a próxima vez que o Actions parar): a nota
+`actions-quebrado-billing` diz que "uso $0 não prova que está ok, a única prova é
+disparar" — verdade, mas incompleta. Disparar prova que *não funciona*; **não diz
+por quê**. Antes de acusar billing, cheque `githubstatus.com/api/v2/components.json`
+— é uma requisição, sem autenticação, e distingue "o GitHub caiu" de "a sua conta
+foi bloqueada". Os dois sintomas são idênticos vistos de dentro.
 
-**O que isso quebra se não for destravado:**
+**Consequência prática enquanto durar o outage**: o `deploy.yml` não publica sozinho
+e a `coleta-diaria.yml` das 06:13 pode não rodar. O lote **já está no ar** — publiquei
+por `./deploy/deploy-manual.sh`, verificado em produção: `login.php` 200, páginas
+protegidas 302, `.htpasswd` 403, e `api/correlacao.php` / `api/metas_config.php`
+respondendo **401** (existem e exigem login).
 
-| | |
-|---|---|
-| `coleta-diaria.yml` (06:13 BRT) | o painel para de receber dado novo |
-| `deploy.yml` | código mesclado não chega em produção sozinho |
-| `testes.yml` | nada mais é validado no merge |
-
-**Contorno usado hoje**: publiquei por `./deploy/deploy-manual.sh`, que é o caminho
-manual documentado e independe do Actions. Verificado em produção: `login.php` 200,
-páginas protegidas 302, `.htpasswd` 403, e os endpoints novos do lote
-(`api/correlacao.php`, `api/metas_config.php`) respondendo **401** — existem e exigem
-login. **O lote está no ar.**
-
-**Ação do operador**: conferir o billing do GitHub Actions. Enquanto não destravar, a
-coleta diária precisa ser feita à mão (`cd collector && uv run collect.py --no-ai`,
-seguido de `./deploy/deploy-data.sh`) — e atenção ao aviso do README de não rodar no
-mesmo dia em que o CI rodou, para não duplicar escrita em `data/history/`.
+Se a coleta de amanhã não rodar, o contorno é manual:
+`cd collector && uv run collect.py --no-ai` e depois `./deploy/deploy-data.sh` —
+atenção ao aviso do README de não rodar no mesmo dia em que o CI rodou, para não
+duplicar escrita em `data/history/`.
 
 ### 🚨 O `.htpasswd` VOLTA sozinho se o 195 não for mesclado primeiro
 
