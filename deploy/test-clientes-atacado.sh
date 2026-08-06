@@ -164,7 +164,25 @@ check "recorte=atacado NAO inclui 106 (cancelado, 20 pecas)"    "$(in_atacado "$
 if [ "$falhas" = 0 ]; then echo "test-clientes-atacado: TODOS OS CHECKS PASSARAM"; else echo "test-clientes-atacado: $falhas CHECK(S) FALHARAM"; exit 1; fi
 
 # PROVA POR MUTAÇÃO (rode à mão, não faz parte do CI):
-#   troque em web/api/clientes.php o filtro por
-#     " AND ((c.tipo = 'PJ') OR (COALESCE(pecas.max_pecas_pedido,0) >= 6)) "
-#   e rode este script. O check "6 pedidos de 2 pecas = VAREJO" e o
-#   "PJ com 1 peca = VAREJO" TÊM de falhar. Se passarem, o teste é decorativo.
+#   Em web/api/clientes.php, reverta o CTE `pecas` para a forma ANTIGA — a que somava
+#   peças ENTRE pedidos —, mantendo o nome novo da coluna para o resto compilar:
+#
+#     pecas AS (
+#       SELECT p.cliente_id AS cid, SUM(i.quantidade) AS max_pecas_pedido
+#       FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+#       WHERE p.cancelado = 0
+#         AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+#         AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+#       GROUP BY p.cliente_id
+#     ),
+#
+#   Rode este script. TÊM de falhar exatamente estes 4 checks:
+#     · "103: 6 pedidos de 2 pecas (12 no total) = Varejo"      (vem 1, esperado 0)
+#     · "103: nao soma entre pedidos (max_pecas_pedido = 2)"    (vem 12, esperado 2)
+#     · "recorte=atacado: a lista inteira é exatamente [101, 102]"  (vem [101,102,103])
+#     · "recorte=atacado NAO inclui 103 (6 pedidos de 2 pecas)"
+#   Se algum deles passar, o teste não está exercitando a agregação por pedido.
+#
+#   NÃO use "baixar o limiar para 6 + OR PJ" como mutação: ela mantém o CTE correto,
+#   então o 103 segue com max_pecas_pedido=2 e o defeito original não é reintroduzido.
+#   Ela derruba 104 (fronteira) e 105 (PJ), que é outra coisa.
