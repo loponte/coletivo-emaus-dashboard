@@ -235,6 +235,14 @@ const CLI_PEDIDOS_CACHE = new Map();   // cliente_id -> pedidos[] já buscados (
 let CLI_WEBHOOK = null;           // { ultimo, total } do webhook — frescor ao vivo (Plano 096)
 let _cliBuscaTimer = null;
 
+/* Plano 186 — entrada por geografia (reunião 2026-08-06: "quem são os clientes
+   do estado/cidade", não vive só na página Metas). */
+let LOC_ROWS = [];          // linhas do nível corrente (estados ou cidades)
+let LOC_UF_ABERTA = null;   // UF expandida — só uma por vez, idioma de CLI_EXPANDED
+let LOC_CIDADES = [];       // cidades da UF aberta
+let CLI_UF = null;          // filtro geográfico aplicado À LISTA
+let CLI_CIDADE = null;
+
 async function fetchClientes() {
   const seq = ++CLI_FETCH_SEQ;
   CLI_LOADING = true;
@@ -252,6 +260,8 @@ async function fetchClientes() {
   if (CLI_BUSCA) qs.set('busca', CLI_BUSCA);
   if (CLI_DE) qs.set('de', CLI_DE);
   if (CLI_ATE) qs.set('ate', CLI_ATE);
+  if (CLI_UF) qs.set('uf', CLI_UF);
+  if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
   let j = null;
   try {
     const r = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' });
@@ -318,6 +328,14 @@ function renderClientes() {
     </div>
     <div id="cli-totais" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
     <p id="cli-criterio" class="text-[12px] text-slate-500 -mt-1 mb-3"></p>
+    <div class="card rounded-2xl p-4 mb-3">
+      <div class="flex items-center gap-2 mb-3">
+        <i data-lucide="map-pin" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">Por localização</h3>
+        <span class="text-[12px] text-slate-500">· clique num estado para ver as cidades, e numa cidade para filtrar os clientes abaixo</span>
+      </div>
+      <div id="cli-locais"></div>
+    </div>
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
@@ -336,6 +354,7 @@ function renderClientes() {
       </div>
       <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
+      <div id="cli-local-chip" class="mb-2"></div>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
     </div>
@@ -381,6 +400,7 @@ function renderClientes() {
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
+  fetchLocais().then((r) => { LOC_ROWS = r; drawLocais(); });
 }
 
 function pintaTop20Btns() {
@@ -459,6 +479,7 @@ function desenhaCliPeriodo() {
     else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
+    fetchLocais().then((r) => { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); });
   } });
   if (window.lucide) lucide.createIcons();
 }
@@ -495,6 +516,86 @@ async function fetchTop20() {
       <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+/* Plano 186. Duas chamadas rasas em vez de uma árvore inteira: a base tem 2.602
+   cidades e mandar todas de uma vez seria payload maior que a página. O período
+   e o público da lista NÃO entram aqui de propósito — esta tabela é o mapa da
+   base, e ela precisa continuar mostrando um estado mesmo quando o filtro atual
+   deixou a lista vazia. Se um dia isso confundir, a saída é anotar na tela, não
+   sincronizar os dois. */
+async function fetchLocais(uf) {
+  const qs = new URLSearchParams({ locais: '1' });
+  if (uf) qs.set('estado', uf);
+  if (CLI_DE) qs.set('de', CLI_DE);
+  if (CLI_ATE) qs.set('ate', CLI_ATE);
+  const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  return (j && j.ok) ? j.linhas : [];
+}
+
+/* Tabela "Por localização": nível 1 são os ESTADOS (LOC_ROWS); clicar expande as
+   CIDADES daquele estado (LOC_CIDADES) numa linha inline — mesmo idioma visual
+   do drilldown cliente→pedidos que já existe nesta aba
+   (`<tr class="bg-ink-700/20"><td colspan="…">`). Clicar numa cidade seta o
+   filtro geográfico da lista de clientes abaixo e rola até ela. */
+function drawLocais() {
+  const el = $('cli-locais'); if (!el) return;
+  if (!LOC_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados de localização no período.</p>'; return; }
+  const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
+  const linha = (r, nivel) => {
+    const attrs = nivel === 'estado' ? `data-uf="${esc(r.chave)}"` : `data-uf="${esc(r.estado)}" data-cidade="${esc(r.chave)}"`;
+    const cls = nivel === 'estado' ? 'loc-estado' : 'loc-cidade';
+    const aberto = nivel === 'estado' && LOC_UF_ABERTA === r.chave;
+    return `<tr class="${cls} border-t border-line cursor-pointer hover:bg-ink-700/30" ${attrs}>
+      <td class="py-2 pr-4 text-white">${nivel === 'estado' ? chevron(aberto) + ' ' : ''}${esc(r.chave)}</td>
+      <td class="py-2 pr-4 text-slate-300 tnum">${nf(r.clientes)}</td>
+      <td class="py-2 pr-4 text-slate-300 tnum">${nf(r.pedidos)}</td>
+      <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(r.receita)}</td></tr>`;
+  };
+  const body = LOC_ROWS.map((r) => {
+    const row = linha(r, 'estado');
+    if (LOC_UF_ABERTA !== r.chave) return row;
+    const cidadesBody = LOC_CIDADES.length
+      ? LOC_CIDADES.map((c) => linha(c, 'cidade')).join('')
+      : '<tr><td colspan="4" class="py-2 text-slate-500 text-sm">Carregando…</td></tr>';
+    return row + `<tr class="bg-ink-700/20"><td colspan="4" class="px-3 pb-2 pt-1">
+      <table class="w-full text-sm"><tbody>${cidadesBody}</tbody></table>
+    </td></tr>`;
+  }).join('');
+  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <th class="pb-2 pr-4 font-medium">Estado</th><th class="pb-2 pr-4 font-medium">Clientes</th>
+      <th class="pb-2 pr-4 font-medium">Pedidos</th><th class="pb-2 font-medium">Faturamento</th></tr></thead>
+    <tbody>${body}</tbody></table></div>`;
+  el.querySelectorAll('.loc-estado').forEach((tr) => tr.addEventListener('click', () => {
+    const uf = tr.dataset.uf;
+    if (LOC_UF_ABERTA === uf) { LOC_UF_ABERTA = null; LOC_CIDADES = []; drawLocais(); return; }
+    LOC_UF_ABERTA = uf; LOC_CIDADES = []; drawLocais();
+    fetchLocais(uf).then((rows) => { if (LOC_UF_ABERTA === uf) { LOC_CIDADES = rows; drawLocais(); } });
+  }));
+  el.querySelectorAll('.loc-cidade').forEach((tr) => tr.addEventListener('click', (e) => {
+    e.stopPropagation();
+    CLI_UF = tr.dataset.uf; CLI_CIDADE = tr.dataset.cidade;
+    CLI_PAGE = 1; fetchClientes();
+    const tbl = $('cli-table'); if (tbl) tbl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  lucide.createIcons();
+}
+
+// Chip removível do filtro geográfico aplicado à lista (Plano 186) — acima da
+// tabela de clientes, derivado do estado, nunca texto fixo.
+function drawCliLocalChip() {
+  const el = $('cli-local-chip'); if (!el) return;
+  const chipLocal = (CLI_UF || CLI_CIDADE)
+    ? `<button id="cli-local-limpar" class="cursor-pointer" title="Remover o filtro de local">
+         ${gesTag(`${esc(CLI_CIDADE || CLI_UF)} ✕`, C.blue)}</button>`
+    : '';
+  el.innerHTML = chipLocal;
+  const btn = $('cli-local-limpar');
+  if (btn) btn.addEventListener('click', () => {
+    CLI_UF = null; CLI_CIDADE = null; CLI_PAGE = 1; fetchClientes();
+  });
+}
+
 // Redesenha SÓ tabela+pager+contagem (o shell/calendário/botões já estão montados).
 // `estado`: undefined (normal) | 'awaiting' | 'erro'.
 function drawClientesTable(estado) {
@@ -503,6 +604,7 @@ function drawClientesTable(estado) {
   if ($('cli-count')) $('cli-count').textContent = CLI_LOADING ? '· carregando…' : `· ${nf(CLI_TOTAL)} no filtro`;
 
   drawCliTotais();
+  drawCliLocalChip();
 
   const tbl = $('cli-table');
   if (estado === 'awaiting') { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Banco de clientes ainda não publicado no servidor.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
@@ -719,6 +821,8 @@ async function exportClientesCSV() {
     if (CLI_BUSCA) qs.set('busca', CLI_BUSCA);
     if (CLI_DE) qs.set('de', CLI_DE);
     if (CLI_ATE) qs.set('ate', CLI_ATE);
+    if (CLI_UF) qs.set('uf', CLI_UF);
+    if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
     const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
     if (!j || !j.ok || !j.rows.length) break;
     rows.push(...j.rows);

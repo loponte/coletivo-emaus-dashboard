@@ -57,6 +57,63 @@ $offset = ($page - 1) * $per;
 
 $de  = trim((string)($_GET['de']  ?? '')); $de  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)  ? $de  : null;
 $ate = trim((string)($_GET['ate'] ?? '')); $ate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ate) ? $ate : null;
+
+/* Plano 186 — modo LOCAIS: a entrada por geografia da aba Clientes.
+   Reunião 2026-08-06: "quem são os clientes do estado", e a correção explícita
+   do operador — "não é tantos pedidos por estado, eu quero saber QUEM SÃO os
+   clientes". Por isso a métrica principal é COUNT(DISTINCT cliente_id), e não
+   contagem de pedidos como no bloco equivalente de api/metas.php.
+
+   Dois níveis, uma chamada cada: sem `estado` devolve os estados; com `estado`
+   devolve as cidades DAQUELE estado. Não devolvemos tudo de uma vez porque a base
+   tem 2.602 cidades — o payload único seria maior que a página inteira.
+
+   O período é honrado (api/metas.php ignora, e foi uma das reclamações). Mesma
+   validação por formato + bindValue do resto do arquivo. */
+if (!empty($_GET['locais'])) {
+  $ufFiltro = preg_match('/^[A-Za-z]{2}$/', (string)($_GET['estado'] ?? '')) ? strtoupper($_GET['estado']) : null;
+  $p = [':de' => $de, ':ate' => $ate];
+  $janela = " AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+              AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate) ";
+
+  if ($ufFiltro === null) {
+    $sql = "SELECT p.estado AS chave, NULL AS estado,
+                   COUNT(DISTINCT p.cliente_id) AS clientes,
+                   COUNT(*) AS pedidos, SUM(p.valor_total) AS receita
+            FROM pedidos p
+            WHERE p.cancelado = 0 AND p.estado IS NOT NULL AND p.estado <> '' $janela
+            GROUP BY p.estado ORDER BY clientes DESC";
+  } else {
+    $sql = "SELECT p.cidade AS chave, p.estado AS estado,
+                   COUNT(DISTINCT p.cliente_id) AS clientes,
+                   COUNT(*) AS pedidos, SUM(p.valor_total) AS receita
+            FROM pedidos p
+            WHERE p.cancelado = 0 AND p.estado = :uf AND p.cidade IS NOT NULL AND p.cidade <> '' $janela
+            GROUP BY p.cidade ORDER BY clientes DESC LIMIT 200";
+    $p[':uf'] = $ufFiltro;
+  }
+  $st = $pdo->prepare($sql);
+  foreach ($p as $k => $v) $st->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
+  $st->execute();
+  $linhas = [];
+  foreach ($st as $r) {
+    $linhas[] = ['chave' => $r['chave'], 'estado' => $r['estado'],
+                 'clientes' => (int)$r['clientes'], 'pedidos' => (int)$r['pedidos'],
+                 'receita' => (float)$r['receita']];
+  }
+  json_out(['ok' => true, 'nivel' => $ufFiltro === null ? 'estado' : 'cidade',
+            'estado' => $ufFiltro, 'linhas' => $linhas,
+            'de' => $de, 'ate' => $ate]);
+  exit;
+}
+
+/* Plano 186 — validações do recorte geográfico da LISTA (passo 2). `cidade` é
+   texto livre (acento, espaço, hífen) então não dá para validar por regex
+   estreita — vai sempre por bindValue, nunca concatenada. Mesmo tratamento que
+   `:busca` já recebe neste arquivo. */
+$ufLista     = preg_match('/^[A-Za-z]{2}$/', (string)($_GET['uf'] ?? '')) ? strtoupper($_GET['uf']) : null;
+$cidadeLista = trim((string)($_GET['cidade'] ?? '')); $cidadeLista = $cidadeLista !== '' ? $cidadeLista : null;
+
 $busca   = trim((string)($_GET['busca'] ?? ''));
 $recorte = (string)($_GET['recorte'] ?? 'lista');   // lista | top | top20 | atacado
 $inativoOnly = !empty($_GET['inativo']);            // filtro INDEPENDENTE — compõe (AND) com qualquer recorte
@@ -160,6 +217,19 @@ if ($inativoOnly) {
   $whereExtra .= " AND (agg.ultima_compra IS NULL
                         OR CAST(julianday('now') - julianday(agg.ultima_compra) AS INTEGER) >= 60) ";
 }
+/* Plano 186 — recorte geográfico da LISTA. É o que liga a tabela de localização
+   à tabela de clientes: clicar numa cidade seta estes dois parâmetros.
+   O critério é "tem pedido entregue ali", não "o cadastro diz que mora ali": o
+   EXISTS olha `pedidos`, a mesma fonte da agregação do modo `locais` acima. Usar
+   `clientes.cidade` (o cadastro) daria números diferentes dos da tabela de cima,
+   e duas contagens divergentes na mesma tela é o defeito que o plano 160 já
+   teve de consertar nesta aba. */
+if ($ufLista !== null || $cidadeLista !== null) {
+  $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pg WHERE pg.cliente_id = c.id AND pg.cancelado = 0 ";
+  if ($ufLista !== null)     { $whereExtra .= " AND pg.estado = :ufl "; $params[':ufl'] = $ufLista; }
+  if ($cidadeLista !== null) { $whereExtra .= " AND pg.cidade = :cidl "; $params[':cidl'] = $cidadeLista; }
+  $whereExtra .= " ) ";
+}
 
 /* Plano 160 — DECISÃO DO OPERADOR (2026-08-03): o período passa a filtrar a LISTA.
  *
@@ -253,5 +323,6 @@ $wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHE
 
 json_out(['ok' => true, 'total' => $total, 'rows' => $rows, 'page' => $page, 'per' => $per,
           'totais' => $totais,
+          'local' => ['uf' => $ufLista, 'cidade' => $cidadeLista],
           'range' => ['min' => $range['mn'] ?? null, 'max' => $range['mx'] ?? null, 'de' => $de, 'ate' => $ate],
           'webhook' => ['ultimo' => $wh['ult'] ?? null, 'total' => (int)($wh['n'] ?? 0)]]);
