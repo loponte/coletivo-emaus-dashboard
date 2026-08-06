@@ -3,21 +3,16 @@
 Sem este bloco __main__ o arquivo saía com código 0 SEM executar asserção nenhuma:
 o CI roda `uv run <arquivo>`, que só executa o topo do módulo. Ficou assim por
 4 dos 15 testes da suíte, e o job reportava "15/15 passaram" (plano 177).
+
+Este teste chama `collect.catalogo_enxuto` — a função REAL de produção. Até o
+plano 182 ele mantinha uma cópia local da regra (`_emitir`, "espelha o bloco de
+emissão") e por isso passava verde mesmo com o código real vazando PII: a mutação
+que acrescentava `clientes` ao dicionário de run_loja não o derrubava. Se você
+sentir vontade de recriar um helper que "espelha" produção aqui, não faça — chame
+o original.
 """
-import json, tempfile, pathlib
+import json
 import collect
-
-
-def _emitir(body, tmp):
-    """Espelha o bloco de emissão do run_loja: só produtos_index+estoque."""
-    out = {"generated_at": "2026-01-01T00:00:00-03:00", "status": "ok",
-           "account": {"x": 1}, **body, "ai": None}
-    collect._write_json(tmp / "loja_catalogo.json", {
-        "generated_at": out["generated_at"], "status": "ok",
-        "produtos_index": body.get("produtos_index", []),
-        "estoque": body.get("estoque", {}),
-    })
-    return json.loads((tmp / "loja_catalogo.json").read_text())
 
 
 def test_catalogo_nao_tem_pii():
@@ -30,8 +25,7 @@ def test_catalogo_nao_tem_pii():
         "pedidos": [{"cliente_nome": "FULANO", "email": "x@y.com", "cep": "01000-000",
                      "cidade": "SP", "estado": "SP"}],
     }
-    with tempfile.TemporaryDirectory() as d:
-        cat = _emitir(body, pathlib.Path(d))
+    cat = collect.catalogo_enxuto(body, "2026-01-01T00:00:00-03:00")
     assert set(cat.keys()) >= {"produtos_index", "estoque"}
     assert cat["produtos_index"] and cat["estoque"]
     proibidas = {"clientes", "clientes_inativos", "pedidos"}
