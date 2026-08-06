@@ -6,8 +6,10 @@
    NUNCA gate por current_user()/role_can()/csrf_check aqui (público por design). */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
-// Etapas + encarregados. ESPELHO de FICHA_ETAPAS (api/ficha.php) e ETAPAS
-// (app-ficha.js). Mudou etapa lá, muda aqui. (Plano 103 removeu 'entrega'.)
+// Etapas + encarregados aceitos pelo bipe do QR. (Plano 103 removeu 'entrega'.)
+// Plano 199: a lista da FICHA passou a depender da marca/DTF (etapas_da_ficha(),
+// inc/etapas.php) — mas a tela do QR e esta validação continuam com a lista fixa
+// de 5 etapas. Convergir os dois é o Plano 200.
 const OP_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
 const OP_ENCARREGADOS = [
   'corte'      => 'Marcílio',
