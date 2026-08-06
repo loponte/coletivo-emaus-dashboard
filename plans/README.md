@@ -9,6 +9,54 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## ✅ LOTE 173-182 FECHADO — 10 de 10 no ar (2026-08-05)
+
+`main` em `c9d54cc`. PRs **#29 a #39** mesclados. Estado verificado por mim ao fechar:
+
+- **CI**: 6 runs consecutivos verdes
+- **Suíte**: 18/18, e o contador do workflow bate (18 = 18)
+- **Produção**: `login.php` → 200 com formulário; páginas → 302; `inc/` → 403; webhook → 401
+- **Deploys**: verdes, e desde o 176 todos passam por gate de sintaxe antes do mirror
+
+### 🔴 Duas ações que dependem do operador
+
+1. **Rotacionar a `ANTHROPIC_API_KEY`.** Ela está no cofre de secrets do repositório
+   (confirmado por `gh secret list`), sem nenhum workflow usá-la. O plano 180 impede
+   que volte a ser depositada — mas **não desfaz o tempo em que esteve lá**.
+2. **Re-copiar a skill** `docs/painel-atualiza.SKILL.md` para
+   `~/.claude/skills/painel-atualiza/`. O commit do 181 não atualiza a cópia
+   instalada, e é ela que o agente executa. Sem isso, ele continua lendo a versão
+   que manda refazer a coleta e afirma que o Actions está morto.
+
+### Dívidas registradas (decisão do operador, não falha)
+
+- Os 3 workflows que transportam segredo (`sync-config`, `diag-server`,
+  `update-session-config`) seguem com `StrictHostKeyChecking=no` — falta um secret
+  com a chave do host. `deploy/deploy-manual.sh:46` é o exemplar.
+- `deploy.yml` também não verifica o host (não transporta segredo, só publica).
+- Sem o cache do `loja_cache.json`, a coleta refaz ~1.444 GETs por run. **Observe a
+  coleta das 06:13** — se esbarrar em 429, a saída é cachear só o `catalog` (a PII
+  está em `items`, confirmei), o que é plano de código.
+- A guarda do `deploy-data.sh` continua conferindo só o bloco `ai`, nunca os números.
+- `inc/mailer.php` responde 409 em produção enquanto os outros includes respondem
+  403. Não é 500, não vaza conteúdo, o login funciona — e **não medi antes do
+  deploy**, então não afirmo que seja novo.
+
+### As 4 lições de método deste lote
+
+1. **Só a mutação prova.** Fazer um teste executar não prova que ele afirma algo — foi
+   assim que se descobriu que `test_loja_catalogo.py` testava a si mesmo.
+2. **`grep` não é verificação.** No 178, o mesmo `grep -c` deu 1 na versão correta e
+   na versão com bug. Onde o plano puder exigir um teste, exija.
+3. **Ler o `--help` antes de afirmar o que um comando faz.** O Step 3b do 181 pediu
+   um modo de reuso que não existe.
+4. **Ler a assinatura antes de mandar mudar um retorno.** O Step 3 do 178 mandou
+   devolver dict de uma função que retorna lista.
+
+As três últimas são erros meus, todos pegos pelos executores.
+
+---
+
 ## Lote 2026-08-05 (improve deep) — a auditoria profunda (173-181)
 
 Pedido do operador: *"pode criar os planos que precisar para arrumar toda essa
@@ -22,15 +70,16 @@ confirmei linha a linha viraram os 9 planos abaixo.
 
 | Plano | Título | Prioridade | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
-| 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **EXECUTADO E APROVADO** · PR #30 (draft, aguarda merge) |
-| 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | TODO |
-| 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | TODO |
-| 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | TODO |
-| 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | TODO |
-| 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | TODO |
-| 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | TODO |
-| 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | TODO |
-| 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | TODO |
+| 173 | O webhook nunca apaga os itens de um pedido sem ter com que substituí-los | **P1** | S | BAIXO | — | ✅ **NO AR** · PR #30 mesclado, deploy verde em `a295f1a` |
+| 174 | As fronteiras de papel param de vazar (PII, token de escrita, IP forjável) | **P1** | M | MÉDIO | — | ✅ **NO AR** · PR #33 mesclado, deploy verde em `5d5e61e` |
+| 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | ✅ **NO AR** · PR #31 · operador confirmou o e-mail · deploy verde em `47d20f8` |
+| 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #34 · CI verde em `57099a6` |
+| 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #32 · CI verde em `a5a9055` · gerou o **182** |
+| **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | 177 | ✅ **MESCLADO** · PR #38 · nasceu da mutação do 177 |
+| 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | ✅ **MESCLADO** · PR #36 · com **errata no Step 3** (erro do plano) |
+| 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #37 |
+| 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #35 |
+| 181 | A documentação para de mandar fazer à mão o que já é automático | P2 | S | BAIXO | — | ✅ **MESCLADO** · PR #39 · com **errata no Step 3b** (erro do plano) |
 
 ### Ordem sugerida e por quê
 
@@ -63,6 +112,201 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### ✅ O 182, provado no formato antes/depois — e a ironia do meu 9º `grep` errado
+
+Mutei o código **real de produção** nas duas versões:
+
+| versão | mutação | teste |
+|---|---|---|
+| **antes** (com a cópia `_emitir`) | `clientes` no dict de `run_loja` | **VERDE** — o vazamento passava |
+| **depois** (plano 182) | a mesma mutação em `catalogo_enxuto` | **VERMELHO** — `vazou chave de PII: {'clientes'}` |
+
+**A ironia**: o plano 182 foi escrito por mim **hoje, já sabendo** do padrão dos
+critérios `grep` errados — e ainda assim errou **três** deles (`catalogo_enxuto(body`,
+`_emitir`, `collect.catalogo_enxuto`), todos pela mesma causa: o docstring que o
+próprio plano manda colar cita os nomes em prosa.
+
+Ou seja: **avisar o executor funcionou** (ele reportou em vez de adaptar, nas 9
+ocorrências), mas o conserto de fundo — escrever critérios que não se auto-violam —
+eu não apliquei nem ao plano que escrevi ciente do problema. A conclusão prática
+está registrada acima: prefira exigir **um teste** a exigir um `grep`.
+
+### 🔬 A prova de atomicidade do 179 — o que a interrupção real faz
+
+O teste do executor prova que o upsert funciona. **Isso não prova atomicidade.**
+Montei 10 dias de histórico e injetei uma exceção na 5ª de 11 linhas da escrita:
+
+| | resultado |
+|---|---|
+| **com a correção** | arquivo original **intacto**: 10 linhas, todas JSON válido |
+| **com o `open("w")` antigo** | **4 de 11 linhas** — 6 dias evaporaram |
+
+O `.tmp` que sobra da tentativa falha é lixo detectável, não perda; o upsert
+seguinte funciona normal. `wc -l` e md5 dos 4 arquivos de `data/history/` idênticos
+antes e depois.
+
+Observação do revisor: `_append_jsonl` (linha 61) usa `open("a")`, que não trunca —
+e é **definido e nunca usado**. Código morto, não um segundo ponto de risco.
+
+### 📌 `grep` não é verificação — a prova mais limpa disso veio do 178
+
+Ao mutar o `collect.py` de volta ao estado com bug, o critério
+`grep -c 'dash = {}'` deu **1 nas duas versões** — porque no código original a
+linha existe, só que **dentro do `except`**, que é exatamente o defeito. O grep não
+viu diferença nenhuma.
+
+**O teste viu.** Ficou vermelho na versão com bug e verde na corrigida.
+
+Isso fecha o argumento sobre os meus critérios `grep -c` errados (abaixo): o
+problema não é só o número — é que contar ocorrências de texto nunca prova
+comportamento. Onde o plano puder exigir um teste em vez de um `grep`, exija.
+
+### 🔴 O buraco do `secrets.env` era EXPLORÁVEL, não teórico (plano 180)
+
+O plano descrevia o risco. Eu montei o ataque e ele **funcionou**: com o valor
+`x$(touch CANARIO)y` e o `printf` cru antigo, o `source` do `deploy-data.sh`
+**executou o comando** e criou o arquivo canário. Com o escape, não injeta e o valor
+chega intacto.
+
+Ou seja: o valor de um segredo rodava comandos dentro do processo que segura a chave
+de deploy. Não disparava porque as senhas atuais são benignas — era uma mina esperando
+a próxima rotação. 12 casos de escape verificados (7 do plano + 5 meus).
+
+### ⚠️ Anomalia em produção que NÃO sei explicar (registrada, não diagnosticada)
+
+Depois do deploy do 175, `https://painelemaus.site/inc/mailer.php` responde **409**,
+enquanto os outros 8 includes (`otp`, `db`, `util`, `roles`, `auth`, `bootstrap`,
+`clientes_db`, `loja_client`) respondem **403**. Estável em 3/3 tentativas.
+
+**O que posso afirmar**: não é 500 (nenhum erro de PHP), nenhum dos dois códigos vaza
+conteúdo, e o login funciona (`login.php` → 200 com o formulário, `auth_start.php` →
+405, vivo).
+
+**O que NÃO posso afirmar**: se é novo. Não medi esse arquivo antes do deploy. Não vou
+atribuir a causa ao nome do arquivo nem a regra de WAF sem prova — se alguém precisar
+saber, o caminho é comparar com o log do servidor.
+
+### 🔴 AÇÃO DO OPERADOR: a chave paga da Anthropic ESTÁ no cofre de secrets do repo
+
+**Confirmado por `gh secret list` em 05/08/2026**: `ANTHROPIC_API_KEY` está entre os
+24 secrets do repositório. Ou seja, `collector/sync_secrets.py --apply` já foi rodado
+alguma vez, e a hipótese do plano 180 é **fato**.
+
+O `coleta-diaria.yml:16-18` declara que *"a chave paga da API da Anthropic/Claude
+nunca entra neste ambiente"* — e nenhum workflow a consome de fato (o texto de IA vem
+da skill `painel-atualiza`, local). Ela está lá sem uso, só ampliando superfície.
+
+**O plano 180 a remove da lista que vai para o Actions. Isso não basta.** Remover
+apaga do cofre; **não desfaz o tempo em que esteve lá**. A resposta certa é
+**rotacionar a chave** no console da Anthropic. Isso é ação sua — o executor não deve
+(e não vai) tocar em credencial.
+
+### ✅ Respondido pelo run real: o runner tem `php` e `sqlite3`
+
+O plano 176 deixou em aberto se o `ubuntu-latest` traria os binários que os testes
+shell exigem. O merge respondeu: **CI verde em `57099a6`**, com
+`test-loja-vendas.sh` (15/15 checks) e `test-merge-clientes.sh` rodando de verdade.
+Não precisou de `setup-php` nem de `setup-node`.
+
+### ⛔ Dívida registrada: os 3 workflows que transportam segredo seguem sem verificar host
+
+O Step 5 do plano 180 previa duas saídas. Conferi: **não existe secret com a chave do
+host** (`SSH_KNOWN_HOSTS` ou equivalente) entre os 24 do repositório. Então
+`sync-config.yml`, `diag-server.yml` e `update-session-config.yml` **continuam** com
+`StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null` — inclusive o
+`sync-config.yml`, que baixa e re-envia o `painel-config.php`, o arquivo que carrega
+os segredos de produção.
+
+Decidi que o executor **documenta e segue**, em vez de parar o plano inteiro: os
+outros passos do 180 são independentes e valem por si. Criar o secret com a chave do
+host é decisão do operador — `deploy/deploy-manual.sh:46` é o exemplar de como ficaria.
+
+### ⚠️ Meus critérios `grep -c` erraram 7 vezes neste lote — todas pegas pelos executores
+
+Padrão: escrevo `test $(grep -c 'X' arquivo) -eq 1` contando só as ocorrências no
+**código**, e esqueço as que estão dentro do **comentário que o próprio plano manda
+o executor colar**.
+
+| plano | critério | real | a ocorrência extra |
+|---|---|---|---|
+| 177 | `grep -c '__main__' = 1` | 2 | "Sem este bloco `__main__`…" |
+| 177 | `grep -c '15 testes' = 0` | 1 | "4 dos 15 testes" — frase historicamente correta |
+| 174 | `grep -c 'TRUSTED_PROXIES' = 1` | 2 | "…listar em `TRUSTED_PROXIES` no painel-config" |
+| 175 | `grep -c "expires_at = 0" = 4` | 5 | o comentário explicando o mecanismo |
+
+(Mais dois no lote anterior: 168 e a integração 168+169.)
+
+**Por que importa**: um critério errado empurra o executor a *editar o comentário*
+para o número bater — apagando justamente a explicação que dá valor à mudança. Um
+deles escreveu que não adaptaria "porque seria forçar o número em vez de reportar a
+divergência". Estava certo.
+
+**O conserto, aplicado a partir do 176**: preferir `-ge 1` a `-eq N` quando o número
+exato não importa, ancorar o padrão no código (`grep -c '^\s*\$temItens = array_key_exists'`)
+em vez da palavra solta, e **avisar o executor** de que os critérios podem estar
+errados e que a divergência deve ser reportada, nunca contornada.
+
+### ⛔ O 175 está pronto e NÃO pode ser mesclado sem esta resposta
+
+O plano 175 faz o login **falhar** quando `MAIL.PROVIDER` está ausente ou fora da
+lista — é o ponto dele: hoje cai em modo `log` silenciosamente e ninguém recebe
+e-mail. Mas isso significa que, **se a produção estiver hoje rodando em modo `log`
+sem ninguém ter notado, mesclar o PR #31 tranca todo mundo para fora do painel** —
+o OTP é o único fator de login, não há senha nem segundo fator.
+
+Não consegui responder sozinho:
+- `sync-config.yml` troca cirurgicamente só o *valor* de `RESEND_API_KEY`/`OTP_PEPPER`,
+  **não** o `PROVIDER` — este vive no `config.php` escrito à mão no servidor.
+- `RESEND_API_KEY` existe nos secrets do GitHub (indício forte, não prova).
+- `diag-server.yml` só faz `cls -la` (lista arquivos), não lê conteúdo.
+- Não há `config.php` no repo (é gitignored, e deve continuar sendo).
+
+**A pergunta para o operador**: você recebe o código de acesso por e-mail ao entrar
+no painel? Se sim, `PROVIDER` está correto e o #31 pode ser mesclado. Se você entra
+por outro caminho (Google) e nunca testou o e-mail, confira o `MAIL.PROVIDER` do
+`painel-config.php` por SFTP antes.
+
+### Execução do 175 (2026-08-05) — aprovado por 12 casos + mutação
+
+Prova independente do revisor, além dos 3 casos que o plano pedia:
+
+| caso | com a correção | com o bug de volta |
+|---|---|---|
+| 4ª emissão recusada (max=3) | recusa ✅ | **passa** ❌ |
+| a tabela guarda as 3 linhas | **3** ✅ | **1** ❌ |
+| último código válido entra | ok ✅ | **falha** ❌ |
+| replay do mesmo código | `expired` ✅ | — |
+| login bem-sucedido não zera o teto | recusa ✅ | **passa** ❌ |
+| faxina libera fora da janela | ✅ | ✅ |
+| outro e-mail não é afetado | ✅ | ✅ |
+
+⚠️ **Mudança de comportamento a observar depois do deploy**: o teto passa a valer
+pela primeira vez, e **login bem-sucedido não zera mais o contador** (antes o
+`DELETE` zerava). Com `OTP_MAX_SENDS = 5`, são 5 emissões por hora por e-mail. Se
+incomodar quem entra de vários dispositivos, o ajuste é a config — **não** voltar
+o `DELETE`.
+
+O executor reportou honestamente uma divergência do plano: verificar um código
+antigo devolve `wrong`, não `expired`. Confirmei a causa dele — `otp_verify` sempre
+lê a linha mais nova (`ORDER BY id DESC LIMIT 1`). O que importa se mantém: código
+antigo nunca valida como `ok`.
+
+### Execução do 177 (2026-08-05) — parou numa STOP condition, e foi o certo
+
+3 dos 4 testes estão provados por mutação (`segredos`, `retry`, `vendas_por_sku`).
+O quarto revelou um defeito **que a auditoria não tinha visto** e que virou o
+plano **182**: `test_loja_catalogo.py` define `_emitir()`, uma cópia manual do
+bloco de `collect.py:576-581` — o docstring dela admite, "espelha o bloco de
+emissão do run_loja". O teste exercita a cópia, não o original. Mutando o código
+real (acrescentando `clientes` ao dict), o teste continuou **verde**.
+
+Confirmei linha a linha: são dois lugares independentes. O teste que guarda a PII
+do bot é estruturalmente incapaz de detectar a regressão que diz guardar.
+
+**A lição, e o motivo do 182 existir**: fazer um teste *executar* (o que o 177 faz)
+não prova que ele afirma algo. Só a mutação prova. Um teste que espelha a lógica de
+produção testa a si mesmo.
 
 ### Execução do 173 (2026-08-05) — aprovado, com um achado a mais
 

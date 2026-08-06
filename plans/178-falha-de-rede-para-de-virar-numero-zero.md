@@ -1,5 +1,36 @@
 # Plan 178: no collector, falha de rede para de virar número zero com cara de medição
 
+> ## 🔴 ERRATA (2026-08-05) — o Step 3 deste plano estava ERRADO
+>
+> **O plano mandava `_insights()` devolver `{"error": {"message": ...}}`. Isso quebraria
+> o pipeline.** A assinatura real é `_insights(extra: dict) -> list[dict]` — devolver um
+> dict violaria o tipo, e `ads_analyze.py:184` itera `raw.get("raw_campaigns", [])`,
+> passando cada item para `_campaign()`, que faz `row.get("campaign_id")`. Iterar um dict
+> devolve as **chaves** (a string `"error"`), e `"error".get(...)` levanta `AttributeError`.
+>
+> O executor parou na STOP condition certa ("se o chamador não souber lidar com a chave
+> `error`, pare") e a diagnosticou corretamente. **O erro era do plano, não dele.**
+>
+> **Correção adotada — `_insights()` LEVANTA, não devolve dict:**
+> ```python
+>         except Exception as exc:
+>             raise RuntimeError(f"paginação de insights interrompida: {exc}") from exc
+> ```
+> É a convenção que a **própria função já usa** na 1ª página (linha ~119:
+> `raise RuntimeError(data["error"].get("message"))`), e os dois call sites já a tratam:
+> o bloco "Essenciais" (`try` na linha 179 → `except RuntimeError` na 187, que devolve
+> `{"status": "error"}`) e o `_safe()` (linhas 191-195, que registra e segue).
+>
+> **`_creatives()` NÃO muda.** O plano errou ao tratar as duas paginações como iguais.
+> Ela devolve `dict`, é **tolerante por desenho** (docstring: *"se falhar, devolve {} e os
+> criativos aparecem com placeholder no front"*), é chamada **fora** de try/except na
+> linha 207, e carrega **thumbnail, não dinheiro**. Fazê-la levantar abortaria as 7
+> janelas do `run_ads` por uma falha decorativa — o oposto do que este plano quer.
+>
+> **A lição**: antes de mandar um retorno novo, ler a **assinatura** da função e os
+> consumidores. "O módulo já tem a convenção `{"error": ...}`" era verdade para `_get`,
+> e eu a estendi para `_insights` sem conferir que ela devolve lista.
+
 > **Executor instructions**: siga o plano passo a passo. Rode toda verificação e
 > confirme o resultado esperado antes de seguir. Se cair em alguma "STOP
 > condition", pare e reporte — não improvise. NÃO atualize `plans/README.md`;
