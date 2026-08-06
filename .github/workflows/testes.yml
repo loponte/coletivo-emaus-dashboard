@@ -43,7 +43,7 @@ jobs:
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Rodar os 20 testes (uv run, um a um, sem parar no primeiro erro)
+      - name: Rodar os 18 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
         run: |
           set -euo pipefail
@@ -51,12 +51,12 @@ jobs:
           files=(test_*.py)
           count=${#files[@]}
           # Guarda contra glob vazio (passaria verde por engano) E contra
-          # crescimento silencioso da suíte: o número 20 é fixado de propósito.
-          # Quando o 21º teste for criado, este job fica vermelho até alguém
+          # crescimento silencioso da suíte: o número 18 é fixado de propósito.
+          # Quando o 19º teste for criado, este job fica vermelho até alguém
           # atualizar este número — é o lembrete barato de que o teste novo
           # precisa entrar no CI.
-          if [ "$count" -ne 20 ]; then
-            echo "::error::esperava exatamente 20 arquivos de teste (test_*.py), achou $count"
+          if [ "$count" -ne 18 ]; then
+            echo "::error::esperava exatamente 18 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 

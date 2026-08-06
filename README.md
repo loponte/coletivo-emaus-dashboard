@@ -52,7 +52,8 @@ dashboard/                       # repositório git próprio (deploy pra HostGat
 │   ├── ads_api.py  ads_analyze.py               # Meta Ads
 │   ├── loja_api.py  loja_analyze.py             # Loja Integrada
 │   ├── llm.py                                    # IA (Claude único)
-│   ├── *shopify*.py  *Shopify*.csv               # ⛔ migração PARADA — ver shopify-app/README.md
+│   ├── (o código da migração LI→Shopify saiu no plano 198; a decisão e o
+│   │    scaffold ficam em shopify-app/README.md — migração PARADA em 28/07/2026)
 │   └── .env  pyproject.toml
 ├── shopify-app/                 # ⛔ scaffold da migração LI→Shopify — PARADA em 28/07,
 │                                #    NÃO alimenta o painel nem o bot (leia o README de lá)
