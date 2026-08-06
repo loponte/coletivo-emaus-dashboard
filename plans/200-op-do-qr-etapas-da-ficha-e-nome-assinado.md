@@ -20,6 +20,49 @@
   antes de o 199 estar concluído e verde.
 - **Categoria**: feature
 - **Planejado em**: commit `28dc3f3`, 2026-08-06
+- **Baseline revisado**: 2026-08-06 — parta do branch `advisor/199-etapas-da-ficha`
+  (ver a nota abaixo, é obrigatória)
+
+## ⚠️ ATUALIZAÇÃO DE BASELINE — leia antes do Passo 1
+
+Este plano foi escrito contra `28dc3f3`. Desde então **duas coisas mudaram** e o
+executor precisa saber das duas:
+
+1. **A `main` avançou** para `13f0768` (lote de planos 184-198 mesclado). Isso não tocou
+   `web/op.php` nem `web/api/op.php` — os dois arquivos deste plano seguem intactos
+   em relação ao que está citado em "Estado atual".
+2. **O plano 199 já foi executado e aprovado.** Ele mexeu em `web/api/op.php`. Comece
+   fazendo:
+
+   ```
+   git merge --ff-only advisor/199-etapas-da-ficha
+   ```
+
+   Se esse merge falhar, PARE e reporte — sem o 199 nada neste plano funciona.
+
+**O que o 199 já deixou pronto em `web/api/op.php`** (não refaça):
+
+- `require`/carregamento de `inc/etapas.php` já existe (via `bootstrap.php`), então
+  `etapas_da_ficha()` e `etapa_final()` já estão disponíveis aqui.
+- No bloco `confirmar`, a consulta **já é** `SELECT processo, payload FROM fichas WHERE id=?`
+  e `$payload` **já está decodificado** logo abaixo dela. O Passo 2a deste plano dizia
+  "já será alterada pelo plano 199" — confirmado, está feita. Você só precisa
+  **acrescentar a validação da etapa** depois do fetch.
+- A regra de status no `confirmar` **já é** `status_da_ficha($payload, $p)`. Não mexa nela.
+- O comentário das linhas 9-11 foi reescrito e agora diz que a convergência da tela do
+  QR é justamente este plano 200. Atualize-o quando remover `OP_ETAPAS`/`OP_ENCARREGADOS`.
+
+**Números de linha**: todos os citados em "Estado atual" deslocaram. **Compare o
+CONTEÚDO dos trechos, nunca o número da linha** — o drift check do topo vale para
+conteúdo. Se o conteúdo bater, siga.
+
+**Dois critérios de verificação deste plano têm bug** (erro meu, descoberto ao executar
+o 199) — use estes no lugar:
+- Onde um `grep -c` puder contar o comentário que o plano manda colar, trate o número
+  como **mínimo**, não como valor exato. **Nunca apague um comentário explicativo para
+  fazer um contador bater** — se o número não fecha por causa de comentário, está certo.
+- Cifrão dentro de aspas duplas no shell é expandido antes do grep ver. Para procurar
+  `$.brand` e afins use `grep -F` com aspas simples.
 
 ## Por que isso importa
 

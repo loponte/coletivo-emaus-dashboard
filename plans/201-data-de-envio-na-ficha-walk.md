@@ -21,6 +21,46 @@
   Passo 4 (a listagem já expõe `brand` depois do 199). Os passos 1-3 rodam sem ele.
 - **Categoria**: feature
 - **Planejado em**: commit `28dc3f3`, 2026-08-06
+- **Baseline revisado**: 2026-08-06 — parta do branch `advisor/199-etapas-da-ficha`
+  (ver a nota abaixo, é obrigatória)
+
+## ⚠️ ATUALIZAÇÃO DE BASELINE — leia antes do Passo 1
+
+Este plano foi escrito contra `28dc3f3`. Comece com:
+
+```
+git merge --ff-only advisor/199-etapas-da-ficha
+```
+
+Se falhar, PARE e reporte. Duas mudanças desde que o plano foi escrito:
+
+1. **A `main` avançou** para `13f0768`. Em arquivos deste plano, o único tocado foi
+   `web/api/ficha.php`, e **apenas dentro do bloco `action=delete`** (plano 197) — que
+   não é usado por nada aqui.
+2. **O plano 199 foi executado.** Ele mexeu em dois arquivos deste plano:
+
+   - **`web/api/ficha.php`** — a ação `action=list` agora extrai **três** campos do
+     payload, não um. O trecho citado em "Estado atual" mostra só `data_entrega`; hoje
+     o `try` tem também `json_extract(payload, '\$.brand') AS brand` e
+     `json_extract(payload, '\$.checks.dtf') AS dtf`, e o `catch` tem as linhas
+     equivalentes em PHP, mais um `foreach` de normalização depois. **Isso não muda o
+     que você faz no Passo 4a** — acrescente `data_envio` no mesmo lugar, nos dois
+     caminhos, seguindo o padrão que já está lá (agora com dois exemplos em vez de um).
+   - **`web/app-ficha.js`** — a constante `ETAPAS` (9 linhas, no topo) **foi removida**,
+     então tudo abaixo dela subiu ~9 linhas. `prodCard` também foi reescrito para usar
+     `etapasDaFicha(f)`. **A linha do Passo 4b continua existindo com o mesmo conteúdo**
+     (a que monta `entrega ' + dmy(f.data_entrega)`), só mudou de número.
+
+**Números de linha**: todos os citados deslocaram. **Compare o CONTEÚDO dos trechos,
+nunca o número** — o drift check vale para conteúdo.
+
+**O critério `grep -c "'data_entrega')" → 2` continua válido**: o 199 não tocou nas
+quatro ocorrências da condição de data. Confirme que são **4** antes de começar (é o
+que prova que você precisa converter as quatro) e **2** depois.
+
+**Cuidado com `grep` e cifrão**: dentro de aspas duplas o shell expande `$` antes do
+grep ver. Para procurar `$.brand`/`$.vals.data_envio` use `grep -F` com aspas simples.
+E nunca apague um comentário explicativo para fazer um contador fechar.
 
 ## Por que isso importa
 

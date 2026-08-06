@@ -21,6 +21,46 @@
   ficha terá `finalizado`/`envio` marcados e a coluna nova ficará legitimamente vazia.
 - **Categoria**: feature
 - **Planejado em**: commit `28dc3f3`, 2026-08-06
+- **Baseline revisado**: 2026-08-06 — parta do branch `advisor/199-etapas-da-ficha`
+  (ver a nota abaixo, é obrigatória)
+
+## ⚠️ ATUALIZAÇÃO DE BASELINE — leia antes do Passo 1
+
+Este plano foi escrito contra `28dc3f3`. Comece com:
+
+```
+git merge --ff-only advisor/199-etapas-da-ficha
+```
+
+Se falhar, PARE e reporte — sem o 199 nada neste plano funciona.
+
+A `main` avançou para `13f0768`, mas **nenhum arquivo deste plano foi tocado por isso**.
+O que mudou de verdade foi o **plano 199**, e só em `web/api/producao.php`:
+
+- **`$ops` (a lista fora do `resumo`)** — a query já traz `payload`, ele já é
+  decodificado no laço, e `$etapaAtual` **já** é calculado com
+  `foreach (array_keys(etapas_da_ficha($payload)) as $e)`. O Passo 4a deste plano
+  descreve isso como trabalho a fazer: **já está feito, confirme e siga**.
+- **O laço do `resumo`** — mesma coisa: `$etapaAtual` já usa `etapas_da_ficha($payload)`.
+- **O bloco das concluídas** — já usa `$fim = etapa_final($payload)` e
+  `$tsFim = $p[$fim]['ts'] ?? ($p['estoque']['ts'] ?? null)`, e o item já sai com
+  `'etapa' => $fim` e `'feito' => (int)($acc[$f['id']][$fim] ?? 0)`.
+  **Atenção**: o Passo 2d deste plano manda trocar `'etapa' => $fim` por
+  `'etapa' => 'fim'` (a COLUNA). Isso continua correto e ainda precisa ser feito —
+  `$fim` é a etapa (`estoque`/`envio`), `'fim'` é a caixa do kanban.
+- **`PROD_ETAPAS` ainda existe** e ainda é usada em `$porSetor`, nos gargalos, na meta
+  do dia e no `$mapa`. O Passo 1 deste plano continua valendo integralmente.
+- **`web/app-painel.js` não foi tocado pelo 199** — tudo em "Estado atual" sobre ele
+  continua exato.
+
+**Números de linha**: os de `producao.php` deslocaram. **Compare o CONTEÚDO, nunca o
+número.**
+
+**Sobre os critérios `grep -c`**: onde o número puder incluir o comentário que este
+plano manda colar, trate-o como **mínimo**. **Nunca apague comentário explicativo para
+fazer contador bater** — isso já aconteceu neste repositório e o comentário é o que
+explica a decisão. E lembre que o shell expande `$` dentro de aspas duplas antes do
+grep ver: use `grep -F` com aspas simples para padrões com cifrão.
 
 ## Por que isso importa
 

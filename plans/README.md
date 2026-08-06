@@ -59,10 +59,44 @@ quebra em SILÊNCIO"). O plano 199 cria a fonte única; os outros três consomem
 
 | Plano | Título | P | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
-| 199 | Etapas dependem da ficha (marca + DTF); regra de conclusão única | P1 | M | MED | — | TODO |
-| 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 | TODO |
-| 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 (só o passo 4) | TODO |
-| 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 | TODO |
+| 199 | Etapas dependem da ficha (marca + DTF); regra de conclusão única | P1 | M | MED | — | ✅ **DONE** — revisado e aprovado 2026-08-06, branch `advisor/199-etapas-da-ficha` (⚠️ prova de navegador pendente, ver abaixo) |
+| 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 ✅ | TODO |
+| 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 ✅ | TODO |
+| 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 ✅ | TODO |
+
+### ✅ 199 executado e revisado (2026-08-06)
+
+Executor: subagente Sonnet em worktree isolado. Revisão feita re-rodando os critérios,
+sem confiar no relatório dele.
+
+**Verificado por mim, não pelo executor**: gate de sintaxe (49 PHP + 12 JS, zero erro);
+todos os critérios de grep; o teste `deploy/test-etapas-da-ficha.sh` → `OK: 10/10`; e a
+**mutação** — quebrando o fallback de legado numa réplica, o teste falha no caso 9
+(`got='aberta' esperado='concluida'`, exit 1). O teste tem dentes. Regressão:
+`test-loja-vendas.sh` e `test-merge-clientes.sh` seguem verdes. Escopo: exatamente os
+9 arquivos previstos, nada a mais.
+
+**⚠️ Pendente**: o Passo 9 (prova de ponta a ponta no navegador) **não foi executado** —
+o app só aceita login por Google OAuth ou OTP por e-mail, e não há credencial de teste
+no ambiente. O executor reportou isso em vez de inventar, que é o comportamento certo.
+Mitiguei estaticamente (nenhuma referência órfã a `ETAPAS`; os 3 símbolos novos existem
+em `app-shared.js`; as 3 páginas que carregam `app-ficha.js` carregam o shared antes),
+mas **erro de runtime dentro de função só aparece abrindo a tela**. Abrir a aba Produção
+uma vez antes de mesclar fecha esse risco.
+
+### 🔴 Dois defeitos MEUS que a execução revelou — aplicam-se aos planos 200-202
+
+1. **`FICHA_ETAPAS` era usada em 3 lugares, não 2.** O plano 199 mandava corrigir as
+   ações `processo` e `etapa_meta` e esquecia a `ajustar` (`api/ficha.php:274` na base).
+   Seguir o plano ao pé da letra deixaria um *fatal error: Undefined constant*. O
+   executor detectou, corrigiu minimamente e documentou — desvio correto.
+   **Lição**: ao remover uma constante, o plano tem que mandar `grep` por TODOS os usos,
+   não listar os que o autor lembrou.
+2. **Dois critérios `grep -c` do plano estavam errados** — um por citação de shell
+   (`\$` vira `$` dentro de aspas duplas antes do grep ver), outro por contar o próprio
+   comentário que o plano manda colar. O executor manteve a explicação e verificou o
+   intento por outro caminho, em vez de apagar comentário para o número bater. Foi o
+   julgamento certo, e é a terceira vez que esse erro aparece nos meus planos.
 
 **Ordem**: 199 primeiro, sozinho. Depois 200, 201 e 202 podem ir em paralelo — os três
 mexem em arquivos disjuntos (`op.php`/`api/op.php` · `ficha.php`/`app-ficha.js` ·
