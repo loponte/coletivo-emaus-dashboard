@@ -1,5 +1,40 @@
 # Plan 181: a documentação para de mandar fazer à mão o que já é automático
 
+> ## 🔴 ERRATA (2026-08-05) — o Step 3b pedia algo IMPOSSÍVEL
+>
+> O plano mandava trocar o passo 1 da skill ("rodar a coleta do zero") por *"usar o
+> que já está em disco/produção, e só coletar se estiver faltando"*. **Isso não é
+> implementável sem mudar código** — e o próprio plano proíbe tocar em código.
+>
+> A prova está no docstring do `collector/collect.py`, linha 13:
+> ```
+> uv run collect.py --emit-ai PATH   (coleta + despeja os 3 prompts em PATH, zero API
+> ```
+> **"coleta + despeja"**: a coleta é parte do modo, por desenho. Não existe flag de
+> reuso; `ai_prompts.json` não é artefato publicado (é montado na hora, a partir dos
+> dados vivos); e a skill não tem acesso a produção por SFTP. Quem *não* coleta é o
+> `--apply-ai` (linha 15), que é o caminho de volta.
+>
+> **Eu escrevi o Step 3b presumindo o reuso sem verificar.** O executor investigou o
+> `argparse`, confirmou que `--emit-ai` sempre força coleta real, chegou a escrever
+> uma versão que prometia reuso e **a reverteu** por não ser sustentável — depois
+> parou na STOP condition que o próprio plano previa. Decisão certa: a instrução
+> errada aqui faria um agente futuro publicar número velho.
+>
+> **Correção adotada — ajustar a prosa, não a instrução.** O passo 1 continua
+> rodando `--emit-ai`, e o texto passa a explicar *por que* ele coleta e por que isso
+> não duplica o CI: o `coleta-diaria.yml` publica os **números**; a skill gera o
+> **texto**, e precisa dos dados na mão para montar o prompt. Com o aviso de não
+> rodar à toa no mesmo dia, por causa de `data/history/*.jsonl`.
+>
+> **A lição**: ao planejar mudança de documentação que descreve um comando, ler o
+> `--help`/docstring **do comando** antes de afirmar o que ele pode fazer. Eu tratei
+> "usar o que está em disco" como opção óbvia; era ficção.
+>
+> Alternativa registrada para o futuro, se algum dia incomodar: acrescentar um modo
+> `--emit-ai --from-cache` que leia o que o CI já commitou. É mudança de código, logo
+> plano próprio.
+
 > **Executor instructions**: siga o plano passo a passo. Rode toda verificação e
 > confirme o resultado esperado antes de seguir. Se cair em alguma "STOP
 > condition", pare e reporte — não improvise. NÃO atualize `plans/README.md`;
