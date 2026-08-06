@@ -9,6 +9,80 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 199-202 — Walk: envio, DTF e nome assinado (2026-08-06)
+
+Escritos contra o commit `28dc3f3`. Pedido do operador em 2026-08-06, com quatro
+decisões tomadas por ele na hora do planejamento (as três primeiras mudam o
+comportamento; a quarta mudou o escopo).
+
+**O que o operador pediu**
+
+1. Ficha da marca **Walk** não termina no Estoque: termina em **Envio**, e antes do
+   Envio existe **Pedido finalizado** ("pronto, só falta enviar"). A ficha só conclui
+   quando o Envio for marcado. Ficha **Emaús** fica exatamente como está.
+2. Ficha Walk ganha **data de envio**, abaixo da data de entrega — e ela sai
+   **impressa no papel**.
+3. Quando a ficha está marcada como **DTF**, a etapa "Estamparia" passa a se chamar
+   **DTF** na OP e nos processos. FOTOLITO mantém "Estamparia".
+4. **Acabaram os encarregados fixos**: quem bipa o QR **escreve o próprio nome**, e é
+   ele que aparece assinado nos processos.
+
+**Decisões tomadas por ele durante o planejamento**
+
+| Pergunta | Resposta |
+|---|---|
+| Data de envio sai no papel? | **Sim** — coordenada calibrada por pixel-scan da placa v3 (plano 201) |
+| Quem é o encarregado das etapas novas? | **Ninguém** — nome digitado, em TODAS as etapas (plano 200) |
+| Quantas colunas no kanban? | **6**, com "Pedido finalizado" na 5ª (plano 202) |
+| As etapas novas pedem quantidade? | **Envio** sim, com conferência; **Pedido finalizado** não (plano 200) |
+
+**Decisões que tomei e que valem revisão**
+
+- **DTF vence quando os dois checkboxes estão marcados.** Os checkboxes continuam
+  independentes (não viraram rádio) — era a mudança menor.
+- **A chave `estamparia` nunca muda**, só o rótulo. Ela está gravada em
+  `producao_apontamentos.etapa` e no JSON de `processo` de toda ficha existente;
+  renomear a chave apagaria o histórico de produção.
+- **Retrocompatibilidade por leitura, não por migração.** Ficha Walk concluída antes
+  deste lote tem `estoque.done` e nunca terá `envio.done`. `status_da_ficha()` aceita
+  as duas — sem isso, **toda ficha Walk já entregue reabriria sozinha**. Não há
+  `UPDATE` em nenhum dos 4 planos.
+- **O nome digitado não é autenticação.** A tela do QR é pública por desenho; a
+  autorização continua sendo só o token HMAC. O rastro real é `ip` + `ts` + `audit()`.
+
+**Por que 4 planos e não 1**: as duas mudanças de etapa (marca e DTF) são a mesma
+pergunta — *"quais etapas esta ficha tem, e com que nome?"* — e essa pergunta não
+existia no código: havia uma lista fixa de 5 etapas **copiada em 7 arquivos** e a regra
+de "concluída" **copiada em 3** (o próprio `api/op.php:261` avisa: "REGRA TRIPLICADA…
+quebra em SILÊNCIO"). O plano 199 cria a fonte única; os outros três consomem. Executar
+199 por último, ou pular ele, significa editar 7 cópias três vezes.
+
+| Plano | Título | P | Esforço | Risco | Depende de | Status |
+|---|---|---|---|---|---|---|
+| 199 | Etapas dependem da ficha (marca + DTF); regra de conclusão única | P1 | M | MED | — | TODO |
+| 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 | TODO |
+| 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 (só o passo 4) | TODO |
+| 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 | TODO |
+
+**Ordem**: 199 primeiro, sozinho. Depois 200, 201 e 202 podem ir em paralelo — os três
+mexem em arquivos disjuntos (`op.php`/`api/op.php` · `ficha.php`/`app-ficha.js` ·
+`api/producao.php`/`app-painel.js`), com uma exceção: **201 e 199 tocam ambos
+`api/ficha.php`** (a listagem), então 201 só começa depois do 199 mesclado.
+
+⚠️ **Aprovar os 4 separadamente não é aprovar a combinação.** Os três dependentes
+consomem o mesmo helper; se o 199 mudar de forma durante a execução, os outros três
+precisam ser relidos, não só rebaseados.
+
+**Ainda não coberto** (o operador não pediu, e eu não inventei):
+
+- Relatório de pontualidade cruzando `data_envio` (planejado) com `processo.envio.ts`
+  (realizado). Os dois dados passam a existir; ninguém pediu o cruzamento.
+- Mostrar quem assinou no card do kanban — `api/producao.php` não devolve `por` hoje.
+  Se for pedido, o nome precisa de `esc()`: virou texto de página pública.
+- `web/app-gestao.js` continua com a lista fixa de 5 etapas. É **código morto**
+  (`app-gestao.js:13-15` + `roles.php:54`); se `'processos'` voltar a
+  `GES_TABS_VALIDAS`, aquele arquivo precisa ser convertido **antes** de religar.
+
 ## ✅ LOTE 173-182 FECHADO — 10 de 10 no ar (2026-08-05)
 
 `main` em `c9d54cc`. PRs **#29 a #39** mesclados. Estado verificado por mim ao fechar:
