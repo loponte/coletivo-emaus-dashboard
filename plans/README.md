@@ -27,7 +27,7 @@ confirmei linha a linha viraram os 9 planos abaixo.
 | 175 | O login para de falhar em aberto (teto de OTP + mailer) | **P1** | S | MÉDIO | — | ✅ **NO AR** · PR #31 · operador confirmou o e-mail · deploy verde em `47d20f8` |
 | 176 | O CI barra o que não deveria subir (sintaxe, PII, testes que já existem) | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #34 · CI verde em `57099a6` |
 | 177 | Os quatro testes que passam sem testar nada param de mentir | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #32 · CI verde em `a5a9055` · gerou o **182** |
-| **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | **177** | TODO — nasceu da mutação do 177 |
+| **182** | **O teste de PII do catálogo passa a testar o código de verdade** | **P1** | S | BAIXO | 177 | ✅ **MESCLADO** · PR #38 · nasceu da mutação do 177 |
 | 178 | Falha de rede para de virar número zero com cara de medição | **P1** | M | BAIXO | — | ✅ **MESCLADO** · PR #36 · com **errata no Step 3** (erro do plano) |
 | 179 | O histórico não regenerável para de correr risco de escrita interrompida | **P1** | S | BAIXO | — | ✅ **MESCLADO** · PR #37 |
 | 180 | O CI para de espalhar PII de cliente e de tratar segredo como texto solto | **P1** | M | MÉDIO | — | ✅ **MESCLADO** · PR #35 |
@@ -64,6 +64,25 @@ isso no relatório`) cobre o caso, mas o revisor precisa conferir na hora de mes
 
 **176 e 177 tocam `testes.yml` em regiões distintas** (176 nos `paths` e nos steps
 novos; 177 no laço). Merge deve fechar limpo, mas confira.
+
+### ✅ O 182, provado no formato antes/depois — e a ironia do meu 9º `grep` errado
+
+Mutei o código **real de produção** nas duas versões:
+
+| versão | mutação | teste |
+|---|---|---|
+| **antes** (com a cópia `_emitir`) | `clientes` no dict de `run_loja` | **VERDE** — o vazamento passava |
+| **depois** (plano 182) | a mesma mutação em `catalogo_enxuto` | **VERMELHO** — `vazou chave de PII: {'clientes'}` |
+
+**A ironia**: o plano 182 foi escrito por mim **hoje, já sabendo** do padrão dos
+critérios `grep` errados — e ainda assim errou **três** deles (`catalogo_enxuto(body`,
+`_emitir`, `collect.catalogo_enxuto`), todos pela mesma causa: o docstring que o
+próprio plano manda colar cita os nomes em prosa.
+
+Ou seja: **avisar o executor funcionou** (ele reportou em vez de adaptar, nas 9
+ocorrências), mas o conserto de fundo — escrever critérios que não se auto-violam —
+eu não apliquei nem ao plano que escrevi ciente do problema. A conclusão prática
+está registrada acima: prefira exigir **um teste** a exigir um `grep`.
 
 ### 🔬 A prova de atomicidade do 179 — o que a interrupção real faz
 
