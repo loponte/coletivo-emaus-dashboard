@@ -29,7 +29,7 @@ medidos no banco real.
 | 192 | A série histórica é commitada mesmo quando a publicação falha | **P0** | S | 191 | ✅ **APROVADO** — branch `advisor/192-commit-history-sempre`, commit `419a425`. **Não mesclado.** |
 | 184 | Atacado passa a ser 10 peças num pedido só | P1 | S | — | ✅ **APROVADO** — `advisor/184-atacado-por-pedido`, commit `ae606fd`. **Não mesclado.** |
 | 185 | Top 20 e inativos passam a poder ser só de varejo | P1 | S | **184** | ✅ **APROVADO** — `advisor/185-publico-varejo-atacado`, commit `7099926` (em cima do 184). **Não mesclado.** |
-| 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | TODO |
+| 186 | Clientes por localização entram na aba Clientes | P1 | M | 185 | ✅ **APROVADO** — `advisor/186-clientes-por-localizacao`, commit `07316a8` (em cima do 185). **Não mesclado.** |
 | 188 | A meta de venda passa a existir no servidor, mês a mês | P1 | M | — | TODO |
 | 193 | As janelas de 60d e 90d param de repetir o número de 30d | P1 | S | — | TODO |
 | 194 | O webhook de pedido para de aceitar entrega fora de ordem | P1 | S/M | — | TODO |
@@ -55,25 +55,70 @@ Os três estão em branch, **nenhum foi mesclado**: isso é decisão do operador
 | 191 | `advisor/191-upsert-nao-regride` | `3c1c785` | 20/20 testes; `data/history/` intocado; gate do CI 19→20 inclusive no comentário. **Duas** mutações construídas pelo revisor — `return novo` e `if k not in fundido` — e o teste pega as duas. |
 | 192 | `advisor/192-commit-history-sempre` | `419a425` | YAML carregado e comparado step a step: **12 steps antes e depois**, corpo do `run` **idêntico byte a byte** (1085 chars — nada perdido no recorte), commit movido de #11 para #9 (entre Coletar e Conferir-IA), `if` de `None` → `always()`, nenhum outro step alterado. Guarda passa (4/4) e falha ao remover o `if: always()`. |
 
+### ✅ 184, 185 e 186 executados e revisados (2026-08-06)
+
+A cadeia do briefing. Diferente do lote 190-192, estes **dependem uns dos outros**:
+cada executor recebeu instrução de fazer `git merge` da branch anterior antes de
+começar, senão pararia na primeira condição de PARADA. As branches são lineares —
+186 contém 185, que contém 184.
+
+| Plano | Branch | Commit | O que o revisor verificou por conta própria |
+|---|---|---|---|
+| 184 | `advisor/184-atacado-por-pedido` | `ae606fd` | 21/21 checks. Mutação **correta** (reverter o `GROUP BY` do CTE) derruba **4** checks, incluindo os dois do cliente "6 pedidos de 2 peças". Premissa fechada no banco real: `quantidade` é sempre inteira (0 fracionários em 144.429 linhas). |
+| 185 | `advisor/185-publico-varejo-atacado` | `7099926` | 10/10 checks. **Duas** mutações: remover o ramo do varejo derruba 4; **inverter o comparador `<`→`>=` derruba 3** — este é o decisivo, porque a *contagem* continuaria 2 e só a lista muda. Teste do 184 migrado com a **mesma contagem de checks** (22 → 22). |
+| 186 | `advisor/186-clientes-por-localizacao` | `07316a8` | 14/14 checks. Mutações isolam limpo: sem `DISTINCT` cai só "SP tem 2 clientes"; com a janela neutralizada (binds mantidos) cai só "período honrado". `metas.php` e `app-metas.js` byte-a-byte intocados. |
+
+#### O que a execução revelou — e virou correção de plano
+
+Três erros **dos planos**, achados pelos executores e corrigidos aqui:
+
+1. **184 — a mutação especificada não provava nada.** Baixar o limiar mantém o CTE
+   correto de pé, então o cliente que compra pouco muitas vezes nunca flipa. A
+   mutação certa bate no `GROUP BY` do CTE. Registrado no plano com o porquê.
+2. **184 — o export CSV lia os campos antigos** e ficaria com "Tipo" sempre PF e
+   "Atacado" sempre "Não". Errado **em silêncio**: CSV não quebra, só mente.
+3. **185 — `const comFiltro = ... || CLI_ATACADO || ...`** dentro de `fetchTop20()`,
+   que nenhum passo listava. `node --check` passa e a tela quebra com
+   `ReferenceError`. Virou o passo 4e.
+4. **186 — duplo-escape no chip de local.** `esc()` dentro de `gesTag()`, que já
+   escapa. Medido na base: **"Santa Bárbara D'Oeste" (88 pedidos)**, "Dias D'Ávila",
+   "Pingo-D'Água" e outras apareceriam como `D&#39;Oeste` na tela.
+5. **186 — `?uf=XX` não é "inválido"**: casa a regex de 2 letras e vira filtro real
+   com resultado vazio. O teste usa `?uf=1`.
+
+E uma lição de processo, o **11º caso** do padrão já registrado neste repositório:
+o critério `grep "recorte=atacado" → 0` casava também os **comentários** que o
+próprio plano mandava colar. O executor reescreveu três frases para o número
+fechar (preservando o sentido, mas ainda assim). Os critérios agora dizem
+explicitamente que comentário citando o valor antigo é legítimo e **não deve ser
+apagado para o grep zerar**.
+
 #### ⚠️ Conflito de merge previsto — `.github/workflows/testes.yml`
 
-Os três tocam esse arquivo, mas em regiões diferentes:
+**Todos os seis** tocam esse arquivo. Duas regiões:
 
-- **191** muda o contador do gate (`-ne 19` → `-ne 20`), por volta da linha 55 — **não conflita**;
-- **190 e 192** acrescentam, cada um, uma linha ao **mesmo** step "Testes shell",
-  logo após `bash deploy/test-merge-clientes.sh` (linha 99) — **conflitam entre si**.
+- **Gate dos testes Python** (`-ne 19`, por volta da linha 58): só o **191** mexe
+  (19 → 20). Não conflita com nada.
+- **Step "Testes shell"** (logo após `bash deploy/test-merge-clientes.sh`): **190**,
+  **192** e a cadeia **184→185→186** acrescentam linhas ali. Conflitam entre si.
 
-A resolução é trivial e as **duas** linhas devem ficar:
+A resolução é trivial — **todas** as linhas devem ficar. Estado final correto:
 
-```
+```yaml
+      - name: Testes shell (...)
+        run: |
+          set -euo pipefail
           bash deploy/test-loja-vendas.sh
           bash deploy/test-merge-clientes.sh
-          bash deploy/test-data-recorte.sh        # do 190
-          bash deploy/test-workflow-history.sh    # do 192
+          bash deploy/test-data-recorte.sh        # 190
+          bash deploy/test-workflow-history.sh    # 192
+          bash deploy/test-clientes-atacado.sh    # 184
+          bash deploy/test-clientes-publico.sh    # 185
+          bash deploy/test-clientes-locais.sh     # 186
 ```
 
-O gate final correto é **20** (só o 191 acrescenta teste Python; 190 e 192 criam
-testes shell, que não entram naquela contagem).
+E o gate dos testes Python fica em **20** (só o 191 acrescenta `collector/test_*.py`;
+os outros criam testes shell, que não entram naquela contagem).
 
 #### O que ficou pendente de ação humana
 

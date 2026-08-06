@@ -261,8 +261,24 @@ if (!empty($_GET['locais'])) {
 
 ### Passo 2: filtros `estado` e `cidade` na lista de clientes
 
-Ainda em `web/api/clientes.php`, junto dos outros filtros (perto da linha 125),
-acrescente:
+São duas edições, e **nesta ordem** — a declaração das variáveis precisa vir
+ANTES do bloco que as usa, ou o PHP as trata como `null` e o filtro nunca aplica
+(sem erro, sem aviso).
+
+**2a — primeiro as validações de entrada.** Junto das outras (logo depois das
+linhas de `$de`/`$ate`, e portanto depois do bloco `locais` do passo 1):
+
+```php
+$ufLista     = preg_match('/^[A-Za-z]{2}$/', (string)($_GET['uf'] ?? '')) ? strtoupper($_GET['uf']) : null;
+$cidadeLista = trim((string)($_GET['cidade'] ?? '')); $cidadeLista = $cidadeLista !== '' ? $cidadeLista : null;
+```
+
+> `cidade` é texto livre (nome de cidade tem acento, espaço e hífen), então não
+> dá para validar por regex estreita — ela vai **sempre** por `bindValue`, nunca
+> concatenada. É o mesmo tratamento que `:busca` já recebe neste arquivo.
+
+**2b — depois o filtro**, junto dos outros (no bloco do `$whereExtra`, perto de
+onde o `publico` e o `inativo` entram):
 
 ```php
 /* Plano 186 — recorte geográfico da LISTA. É o que liga a tabela de localização
@@ -280,16 +296,9 @@ if ($ufLista !== null || $cidadeLista !== null) {
 }
 ```
 
-E, junto das outras validações de entrada (perto da linha 60):
-
-```php
-$ufLista     = preg_match('/^[A-Za-z]{2}$/', (string)($_GET['uf'] ?? '')) ? strtoupper($_GET['uf']) : null;
-$cidadeLista = trim((string)($_GET['cidade'] ?? '')); $cidadeLista = $cidadeLista !== '' ? $cidadeLista : null;
-```
-
-> `cidade` é texto livre (nome de cidade tem acento, espaço e hífen), então não
-> dá para validar por regex estreita — ela vai **sempre** por `bindValue`, nunca
-> concatenada. É o mesmo tratamento que `:busca` recebe na linha 123.
+**Verifique a ordem**:
+`grep -n 'ufLista\s*=\|ufLista !== null' web/api/clientes.php` → a linha da
+**atribuição** tem de ter número **menor** que a do `if`.
 
 Acrescente ao payload de resposta (perto da linha 222), para o front saber o que
 está filtrando:
@@ -367,8 +376,12 @@ removível, derivado do estado (nunca texto fixo):
 
 ```js
   const chipLocal = (CLI_UF || CLI_CIDADE)
+    /* SEM esc() aqui: gesTag() já escapa o texto internamente (ver app-shared.js).
+       Escapar duas vezes faz "Santa Bárbara D'Oeste" — 88 pedidos na base, mais
+       "Dias D'Ávila", "Pingo-D'Água" e outras — aparecer como
+       "Santa Bárbara D&#39;Oeste" na tela. (Achado na execução de 2026-08-06.) */
     ? `<button id="cli-local-limpar" class="cursor-pointer" title="Remover o filtro de local">
-         ${gesTag(`${esc(CLI_CIDADE || CLI_UF)} ✕`, C.blue)}</button>`
+         ${gesTag(`${CLI_CIDADE || CLI_UF} ✕`, C.blue)}</button>`
     : '';
 ```
 
@@ -427,7 +440,9 @@ Checks obrigatórios:
   página Metas falha exatamente aqui.
 - `?uf=SP` na lista → devolve os clientes 10 e 11, **não** o 12
 - `?cidade=Campinas` na lista → devolve só o cliente 11
-- `?uf=XX` (inválido) → ignorado, responde 200 e devolve a lista completa
+- `?uf=1` (formato inválido — **não** use `XX`, que casa a regex de 2 letras e vira
+  um filtro real com resultado vazio, comportamento diferente) → ignorado, responde
+  200 e devolve a lista completa
 - `?estado=' OR 1=1 --` no modo locais → responde 200 sem erro e **sem** vazar
   outros estados (prova que a validação por regex + bindValue segura)
 
