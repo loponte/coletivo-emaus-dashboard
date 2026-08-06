@@ -3,6 +3,12 @@
 *.env
 **/.env
 
+# Basic Auth aposentado (plano 195): a autenticação é por sessão PHP desde o
+# .htaccess:2-3. O arquivo tinha hash de senha de 3 pessoas e estava VERSIONADO.
+# Se algum dia o Basic Auth voltar, o arquivo mora no servidor — nunca no git.
+.htpasswd
+**/.htpasswd
+
 # Credenciais do Google / service account (GA4 etc.) — segredo, NUNCA commitar
 collector/*.json
 collector/*service-account*.json
