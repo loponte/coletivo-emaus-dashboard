@@ -24,6 +24,24 @@
  * Quem for somar/contar venda: use esta constante. NÃO reescreva o predicado no chamador. */
 const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'";
 
+/* Quantas peças, NUM ÚNICO PEDIDO, fazem de alguém cliente de atacado.
+ *
+ * Decisão do operador na reunião de 2026-08-06: "10, 15 peças e um pedido só".
+ * O ponto que ele levantou foi o "um pedido só" — a regra anterior somava as peças de
+ * TODOS os pedidos do período, então quem comprava 1 camiseta por mês virava atacadista.
+ * Medido no banco real na época da troca: a regra antiga marcava 3.336 clientes, esta
+ * marca 464, e os 464 são subconjunto — ninguém novo entra, 2.872 param de aparecer errado.
+ *
+ * Ser PJ NÃO é mais critério (eram 387 clientes, 274 deles sem nenhum pedido de 10 peças).
+ * O `tipo = 'PJ'` continua vindo no payload como etiqueta informativa — útil na emissão
+ * de nota —, mas não decide mais o recorte.
+ *
+ * Vive aqui, e não dentro do SQL de api/clientes.php, pelo mesmo motivo do PEDIDO_PAGO_SQL
+ * logo acima: quando o plano 189 (sugestão por correlação) precisar separar atacado de
+ * varejo, tem de perguntar a MESMA coisa. Duas telas com dois limiares é como a regra
+ * antiga divergiu de collector/loja_analyze.py. */
+const ATACADO_MIN_PECAS_PEDIDO = 10;
+
 function clientes_db(): ?PDO {
   static $pdo = null;
   static $tried = false;
