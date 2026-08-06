@@ -136,9 +136,41 @@ if ($action === 'save') {
 
 if ($action === 'delete') {
   $id = (string)($b['id'] ?? '');
-  db()->prepare('DELETE FROM fichas WHERE id=?')->execute([$id]);
-  audit('ficha_delete', $me['email'], $id);
-  json_out(['ok' => true]);
+  /* Plano 197 — a ficha e os apontamentos dela caem JUNTOS, numa transação.
+     Sem isto, `producao_apontamentos` guardava as linhas de uma OP que não existe
+     mais, e api/producao.php somava as duas coisas de jeitos diferentes: por_setor
+     e serie varrem a tabela inteira (linhas 47-60) e continuavam contando as peças;
+     a lista `ops` faz JOIN com fichas (linha 122) e a OP sumia. Dois números da
+     mesma tela deixavam de fechar, para sempre, sem erro nenhum — e a meta do dia
+     é rateada em cima deles (producao.php:213-220).
+
+     Não é FOREIGN KEY porque o SQLite não permite acrescentar FK a tabela que já
+     existe: exigiria recriar producao_apontamentos e copiar os apontamentos reais
+     da fábrica. Risco desproporcional para o que três linhas resolvem.
+
+     Transação porque são dois DELETEs: falha no meio (timeout, disco) deixaria a
+     ficha apagada e os apontamentos vivos — exatamente o estado que estamos
+     consertando. Mesmo idioma da transação do webhook (inc/clientes_db.php:259). */
+  $pdo = db();
+  $pdo->beginTransaction();
+  try {
+    $ex = $pdo->prepare('SELECT 1 FROM fichas WHERE id=?');
+    $ex->execute([$id]);
+    if (!$ex->fetchColumn()) {
+      $pdo->rollBack();
+      json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+    }
+    $st = $pdo->prepare('DELETE FROM producao_apontamentos WHERE ficha_id=?');
+    $st->execute([$id]);
+    $apontamentos = $st->rowCount();
+    $pdo->prepare('DELETE FROM fichas WHERE id=?')->execute([$id]);
+    $pdo->commit();
+  } catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;
+  }
+  audit('ficha_delete', $me['email'], "$id (apontamentos removidos: $apontamentos)");
+  json_out(['ok' => true, 'apontamentos_removidos' => $apontamentos]);
 }
 
 if ($action === 'prioridade') {
