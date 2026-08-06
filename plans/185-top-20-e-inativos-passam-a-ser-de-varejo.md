@@ -176,11 +176,17 @@ na linha ~125) por:
    `varejo` é a negação exata de `atacado` — o COALESCE cobre cliente sem nenhum
    pedido (max_pecas_pedido NULL), que é varejo por definição, não "indefinido". */
 if ($publico === 'atacado') {
-  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) >= " . ATACADO_MIN_PECAS_PEDIDO . ") ";
+  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) ";
 } elseif ($publico === 'varejo') {
-  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) <  " . ATACADO_MIN_PECAS_PEDIDO . ") ";
+  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) <  {$minPecas}) ";
 }
 ```
+
+> `$minPecas` é a variável local que o plano 184 criou a partir de
+> `ATACADO_MIN_PECAS_PEDIDO`, logo depois de `$params = [...]` (por volta da linha
+> 68). Ela já existe no arquivo quando você chega aqui. Se **não** existir,
+> significa que o plano 184 não foi executado — é condição de PARADA, não motivo
+> para declarar a variável você mesmo.
 
 Acrescente também `'publico' => $publico` no array de `totais` (por volta da
 linha 182-189), para o front poder rotular a faixa de números sem adivinhar:

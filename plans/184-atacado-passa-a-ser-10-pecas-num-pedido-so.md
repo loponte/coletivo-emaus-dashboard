@@ -237,29 +237,43 @@ pecas AS (
 > determina o cliente. Se você agrupar pelos dois, o resultado é o mesmo — mas
 > mantenha como está escrito para o SQL ficar legível.
 
-**2b.** Troque o filtro (linhas 125-127) por:
+**2b.** Primeiro, copie a constante para uma **variável local**, logo depois da
+linha `$params = [':de' => $de, ':ate' => $ate];` (por volta da linha 68):
+
+```php
+/* Constante -> variável porque o SQL abaixo mora em strings com aspas duplas, e o PHP
+   interpola VARIÁVEL mas não CONSTANTE. Com `$minPecas` o predicado sai legível em
+   `{$minPecas}`; com a constante seria preciso fechar e reabrir a string em cada uso,
+   que é onde se erra uma aspa e o arquivo para de compilar. É `int` vindo do código,
+   nunca de request — interpolar é seguro (mesmo idioma do `LIMIT $n` na linha 204). */
+$minPecas = ATACADO_MIN_PECAS_PEDIDO;
+```
+
+Agora troque o filtro (linhas 125-127) por:
 
 ```php
 if ($recorte === 'atacado') {
-  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) >= " . ATACADO_MIN_PECAS_PEDIDO . ") ";
+  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) ";
 }
 ```
-
-> A constante é `int` declarado no código, nunca vem de request — interpolar é
-> seguro aqui. O mesmo idioma já é usado em `web/api/clientes.php:204` para o
-> `LIMIT $n`, com a justificativa escrita ao lado.
 
 **2c.** Troque as colunas (linhas 194-195) por:
 
 ```php
   (c.tipo = 'PJ') AS pessoa_juridica,
-  (COALESCE(pecas.max_pecas_pedido, 0) >= " . ATACADO_MIN_PECAS_PEDIDO . ") AS atacado,
+  (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) AS atacado,
   COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
 ```
 
-> Cuidado: `$selectCols` é uma string com aspas duplas (linha 192). Concatenar a
-> constante exige fechar e reabrir a string, como no exemplo. Confira com
-> `php -l` logo em seguida — este é o ponto onde é mais fácil errar.
+> `$selectCols` já é uma string com aspas duplas (linha 192), então `{$minPecas}`
+> interpola direto — **não** feche nem reabra a string. Confira com `php -l` logo
+> em seguida.
+>
+> ⚠️ E confira que **nenhuma referência ao nome antigo sobrou**:
+> `grep -c "total_pecas" web/api/clientes.php` → deve dar **0**. Ele aparece hoje
+> em três lugares (linhas 90, 126 e 195) e os três são substituídos nos passos 2a,
+> 2b e 2c. Um sobrevivente vira erro de SQL só quando alguém abre a aba — não na
+> checagem de sintaxe.
 
 Os nomes mudaram de propósito: `atacado_pj` → `pessoa_juridica` (porque não é
 mais critério de atacado) e `atacado_volume` → `atacado` (porque agora é O
@@ -437,6 +451,7 @@ Todos precisam valer:
 - [ ] `php -l web/api/clientes.php` e `php -l web/inc/clientes_db.php` → sem erro
 - [ ] `node --check web/app-gestao.js` → exit 0
 - [ ] `grep -rn "atacado_pj\|atacado_volume" web/` → nenhum resultado
+- [ ] `grep -c "total_pecas" web/api/clientes.php` → **0** (os 3 usos do nome antigo saíram)
 - [ ] `grep -c "ATACADO_MIN_PECAS_PEDIDO" web/inc/clientes_db.php` → ≥ 1
 - [ ] `bash deploy/test-clientes-atacado.sh` → TODOS OS CHECKS PASSARAM
 - [ ] A mutação do passo 5 derruba ≥2 checks (testado e desfeito)

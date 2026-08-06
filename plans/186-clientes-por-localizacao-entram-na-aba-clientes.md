@@ -184,8 +184,20 @@ mesmo — a agregação vai usar o valor cru, como a página Metas já faz. Norm
 
 ### Passo 1: modo `locais` no endpoint
 
-Em `web/api/clientes.php`, logo depois do bloco `pedidos_de` (após a linha 46),
-acrescente:
+Em `web/api/clientes.php`, acrescente o bloco abaixo **imediatamente após a linha
+que define `$ate`** (hoje a linha 59, a segunda das duas linhas de validação de
+data). Não o coloque logo após o bloco `pedidos_de` (linha 46): ali `$de` e `$ate`
+ainda não existem, o PHP os trata como `null` **sem erro**, e o período para de
+funcionar em silêncio.
+
+As duas linhas que servem de âncora são estas — cole o bloco logo depois delas:
+
+```php
+$de  = trim((string)($_GET['de']  ?? '')); $de  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)  ? $de  : null;
+$ate = trim((string)($_GET['ate'] ?? '')); $ate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ate) ? $ate : null;
+```
+
+O bloco:
 
 ```php
 /* Plano 186 — modo LOCAIS: a entrada por geografia da aba Clientes.
@@ -238,11 +250,12 @@ if (!empty($_GET['locais'])) {
 }
 ```
 
-> ⚠️ Este bloco precisa ficar **depois** da definição de `$de`/`$ate` (linhas
-> 58-59). Se você colar logo após o `pedidos_de` (linha 46), `$de` ainda não
-> existe. **Mova as duas linhas de `$de`/`$ate` para antes**, ou coloque este
-> bloco depois delas. Confira com `php -l` e com o teste do passo 5 — um `$de`
-> indefinido vira `null` silenciosamente e o período para de funcionar sem erro.
+> ⚠️ Confira a posição antes de seguir:
+> `grep -n 'preg_match.*d{4}\|GET\[.locais.\]' web/api/clientes.php`
+> As duas linhas de `$de`/`$ate` têm de aparecer com número **menor** que a do
+> `$_GET['locais']`. Se a ordem estiver invertida, o período do modo `locais` vira
+> `null` em silêncio — sem erro de PHP, sem aviso, e o check do período no passo 5
+> é o único que pega.
 
 **Verifique**: `php -l web/api/clientes.php` → sem erro
 
