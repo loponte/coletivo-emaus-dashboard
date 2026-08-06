@@ -246,21 +246,20 @@ if ($method === 'POST') {
   if ($enc !== (OP_ENCARREGADOS[$etapa] ?? null))  json_out(['ok' => false, 'message' => 'Encarregado não confere com o setor.'], 422);
   if (mb_strlen($obs) > 500)                       json_out(['ok' => false, 'message' => 'Observação muito longa (máx. 500).'], 422);
 
-  $st = db()->prepare('SELECT processo FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
+  $st = db()->prepare('SELECT processo, payload FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
   if (!$row) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
 
+  $payload = json_decode($row['payload'] ?: '{}', true) ?: [];
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
   $entry = ['done' => true, 'ts' => gmdate('c'), 'por' => $enc];
   if ($obs !== '')                       $entry['obs'] = $obs;
   elseif (!empty($p[$etapa]['obs']))     $entry['obs'] = $p[$etapa]['obs'];  // preserva obs anterior
   $p[$etapa] = $entry;
 
-  // Decisão do operador (2026-07-21): CHEGOU NO ESTOQUE = concluída. Antes exigia as 5
-  // etapas marcadas — e a coluna Estoque do kanban vivia vazia, porque a ficha virava
-  // concluída e sumia do mapa no mesmo instante. Reversível: desmarcar o estoque reabre.
-  // ⚠️ REGRA TRIPLICADA: este mesmo cálculo existe em api/ficha.php (ações 'processo' e
-  // 'etapa_meta') e em api/op.php. Mudar um sem os outros quebra em SILÊNCIO.
-  $status = !empty($p['estoque']['done']) ? 'concluida' : 'aberta';
+  // Decisão do operador (2026-07-21): CHEGOU NO FIM DA ESTEIRA = concluída. Reversível:
+  // desmarcar a etapa final reabre. Plano 199: a regra era COPIADA em 3 lugares e agora
+  // mora só em status_da_ficha() (inc/etapas.php). Para a Walk o fim é 'envio'.
+  $status = status_da_ficha($payload, $p);
 
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
