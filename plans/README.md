@@ -2712,7 +2712,7 @@ que o contém — ANTES ou JUNTO com qualquer outro.** Depois disso, o próprio 
 | ~~Apagar `public_html/.htpasswd` por SFTP~~ — ✅ **FEITO em 2026-08-06**, autorizado pelo operador. Confirmado: era 212 bytes, agora "No such file"; `.htaccess` intacto; painel no ar (login 200, páginas 302, `.htpasswd` 403). **Mas veja o aviso abaixo — é reversível por deploy.** | 195 |
 | **Rotacionar** as senhas dos 3 logins do Basic Auth: o hash esteve versionado; bcrypt resiste, mas a senha está queimada | 195 |
 | Medir os apontamentos órfãos **em produção** (o banco local está vazio) e decidir se limpa | 197 |
-| Conferir no navegador as telas de Metas, Clientes e Produtos (nenhum worktree tem `painel-config.php`) | 186, 187, 188, 189 |
+| ~~Conferir as telas no navegador~~ — ✅ **FEITO em 2026-08-06**, contra o config e os bancos REAIS (apontados por `PAINEL_CONFIG`, sem copiar o arquivo). `metas.php`, `gestao.php` (clientes/produtos/tráfego) e `painel.php` → **HTTP 200, zero erro fatal**. E os endpoints devolveram exatamente os números previstos: `publico=atacado` → **464**; `locais=1` → SP com **16.403** clientes; `correlacao` → 1ª sugestão FEMININA ZION com **lift 11**; `data.php?f=loja` → **nenhum bloco de PII**, `produtos_index` presente. | 186, 187, 188, 189 |
 | Daqui a um mês: rodar a contagem de dias faltantes de `followers.jsonl` e ver se parou de crescer | 192 |
 
 ### O que a execução ensinou — 6 defeitos dos PLANOS, achados pelos executores
