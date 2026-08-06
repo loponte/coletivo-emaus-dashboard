@@ -2,8 +2,8 @@
 
 Painel **PHP** publicado em **painelemaus.site** (HostGator). Um **coletor Python**
 puxa os dados (Instagram Graph API, Meta Ads, Loja Integrada), gera os JSONs e
-grava texto analítico por **IA (Claude)**. O coletor roda **sozinho, algumas
-vezes por dia** via GitHub Actions.
+grava texto analítico por **IA (Claude)**. O coletor roda **sozinho, uma vez por
+dia (06:13 BRT)** pelo GitHub Actions (`coleta-diaria.yml`).
 
 Módulos (páginas): **Orgânico** (`index.php`), **Anúncios** (`anuncios.php`),
 **Loja Integrada** (`loja.php`), **Gestão da loja** (`gestao.php`), **Ficha
@@ -61,11 +61,19 @@ dashboard/                       # repositório git próprio (deploy pra HostGat
 │   ├── inc/                     # bootstrap, auth (sessão/OTP/CSRF), db, roles, guard
 │   ├── api/                     # endpoints (ficha.php, loja proxy, logout, etc.)
 │   ├── assets/  app-*.js  theme.css
-│   └── data/                    # dashboard.json · loja.json · ads.json (artefatos públicos)
+│   └── data/                    # dashboard.json · loja.json · ads.json — NÃO são públicos:
+│                                #   web/.htaccess bloqueia ^data/ (loja.json tem nome,
+│                                #   e-mail e CEP por pedido). Quem serve é api/data.php,
+│                                #   com checagem de papel.
 ├── .painel-config.php           # config DEV (gitignored)
 ├── .painel-config.prod.php      # config PROD (vai pra painel-config.php acima do docroot)
-├── .github/workflows/
-│   └── deploy.yml               # sobe web/ pra HostGator (⚠️ Actions morto por billing)
+├── .github/workflows/           # 6 workflows
+│   ├── deploy.yml               # sobe web/ pra HostGator em todo push que toca web/**
+│   ├── coleta-diaria.yml        # coleta + publica os JSON, 06:13 BRT
+│   ├── testes.yml               # testes do collector + os scripts shell de deploy/
+│   ├── sync-config.yml          # aplica segredos no painel-config.php do servidor
+│   ├── update-session-config.yml
+│   └── diag-server.yml          # diagnóstico do servidor por SFTP
 └── DEPLOY-AUTH.md               # notas de deploy da camada de auth
 ```
 
@@ -75,21 +83,31 @@ dashboard/                       # repositório git próprio (deploy pra HostGat
 
 ```bash
 cd collector
-uv run collect.py            # coleta completa (com IA via Claude)
-uv run collect.py --no-ai    # pula a geração via Claude
-uv run test_provider.py      # confere que o provedor é Claude (e que não sobrou Gemini)
+uv run collect.py            # coleta os números (a IA NÃO roda: IA_VIA_API é off por
+                             # padrão — o texto vem da skill painel-atualiza)
+uv run collect.py --no-ai    # idem, explicitando que não há IA no caminho
+uv run test_provider.py      # confere que o provedor é Claude e que IA_VIA_API está off
 ```
 
 ---
 
 ## Deploy (HostGator)
 
-> ⚠️ **O GitHub Actions não é caminho de deploy nem de coleta neste projeto.** Todo run
-> morre em `startup_failure` (0 s) desde ~10/07 por billing da conta. O `daily.yml`
-> (coleta agendada que commitava os JSON) foi **removido** em 27/07 por decisão do
-> operador — não vamos usar. Publicar é pelos scripts de `deploy/`:
+> **O GitHub Actions é o caminho normal de deploy e de coleta desde 04-05/08/2026.**
+> O bloqueio por billing que durou de ~10/07 a 04/08 foi resolvido.
+>
+> - **Código**: todo push no `main` que toca `web/**` dispara o `deploy.yml`, que
+>   ANTES de publicar roda um gate de sintaxe (`php -l` em todo `.php` de web/ e
+>   `node --check` nos `.js`) — falhar no gate significa não publicar — e só então
+>   espelha `web/` para `public_html/` (exceto `data/`).
+> - **Dado**: `coleta-diaria.yml` roda às 06:13 (BRT), coleta e publica pelo
+>   `deploy/deploy-data.sh`.
+>
+> Os scripts de `deploy/` continuam existindo para publicação manual sob demanda:
 > **dado** = `./deploy/deploy-data.sh`, **código** = `./deploy/deploy-manual.sh`.
-> O `deploy.yml` continua no repo, mas está morto pelo mesmo motivo.
+>
+> ⚠️ **Não rode `collect.py` no Mac no mesmo dia em que o CI rodou**: os dois
+> escrevem `data/history/*.jsonl`, que é série acumulada e não regenerável.
 
 Quem mantém o painel atualizado, hoje:
 

@@ -16,10 +16,8 @@ Atualiza a IA do Painel Emaús (dashboard.json, loja.json, ads.json) gerando as 
 diagnóstico, recomendações e roteiros aqui mesmo, no Claude Code (plano Max — sem custo por
 token), em vez de pagar a API Claude a cada run.
 
-**Esta skill é a ÚNICA coisa que atualiza os números do painel.** O `daily.yml` foi removido
-(decisão do operador, 27/07/2026) e o Actions está quebrado por billing — ninguém coleta
-sozinho. O passo 1 aqui não é "refrescar" um dado quase novo: é a coleta inteira de
-Instagram, GA4 e Meta Ads, do zero. Ela demora.
+**Esta skill gera o TEXTO de IA do painel** — diagnóstico, recomendações e roteiros.
+Os NÚMEROS já vêm do `coleta-diaria.yml`, que roda sozinho às 06:13 (BRT) e publica.
 
 **O que esta skill NÃO precisa atualizar:** pedido, produto, preço e estoque chegam por
 webhook da Loja Integrada direto no sqlite do host e já estão ao vivo no painel. As telas
@@ -120,8 +118,10 @@ ser zero.
    ⚠️ **Não tente `git add web/data/*.json`.** Desde o PR #10 (28/07/2026) os retratos
    `dashboard.json`, `loja.json`, `ads.json`, `ga4.json` e `cupons.json` estão no `.gitignore`
    e destrackeados — o `git add` recusa, o commit sai vazio e a skill "termina bem" sem ter
-   publicado nada. Silencioso e fácil de não perceber. O `deploy.yml` também não salva:
-   o Actions está morto por billing, todo run dá `startup_failure`.
+   publicado nada. Silencioso e fácil de não perceber. O `deploy.yml` também não publica
+   `data/`: ele espelha `web/` para `public_html/` só quando o push toca `web/**`, e mesmo
+   assim não é o caminho de dado — é por isso que a publicação de dado tem que ser
+   `./deploy/deploy-data.sh`, aqui ou no `coleta-diaria.yml`.
 
 ## Notas
 
