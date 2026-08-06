@@ -224,6 +224,12 @@ def analyze(raw: dict) -> dict:
     # SEDEX/PAC/Uber e ela marcava só 2/1156. Agora atacado = >= ATACADO_MIN_PECAS peças
     # acumuladas na janela (soma das qtd dos itens, sem cancelados) — decisão provisória
     # do operador 2026-07-07. Ajustar o limiar aqui recalibra o recorte em toda a Gestão.
+    # ⚠️ Esta NÃO é mais a regra do painel. Desde o plano 184 (2026-08-06) a tela viva
+    # (aba Clientes, api/clientes.php) usa ATACADO_MIN_PECAS_PEDIDO = 10 peças NUM ÚNICO
+    # PEDIDO, definido em web/inc/clientes_db.php. O `atacado` calculado aqui alimenta só
+    # o campo do web/data/loja.json que app-loja.js lê — e loja.php está APOSENTADA do
+    # menu (web/inc/roles.php:93). Foi deixado como estava de propósito: alinhar cálculo
+    # de tela morta é trabalho que ninguém vê. Se loja.php voltar, alinhe ANTES de religar.
     ATACADO_MIN_PECAS = 6
     last, spend, cnt, name, pecas, formas = {}, {}, {}, {}, {}, {}
     for o in orders:

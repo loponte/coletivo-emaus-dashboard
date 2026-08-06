@@ -383,7 +383,7 @@ function pintaCliFiltros() {
     b.setAttribute('aria-pressed', String(on));
   });
   const partes = [];
-  if (CLI_ATACADO) partes.push('<b>Atacado</b> = pessoa jurídica, ou quem levou 6 peças ou mais no período');
+  if (CLI_ATACADO) partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
@@ -484,10 +484,15 @@ function drawClientesTable(estado) {
 
   const podeLinkLI = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // só quem já acessa a LI de verdade
   const diasTxt = (c) => c.dias_sem_comprar == null ? 'nunca comprou' : `${nf(c.dias_sem_comprar)} dias`;
+  /* Plano 184: atacado = 10+ peças num pedido só (decisão do operador, 2026-08-06).
+     PJ virou etiqueta separada — deixou de ser critério, mas continua sendo
+     informação útil na hora de emitir nota. As duas podem aparecer juntas. */
   const tipoTag = (c) => {
-    const atacado = !!(c.atacado_pj * 1 || c.atacado_volume * 1);
-    const motivo = c.atacado_pj ? 'Pessoa jurídica' : (c.atacado_volume ? 'Volume ≥ 6 peças no período' : '');
-    return atacado ? `<span title="${esc(motivo)}">${gesTag('Atacado', C.amber)}</span>` : gesTag('Varejo', C.slate);
+    const pj = c.pessoa_juridica * 1 ? gesTag('PJ', C.violet) : '';
+    const tag = c.atacado * 1
+      ? `<span title="Maior pedido: ${nf(c.max_pecas_pedido)} peças">${gesTag('Atacado', C.amber)}</span>`
+      : gesTag('Varejo', C.slate);
+    return tag + (pj ? ' ' + pj : '');
   };
   // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
@@ -694,8 +699,8 @@ async function exportClientesCSV() {
   const cols = [
     ['Cliente', (c) => c.nome || ''],
     ['E-mail', (c) => c.email || ''],
-    ['Tipo', (c) => (c.atacado_pj ? 'PJ' : 'PF')],
-    ['Atacado', (c) => ((c.atacado_pj || c.atacado_volume) ? 'Sim' : 'Não')],
+    ['Tipo', (c) => (c.pessoa_juridica ? 'PJ' : 'PF')],
+    ['Atacado', (c) => (c.atacado ? 'Sim' : 'Não')],
     ['Cidade', (c) => c.cidade || ''],
     ['Estado', (c) => c.estado || ''],
     ['Dias sem comprar', (c) => (c.dias_sem_comprar ?? '')],

@@ -67,6 +67,13 @@ $n = ($recorte === 'top20') ? 20
 
 $params = [':de' => $de, ':ate' => $ate];
 
+/* Constante -> variável porque o SQL abaixo mora em strings com aspas duplas, e o PHP
+   interpola VARIÁVEL mas não CONSTANTE. Com `$minPecas` o predicado sai legível em
+   `{$minPecas}`; com a constante seria preciso fechar e reabrir a string em cada uso,
+   que é onde se erra uma aspa e o arquivo para de compilar. É `int` vindo do código,
+   nunca de request — interpolar é seguro (mesmo idioma do `LIMIT $n` na linha 204). */
+$minPecas = ATACADO_MIN_PECAS_PEDIDO;
+
 // CTEs reaproveitados em 2 statements INDEPENDENTES (ver nota 3 acima — nunca
 // aninhar WITH dentro de FROM subquery).
 //
@@ -86,13 +93,22 @@ WITH agg AS (
     AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
   GROUP BY p.cliente_id
 ),
+/* Plano 184 — o maior PEDIDO de cada cliente, em peças.
+   Dois níveis de propósito: o SUM interno junta as linhas de item DE UM pedido
+   (um pedido com 3 SKUs são 3 linhas), e o MAX externo devolve o maior pedido do
+   cliente. Somar direto por cliente, como era antes, transformava 6 compras de 1
+   peça em 'atacado' — foi exatamente o defeito que o operador viu na tela. */
 pecas AS (
-  SELECT p.cliente_id AS cid, SUM(i.quantidade) AS total_pecas
-  FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
-  WHERE p.cancelado = 0
-    AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
-    AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
-  GROUP BY p.cliente_id
+  SELECT por_pedido.cliente_id AS cid, MAX(por_pedido.pecas_no_pedido) AS max_pecas_pedido
+  FROM (
+    SELECT p.cliente_id, p.numero, SUM(i.quantidade) AS pecas_no_pedido
+    FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+    WHERE p.cancelado = 0
+      AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+      AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+    GROUP BY p.numero
+  ) AS por_pedido
+  GROUP BY por_pedido.cliente_id
 ),
 /* Plano 160 — receita pelo critério ESTRITO (PEDIDO_PAGO_SQL), SÓ para o
    comparativo da faixa de totais. As LINHAS da tabela continuam saindo de `agg`,
@@ -123,7 +139,7 @@ if ($busca !== '') {
   $params[':busca'] = '%' . $busca . '%';
 }
 if ($recorte === 'atacado') {
-  $whereExtra .= " AND ((c.tipo = 'PJ') OR (COALESCE(pecas.total_pecas, 0) >= 6)) ";
+  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) ";
 }
 if ($inativoOnly) {
   // AND independente do recorte — dá pra ver, ex., "Top 20 que ficaram inativos".
@@ -191,8 +207,9 @@ $totais = [
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
 $selectCols = "
   c.id AS cliente_id, c.nome, c.email, c.tipo, c.cidade, c.estado,
-  (c.tipo = 'PJ') AS atacado_pj,
-  (COALESCE(pecas.total_pecas, 0) >= 6) AS atacado_volume,
+  (c.tipo = 'PJ') AS pessoa_juridica,
+  (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) AS atacado,
+  COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
   COALESCE(agg.total_pedidos, 0) AS total_pedidos,
   COALESCE(agg.total_gasto, 0.0) AS total_gasto,
   agg.ultima_compra,
