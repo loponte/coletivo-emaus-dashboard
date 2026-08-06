@@ -90,6 +90,30 @@ def _today() -> str:
     return datetime.now(TZ).strftime("%Y-%m-%d")
 
 
+def _funde_registro(anterior: dict, novo: dict) -> dict:
+    """Funde o registro do dia com o que já estava lá, SEM NUNCA perder chave medida.
+
+    Existe porque `ig_api.get_safe()` devolve None em qualquer IGError (inclusive
+    depois de esgotar as 4 tentativas de rate-limit), e as funções snapshot_* montam o
+    dicionário só com as chaves que voltaram. Medido em 2026-08-06: 24 dos 30 registros
+    de account_reach.jsonl tinham apenas ('day','views_day') no lugar das quatro chaves.
+
+    Sem esta fusão, um SEGUNDO run no mesmo dia (retry manual, workflow_dispatch) que
+    pegasse rate-limit trocava um registro COMPLETO por um degradado — em dado que a API
+    não devolve retroativo. O plano 178 aplicou esta mesma lição em loja_api/ads_api; o
+    caminho do Instagram, o único não regenerável, tinha ficado de fora.
+
+    Regra: valor não-nulo do NOVO vence (medição fresca é melhor); chave ausente ou
+    nula no novo PRESERVA a do anterior. Ausente nunca apaga — é a mesma distinção
+    entre "ausente" e "vazio" que o webhook de pedido faz em web/inc/clientes_db.php:335.
+    """
+    fundido = dict(anterior)
+    for k, v in novo.items():
+        if v is not None:
+            fundido[k] = v
+    return fundido
+
+
 def _upsert_daily(path: Path, record: dict) -> None:
     """Append diário idempotente: substitui o registro de hoje se já existir.
 
@@ -101,6 +125,9 @@ def _upsert_daily(path: Path, record: dict) -> None:
     temporário no MESMO diretório e troca com os.replace, que é atômico — o
     arquivo original só deixa de existir quando o novo já está completo em disco.
     """
+    anterior = next((r for r in _read_jsonl(path) if r.get("date") == record["date"]), None)
+    if anterior:
+        record = _funde_registro(anterior, record)
     existing = [r for r in _read_jsonl(path) if r.get("date") != record["date"]]
     existing.append(record)
     existing.sort(key=lambda r: r.get("date", ""))
@@ -141,7 +168,18 @@ def snapshot_demographics() -> dict:
 def snapshot_account_reach() -> dict:
     print("· alcance da conta...")
     ar = ig_api.account_reach()
-    _upsert_daily(HISTORY / "account_reach.jsonl", {"date": _today(), **ar})
+    # As chaves esperadas quando a coleta vem inteira. CONFIRA no ig_api antes de
+    # colar (comando logo abaixo): se o nome divergir, `faltando` acusa falta em
+    # todo run e polui a série com _incompleto falso.
+    esperadas = {"day", "week", "days_28", "views_day"}
+    faltando = sorted(esperadas - {k for k, v in ar.items() if v is not None})
+    reg = {"date": _today(), **ar}
+    if faltando:
+        # Sem esta marca, "não medido" e "zero" ficam indistinguíveis no arquivo —
+        # e foi assim que 24 registros pela metade passaram meses sem ninguém notar.
+        reg["_incompleto"] = faltando
+        print(f"  ⚠ alcance incompleto: faltou {', '.join(faltando)}")
+    _upsert_daily(HISTORY / "account_reach.jsonl", reg)
     return ar
 
 
