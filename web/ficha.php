@@ -228,6 +228,8 @@
             <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="scissors" class="w-4 h-4 text-brand-violet"></i> Produção</h3>
             <div class="grid grid-cols-1 gap-3">
               <label class="block"><span class="lbl">Data de entrega</span><input data-bind="data_entrega" type="date" class="inp" /></label>
+              <!-- Plano 201: só a marca Walk tem data de envio. applyBrand() mostra/esconde. -->
+              <label class="block hidden" id="envio-wrap"><span class="lbl">Data de envio</span><input data-bind="data_envio" type="date" class="inp" /></label>
             </div>
             <div class="flex gap-4 pt-1" id="proc-group">
               <label class="chk"><input type="checkbox" data-check="dtf"><span>DTF</span></label>

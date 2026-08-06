@@ -45,6 +45,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     // json_extract evita puxar o payload inteiro (pode ter imagens em base64) só p/ mostrar a data de entrega.
     $rows = db()->query("SELECT id, cliente, nome, ref, created_by, updated_at, prioridade, processo, status,
       json_extract(payload, '\$.vals.data_entrega') AS data_entrega,
+      json_extract(payload, '\$.vals.data_envio') AS data_envio,
       json_extract(payload, '\$.brand')       AS brand,
       json_extract(payload, '\$.checks.dtf')  AS dtf
       FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
@@ -55,6 +56,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     foreach ($rows as &$r) {
       $payload = json_decode($r['payload'] ?: '{}', true);
       $r['data_entrega'] = $payload['vals']['data_entrega'] ?? null;
+      $r['data_envio'] = $payload['vals']['data_envio'] ?? null;
       $r['brand'] = $payload['brand'] ?? null;
       $r['dtf']   = !empty($payload['checks']['dtf']) ? 1 : 0;
       unset($r['payload']);
