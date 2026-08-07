@@ -2687,6 +2687,37 @@ que existiam e **nunca rodavam no CI**):
 
 **3. `.gitignore`** — 195, 196 e 198 acrescentam blocos distintos. Todos ficam.
 
+### ⚠️ O Actions ficou fora do ar em 2026-08-06 — era INCIDENTE DO GITHUB
+
+Ao mesclar o lote, os workflows dispararam e ficaram em `queued` por mais de uma
+hora; o `deploy.yml` nem criou run. **Meu primeiro diagnóstico foi errado**: supus
+billing, por analogia com o episódio de 10/07–04/08 registrado em
+`actions-quebrado-billing`. O operador mostrou o painel de consumo — **90 de 3.000
+minutos usados, storage zerado, sem cobrança pendente** — o que derrubou a hipótese.
+
+A causa real, confirmada em `githubstatus.com`: **`Actions: major_outage`**. Não era
+a conta, era o GitHub. O run do merge acabou saindo da fila e terminou como
+`cancelled`, com **zero steps executados** — assinatura de infraestrutura, não de
+teste reprovado. **Nada do lote foi reprovado pelo CI.**
+
+**Lição** (vale para a próxima vez que o Actions parar): a nota
+`actions-quebrado-billing` diz que "uso $0 não prova que está ok, a única prova é
+disparar" — verdade, mas incompleta. Disparar prova que *não funciona*; **não diz
+por quê**. Antes de acusar billing, cheque `githubstatus.com/api/v2/components.json`
+— é uma requisição, sem autenticação, e distingue "o GitHub caiu" de "a sua conta
+foi bloqueada". Os dois sintomas são idênticos vistos de dentro.
+
+**Consequência prática enquanto durar o outage**: o `deploy.yml` não publica sozinho
+e a `coleta-diaria.yml` das 06:13 pode não rodar. O lote **já está no ar** — publiquei
+por `./deploy/deploy-manual.sh`, verificado em produção: `login.php` 200, páginas
+protegidas 302, `.htpasswd` 403, e `api/correlacao.php` / `api/metas_config.php`
+respondendo **401** (existem e exigem login).
+
+Se a coleta de amanhã não rodar, o contorno é manual:
+`cd collector && uv run collect.py --no-ai` e depois `./deploy/deploy-data.sh` —
+atenção ao aviso do README de não rodar no mesmo dia em que o CI rodou, para não
+duplicar escrita em `data/history/`.
+
 ### 🚨 O `.htpasswd` VOLTA sozinho se o 195 não for mesclado primeiro
 
 Apagá-lo do servidor (feito em 2026-08-06) **não é definitivo**, e a razão é
@@ -2710,7 +2741,7 @@ que o contém — ANTES ou JUNTO com qualquer outro.** Depois disso, o próprio 
 | O quê | Plano |
 |---|---|
 | ~~Apagar `public_html/.htpasswd` por SFTP~~ — ✅ **FEITO em 2026-08-06**, autorizado pelo operador. Confirmado: era 212 bytes, agora "No such file"; `.htaccess` intacto; painel no ar (login 200, páginas 302, `.htpasswd` 403). **Mas veja o aviso abaixo — é reversível por deploy.** | 195 |
-| **Rotacionar** as senhas dos 3 logins do Basic Auth: o hash esteve versionado; bcrypt resiste, mas a senha está queimada | 195 |
+| ~~Rotacionar as senhas dos 3 logins~~ — ✅ **ENCERRADO em 2026-08-06, sem ação necessária.** O operador confirmou: as senhas (`loponte`, `tomdoemaus`, `jacobjun2`) **não foram reusadas em lugar nenhum** e o Basic Auth já não é usado — o acesso é OTP por e-mail. Some-se a isso o que foi verificado: repositório **privado**, **um único colaborador**, hash **bcrypt**, e zero diretivas `AuthType`/`AuthUserFile` ativas. Não houve exposição a terceiros; não há o que rotacionar. | 195 |
 | Medir os apontamentos órfãos **em produção** (o banco local está vazio) e decidir se limpa | 197 |
 | ~~Conferir as telas no navegador~~ — ✅ **FEITO em 2026-08-06**, contra o config e os bancos REAIS (apontados por `PAINEL_CONFIG`, sem copiar o arquivo). `metas.php`, `gestao.php` (clientes/produtos/tráfego) e `painel.php` → **HTTP 200, zero erro fatal**. E os endpoints devolveram exatamente os números previstos: `publico=atacado` → **464**; `locais=1` → SP com **16.403** clientes; `correlacao` → 1ª sugestão FEMININA ZION com **lift 11**; `data.php?f=loja` → **nenhum bloco de PII**, `produtos_index` presente. | 186, 187, 188, 189 |
 | Daqui a um mês: rodar a contagem de dias faltantes de `followers.jsonl` e ver se parou de crescer | 192 |
