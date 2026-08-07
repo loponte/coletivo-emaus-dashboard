@@ -413,3 +413,45 @@ function mkChart(id, type, data, opts = {}) {
     },
   });
 }
+
+// ---- Plano 199: etapas de uma ficha (espelho de inc/etapas.php). ----
+// Mudou lá, muda aqui — os dois lados precisam bater. A CHAVE nunca muda com o
+// DTF (é ela que está gravada em producao_apontamentos.etapa e no JSON de
+// `processo`); o DTF troca só o RÓTULO.
+const ETAPA_ICONE = {
+  corte: 'scissors', estamparia: 'stamp', costura: 'pen-tool',
+  arremate: 'sparkles', estoque: 'package',
+  finalizado: 'package-check', envio: 'truck',
+};
+
+/** `f` é a ficha da listagem (api/ficha.php?action=list) ou o payload da ficha.
+    Aceita as duas formas: {brand, dtf} (listagem) e {brand, checks:{dtf}} (payload).
+    Devolve [[chave, rótulo, ícone], ...] na ordem da esteira. */
+function etapasDaFicha(f) {
+  f = f || {};
+  const walk = (f.brand || 'emaus') === 'walk';
+  const dtf  = f.dtf !== undefined ? !!f.dtf : !!(f.checks && f.checks.dtf);
+  const base = [
+    ['corte', 'Corte'],
+    ['estamparia', dtf ? 'DTF' : 'Estamparia'],
+    ['costura', 'Costura'],
+    ['arremate', 'Arremate'],
+  ];
+  const fim = walk
+    ? [['finalizado', 'Pedido finalizado'], ['envio', 'Envio']]
+    : [['estoque', 'Estoque']];
+  return base.concat(fim).map(([k, label]) => [k, label, ETAPA_ICONE[k] || 'circle']);
+}
+
+/** A etapa que conclui a ficha. Espelho de etapa_final() no PHP. */
+function etapaFinalDaFicha(f) { return ((f && f.brand) || 'emaus') === 'walk' ? 'envio' : 'estoque'; }
+
+/** Espelho de status_da_ficha(): inclui o fallback de LEGADO para a ficha Walk
+    concluída antes do plano 199 (tem estoque.done, nunca vai ter envio.done). */
+function statusDaFicha(f, processo) {
+  const p = processo || {};
+  const fim = etapaFinalDaFicha(f);
+  if (p[fim] && p[fim].done) return 'concluida';
+  if (fim === 'envio' && p.estoque && p.estoque.done) return 'concluida';
+  return 'aberta';
+}

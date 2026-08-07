@@ -122,13 +122,16 @@ $ops = [];
 if ($porFicha) {
   $ids = array_keys($porFicha);
   $in  = implode(',', array_fill(0, count($ids), '?'));   // só placeholders — valores vão bindados
-  $st  = db()->prepare("SELECT id, cliente, nome, ref, status, prioridade, processo, updated_at
+  $st  = db()->prepare("SELECT id, cliente, nome, ref, status, prioridade, processo, payload, updated_at
                         FROM fichas WHERE id IN ($in)");
   $st->execute($ids);
   foreach ($st->fetchAll() as $f) {
     $p = json_decode($f['processo'] ?: '{}', true) ?: [];
+    // Plano 199: as etapas (e a ordem delas) dependem da ficha — usa e descarta o
+    // payload, sem devolvê-lo na resposta (pode conter imagens em base64).
+    $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
     $etapaAtual = null;
-    foreach (PROD_ETAPAS as $e) { if (!empty($p[$e]['done'])) $etapaAtual = $e; }
+    foreach (array_keys(etapas_da_ficha($payload)) as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
     $ops[] = [
       'id' => $f['id'], 'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
       'status' => $f['status'], 'prioridade' => (int)$f['prioridade'],
@@ -180,18 +183,21 @@ if (($_GET['resumo'] ?? '') === '1') {
     // descartada: vira card da coluna ESTOQUE do kanban e alimenta o arquivo.
     // Todo o dado necessário já foi calculado acima ($metaTotal, $acc) — só empilhar.
     if ($f['status'] === 'concluida') {
-      $tsEstoque = $p['estoque']['ts'] ?? null;
-      $diaFim    = prod_dia_local($tsEstoque);   // UTC → America/Sao_Paulo
+      // Plano 199: o fim da esteira depende da marca (Walk termina em 'envio').
+      // O fallback para 'estoque' cobre a ficha Walk concluída ANTES do plano 199.
+      $fim   = etapa_final($payload);
+      $tsFim = $p[$fim]['ts'] ?? ($p['estoque']['ts'] ?? null);
+      $diaFim = prod_dia_local($tsFim);   // UTC → America/Sao_Paulo
       if ($diaFim !== null && $diaFim === $hoje) $finalizadasHoje++;
       $concluidas[] = [
         'id' => $f['id'],
         'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
-        'etapa' => 'estoque', 'meta' => $metaTotal,
-        'feito' => (int)($acc[$f['id']]['estoque'] ?? 0),
+        'etapa' => $fim, 'meta' => $metaTotal,
+        'feito' => (int)($acc[$f['id']][$fim] ?? 0),
         'entrega' => $entrega, 'atrasada' => false,
         'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
         'concluida_em' => $diaFim,
-        '_ts' => (string)($tsEstoque ?? ''),   // só p/ ordenar; removido antes de sair
+        '_ts' => (string)($tsFim ?? ''),   // só p/ ordenar; removido antes de sair
       ];
       continue;
     }
@@ -200,7 +206,7 @@ if (($_GET['resumo'] ?? '') === '1') {
     $pecasEmProducao += $metaTotal;
 
     $etapaAtual = null;
-    foreach (PROD_ETAPAS as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
+    foreach (array_keys(etapas_da_ficha($payload)) as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
     $coluna = $etapaAtual ?? 'corte';
 
     $vencida = ($entrega !== null && $entrega < $hoje);

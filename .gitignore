@@ -3,11 +3,27 @@
 *.env
 **/.env
 
+# Basic Auth aposentado (plano 195): a autenticação é por sessão PHP desde o
+# .htaccess:2-3. O arquivo tinha hash de senha de 3 pessoas e estava VERSIONADO.
+# Se algum dia o Basic Auth voltar, o arquivo mora no servidor — nunca no git.
+.htpasswd
+**/.htpasswd
+
 # Credenciais do Google / service account (GA4 etc.) — segredo, NUNCA commitar
 collector/*.json
 collector/*service-account*.json
 *-service-account.json
 gcp-*.json
+
+# Credenciais nomeadas (plano 196). O glob `collector/*.json` acima já as pega, mas
+# ele é largo demais para ser óbvio: `collector/roteiros_claude.json` está versionado
+# apesar de casar com ele (entrou por `git add -f`). Nome explícito = quem lê o
+# .gitignore vê o que é segredo, e a guarda do CI tem o que checar.
+# (collector/*service-account*.json já existe acima — não duplicado.)
+collector/*token*.json
+**/*.pem
+**/id_rsa
+**/id_ed25519
 
 # Clientes e Pedidos (exports manuais da Loja Integrada — PII, nunca versionar)
 collector/*.csv
@@ -57,11 +73,15 @@ data/dashboard.json          # artefato antigo (agora canônico em web/data/)
 
 # Mapa li_cat_id -> collection GID gerado por cria_colecoes_shopify.py --colecoes (Plano 133) —
 # estado da loja Shopify, reconstruível a qualquer momento com --confere; não é fonte de verdade.
+# O gerador (cria_colecoes_shopify.py) saiu no plano 198 (migração parada); a regra fica
+# porque o arquivo local, se existir no disco, continua não podendo ser versionado.
 collector/data/shopify_colecoes.json
 
 # Plano 132 (carrega_shopify.py): payloads do --dry-run (298 produtos, PII/preço) e o
 # log de carga com retomada (--carga) — estado/artefato local, reconstruível a qualquer
 # momento a partir do li_para_shopify.json + shopify_carga.jsonl (que também é local).
+# O gerador (carrega_shopify.py) saiu no plano 198 (migração parada); a regra fica pelo
+# mesmo motivo do bloco acima.
 collector/data/shopify_payloads.json
 collector/data/shopify_carga.jsonl
 
@@ -126,6 +146,8 @@ whatsapp-bot/cli-workdir/
 # Saída do extrai_li_para_shopify.py (1,9 MB, produto/sku/descrição, sem PII). Local, como
 # os irmãos shopify_payloads/shopify_carga/shopify_colecoes — o comentário do bloco acima já
 # tratava este arquivo como local, só faltava a linha.
+# O gerador (extrai_li_para_shopify.py) saiu no plano 198 (migração parada); a regra fica
+# pelo mesmo motivo dos blocos acima.
 collector/data/li_para_shopify.json
 
 # Scaffold do Shopify CLI: o .shopify/ é cache de projeto (o próprio CLI escreve um

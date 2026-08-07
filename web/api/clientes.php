@@ -1,11 +1,11 @@
 <?php
 /* api/clientes.php — clientes/pedidos do banco local (Plano 060/061), filtrado/
    ordenado/paginado no SERVIDOR (nunca manda o banco inteiro pro navegador).
-   GET ?recorte=lista|top20|atacado&inativo=1&busca=&de=YYYY-MM-DD&ate=YYYY-MM-DD
-       &sort=nome|total_gasto|total_pedidos|ultima_compra|dias_sem_comprar
+   GET ?recorte=lista|top|top20&publico=todos|varejo|atacado&inativo=1&busca=
+       &de=YYYY-MM-DD&ate=YYYY-MM-DD&sort=nome|total_gasto|total_pedidos|ultima_compra|dias_sem_comprar
        &dir=asc|desc&per=25&page=1
-   `inativo=1` é um filtro INDEPENDENTE de `recorte` — compõe (AND) com qualquer
-   aba, não é um 4º valor de recorte.
+   `inativo=1` e `publico` são filtros INDEPENDENTES de `recorte` — compõem (AND)
+   com qualquer forma de listagem, não são valores de `recorte` (Plano 185).
    Papel: gestao (mesma regra de api/loja_proxy.php — leitura). Somente leitura. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
@@ -57,6 +57,63 @@ $offset = ($page - 1) * $per;
 
 $de  = trim((string)($_GET['de']  ?? '')); $de  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $de)  ? $de  : null;
 $ate = trim((string)($_GET['ate'] ?? '')); $ate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ate) ? $ate : null;
+
+/* Plano 186 — modo LOCAIS: a entrada por geografia da aba Clientes.
+   Reunião 2026-08-06: "quem são os clientes do estado", e a correção explícita
+   do operador — "não é tantos pedidos por estado, eu quero saber QUEM SÃO os
+   clientes". Por isso a métrica principal é COUNT(DISTINCT cliente_id), e não
+   contagem de pedidos como no bloco equivalente de api/metas.php.
+
+   Dois níveis, uma chamada cada: sem `estado` devolve os estados; com `estado`
+   devolve as cidades DAQUELE estado. Não devolvemos tudo de uma vez porque a base
+   tem 2.602 cidades — o payload único seria maior que a página inteira.
+
+   O período é honrado (api/metas.php ignora, e foi uma das reclamações). Mesma
+   validação por formato + bindValue do resto do arquivo. */
+if (!empty($_GET['locais'])) {
+  $ufFiltro = preg_match('/^[A-Za-z]{2}$/', (string)($_GET['estado'] ?? '')) ? strtoupper($_GET['estado']) : null;
+  $p = [':de' => $de, ':ate' => $ate];
+  $janela = " AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+              AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate) ";
+
+  if ($ufFiltro === null) {
+    $sql = "SELECT p.estado AS chave, NULL AS estado,
+                   COUNT(DISTINCT p.cliente_id) AS clientes,
+                   COUNT(*) AS pedidos, SUM(p.valor_total) AS receita
+            FROM pedidos p
+            WHERE p.cancelado = 0 AND p.estado IS NOT NULL AND p.estado <> '' $janela
+            GROUP BY p.estado ORDER BY clientes DESC";
+  } else {
+    $sql = "SELECT p.cidade AS chave, p.estado AS estado,
+                   COUNT(DISTINCT p.cliente_id) AS clientes,
+                   COUNT(*) AS pedidos, SUM(p.valor_total) AS receita
+            FROM pedidos p
+            WHERE p.cancelado = 0 AND p.estado = :uf AND p.cidade IS NOT NULL AND p.cidade <> '' $janela
+            GROUP BY p.cidade ORDER BY clientes DESC LIMIT 200";
+    $p[':uf'] = $ufFiltro;
+  }
+  $st = $pdo->prepare($sql);
+  foreach ($p as $k => $v) $st->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
+  $st->execute();
+  $linhas = [];
+  foreach ($st as $r) {
+    $linhas[] = ['chave' => $r['chave'], 'estado' => $r['estado'],
+                 'clientes' => (int)$r['clientes'], 'pedidos' => (int)$r['pedidos'],
+                 'receita' => (float)$r['receita']];
+  }
+  json_out(['ok' => true, 'nivel' => $ufFiltro === null ? 'estado' : 'cidade',
+            'estado' => $ufFiltro, 'linhas' => $linhas,
+            'de' => $de, 'ate' => $ate]);
+  exit;
+}
+
+/* Plano 186 — validações do recorte geográfico da LISTA (passo 2). `cidade` é
+   texto livre (acento, espaço, hífen) então não dá para validar por regex
+   estreita — vai sempre por bindValue, nunca concatenada. Mesmo tratamento que
+   `:busca` já recebe neste arquivo. */
+$ufLista     = preg_match('/^[A-Za-z]{2}$/', (string)($_GET['uf'] ?? '')) ? strtoupper($_GET['uf']) : null;
+$cidadeLista = trim((string)($_GET['cidade'] ?? '')); $cidadeLista = $cidadeLista !== '' ? $cidadeLista : null;
+
 $busca   = trim((string)($_GET['busca'] ?? ''));
 $recorte = (string)($_GET['recorte'] ?? 'lista');   // lista | top | top20 | atacado
 $inativoOnly = !empty($_GET['inativo']);            // filtro INDEPENDENTE — compõe (AND) com qualquer recorte
@@ -65,7 +122,23 @@ $isTop = ($recorte === 'top' || $recorte === 'top20');
 $n = ($recorte === 'top20') ? 20
    : (in_array((int)($_GET['n'] ?? 20), [10, 15, 20], true) ? (int)$_GET['n'] : 20);
 
+/* Plano 185 — PÚBLICO é dimensão separada de RECORTE.
+   `recorte` diz a FORMA da listagem (lista paginada ou Top N); `publico` diz QUEM
+   entra (todos, varejo, atacado). Estavam misturados: o valor `atacado` de `recorte`
+   ocupava o mesmo campo que `recorte=top`, e por isso "Top 20 de varejo" — que o operador
+   pediu na reunião de 2026-08-06 — era impossível de expressar.
+   Mesmo idioma do `inativo` logo acima: compõe (AND) com qualquer recorte. */
+$PUBLICOS = ['todos', 'varejo', 'atacado'];
+$publico = in_array($_GET['publico'] ?? '', $PUBLICOS, true) ? $_GET['publico'] : 'todos';
+
 $params = [':de' => $de, ':ate' => $ate];
+
+/* Constante -> variável porque o SQL abaixo mora em strings com aspas duplas, e o PHP
+   interpola VARIÁVEL mas não CONSTANTE. Com `$minPecas` o predicado sai legível em
+   `{$minPecas}`; com a constante seria preciso fechar e reabrir a string em cada uso,
+   que é onde se erra uma aspa e o arquivo para de compilar. É `int` vindo do código,
+   nunca de request — interpolar é seguro (mesmo idioma do `LIMIT $n` na linha 204). */
+$minPecas = ATACADO_MIN_PECAS_PEDIDO;
 
 // CTEs reaproveitados em 2 statements INDEPENDENTES (ver nota 3 acima — nunca
 // aninhar WITH dentro de FROM subquery).
@@ -86,13 +159,22 @@ WITH agg AS (
     AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
   GROUP BY p.cliente_id
 ),
+/* Plano 184 — o maior PEDIDO de cada cliente, em peças.
+   Dois níveis de propósito: o SUM interno junta as linhas de item DE UM pedido
+   (um pedido com 3 SKUs são 3 linhas), e o MAX externo devolve o maior pedido do
+   cliente. Somar direto por cliente, como era antes, transformava 6 compras de 1
+   peça em 'atacado' — foi exatamente o defeito que o operador viu na tela. */
 pecas AS (
-  SELECT p.cliente_id AS cid, SUM(i.quantidade) AS total_pecas
-  FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
-  WHERE p.cancelado = 0
-    AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
-    AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
-  GROUP BY p.cliente_id
+  SELECT por_pedido.cliente_id AS cid, MAX(por_pedido.pecas_no_pedido) AS max_pecas_pedido
+  FROM (
+    SELECT p.cliente_id, p.numero, SUM(i.quantidade) AS pecas_no_pedido
+    FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+    WHERE p.cancelado = 0
+      AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+      AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+    GROUP BY p.numero
+  ) AS por_pedido
+  GROUP BY por_pedido.cliente_id
 ),
 /* Plano 160 — receita pelo critério ESTRITO (PEDIDO_PAGO_SQL), SÓ para o
    comparativo da faixa de totais. As LINHAS da tabela continuam saindo de `agg`,
@@ -122,13 +204,31 @@ if ($busca !== '') {
   }
   $params[':busca'] = '%' . $busca . '%';
 }
-if ($recorte === 'atacado') {
-  $whereExtra .= " AND ((c.tipo = 'PJ') OR (COALESCE(pecas.total_pecas, 0) >= 6)) ";
+/* O público entra como AND, então compõe com Top N e com "sem comprar há tempo".
+   `varejo` é a negação exata de `atacado` — o COALESCE cobre cliente sem nenhum
+   pedido (max_pecas_pedido NULL), que é varejo por definição, não "indefinido". */
+if ($publico === 'atacado') {
+  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) ";
+} elseif ($publico === 'varejo') {
+  $whereExtra .= " AND (COALESCE(pecas.max_pecas_pedido, 0) <  {$minPecas}) ";
 }
 if ($inativoOnly) {
   // AND independente do recorte — dá pra ver, ex., "Top 20 que ficaram inativos".
   $whereExtra .= " AND (agg.ultima_compra IS NULL
                         OR CAST(julianday('now') - julianday(agg.ultima_compra) AS INTEGER) >= 60) ";
+}
+/* Plano 186 — recorte geográfico da LISTA. É o que liga a tabela de localização
+   à tabela de clientes: clicar numa cidade seta estes dois parâmetros.
+   O critério é "tem pedido entregue ali", não "o cadastro diz que mora ali": o
+   EXISTS olha `pedidos`, a mesma fonte da agregação do modo `locais` acima. Usar
+   `clientes.cidade` (o cadastro) daria números diferentes dos da tabela de cima,
+   e duas contagens divergentes na mesma tela é o defeito que o plano 160 já
+   teve de consertar nesta aba. */
+if ($ufLista !== null || $cidadeLista !== null) {
+  $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pg WHERE pg.cliente_id = c.id AND pg.cancelado = 0 ";
+  if ($ufLista !== null)     { $whereExtra .= " AND pg.estado = :ufl "; $params[':ufl'] = $ufLista; }
+  if ($cidadeLista !== null) { $whereExtra .= " AND pg.cidade = :cidl "; $params[':cidl'] = $cidadeLista; }
+  $whereExtra .= " ) ";
 }
 
 /* Plano 160 — DECISÃO DO OPERADOR (2026-08-03): o período passa a filtrar a LISTA.
@@ -186,13 +286,15 @@ $totais = [
   'receita_paga' => (float) $t['receita_paga'],
   'ticket'       => ((int) $t['pedidos']) > 0 ? round(((float) $t['receita']) / ((int) $t['pedidos']), 2) : 0.0,
   'lista_filtrada_por_periodo' => $filtraLista,
+  'publico'      => $publico,
 ];
 
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
 $selectCols = "
   c.id AS cliente_id, c.nome, c.email, c.tipo, c.cidade, c.estado,
-  (c.tipo = 'PJ') AS atacado_pj,
-  (COALESCE(pecas.total_pecas, 0) >= 6) AS atacado_volume,
+  (c.tipo = 'PJ') AS pessoa_juridica,
+  (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) AS atacado,
+  COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
   COALESCE(agg.total_pedidos, 0) AS total_pedidos,
   COALESCE(agg.total_gasto, 0.0) AS total_gasto,
   agg.ultima_compra,
@@ -221,5 +323,6 @@ $wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHE
 
 json_out(['ok' => true, 'total' => $total, 'rows' => $rows, 'page' => $page, 'per' => $per,
           'totais' => $totais,
+          'local' => ['uf' => $ufLista, 'cidade' => $cidadeLista],
           'range' => ['min' => $range['mn'] ?? null, 'max' => $range['mx'] ?? null, 'de' => $de, 'ate' => $ate],
           'webhook' => ['ultimo' => $wh['ult'] ?? null, 'total' => (int)($wh['n'] ?? 0)]]);
