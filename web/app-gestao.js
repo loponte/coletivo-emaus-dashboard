@@ -240,6 +240,13 @@ let CLI_EXPANDED = null;          // cliente_id com os pedidos abertos (só 1 po
 let CLI_PED_EXPANDED = null;      // número do pedido aberto DENTRO do cliente expandido (só 1 por vez)
 const CLI_PEDIDOS_CACHE = new Map();   // cliente_id -> pedidos[] já buscados (evita refetch ao reabrir)
 const CLI_SUG_CACHE = new Map();  // cliente_id -> resposta de api/correlacao.php?cliente= (Plano 189, mesmo idioma do cache acima)
+/* Plano 207: quem falhou na ÚLTIMA tentativa. Separado dos caches acima de propósito —
+   o cache guarda resposta BOA (e por isso nunca mais é buscada), este Set guarda o
+   fracasso (e é limpo a cada nova tentativa, por isso reabrir a linha tenta de novo).
+   Sem ele, "não cachear o erro" faria a tela ficar em "Carregando…" para sempre, que é
+   só uma mentira diferente. */
+const CLI_PEDIDOS_ERRO = new Set();   // cliente_id cuja última busca de pedidos falhou
+const CLI_SUG_ERRO = new Set();       // idem, sugestões
 let CLI_WEBHOOK = null;           // { ultimo, total } do webhook — frescor ao vivo (Plano 096)
 let _cliBuscaTimer = null;
 
@@ -317,9 +324,15 @@ async function fetchClientes() {
 // Busca (e cacheia) os pedidos+itens de UM cliente — só quando o vendedor abre a linha.
 async function fetchPedidosDeCliente(cid) {
   if (CLI_PEDIDOS_CACHE.has(cid)) return CLI_PEDIDOS_CACHE.get(cid);
+  CLI_PEDIDOS_ERRO.delete(cid);   // tentativa nova começa limpa
   const j = await fetch('api/clientes.php?pedidos_de=' + encodeURIComponent(cid), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
-  const pedidos = (j && j.ok) ? j.pedidos : [];
+  /* Plano 207: só cacheia RESPOSTA BOA. Antes, uma falha de rede gravava [] num cache
+     que nunca expira, e pedidosDoClienteHtml() (linha ~756) lê `!pedidos.length` como
+     "Sem pedidos registrados." — ou seja, a tela afirmava com confiança que um cliente
+     de 40 pedidos não tinha nenhum, e continuava afirmando ao reabrir a linha, até o F5. */
+  if (!j || !j.ok) { CLI_PEDIDOS_ERRO.add(cid); return []; }
+  const pedidos = j.pedidos || [];
   CLI_PEDIDOS_CACHE.set(cid, pedidos);
   return pedidos;
 }
@@ -328,8 +341,10 @@ async function fetchPedidosDeCliente(cid) {
 // idioma de fetchPedidosDeCliente, disparada junto no mesmo clique de abertura.
 async function fetchSugestoesDeCliente(cid) {
   if (CLI_SUG_CACHE.has(cid)) return CLI_SUG_CACHE.get(cid);
+  CLI_SUG_ERRO.delete(cid);
   const j = await fetch('api/correlacao.php?cliente=' + encodeURIComponent(cid), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
+  if (!j || !j.ok) { CLI_SUG_ERRO.add(cid); return null; }   // Plano 207: erro não vira cache eterno
   CLI_SUG_CACHE.set(cid, j);
   return j;
 }
@@ -781,6 +796,9 @@ function sitColor(situacao, cancelado) {
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
 // `fetchPedidosDeCliente` já populou (ou está populando) o cache no clique.
 function pedidosDoClienteHtml(cid) {
+  // Plano 207: erro tem texto próprio. Sem isto, o cliente que falhou ficaria em
+  // "Carregando pedidos…" para sempre, já que a chave nunca entra no cache.
+  if (CLI_PEDIDOS_ERRO.has(cid)) return '<p class="text-xs text-brand-red py-2">Não consegui carregar os pedidos deste cliente agora. Feche e abra a linha para tentar de novo.</p>';
   if (!CLI_PEDIDOS_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando pedidos…</p>';
   const pedidos = CLI_PEDIDOS_CACHE.get(cid);
   if (!pedidos.length) return '<p class="text-xs text-slate-500 py-2">Sem pedidos registrados.</p>';
@@ -820,6 +838,7 @@ function pedidosDoClienteHtml(cid) {
    são o que impede a tela de mentir): sem cache ainda / erro de rede / cliente sem
    nenhuma compra / sem sugestão forte o bastante. */
 function sugestoesClienteHtml(cid) {
+  if (CLI_SUG_ERRO.has(cid)) return '<p class="text-xs text-brand-red py-2">Não consegui carregar as sugestões agora. Feche e abra a linha para tentar de novo.</p>';
   if (!CLI_SUG_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando sugestões…</p>';
   const j = CLI_SUG_CACHE.get(cid);
   if (!j || j.ok === false) return '<p class="text-xs text-brand-red py-2">Não consegui carregar as sugestões agora.</p>';
