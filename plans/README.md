@@ -43,7 +43,46 @@ genérica.
 | 204 | A lista e a tabela "Por localização" contam a mesma coisa | P1 | S | 203 | **DONE** — branch `advisor/204-recorte-geografico-coerente` |
 | 205 | As sugestões param de estourar o tempo do PHP | P1 | S | — | **DONE** — branch `advisor/205-correlacao-com-teto` |
 | 206 | A aba Clientes para de esperar em fila (4 cortes de latência) | P1 | S | — | **DONE** — branch `advisor/206-latencia-da-aba-clientes` (contém o 203) |
-| 207 | Os filtros da lista param de mentir | P2 | S | — | TODO |
+| 207 | Os filtros da lista param de mentir | P2 | S | — | **DONE** — branch `advisor/207-filtros-honestos` |
+
+**TUDO INTEGRADO em `lote-203-207-gestao-rapida`** (25 commits, 15 arquivos, +575/−44).
+Nada foi mergeado no `main` — é decisão do operador.
+
+**Prova fim-a-fim do lote integrado**, medida no endpoint REAL (`php -S` + `api/clientes.php`)
+contra uma CÓPIA do banco real, janela de 30 dias:
+
+| chamada | antes | depois |
+|---|---|---|
+| sem filtro | 0,16 s | 0,19 s |
+| **filtro `uf=SP` + `cidade=São Paulo`** | **> 5 min → erro na tela** | **0,23 s · 31 clientes · 0 linhas com LOCAL divergente** |
+| só `uf=SP` | 32 s | **0,23 s** |
+| tabela "Por localização" para São Paulo | 31 clientes | 31 clientes — **agora bate com a lista** |
+
+Suíte completa do CI no branch integrado: **18/18 passam**.
+
+**DEFEITO ENCONTRADO NA REVISÃO DA COMBINAÇÃO (e corrigido):** o plano 203 afirmava, em
+comentário, que a ordem `(estado, cidade, cliente_id)` cobria "os dois predicados que a
+UI gera — só `uf`, e `uf`+`cidade`". A segunda metade era **falsa**: com `uf` sozinho o
+planner voltava para `idx_pedidos_cancelado` e a chamada levava 32 s. Testadas também as
+ordens `(estado, cliente_id, cidade)` e `(cliente_id, estado, cidade)` — **nenhuma ordem
+resolve sem `ANALYZE`**. Conserto: `ANALYZE` guardado pela presença do índice em
+`sqlite_stat1`, na mesma função que cria o índice (custo medido: 0,05 s, uma vez, sem
+crescer o arquivo), mais os dois comentários reescritos com o que é verdade. O
+`deploy/test-indice-geo.sh` ganhou um 4º check para o caso `uf` sozinho — e a fixture
+precisou de 500 pedidos com skew realista, porque **`ANALYZE` sobre tabela vazia não
+grava nada em `sqlite_stat1`** e o check seria teatro.
+
+A UI de hoje nunca manda `uf` sem `cidade` (`app-gestao.js:643` seta os dois juntos), então
+o operador nunca teria topado nisso — mas o endpoint aceita, e o comentário mentiroso era
+o que enganaria quem mexesse depois.
+
+**⏳ PENDÊNCIA REAL — a checklist de navegador do plano 207 NÃO foi rodada.** São 6
+verificações de estado de UI (chip que some ao clicar "Todos", chip que some ao buscar,
+erro de rede mostrando texto de erro em vez de "Sem pedidos registrados", corrida ao trocar
+período, tabela esmaecida enquanto carrega, console limpo). Os testes shell não alcançam
+isso e não havia navegador na sessão de execução. `node --check` passa e cada
+comportamento foi confirmado por leitura de código, mas **isso não substitui abrir a tela**.
+Precisa ser feito antes do merge.
 
 Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em 1 linha) |
 REJEITADO (com a razão em 1 linha)

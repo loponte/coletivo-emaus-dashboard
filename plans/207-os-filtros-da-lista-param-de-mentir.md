@@ -366,14 +366,33 @@ o resultado, ou aplique direto no elemento:
 ```
 
 Coloque essas duas linhas **depois** de todos os `return` antecipados (os casos
-`awaiting`, `erro`, `!CLI_ROWS.length`) e antes do `tbl.innerHTML` da tabela, para que o
-estado seja sempre reposto quando `CLI_LOADING` for `false`.
+`awaiting`, `erro`, `!CLI_ROWS.length`) e antes do `tbl.innerHTML` da tabela.
+
+⚠️ **E acrescente um RESET logo depois de `const tbl = $('cli-table');`** — sem ele, o
+esmaecimento aplicado no render anterior sobrevive justamente nos caminhos que dão
+`return` antes de chegar na atribuição acima, e "Nenhum cliente no filtro." /
+"Carregando…" / a mensagem de erro ficam a 45% de opacidade para sempre:
+
+```javascript
+  /* Plano 207: todo render começa limpo. Só o caminho "tem linhas antigas E está
+     carregando" esmaece de verdade; os returns antecipados abaixo nunca chegam na
+     atribuição condicional lá embaixo. */
+  tbl.style.opacity = '';
+  tbl.style.pointerEvents = '';
+```
+
+São DOIS pontos, portanto: o reset incondicional no topo e a aplicação condicional no
+fim.
 
 ⚠️ Verifique que `tbl` é o elemento e não `undefined` nesse ponto — ele é obtido em
 `const tbl = $('cli-table');` (linha ~630).
 
 **Verify**: `node --check web/app-gestao.js` → exit 0.
-E `grep -c "pointerEvents" web/app-gestao.js` → **1 ou mais**.
+E `grep -cF "pointerEvents" web/app-gestao.js` → **2** (o reset no topo + a aplicação
+condicional no fim).
+
+⚠️ Use `grep -cF`, não `grep -c`: o `grep` deste ambiente é um wrapper (`ugrep -G`) que
+devolve `0` em silêncio para padrão literal contendo `$`, `(` ou `)`.
 
 ### Step 5: consertar o comentário que afirma o contrário do código
 
