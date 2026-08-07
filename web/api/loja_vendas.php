@@ -33,6 +33,8 @@ $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
 if (!role_can($u['role'], 'loja')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
+session_write_close();   // Plano 206: só leitura daqui pra baixo — ver a nota em api/clientes.php
+
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco ainda não publicado']); exit; }
 

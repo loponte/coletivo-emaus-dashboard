@@ -17,6 +17,16 @@ if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
 if (!role_can($u['role'], 'gestao')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 if (!gestao_sub_can($u['role'], 'clientes')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
+/* Plano 206 — libera o lock da sessão. O handler de arquivo do PHP segura lock
+   EXCLUSIVO no arquivo de sessão até o script acabar, então as três chamadas que a aba
+   dispara "em paralelo" (app-gestao.js:420-422 — clientes + top20 + locais) rodavam em
+   FILA. Medido: 0,49 + 0,49 + 0,08 s de SQLite viram ~1,1 s em série.
+   Seguro AQUI porque este endpoint é somente leitura: a última escrita em $_SESSION é
+   o `seen_at` dentro de current_user() (inc/auth.php:70), que já aconteceu.
+   ⚠️ NÃO copie esta linha para endpoint que escreve ou valida CSVF depois (loja_write,
+   metas_config, ficha, op, users, relatorios, webhooks) — lá a sessão ainda é usada. */
+session_write_close();
+
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }
 
