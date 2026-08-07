@@ -246,19 +246,42 @@ function _pedidos_tem_webhook_em(PDO $pdo): bool {
  * idx_pedidos_cancelado (cardinalidade 2) e varre ~53k pedidos por cliente. Medido no
  * banco real com uf=SP&cidade=São Paulo: a request inteira passava de 5 MINUTOS (morta
  * no max_execution_time — era o "Não consegui carregar os clientes agora." da tela)
- * para 0,37 s. A ordem (estado, cidade, cliente_id) casa `uf` sozinho e `uf`+`cidade`,
- * e cobre o EXISTS, que não lê nenhuma outra coluna.
+ * para 0,37 s. A ordem (estado, cidade, cliente_id) casa o caso que a UI de hoje gera —
+ * `uf`+`cidade` juntos, sempre (web/app-gestao.js:643 seta os dois) — e cobre o EXISTS
+ * inteiro, que não lê nenhuma outra coluna.
  *
- * NÃO troque por ANALYZE: foi medido, resolve igual, mas estatística envelhece e
- * índice não. Mesmo padrão de _pedidos_tem_webhook_em() acima: cache por conexão e
- * falha nunca derruba o webhook — pedido gravado sem índice é muito melhor que pedido
- * perdido; a próxima entrega tenta de novo. */
+ * `uf` SOZINHO (sem `cidade`) é um caso diferente: api/clientes.php aceita esse par
+ * (um link salvo, uma mudança futura de UI), e sem estatística o planner IGNORA este
+ * índice e volta para idx_pedidos_cancelado — medido: 2,25 s por statement contra
+ * 0,165 s depois do ANALYZE (ver o bloco logo abaixo). Trocar a ordem das colunas NÃO
+ * resolve: testado (estado, cliente_id, cidade) e (cliente_id, estado, cidade), as duas
+ * seguem caindo em idx_pedidos_cancelado sem estatística. Só ANALYZE resolve. Mesmo
+ * padrão de _pedidos_tem_webhook_em() acima: cache por conexão e falha nunca derruba
+ * o webhook — pedido gravado sem índice é muito melhor que pedido perdido; a próxima
+ * entrega tenta de novo. */
 function _pedidos_tem_indice_geo(PDO $pdo): bool {
   static $cache = [];
   $k = spl_object_id($pdo);
   if (isset($cache[$k])) return $cache[$k];
   try {
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id)");
+
+    /* ANALYZE guardado (plano 203, corrigido na revisão da combinação): sem estatística
+       o planner ignora este índice quando o filtro traz `uf` SEM `cidade` e volta para
+       idx_pedidos_cancelado (cardinalidade 2) — medido: 2,25 s por statement contra
+       0,165 s com ANALYZE. Também melhora o caso principal (uf+cidade: 0,076 -> 0,044 s).
+       Guardado pela presença do índice em sqlite_stat1 e NÃO por user_version, porque o
+       que precisa disparar de novo é "as estatísticas ainda não conhecem ESTE índice" —
+       exatamente o estado de um banco de produção que acabou de recebê-lo.
+       Custo medido: 0,05 s uma vez, e o arquivo não cresce. */
+    $temStat = (int) $pdo->query(
+      "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='sqlite_stat1'"
+    )->fetchColumn();
+    $conhece = $temStat
+      ? (int) $pdo->query("SELECT COUNT(*) FROM sqlite_stat1 WHERE idx='idx_pedidos_geo'")->fetchColumn()
+      : 0;
+    if (!$conhece) $pdo->exec('ANALYZE');
+
     return $cache[$k] = true;
   } catch (Throwable $e) {
     return $cache[$k] = false;

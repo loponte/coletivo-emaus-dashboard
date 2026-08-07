@@ -82,8 +82,15 @@ CREATE INDEX IF NOT EXISTS idx_pedidos_cancelado ON pedidos(cancelado);
 -- api/clientes.php:227-232 cai em idx_pedidos_cancelado, que tem cardinalidade 2
 -- (53.089 linhas em cancelado=0), e varre ~53k pedidos por cliente: a request de
 -- filtro por cidade passou de >5 min (medida, morta no timeout) para 0,37 s.
--- A ordem (estado, cidade, cliente_id) casa os dois predicados que a UI gera —
--- só `uf`, e `uf`+`cidade` — e cobre o EXISTS inteiro (ele não lê outra coluna).
+-- A ordem (estado, cidade, cliente_id) casa o caso que a UI de hoje gera — `uf`+
+-- `cidade` juntos, sempre (web/app-gestao.js:643 seta os dois) — e cobre o EXISTS
+-- inteiro (ele não lê outra coluna).
+-- `uf` SOZINHO (sem `cidade`) é aceito por api/clientes.php mas, sem estatística,
+-- o planner ignora este índice e volta para idx_pedidos_cancelado (medido: 2,25 s
+-- por statement contra 0,165 s com ANALYZE — ver o guardado em
+-- web/inc/clientes_db.php::_pedidos_tem_indice_geo()). Trocar a ordem das colunas
+-- NÃO resolve: testado (estado, cliente_id, cidade) e (cliente_id, estado, cidade),
+-- as duas seguem caindo em idx_pedidos_cancelado sem estatística.
 CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id);
 
 CREATE TABLE IF NOT EXISTS pedido_itens (
