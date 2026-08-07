@@ -76,13 +76,26 @@ A UI de hoje nunca manda `uf` sem `cidade` (`app-gestao.js:643` seta os dois jun
 o operador nunca teria topado nisso — mas o endpoint aceita, e o comentário mentiroso era
 o que enganaria quem mexesse depois.
 
-**⏳ PENDÊNCIA REAL — a checklist de navegador do plano 207 NÃO foi rodada.** São 6
-verificações de estado de UI (chip que some ao clicar "Todos", chip que some ao buscar,
-erro de rede mostrando texto de erro em vez de "Sem pedidos registrados", corrida ao trocar
-período, tabela esmaecida enquanto carrega, console limpo). Os testes shell não alcançam
-isso e não havia navegador na sessão de execução. `node --check` passa e cada
-comportamento foi confirmado por leitura de código, mas **isso não substitui abrir a tela**.
-Precisa ser feito antes do merge.
+**✅ CHECKLIST DE NAVEGADOR: 6/6 PASSARAM.** Rodada com Playwright headless contra o
+painel de verdade (`php -S` + login real por OTP, papel `admin`) e uma CÓPIA do banco
+real de 49.324 clientes. O índice + `ANALYZE` foram criados pelo caminho de escrita
+(`_pedidos_tem_indice_geo()`), simulando o que produção faz na primeira entrega de webhook.
+
+| # | o que foi verificado | resultado observado |
+|---|---|---|
+| — | **o bug relatado**: clicar em "São Paulo" | chip `São Paulo ✕`, **29 no filtro**, todas as 25 linhas com LOCAL `São Paulo / SP`, instantâneo, sem erro na tela |
+| — | o mesmo número na tabela de cima | tabela "Por localização" → São Paulo: **29 clientes**. Bate. |
+| 1 | "Todos" com chip ativo | chip some, volta a 224 clientes de 23 cidades |
+| 2 | buscar cliente de outra cidade com chip "Campinas" | chip some, acha o cliente (Rio de Janeiro / RJ), **não** diz "Nenhum cliente no filtro" |
+| 2b | apagar a busca | chip **não** ressuscita |
+| 3 | abrir cliente com a rede do drilldown falhando | mostra *"Não consegui carregar os pedidos deste cliente agora."*; **não** diz "Sem pedidos registrados." e **não** trava em "Carregando pedidos…" |
+| 3b | reabrir com a rede de volta | carrega o histórico de verdade — o erro não virou cache eterno |
+| 4 | trocar período 7 → 14 → 30 rápido | assenta em 30 (SP 107/113/R$ 20.924,76). Controle: 7d dá SP 33/36/R$ 7.299,68 — números **diferentes**, então o check prova algo |
+| 5 | durante o carregamento | `opacity: 0.45` + `pointerEvents: none`, 25 linhas antigas visivelmente inativas; depois volta a limpo |
+| 6 | console | **0 erros**. O único warning é o do `cdn.tailwindcss.com` ("should not be used in production") — pré-existente, registrado nas notas do plano 206 |
+
+O item 3 é a prova de que a correção das três metades do Step 2 era necessária: com só
+"parar de cachear o erro", a linha ficaria presa em "Carregando pedidos…" para sempre.
 
 Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em 1 linha) |
 REJEITADO (com a razão em 1 linha)
