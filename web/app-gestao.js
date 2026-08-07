@@ -658,13 +658,18 @@ function drawClientesTable(estado) {
     return (podeLinkLI && cu) ? ' ' + liLink(cu, '<i data-lucide="external-link" class="w-3 h-3 inline text-slate-600 hover:text-brand-cyan"></i>') : '';
   };
   // desktop: tabela (hidden md:table) — 1 linha por cliente, drilldown em <tr> extra
+  /* Plano 204: LOCAL vem da ENTREGA mais recente da janela (local_cidade/local_estado),
+     não do cadastro (c.cidade). O filtro por cidade casa `pedidos.cidade`; mostrar o
+     cadastro fazia 15% das linhas exibirem outra cidade sob o chip do filtro — medido:
+     23 de 151 em São Paulo/90d, e o operador leu isso como "o filtro está quebrado".
+     Com a entrega, a divergência medida é ZERO. */
   const body = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
     const li = liDe(c);
     const main = `<tr class="cli-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
       <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li}<br><span class="text-[11px] text-slate-500">${esc(c.email || '')}</span></div></td>
       <td class="py-2 pr-4">${tipoTag(c)}</td>
-      <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
+      <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
       <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
@@ -687,7 +692,7 @@ function drawClientesTable(estado) {
         </div>
       </div>
       <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
-        ${par('Local', esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—'))}
+        ${par('Local', esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—'))}
         ${par('Sem comprar', diasTxt(c))}
         ${par('Última compra', dmy(c.ultima_compra))}
         ${par('Pedidos', nf(c.total_pedidos))}
