@@ -262,6 +262,14 @@ if ($filtraLista) $whereExtra .= " AND agg.cid IS NOT NULL ";
 
 $joinTail = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id " . $whereExtra;
 
+/* Plano 206 — no modo Top N o front lê SÓ `rows` (app-gestao.js:513-517). O count e os
+   totais custavam 0,33 s medidos — duas materializações completas dos CTEs `agg`,
+   `pecas` e `pagos` — e eram jogados fora a cada carregamento da aba e a cada clique em
+   varejo/atacado/todos. `total` vira a contagem das próprias linhas, que é o número
+   honesto para uma lista de tamanho fixo. */
+$total = 0;
+$totais = null;
+if (!$isTop) {
 // total (sem paginação) — statement independente
 $countSt = $pdo->prepare($cte . "SELECT COUNT(*) " . $joinTail);
 foreach ($params as $k => $v) {
@@ -298,6 +306,7 @@ $totais = [
   'lista_filtrada_por_periodo' => $filtraLista,
   'publico'      => $publico,
 ];
+}
 
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
 $selectCols = "
@@ -326,6 +335,7 @@ foreach ($params as $k => $v) {
 }
 $rowsSt->execute();
 $rows = $rowsSt->fetchAll();
+if ($isTop) $total = count($rows);
 
 $range = $pdo->query("SELECT MIN(substr(data_criacao,1,10)) AS mn, MAX(substr(data_criacao,1,10)) AS mx FROM pedidos WHERE cancelado = 0")->fetch();
 
