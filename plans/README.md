@@ -95,6 +95,50 @@ credencial de teste no ambiente. Isso vale para o 199 (aba Produção), o 201 (p
 PDF da ficha Walk) e valerá para 200 e 202. **Essa é a verificação que pega
 `ReferenceError`** — nenhum `php -l` ou `node --check` a substitui.
 
+### ✅ PROVA DE NAVEGADOR FEITA (2026-08-07) — a pendência que atravessava os 4 planos
+
+Era dada como impossível ("login só por OAuth ou OTP por e-mail, sem credencial de
+teste"). **Havia uma porta que ninguém procurou**: `web/inc/mailer.php:34` — quando
+`MAIL.PROVIDER` é `'log'` (o caso do `.painel-config.php` de desenvolvimento), o código
+OTP é **gravado em `<PRIV_DIR>/otp_dev.log`** em vez de enviado por e-mail. Basta ler o
+arquivo e entrar.
+
+⚠️ Detalhe que custou tempo: `PRIV_DIR` é `__DIR__ . '/.painel-data'` **relativo ao
+config**, então rodando de um worktree o painel cria seu próprio `.painel-data` ali
+dentro — o `otp_dev.log` do repositório principal **não** é atualizado.
+
+Verificado no navegador, com o código dos 4 planos integrado:
+
+| # | O que foi verificado | Resultado |
+|---|---|---|
+| 1 | Marcar **Walk** faz o campo "Data de envio" aparecer | ✅ |
+| 2 | **Data de envio impressa** na folha, abaixo de "data de entrega:" | ✅ alinhada, mesma fonte, sem encostar em DTF/FOTOLITO nem no CNPJ |
+| 3 | Colisão com o selo de prioridade (com Urgente ligado) | ✅ `● PRIORIDADE: URGENTE` cai **abaixo**, sem sobrepor |
+| 4 | Logo **WALK** substitui o Emaús na folha | ✅ |
+| 5 | Aba Produção: esteira da Walk | ✅ **6 etapas**: Corte · **DTF** · Costura · Arremate · **Pedido finalizado** · **Envio** |
+| 6 | DTF renomeia a Estamparia na timeline | ✅ |
+| 7 | Marcar **Pedido finalizado** NÃO conclui a ficha | ✅ segue "1/6 · Urgente", não vira "entregue ✓" |
+| 8 | Marcar **Envio** conclui | ✅ vira "entregue ✓" e sai do contador de em-produção |
+| 9 | Listagem devolve os campos novos | ✅ `data_envio`, `brand:"walk"`, `dtf:true` (booleano normalizado) |
+| 10 | Processos: **6 colunas** | ✅ `1.CORTE · 2.ESTAMPARIA/DTF · 3.COSTURA · 4.ARREMATE · 5.PEDIDO FINALIZADO · 6.ESTOQUE/ENVIO` |
+| 11 | Ficha Walk concluída cai na coluna final | ✅ em "6. ESTOQUE / ENVIO", com "concluída 07/08/2026" |
+| 12 | Gargalo mede a esteira da Walk | ✅ "Envio 20s" — com a lista fixa antiga, `finalizado → envio` **nunca** seria medido |
+| 13 | `op.php` (tela do QR) carrega e executa | ✅ renderiza, `load()` roda, token forjado → "Link inválido." |
+| 14 | **Console do navegador** em todas as telas | ✅ **zero erros** — nenhum `ReferenceError` |
+
+O item 14 é o que justificava esta prova: o plano 199 removeu uma constante global e
+converteu 12 pontos de uso, e `php -l`/`node --check` não enxergam esse tipo de erro.
+
+**O que NÃO foi possível verificar no navegador**: a interação completa da tela do QR
+(escolher setor, digitar o nome, conferência do envio). O `.painel-config.php` de
+desenvolvimento **não tem `OP_TOKEN_SECRET`**, então nenhum link de QR válido é gerado
+aqui. Essa parte está coberta pelos 10 casos de `deploy/test-op-qr.sh`, que monta o
+próprio segredo — mas em servidor, não em tela.
+
+**Também não foi clicado "Exportar PDF"**: ele abre o diálogo modal de impressão do
+Chrome, que trava a automação. O preview usa o mesmo markup e CSS da folha impressa (a
+própria tela diz "gera a folha A4 idêntica"), então o item 2 vale para o papel.
+
 ### ✅ LOTE 199-202 INTEGRADO E VERIFICADO NA COMBINAÇÃO (2026-08-06)
 
 Os 4 planos estão mesclados no branch `worktree-planos-199-202-walk-envio-dtf` (PR #45).
