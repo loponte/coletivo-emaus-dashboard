@@ -60,9 +60,9 @@ quebra em SILÊNCIO"). O plano 199 cria a fonte única; os outros três consomem
 | Plano | Título | P | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
 | 199 | Etapas dependem da ficha (marca + DTF); regra de conclusão única | P1 | M | MED | — | ✅ **DONE** — revisado e aprovado 2026-08-06, branch `advisor/199-etapas-da-ficha` (⚠️ prova de navegador pendente, ver abaixo) |
-| 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 ✅ | TODO |
+| 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 ✅ | 🚧 **~80%, WIP em `7dee17e`** — NÃO MESCLAR sem terminar (falta registrar o teste no CI, a 2ª mutação e minha revisão) |
 | 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 ✅ | ✅ **DONE** — revisado e aprovado 2026-08-06, branch `advisor/201-data-de-envio` (⚠️ prova visual do papel pendente, ver abaixo) |
-| 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 ✅ | TODO |
+| 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 ✅ | ✅ **DONE** — revisado e aprovado 2026-08-06, commit `4a1c841` (⚠️ prova de navegador pendente) |
 
 ### ⏸️ PAUSADO em 2026-08-06 a pedido do operador — como retomar
 
@@ -94,6 +94,51 @@ planos, porque o painel só aceita login por Google OAuth ou OTP por e-mail e n�
 credencial de teste no ambiente. Isso vale para o 199 (aba Produção), o 201 (preview e
 PDF da ficha Walk) e valerá para 200 e 202. **Essa é a verificação que pega
 `ReferenceError`** — nenhum `php -l` ou `node --check` a substitui.
+
+### 🔴 INCIDENTE — `SendMessage` a um subagente isolado FAZ ELE PERDER O WORKTREE
+
+Aconteceu em 2026-08-06 e vale para qualquer execução futura com subagentes.
+
+**O que houve**: os executores dos planos 200 e 202 foram lançados com isolamento em
+worktree e, na primeira rodada, estavam de fato cada um no seu (o do 200 reportou
+`worktree-agent-a2005b...`). Os dois pararam num obstáculo legítimo. Ao retomá-los com
+`SendMessage`, **os dois passaram a escrever no worktree do COORDENADOR** — o mesmo
+diretório, ao mesmo tempo, um por cima do outro.
+
+**Estrago real**: um merge abandonado com `MERGE_HEAD` setado, um `commit --amend`
+espúrio que trocou a mensagem de um executor pela do outro, um conflito em
+`plans/README.md`, e código commitado num branch que era só de documentação. O executor
+do 202 percebeu a concorrência sozinho, deixou o trabalho alheio intocado e documentou —
+foi o que evitou perda de dado.
+
+**Nada se perdeu**, mas a limpeza custou uma rodada inteira de diagnóstico.
+
+**Como evitar**: para retomar um executor interrompido, **lance um agente NOVO** (que
+ganha worktree novo) e mande ele integrar o trabalho anterior por `git merge`. Não use
+`SendMessage` para continuar trabalho que escreve em disco. `SendMessage` serve para
+perguntar/instruir, não para retomar execução isolada.
+
+### ✅ 202 executado e revisado (2026-08-06)
+
+**Verificado por mim, não pelo relatório**: escopo de 4 arquivos com `web/painel.php` e
+`web/app-gestao.js` intocados (os dois eram proibidos); 49 PHP + 12 JS sem erro;
+`PROD_ETAPAS` órfã removida; `$mapa['estoque']` extinto; `md:grid-cols-5` → `6`;
+o teste no CI e a contagem Python intacta em 18. Regressão do 199 em `OK: 10/10` e as
+duas suítes shell verdes.
+
+**Mutação provada por mim**: revertendo `$mapa['fim']` para `$mapa['estoque']` numa
+réplica, o teste falha em **4 casos** (Walk no envio, Emaús no estoque, a Walk legada e
+a ausência de `mapa.estoque`) — exatamente os que provam que as duas marcas dividem a
+coluna final. O teste tem dentes.
+
+**Desvio documentado e aprovado**: ele acrescentou `$acc[$e] ??= ['soma'=>0,'n'=>0]` no
+cálculo de gargalos. Sem isso o bucket `'finalizado'` — que existe na esteira da Walk mas
+não está em `PROD_ETAPAS_QTD` — geraria *undefined array key* a cada request. Correção
+mínima, no lugar certo, e ele explicou o porquê no código.
+
+**Melhoria real que o plano pedia e ele entregou bem**: o gargalo agora percorre a
+esteira **de cada ficha**. Com a lista fixa, uma ficha Walk mediria `arremate → estoque`,
+etapa que ela nunca marca — a cadeia quebrava e `finalizado → envio` nunca era medido.
 
 ### ✅ 201 executado e revisado (2026-08-06)
 
