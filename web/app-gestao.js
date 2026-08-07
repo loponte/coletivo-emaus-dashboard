@@ -742,6 +742,13 @@ function drawClientesTable(estado) {
     const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</div>` : '';
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
+  /* Plano 207: enquanto carrega, as linhas na tela são as do filtro ANTERIOR, mas o
+     chip acima (drawCliLocalChip, chamado na linha ~628) já mostra o filtro NOVO. Foi
+     assim que a tela exibiu clientes de "Jardim / MS" e "Belmonte / BA" embaixo de um
+     chip "São Paulo". Trocar por "Carregando…" daria flash em toda paginação; esmaecer
+     e travar o clique diz a verdade sem piscar. */
+  tbl.style.opacity = CLI_LOADING ? '0.45' : '';
+  tbl.style.pointerEvents = CLI_LOADING ? 'none' : '';
   tbl.innerHTML = `<div class="md:hidden">${cards}</div>
     <table class="hidden md:table w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
