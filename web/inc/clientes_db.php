@@ -141,8 +141,10 @@ function _normaliza_fuso_pedidos(PDO $pdo): void {
 function _migrar_banco(PDO $pdo): array {
   $comPreco = _pedido_itens_tem_preco($pdo);
   $comWebhookEm = _pedidos_tem_webhook_em($pdo);
+  $comIndiceGeo = _pedidos_tem_indice_geo($pdo);   // Plano 203
   _normaliza_fuso_pedidos($pdo);
-  return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm];
+  return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm,
+          'pedidos_indice_geo' => $comIndiceGeo];
 }
 
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
@@ -195,6 +197,36 @@ function _pedidos_tem_webhook_em(PDO $pdo): bool {
     foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
     if (!$cols) return $cache[$k] = false;                // tabela não existe
     if (!in_array('webhook_em', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN webhook_em TEXT");
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Garante o índice do recorte geográfico da aba Clientes (Plano 203).
+ *
+ * Existe AQUI, e não só em collector/clientes_db.py, porque o banco de produção nunca
+ * é substituído: deploy/deploy-clientes-db.sh baixa o do servidor, mescla e sobe de
+ * volta — então DDL nova só chega por este caminho de escrita, na próxima entrega de
+ * webhook. Custo: ~0,3 s UMA vez (70.688 pedidos); depois o IF NOT EXISTS é gratuito.
+ *
+ * Por que este índice: sem ele o EXISTS de api/clientes.php:227-232 cai em
+ * idx_pedidos_cancelado (cardinalidade 2) e varre ~53k pedidos por cliente. Medido no
+ * banco real com uf=SP&cidade=São Paulo: a request inteira passava de 5 MINUTOS (morta
+ * no max_execution_time — era o "Não consegui carregar os clientes agora." da tela)
+ * para 0,37 s. A ordem (estado, cidade, cliente_id) casa `uf` sozinho e `uf`+`cidade`,
+ * e cobre o EXISTS, que não lê nenhuma outra coluna.
+ *
+ * NÃO troque por ANALYZE: foi medido, resolve igual, mas estatística envelhece e
+ * índice não. Mesmo padrão de _pedidos_tem_webhook_em() acima: cache por conexão e
+ * falha nunca derruba o webhook — pedido gravado sem índice é muito melhor que pedido
+ * perdido; a próxima entrega tenta de novo. */
+function _pedidos_tem_indice_geo(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id)");
     return $cache[$k] = true;
   } catch (Throwable $e) {
     return $cache[$k] = false;
