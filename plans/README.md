@@ -60,7 +60,7 @@ quebra em SILÊNCIO"). O plano 199 cria a fonte única; os outros três consomem
 | Plano | Título | P | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
 | 199 | Etapas dependem da ficha (marca + DTF); regra de conclusão única | P1 | M | MED | — | ✅ **DONE** — revisado e aprovado 2026-08-06, branch `advisor/199-etapas-da-ficha` (⚠️ prova de navegador pendente, ver abaixo) |
-| 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 ✅ | 🚧 **~80%, WIP em `7dee17e`** — NÃO MESCLAR sem terminar (falta registrar o teste no CI, a 2ª mutação e minha revisão) |
+| 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 ✅ | ✅ **DONE** — revisado e aprovado 2026-08-06 (⚠️ prova de navegador pendente) |
 | 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 ✅ | ✅ **DONE** — revisado e aprovado 2026-08-06, branch `advisor/201-data-de-envio` (⚠️ prova visual do papel pendente, ver abaixo) |
 | 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 ✅ | ✅ **DONE** — revisado e aprovado 2026-08-06, commit `4a1c841` (⚠️ prova de navegador pendente) |
 
@@ -94,6 +94,31 @@ planos, porque o painel só aceita login por Google OAuth ou OTP por e-mail e n�
 credencial de teste no ambiente. Isso vale para o 199 (aba Produção), o 201 (preview e
 PDF da ficha Walk) e valerá para 200 e 202. **Essa é a verificação que pega
 `ReferenceError`** — nenhum `php -l` ou `node --check` a substitui.
+
+### ✅ LOTE 199-202 INTEGRADO E VERIFICADO NA COMBINAÇÃO (2026-08-06)
+
+Os 4 planos estão mesclados no branch `worktree-planos-199-202-walk-envio-dtf` (PR #45).
+Revisar cada plano isolado **não é** revisar a combinação — este é o resultado de rodar
+tudo junto, depois de integrado:
+
+| Verificação | Resultado |
+|---|---|
+| Gate de sintaxe (o mesmo do `deploy.yml`) | 49 PHP + 12 JS, **zero erro** |
+| Os 3 testes novos, juntos | **30/30** (199: 10/10 · 200: 10/10 · 202: 10/10) |
+| 9 suítes shell pré-existentes | todas exit 0 — **nenhuma regressão no lote 184-198** |
+| 5 testes PHP de borda | todos exit 0 |
+| Os 3 testes novos registrados no CI | sim, os três |
+| Contagem Python do CI | 18 esperados = 18 reais (o workflow não quebra) |
+| Guarda de PII | limpa |
+
+**Mutação provada por mim em cada um dos três testes novos** — não aceitei o relatório
+do executor em nenhum caso:
+
+- **199**: quebrar o fallback de legado → falha no caso 9 (`got='aberta'`). É o caso que
+  impede toda ficha Walk já entregue de reabrir sozinha.
+- **200**: quebrar a validação de nome → falha no caso 4 (nome de 1 caractere aceito).
+- **202**: reverter `$mapa['fim']` para `$mapa['estoque']` → falha em **4** casos, os que
+  provam que Emaús e Walk dividem a coluna final.
 
 ### 🔴 INCIDENTE — `SendMessage` a um subagente isolado FAZ ELE PERDER O WORKTREE
 
