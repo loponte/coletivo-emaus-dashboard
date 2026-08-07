@@ -6,16 +6,10 @@
    NUNCA gate por current_user()/role_can()/csrf_check aqui (público por design). */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
-// Etapas + encarregados. ESPELHO de FICHA_ETAPAS (api/ficha.php) e ETAPAS
-// (app-ficha.js). Mudou etapa lá, muda aqui. (Plano 103 removeu 'entrega'.)
-const OP_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
-const OP_ENCARREGADOS = [
-  'corte'      => 'Marcílio',
-  'estamparia' => 'Kelvin',
-  'costura'    => 'Edileuza',
-  'arremate'   => 'Alessandra',
-  'estoque'    => 'Milena',
-];
+// Plano 200: a tela do QR e esta validação passaram a usar a esteira da FICHA
+// (etapas_da_ficha()/etapa_final(), inc/etapas.php) em vez da lista fixa de 5
+// etapas e da tabela de encarregados fixos — a Walk tem "Pedido finalizado" e
+// "Envio", e o DTF renomeia a Estamparia. (Plano 103 removeu 'entrega'.)
 
 // Plano 108: a grade da ficha tem 7 colunas (app-ficha.js: GRID.cols=7).
 const OP_GRID_COLS = 7;
@@ -124,20 +118,33 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'info') {
   $st->execute([$id]); $f = $st->fetch();
   if (!$f) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
   $proc = json_decode($f['processo'] ?: '{}', true) ?: [];
-  $etapas = [];
-  foreach (OP_ETAPAS as $e) {
-    $etapas[$e] = ['done' => !empty($proc[$e]['done']), 'por' => $proc[$e]['por'] ?? null, 'ts' => $proc[$e]['ts'] ?? null];
-  }
   // Plano 108: a página do QR precisa da meta e do já-produzido para
   // mostrar quanto falta em cada tamanho.
-  $payload   = json_decode($f['payload'] ?: '{}', true) ?: [];
+  $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
+
+  // Plano 200: as etapas vêm da FICHA (a Walk termina em Envio e tem "Pedido
+  // finalizado"; o DTF renomeia a Estamparia). $payload é decodificado acima —
+  // mova a decodificação para ANTES deste bloco.
+  $esteira = etapas_da_ficha($payload);
+  $etapas  = [];
+  foreach (array_keys($esteira) as $e) {
+    $etapas[$e] = ['done' => !empty($proc[$e]['done']), 'por' => $proc[$e]['por'] ?? null, 'ts' => $proc[$e]['ts'] ?? null];
+  }
+
   $modelo    = ($payload['modelo'] ?? 'adulto') === 'infantil' ? 'infantil' : 'adulto';
   $produzido = op_produzido($id);
   $meta      = op_meta($payload, $produzido);   // payload já decodificado acima — não relê o banco
 
   json_out(['ok' => true, 'op' => [
     'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
-    'status' => $f['status'], 'etapas' => $etapas, 'encarregados' => OP_ENCARREGADOS,
+    'status' => $f['status'], 'etapas' => $etapas,
+    // Plano 200: `esteira` é a lista ORDENADA com rótulo — é o que a tela nova usa.
+    // `encarregados` continua sendo devolvido, mesmo tendo virado tabela vazia:
+    // existe celular no galpão com a versão ANTIGA de op.php em cache, e ela faz
+    // `ENC[k] || ''` na resposta. Removendo o campo, aquela tela quebra em silêncio.
+    'esteira'      => array_map(fn($k, $v) => ['k' => $k, 'label' => $v], array_keys($esteira), $esteira),
+    'etapa_final'  => etapa_final($payload),
+    'encarregados' => [],
     'modelo'    => $modelo,
     'tamanhos'  => OP_SIZE_SETS[$modelo],
     'meta'      => $meta,
@@ -167,13 +174,26 @@ if ($method === 'POST') {
     $qtdT  = $b['qtd']  ?? null;   // forma NOVA: um TOTAL só, sem separação por tamanho
 
     if (!op_token_ok($id, $t))                      json_out(['ok' => false, 'message' => 'Link inválido.'], 403);
-    if (!in_array($etapa, OP_ETAPAS, true))         json_out(['ok' => false, 'message' => 'Setor inválido.'], 422);
-    if ($enc !== (OP_ENCARREGADOS[$etapa] ?? null)) json_out(['ok' => false, 'message' => 'Encarregado não confere com o setor.'], 422);
+    // Plano 200: acabaram os encarregados fixos (decisão do operador, 2026-08-06).
+    // Quem bipa escreve o próprio nome, e é ele que aparece assinado na aba Produção.
+    // O nome NÃO é credencial — a autorização desta API continua sendo só o token
+    // HMAC do QR (op_token_ok). Aqui a validação é de forma, para não gravar lixo.
+    if (mb_strlen($enc) < 2 || mb_strlen($enc) > 60) {
+      json_out(['ok' => false, 'message' => 'Escreva seu nome (2 a 60 caracteres).'], 422);
+    }
     if ($linha !== 0 && $linha !== 1)               json_out(['ok' => false, 'message' => 'Linha da grade inválida.'], 422);
     if (mb_strlen($obs) > 500)                      json_out(['ok' => false, 'message' => 'Observação muito longa (máx. 500).'], 422);
 
-    $st = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $st->execute([$id]);
-    if (!$st->fetch()) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
+    $st = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $st->execute([$id]);
+    $fr = $st->fetch();
+    if (!$fr) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
+    $payload = json_decode($fr['payload'] ?: '{}', true) ?: [];
+    if (!isset(etapas_da_ficha($payload)[$etapa])) {
+      // Mensagem específica de propósito: o caso mais provável é celular com a tela
+      // ANTIGA em cache mandando 'estoque' numa ficha Walk. "Setor inválido" faria
+      // o encarregado tentar de novo pra sempre; isto manda recarregar.
+      json_out(['ok' => false, 'message' => 'Este setor não existe nesta ficha. Recarregue a página (puxe a tela para baixo) e escaneie de novo.'], 422);
+    }
 
     $ts  = gmdate('c');
     $dia = date('Y-m-d');   // America/Sao_Paulo (bootstrap.php:9) — o dia do chão de fábrica
@@ -242,25 +262,35 @@ if ($method === 'POST') {
   $obs   = trim((string)($b['obs'] ?? ''));
 
   if (!op_token_ok($id, $t))                       json_out(['ok' => false, 'message' => 'Link inválido.'], 403);
-  if (!in_array($etapa, OP_ETAPAS, true))          json_out(['ok' => false, 'message' => 'Setor inválido.'], 422);
-  if ($enc !== (OP_ENCARREGADOS[$etapa] ?? null))  json_out(['ok' => false, 'message' => 'Encarregado não confere com o setor.'], 422);
+  // Plano 200: acabaram os encarregados fixos (decisão do operador, 2026-08-06).
+  // Quem bipa escreve o próprio nome, e é ele que aparece assinado na aba Produção.
+  // O nome NÃO é credencial — a autorização desta API continua sendo só o token
+  // HMAC do QR (op_token_ok). Aqui a validação é de forma, para não gravar lixo.
+  if (mb_strlen($enc) < 2 || mb_strlen($enc) > 60) {
+    json_out(['ok' => false, 'message' => 'Escreva seu nome (2 a 60 caracteres).'], 422);
+  }
   if (mb_strlen($obs) > 500)                       json_out(['ok' => false, 'message' => 'Observação muito longa (máx. 500).'], 422);
 
-  $st = db()->prepare('SELECT processo FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
+  $st = db()->prepare('SELECT processo, payload FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
   if (!$row) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
 
+  $payload = json_decode($row['payload'] ?: '{}', true) ?: [];
+  if (!isset(etapas_da_ficha($payload)[$etapa])) {
+    // Mensagem específica de propósito: o caso mais provável é celular com a tela
+    // ANTIGA em cache mandando 'estoque' numa ficha Walk. "Setor inválido" faria
+    // o encarregado tentar de novo pra sempre; isto manda recarregar.
+    json_out(['ok' => false, 'message' => 'Este setor não existe nesta ficha. Recarregue a página (puxe a tela para baixo) e escaneie de novo.'], 422);
+  }
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
   $entry = ['done' => true, 'ts' => gmdate('c'), 'por' => $enc];
   if ($obs !== '')                       $entry['obs'] = $obs;
   elseif (!empty($p[$etapa]['obs']))     $entry['obs'] = $p[$etapa]['obs'];  // preserva obs anterior
   $p[$etapa] = $entry;
 
-  // Decisão do operador (2026-07-21): CHEGOU NO ESTOQUE = concluída. Antes exigia as 5
-  // etapas marcadas — e a coluna Estoque do kanban vivia vazia, porque a ficha virava
-  // concluída e sumia do mapa no mesmo instante. Reversível: desmarcar o estoque reabre.
-  // ⚠️ REGRA TRIPLICADA: este mesmo cálculo existe em api/ficha.php (ações 'processo' e
-  // 'etapa_meta') e em api/op.php. Mudar um sem os outros quebra em SILÊNCIO.
-  $status = !empty($p['estoque']['done']) ? 'concluida' : 'aberta';
+  // Decisão do operador (2026-07-21): CHEGOU NO FIM DA ESTEIRA = concluída. Reversível:
+  // desmarcar a etapa final reabre. Plano 199: a regra era COPIADA em 3 lugares e agora
+  // mora só em status_da_ficha() (inc/etapas.php). Para a Walk o fim é 'envio'.
+  $status = status_da_ficha($payload, $p);
 
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);

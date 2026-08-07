@@ -8,9 +8,8 @@
    POST {action:'processo', csrf, id, etapa, done}           → marca/desmarca etapa de produção */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
-// Plano 053: etapas canônicas do acompanhamento de produção. Mudou aqui, muda
-// também em ETAPAS (app-ficha.js) — os dois lados precisam bater.
-const FICHA_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
+// Plano 199: as etapas saem de etapas_da_ficha() (inc/etapas.php) — dependem da
+// marca e do DTF da própria ficha. A lista fixa que vivia aqui foi removida.
 
 /** URL pública da OP para o QR. Retorna null se o segredo não estiver
     configurado — a ficha segue funcionando sem QR até o operador setar
@@ -45,7 +44,10 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
   try {
     // json_extract evita puxar o payload inteiro (pode ter imagens em base64) só p/ mostrar a data de entrega.
     $rows = db()->query("SELECT id, cliente, nome, ref, created_by, updated_at, prioridade, processo, status,
-      json_extract(payload, '\$.vals.data_entrega') AS data_entrega
+      json_extract(payload, '\$.vals.data_entrega') AS data_entrega,
+      json_extract(payload, '\$.vals.data_envio') AS data_envio,
+      json_extract(payload, '\$.brand')       AS brand,
+      json_extract(payload, '\$.checks.dtf')  AS dtf
       FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
   } catch (PDOException $e) {
     // json1 indisponível neste SQLite — decodifica o payload no PHP (Plano 053).
@@ -54,11 +56,21 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     foreach ($rows as &$r) {
       $payload = json_decode($r['payload'] ?: '{}', true);
       $r['data_entrega'] = $payload['vals']['data_entrega'] ?? null;
+      $r['data_envio'] = $payload['vals']['data_envio'] ?? null;
+      $r['brand'] = $payload['brand'] ?? null;
+      $r['dtf']   = !empty($payload['checks']['dtf']) ? 1 : 0;
       unset($r['payload']);
     }
     unset($r);
   }
   foreach ($rows as &$r) $r['processo'] = json_decode($r['processo'] ?: '{}', true) ?: [];
+  unset($r);
+  // normaliza: json_extract devolve 1/0/null; o fallback PHP devolve bool. O front
+  // precisa de um formato só. Ficha sem `brand` é Emaús (o padrão histórico).
+  foreach ($rows as &$r) {
+    $r['brand'] = ($r['brand'] ?? 'emaus') === 'walk' ? 'walk' : 'emaus';
+    $r['dtf']   = !empty($r['dtf']);
+  }
   unset($r);
   $total = (int)db()->query('SELECT COUNT(*) FROM fichas')->fetchColumn();
   json_out(['ok' => true, 'fichas' => $rows, 'total' => $total]);
@@ -186,10 +198,12 @@ if ($action === 'processo') {
   $id    = (string)($b['id'] ?? '');
   $etapa = (string)($b['etapa'] ?? '');
   $done  = !empty($b['done']);
-  if (!in_array($etapa, FICHA_ETAPAS, true)) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
 
-  $st = db()->prepare('SELECT processo FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
+  $st = db()->prepare('SELECT processo, payload FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
   if (!$row) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+
+  $payload = json_decode($row['payload'] ?: '{}', true) ?: [];
+  if (!isset(etapas_da_ficha($payload)[$etapa])) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
 
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
   $prev = is_array($p[$etapa] ?? null) ? $p[$etapa] : [];
@@ -201,12 +215,10 @@ if ($action === 'processo') {
     else unset($p[$etapa]);
   }
 
-  // Decisão do operador (2026-07-21): CHEGOU NO ESTOQUE = concluída. Antes exigia as 5
-  // etapas marcadas — e a coluna Estoque do kanban vivia vazia, porque a ficha virava
-  // concluída e sumia do mapa no mesmo instante. Reversível: desmarcar o estoque reabre.
-  // ⚠️ REGRA TRIPLICADA: este mesmo cálculo existe em api/ficha.php (ações 'processo' e
-  // 'etapa_meta') e em api/op.php. Mudar um sem os outros quebra em SILÊNCIO.
-  $status = !empty($p['estoque']['done']) ? 'concluida' : 'aberta';
+  // Decisão do operador (2026-07-21): CHEGOU NO FIM DA ESTEIRA = concluída. Reversível:
+  // desmarcar a etapa final reabre. Plano 199: a regra era COPIADA em 3 lugares e agora
+  // mora só em status_da_ficha() (inc/etapas.php). Para a Walk o fim é 'envio'.
+  $status = status_da_ficha($payload, $p);
 
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
@@ -219,10 +231,12 @@ if ($action === 'etapa_meta') {
   // para etapa já concluída (done). Observação vale para qualquer etapa.
   $id    = (string)($b['id'] ?? '');
   $etapa = (string)($b['etapa'] ?? '');
-  if (!in_array($etapa, FICHA_ETAPAS, true)) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
 
-  $st = db()->prepare('SELECT processo FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
+  $st = db()->prepare('SELECT processo, payload FROM fichas WHERE id=?'); $st->execute([$id]); $row = $st->fetch();
   if (!$row) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+
+  $payload = json_decode($row['payload'] ?: '{}', true) ?: [];
+  if (!isset(etapas_da_ficha($payload)[$etapa])) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
 
   $p   = json_decode($row['processo'] ?: '{}', true) ?: [];
   $cur = is_array($p[$etapa] ?? null) ? $p[$etapa] : [];
@@ -251,12 +265,10 @@ if ($action === 'etapa_meta') {
   if (empty($cur['done']) && empty($cur['obs'])) unset($p[$etapa]);
   else $p[$etapa] = $cur;
 
-  // Decisão do operador (2026-07-21): CHEGOU NO ESTOQUE = concluída. Antes exigia as 5
-  // etapas marcadas — e a coluna Estoque do kanban vivia vazia, porque a ficha virava
-  // concluída e sumia do mapa no mesmo instante. Reversível: desmarcar o estoque reabre.
-  // ⚠️ REGRA TRIPLICADA: este mesmo cálculo existe em api/ficha.php (ações 'processo' e
-  // 'etapa_meta') e em api/op.php. Mudar um sem os outros quebra em SILÊNCIO.
-  $status = !empty($p['estoque']['done']) ? 'concluida' : 'aberta';
+  // Decisão do operador (2026-07-21): CHEGOU NO FIM DA ESTEIRA = concluída. Reversível:
+  // desmarcar a etapa final reabre. Plano 199: a regra era COPIADA em 3 lugares e agora
+  // mora só em status_da_ficha() (inc/etapas.php). Para a Walk o fim é 'envio'.
+  $status = status_da_ficha($payload, $p);
 
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
@@ -271,12 +283,16 @@ if ($action === 'ajustar') {
   $etapa   = (string)($b['etapa'] ?? '');
   $ajustes = $b['ajustes'] ?? null;
   $obs     = trim((string)($b['obs'] ?? ''));
-  if (!in_array($etapa, FICHA_ETAPAS, true)) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
   if (!is_array($ajustes) || !$ajustes)      json_out(['ok' => false, 'message' => 'Nada para ajustar.'], 422);
   if (mb_strlen($obs) > 200)                 json_out(['ok' => false, 'message' => 'Motivo muito longo (máx. 200).'], 422);
 
-  $st = db()->prepare('SELECT 1 FROM fichas WHERE id=?'); $st->execute([$id]);
-  if (!$st->fetch()) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+  // Plano 199: a etapa válida depende da ficha (Walk troca 'estoque' por
+  // 'finalizado'+'envio'); precisa do payload para saber quais valem aqui.
+  $st = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $st->execute([$id]);
+  $fr = $st->fetch();
+  if (!$fr) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
+  $payload = json_decode($fr['payload'] ?: '{}', true) ?: [];
+  if (!isset(etapas_da_ficha($payload)[$etapa])) json_out(['ok' => false, 'message' => 'Etapa inválida.'], 422);
 
   // total atual por tamanho nesta etapa (soma de todas as linhas) — p/ o piso 0
   $cur = [];

@@ -4,15 +4,6 @@
    Salvar/listar: servidor (window.__CSRF) ou localStorage como fallback.
    Carrega DEPOIS de app-shared.js (usa $, buildTopNav, bindShellControls, applyTheme, currentTheme). */
 
-// ---- aba Produção: etapas canônicas do acompanhamento (Plano 053). Mudou aqui,
-// muda também em FICHA_ETAPAS (api/ficha.php) — os dois lados precisam bater. ----
-const ETAPAS = [
-  ['corte',      'Corte',      'scissors'],
-  ['estamparia', 'Estamparia', 'stamp'],
-  ['costura',    'Costura',    'pen-tool'],
-  ['arremate',   'Arremate',   'sparkles'],
-  ['estoque',    'Estoque',    'package'],
-];
 // Plano 154: tons da paleta `brand` (claros o bastante para fundo preto davam ~2:1 sobre branco).
 const PRIO = { 1: ['Urgente', '#dc2626'], 2: ['Alta', '#b45309'], 3: ['Normal', '#6b7192'] };
 
@@ -31,6 +22,13 @@ const VALUES = {
   tipo_malha:   { l:522,  t:1915, w:330,  h:54, fz:FZ_SM, a:'left' },
   largura:      { l:377,  t:1997, w:475,  h:54, fz:FZ_SM, a:'left' },
   data_entrega: { l:1270, t:3222, w:690,  h:54, fz:FZ_SM, a:'left' },
+  // Plano 201: a placa v3 NÃO tem o rótulo "data de envio" gravado (só "data de
+  // entrega:"), então o rótulo é impresso JUNTO do valor — por isso a caixa começa
+  // mais à esquerda (l=880) que a data_entrega (l=1270) e é mais larga.
+  // COORDENADA CALIBRADA por pixel-scan da placa: a faixa y=3274..3399 em x=880..1960
+  // está livre de tinta (a marca d'água diagonal não conta). Abaixo dela só o selo de
+  // prioridade, em t=3396. Se a arte da placa mudar, remeça antes de confiar nisto.
+  data_envio:   { l:880,  t:3300, w:1080, h:54, fz:FZ_SM, a:'left' },
   total1:       { l:2085, t:2444, w:200,  h:56, fz:FZ_SM, a:'left' },
   total2:       { l:2085, t:2563, w:200,  h:56, fz:FZ_SM, a:'left' },
 };
@@ -159,7 +157,7 @@ function applyPayload(d) {
   applyPrioridade(Number(d.prioridade) || 3);
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
-    const isDate = (k === 'data' || k === 'data_entrega');
+    const isDate = EH_DATA(k);
     if (inp) inp.value = isDate ? toISO(v) : v;
     applyValue(k, isDate ? toISO(v) : v);
   });
@@ -299,11 +297,22 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
 
 // ===================== binding do formulário =====================
 const fmtDate = (v) => { if (!v) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return m ? `${m[3]}/${m[2]}/${m[1]}` : v; };
+// Plano 201: o que sai IMPRESSO na linha da data de envio. Vazio quando a ficha não
+// é Walk (ficha Emaús não tem envio) ou quando a data não foi preenchida — assim o
+// campo não deixa um rótulo solto no papel.
+const textoDataEnvio = (brand, v) => (brand === 'walk' && v) ? 'data de envio: ' + fmtDate(v) : '';
+// Plano 201: quais chaves de `vals` são data. Estava copiada em 4 lugares
+// (applyValue, paintSheet e os DOIS caminhos que carregam um payload salvo);
+// esquecer um deles deixa o <input type="date"> vazio ao abrir a ficha.
+const EH_DATA = (k) => k === 'data' || k === 'data_entrega' || k === 'data_envio';
 
 function applyValue(key, raw) {
   STATE.vals[key] = raw;
   const ov = $('ov-' + key);
-  if (ov) ov.textContent = (key==='data'||key==='data_entrega') ? fmtDate(raw) : raw;
+  if (!ov) return;
+  if (key === 'data_envio')                       ov.textContent = textoDataEnvio(STATE.brand, raw);
+  else if (key === 'data' || key === 'data_entrega') ov.textContent = fmtDate(raw);
+  else                                             ov.textContent = raw;
 }
 function applyCheck(key, on) {
   STATE.checks[key] = on;
@@ -319,6 +328,13 @@ function applyBrand(brand) {
   });
   document.querySelectorAll('[data-brand]').forEach((b) =>
     b.classList.toggle('active', b.dataset.brand === brand));
+  // Plano 201: a data de envio só existe na Walk — o campo some do formulário e a
+  // linha some do papel quando a marca muda. O VALOR não é apagado de STATE.vals de
+  // propósito: quem alterna Walk → Emaús → Walk por engano não perde o que digitou.
+  const wrap = $('envio-wrap');
+  if (wrap) wrap.classList.toggle('hidden', brand !== 'walk');
+  const ovEnvio = $('ov-data_envio');
+  if (ovEnvio) ovEnvio.textContent = textoDataEnvio(brand, STATE.vals.data_envio);
 }
 function applyPrioridade(pr) {
   STATE.prioridade = pr;
@@ -523,7 +539,7 @@ async function loadFicha(id) {
   // valores
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
-    const isDate = (k==='data'||k==='data_entrega');
+    const isDate = EH_DATA(k);
     if (inp) inp.value = isDate ? toISO(v) : v;
     applyValue(k, isDate ? toISO(v) : v);
   });
@@ -675,12 +691,15 @@ function fmtWho(por) { return por ? esc(String(por).split('@')[0]) : ''; }
 
 function prodCard(f) {
   const proc = f.processo || {};
-  const doneCount = ETAPAS.filter(([k]) => proc[k]?.done).length;
+  // Plano 199: as etapas dependem da ficha (Walk tem 'Pedido finalizado' + 'Envio';
+  // DTF renomeia a Estamparia). `f.brand`/`f.dtf` vêm de api/ficha.php?action=list.
+  const etapas = etapasDaFicha(f);
+  const doneCount = etapas.filter(([k]) => proc[k]?.done).length;
   const concluida = f.status === 'concluida';
-  const nextIdx = ETAPAS.findIndex(([k]) => !proc[k]?.done);
+  const nextIdx = etapas.findIndex(([k]) => !proc[k]?.done);
   const [prioLabel, prioColor] = PRIO[f.prioridade] || PRIO[3];
 
-  const steps = ETAPAS.map(([k, label], i) => {
+  const steps = etapas.map(([k, label], i) => {
     const info = proc[k];
     const isDone = !!info?.done;
     const isNext = i === nextIdx && !isDone;
@@ -693,7 +712,7 @@ function prodCard(f) {
     const who = isDone ? `<span class="text-[9px] text-slate-500 leading-tight text-center">${fmtWho(info.por)}${info.ts ? ' · ' + dmd(info.ts) : ''}</span>` : '';
     const hasObs = !!(info && info.obs);
     const edit = `<button type="button" class="prod-edit text-[9px] inline-flex items-center gap-0.5 leading-tight cursor-pointer ${hasObs ? 'text-brand-amber hover:text-amber-300' : 'text-slate-600 hover:text-slate-300'}" data-id="${esc(f.id)}" data-etapa="${k}" aria-label="Editar data e observação da etapa ${esc(label)}" title="${hasObs ? esc(info.obs) : 'Adicionar data / observação'}"><i data-lucide="${hasObs ? 'sticky-note' : 'pencil'}" class="w-2.5 h-2.5"></i>${hasObs ? 'obs' : ''}</button>`;
-    const line = i < ETAPAS.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
+    const line = i < etapas.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
     return `<div class="flex flex-col items-center gap-1 w-16 shrink-0">
         <button type="button" class="prod-node w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold cursor-pointer ${circleCls}" data-id="${esc(f.id)}" data-etapa="${k}" title="${esc(label)}">${icon}</button>
         <span class="text-[9px] text-slate-400 text-center leading-tight">${esc(label)}</span>
@@ -708,14 +727,14 @@ function prodCard(f) {
   const aberta = PROD_ABERTAS.has(f.id);
   // fase = a última etapa marcada
   let fase = null;
-  ETAPAS.forEach(([k, label]) => { if (proc[k]?.done) fase = label; });
+  etapas.forEach(([k, label]) => { if (proc[k]?.done) fase = label; });
 
   const detalhe = aberta ? `
     <div class="mt-3 pt-3 border-t border-line space-y-3">
       <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
-      <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / ETAPAS.length * 100)}%"></div></div>
+      <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / etapas.length * 100)}%"></div></div>
       <div class="flex items-center justify-between">
-        <p class="text-[10px] text-slate-500">${doneCount}/${ETAPAS.length} etapas</p>
+        <p class="text-[10px] text-slate-500">${doneCount}/${etapas.length} etapas</p>
         ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
       </div>
     </div>` : '';
@@ -728,10 +747,10 @@ function prodCard(f) {
           <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0 text-brand-blue"></i>
           <span class="truncate">${esc(fichaTitle(f))}</span>
         </button>
-        <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
+        <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}${f.brand === 'walk' && f.data_envio ? ' · envio ' + dmy(f.data_envio) : ''}</p>
       </div>
       ${fase && !concluida ? `<span class="hidden sm:inline text-[10px] text-slate-400 shrink-0">${esc(fase)}</span>` : ''}
-      <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${doneCount}/${ETAPAS.length}</span>
+      <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${doneCount}/${etapas.length}</span>
       <span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:${concluida ? '#0478570f' : prioColor + '0f'};color:${concluida ? '#047857' : prioColor}">${concluida ? 'entregue ✓' : prioLabel}</span>
     </div>
     ${detalhe}
@@ -815,7 +834,7 @@ async function toggleEtapa(id, etapa) {
   } else {
     delete f.processo[etapa];
   }
-  f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+  f.status = statusDaFicha(f, f.processo);
   renderProdList();
 
   try {
@@ -824,7 +843,7 @@ async function toggleEtapa(id, etapa) {
     f.processo = d.processo; f.status = d.status;
   } catch (_) {
     f.processo = snap;
-    f.status = ETAPAS.every(([k]) => f.processo[k]?.done) ? 'concluida' : 'aberta';
+    f.status = statusDaFicha(f, f.processo);
     setStatus('Erro ao atualizar etapa.');
   }
   renderProdList();
@@ -860,7 +879,10 @@ function paintSheet(pfx, d) {
   sizes.forEach((s, c) => { const el = g('ovsize-' + c); if (el) el.textContent = s; });
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const el = g('ov-' + k);
-    if (el) el.textContent = (k === 'data' || k === 'data_entrega') ? fmtDate(v) : v;
+    if (!el) return;
+    if (k === 'data_envio')                    el.textContent = textoDataEnvio(d.brand, v);
+    else if (k === 'data' || k === 'data_entrega') el.textContent = fmtDate(v);
+    else                                        el.textContent = v;
   });
   Object.entries(d.checks || {}).forEach(([k, on]) => { const x = g('ovx-' + k); if (x) x.classList.toggle('on', !!on); });
   const grade = d.grade || [[], []];
@@ -914,7 +936,7 @@ let ETAPA_EDIT = null;   // { id, etapa }
 function openEtapaModal(id, etapa) {
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
   const info = (f.processo || {})[etapa] || {};
-  const label = (ETAPAS.find(([k]) => k === etapa) || [null, etapa])[1];
+  const label = (etapasDaFicha(f).find(([k]) => k === etapa) || [null, etapa])[1];
   const done = !!info.done;
   ETAPA_EDIT = { id, etapa };
   $('modal-etapa-title').textContent = label;
@@ -935,7 +957,7 @@ async function openAjusteModal(id) {
   $('modal-ajuste-title').textContent = 'Ajustar — ' + fichaTitle(f);
   $('modal-ajuste-msg').classList.add('hidden');
   $('modal-ajuste-obs').value = '';
-  $('modal-ajuste-etapa').innerHTML = ETAPAS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
+  $('modal-ajuste-etapa').innerHTML = etapasDaFicha(f).map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('');
   $('modal-ajuste-grid').innerHTML = '<p class="text-sm text-slate-500 py-2">Carregando…</p>';
   $('modal-ajuste').classList.remove('hidden');
   lucide.createIcons();

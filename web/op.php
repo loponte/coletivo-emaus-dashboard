@@ -1,6 +1,13 @@
-<?php /* op.php — página PÚBLICA de confirmação de etapa da OP (Plano 105).
+<?php
+/* op.php — página PÚBLICA de confirmação de etapa da OP (Plano 105).
    SEM login. Lê ?id=&t= da URL (client-side) e fala com api/op.php.
-   Mesmo docroot do painel → reusa theme.css/tailwind-config.js/assets. */ ?>
+   Mesmo docroot do painel → reusa theme.css/tailwind-config.js/assets.
+
+   Plano 200: no-store. Esta página não tem versionamento de asset (o JS mora
+   dentro dela), e celular de galpão com a versão velha em cache já causou
+   incidente — ver o comentário da "forma LEGADA" em api/op.php. */
+header('Cache-Control: no-store, max-age=0');
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -52,9 +59,10 @@
           <div id="setores" class="grid grid-cols-1 gap-2"></div>
         </div>
 
-        <div id="enc-wrap" class="hidden space-y-2">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Encarregado <span class="text-brand-red">*</span></p>
-          <div id="encarregado"></div>
+        <div id="enc-wrap" class="space-y-2">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Seu nome <span class="text-brand-red">*</span></p>
+          <input id="enc-nome" class="inp" type="text" maxlength="60" autocomplete="name"
+                 placeholder="quem está confirmando" aria-label="Seu nome" />
         </div>
 
         <div id="qtd-wrap" class="hidden space-y-3">
@@ -78,7 +86,7 @@
           <p id="excedente" class="hidden text-sm rounded-xl px-3 py-2"></p>
 
           <div id="confere-wrap" class="hidden space-y-3">
-            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Conferência do estoque</p>
+            <p id="confere-titulo" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Conferência do estoque</p>
             <div id="confere" class="space-y-1.5"></div>
             <p id="confere-veredito" class="text-sm rounded-xl px-3 py-2"></p>
           </div>
@@ -105,13 +113,13 @@
     const $ = (id) => document.getElementById(id);
     const params = new URLSearchParams(location.search);
     const ID = params.get('id') || '', T = params.get('t') || '';
-    let ENC = {};
-    let selSetor = null, selEnc = null;
+    let selSetor = null;
     // Plano 109: estado da grade de quantidade
     let OPDATA = null;          // resposta completa de ?action=info
     let TAMANHOS = [];          // rótulos das 7 colunas (adulto ou infantil)
     let LINHA = 0;              // qual das 2 linhas da grade está sendo lançada
-    const SETORES = [['corte','Corte'],['estamparia','Estamparia'],['costura','Costura'],['arremate','Arremate'],['estoque','Estoque']];
+    let ESTEIRA = [];        // [{k, label}] — vem do servidor, depende da ficha
+    let ETAPA_FINAL = 'estoque';
 
     async function api(method, url, body) {
       const opt = { method, headers: { 'Content-Type': 'application/json' } };
@@ -147,6 +155,9 @@
 
     function drawGrade() {
       if (!selSetor) { $('qtd-wrap').classList.add('hidden'); return; }
+      // Plano 200: "Pedido finalizado" é um marco, não produção — sem quantidade.
+      // Lançar número aqui duplicaria o total do Arremate nos relatórios por setor.
+      if (selSetor === 'finalizado') { $('qtd-wrap').classList.add('hidden'); return; }
       $('qtd-wrap').classList.remove('hidden');
 
       const meta    = metaTotal();
@@ -185,7 +196,7 @@
 
       document.querySelectorAll('.qtd-inp').forEach((i) => i.addEventListener('input', () => {
         recalcTotal();
-        if (selSetor === 'estoque') drawConferePrevia();   // Plano 110
+        if (selSetor === ETAPA_FINAL) drawConferePrevia();   // Plano 110
       }));
       recalcTotal();
       drawExcedente();
@@ -234,7 +245,7 @@
     /** `recebidoAbs` (opcional) = total recebido a considerar; sem ele, usa o salvo. */
     function confereNumeros(recebidoAbs) {
       const esperado = metaTotal();
-      const recebido = recebidoAbs == null ? feitoSetor('estoque') : recebidoAbs;
+      const recebido = recebidoAbs == null ? feitoSetor(ETAPA_FINAL) : recebidoAbs;
       return { esperado, recebido, dif: recebido - esperado };
     }
 
@@ -267,9 +278,12 @@
 
     function drawConfere() {
       const box = $('confere-wrap');
-      // só o Estoque confere
-      if (selSetor !== 'estoque') { box.classList.add('hidden'); return; }
+      // só a etapa FINAL confere (Estoque na Emaús, Envio na Walk) — plano 200
+      if (selSetor !== ETAPA_FINAL) { box.classList.add('hidden'); return; }
       box.classList.remove('hidden');
+
+      const tit = $('confere-titulo');
+      if (tit) tit.textContent = ETAPA_FINAL === 'envio' ? 'Conferência do envio' : 'Conferência do estoque';
 
       const n = confereNumeros(0);
       if (n.esperado === 0 && n.recebido === 0) {
@@ -289,7 +303,7 @@
     }
 
     function pickSetor(k) {
-      selSetor = k; selEnc = null;
+      selSetor = k;
       document.querySelectorAll('#setores .opt-btn').forEach((b) => {
         const active = b.dataset.k === k;
         const done = b.dataset.done === '1';
@@ -298,14 +312,6 @@
         ico.setAttribute('data-lucide', active ? 'circle-dot' : (done ? 'check-circle-2' : 'circle'));
         ico.className = 'w-4 h-4 ' + (active ? 'text-brand-blue' : (done ? 'text-emerald-400' : 'text-slate-500'));
         b.firstElementChild.replaceWith(ico);
-      });
-      const nome = ENC[k] || '';
-      selEnc = nome;   // auto-seleciona o responsável do setor
-      $('encarregado').innerHTML = `<button type="button" class="opt-btn active" data-enc="${nome}"><i data-lucide="user" class="w-4 h-4"></i>${nome}</button>`;
-      $('enc-wrap').classList.remove('hidden');
-      $('encarregado').querySelector('.opt-btn').addEventListener('click', (e) => {
-        selEnc = e.currentTarget.dataset.enc;
-        e.currentTarget.classList.add('active'); clearMsg();
       });
       clearMsg();
       LINHA = 0;
@@ -321,17 +327,24 @@
     async function load() {
       const d = await api('GET', `api/op.php?action=info&id=${encodeURIComponent(ID)}&t=${encodeURIComponent(T)}`);
       if (!d.ok) { $('op-meta').innerHTML = `<span class="text-brand-red">${d.message || 'Link inválido.'}</span>`; return; }
-      ENC = d.op.encarregados || {};
       OPDATA = d.op;
+      // Plano 200: a esteira depende da ficha (Walk tem "Pedido finalizado" + "Envio").
+      // Fallback só para o caso de um servidor antigo não mandar `esteira`.
+      ESTEIRA = d.op.esteira || [
+        { k: 'corte', label: 'Corte' }, { k: 'estamparia', label: 'Estamparia' },
+        { k: 'costura', label: 'Costura' }, { k: 'arremate', label: 'Arremate' },
+        { k: 'estoque', label: 'Estoque' },
+      ];
+      ETAPA_FINAL = d.op.etapa_final || 'estoque';
       TAMANHOS = d.op.tamanhos || ['PP','P','M','G','GG','XG','XG2'];
       const title = [d.op.cliente, d.op.nome].filter(Boolean).join(' · ') || 'OP';
       $('op-meta').innerHTML = `<p class="text-white font-semibold">${title}</p>` +
         (d.op.ref ? `<p class="text-xs text-slate-500">Ref: ${d.op.ref}</p>` : '');
-      $('setores').innerHTML = SETORES.map(([k, label]) => {
+      $('setores').innerHTML = ESTEIRA.map(({ k, label }) => {
         const done = d.op.etapas?.[k]?.done;
         return `<button type="button" class="opt-btn" data-k="${k}" data-done="${done ? '1' : '0'}">
           <i data-lucide="${done ? 'check-circle-2' : 'circle'}" class="w-4 h-4 ${done ? 'text-emerald-400' : 'text-slate-500'}"></i>
-          <span class="flex-1">${label}</span>${done ? '<span class="text-[11px] text-emerald-400">feito</span>' : ''}</button>`;
+          <span class="flex-1">${esc(label)}</span>${done ? '<span class="text-[11px] text-emerald-400">feito</span>' : ''}</button>`;
       }).join('');
       document.querySelectorAll('#setores .opt-btn').forEach((b) => b.addEventListener('click', () => pickSetor(b.dataset.k)));
       $('form').classList.remove('hidden');
@@ -340,7 +353,9 @@
 
     $('confirmar').addEventListener('click', async () => {
       if (!selSetor) return showMsg('Escolha o setor.');
-      if (!selEnc)   return showMsg('Confirme o encarregado.');
+      const selEnc = $('enc-nome').value.trim();
+      if (selEnc.length < 2) return showMsg('Escreva seu nome para confirmar.');
+      try { localStorage.setItem('op_enc_nome', selEnc); } catch (_) {}
 
       // o campo é o TOTAL; gravamos a diferença contra o que já estava salvo
       const enviar = delta();
@@ -365,18 +380,22 @@
 
       $('form').classList.add('hidden');
       const hoje = new Date().toLocaleDateString('pt-BR');
-      const nomeSetor = SETORES.find(([k]) => k === d.etapa)?.[1] || d.etapa;
+      const nomeSetor = (ESTEIRA.find((s) => s.k === d.etapa) || {}).label || d.etapa;
       // o total que ficou salvo depois do lançamento (o servidor devolve os totais)
       const totalFinal = apontou ? Number(apontou.totais?.[d.etapa] ?? lerQtd()) : null;
       $('success-text').textContent = apontou
         ? `${nomeSetor}: total agora é ${totalFinal} peça${totalFinal === 1 ? '' : 's'} (por ${d.encarregado})`
         : `Etapa ${nomeSetor} confirmada por ${d.encarregado}`;
       $('success-sub').textContent = d.status === 'concluida'
-        ? `OP concluída em ${hoje} — segue para o estoque.`
+        ? (ETAPA_FINAL === 'envio' ? `Pedido enviado em ${hoje} — OP concluída.` : `OP concluída em ${hoje} — segue para o estoque.`)
         : `Registrado em ${hoje}.`;
       $('success').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     });
+
+    // Plano 200: lembra o último nome NESTE aparelho. Conveniência de chão de fábrica,
+    // não identidade: qualquer um pode apagar e escrever outro.
+    try { $('enc-nome').value = localStorage.getItem('op_enc_nome') || ''; } catch (_) {}
 
     if (!ID || !T) { $('op-meta').innerHTML = '<span class="text-brand-red">Link sem OP. Escaneie o QR da ficha.</span>'; }
     else load();

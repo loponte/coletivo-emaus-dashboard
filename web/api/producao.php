@@ -5,7 +5,19 @@
    Somente leitura. Sem CSRF (não muta nada). */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
-const PROD_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
+// Plano 202: ETAPA é chave de dado (o que está gravado em producao_apontamentos.etapa
+// e no JSON de `processo`); COLUNA é caixa visual do kanban. Os dois deixaram de ser
+// a mesma lista quando a Walk ganhou 'finalizado' e 'envio' (plano 199) — e a lista
+// única que existia aqui era usada como as DUAS coisas ao mesmo tempo.
+//
+// Etapas que carregam QUANTIDADE: as únicas que fazem sentido somar num gráfico de
+// produção. 'finalizado' fica de fora de propósito — é marco (plano 200), não
+// produção, e entraria como uma barra permanentemente zerada.
+const PROD_ETAPAS_QTD = ['corte', 'estamparia', 'costura', 'arremate', 'estoque', 'envio'];
+
+// Colunas do kanban, na ordem. 'fim' NÃO é etapa: é a caixa que reúne as concluídas
+// das duas marcas (Emaús termina em 'estoque', Walk em 'envio').
+const PROD_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'finalizado', 'fim'];
 const PROD_SIZE_SETS = [
   'adulto'   => ['PP','P','M','G','GG','XG','XG2'],
   'infantil' => ['2','4','6','8','10','12','14'],
@@ -47,7 +59,7 @@ if ($de > $ate) { $tmp = $de; $de = $ate; $ate = $tmp; }
 $st = db()->prepare('SELECT etapa, SUM(qtd) q FROM producao_apontamentos
                      WHERE dia BETWEEN ? AND ? GROUP BY etapa');
 $st->execute([$de, $ate]);
-$porSetor = array_fill_keys(PROD_ETAPAS, 0);
+$porSetor = array_fill_keys(PROD_ETAPAS_QTD, 0);
 foreach ($st->fetchAll() as $r) {
   if (isset($porSetor[$r['etapa']])) $porSetor[$r['etapa']] = (int)$r['q'];
 }
@@ -89,17 +101,23 @@ foreach (db()->query("SELECT payload FROM fichas WHERE status <> 'concluida'")->
 }
 
 // ---- 5. gargalos: tempo médio ENTRE etapas consecutivas ----
-$rows = db()->query("SELECT processo FROM fichas WHERE processo IS NOT NULL AND processo <> '{}'")->fetchAll();
-$acc = array_fill_keys(PROD_ETAPAS, ['soma' => 0, 'n' => 0]);
+$rows = db()->query("SELECT processo, payload FROM fichas WHERE processo IS NOT NULL AND processo <> '{}'")->fetchAll();
+$acc = array_fill_keys(PROD_ETAPAS_QTD, ['soma' => 0, 'n' => 0]);
 foreach ($rows as $row) {
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
+  $payload = json_decode($row['payload'] ?: '{}', true) ?: [];
   $anterior = null;
-  foreach (PROD_ETAPAS as $e) {
+  // Plano 202: o gargalo mede o tempo ENTRE ETAPAS CONSECUTIVAS DESTA ficha — e a
+  // esteira certa depende da marca (Walk passa por 'finalizado' antes do 'envio').
+  // Percorrer PROD_ETAPAS_QTD fixo mediria arremate→estoque também pra Walk, que
+  // nunca marca 'estoque' — a cadeia quebraria e finalizado→envio nunca seria medido.
+  foreach (array_keys(etapas_da_ficha($payload)) as $e) {
     $ts = $p[$e]['ts'] ?? null;
     if (!$ts) { $anterior = null; continue; }   // etapa pulada quebra a cadeia
     $t = strtotime($ts);
     if ($t === false) { $anterior = null; continue; }
     if ($anterior !== null && $t >= $anterior) {
+      $acc[$e] ??= ['soma' => 0, 'n' => 0];   // 'finalizado' não está em PROD_ETAPAS_QTD (não é barra do gráfico)
       $acc[$e]['soma'] += ($t - $anterior);
       $acc[$e]['n']++;
     }
@@ -107,7 +125,7 @@ foreach ($rows as $row) {
   }
 }
 $gargalos = [];
-foreach (PROD_ETAPAS as $e) {
+foreach (PROD_ETAPAS_QTD as $e) {
   $gargalos[$e] = $acc[$e]['n'] > 0 ? (int)round($acc[$e]['soma'] / $acc[$e]['n']) : null;  // segundos
 }
 
@@ -122,13 +140,16 @@ $ops = [];
 if ($porFicha) {
   $ids = array_keys($porFicha);
   $in  = implode(',', array_fill(0, count($ids), '?'));   // só placeholders — valores vão bindados
-  $st  = db()->prepare("SELECT id, cliente, nome, ref, status, prioridade, processo, updated_at
+  $st  = db()->prepare("SELECT id, cliente, nome, ref, status, prioridade, processo, payload, updated_at
                         FROM fichas WHERE id IN ($in)");
   $st->execute($ids);
   foreach ($st->fetchAll() as $f) {
     $p = json_decode($f['processo'] ?: '{}', true) ?: [];
+    // Plano 199: as etapas (e a ordem delas) dependem da ficha — usa e descarta o
+    // payload, sem devolvê-lo na resposta (pode conter imagens em base64).
+    $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
     $etapaAtual = null;
-    foreach (PROD_ETAPAS as $e) { if (!empty($p[$e]['done'])) $etapaAtual = $e; }
+    foreach (array_keys(etapas_da_ficha($payload)) as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
     $ops[] = [
       'id' => $f['id'], 'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
       'status' => $f['status'], 'prioridade' => (int)$f['prioridade'],
@@ -147,7 +168,7 @@ if (($_GET['resumo'] ?? '') === '1') {
 
   $st = db()->prepare('SELECT etapa, SUM(qtd) q FROM producao_apontamentos WHERE dia=? GROUP BY etapa');
   $st->execute([$hoje]);
-  $hojeSetor = array_fill_keys(PROD_ETAPAS, 0);
+  $hojeSetor = array_fill_keys(PROD_ETAPAS_QTD, 0);
   foreach ($st->fetchAll() as $r) if (isset($hojeSetor[$r['etapa']])) $hojeSetor[$r['etapa']] = (int)$r['q'];
 
   $fichas = db()->query("SELECT id, cliente, nome, ref, status, prioridade, processo, payload, updated_at FROM fichas")->fetchAll();
@@ -158,8 +179,8 @@ if (($_GET['resumo'] ?? '') === '1') {
   }
 
   $emProducao = 0; $atrasadas = 0; $finalizadasHoje = 0; $pecasEmProducao = 0;
-  $metaDia = array_fill_keys(PROD_ETAPAS, 0);
-  $mapa    = array_fill_keys(PROD_ETAPAS, []);
+  $metaDia = array_fill_keys(PROD_ETAPAS_QTD, 0);
+  $mapa    = array_fill_keys(PROD_COLUNAS, []);
   $abertos = [];
   $concluidas = [];   // fichas que chegaram no Estoque — viram a coluna Estoque + o arquivo
 
@@ -180,18 +201,23 @@ if (($_GET['resumo'] ?? '') === '1') {
     // descartada: vira card da coluna ESTOQUE do kanban e alimenta o arquivo.
     // Todo o dado necessário já foi calculado acima ($metaTotal, $acc) — só empilhar.
     if ($f['status'] === 'concluida') {
-      $tsEstoque = $p['estoque']['ts'] ?? null;
-      $diaFim    = prod_dia_local($tsEstoque);   // UTC → America/Sao_Paulo
+      // Plano 199: o fim da esteira depende da marca (Walk termina em 'envio').
+      // O fallback para 'estoque' cobre a ficha Walk concluída ANTES do plano 199.
+      $fim   = etapa_final($payload);
+      $tsFim = $p[$fim]['ts'] ?? ($p['estoque']['ts'] ?? null);
+      $diaFim = prod_dia_local($tsFim);   // UTC → America/Sao_Paulo
       if ($diaFim !== null && $diaFim === $hoje) $finalizadasHoje++;
       $concluidas[] = [
         'id' => $f['id'],
         'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
-        'etapa' => 'estoque', 'meta' => $metaTotal,
-        'feito' => (int)($acc[$f['id']]['estoque'] ?? 0),
+        // Plano 202: 'fim' é a COLUNA do kanban (as duas marcas caem aqui); $fim
+        // (etapa real, 'estoque' ou 'envio') segue sendo usado pra ler o $acc certo.
+        'etapa' => 'fim', 'meta' => $metaTotal,
+        'feito' => (int)($acc[$f['id']][$fim] ?? 0),
         'entrega' => $entrega, 'atrasada' => false,
         'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
         'concluida_em' => $diaFim,
-        '_ts' => (string)($tsEstoque ?? ''),   // só p/ ordenar; removido antes de sair
+        '_ts' => (string)($tsFim ?? ''),   // só p/ ordenar; removido antes de sair
       ];
       continue;
     }
@@ -200,8 +226,12 @@ if (($_GET['resumo'] ?? '') === '1') {
     $pecasEmProducao += $metaTotal;
 
     $etapaAtual = null;
-    foreach (PROD_ETAPAS as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
+    foreach (array_keys(etapas_da_ficha($payload)) as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
+    // Plano 202: 'estoque' e 'envio' são a MESMA coluna ('fim'). Uma ficha em aberto
+    // com a etapa final marcada é caso de borda real — acontece quando alguém
+    // desmarca e remarca — e sem esta tradução ela sumiria do kanban.
     $coluna = $etapaAtual ?? 'corte';
+    if ($coluna === 'estoque' || $coluna === 'envio') $coluna = 'fim';
 
     $vencida = ($entrega !== null && $entrega < $hoje);
     if ($vencida) $atrasadas++;
@@ -213,7 +243,12 @@ if (($_GET['resumo'] ?? '') === '1') {
     if ($entrega !== null && $metaTotal > 0) {
       $dias = (int)floor((strtotime($entrega) - strtotime($hoje)) / 86400);
       if ($dias < 1) $dias = 1;
-      foreach (PROD_ETAPAS as $e) {
+      $daFicha = array_keys(etapas_da_ficha($payload));
+      foreach (PROD_ETAPAS_QTD as $e) {
+        // Plano 202: só etapa QUE EXISTE nesta ficha e que carrega quantidade.
+        // Sem o primeiro filtro, toda ficha Emaús somaria meta para 'envio' (e vice-versa)
+        // — uma coluna fantasma que nunca é cumprida e infla a meta do dia para sempre.
+        if (!in_array($e, $daFicha, true)) continue;
         $falta = $metaTotal - (int)($acc[$f['id']][$e] ?? 0);
         if ($falta > 0) $metaDia[$e] += (int)ceil($falta / $dias);
       }
@@ -243,7 +278,7 @@ if (($_GET['resumo'] ?? '') === '1') {
   usort($abertos, $ordem);
   // o mapa (kanban) também precisa da mesma ordem: sem isso as colunas saíam na
   // ordem de rowid do SQLite e uma ficha ATRASADA podia ficar escondida atrás do "+N".
-  foreach (PROD_ETAPAS as $__e) {
+  foreach (PROD_COLUNAS as $__e) {
     if (!empty($mapa[$__e])) usort($mapa[$__e], $ordem);
   }
 
@@ -255,8 +290,10 @@ if (($_GET['resumo'] ?? '') === '1') {
   $concluidas = array_slice($concluidas, 0, 200);
   foreach ($concluidas as &$__c) unset($__c['_ts']);
   unset($__c);
-  // a coluna ESTOQUE do kanban É a lista de concluídas (o front corta o que mostra)
-  $mapa['estoque'] = $concluidas;
+  // a coluna FINAL do kanban É a lista de concluídas (o front corta o que mostra).
+  // Plano 202: chave 'fim' — antes era 'estoque', que agora é só uma das duas etapas
+  // que caem aqui (a outra é 'envio', da Walk).
+  $mapa['fim'] = $concluidas;
 
   $resumo = [
     'hoje' => $hoje,
@@ -274,7 +311,8 @@ if (($_GET['resumo'] ?? '') === '1') {
 
 json_out([
   'ok' => true, 'de' => $de, 'ate' => $ate,
-  'etapas' => PROD_ETAPAS,
+  'etapas'      => PROD_ETAPAS_QTD,   // o que faz sentido somar num gráfico
+  'colunas'     => PROD_COLUNAS,      // as caixas do kanban (plano 202)
   'por_setor' => $porSetor,
   'serie' => $serie,
   'serie_setor' => $serieSetor,
