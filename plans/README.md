@@ -40,8 +40,8 @@ genérica.
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |------|-------|----------|--------|------------|--------|
 | 203 | O filtro por cidade volta a carregar (índice geográfico) | P1 | S | — | **DONE** — branch `advisor/203-indice-geo` |
-| 204 | A lista e a tabela "Por localização" contam a mesma coisa | P1 | S | 203 | TODO |
-| 205 | As sugestões param de estourar o tempo do PHP | P1 | S | — | TODO |
+| 204 | A lista e a tabela "Por localização" contam a mesma coisa | P1 | S | 203 | **DONE** — branch `advisor/204-recorte-geografico-coerente` |
+| 205 | As sugestões param de estourar o tempo do PHP | P1 | S | — | **DONE** — branch `advisor/205-correlacao-com-teto` |
 | 206 | A aba Clientes para de esperar em fila (4 cortes de latência) | P1 | S | — | **DONE** — branch `advisor/206-latencia-da-aba-clientes` (contém o 203) |
 | 207 | Os filtros da lista param de mentir | P2 | S | — | TODO |
 
@@ -89,6 +89,17 @@ A interação de risco era o 204 acrescentar predicados de data DENTRO do `EXIST
 203 indexou — o planner poderia trocar de índice. Não troca; o `EXPLAIN QUERY PLAN` da
 query combinada mantém
 `SEARCH pg USING INDEX idx_pedidos_geo (estado=? AND cidade=? AND cliente_id=?)`.
+
+**⚠️ ARMADILHA DO AMBIENTE, descoberta ao executar este lote**: o `grep` deste shell é
+um wrapper (`ugrep -G`) que devolve **`0` em silêncio** para padrão literal contendo `$`,
+`(` ou `)`, mesmo com a linha presente. Medido no mesmo arquivo:
+`grep -c 'foreach ($bases as $prod)'` → `0`, mas `grep -cF` → `1`.
+
+Isso envenena critério de "done" verificável por máquina: um `0` falso empurra o executor
+a "consertar" código que já estava certo, ou a apagar a linha para o número bater. **Todo
+critério de plano cujo padrão tenha `$`, `(` ou `)` deve usar `grep -cF`.** Dois
+executores toparam com isso neste lote e ambos acertaram — reportaram em vez de mexer no
+código.
 
 **Achados considerados e REJEITADOS nesta auditoria** (para ninguém re-auditar):
 
