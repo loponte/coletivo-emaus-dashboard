@@ -61,7 +61,7 @@ quebra em SILÊNCIO"). O plano 199 cria a fonte única; os outros três consomem
 |---|---|---|---|---|---|---|
 | 199 | Etapas dependem da ficha (marca + DTF); regra de conclusão única | P1 | M | MED | — | ✅ **DONE** — revisado e aprovado 2026-08-06, branch `advisor/199-etapas-da-ficha` (⚠️ prova de navegador pendente, ver abaixo) |
 | 200 | Tela do QR: etapas da ficha + nome assinado | P1 | M | MED | 199 ✅ | TODO |
-| 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 ✅ | TODO |
+| 201 | Data de envio na ficha Walk (form + papel + acompanhamento) | P2 | S | LOW | 199 ✅ | ✅ **DONE** — revisado e aprovado 2026-08-06, branch `advisor/201-data-de-envio` (⚠️ prova visual do papel pendente, ver abaixo) |
 | 202 | Processos: kanban de 6 colunas | P2 | M | MED | 199 ✅ | TODO |
 
 ### ⏸️ PAUSADO em 2026-08-06 a pedido do operador — como retomar
@@ -94,6 +94,34 @@ planos, porque o painel só aceita login por Google OAuth ou OTP por e-mail e n�
 credencial de teste no ambiente. Isso vale para o 199 (aba Produção), o 201 (preview e
 PDF da ficha Walk) e valerá para 200 e 202. **Essa é a verificação que pega
 `ReferenceError`** — nenhum `php -l` ou `node --check` a substitui.
+
+### ✅ 201 executado e revisado (2026-08-06)
+
+Executor: subagente Sonnet. Revisão feita re-rodando os critérios.
+
+**Verificado por mim**: escopo de 3 arquivos exatamente como previsto e
+`git diff -- web/assets/` **vazio** (a arte da placa não foi tocada, que era uma STOP
+condition); gate de sintaxe (49 PHP + 12 JS, zero erro); a coordenada gravada é a
+calibrada por pixel-scan (`l:880 t:3300 w:1080 h:54`); regressão do 199 segue `OK: 10/10`
+e as duas suítes shell verdes.
+
+**O critério que mais importava passou**: `grep -c "'data_entrega')"` foi de **4 para 2**.
+Isso prova que ele converteu também os dois caminhos que preenchem o `<input type="date">`,
+e não só os dois que pintam a folha. Se tivesse feito só a pintura, o papel sairia certo
+e **o campo do formulário abriria vazio** ao reabrir uma ficha Walk salva — o defeito
+silencioso que este plano existia para evitar.
+
+**Risco de *temporal dead zone* checado e descartado**: `EH_DATA` é `const` declarada na
+linha 307 e usada em funções definidas antes (linhas 157 e 539), mas as duas só são
+chamadas por interação do usuário (clique em "Restaurar rascunho" e carregar ficha),
+muito depois de o script terminar de carregar.
+
+**⚠️ Pendente**: a prova visual (Passo 5) **não foi executada** — mesma causa dos outros:
+login só por OAuth/OTP. **Neste plano isso pesa mais que nos outros**, porque a única
+verificação que vale para posição de texto sobre uma imagem é o olho. Antes de mesclar:
+abrir uma ficha Walk, preencher a data de envio e conferir no preview **e no PDF
+exportado** que a linha cai abaixo de "data de entrega:" sem encostar no selo de
+prioridade nem nos checkboxes DTF/FOTOLITO.
 
 ### ✅ 199 executado e revisado (2026-08-06)
 
