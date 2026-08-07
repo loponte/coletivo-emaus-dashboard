@@ -9,6 +9,175 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 203-207 — A aba Clientes: o filtro que travava e a lentidão (2026-08-07)
+
+Escritos contra o commit `461706b`. Origem: o operador relatou, com prints, que
+clicar numa **cidade** na aba Gestão → Clientes cria o chip de filtro e a lista
+responde **"Não consegui carregar os clientes agora."**, e que sem filtro a aba
+"demora bastante". Pediu revisão das últimas entregas junto.
+
+**A causa raiz do "não carrega", medida no runtime real (PHP/PDO, banco real)**
+
+O `EXISTS` do filtro geográfico (`api/clientes.php:227-232`) não tem índice
+utilizável. Sem `ANALYZE` no banco (não há `sqlite_stat1`), o planner escolhe
+`idx_pedidos_cancelado` — cardinalidade **2** — e varre até 53.089 pedidos para
+cada um dos 49.324 clientes. A request de filtro por cidade roda **três**
+statements:
+
+| statement | hoje | com o índice do plano 203 |
+|---|---|---|
+| `SELECT COUNT(*)` | 2,61 s | 0,158 s |
+| totais | 2,55 s | 0,042 s |
+| linhas da tabela | **não terminou em 5 min** | 0,168 s |
+| **request inteira** | **estoura o `max_execution_time`** | **0,369 s** |
+
+Não é erro de lógica: é o PHP sendo cortado no tempo, a resposta deixando de ser
+JSON, o `r.json()` do front lançando e o `catch` virando a mensagem de erro
+genérica.
+
+**Ordem de execução & status**
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|------|-------|----------|--------|------------|--------|
+| 203 | O filtro por cidade volta a carregar (índice geográfico) | P1 | S | — | **DONE** — branch `advisor/203-indice-geo` |
+| 204 | A lista e a tabela "Por localização" contam a mesma coisa | P1 | S | 203 | **DONE** — branch `advisor/204-recorte-geografico-coerente` |
+| 205 | As sugestões param de estourar o tempo do PHP | P1 | S | — | **DONE** — branch `advisor/205-correlacao-com-teto` |
+| 206 | A aba Clientes para de esperar em fila (4 cortes de latência) | P1 | S | — | **DONE** — branch `advisor/206-latencia-da-aba-clientes` (contém o 203) |
+| 207 | Os filtros da lista param de mentir | P2 | S | — | **DONE** — branch `advisor/207-filtros-honestos` |
+
+**TUDO INTEGRADO em `lote-203-207-gestao-rapida`** (25 commits, 15 arquivos, +575/−44).
+Nada foi mergeado no `main` — é decisão do operador.
+
+**Prova fim-a-fim do lote integrado**, medida no endpoint REAL (`php -S` + `api/clientes.php`)
+contra uma CÓPIA do banco real, janela de 30 dias:
+
+| chamada | antes | depois |
+|---|---|---|
+| sem filtro | 0,16 s | 0,19 s |
+| **filtro `uf=SP` + `cidade=São Paulo`** | **> 5 min → erro na tela** | **0,23 s · 31 clientes · 0 linhas com LOCAL divergente** |
+| só `uf=SP` | 32 s | **0,23 s** |
+| tabela "Por localização" para São Paulo | 31 clientes | 31 clientes — **agora bate com a lista** |
+
+Suíte completa do CI no branch integrado: **18/18 passam**.
+
+**DEFEITO ENCONTRADO NA REVISÃO DA COMBINAÇÃO (e corrigido):** o plano 203 afirmava, em
+comentário, que a ordem `(estado, cidade, cliente_id)` cobria "os dois predicados que a
+UI gera — só `uf`, e `uf`+`cidade`". A segunda metade era **falsa**: com `uf` sozinho o
+planner voltava para `idx_pedidos_cancelado` e a chamada levava 32 s. Testadas também as
+ordens `(estado, cliente_id, cidade)` e `(cliente_id, estado, cidade)` — **nenhuma ordem
+resolve sem `ANALYZE`**. Conserto: `ANALYZE` guardado pela presença do índice em
+`sqlite_stat1`, na mesma função que cria o índice (custo medido: 0,05 s, uma vez, sem
+crescer o arquivo), mais os dois comentários reescritos com o que é verdade. O
+`deploy/test-indice-geo.sh` ganhou um 4º check para o caso `uf` sozinho — e a fixture
+precisou de 500 pedidos com skew realista, porque **`ANALYZE` sobre tabela vazia não
+grava nada em `sqlite_stat1`** e o check seria teatro.
+
+A UI de hoje nunca manda `uf` sem `cidade` (`app-gestao.js:643` seta os dois juntos), então
+o operador nunca teria topado nisso — mas o endpoint aceita, e o comentário mentiroso era
+o que enganaria quem mexesse depois.
+
+**✅ CHECKLIST DE NAVEGADOR: 6/6 PASSARAM.** Rodada com Playwright headless contra o
+painel de verdade (`php -S` + login real por OTP, papel `admin`) e uma CÓPIA do banco
+real de 49.324 clientes. O índice + `ANALYZE` foram criados pelo caminho de escrita
+(`_pedidos_tem_indice_geo()`), simulando o que produção faz na primeira entrega de webhook.
+
+| # | o que foi verificado | resultado observado |
+|---|---|---|
+| — | **o bug relatado**: clicar em "São Paulo" | chip `São Paulo ✕`, **29 no filtro**, todas as 25 linhas com LOCAL `São Paulo / SP`, instantâneo, sem erro na tela |
+| — | o mesmo número na tabela de cima | tabela "Por localização" → São Paulo: **29 clientes**. Bate. |
+| 1 | "Todos" com chip ativo | chip some, volta a 224 clientes de 23 cidades |
+| 2 | buscar cliente de outra cidade com chip "Campinas" | chip some, acha o cliente (Rio de Janeiro / RJ), **não** diz "Nenhum cliente no filtro" |
+| 2b | apagar a busca | chip **não** ressuscita |
+| 3 | abrir cliente com a rede do drilldown falhando | mostra *"Não consegui carregar os pedidos deste cliente agora."*; **não** diz "Sem pedidos registrados." e **não** trava em "Carregando pedidos…" |
+| 3b | reabrir com a rede de volta | carrega o histórico de verdade — o erro não virou cache eterno |
+| 4 | trocar período 7 → 14 → 30 rápido | assenta em 30 (SP 107/113/R$ 20.924,76). Controle: 7d dá SP 33/36/R$ 7.299,68 — números **diferentes**, então o check prova algo |
+| 5 | durante o carregamento | `opacity: 0.45` + `pointerEvents: none`, 25 linhas antigas visivelmente inativas; depois volta a limpo |
+| 6 | console | **0 erros**. O único warning é o do `cdn.tailwindcss.com` ("should not be used in production") — pré-existente, registrado nas notas do plano 206 |
+
+O item 3 é a prova de que a correção das três metades do Step 2 era necessária: com só
+"parar de cachear o erro", a linha ficaria presa em "Carregando pedidos…" para sempre.
+
+Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em 1 linha) |
+REJEITADO (com a razão em 1 linha)
+
+**Dependências**
+
+- **204 depende de 203**: sem o índice, o teste do 204 roda contra a query que
+  trava. E o 204 acrescenta predicados de data DENTRO do mesmo `EXISTS` — o teste
+  do 203 (`deploy/test-indice-geo.sh`) é justamente quem avisa se o planner mudar
+  de ideia por causa disso.
+- **205, 206 e 207 são independentes** entre si e do resto. Podem ir em paralelo.
+- **204 e 207 tocam a mesma região de `app-gestao.js`** por lados diferentes.
+  Não conflitam, mas quem executar o segundo deve conferir os trechos pelo
+  conteúdo, não pelo número da linha.
+
+**Ordem recomendada**: 203 → 206 → 205 → 204 → 207. O 203 destrava o que o
+operador relatou; o 206 é o que ele sente como "demora"; o 204 muda número na
+tela e merece entrar quando a tela já estiver rápida o bastante para conferir.
+
+**⚠️ O 204 muda número visível.** Filtrar por cidade passa a devolver menos
+clientes e menos receita (São Paulo/90d: 165 → 151 clientes), porque para de
+contar pedido de fora do período e de fora da cidade. É correção, não regressão —
+os números da tabela "Por localização" não mudam, é a lista que passa a concordar
+com ela. Precisa constar na descrição do PR.
+
+**Como o índice do 203 chega em produção**: pelo webhook, não por deploy. O
+`deploy-clientes-db.sh` **mescla** no banco do servidor em vez de substituir, então
+DDL nova só chega pelo caminho de escrita (`_migrar_banco()`, chamado pelos dois
+webhooks da LI). Nasce na próxima venda ou mudança de status, sem subir 56 MB por
+SFTP e sem o risco de clobber.
+
+**PROVA DA COMBINAÇÃO 203+204+206** (medida pelo revisor contra o banco real, não
+inferida da soma dos planos — neste repositório já aconteceu de dois planos aprovados
+separados darem defeito juntos):
+
+| | antes | com 203+204+206 |
+|---|---|---|
+| request do filtro por cidade | **> 5 min** (morta no timeout) | **0,240 s** |
+| clientes no filtro (São Paulo, 30d) | 35 — contradizia a tabela de cima | **31 — igual à tabela "Por localização"** |
+| linhas com LOCAL divergente do filtro | 23 de 151 | **0** |
+
+A interação de risco era o 204 acrescentar predicados de data DENTRO do `EXISTS` que o
+203 indexou — o planner poderia trocar de índice. Não troca; o `EXPLAIN QUERY PLAN` da
+query combinada mantém
+`SEARCH pg USING INDEX idx_pedidos_geo (estado=? AND cidade=? AND cliente_id=?)`.
+
+**⚠️ ARMADILHA DO AMBIENTE, descoberta ao executar este lote**: o `grep` deste shell é
+um wrapper (`ugrep -G`) que devolve **`0` em silêncio** para padrão literal contendo `$`,
+`(` ou `)`, mesmo com a linha presente. Medido no mesmo arquivo:
+`grep -c 'foreach ($bases as $prod)'` → `0`, mas `grep -cF` → `1`.
+
+Isso envenena critério de "done" verificável por máquina: um `0` falso empurra o executor
+a "consertar" código que já estava certo, ou a apagar a linha para o número bater. **Todo
+critério de plano cujo padrão tenha `$`, `(` ou `)` deve usar `grep -cF`.** Dois
+executores toparam com isso neste lote e ambos acertaram — reportaram em vez de mexer no
+código.
+
+**Achados considerados e REJEITADOS nesta auditoria** (para ninguém re-auditar):
+
+- *"`substr(data_criacao,1,10)` mata o índice de data — 101× mais lento"*:
+  **rejeitado**. Remedido com 20 repetições em PHP/PDO: **11,8 ms vs 10,2 ms**,
+  1,16×. O mecanismo é real (função na coluna impede seek), mas `idx_pedidos_data`
+  tem só 70k entradas e varrê-lo inteiro custa ~12 ms. Não compensa o risco de
+  mexer na borda `<=` → `<` em 15 predicados com dinheiro na tela.
+- *"o lote 199-202 está pronto e não foi mergeado"*: **rejeitado**. Já está no
+  `origin/main` (`461706b`) e o deploy rodou com sucesso em 07/08 12:22. O que
+  estava desatualizado era o clone local, 27 commits atrás do remoto.
+- *N+1 no drilldown de pedidos* (`api/clientes.php:36-41`): confirmado como N+1
+  real, mas medido em **5 ms** no pior caso da base (61 pedidos, o máximo; p99 é
+  9). Não é onde está o tempo — não vale o diff.
+
+**Achados confirmados que NÃO viraram plano** (ficam registrados nas
+"Maintenance notes" dos planos acima, com `arquivo:linha`): `data.php` fazendo
+`json_decode` de 2,27 MB para descartar 57,6 %; o `boot()` com dois `await` em
+série antes de qualquer aba; o **export CSV silenciosamente truncado em 40.000 dos
+49.324 clientes**; `db_migrate()` com um `UPDATE users` incondicional por request;
+o Tailwind JIT em runtime via CDN em 13 páginas; `correlacao.php?produto=`
+devolvendo até 1.325 nomes de clientes (PII) para a tela usar só o `.length`;
+o rótulo "Salvar meta deste mês" em `app-metas.js:197`.
+
+---
+
 ## 🆕 LOTE 199-202 — Walk: envio, DTF e nome assinado (2026-08-06)
 
 Escritos contra o commit `28dc3f3`. Pedido do operador em 2026-08-06, com quatro
