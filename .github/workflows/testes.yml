@@ -108,6 +108,9 @@ jobs:
           # Plano 202: kanban de Processos com 6 colunas (finalizado + fim, as duas
           # marcas dividindo a última coluna).
           bash deploy/test-processos-colunas.sh
+          # Plano 200: tela do QR usa a esteira da ficha (marca + DTF) e nome livre
+          # assinado pelo operador em vez da tabela fixa de encarregados.
+          bash deploy/test-op-qr.sh
 
       # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
       # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php
