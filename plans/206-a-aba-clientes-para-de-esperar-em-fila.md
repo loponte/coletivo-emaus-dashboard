@@ -215,7 +215,7 @@ if (!gestao_sub_can($u['role'], 'clientes')) { http_response_code(403); exit('{"
    FILA. Medido: 0,49 + 0,49 + 0,08 s de SQLite viram ~1,1 s em série.
    Seguro AQUI porque este endpoint é somente leitura: a última escrita em $_SESSION é
    o `seen_at` dentro de current_user() (inc/auth.php:70), que já aconteceu.
-   ⚠️ NÃO copie esta linha para endpoint que escreve ou valida CSVF depois (loja_write,
+   ⚠️ NÃO copie esta linha para endpoint que escreve ou valida CSRF depois (loja_write,
    metas_config, ficha, op, users, relatorios, webhooks) — lá a sessão ainda é usada. */
 session_write_close();
 
@@ -336,8 +336,15 @@ E confirme que a carga inicial (`app-gestao.js:420-422`) continua chamando `fetc
 pager — o Top 20 ignora esses estados por desenho.
 
 **Verify**: `node --check web/app-gestao.js` → exit 0.
-E `grep -c "fetchTop20()" web/app-gestao.js` → entre **3 e 5** (definição + os pontos de
-chamada). Confirme lendo que **nenhuma** delas está dentro de `drawClientesTable()`.
+E `grep -n "fetchTop20" web/app-gestao.js` → confira a LISTA, não a contagem. Devem
+aparecer: 4 chamadas reais (handler dos filtros, handler do público do Top 20, carga
+inicial, `onChange` do período), 1 definição (`async function fetchTop20`) e 1 ocorrência
+DENTRO do comentário que este passo manda colar.
+
+⚠️ `grep -c "fetchTop20()"` dá **6**, não 5 — o comentário acima contém a própria
+substring. Isso é imprecisão do critério, não defeito do código: **não apague o
+comentário para o número bater.** O que importa é que nenhuma CHAMADA restou dentro de
+`drawClientesTable()` — confirme lendo o corpo da função.
 
 ### Step 5: três PRAGMAs na conexão
 
