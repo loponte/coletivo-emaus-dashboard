@@ -61,6 +61,25 @@ const ATACADO_MIN_PECAS_PEDIDO = 10;
 const CORRELACAO_MIN_BASE   = 30;
 const CORRELACAO_MIN_JUNTOS = 10;
 
+/* Quantos produtos do cliente entram como BASE da correlação (plano 205).
+ *
+ * `api/correlacao.php?cliente=` roda uma query com o CTE `cp` (DISTINCT sobre
+ * pedidos ⋈ pedido_itens, 144.491 linhas) POR produto que o cliente já comprou.
+ * Medido no banco real: 1 produto = 0,20 s · 7 (p95) = 1,22 s · 20 = 3,54 s ·
+ * 423 (o máximo da base, cliente 13778108) = ~76 s — acima do max_execution_time
+ * de 30 s da hospedagem compartilhada. Ou seja, para o cliente de histórico mais
+ * longo a sugestão não ficava lenta, ela FALHAVA.
+ *
+ * 20 porque é onde o pior caso cabe folgado no limite de tempo (3,5 s medidos) e
+ * porque a mediana de produtos por cliente é 1 e o p95 é 7 — na prática o teto não
+ * encosta em 95% dos clientes. As bases escolhidas são as de compra MAIS RECENTE:
+ * sugestão a partir do que a pessoa comprou agora é mais defensável que a partir do
+ * que ela comprou em 2021.
+ *
+ * ⚠️ Este teto NÃO vale para a lista de exclusão: o que o cliente já tem continua
+ * sendo lido INTEIRO, senão o 21º produto dele viraria sugestão para ele mesmo. */
+const CORRELACAO_MAX_BASES = 20;
+
 function clientes_db(): ?PDO {
   static $pdo = null;
   static $tried = false;

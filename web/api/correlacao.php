@@ -110,19 +110,48 @@ if ($produtoAlvo !== null && $produtoAlvo !== '') {
 }
 
 if ($clienteAlvo !== null && $clienteAlvo > 0) {
-  $stO = $pdo->prepare($CTE . "SELECT DISTINCT prod FROM cp WHERE cid = :cid ORDER BY prod");
+  /* Plano 205 — DUAS listas, de propósito, porque `$jaTem` tinha dois papéis:
+       $jaTem  -> tudo que o cliente já comprou. Serve para NUNCA sugerir de volta.
+                  Continua INTEIRO: cortá-lo faria o 21º produto dele virar sugestão
+                  para ele mesmo.
+       $bases  -> os CORRELACAO_MAX_BASES produtos de compra mais recente. São os
+                  únicos que rodam a correlação, que é a parte cara (uma
+                  materialização do CTE `cp`, 144k linhas, POR base).
+     As duas saem direto de pedidos ⋈ pedido_itens filtrado por cliente_id, que usa
+     idx_pedidos_cliente + idx_itens_pedido — muito mais barato que o `$CTE` que
+     estava aqui, e que varria a base inteira só para listar o que UMA pessoa comprou.
+
+     ponytail: teto fixo. Se um dia a sugestão precisar considerar o histórico inteiro
+     de um cliente de 400 produtos, o caminho é reescrever o laço abaixo como UMA query
+     com ROW_NUMBER() OVER (PARTITION BY produto_base ORDER BY lift DESC, juntos DESC)
+     — aí o CTE materializa uma vez só. Não foi feito agora porque mexeria na ordem
+     das sugestões que já estão na tela. */
+  $sqlProdutosDoCliente = "
+    SELECT i.nome_produto AS prod, MAX(p.data_criacao) AS ult
+    FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+    WHERE p.cliente_id = :cid AND p.cancelado = 0
+      AND i.nome_produto IS NOT NULL AND i.nome_produto <> ''
+    GROUP BY i.nome_produto
+  ";
+
+  $stO = $pdo->prepare($sqlProdutosDoCliente . " ORDER BY prod");
   $stO->bindValue(':cid', $clienteAlvo, PDO::PARAM_INT);
   $stO->execute();
   $jaTem = array_column($stO->fetchAll(), 'prod');
 
-  /* Corre a correlação a partir de CADA produto que o cliente já tem (era o pedido
+  $stB = $pdo->prepare($sqlProdutosDoCliente . " ORDER BY ult DESC, prod LIMIT " . CORRELACAO_MAX_BASES);
+  $stB->bindValue(':cid', $clienteAlvo, PDO::PARAM_INT);
+  $stB->execute();
+  $bases = array_column($stB->fetchAll(), 'prod');
+
+  /* Corre a correlação a partir de CADA produto-base do cliente (era o pedido
      literal: "oferece pra ele a Redemption, que ele não tem"), soma o lift por
      candidato através dos produtos-base para ORDENAR, mas exibe os números do PAR
      individual mais forte (maior lift) — é o que sustenta a frase "X de quem levou
      Y também levou esta". Nunca sugere de volta algo que o cliente já tem. */
   $soma = [];
   $origem = [];
-  foreach ($jaTem as $prod) {
+  foreach ($bases as $prod) {
     foreach (correlacao_sugestoes($pdo, $CTE, $prod) as $s) {
       if (in_array($s['produto'], $jaTem, true)) continue;
       $soma[$s['produto']] = ($soma[$s['produto']] ?? 0) + $s['lift'];
