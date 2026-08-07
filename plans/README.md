@@ -75,6 +75,21 @@ DDL nova só chega pelo caminho de escrita (`_migrar_banco()`, chamado pelos doi
 webhooks da LI). Nasce na próxima venda ou mudança de status, sem subir 56 MB por
 SFTP e sem o risco de clobber.
 
+**PROVA DA COMBINAÇÃO 203+204+206** (medida pelo revisor contra o banco real, não
+inferida da soma dos planos — neste repositório já aconteceu de dois planos aprovados
+separados darem defeito juntos):
+
+| | antes | com 203+204+206 |
+|---|---|---|
+| request do filtro por cidade | **> 5 min** (morta no timeout) | **0,240 s** |
+| clientes no filtro (São Paulo, 30d) | 35 — contradizia a tabela de cima | **31 — igual à tabela "Por localização"** |
+| linhas com LOCAL divergente do filtro | 23 de 151 | **0** |
+
+A interação de risco era o 204 acrescentar predicados de data DENTRO do `EXISTS` que o
+203 indexou — o planner poderia trocar de índice. Não troca; o `EXPLAIN QUERY PLAN` da
+query combinada mantém
+`SEARCH pg USING INDEX idx_pedidos_geo (estado=? AND cidade=? AND cliente_id=?)`.
+
 **Achados considerados e REJEITADOS nesta auditoria** (para ninguém re-auditar):
 
 - *"`substr(data_criacao,1,10)` mata o índice de data — 101× mais lento"*:
