@@ -9,6 +9,97 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 203-207 — A aba Clientes: o filtro que travava e a lentidão (2026-08-07)
+
+Escritos contra o commit `461706b`. Origem: o operador relatou, com prints, que
+clicar numa **cidade** na aba Gestão → Clientes cria o chip de filtro e a lista
+responde **"Não consegui carregar os clientes agora."**, e que sem filtro a aba
+"demora bastante". Pediu revisão das últimas entregas junto.
+
+**A causa raiz do "não carrega", medida no runtime real (PHP/PDO, banco real)**
+
+O `EXISTS` do filtro geográfico (`api/clientes.php:227-232`) não tem índice
+utilizável. Sem `ANALYZE` no banco (não há `sqlite_stat1`), o planner escolhe
+`idx_pedidos_cancelado` — cardinalidade **2** — e varre até 53.089 pedidos para
+cada um dos 49.324 clientes. A request de filtro por cidade roda **três**
+statements:
+
+| statement | hoje | com o índice do plano 203 |
+|---|---|---|
+| `SELECT COUNT(*)` | 2,61 s | 0,158 s |
+| totais | 2,55 s | 0,042 s |
+| linhas da tabela | **não terminou em 5 min** | 0,168 s |
+| **request inteira** | **estoura o `max_execution_time`** | **0,369 s** |
+
+Não é erro de lógica: é o PHP sendo cortado no tempo, a resposta deixando de ser
+JSON, o `r.json()` do front lançando e o `catch` virando a mensagem de erro
+genérica.
+
+**Ordem de execução & status**
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|------|-------|----------|--------|------------|--------|
+| 203 | O filtro por cidade volta a carregar (índice geográfico) | P1 | S | — | TODO |
+| 204 | A lista e a tabela "Por localização" contam a mesma coisa | P1 | S | 203 | TODO |
+| 205 | As sugestões param de estourar o tempo do PHP | P1 | S | — | TODO |
+| 206 | A aba Clientes para de esperar em fila (4 cortes de latência) | P1 | S | — | TODO |
+| 207 | Os filtros da lista param de mentir | P2 | S | — | TODO |
+
+Status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em 1 linha) |
+REJEITADO (com a razão em 1 linha)
+
+**Dependências**
+
+- **204 depende de 203**: sem o índice, o teste do 204 roda contra a query que
+  trava. E o 204 acrescenta predicados de data DENTRO do mesmo `EXISTS` — o teste
+  do 203 (`deploy/test-indice-geo.sh`) é justamente quem avisa se o planner mudar
+  de ideia por causa disso.
+- **205, 206 e 207 são independentes** entre si e do resto. Podem ir em paralelo.
+- **204 e 207 tocam a mesma região de `app-gestao.js`** por lados diferentes.
+  Não conflitam, mas quem executar o segundo deve conferir os trechos pelo
+  conteúdo, não pelo número da linha.
+
+**Ordem recomendada**: 203 → 206 → 205 → 204 → 207. O 203 destrava o que o
+operador relatou; o 206 é o que ele sente como "demora"; o 204 muda número na
+tela e merece entrar quando a tela já estiver rápida o bastante para conferir.
+
+**⚠️ O 204 muda número visível.** Filtrar por cidade passa a devolver menos
+clientes e menos receita (São Paulo/90d: 165 → 151 clientes), porque para de
+contar pedido de fora do período e de fora da cidade. É correção, não regressão —
+os números da tabela "Por localização" não mudam, é a lista que passa a concordar
+com ela. Precisa constar na descrição do PR.
+
+**Como o índice do 203 chega em produção**: pelo webhook, não por deploy. O
+`deploy-clientes-db.sh` **mescla** no banco do servidor em vez de substituir, então
+DDL nova só chega pelo caminho de escrita (`_migrar_banco()`, chamado pelos dois
+webhooks da LI). Nasce na próxima venda ou mudança de status, sem subir 56 MB por
+SFTP e sem o risco de clobber.
+
+**Achados considerados e REJEITADOS nesta auditoria** (para ninguém re-auditar):
+
+- *"`substr(data_criacao,1,10)` mata o índice de data — 101× mais lento"*:
+  **rejeitado**. Remedido com 20 repetições em PHP/PDO: **11,8 ms vs 10,2 ms**,
+  1,16×. O mecanismo é real (função na coluna impede seek), mas `idx_pedidos_data`
+  tem só 70k entradas e varrê-lo inteiro custa ~12 ms. Não compensa o risco de
+  mexer na borda `<=` → `<` em 15 predicados com dinheiro na tela.
+- *"o lote 199-202 está pronto e não foi mergeado"*: **rejeitado**. Já está no
+  `origin/main` (`461706b`) e o deploy rodou com sucesso em 07/08 12:22. O que
+  estava desatualizado era o clone local, 27 commits atrás do remoto.
+- *N+1 no drilldown de pedidos* (`api/clientes.php:36-41`): confirmado como N+1
+  real, mas medido em **5 ms** no pior caso da base (61 pedidos, o máximo; p99 é
+  9). Não é onde está o tempo — não vale o diff.
+
+**Achados confirmados que NÃO viraram plano** (ficam registrados nas
+"Maintenance notes" dos planos acima, com `arquivo:linha`): `data.php` fazendo
+`json_decode` de 2,27 MB para descartar 57,6 %; o `boot()` com dois `await` em
+série antes de qualquer aba; o **export CSV silenciosamente truncado em 40.000 dos
+49.324 clientes**; `db_migrate()` com um `UPDATE users` incondicional por request;
+o Tailwind JIT em runtime via CDN em 13 páginas; `correlacao.php?produto=`
+devolvendo até 1.325 nomes de clientes (PII) para a tela usar só o `.length`;
+o rótulo "Salvar meta deste mês" em `app-metas.js:197`.
+
+---
+
 ## 🆕 LOTE 199-202 — Walk: envio, DTF e nome assinado (2026-08-06)
 
 Escritos contra o commit `28dc3f3`. Pedido do operador em 2026-08-06, com quatro
