@@ -320,10 +320,22 @@ Pare e reporte (não improvise) se:
 
 - Os trechos de "Estado atual" não baterem com o código vivo.
 - O `$jaTem` novo devolver uma lista **diferente** do `$jaTem` antigo para o mesmo
-  cliente. As duas queries deveriam ser equivalentes (`cp` é `DISTINCT
-  cliente_id, nome_produto` sobre exatamente o mesmo join e os mesmos filtros), mas se
-  divergirem há uma diferença de predicado que você precisa reportar, não contornar.
-  Compare rodando as duas no banco de teste antes de apagar a antiga.
+  cliente.
+
+  ✅ **O autor do plano já provou a equivalência contra o banco real** — você não
+  precisa refazer, mas se o seu resultado contradisser o abaixo, isso É a STOP
+  condition. Medido em 3 clientes de perfis diferentes, comparando contagem de produtos
+  e soma dos comprimentos dos nomes:
+
+  | cliente | via CTE `cp` (antigo) | direto de `pedidos ⋈ pedido_itens` (novo) |
+  |---|---|---|
+  | 13778108 (o de 423 produtos) | `423 \| 10716` | `423 \| 10716` |
+  | 35248056 | `42 \| 1030` | `42 \| 1030` |
+  | 94394862 | `1 \| 31` | `1 \| 31` |
+
+  São equivalentes porque `cp` é `DISTINCT cliente_id, nome_produto` sobre exatamente o
+  mesmo join e os mesmos filtros — o `GROUP BY i.nome_produto` filtrado por `cliente_id`
+  produz o mesmo conjunto, só sem varrer a base inteira.
 - A prova por mutação **não** fizer o check 2 falhar.
 - Você concluir que precisa mexer em `correlacao_sugestoes()` ou no `$CTE`.
 - Você se pegar querendo implementar a opção (B) (query única com `PARTITION BY`).

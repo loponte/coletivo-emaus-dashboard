@@ -39,7 +39,7 @@ genérica.
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |------|-------|----------|--------|------------|--------|
-| 203 | O filtro por cidade volta a carregar (índice geográfico) | P1 | S | — | TODO |
+| 203 | O filtro por cidade volta a carregar (índice geográfico) | P1 | S | — | **DONE** — branch `advisor/203-indice-geo` |
 | 204 | A lista e a tabela "Por localização" contam a mesma coisa | P1 | S | 203 | TODO |
 | 205 | As sugestões param de estourar o tempo do PHP | P1 | S | — | TODO |
 | 206 | A aba Clientes para de esperar em fila (4 cortes de latência) | P1 | S | — | TODO |

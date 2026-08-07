@@ -219,21 +219,53 @@ senão o operador perde o filtro ao corrigir um typo.
 E `grep -c "CLI_CIDADE = null" web/app-gestao.js` → **3 ou mais** (o botão de limpar o
 chip que já existia na linha 617, mais os dois novos).
 
-### Step 2: o cache para de guardar erro
+### Step 2: o cache para de guardar erro — e a tela passa a DIZER que foi erro
 
-Em `web/app-gestao.js`, nas duas funções (linhas 314-332):
+⚠️ **Leia isto inteiro antes de editar.** Não basta parar de cachear: as duas funções de
+render decidem o que mostrar pela **presença da chave no cache**, então tirar o erro do
+cache sem mais nada troca uma mentira por outra. O autor do plano conferiu o código:
+
+`web/app-gestao.js:753-756`:
+```javascript
+function pedidosDoClienteHtml(cid) {
+  if (!CLI_PEDIDOS_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando pedidos…</p>';
+  const pedidos = CLI_PEDIDOS_CACHE.get(cid);
+  if (!pedidos.length) return '<p class="text-xs text-slate-500 py-2">Sem pedidos registrados.</p>';
+```
+
+Ou seja: **sem** a chave → "Carregando pedidos…" **para sempre**. `sugestoesClienteHtml`
+(linha ~795) tem a mesma forma (`if (!CLI_SUG_CACHE.has(cid)) return 'Carregando
+sugestões…'`) e o mesmo problema — embora ela já trate `j.ok === false` corretamente.
+
+Por isso este passo tem **duas metades**: parar de cachear o erro (para que reabrir tente
+de novo) **e** registrar que houve erro (para que a tela diga a verdade enquanto isso).
+
+**Metade A — um marcador de erro por cliente.** Junto das declarações de cache
+(`app-gestao.js:241-242`), acrescente:
+
+```javascript
+/* Plano 207: quem falhou na ÚLTIMA tentativa. Separado dos caches acima de propósito —
+   o cache guarda resposta BOA (e por isso nunca mais é buscada), este Set guarda o
+   fracasso (e é limpo a cada nova tentativa, por isso reabrir a linha tenta de novo).
+   Sem ele, "não cachear o erro" faria a tela ficar em "Carregando…" para sempre, que é
+   só uma mentira diferente. */
+const CLI_PEDIDOS_ERRO = new Set();   // cliente_id cuja última busca de pedidos falhou
+const CLI_SUG_ERRO = new Set();       // idem, sugestões
+```
+
+**Metade B — as duas funções de fetch** (linhas 314-332):
 
 ```javascript
 async function fetchPedidosDeCliente(cid) {
   if (CLI_PEDIDOS_CACHE.has(cid)) return CLI_PEDIDOS_CACHE.get(cid);
+  CLI_PEDIDOS_ERRO.delete(cid);   // tentativa nova começa limpa
   const j = await fetch('api/clientes.php?pedidos_de=' + encodeURIComponent(cid), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   /* Plano 207: só cacheia RESPOSTA BOA. Antes, uma falha de rede gravava [] num cache
      que nunca expira, e pedidosDoClienteHtml() (linha ~756) lê `!pedidos.length` como
      "Sem pedidos registrados." — ou seja, a tela afirmava com confiança que um cliente
-     de 40 pedidos não tinha nenhum, e continuava afirmando ao reabrir a linha, até o
-     F5. Sem cachear o erro, a próxima abertura tenta de novo. */
-  if (!j || !j.ok) return [];
+     de 40 pedidos não tinha nenhum, e continuava afirmando ao reabrir a linha, até o F5. */
+  if (!j || !j.ok) { CLI_PEDIDOS_ERRO.add(cid); return []; }
   const pedidos = j.pedidos || [];
   CLI_PEDIDOS_CACHE.set(cid, pedidos);
   return pedidos;
@@ -241,22 +273,45 @@ async function fetchPedidosDeCliente(cid) {
 
 async function fetchSugestoesDeCliente(cid) {
   if (CLI_SUG_CACHE.has(cid)) return CLI_SUG_CACHE.get(cid);
+  CLI_SUG_ERRO.delete(cid);
   const j = await fetch('api/correlacao.php?cliente=' + encodeURIComponent(cid), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
-  if (!j || !j.ok) return null;   // Plano 207: mesma regra — erro não vira cache eterno
+  if (!j || !j.ok) { CLI_SUG_ERRO.add(cid); return null; }   // Plano 207: erro não vira cache eterno
   CLI_SUG_CACHE.set(cid, j);
   return j;
 }
 ```
 
-⚠️ Confira `pedidosDoClienteHtml(cid)` (linha ~756) e `sugestoesClienteHtml(cid)`
-(linha ~795): as duas leem do **cache**, não do retorno. Com o cache vazio depois de um
-erro, elas precisam continuar renderizando algo sensato. Se `pedidosDoClienteHtml` fizer
-`CLI_PEDIDOS_CACHE.get(cid).length` sem guarda de `undefined`, acrescente a guarda e
-faça o texto dizer que **não foi possível carregar** — nunca "Sem pedidos registrados."
+**Metade C — as duas funções de render.** Acrescente a checagem do marcador como
+**primeira** linha de cada uma, ANTES da checagem de `has()`:
+
+Em `pedidosDoClienteHtml(cid)` (linha ~753):
+```javascript
+function pedidosDoClienteHtml(cid) {
+  // Plano 207: erro tem texto próprio. Sem isto, o cliente que falhou ficaria em
+  // "Carregando pedidos…" para sempre, já que a chave nunca entra no cache.
+  if (CLI_PEDIDOS_ERRO.has(cid)) return '<p class="text-xs text-brand-red py-2">Não consegui carregar os pedidos deste cliente agora. Feche e abra a linha para tentar de novo.</p>';
+  if (!CLI_PEDIDOS_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando pedidos…</p>';
+```
+
+Em `sugestoesClienteHtml(cid)` (linha ~795), no mesmo lugar:
+```javascript
+  if (CLI_SUG_ERRO.has(cid)) return '<p class="text-xs text-brand-red py-2">Não consegui carregar as sugestões agora. Feche e abra a linha para tentar de novo.</p>';
+```
+
+⚠️ Use a classe `text-brand-red` — é a que o arquivo já usa para erro (veja
+`app-gestao.js:633`). Não invente cor.
+
+⚠️ **NÃO** altere mais nada dentro dessas duas funções de render. Só a linha nova no
+topo de cada.
 
 **Verify**: `node --check web/app-gestao.js` → exit 0.
-E `grep -c "não vira cache eterno\|só cacheia RESPOSTA BOA" web/app-gestao.js` → **2 ou mais**.
+E os três greps:
+```
+grep -c "CLI_PEDIDOS_ERRO" web/app-gestao.js    # >= 4 (declaração, delete, add, has)
+grep -c "CLI_SUG_ERRO" web/app-gestao.js        # >= 4
+grep -c "Sem pedidos registrados" web/app-gestao.js   # continua 1 — o texto honesto para quem REALMENTE não tem pedido não sai
+```
 
 ### Step 3: guarda de sequência na tabela "Por localização"
 
@@ -355,8 +410,10 @@ Gestão → Clientes, abra o console do navegador e confirme, **um a um**:
 2. Clique numa cidade → chip aparece. Digite um nome no campo de busca → o chip **some**
    e o cliente é encontrado mesmo sendo de outra cidade. Apague a busca → o chip
    **continua ausente** (não deve ressuscitar).
-3. Abra o DevTools → Network → modo offline. Clique numa linha de cliente → aparece uma
-   mensagem de falha, **não** "Sem pedidos registrados.". Volte online, feche e reabra a
+3. Abra o DevTools → Network → modo offline. Clique numa linha de cliente → aparece
+   **"Não consegui carregar os pedidos deste cliente agora."** em vermelho. Confira as
+   duas coisas que costumam sair erradas: **não** pode dizer "Sem pedidos registrados."
+   e **não** pode ficar preso em "Carregando pedidos…". Volte online, feche e reabra a
    mesma linha → os pedidos **carregam**.
 4. Troque o período de 7 → 14 → 30 dias rapidamente. Ao assentar, a tabela "Por
    localização" mostra os números de **30** dias.
@@ -388,8 +445,12 @@ Pare e reporte (não improvise) se:
 - Qualquer trecho de "Estado atual" não bater com o código vivo (o plano 204 mexe nesta
   mesma região — se ele já entrou, os números de linha mudaram; confira pelo conteúdo,
   não pela linha).
-- `pedidosDoClienteHtml()` quebrar com o cache vazio e o conserto exigir mudar o que ela
-  renderiza além do texto de erro.
+- `pedidosDoClienteHtml()` ou `sugestoesClienteHtml()` exigirem mudança **além** da
+  linha nova no topo (Metade C do Step 2). O resto dessas funções renderiza histórico de
+  compra e sugestão — está fora do escopo.
+- Depois do Step 2, um cliente que falhou continuar mostrando "Carregando pedidos…" em
+  vez do texto de erro. Significa que a Metade A ou a C não foi aplicada; sem as três
+  metades o Step 2 troca uma mentira por outra.
 - Você não conseguir subir o painel local para a checklist de navegador. **Não** marque
   os itens como feitos sem rodá-los — reporte que a verificação ficou pendente e por quê.
 - Algum dos 6 itens da checklist falhar depois de duas tentativas de conserto.

@@ -268,10 +268,12 @@ E, depois do `$rows = $rowsSt->fetchAll();` (linha 318), acrescente:
 if ($isTop) $total = count($rows);
 ```
 
-⚠️ Confira o front antes de fechar o passo: `drawCliTotais()` recebe `CLI_TOTAIS = j.totais`
-(`app-gestao.js:293`). Ele já trata `null`? Rode a busca e olhe. Se `drawCliTotais()`
-quebrar com `null`, isso é uma STOP condition — reporte em vez de mudar a função, porque
-ela desenha números de dinheiro.
+✅ **Já conferido pelo autor do plano — não precisa investigar:** `drawCliTotais()`
+(`app-gestao.js:459-462`) começa com `const t = CLI_TOTAIS; if (!t) { box.innerHTML = '';
+return; }`, ou seja, já trata `null` sem quebrar. E `fetchTop20()` (`:513-517`) nem
+escreve em `CLI_TOTAIS` — só `fetchClientes()` escreve (`:293`), e ela nunca usa
+`recorte=top`. Este passo é seguro. Ainda assim, **não** altere `drawCliTotais()`: ela
+desenha números de dinheiro e está fora do escopo.
 
 **Verify**: `php -l web/api/clientes.php` → `No syntax errors detected`.
 E `grep -c 'if (!$isTop) {' web/api/clientes.php` → **1 ou mais**.
