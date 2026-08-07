@@ -2638,3 +2638,148 @@ explícita de LGPD sobre contato frio via WhatsApp. Não escrevi planos
 separados para essas fases futuras (o operador não pediu ainda) — só deixei
 mapeadas nas "Maintenance notes" do 071 pra não se perderem.
 | — | API paga da Anthropic desligada por default no collector | P2 | S | — | **DONE (não-mergeado)** 2026-07-27, pedido do operador ("as atualizações de i.a não é por api ... vamos usar sempre aqui"). `IA_VIA_API` no `llm.py`, off por default; o texto vem da skill `painel-atualiza` (`--emit-ai`/`--apply-ai`). Antes, todo run tentava a API, tomava "credit balance too low" e caía no fallback. Ancorado em `test_provider.py` + mutação. |
+
+---
+
+## 🗺️ GUIA DE MERGE — os 15 planos, 2026-08-06
+
+**Todos os 15 foram executados e aprovados. Nenhum foi mesclado — é decisão do
+operador.** Cada plano rodou num worktree isolado, por um executor separado, e foi
+revisado re-rodando os critérios e construindo mutações próprias em cópias
+descartáveis (nunca confiando no relatório do executor).
+
+### As cadeias (mesclar a ponta traz tudo)
+
+| Cadeia | Ordem | Mesclar |
+|---|---|---|
+| Briefing / clientes | 184 → 185 → 186 → 187 → 188 → 189* | `advisor/189-correlacao-de-produtos` traz 184-186; `advisor/188-meta-no-servidor` traz 184-188 |
+| Coleta | 191 → 193 · 191 → 198 | `advisor/193-janelas-honestas` e `advisor/198-remover-shopify-parado` (ambas contêm 191) |
+| Segurança | 195 → 196 | `advisor/196-guarda-de-credencial` traz as duas |
+| Independentes | — | `advisor/190-recorte-pii-no-snapshot`, `advisor/192-commit-history-sempre`, `advisor/194-webhook-guarda-de-ordem` |
+
+\* o 189 partiu de 186, **não** de 188 — as duas pontas (188 e 189) precisam ser
+mescladas separadamente. Elas não conflitam: 188 mexe em `app-metas.js`/`metas.php`,
+189 em `app-gestao.js`/`correlacao.php`.
+
+### ⚠️ O conflito: `.github/workflows/testes.yml`
+
+**Todos** tocam esse arquivo, em duas regiões:
+
+**1. O gate dos testes Python** (`-ne N`, por volta da linha 58) — duas branches mexem:
+- **191** sobe 19 → 20 (criou `test_snapshot_degradado.py`)
+- **198** desce 20 → 18 (removeu `test_shopify.py` e `test_colecoes.py`)
+
+**O valor final correto é `18`**, e o nome do step e a mensagem de erro têm de dizer
+o mesmo número. Confira depois de mesclar tudo:
+```
+ls collector/test_*.py | wc -l          # tem de bater com o -ne do workflow
+```
+
+**2. O step "Testes shell"** — sete planos acrescentam uma linha cada, logo após
+`bash deploy/test-merge-clientes.sh`. **Todas devem ficar.** Estado final correto:
+
+```yaml
+          bash deploy/test-loja-vendas.sh
+          bash deploy/test-merge-clientes.sh
+          bash deploy/test-data-recorte.sh        # 190
+          bash deploy/test-workflow-history.sh    # 192
+          bash deploy/test-clientes-atacado.sh    # 184
+          bash deploy/test-clientes-publico.sh    # 185
+          bash deploy/test-clientes-locais.sh     # 186
+          bash deploy/test-metas-config.sh        # 188
+          bash deploy/test-correlacao.sh          # 189
+```
+
+E um step de **testes PHP de borda**, que 194 e 197 criam (o 194 inclui três testes
+que existiam e **nunca rodavam no CI**):
+
+```yaml
+          php deploy/test-webhook-tx.php
+          php deploy/test-webhook-produto.php
+          php deploy/test-item-preco.php
+          php deploy/test-webhook-ordem.php       # 194
+          php deploy/test-ficha-delete.php        # 197
+```
+
+**3. `.gitignore`** — 195, 196 e 198 acrescentam blocos distintos. Todos ficam.
+
+### ⚠️ O Actions ficou fora do ar em 2026-08-06 — era INCIDENTE DO GITHUB
+
+Ao mesclar o lote, os workflows dispararam e ficaram em `queued` por mais de uma
+hora; o `deploy.yml` nem criou run. **Meu primeiro diagnóstico foi errado**: supus
+billing, por analogia com o episódio de 10/07–04/08 registrado em
+`actions-quebrado-billing`. O operador mostrou o painel de consumo — **90 de 3.000
+minutos usados, storage zerado, sem cobrança pendente** — o que derrubou a hipótese.
+
+A causa real, confirmada em `githubstatus.com`: **`Actions: major_outage`**. Não era
+a conta, era o GitHub. O run do merge acabou saindo da fila e terminou como
+`cancelled`, com **zero steps executados** — assinatura de infraestrutura, não de
+teste reprovado. **Nada do lote foi reprovado pelo CI.**
+
+**Lição** (vale para a próxima vez que o Actions parar): a nota
+`actions-quebrado-billing` diz que "uso $0 não prova que está ok, a única prova é
+disparar" — verdade, mas incompleta. Disparar prova que *não funciona*; **não diz
+por quê**. Antes de acusar billing, cheque `githubstatus.com/api/v2/components.json`
+— é uma requisição, sem autenticação, e distingue "o GitHub caiu" de "a sua conta
+foi bloqueada". Os dois sintomas são idênticos vistos de dentro.
+
+**Consequência prática enquanto durar o outage**: o `deploy.yml` não publica sozinho
+e a `coleta-diaria.yml` das 06:13 pode não rodar. O lote **já está no ar** — publiquei
+por `./deploy/deploy-manual.sh`, verificado em produção: `login.php` 200, páginas
+protegidas 302, `.htpasswd` 403, e `api/correlacao.php` / `api/metas_config.php`
+respondendo **401** (existem e exigem login).
+
+Se a coleta de amanhã não rodar, o contorno é manual:
+`cd collector && uv run collect.py --no-ai` e depois `./deploy/deploy-data.sh` —
+atenção ao aviso do README de não rodar no mesmo dia em que o CI rodou, para não
+duplicar escrita em `data/history/`.
+
+### 🚨 O `.htpasswd` VOLTA sozinho se o 195 não for mesclado primeiro
+
+Apagá-lo do servidor (feito em 2026-08-06) **não é definitivo**, e a razão é
+mecânica:
+
+- `web/.htpasswd` **ainda está versionado na `main`** — o plano 195, que o remove,
+  está em branch e não foi mesclado;
+- `.github/workflows/deploy.yml` dispara em **todo push na `main` que toca
+  `web/**`**, e espelha `web/` para `public_html/`.
+
+Ou seja: **o primeiro merge deste lote que toque `web/` recria o arquivo em
+produção.** E nove dos quinze planos tocam `web/` (184, 185, 186, 187, 188, 189,
+190, 194, 197).
+
+**Mescle `advisor/195-remover-htpasswd` — ou a ponta `advisor/196-guarda-de-credencial`,
+que o contém — ANTES ou JUNTO com qualquer outro.** Depois disso, o próprio plano
+196 impede que o arquivo volte ao índice por `git add -f`.
+
+### Ações humanas pendentes (nenhum executor pode fazer)
+
+| O quê | Plano |
+|---|---|
+| ~~Apagar `public_html/.htpasswd` por SFTP~~ — ✅ **FEITO em 2026-08-06**, autorizado pelo operador. Confirmado: era 212 bytes, agora "No such file"; `.htaccess` intacto; painel no ar (login 200, páginas 302, `.htpasswd` 403). **Mas veja o aviso abaixo — é reversível por deploy.** | 195 |
+| ~~Rotacionar as senhas dos 3 logins~~ — ✅ **ENCERRADO em 2026-08-06, sem ação necessária.** O operador confirmou: as senhas (`loponte`, `tomdoemaus`, `jacobjun2`) **não foram reusadas em lugar nenhum** e o Basic Auth já não é usado — o acesso é OTP por e-mail. Some-se a isso o que foi verificado: repositório **privado**, **um único colaborador**, hash **bcrypt**, e zero diretivas `AuthType`/`AuthUserFile` ativas. Não houve exposição a terceiros; não há o que rotacionar. | 195 |
+| Medir os apontamentos órfãos **em produção** (o banco local está vazio) e decidir se limpa | 197 |
+| ~~Conferir as telas no navegador~~ — ✅ **FEITO em 2026-08-06**, contra o config e os bancos REAIS (apontados por `PAINEL_CONFIG`, sem copiar o arquivo). `metas.php`, `gestao.php` (clientes/produtos/tráfego) e `painel.php` → **HTTP 200, zero erro fatal**. E os endpoints devolveram exatamente os números previstos: `publico=atacado` → **464**; `locais=1` → SP com **16.403** clientes; `correlacao` → 1ª sugestão FEMININA ZION com **lift 11**; `data.php?f=loja` → **nenhum bloco de PII**, `produtos_index` presente. | 186, 187, 188, 189 |
+| Daqui a um mês: rodar a contagem de dias faltantes de `followers.jsonl` e ver se parou de crescer | 192 |
+
+### O que a execução ensinou — 6 defeitos dos PLANOS, achados pelos executores
+
+Todos corrigidos nos arquivos de plano:
+
+1. **184** — a mutação especificada não reintroduzia o bug (mexia no limiar, não no
+   `GROUP BY` do CTE). Dava falsa confiança no teste.
+2. **184** — o export CSV lia os campos antigos; sairia com "Tipo" sempre PF e
+   "Atacado" sempre "Não", **errado em silêncio**.
+3. **185** — `const comFiltro = ... || CLI_ATACADO || ...` em `fetchTop20()` não
+   estava listado. `node --check` passa e a tela quebra com `ReferenceError`.
+4. **186** — duplo-escape no chip: `esc()` dentro de `gesTag()`, que já escapa.
+   "Santa Bárbara D'Oeste" (88 pedidos) viraria `D&#39;Oeste` na tela.
+5. **189** — o produto `D` da fixture recebia **dois papéis incompatíveis**; a prova
+   por mutação do piso de base daria falso positivo. Precisou de um produto `F`.
+6. **196** — o padrão `.env` acusava `collector/.env.example` (template com
+   placeholders), e a dependência do 195 não estava declarada.
+
+E o padrão que apareceu **quatro vezes**: critério `grep ... → 0` que casa os
+próprios comentários que o plano manda colar. Três executores resistiram a apagar a
+explicação para o número fechar — um deles citando a regra do operador. Os critérios
+agora dizem explicitamente que comentário citando o valor antigo **deve ficar**.
