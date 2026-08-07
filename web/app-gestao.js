@@ -401,6 +401,7 @@ function renderClientes() {
     else if (f === 'todos') { CLI_PUBLICO = 'todos'; CLI_INATIVO = false; }
     else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
+    fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 20 depende disso
   }));
   pintaCliFiltros();
 
@@ -501,6 +502,7 @@ function desenhaCliPeriodo() {
     else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
+    fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 20 depende disso
     fetchLocais().then((r) => { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); });
   } });
   if (window.lucide) lucide.createIcons();
@@ -729,7 +731,11 @@ function drawClientesTable(estado) {
   // (não reordena localmente).
   bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
   drawCliPager();
-  fetchTop20();   // redesenha para o aviso de "ignora os filtros" acompanhar o estado
+  /* Plano 206: fetchTop20() SAIU daqui. drawClientesTable() é chamada 3× por clique de
+     cliente (linhas ~713, ~715 e ~716) — eram 3 requests `recorte=top` completos para
+     redesenhar um ranking que não mudou. O aviso de "ignora os filtros" depende de
+     CLI_DE/CLI_ATE/CLI_PUBLICO/CLI_INATIVO, não das linhas da tabela; então a busca do
+     ranking passou para os pontos onde ESSE estado muda (ver as chamadas abaixo). */
   lucide.createIcons();
 }
 
