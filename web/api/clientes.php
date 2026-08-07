@@ -337,9 +337,16 @@ $rowsSt->execute();
 $rows = $rowsSt->fetchAll();
 if ($isTop) $total = count($rows);
 
-$range = $pdo->query("SELECT MIN(substr(data_criacao,1,10)) AS mn, MAX(substr(data_criacao,1,10)) AS mx FROM pedidos WHERE cancelado = 0")->fetch();
-
-$wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHERE origem = 'webhook'")->fetch();
+/* Plano 206 — as duas varriam 70.688 linhas em TODA request (a segunda faz SCAN: não
+   há índice em `pedidos.origem`), inclusive nas 200 do export CSV. E o front só usa
+   `range` na PRIMEIRA resposta (app-gestao.js:297: `if (CLI_RANGE.min == null`). O
+   `range` muda no máximo uma vez por dia; o selo do webhook é do rodapé da página 1. */
+$range = ['mn' => null, 'mx' => null];
+$wh = ['ult' => null, 'n' => 0];
+if (!$isTop && $page === 1) {
+  $range = $pdo->query("SELECT MIN(substr(data_criacao,1,10)) AS mn, MAX(substr(data_criacao,1,10)) AS mx FROM pedidos WHERE cancelado = 0")->fetch();
+  $wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHERE origem = 'webhook'")->fetch();
+}
 
 json_out(['ok' => true, 'total' => $total, 'rows' => $rows, 'page' => $page, 'per' => $per,
           'totais' => $totais,

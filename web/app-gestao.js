@@ -284,7 +284,10 @@ async function fetchClientes() {
   }
   CLI_ROWS = j.rows || [];
   CLI_TOTAL = j.total || 0;
-  CLI_WEBHOOK = j.webhook || null;
+  // Plano 206: webhook/range só vêm calculados na página 1 (api/clientes.php evita
+  // varrer 70 mil linhas em toda request) — nas páginas seguintes a chave existe mas
+  // vem zerada; só sobrescreve CLI_WEBHOOK quando a resposta trouxer dado de verdade.
+  if (j.webhook && j.webhook.ultimo != null) CLI_WEBHOOK = j.webhook;
   CLI_TOTAIS = j.totais || null;
   const whBadge = $('cli-webhook-badge');
   if (whBadge) {
