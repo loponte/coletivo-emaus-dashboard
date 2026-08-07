@@ -398,7 +398,12 @@ function renderClientes() {
   document.querySelectorAll('.cli-fil').forEach((b) => b.addEventListener('click', () => {
     const f = b.dataset.fil;
     if (f === 'inativo') CLI_INATIVO = !CLI_INATIVO;
-    else if (f === 'todos') { CLI_PUBLICO = 'todos'; CLI_INATIVO = false; }
+    else if (f === 'todos') {
+      /* Plano 207: "Todos" limpa TUDO, inclusive o chip de cidade. Antes o botão
+         acendia e continuava devolvendo só a cidade filtrada — um botão escrito
+         "Todos" que não devolve todos. */
+      CLI_PUBLICO = 'todos'; CLI_INATIVO = false; CLI_UF = null; CLI_CIDADE = null;
+    }
     else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
     fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 20 depende disso
@@ -408,7 +413,18 @@ function renderClientes() {
   const busca = $('cli-busca');
   busca.addEventListener('input', () => {
     clearTimeout(_cliBuscaTimer);
-    _cliBuscaTimer = setTimeout(() => { CLI_BUSCA = busca.value.trim(); CLI_PAGE = 1; fetchClientes(); }, 300);
+    _cliBuscaTimer = setTimeout(() => {
+      CLI_BUSCA = busca.value.trim();
+      /* Plano 207: buscar limpa o recorte geográfico. A nota da tela (linha ~493)
+         promete "a busca ignora o período e acha qualquer cliente" — e o backend de
+         fato isenta a BUSCA do período ($filtraLista, api/clientes.php:250), mas NÃO
+         do recorte de cidade (o EXISTS de :227-232). Com "Campinas" no chip, procurar
+         alguém de Porto Alegre devolvia "Nenhum cliente no filtro" embaixo de uma nota
+         garantindo o contrário. Limpar aqui cumpre a promessa E dá feedback: o chip
+         some da tela. */
+      if (CLI_BUSCA) { CLI_UF = null; CLI_CIDADE = null; }
+      CLI_PAGE = 1; fetchClientes();
+    }, 300);
   });
 
   desenhaCliPeriodo();
