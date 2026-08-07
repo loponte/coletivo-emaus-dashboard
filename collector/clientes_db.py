@@ -78,6 +78,13 @@ CREATE TABLE IF NOT EXISTS pedidos (
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente   ON pedidos(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_pedidos_data      ON pedidos(data_criacao);
 CREATE INDEX IF NOT EXISTS idx_pedidos_cancelado ON pedidos(cancelado);
+-- Recorte geográfico da aba Clientes (plano 203). Sem ele o EXISTS de
+-- api/clientes.php:227-232 cai em idx_pedidos_cancelado, que tem cardinalidade 2
+-- (53.089 linhas em cancelado=0), e varre ~53k pedidos por cliente: a request de
+-- filtro por cidade passou de >5 min (medida, morta no timeout) para 0,37 s.
+-- A ordem (estado, cidade, cliente_id) casa os dois predicados que a UI gera —
+-- só `uf`, e `uf`+`cidade` — e cobre o EXISTS inteiro (ele não lê outra coluna).
+CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id);
 
 CREATE TABLE IF NOT EXISTS pedido_itens (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
