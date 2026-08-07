@@ -8,9 +8,23 @@
 let PAN = null;
 let PAN_WIN = '7d';       // preset ativo (plano 155): '7d' | '14d' | '30d' | 'custom'
 let PAN_DE = null, PAN_ATE = null;   // usados só quando PAN_WIN === 'custom'
-const PAN_ETAPAS = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'];
-const PAN_LABEL = { corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura', arremate: 'Arremate', estoque: 'Estoque' };
-const PAN_COR   = { corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber, estoque: C.pink };
+// Plano 202: COLUNA do kanban ≠ ETAPA de dado. 'fim' reúne as concluídas das duas
+// marcas (Emaús termina em 'estoque', Walk em 'envio'). As etapas de QUANTIDADE
+// (gráficos, meta, gargalo) são outra lista — 'finalizado' é marco, não produção.
+const PAN_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'finalizado', 'fim'];
+const PAN_ETAPAS  = ['corte', 'estamparia', 'costura', 'arremate', 'estoque', 'envio'];
+// Rótulo AGREGADO: aqui somam-se fichas de marcas diferentes, então o nome não pode
+// variar por ficha. "Estamparia / DTF" cobre as duas; o rótulo específico da ficha
+// (DTF ou Estamparia) aparece na aba Produção e na tela do QR, onde há uma ficha só.
+const PAN_LABEL = {
+  corte: 'Corte', estamparia: 'Estamparia / DTF', costura: 'Costura',
+  arremate: 'Arremate', finalizado: 'Pedido finalizado',
+  fim: 'Estoque / Envio', estoque: 'Estoque', envio: 'Envio',
+};
+const PAN_COR = {
+  corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber,
+  finalizado: C.cyan, fim: C.pink, estoque: C.pink, envio: C.pink,
+};
 // 1=Urgente, 2=Alta, 3=Normal (mesma escala da ficha, app-ficha.js PRIO).
 // As listas vêm ordenadas por prioridade do servidor; o pontinho deixa isso legível.
 const PAN_PRIO  = { 1: ['Urgente', C.red], 2: ['Alta', C.amber], 3: ['Normal', C.slate] };
@@ -118,7 +132,7 @@ function draw() {
 
     <div class="card rounded-2xl p-4">
       <h4 class="text-sm font-semibold text-white mb-3">Mapa da produção <span class="text-[11px] text-slate-500 font-normal">· em tempo real</span></h4>
-      <div id="pan-mapa" class="grid grid-cols-1 md:grid-cols-5 gap-3"></div>
+      <div id="pan-mapa" class="grid grid-cols-1 md:grid-cols-6 gap-3"></div>
     </div>`;
 
   drawCharts();
@@ -247,17 +261,19 @@ function bindPeek() {
 // Sobrevive à troca de janela (Hoje/7/30) porque draw() re-chama drawMapa().
 const PAN_MAPA_ABERTAS = new Set();
 const PAN_MAPA_CAP = 4;
-// A coluna ESTOQUE é a das CONCLUÍDAS (regra 2026-07-21: chegou no estoque = concluída).
-// Ela abre até 15; o que passar disso vai para o arquivo, no botão "ver todas".
-const PAN_ESTOQUE_CAP = 15;
+// A coluna FIM é a das CONCLUÍDAS (regra 2026-07-21: chegou no fim da esteira da
+// marca = concluída). Ela abre até 15; o que passar disso vai para o arquivo, no
+// botão "ver todas". Plano 202: deixou de ser só "Estoque" — agora reúne Estoque
+// (Emaús) e Envio (Walk).
+const PAN_FIM_CAP = 15;
 
 function drawMapa() {
   const mapa = PAN.resumo?.mapa || {};
-  $('pan-mapa').innerHTML = PAN_ETAPAS.map((e, i) => {
+  $('pan-mapa').innerHTML = PAN_COLUNAS.map((e, i) => {
     const fichas = mapa[e] || [];
     const aberta = PAN_MAPA_ABERTAS.has(e);
-    const fim    = e === 'estoque';
-    const teto   = aberta ? (fim ? PAN_ESTOQUE_CAP : fichas.length) : PAN_MAPA_CAP;
+    const fim    = e === 'fim';
+    const teto   = aberta ? (fim ? PAN_FIM_CAP : fichas.length) : PAN_MAPA_CAP;
     const cards = fichas.slice(0, teto).map((o) => {
       const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
       const cor = o.atrasada ? C.red : PAN_COR[e];
@@ -286,7 +302,7 @@ function drawMapa() {
     } else if (aberta) {
       extra = btn('pan-mais', 'mostrar menos', `data-etapa="${esc(e)}" aria-expanded="true"`);
       // aberta e ainda sobra concluída → o resto mora no arquivo
-      if (fim && fichas.length > PAN_ESTOQUE_CAP) {
+      if (fim && fichas.length > PAN_FIM_CAP) {
         extra += btn('pan-arquivo', `ver todas (${fichas.length})`, 'data-arquivo="1"');
       }
     }
@@ -313,7 +329,7 @@ function drawMapa() {
 
 // ---- arquivo das concluídas: a lista inteira, fora da coluna do kanban ----
 function abrirArquivo() {
-  const lista = PAN.resumo?.mapa?.estoque || [];
+  const lista = PAN.resumo?.mapa?.fim || [];
   $('modal-arquivo-sub').textContent = lista.length === 1
     ? '1 ficha concluída' : `${nf(lista.length)} fichas concluídas`;
   $('modal-arquivo-lista').innerHTML = lista.length

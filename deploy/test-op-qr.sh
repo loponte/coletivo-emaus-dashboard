@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Teste do api/op.php (Plano 200): a tela do QR passou a usar a ESTEIRA DA FICHA
+# (etapas_da_ficha()/etapa_final(), inc/etapas.php) em vez da lista fixa de 5 etapas e da
+# tabela de encarregados fixos. Sem framework: monta config e sqlite sintéticos num tempdir,
+# sobe `php -S`, usa `curl` — mesmo espírito de deploy/test-loja-vendas.sh.
+#
+# Cobre: a esteira de cada marca (Emaús 5 etapas terminando em estoque; Walk 6 terminando em
+# envio, com "Pedido finalizado" antes), o rótulo DTF na esteira, o nome livre (a tabela fixa
+# de encarregados morreu — "Zezinho" não era o encarregado fixo do Corte), a recusa de etapa
+# fora da esteira nas DUAS direções (celular com cache velho mandando 'estoque' numa Walk, ou
+# 'envio' numa Emaús), a conclusão só no Envio (não no Pedido finalizado) e a barreira do
+# token — a ÚNICA autorização desta API pública.
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WEB="$(cd "$DIR/.." && pwd)/web"
+W="$(mktemp -d)"; PORT=8172
+trap 'kill "${SRV_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+mkdir -p "$W/sessions" "$W/data"
+
+total=0; falhas=0
+check() { # descricao, got, esperado
+  total=$((total+1))
+  if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "FALHOU: $1 (got='$2' esperado='$3')"; falhas=$((falhas+1)); fi
+}
+
+SECRET="segredo-de-teste-200"
+cat > "$W/painel-config.php" <<PHP
+<?php return [
+  'APP_NAME'=>'t','OWNER_EMAIL'=>'t@t.t','OWNER_NAME'=>'t',
+  'DB_PATH'=>'$W/app.sqlite','DATA_DIR'=>'$W/data','PRIV_DIR'=>'$W','FICHA_DIR'=>'$W',
+  'CLIENTES_DB_PATH'=>'$W/clientes.sqlite','LOJA_WEBHOOK_TOKEN'=>'t',
+  'OP_TOKEN_SECRET'=>'$SECRET','OP_BASE_URL'=>'http://127.0.0.1:$PORT/op.php',
+  'SESSION_NAME'=>'PAINELSID','SESSION_IDLE'=>86400,'SESSION_ABSOLUTE'=>86400,
+  'SESSION_PATH'=>'$W/sessions','OTP_PEPPER'=>'p','OTP_TTL'=>600,'OTP_MAX_ATTEMPTS'=>5,
+  'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'','LOJA_APP_KEY'=>'',
+  'GOOGLE_CLIENT_ID'=>'x',
+  'MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
+];
+PHP
+
+PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
+SRV_PID=$!
+sleep 2
+
+# Mesmo cálculo do servidor (op_token_ok): substr(hash_hmac('sha256', $id, $secret), 0, 20).
+tok() { php -r 'echo substr(hash_hmac("sha256", $argv[1], $argv[2]), 0, 20);' "$1" "$SECRET"; }
+
+# Dispara o db_migrate (cria as tabelas fichas/producao_apontamentos em app.sqlite): um GET
+# com TOKEN VÁLIDO para uma ficha que não existe passa por op_token_ok() e chega em db().
+curl -s -o /dev/null "http://127.0.0.1:$PORT/api/op.php?action=info&id=bootstrap&t=$(tok bootstrap)"
+
+# Três fichas sintéticas: W (Walk + DTF, usada nas leituras/estoque-fora-da-esteira/conclusão
+# no envio), W2 (Walk nova, só para o caso 9 — não pode herdar estado de W) e E (Emaús comum).
+sqlite3 "$W/app.sqlite" <<SQL
+INSERT INTO fichas (id, cliente, nome, ref, payload, processo, status) VALUES
+ ('W',  'Cliente W',  'Ficha Walk',      'REF-W',  '{"brand":"walk","checks":{"dtf":true}}', '{}', 'aberta'),
+ ('W2', 'Cliente W2', 'Ficha Walk nova', 'REF-W2', '{"brand":"walk"}',                        '{}', 'aberta'),
+ ('E',  'Cliente E',  'Ficha Emaus',     'REF-E',  '{"brand":"emaus"}',                       '{}', 'aberta');
+SQL
+
+TW="$(tok W)"; TW2="$(tok W2)"; TE="$(tok E)"
+J="$W/out.json"
+g() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(eval(sys.argv[2]))' "$J" "$1"; }
+MSG_RECARREGA='Este setor não existe nesta ficha. Recarregue a página (puxe a tela para baixo) e escaneie de novo.'
+
+# 1. info da ficha Walk: 6 etapas terminando em envio, com "finalizado" imediatamente antes.
+curl -s "http://127.0.0.1:$PORT/api/op.php?action=info&id=W&t=$TW" -o "$J"
+check "Walk: esteira com 6 etapas terminando em finalizado,envio" \
+  "$(g "(len(d['op']['esteira']), d['op']['esteira'][4]['k'], d['op']['esteira'][5]['k'], d['op']['etapa_final'])")" \
+  "(6, 'finalizado', 'envio', 'envio')"
+
+# 2. info da ficha Walk com DTF: a chave 'estamparia' é rotulada DTF.
+check "Walk+DTF: item 'estamparia' rotulado DTF" \
+  "$(g "next(x['label'] for x in d['op']['esteira'] if x['k']=='estamparia')")" \
+  "DTF"
+
+# 3. info da ficha Emaús: 5 etapas terminando em estoque.
+curl -s "http://127.0.0.1:$PORT/api/op.php?action=info&id=E&t=$TE" -o "$J"
+check "Emaus: esteira com 5 etapas terminando em estoque" \
+  "$(g "(len(d['op']['esteira']), d['op']['etapa_final'])")" \
+  "(5, 'estoque')"
+
+# 4. Nome curto é recusado.
+CODE=$(curl -s -o "$J" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"confirmar","id":"E","t":"'"$TE"'","etapa":"corte","encarregado":"A"}' \
+  "http://127.0.0.1:$PORT/api/op.php")
+check "nome curto (1 char) -> 422" "$CODE" "422"
+
+# 5. Nome livre é aceito (prova que a tabela fixa de encarregados morreu: "Zezinho" não era
+#    o encarregado fixo do Corte).
+CODE=$(curl -s -o "$J" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"confirmar","id":"E","t":"'"$TE"'","etapa":"corte","encarregado":"Zezinho da Silva"}' \
+  "http://127.0.0.1:$PORT/api/op.php")
+check "nome livre 'Zezinho da Silva' no Corte -> 200 ok + eco do nome" \
+  "$CODE|$(g "(d['ok'], d['encarregado'])")" \
+  "200|(True, 'Zezinho da Silva')"
+
+# 6. Etapa que não existe na ficha (estoque, numa Walk) é recusada — e a mensagem manda
+#    recarregar, não diz "setor inválido" (celular com cache velho mandando etapa antiga).
+CODE=$(curl -s -o "$J" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"confirmar","id":"W","t":"'"$TW"'","etapa":"estoque","encarregado":"Fulano da Silva"}' \
+  "http://127.0.0.1:$PORT/api/op.php")
+check "Walk: etapa 'estoque' fora da esteira -> 422 com mensagem de recarregar" \
+  "$CODE|$(g "d['message']")" \
+  "422|$MSG_RECARREGA"
+
+# 7. Etapa que não existe na ficha, na outra direção (envio, numa Emaús) é recusada.
+CODE=$(curl -s -o "$J" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"confirmar","id":"E","t":"'"$TE"'","etapa":"envio","encarregado":"Fulano da Silva"}' \
+  "http://127.0.0.1:$PORT/api/op.php")
+check "Emaus: etapa 'envio' fora da esteira (outra direcao) -> 422" "$CODE" "422"
+
+# 8. Walk conclui no Envio.
+curl -s "http://127.0.0.1:$PORT/api/op.php" -o "$J" -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"confirmar","id":"W","t":"'"$TW"'","etapa":"envio","encarregado":"Fulano da Silva"}'
+check "Walk confirma 'envio' -> status concluida" "$(g "d['status']")" "concluida"
+
+# 9. Walk NÃO conclui no "Pedido finalizado" (ficha NOVA — não pode herdar o envio do caso 8).
+curl -s "http://127.0.0.1:$PORT/api/op.php" -o "$J" -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"confirmar","id":"W2","t":"'"$TW2"'","etapa":"finalizado","encarregado":"Fulano da Silva"}'
+check "Walk (ficha nova) confirma 'finalizado' -> status continua aberta" "$(g "d['status']")" "aberta"
+
+# 10. Token inválido continua barrando — é a ÚNICA autorização desta API pública.
+CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/op.php?action=info&id=E&t=deadbeef")
+check "token invalido -> 403" "$CODE" "403"
+
+if [ "$falhas" -eq 0 ]; then
+  echo "OK: $total/$total"
+else
+  echo "FALHOU: $falhas de $total checks"
+  exit 1
+fi
