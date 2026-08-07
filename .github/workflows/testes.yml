@@ -111,6 +111,9 @@ jobs:
           # Plano 200: tela do QR usa a esteira da ficha (marca + DTF) e nome livre
           # assinado pelo operador em vez da tabela fixa de encarregados.
           bash deploy/test-op-qr.sh
+          # Plano 203: o índice geográfico de `pedidos` existe E o planner o usa —
+          # sem ele o filtro por cidade da aba Clientes estoura o max_execution_time.
+          bash deploy/test-indice-geo.sh
 
       # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
       # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php
