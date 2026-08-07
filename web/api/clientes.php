@@ -23,7 +23,7 @@ if (!gestao_sub_can($u['role'], 'clientes')) { http_response_code(403); exit('{"
    FILA. Medido: 0,49 + 0,49 + 0,08 s de SQLite viram ~1,1 s em série.
    Seguro AQUI porque este endpoint é somente leitura: a última escrita em $_SESSION é
    o `seen_at` dentro de current_user() (inc/auth.php:70), que já aconteceu.
-   ⚠️ NÃO copie esta linha para endpoint que escreve ou valida CSVF depois (loja_write,
+   ⚠️ NÃO copie esta linha para endpoint que escreve ou valida CSRF depois (loja_write,
    metas_config, ficha, op, users, relatorios, webhooks) — lá a sessão ainda é usada. */
 session_write_close();
 
@@ -306,7 +306,7 @@ $totais = [
   'lista_filtrada_por_periodo' => $filtraLista,
   'publico'      => $publico,
 ];
-}
+}   // fim do if (!$isTop) — Top N não computa count/totais
 
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
 $selectCols = "
