@@ -581,11 +581,13 @@ async function fetchTop20() {
 }
 
 /* Plano 186. Duas chamadas rasas em vez de uma árvore inteira: a base tem 2.602
-   cidades e mandar todas de uma vez seria payload maior que a página. O período
-   e o público da lista NÃO entram aqui de propósito — esta tabela é o mapa da
-   base, e ela precisa continuar mostrando um estado mesmo quando o filtro atual
-   deixou a lista vazia. Se um dia isso confundir, a saída é anotar na tela, não
-   sincronizar os dois. */
+   cidades e mandar todas de uma vez seria payload maior que a página. O PERÍODO entra
+   (as duas linhas de qs.set abaixo, e api/clientes.php:76-77 — deploy/test-clientes-locais.sh
+   prova). O PÚBLICO não entra de propósito — esta tabela é o mapa da base, e precisa
+   continuar mostrando um estado mesmo quando o filtro atual deixou a lista vazia.
+   Corrigido no plano 207: a versão anterior dizia que o período NÃO entrava, o que era
+   o oposto do código três linhas abaixo — e é o comentário que quem for mexer no
+   recorte geográfico lê primeiro. */
 async function fetchLocais(uf) {
   const qs = new URLSearchParams({ locais: '1' });
   if (uf) qs.set('estado', uf);
