@@ -14,8 +14,8 @@ header('Cache-Control: no-store, max-age=0');
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Emaús · Confirmar etapa da OP</title>
-  <link rel="icon" type="image/png" href="assets/emaus-icon-white.png" />
-  <link rel="apple-touch-icon" href="assets/emaus-icon-white.png" />
+  <link rel="icon" type="image/png" href="assets/logo-emaus-black.png" />
+  <link rel="apple-touch-icon" href="assets/logo-emaus-black.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -44,7 +44,9 @@ header('Cache-Control: no-store, max-age=0');
   <main class="w-full max-w-md space-y-5">
     <div class="flex items-center gap-3">
       <div class="grid place-items-center w-11 h-11 rounded-xl bg-ink-700 border border-line p-1.5">
-        <img src="assets/emaus-icon-white.png" alt="Emaús" class="w-full h-full object-contain" />
+        <!-- Logo PRETO: o tema claro (plano 154) redefiniu ink-700 para #ffffff, então
+             este container ficou BRANCO e o ícone branco sumiu dentro dele. -->
+        <img src="assets/logo-emaus-black.png" alt="Emaús" class="w-full h-full object-contain" />
       </div>
       <div><p class="font-display font-bold text-white text-lg leading-tight">Ordem de Produção</p>
            <p class="text-xs text-slate-400 leading-tight">Confirmação de etapa</p></div>
