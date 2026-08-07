@@ -255,6 +255,7 @@ let _cliBuscaTimer = null;
 let LOC_ROWS = [];          // linhas do nível corrente (estados ou cidades)
 let LOC_UF_ABERTA = null;   // UF expandida — só uma por vez, idioma de CLI_EXPANDED
 let LOC_CIDADES = [];       // cidades da UF aberta
+let LOC_SEQ = 0;            // Plano 207: descarta resposta desatualizada — mesmo idioma de CLI_FETCH_SEQ (linha 246)
 let CLI_UF = null;          // filtro geográfico aplicado À LISTA
 let CLI_CIDADE = null;
 
@@ -454,7 +455,11 @@ function renderClientes() {
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
-  fetchLocais().then((r) => { LOC_ROWS = r; drawLocais(); });
+  /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
+     Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
+     os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
+     e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
+  { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; drawLocais(); } }); }
 }
 
 function pintaTop20Btns() {
@@ -534,7 +539,11 @@ function desenhaCliPeriodo() {
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
     fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 20 depende disso
-    fetchLocais().then((r) => { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); });
+    /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
+       Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
+       os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
+       e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
+    { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); } }); }
   } });
   if (window.lucide) lucide.createIcons();
 }
