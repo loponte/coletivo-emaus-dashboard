@@ -676,6 +676,13 @@ function drawClientesTable(estado) {
   drawCliLocalChip();
 
   const tbl = $('cli-table');
+  /* Plano 207: todo render começa limpo. Sem isto, o esmaecimento aplicado no render
+     anterior sobrevive nos caminhos que dão `return` antes de chegar na atribuição lá
+     embaixo — "Nenhum cliente no filtro.", "Carregando…" e a mensagem de erro ficariam
+     a 45% de opacidade para sempre. Só o caminho "tem linhas antigas E está carregando"
+     esmaece de verdade. */
+  tbl.style.opacity = '';
+  tbl.style.pointerEvents = '';
   if (estado === 'awaiting') { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Banco de clientes ainda não publicado no servidor.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
   if (estado === 'erro')     { tbl.innerHTML = '<p class="text-sm text-brand-red py-3">Não consegui carregar os clientes agora.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
   if (CLI_LOADING && !CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
