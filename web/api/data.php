@@ -16,6 +16,8 @@ if ($f === 'ga4' && !gestao_sub_can($u['role'], 'ga4')) {
   http_response_code(403); header('Content-Type: application/json'); exit('{"error":"forbidden"}');
 }
 
+session_write_close();   // Plano 206: só leitura daqui pra baixo — ver a nota em api/clientes.php
+
 // DATA_DIR do config; se não existir (ex.: docroot de domínio adicional), cai no <docroot>/data.
 $base = $GLOBALS['CFG']['DATA_DIR'] ?? '';
 if ($base === '' || !is_dir($base)) $base = dirname(__DIR__) . '/data';

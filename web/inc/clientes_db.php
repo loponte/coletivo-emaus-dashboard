@@ -61,6 +61,25 @@ const ATACADO_MIN_PECAS_PEDIDO = 10;
 const CORRELACAO_MIN_BASE   = 30;
 const CORRELACAO_MIN_JUNTOS = 10;
 
+/* Quantos produtos do cliente entram como BASE da correlação (plano 205).
+ *
+ * `api/correlacao.php?cliente=` roda uma query com o CTE `cp` (DISTINCT sobre
+ * pedidos ⋈ pedido_itens, 144.491 linhas) POR produto que o cliente já comprou.
+ * Medido no banco real: 1 produto = 0,20 s · 7 (p95) = 1,22 s · 20 = 3,54 s ·
+ * 423 (o máximo da base, cliente 13778108) = ~76 s — acima do max_execution_time
+ * de 30 s da hospedagem compartilhada. Ou seja, para o cliente de histórico mais
+ * longo a sugestão não ficava lenta, ela FALHAVA.
+ *
+ * 20 porque é onde o pior caso cabe folgado no limite de tempo (3,5 s medidos) e
+ * porque a mediana de produtos por cliente é 1 e o p95 é 7 — na prática o teto não
+ * encosta em 95% dos clientes. As bases escolhidas são as de compra MAIS RECENTE:
+ * sugestão a partir do que a pessoa comprou agora é mais defensável que a partir do
+ * que ela comprou em 2021.
+ *
+ * ⚠️ Este teto NÃO vale para a lista de exclusão: o que o cliente já tem continua
+ * sendo lido INTEIRO, senão o 21º produto dele viraria sugestão para ele mesmo. */
+const CORRELACAO_MAX_BASES = 20;
+
 function clientes_db(): ?PDO {
   static $pdo = null;
   static $tried = false;
@@ -75,6 +94,19 @@ function clientes_db(): ?PDO {
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
   ]);
+  /* Plano 206 — os defaults do SQLite não servem para um banco de 54 MB (13.755 páginas
+     de 4 KB). Medido, mesma carga (os 3 statements de api/clientes.php), cache do SO
+     quente: 0,561 s -> 0,468 s (−17 %).
+       cache_size negativo = KiB, não páginas: 64 MB de cache de página no lugar de 8 MB.
+       temp_store=MEMORY  = os TEMP B-TREE (todo CTE deste endpoint cria pelo menos 3:
+                            GROUP BY, DISTINCT, ORDER BY) param de escrever em DISCO.
+                            É de onde vem a maior parte do ganho em disco compartilhado.
+       mmap_size          = 256 MB: page read vira acesso a memória em vez de pread().
+     journal_mode NÃO é setado aqui de propósito — já é `wal` e é persistente no arquivo;
+     escrever nele numa conexão de leitura pediria lock. */
+  $pdo->exec('PRAGMA cache_size = -65536');
+  $pdo->exec('PRAGMA temp_store = MEMORY');
+  $pdo->exec('PRAGMA mmap_size = 268435456');
   return $pdo;
 }
 
@@ -141,8 +173,10 @@ function _normaliza_fuso_pedidos(PDO $pdo): void {
 function _migrar_banco(PDO $pdo): array {
   $comPreco = _pedido_itens_tem_preco($pdo);
   $comWebhookEm = _pedidos_tem_webhook_em($pdo);
+  $comIndiceGeo = _pedidos_tem_indice_geo($pdo);   // Plano 203
   _normaliza_fuso_pedidos($pdo);
-  return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm];
+  return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm,
+          'pedidos_indice_geo' => $comIndiceGeo];
 }
 
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
@@ -195,6 +229,59 @@ function _pedidos_tem_webhook_em(PDO $pdo): bool {
     foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
     if (!$cols) return $cache[$k] = false;                // tabela não existe
     if (!in_array('webhook_em', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN webhook_em TEXT");
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Garante o índice do recorte geográfico da aba Clientes (Plano 203).
+ *
+ * Existe AQUI, e não só em collector/clientes_db.py, porque o banco de produção nunca
+ * é substituído: deploy/deploy-clientes-db.sh baixa o do servidor, mescla e sobe de
+ * volta — então DDL nova só chega por este caminho de escrita, na próxima entrega de
+ * webhook. Custo: ~0,3 s UMA vez (70.688 pedidos); depois o IF NOT EXISTS é gratuito.
+ *
+ * Por que este índice: sem ele o EXISTS de api/clientes.php:227-232 cai em
+ * idx_pedidos_cancelado (cardinalidade 2) e varre ~53k pedidos por cliente. Medido no
+ * banco real com uf=SP&cidade=São Paulo: a request inteira passava de 5 MINUTOS (morta
+ * no max_execution_time — era o "Não consegui carregar os clientes agora." da tela)
+ * para 0,37 s. A ordem (estado, cidade, cliente_id) casa o caso que a UI de hoje gera —
+ * `uf`+`cidade` juntos, sempre (web/app-gestao.js:643 seta os dois) — e cobre o EXISTS
+ * inteiro, que não lê nenhuma outra coluna.
+ *
+ * `uf` SOZINHO (sem `cidade`) é um caso diferente: api/clientes.php aceita esse par
+ * (um link salvo, uma mudança futura de UI), e sem estatística o planner IGNORA este
+ * índice e volta para idx_pedidos_cancelado — medido: 2,25 s por statement contra
+ * 0,165 s depois do ANALYZE (ver o bloco logo abaixo). Trocar a ordem das colunas NÃO
+ * resolve: testado (estado, cliente_id, cidade) e (cliente_id, estado, cidade), as duas
+ * seguem caindo em idx_pedidos_cancelado sem estatística. Só ANALYZE resolve. Mesmo
+ * padrão de _pedidos_tem_webhook_em() acima: cache por conexão e falha nunca derruba
+ * o webhook — pedido gravado sem índice é muito melhor que pedido perdido; a próxima
+ * entrega tenta de novo. */
+function _pedidos_tem_indice_geo(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id)");
+
+    /* ANALYZE guardado (plano 203, corrigido na revisão da combinação): sem estatística
+       o planner ignora este índice quando o filtro traz `uf` SEM `cidade` e volta para
+       idx_pedidos_cancelado (cardinalidade 2) — medido: 2,25 s por statement contra
+       0,165 s com ANALYZE. Também melhora o caso principal (uf+cidade: 0,076 -> 0,044 s).
+       Guardado pela presença do índice em sqlite_stat1 e NÃO por user_version, porque o
+       que precisa disparar de novo é "as estatísticas ainda não conhecem ESTE índice" —
+       exatamente o estado de um banco de produção que acabou de recebê-lo.
+       Custo medido: 0,05 s uma vez, e o arquivo não cresce. */
+    $temStat = (int) $pdo->query(
+      "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='sqlite_stat1'"
+    )->fetchColumn();
+    $conhece = $temStat
+      ? (int) $pdo->query("SELECT COUNT(*) FROM sqlite_stat1 WHERE idx='idx_pedidos_geo'")->fetchColumn()
+      : 0;
+    if (!$conhece) $pdo->exec('ANALYZE');
+
     return $cache[$k] = true;
   } catch (Throwable $e) {
     return $cache[$k] = false;

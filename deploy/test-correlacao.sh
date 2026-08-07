@@ -10,7 +10,11 @@
 #
 # Fixture (contas feitas à mão, ver o comentário de cada bloco):
 #   Produto A — 40 compradores (ids 1-39 + 900)
-#   Produto B — 35 compradores, 30 deles também compraram A       -> lift(B|A) = 4.6
+#   Produto B — 35 compradores, 30 deles também compraram A       -> lift(B|A) = 5.9
+#     (era 4.6 antes do Plano 205: `tot` no CTE é GLOBAL — conta clientes distintos na
+#     base sintética inteira, não só os do cliente 20000. Os ~61 clientes novos da
+#     fixture do Plano 205 abaixo empurram tot.n de 216 para 277; refeito à mão:
+#     ROUND((30/40)/(35/277), 1) = 5.9. Confirmado por query direta no Step 3.)
 #   Produto C — 200 compradores ("best-seller"), 35 compraram A   -> lift(C|A) = 0.9
 #     (mais em número ABSOLUTO que B, mas proporcionalmente na média — é a armadilha)
 #   Produto D —   5 compradores, 4 compraram A: abaixo dos DOIS pisos (CORRELACAO_MIN_BASE
@@ -27,6 +31,17 @@
 #   Cliente 900 — comprou A e C, mas não B (para o modo ?cliente=).
 #   Cliente 1   — compra A TRÊS VEZES (pedidos distintos), prova que o DISTINCT do CTE
 #     `cp` não deixa recompra inflar nem a contagem de compradores nem o lift.
+#   Cliente 20000 — 22 produtos distintos ("PRODUTO T01".."PRODUTO T22"), prova o teto
+#     CORRELACAO_MAX_BASES=20 do Plano 205. T01 é o mais antigo, T02 o segundo mais
+#     antigo (datas crescem de T01 a T22) — os dois ficam FORA do corte de 20 mais
+#     recentes (T03..T22 ficam dentro):
+#       - T01 é o ÚNICO correlacionado com SO-DO-ANTIGO-205 (10 compradores em comum,
+#         base de 30). Prova o CORTE: se o teto funciona, T01 nunca roda como base e
+#         SO-DO-ANTIGO-205 nunca aparece nas sugestões deste cliente.
+#       - T02 tem 11 compradores em comum com T03 (que ESTÁ no corte) e base de 31 —
+#         é candidato "vivo" a partir de T03. Prova a EXCLUSÃO: só o filtro por $jaTem
+#         (lista completa, não só as 20 bases) o impede de voltar como sugestão para o
+#         cliente que já o tem.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
@@ -147,6 +162,56 @@ INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_tot
   VALUES (109000,9000,date('now')||'T09:00:00','Pedido Cancelado',1,40,datetime('now'));
 INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES (109000,'SKU-E','PRODUTO E',1);
 
+-- ===== Plano 205: cliente 20000 com 22 produtos distintos — prova o teto CORRELACAO_MAX_BASES =====
+-- T01 é o mais antigo (fora do corte de 20 mais recentes), T02 o segundo mais antigo
+-- (também fora), T03..T22 são as 20 bases mais recentes (dentro do corte).
+INSERT INTO clientes (id,nome,email,tipo) VALUES (20000,'Teste Teto 205','teto205@t.t','PF');
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at)
+  SELECT 200100+n, 20000, date('now','-'||(23-n)||' days')||'T09:00:00','Pedido Pago',0,30,datetime('now')
+  FROM seq WHERE n BETWEEN 1 AND 22;
+INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade)
+  SELECT 200100+n, 'SKU-T'||printf('%02d',n), 'PRODUTO T'||printf('%02d',n), 1
+  FROM seq WHERE n BETWEEN 1 AND 22;
+
+-- T01 (fora do corte): 10 compradores em comum com SO-DO-ANTIGO-205 (juntos=10) + 20
+-- compradores exclusivos de SO-DO-ANTIGO-205 (base=30 no total). Ninguém deste grupo
+-- compra qualquer T0x além de T01 — SO-DO-ANTIGO-205 só é alcançável a partir de T01.
+INSERT INTO clientes (id,nome,email,tipo) SELECT 20000+n,'T01 Comum '||n,'t01c'||n||'@t.t','PF' FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at)
+  SELECT 200200+n, 20000+n, date('now')||'T09:00:00','Pedido Pago',0,30,datetime('now') FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade)
+  SELECT 200200+n,'SKU-T01','PRODUTO T01',1 FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at)
+  SELECT 200210+n, 20000+n, date('now')||'T09:00:00','Pedido Pago',0,30,datetime('now') FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade)
+  SELECT 200210+n,'SKU-ANTIGO','SO-DO-ANTIGO-205',1 FROM seq WHERE n BETWEEN 1 AND 10;
+
+INSERT INTO clientes (id,nome,email,tipo) SELECT 20010+n,'Antigo Only '||n,'antigoonly'||n||'@t.t','PF' FROM seq WHERE n BETWEEN 1 AND 20;
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at)
+  SELECT 200220+n, 20010+n, date('now')||'T09:00:00','Pedido Pago',0,30,datetime('now') FROM seq WHERE n BETWEEN 1 AND 20;
+INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade)
+  SELECT 200220+n,'SKU-ANTIGO','SO-DO-ANTIGO-205',1 FROM seq WHERE n BETWEEN 1 AND 20;
+
+-- T02 (fora do corte): 10 compradores em comum com T03 (juntos=11 contando o próprio
+-- cliente 20000, que também comprou T02) + 20 compradores exclusivos de T02 (base=31).
+-- Candidato "vivo" a partir de T03 (que ESTÁ dentro do corte) — só a exclusão pela
+-- lista completa (jaTem) o impede de voltar como sugestão para o próprio cliente que já o tem.
+INSERT INTO clientes (id,nome,email,tipo) SELECT 20030+n,'T02T03 Comum '||n,'t02t03c'||n||'@t.t','PF' FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at)
+  SELECT 200300+n, 20030+n, date('now')||'T09:00:00','Pedido Pago',0,30,datetime('now') FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade)
+  SELECT 200300+n,'SKU-T02','PRODUTO T02',1 FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at)
+  SELECT 200310+n, 20030+n, date('now')||'T09:00:00','Pedido Pago',0,30,datetime('now') FROM seq WHERE n BETWEEN 1 AND 10;
+INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade)
+  SELECT 200310+n,'SKU-T03','PRODUTO T03',1 FROM seq WHERE n BETWEEN 1 AND 10;
+
+INSERT INTO clientes (id,nome,email,tipo) SELECT 20040+n,'T02 Only '||n,'t02only'||n||'@t.t','PF' FROM seq WHERE n BETWEEN 1 AND 20;
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at)
+  SELECT 200320+n, 20040+n, date('now')||'T09:00:00','Pedido Pago',0,30,datetime('now') FROM seq WHERE n BETWEEN 1 AND 20;
+INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade)
+  SELECT 200320+n,'SKU-T02','PRODUTO T02',1 FROM seq WHERE n BETWEEN 1 AND 20;
+
 -- ===== Cliente sem nenhuma compra =====
 INSERT INTO clientes (id,nome,email,tipo) VALUES (9999,'Sem Compras','semcompras@t.t','PF');
 SQL
@@ -178,7 +243,7 @@ check "produto=A: 200"                       "$CODE" "200"
 check "produto=A: ok"                        "$(jq_ "d['ok']")" "True"
 check "produto=A: compradores == 40 (prova DISTINCT, cliente 1 comprou 3x)" "$(jq_ "len(d['compradores'])")" "40"
 check "produto=A: primeira sugestao e B, nao C" "$(jq_ "d['sugestoes'][0]['produto']")" "PRODUTO B"
-check "produto=A: lift de B == 4.6 (calculado a mao)" "$(jq_ "d['sugestoes'][0]['lift']")" "4.6"
+check "produto=A: lift de B == 5.9 (calculado a mao, tot.n=277 com a fixture do Plano 205)" "$(jq_ "d['sugestoes'][0]['lift']")" "5.9"
 check "produto=A: juntos de B == 30"          "$(jq_ "d['sugestoes'][0]['juntos']")" "30"
 check "produto=A: D nao aparece (piso duplo)" "$(jq_ "'PRODUTO D' in [s['produto'] for s in d['sugestoes']]")" "False"
 check "produto=A: F nao aparece (piso MIN_BASE, isolado do de juntos)" "$(jq_ "'PRODUTO F' in [s['produto'] for s in d['sugestoes']]")" "False"
@@ -202,6 +267,15 @@ check "cliente=900: ja_tem == [A, C]"         "$(jq_ "sorted(d['ja_tem'])")" "['
 check "cliente=900: sugere B"                 "$(jq_ "'PRODUTO B' in [s['produto'] for s in d['sugestoes']]")" "True"
 check "cliente=900: nao sugere A (ja tem)"    "$(jq_ "'PRODUTO A' in [s['produto'] for s in d['sugestoes']]")" "False"
 check "cliente=900: nao sugere C (ja tem)"    "$(jq_ "'PRODUTO C' in [s['produto'] for s in d['sugestoes']]")" "False"
+
+# ---------- ?cliente=20000 (22 produtos — teto CORRELACAO_MAX_BASES do Plano 205) ----------
+CODE=$(get 'cliente=20000')
+check "cliente=20000 (22 produtos): 200"      "$CODE" "200"
+check "cliente=20000: ja_tem tem os 22 produtos (lista completa, sem teto)" "$(jq_ "len(d['ja_tem'])")" "22"
+check "cliente=20000: CORTE — SO-DO-ANTIGO-205 nao aparece (base T01 ficou fora do corte de 20)" \
+  "$(jq_ "'SO-DO-ANTIGO-205' in [s['produto'] for s in d['sugestoes']]")" "False"
+check "cliente=20000: EXCLUSAO — nenhum produto que ele ja tem aparece em sugestoes (inclui os fora do corte)" \
+  "$(jq_ "any(p in [s['produto'] for s in d['sugestoes']] for p in d['ja_tem'])")" "False"
 
 # ---------- ?cliente=<sem compras> ----------
 CODE=$(get 'cliente=9999')
@@ -231,7 +305,7 @@ if [ "$falhas" = 0 ]; then echo "test-correlacao: TODOS OS CHECKS PASSARAM"; els
 #     (35 compradores em comum, contra 30 de B; é o best-seller vencendo por contagem).
 #
 #  2) Remova o DISTINCT de "SELECT DISTINCT p.cliente_id AS cid, ..." no $CTE:
-#     os checks "produto=A: compradores == 40" e "produto=A: lift de B == 4.6" TÊM de
+#     os checks "produto=A: compradores == 40" e "produto=A: lift de B == 5.9" TÊM de
 #     falhar — o cliente 1 comprou "PRODUTO A" três vezes de propósito para isto.
 #
 #  3) Remova "pop.base >= :minBase AND " do WHERE de correlacao_sugestoes() (mantenha
@@ -242,4 +316,15 @@ if [ "$falhas" = 0 ]; then echo "test-correlacao: TODOS OS CHECKS PASSARAM"; els
 #     está abaixo dos DOIS pisos ao mesmo tempo, então tirar só o piso de base não muda
 #     nada (o piso de juntos, sozinho, já bloqueia D) e o check ficaria verde por engano.
 #
-# Os três precisam falhar. Se algum ficar verde, o teste não cobre aquela decisão.
+#  4) [Plano 205, FEITA nesta sessão] Em api/correlacao.php, troque `$jaTem` por `$bases`
+#     no `in_array($s['produto'], $jaTem, true)` do laço do modo ?cliente=:
+#     o check "cliente=20000: EXCLUSAO — nenhum produto que ele ja tem aparece em
+#     sugestoes" TEM de falhar. PRODUTO T02 (fora do corte de 20 bases, mas ainda em
+#     $jaTem) volta como sugestão via PRODUTO T03 (que está dentro do corte e tem 11
+#     compradores em comum com T02) — exatamente o defeito que a mutação foi desenhada
+#     para expor: unificar as duas listas faz o cliente receber de volta algo que ele
+#     já tem. Resultado observado: "FALHA  cliente=20000: EXCLUSAO ...: got='True'
+#     esperado='False'", 1 CHECK FALHOU. Restaurado o código, rodado de novo: TODOS OS
+#     CHECKS PASSARAM, 0 falhas.
+#
+# Os quatro precisam falhar. Se algum ficar verde, o teste não cobre aquela decisão.

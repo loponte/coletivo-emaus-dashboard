@@ -240,6 +240,13 @@ let CLI_EXPANDED = null;          // cliente_id com os pedidos abertos (só 1 po
 let CLI_PED_EXPANDED = null;      // número do pedido aberto DENTRO do cliente expandido (só 1 por vez)
 const CLI_PEDIDOS_CACHE = new Map();   // cliente_id -> pedidos[] já buscados (evita refetch ao reabrir)
 const CLI_SUG_CACHE = new Map();  // cliente_id -> resposta de api/correlacao.php?cliente= (Plano 189, mesmo idioma do cache acima)
+/* Plano 207: quem falhou na ÚLTIMA tentativa. Separado dos caches acima de propósito —
+   o cache guarda resposta BOA (e por isso nunca mais é buscada), este Set guarda o
+   fracasso (e é limpo a cada nova tentativa, por isso reabrir a linha tenta de novo).
+   Sem ele, "não cachear o erro" faria a tela ficar em "Carregando…" para sempre, que é
+   só uma mentira diferente. */
+const CLI_PEDIDOS_ERRO = new Set();   // cliente_id cuja última busca de pedidos falhou
+const CLI_SUG_ERRO = new Set();       // idem, sugestões
 let CLI_WEBHOOK = null;           // { ultimo, total } do webhook — frescor ao vivo (Plano 096)
 let _cliBuscaTimer = null;
 
@@ -248,6 +255,7 @@ let _cliBuscaTimer = null;
 let LOC_ROWS = [];          // linhas do nível corrente (estados ou cidades)
 let LOC_UF_ABERTA = null;   // UF expandida — só uma por vez, idioma de CLI_EXPANDED
 let LOC_CIDADES = [];       // cidades da UF aberta
+let LOC_SEQ = 0;            // Plano 207: descarta resposta desatualizada — mesmo idioma de CLI_FETCH_SEQ (linha 246)
 let CLI_UF = null;          // filtro geográfico aplicado À LISTA
 let CLI_CIDADE = null;
 
@@ -284,7 +292,10 @@ async function fetchClientes() {
   }
   CLI_ROWS = j.rows || [];
   CLI_TOTAL = j.total || 0;
-  CLI_WEBHOOK = j.webhook || null;
+  // Plano 206: webhook/range só vêm calculados na página 1 (api/clientes.php evita
+  // varrer 70 mil linhas em toda request) — nas páginas seguintes a chave existe mas
+  // vem zerada; só sobrescreve CLI_WEBHOOK quando a resposta trouxer dado de verdade.
+  if (j.webhook && j.webhook.ultimo != null) CLI_WEBHOOK = j.webhook;
   CLI_TOTAIS = j.totais || null;
   const whBadge = $('cli-webhook-badge');
   if (whBadge) {
@@ -314,9 +325,15 @@ async function fetchClientes() {
 // Busca (e cacheia) os pedidos+itens de UM cliente — só quando o vendedor abre a linha.
 async function fetchPedidosDeCliente(cid) {
   if (CLI_PEDIDOS_CACHE.has(cid)) return CLI_PEDIDOS_CACHE.get(cid);
+  CLI_PEDIDOS_ERRO.delete(cid);   // tentativa nova começa limpa
   const j = await fetch('api/clientes.php?pedidos_de=' + encodeURIComponent(cid), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
-  const pedidos = (j && j.ok) ? j.pedidos : [];
+  /* Plano 207: só cacheia RESPOSTA BOA. Antes, uma falha de rede gravava [] num cache
+     que nunca expira, e pedidosDoClienteHtml() (linha ~756) lê `!pedidos.length` como
+     "Sem pedidos registrados." — ou seja, a tela afirmava com confiança que um cliente
+     de 40 pedidos não tinha nenhum, e continuava afirmando ao reabrir a linha, até o F5. */
+  if (!j || !j.ok) { CLI_PEDIDOS_ERRO.add(cid); return []; }
+  const pedidos = j.pedidos || [];
   CLI_PEDIDOS_CACHE.set(cid, pedidos);
   return pedidos;
 }
@@ -325,8 +342,10 @@ async function fetchPedidosDeCliente(cid) {
 // idioma de fetchPedidosDeCliente, disparada junto no mesmo clique de abertura.
 async function fetchSugestoesDeCliente(cid) {
   if (CLI_SUG_CACHE.has(cid)) return CLI_SUG_CACHE.get(cid);
+  CLI_SUG_ERRO.delete(cid);
   const j = await fetch('api/correlacao.php?cliente=' + encodeURIComponent(cid), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
+  if (!j || !j.ok) { CLI_SUG_ERRO.add(cid); return null; }   // Plano 207: erro não vira cache eterno
   CLI_SUG_CACHE.set(cid, j);
   return j;
 }
@@ -395,16 +414,33 @@ function renderClientes() {
   document.querySelectorAll('.cli-fil').forEach((b) => b.addEventListener('click', () => {
     const f = b.dataset.fil;
     if (f === 'inativo') CLI_INATIVO = !CLI_INATIVO;
-    else if (f === 'todos') { CLI_PUBLICO = 'todos'; CLI_INATIVO = false; }
+    else if (f === 'todos') {
+      /* Plano 207: "Todos" limpa TUDO, inclusive o chip de cidade. Antes o botão
+         acendia e continuava devolvendo só a cidade filtrada — um botão escrito
+         "Todos" que não devolve todos. */
+      CLI_PUBLICO = 'todos'; CLI_INATIVO = false; CLI_UF = null; CLI_CIDADE = null;
+    }
     else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
+    fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 20 depende disso
   }));
   pintaCliFiltros();
 
   const busca = $('cli-busca');
   busca.addEventListener('input', () => {
     clearTimeout(_cliBuscaTimer);
-    _cliBuscaTimer = setTimeout(() => { CLI_BUSCA = busca.value.trim(); CLI_PAGE = 1; fetchClientes(); }, 300);
+    _cliBuscaTimer = setTimeout(() => {
+      CLI_BUSCA = busca.value.trim();
+      /* Plano 207: buscar limpa o recorte geográfico. A nota da tela (linha ~493)
+         promete "a busca ignora o período e acha qualquer cliente" — e o backend de
+         fato isenta a BUSCA do período ($filtraLista, api/clientes.php:250), mas NÃO
+         do recorte de cidade (o EXISTS de :227-232). Com "Campinas" no chip, procurar
+         alguém de Porto Alegre devolvia "Nenhum cliente no filtro" embaixo de uma nota
+         garantindo o contrário. Limpar aqui cumpre a promessa E dá feedback: o chip
+         some da tela. */
+      if (CLI_BUSCA) { CLI_UF = null; CLI_CIDADE = null; }
+      CLI_PAGE = 1; fetchClientes();
+    }, 300);
   });
 
   desenhaCliPeriodo();
@@ -419,7 +455,11 @@ function renderClientes() {
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
-  fetchLocais().then((r) => { LOC_ROWS = r; drawLocais(); });
+  /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
+     Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
+     os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
+     e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
+  { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; drawLocais(); } }); }
 }
 
 function pintaTop20Btns() {
@@ -498,7 +538,12 @@ function desenhaCliPeriodo() {
     else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
-    fetchLocais().then((r) => { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); });
+    fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 20 depende disso
+    /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
+       Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
+       os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
+       e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
+    { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); } }); }
   } });
   if (window.lucide) lucide.createIcons();
 }
@@ -536,11 +581,13 @@ async function fetchTop20() {
 }
 
 /* Plano 186. Duas chamadas rasas em vez de uma árvore inteira: a base tem 2.602
-   cidades e mandar todas de uma vez seria payload maior que a página. O período
-   e o público da lista NÃO entram aqui de propósito — esta tabela é o mapa da
-   base, e ela precisa continuar mostrando um estado mesmo quando o filtro atual
-   deixou a lista vazia. Se um dia isso confundir, a saída é anotar na tela, não
-   sincronizar os dois. */
+   cidades e mandar todas de uma vez seria payload maior que a página. O PERÍODO entra
+   (as duas linhas de qs.set abaixo, e api/clientes.php:76-77 — deploy/test-clientes-locais.sh
+   prova). O PÚBLICO não entra de propósito — esta tabela é o mapa da base, e precisa
+   continuar mostrando um estado mesmo quando o filtro atual deixou a lista vazia.
+   Corrigido no plano 207: a versão anterior dizia que o período NÃO entrava, o que era
+   o oposto do código três linhas abaixo — e é o comentário que quem for mexer no
+   recorte geográfico lê primeiro. */
 async function fetchLocais(uf) {
   const qs = new URLSearchParams({ locais: '1' });
   if (uf) qs.set('estado', uf);
@@ -629,6 +676,13 @@ function drawClientesTable(estado) {
   drawCliLocalChip();
 
   const tbl = $('cli-table');
+  /* Plano 207: todo render começa limpo. Sem isto, o esmaecimento aplicado no render
+     anterior sobrevive nos caminhos que dão `return` antes de chegar na atribuição lá
+     embaixo — "Nenhum cliente no filtro.", "Carregando…" e a mensagem de erro ficariam
+     a 45% de opacidade para sempre. Só o caminho "tem linhas antigas E está carregando"
+     esmaece de verdade. */
+  tbl.style.opacity = '';
+  tbl.style.pointerEvents = '';
   if (estado === 'awaiting') { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Banco de clientes ainda não publicado no servidor.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
   if (estado === 'erro')     { tbl.innerHTML = '<p class="text-sm text-brand-red py-3">Não consegui carregar os clientes agora.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
   if (CLI_LOADING && !CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
@@ -653,13 +707,18 @@ function drawClientesTable(estado) {
     return (podeLinkLI && cu) ? ' ' + liLink(cu, '<i data-lucide="external-link" class="w-3 h-3 inline text-slate-600 hover:text-brand-cyan"></i>') : '';
   };
   // desktop: tabela (hidden md:table) — 1 linha por cliente, drilldown em <tr> extra
+  /* Plano 204: LOCAL vem da ENTREGA mais recente da janela (local_cidade/local_estado),
+     não do cadastro (c.cidade). O filtro por cidade casa `pedidos.cidade`; mostrar o
+     cadastro fazia 15% das linhas exibirem outra cidade sob o chip do filtro — medido:
+     23 de 151 em São Paulo/90d, e o operador leu isso como "o filtro está quebrado".
+     Com a entrega, a divergência medida é ZERO. */
   const body = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
     const li = liDe(c);
     const main = `<tr class="cli-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
       <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li}<br><span class="text-[11px] text-slate-500">${esc(c.email || '')}</span></div></td>
       <td class="py-2 pr-4">${tipoTag(c)}</td>
-      <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
+      <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
       <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
@@ -682,7 +741,7 @@ function drawClientesTable(estado) {
         </div>
       </div>
       <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
-        ${par('Local', esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—'))}
+        ${par('Local', esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—'))}
         ${par('Sem comprar', diasTxt(c))}
         ${par('Última compra', dmy(c.ultima_compra))}
         ${par('Pedidos', nf(c.total_pedidos))}
@@ -692,6 +751,13 @@ function drawClientesTable(estado) {
     const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</div>` : '';
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
+  /* Plano 207: enquanto carrega, as linhas na tela são as do filtro ANTERIOR, mas o
+     chip acima (drawCliLocalChip, chamado na linha ~628) já mostra o filtro NOVO. Foi
+     assim que a tela exibiu clientes de "Jardim / MS" e "Belmonte / BA" embaixo de um
+     chip "São Paulo". Trocar por "Carregando…" daria flash em toda paginação; esmaecer
+     e travar o clique diz a verdade sem piscar. */
+  tbl.style.opacity = CLI_LOADING ? '0.45' : '';
+  tbl.style.pointerEvents = CLI_LOADING ? 'none' : '';
   tbl.innerHTML = `<div class="md:hidden">${cards}</div>
     <table class="hidden md:table w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
@@ -726,7 +792,11 @@ function drawClientesTable(estado) {
   // (não reordena localmente).
   bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
   drawCliPager();
-  fetchTop20();   // redesenha para o aviso de "ignora os filtros" acompanhar o estado
+  /* Plano 206: fetchTop20() SAIU daqui. drawClientesTable() é chamada 3× por clique de
+     cliente (linhas ~713, ~715 e ~716) — eram 3 requests `recorte=top` completos para
+     redesenhar um ranking que não mudou. O aviso de "ignora os filtros" depende de
+     CLI_DE/CLI_ATE/CLI_PUBLICO/CLI_INATIVO, não das linhas da tabela; então a busca do
+     ranking passou para os pontos onde ESSE estado muda (ver as chamadas abaixo). */
   lucide.createIcons();
 }
 
@@ -751,6 +821,9 @@ function sitColor(situacao, cancelado) {
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
 // `fetchPedidosDeCliente` já populou (ou está populando) o cache no clique.
 function pedidosDoClienteHtml(cid) {
+  // Plano 207: erro tem texto próprio. Sem isto, o cliente que falhou ficaria em
+  // "Carregando pedidos…" para sempre, já que a chave nunca entra no cache.
+  if (CLI_PEDIDOS_ERRO.has(cid)) return '<p class="text-xs text-brand-red py-2">Não consegui carregar os pedidos deste cliente agora. Feche e abra a linha para tentar de novo.</p>';
   if (!CLI_PEDIDOS_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando pedidos…</p>';
   const pedidos = CLI_PEDIDOS_CACHE.get(cid);
   if (!pedidos.length) return '<p class="text-xs text-slate-500 py-2">Sem pedidos registrados.</p>';
@@ -790,6 +863,7 @@ function pedidosDoClienteHtml(cid) {
    são o que impede a tela de mentir): sem cache ainda / erro de rede / cliente sem
    nenhuma compra / sem sugestão forte o bastante. */
 function sugestoesClienteHtml(cid) {
+  if (CLI_SUG_ERRO.has(cid)) return '<p class="text-xs text-brand-red py-2">Não consegui carregar as sugestões agora. Feche e abra a linha para tentar de novo.</p>';
   if (!CLI_SUG_CACHE.has(cid)) return '<p class="text-xs text-slate-500 py-2">Carregando sugestões…</p>';
   const j = CLI_SUG_CACHE.get(cid);
   if (!j || j.ok === false) return '<p class="text-xs text-brand-red py-2">Não consegui carregar as sugestões agora.</p>';

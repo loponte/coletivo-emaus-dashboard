@@ -17,6 +17,16 @@ if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
 if (!role_can($u['role'], 'gestao')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 if (!gestao_sub_can($u['role'], 'clientes')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
+/* Plano 206 — libera o lock da sessão. O handler de arquivo do PHP segura lock
+   EXCLUSIVO no arquivo de sessão até o script acabar, então as três chamadas que a aba
+   dispara "em paralelo" (app-gestao.js:420-422 — clientes + top20 + locais) rodavam em
+   FILA. Medido: 0,49 + 0,49 + 0,08 s de SQLite viram ~1,1 s em série.
+   Seguro AQUI porque este endpoint é somente leitura: a última escrita em $_SESSION é
+   o `seen_at` dentro de current_user() (inc/auth.php:70), que já aconteceu.
+   ⚠️ NÃO copie esta linha para endpoint que escreve ou valida CSRF depois (loja_write,
+   metas_config, ficha, op, users, relatorios, webhooks) — lá a sessão ainda é usada. */
+session_write_close();
+
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }
 
@@ -152,7 +162,18 @@ $minPecas = ATACADO_MIN_PECAS_PEDIDO;
 $cte = "
 WITH agg AS (
   SELECT p.cliente_id AS cid, COUNT(*) AS total_pedidos, SUM(p.valor_total) AS total_gasto,
-         MAX(p.data_criacao) AS ultima_compra
+         MAX(p.data_criacao) AS ultima_compra,
+         /* Plano 204 — cidade/UF da entrega MAIS RECENTE da janela, de graça.
+            No SQLite, quando o GROUP BY tem exatamente UM min()/max(), as bare
+            columns saem da linha que produziu esse extremo — comportamento
+            documentado (sqlite.org/lang_select.html#bareagg), não padrão SQL.
+            É por isso que ele está anotado aqui: se um dia entrar um segundo
+            agregado min/max neste CTE, a garantia CAI e estas duas colunas
+            passam a ser lixo. Nesse caso troque por um JOIN explícito no pedido
+            de MAX(data_criacao). Zero custo hoje: o MAX já existia.
+            Serve para a coluna LOCAL parar de mostrar o CADASTRO (que diverge do
+            filtro em 15% das linhas — medido: 23 de 151 em São Paulo/90d). */
+         p.cidade AS cidade_entrega, p.estado AS estado_entrega
   FROM pedidos p
   WHERE p.cancelado = 0
     AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
@@ -225,7 +246,17 @@ if ($inativoOnly) {
    e duas contagens divergentes na mesma tela é o defeito que o plano 160 já
    teve de consertar nesta aba. */
 if ($ufLista !== null || $cidadeLista !== null) {
-  $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pg WHERE pg.cliente_id = c.id AND pg.cancelado = 0 ";
+  /* Plano 204 — o EXISTS honra o período, igual ao modo `locais` (linhas 76-77).
+     Sem isto os dois blocos da MESMA tela discordavam: a tabela "Por localização"
+     dizia 31 clientes em São Paulo/30d e a lista abaixo dizia 35, porque o EXISTS
+     aceitava pedido de QUALQUER época e o `agg.cid IS NOT NULL` (linha 251) só exigia
+     compra na janela em QUALQUER lugar. Medido em 90d: 165 -> 151 clientes, e a
+     receita do card para de somar pedido entregue fora da cidade filtrada.
+     `:de`/`:ate` já estão em $params (linha 134) e já são bindados nos três
+     statements — o driver SQLite aceita o mesmo nome repetido. */
+  $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pg WHERE pg.cliente_id = c.id AND pg.cancelado = 0
+                               AND (:de IS NULL OR substr(pg.data_criacao,1,10) >= :de)
+                               AND (:ate IS NULL OR substr(pg.data_criacao,1,10) <= :ate) ";
   if ($ufLista !== null)     { $whereExtra .= " AND pg.estado = :ufl "; $params[':ufl'] = $ufLista; }
   if ($cidadeLista !== null) { $whereExtra .= " AND pg.cidade = :cidl "; $params[':cidl'] = $cidadeLista; }
   $whereExtra .= " ) ";
@@ -252,6 +283,14 @@ if ($filtraLista) $whereExtra .= " AND agg.cid IS NOT NULL ";
 
 $joinTail = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id " . $whereExtra;
 
+/* Plano 206 — no modo Top N o front lê SÓ `rows` (app-gestao.js:513-517). O count e os
+   totais custavam 0,33 s medidos — duas materializações completas dos CTEs `agg`,
+   `pecas` e `pagos` — e eram jogados fora a cada carregamento da aba e a cada clique em
+   varejo/atacado/todos. `total` vira a contagem das próprias linhas, que é o número
+   honesto para uma lista de tamanho fixo. */
+$total = 0;
+$totais = null;
+if (!$isTop) {
 // total (sem paginação) — statement independente
 $countSt = $pdo->prepare($cte . "SELECT COUNT(*) " . $joinTail);
 foreach ($params as $k => $v) {
@@ -288,10 +327,16 @@ $totais = [
   'lista_filtrada_por_periodo' => $filtraLista,
   'publico'      => $publico,
 ];
+}   // fim do if (!$isTop) — Top N não computa count/totais
 
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
 $selectCols = "
   c.id AS cliente_id, c.nome, c.email, c.tipo, c.cidade, c.estado,
+  /* Plano 204: a coluna LOCAL da tela usa ESTAS, não c.cidade/c.estado. O fallback
+     para o cadastro cobre o cliente que aparece na lista sem compra na janela
+     (busca e 'sem comprar há tempo' isentam o período — ver a nota da linha 234). */
+  COALESCE(agg.cidade_entrega, c.cidade) AS local_cidade,
+  COALESCE(agg.estado_entrega, c.estado) AS local_estado,
   (c.tipo = 'PJ') AS pessoa_juridica,
   (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) AS atacado,
   COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
@@ -316,10 +361,18 @@ foreach ($params as $k => $v) {
 }
 $rowsSt->execute();
 $rows = $rowsSt->fetchAll();
+if ($isTop) $total = count($rows);
 
-$range = $pdo->query("SELECT MIN(substr(data_criacao,1,10)) AS mn, MAX(substr(data_criacao,1,10)) AS mx FROM pedidos WHERE cancelado = 0")->fetch();
-
-$wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHERE origem = 'webhook'")->fetch();
+/* Plano 206 — as duas varriam 70.688 linhas em TODA request (a segunda faz SCAN: não
+   há índice em `pedidos.origem`), inclusive nas 200 do export CSV. E o front só usa
+   `range` na PRIMEIRA resposta (app-gestao.js:297: `if (CLI_RANGE.min == null`). O
+   `range` muda no máximo uma vez por dia; o selo do webhook é do rodapé da página 1. */
+$range = ['mn' => null, 'mx' => null];
+$wh = ['ult' => null, 'n' => 0];
+if (!$isTop && $page === 1) {
+  $range = $pdo->query("SELECT MIN(substr(data_criacao,1,10)) AS mn, MAX(substr(data_criacao,1,10)) AS mx FROM pedidos WHERE cancelado = 0")->fetch();
+  $wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHERE origem = 'webhook'")->fetch();
+}
 
 json_out(['ok' => true, 'total' => $total, 'rows' => $rows, 'page' => $page, 'per' => $per,
           'totais' => $totais,
