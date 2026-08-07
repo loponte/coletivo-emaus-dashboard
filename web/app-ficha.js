@@ -22,6 +22,13 @@ const VALUES = {
   tipo_malha:   { l:522,  t:1915, w:330,  h:54, fz:FZ_SM, a:'left' },
   largura:      { l:377,  t:1997, w:475,  h:54, fz:FZ_SM, a:'left' },
   data_entrega: { l:1270, t:3222, w:690,  h:54, fz:FZ_SM, a:'left' },
+  // Plano 201: a placa v3 NÃO tem o rótulo "data de envio" gravado (só "data de
+  // entrega:"), então o rótulo é impresso JUNTO do valor — por isso a caixa começa
+  // mais à esquerda (l=880) que a data_entrega (l=1270) e é mais larga.
+  // COORDENADA CALIBRADA por pixel-scan da placa: a faixa y=3274..3399 em x=880..1960
+  // está livre de tinta (a marca d'água diagonal não conta). Abaixo dela só o selo de
+  // prioridade, em t=3396. Se a arte da placa mudar, remeça antes de confiar nisto.
+  data_envio:   { l:880,  t:3300, w:1080, h:54, fz:FZ_SM, a:'left' },
   total1:       { l:2085, t:2444, w:200,  h:56, fz:FZ_SM, a:'left' },
   total2:       { l:2085, t:2563, w:200,  h:56, fz:FZ_SM, a:'left' },
 };
@@ -150,7 +157,7 @@ function applyPayload(d) {
   applyPrioridade(Number(d.prioridade) || 3);
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
-    const isDate = (k === 'data' || k === 'data_entrega');
+    const isDate = EH_DATA(k);
     if (inp) inp.value = isDate ? toISO(v) : v;
     applyValue(k, isDate ? toISO(v) : v);
   });
@@ -290,11 +297,22 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
 
 // ===================== binding do formulário =====================
 const fmtDate = (v) => { if (!v) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return m ? `${m[3]}/${m[2]}/${m[1]}` : v; };
+// Plano 201: o que sai IMPRESSO na linha da data de envio. Vazio quando a ficha não
+// é Walk (ficha Emaús não tem envio) ou quando a data não foi preenchida — assim o
+// campo não deixa um rótulo solto no papel.
+const textoDataEnvio = (brand, v) => (brand === 'walk' && v) ? 'data de envio: ' + fmtDate(v) : '';
+// Plano 201: quais chaves de `vals` são data. Estava copiada em 4 lugares
+// (applyValue, paintSheet e os DOIS caminhos que carregam um payload salvo);
+// esquecer um deles deixa o <input type="date"> vazio ao abrir a ficha.
+const EH_DATA = (k) => k === 'data' || k === 'data_entrega' || k === 'data_envio';
 
 function applyValue(key, raw) {
   STATE.vals[key] = raw;
   const ov = $('ov-' + key);
-  if (ov) ov.textContent = (key==='data'||key==='data_entrega') ? fmtDate(raw) : raw;
+  if (!ov) return;
+  if (key === 'data_envio')                       ov.textContent = textoDataEnvio(STATE.brand, raw);
+  else if (key === 'data' || key === 'data_entrega') ov.textContent = fmtDate(raw);
+  else                                             ov.textContent = raw;
 }
 function applyCheck(key, on) {
   STATE.checks[key] = on;
@@ -310,6 +328,13 @@ function applyBrand(brand) {
   });
   document.querySelectorAll('[data-brand]').forEach((b) =>
     b.classList.toggle('active', b.dataset.brand === brand));
+  // Plano 201: a data de envio só existe na Walk — o campo some do formulário e a
+  // linha some do papel quando a marca muda. O VALOR não é apagado de STATE.vals de
+  // propósito: quem alterna Walk → Emaús → Walk por engano não perde o que digitou.
+  const wrap = $('envio-wrap');
+  if (wrap) wrap.classList.toggle('hidden', brand !== 'walk');
+  const ovEnvio = $('ov-data_envio');
+  if (ovEnvio) ovEnvio.textContent = textoDataEnvio(brand, STATE.vals.data_envio);
 }
 function applyPrioridade(pr) {
   STATE.prioridade = pr;
@@ -514,7 +539,7 @@ async function loadFicha(id) {
   // valores
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-bind="${k}"]`);
-    const isDate = (k==='data'||k==='data_entrega');
+    const isDate = EH_DATA(k);
     if (inp) inp.value = isDate ? toISO(v) : v;
     applyValue(k, isDate ? toISO(v) : v);
   });
@@ -722,7 +747,7 @@ function prodCard(f) {
           <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0 text-brand-blue"></i>
           <span class="truncate">${esc(fichaTitle(f))}</span>
         </button>
-        <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}</p>
+        <p class="text-[11px] text-slate-500 truncate">${f.ref ? esc(f.ref) + ' · ' : ''}${f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : 'sem data de entrega'}${f.brand === 'walk' && f.data_envio ? ' · envio ' + dmy(f.data_envio) : ''}</p>
       </div>
       ${fase && !concluida ? `<span class="hidden sm:inline text-[10px] text-slate-400 shrink-0">${esc(fase)}</span>` : ''}
       <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${doneCount}/${etapas.length}</span>
@@ -854,7 +879,10 @@ function paintSheet(pfx, d) {
   sizes.forEach((s, c) => { const el = g('ovsize-' + c); if (el) el.textContent = s; });
   Object.entries(d.vals || {}).forEach(([k, v]) => {
     const el = g('ov-' + k);
-    if (el) el.textContent = (k === 'data' || k === 'data_entrega') ? fmtDate(v) : v;
+    if (!el) return;
+    if (k === 'data_envio')                    el.textContent = textoDataEnvio(d.brand, v);
+    else if (k === 'data' || k === 'data_entrega') el.textContent = fmtDate(v);
+    else                                        el.textContent = v;
   });
   Object.entries(d.checks || {}).forEach(([k, on]) => { const x = g('ovx-' + k); if (x) x.classList.toggle('on', !!on); });
   const grade = d.grade || [[], []];
