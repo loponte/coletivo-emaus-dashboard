@@ -10,11 +10,11 @@
 #
 # PROVA POR MUTAÇÃO (feita ao escrever este teste, 2026-08-07): comentada a linha
 # `$comIndiceGeo = _pedidos_tem_indice_geo($pdo);` dentro de _migrar_banco() em
-# web/inc/clientes_db.php, os DOIS checks abaixo falharam — "idx_pedidos_geo foi
-# criado" (índice não existia) e "o EXISTS usa idx_pedidos_geo" (o plano caiu de
-# volta em idx_pedidos_cancelado, reproduzindo o defeito medido). Descomentada a
-# linha, os 4 checks voltaram a passar com 0 falhas. Sem essa mutação o teste
-# passaria verde mesmo com o planner ignorando o índice.
+# web/inc/clientes_db.php, os TRÊS checks abaixo falharam — "idx_pedidos_geo foi
+# criado" (índice não existia), "o EXISTS usa idx_pedidos_geo" (não usava) e "o
+# EXISTS NAO cai em idx_pedidos_cancelado" (caiu, reproduzindo o defeito medido).
+# Descomentada a linha, os três checks voltaram a passar com 0 falhas. Sem essa
+# mutação o teste passaria verde mesmo com o planner ignorando o índice.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
