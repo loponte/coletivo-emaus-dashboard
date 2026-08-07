@@ -162,7 +162,18 @@ $minPecas = ATACADO_MIN_PECAS_PEDIDO;
 $cte = "
 WITH agg AS (
   SELECT p.cliente_id AS cid, COUNT(*) AS total_pedidos, SUM(p.valor_total) AS total_gasto,
-         MAX(p.data_criacao) AS ultima_compra
+         MAX(p.data_criacao) AS ultima_compra,
+         /* Plano 204 — cidade/UF da entrega MAIS RECENTE da janela, de graça.
+            No SQLite, quando o GROUP BY tem exatamente UM min()/max(), as bare
+            columns saem da linha que produziu esse extremo — comportamento
+            documentado (sqlite.org/lang_select.html#bareagg), não padrão SQL.
+            É por isso que ele está anotado aqui: se um dia entrar um segundo
+            agregado min/max neste CTE, a garantia CAI e estas duas colunas
+            passam a ser lixo. Nesse caso troque por um JOIN explícito no pedido
+            de MAX(data_criacao). Zero custo hoje: o MAX já existia.
+            Serve para a coluna LOCAL parar de mostrar o CADASTRO (que diverge do
+            filtro em 15% das linhas — medido: 23 de 151 em São Paulo/90d). */
+         p.cidade AS cidade_entrega, p.estado AS estado_entrega
   FROM pedidos p
   WHERE p.cancelado = 0
     AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
@@ -321,6 +332,11 @@ $totais = [
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
 $selectCols = "
   c.id AS cliente_id, c.nome, c.email, c.tipo, c.cidade, c.estado,
+  /* Plano 204: a coluna LOCAL da tela usa ESTAS, não c.cidade/c.estado. O fallback
+     para o cadastro cobre o cliente que aparece na lista sem compra na janela
+     (busca e 'sem comprar há tempo' isentam o período — ver a nota da linha 234). */
+  COALESCE(agg.cidade_entrega, c.cidade) AS local_cidade,
+  COALESCE(agg.estado_entrega, c.estado) AS local_estado,
   (c.tipo = 'PJ') AS pessoa_juridica,
   (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecas}) AS atacado,
   COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
