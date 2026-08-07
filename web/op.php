@@ -43,10 +43,16 @@ header('Cache-Control: no-store, max-age=0');
 <body class="font-sans text-slate-200 antialiased min-h-screen grid place-items-start sm:place-items-center px-4 py-8">
   <main class="w-full max-w-md space-y-5">
     <div class="flex items-center gap-3">
-      <div class="grid place-items-center w-11 h-11 rounded-xl bg-ink-700 border border-line p-1.5">
+      <!-- FLEX, não `grid place-items-center`: o logo é MAIS ALTO que largo (634×987) e o
+           reset do Tailwind aplica `img { height:auto }`. Num grid, a linha implícita é
+           dimensionada pelo CONTEÚDO — ela virava 46.7px dentro de um container de 44px e o
+           "e" vazava embaixo. `max-h-full` não resolvia: os 100% resolvem contra a linha do
+           grid (46.7px), não contra o container. Em flex a altura é a do container, então o
+           max-* passa a valer. Medido: 20.6×32 dentro de 44×44, zero transbordo. -->
+      <div class="flex items-center justify-center w-11 h-11 rounded-xl bg-ink-700 border border-line p-1.5">
         <!-- Logo PRETO: o tema claro (plano 154) redefiniu ink-700 para #ffffff, então
              este container ficou BRANCO e o ícone branco sumiu dentro dele. -->
-        <img src="assets/logo-emaus-black.png" alt="Emaús" class="w-full h-full object-contain" />
+        <img src="assets/logo-emaus-black.png" alt="Emaús" class="max-h-full max-w-full w-auto" />
       </div>
       <div><p class="font-display font-bold text-white text-lg leading-tight">Ordem de Produção</p>
            <p class="text-xs text-slate-400 leading-tight">Confirmação de etapa</p></div>
