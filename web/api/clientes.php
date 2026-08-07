@@ -235,7 +235,17 @@ if ($inativoOnly) {
    e duas contagens divergentes na mesma tela é o defeito que o plano 160 já
    teve de consertar nesta aba. */
 if ($ufLista !== null || $cidadeLista !== null) {
-  $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pg WHERE pg.cliente_id = c.id AND pg.cancelado = 0 ";
+  /* Plano 204 — o EXISTS honra o período, igual ao modo `locais` (linhas 76-77).
+     Sem isto os dois blocos da MESMA tela discordavam: a tabela "Por localização"
+     dizia 31 clientes em São Paulo/30d e a lista abaixo dizia 35, porque o EXISTS
+     aceitava pedido de QUALQUER época e o `agg.cid IS NOT NULL` (linha 251) só exigia
+     compra na janela em QUALQUER lugar. Medido em 90d: 165 -> 151 clientes, e a
+     receita do card para de somar pedido entregue fora da cidade filtrada.
+     `:de`/`:ate` já estão em $params (linha 134) e já são bindados nos três
+     statements — o driver SQLite aceita o mesmo nome repetido. */
+  $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pg WHERE pg.cliente_id = c.id AND pg.cancelado = 0
+                               AND (:de IS NULL OR substr(pg.data_criacao,1,10) >= :de)
+                               AND (:ate IS NULL OR substr(pg.data_criacao,1,10) <= :ate) ";
   if ($ufLista !== null)     { $whereExtra .= " AND pg.estado = :ufl "; $params[':ufl'] = $ufLista; }
   if ($cidadeLista !== null) { $whereExtra .= " AND pg.cidade = :cidl "; $params[':cidl'] = $cidadeLista; }
   $whereExtra .= " ) ";
