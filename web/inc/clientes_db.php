@@ -75,6 +75,19 @@ function clientes_db(): ?PDO {
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
   ]);
+  /* Plano 206 — os defaults do SQLite não servem para um banco de 54 MB (13.755 páginas
+     de 4 KB). Medido, mesma carga (os 3 statements de api/clientes.php), cache do SO
+     quente: 0,561 s -> 0,468 s (−17 %).
+       cache_size negativo = KiB, não páginas: 64 MB de cache de página no lugar de 8 MB.
+       temp_store=MEMORY  = os TEMP B-TREE (todo CTE deste endpoint cria pelo menos 3:
+                            GROUP BY, DISTINCT, ORDER BY) param de escrever em DISCO.
+                            É de onde vem a maior parte do ganho em disco compartilhado.
+       mmap_size          = 256 MB: page read vira acesso a memória em vez de pread().
+     journal_mode NÃO é setado aqui de propósito — já é `wal` e é persistente no arquivo;
+     escrever nele numa conexão de leitura pediria lock. */
+  $pdo->exec('PRAGMA cache_size = -65536');
+  $pdo->exec('PRAGMA temp_store = MEMORY');
+  $pdo->exec('PRAGMA mmap_size = 268435456');
   return $pdo;
 }
 
