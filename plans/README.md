@@ -9,7 +9,78 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
-## 🆕 LOTE 203-207 — A aba Clientes: o filtro que travava e a lentidão (2026-08-07)
+## 🆕 LOTE 208-210 — Tamanho 16 no infantil + etapa concluída à mão conta a ficha (2026-08-10)
+
+Escritos contra o commit `5426527` (já **depois** do PR #51, que devolveu o
+apontamento por tamanho ao QR). Origem: dois pedidos do operador —
+
+1. **Processos**: ao concluir uma etapa **na mão**, mostrar *quanto tinha que fazer*
+   × *quanto fez*, como a OP mostra; e "sem número + concluir = fez o que a ficha pede".
+2. **Ficha infantil**: acrescentar o **16** depois do 14 — na ficha, na OP e em processos.
+
+**O que a investigação achou (e que muda o formato da entrega)**
+
+- A página chamada "Processos" (`painel.php`) é **100% leitura** — não tem botão de
+  concluir, nem arrastar. Quem marca etapa à mão é a aba **Produção da Ficha
+  Técnica** (`app-ficha.js:821`, `toggleEtapa`), em **um clique, sem registrar peça
+  nenhuma**. Por isso todo relatório mostra **0 feito** numa etapa pronta.
+- O PR #51 (2026-08-10) já resolveu isso… **só no JavaScript da tela do QR**
+  (`web/op.php`, `presumido()`). O kanban de Processos, na **mesma ficha**, continua
+  dizendo `0 de 100`. **As duas telas discordam** — é o que o plano 210 conserta,
+  promovendo a regra a função do servidor (`conta_da_etapa()` em `inc/etapas.php`).
+- A lista de 7 tamanhos está **copiada em 4 arquivos** que não se importam uns com os
+  outros, e há duas travas que quebram com 8: `api/ficha.php:312` (`$c > 6` descarta o
+  8º tamanho devolvendo **`ok:true`** — erro invisível) e `api/op.php:233`
+  (`count($qtds) !== 7`, que **desde o PR #51 está no caminho principal do QR** e daria
+  **422 no chão de fábrica** numa ficha infantil).
+- **A ficha impressa é o ponto difícil**: não é HTML, é a imagem
+  `assets/ficha_walk_2026v3_plate.png` (2480×3508) com a grade **desenhada em tinta**,
+  e o JS só posiciona números por cima em pixel absoluto. A caixa medida na arte é
+  x 917→1906 (990 px) e y 2294→2649 (356 px) — bate **ao pixel** com o `GRID` do
+  código — e **logo à direita já começam os rótulos "total:"**: não cabe uma 8ª coluna.
+
+**Decisão do operador (2026-08-10)**, tomada com as opções na mesa:
+
+- **Papel**: gerar uma **segunda placa** só do infantil, com 8 colunas no mesmo espaço
+  (passo de coluna 141,43 → 123,75 px), por script PHP-GD; o adulto fica com a placa de
+  7 **intocada** e o código escolhe pelo modelo. *(Já validado no planejamento: a placa
+  de 8 foi gerada e conferida a olho — bordas, divisores e o "total:" intactos.)*
+- **Marcar pronto**: abre uma caixa curta com `meta N · já feito M` e o campo já
+  preenchido; confirmar sem mexer = concluiu o que a ficha pede.
+
+**Ordem de execução & status**
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|------|-------|----------|--------|------------|--------|
+| 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | TODO |
+| 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | TODO |
+| 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | TODO |
+
+Valores de status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em uma linha) |
+REJEITADO (com a razão em uma linha).
+
+**Dependências**
+
+- **209 exige 208.** Sem ele, a tela infantil manda 8 células para `api/op.php` e o
+  servidor responde **422** — o encarregado não consegue apontar.
+- **210 é independente** dos outros dois e pode rodar em paralelo. Ele não encosta em
+  tamanho nenhum.
+
+**Achados considerados e NÃO transformados em plano**
+
+- `web/ficha-preview.html` tem uma cópia da linha de `<th>` com 7 colunas e ficaria
+  desatualizada. **Não vale plano**: o arquivo é órfão — `grep -rn "ficha-preview" web/`
+  não devolve nada. Se um dia voltar a ser usado, ou aplica-se o 209 nele, ou apaga-se.
+- `web/api/op.php` é público, sem login e sem CSRF, autorizado só pelo HMAC do QR
+  (`op_token_ok`). É **por desenho** e está documentado no próprio arquivo — não é
+  achado deste lote. Fica registrado para não ser "descoberto" de novo a cada auditoria.
+- As horizontais da grade na arte não são igualmente espaçadas (120/108/127 px) enquanto
+  o código usa `rh = 356/3` uniforme. A divergência é de ~5 px, **já existe hoje** e
+  nunca incomodou. Consertar exigiria mexer na arte do adulto — não compensa.
+
+---
+
+## LOTE 203-207 — A aba Clientes: o filtro que travava e a lentidão (2026-08-07)
 
 Escritos contra o commit `461706b`. Origem: o operador relatou, com prints, que
 clicar numa **cidade** na aba Gestão → Clientes cria o chip de filtro e a lista
