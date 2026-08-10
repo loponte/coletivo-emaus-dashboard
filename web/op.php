@@ -173,7 +173,7 @@ header('Cache-Control: no-store, max-age=0');
       $('qtd-wrap').classList.remove('hidden');
 
       const meta    = metaTotal();
-      const feito   = feitoSetor(selSetor);
+      const feito   = contaSetor(selSetor);
       const semMeta = OPDATA?.meta?.origem === 'corte' && selSetor !== 'corte' && meta === 0;
 
       // dica de contexto
@@ -213,6 +213,9 @@ header('Cache-Control: no-store, max-age=0');
       $('grade').innerHTML = `
         ${ref ? `<p class="text-[11px] text-slate-500">Grade da ficha (referência): ${esc(ref)}</p>` : ''}
         <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">${celulas}</div>
+        ${presumido(selSetor) ? `<p class="text-[11px] text-slate-400">Setor concluído sem lançar tamanho — estamos contando a grade da
+           ficha (${esc(ref)}) como feita. Só mexa aqui se o real foi outro: o que você gravar passa a valer no lugar da ficha,
+           então escreva TODOS os tamanhos, não só o que mudou.</p>` : ''}
         ${resto > 0 ? `<p class="text-[11px] text-slate-500">+ ${resto} lançadas sem separação por tamanho (contam no total)</p>` : ''}
         <p id="qtd-falta" class="text-[11px] text-slate-500"></p>`;
 
@@ -242,7 +245,28 @@ header('Cache-Control: no-store, max-age=0');
     // Esse resíduo continua contando no total do setor, mas não cabe em célula
     // nenhuma. Mostramos como leitura para o total na tela bater com o do painel.
     function residuo(etapa) {
-      return Math.max(0, feitoSetor(etapa) - feitoTams(etapa).reduce((a, b) => a + b, 0));
+      return Math.max(0, feitoSetor(etapa) - tamsConta(etapa).reduce((a, b) => a + b, 0));
+    }
+
+    // Decisão do operador (2026-08-10): etapa marcada como CONCLUÍDA sem NENHUM
+    // tamanho lançado = fez o que a ficha pede — "concluiu o número que está lá".
+    // É o caso das etapas que marcamos à mão antes do QR voltar a separar por
+    // tamanho. Basta alguém lançar um tamanho de verdade e a presunção cai.
+    function presumido(etapa) {
+      return !!OPDATA?.etapas?.[etapa]?.done
+        && !feitoTams(etapa).some((n) => n > 0)
+        && metaTams().some((n) => n > 0);
+    }
+
+    /** o que CONTA no setor, por tamanho: o lançado — ou a ficha, quando presumido. */
+    function tamsConta(etapa) {
+      return presumido(etapa) ? metaTams() : feitoTams(etapa);
+    }
+
+    /** o total que a tela conta no setor: o que conta por tamanho + o resíduo.
+        Peça lançada sem tamanho acima da ficha continua somando: nada se perde. */
+    function contaSetor(etapa) {
+      return tamsConta(etapa).reduce((a, b) => a + b, 0) + residuo(etapa);
     }
 
     /** o que o encarregado digitou em cada célula (absoluto, não delta). */
@@ -272,7 +296,11 @@ header('Cache-Control: no-store, max-age=0');
       const d = delta();
       $('qtd-total').textContent = d === 0 ? 'sem alteração' : (d > 0 ? `+${d}` : String(d));
       const meta  = metaTotal();
-      const falta = meta > 0 ? meta - lerQtd() : 0;
+      // com a presunção em pé (célula vazia, setor concluído), o que "falta" se
+      // mede contra o que a tela conta — senão diz "faltam 80" logo embaixo de
+      // "estamos contando a grade da ficha como feita".
+      const feito = d === 0 && presumido(selSetor) ? contaSetor(selSetor) : lerQtd();
+      const falta = meta > 0 ? meta - feito : 0;
       const el = $('qtd-falta');
       if (el) el.textContent = meta <= 0 ? ''
         : (falta > 0 ? `faltam ${falta} para a meta` : (falta < 0 ? `${-falta} acima da meta` : 'meta atingida'));
@@ -280,6 +308,11 @@ header('Cache-Control: no-store, max-age=0');
 
     // Plano 109: excedente de corte. A meta dos OUTROS setores continua sendo a
     // da ficha — o excedente é aviso, nunca é somado à meta de ninguém.
+    // 2026-08-10: mostra PEDIDO × CORTE e quanto sobra em cada tamanho. O gatilho
+    // segue sendo o total vindo do backend (é ele que sabe se a meta veio da
+    // ficha); o por-tamanho sai daqui, de `meta.grade` × o que o Corte lançou.
+    // Corte lançado só no balde sem tamanho não lista tamanho nenhum — o alvo
+    // daquele índice é sempre 0 e listar viraria "a mais" falso em toda ficha.
     function drawExcedente() {
       const ex = Number(OPDATA?.excedente?.total ?? 0);
       const box = $('excedente');
@@ -287,9 +320,19 @@ header('Cache-Control: no-store, max-age=0');
       box.className = 'text-sm rounded-xl px-3 py-2 text-brand-amber';
       box.style.background = 'rgba(245,158,11,.12)';
       box.style.border = '1px solid rgba(245,158,11,.35)';
-      box.textContent = selSetor === 'corte'
+
+      const alvo  = metaTams();
+      const corte = feitoTams('corte');
+      const aMais = TAMANHOS
+        .map((rot, c) => ({ rot, n: (corte[c] || 0) - (alvo[c] || 0) }))
+        .filter((l) => l.n > 0)
+        .map((l) => `${esc(l.rot)} +${l.n}`).join(', ');
+
+      box.innerHTML = `<span>${selSetor === 'corte'
         ? `Você cortou ${ex} peça${ex > 1 ? 's' : ''} além da meta da ficha. Está registrado.`
-        : `O Corte fez ${ex} peça${ex > 1 ? 's' : ''} a mais. Sua meta continua a da ficha.`;
+        : `O Corte fez ${ex} peça${ex > 1 ? 's' : ''} a mais. Sua meta continua a da ficha.`}</span>
+        <span class="block text-[11px] mt-1 tabular-nums">Pedido ${metaTotal()} · Corte ${contaSetor('corte')}`
+        + `${aMais ? ` — a mais: ${aMais}` : ''}</span>`;
       box.classList.remove('hidden');
     }
 
@@ -302,7 +345,10 @@ header('Cache-Control: no-store, max-age=0');
     /** `recebidoTams` (opcional) = array por tamanho a considerar; sem ele, usa o salvo. */
     function confereNumeros(recebidoTams) {
       const esperadoTams = metaTams();
-      const tams = recebidoTams == null ? feitoTams(ETAPA_FINAL) : recebidoTams;
+      const usaSalvo = recebidoTams == null;
+      // sem argumento é o que está salvo — ou a grade da ficha, quando a etapa
+      // foi concluída sem ninguém lançar tamanho (o operador marcou à mão).
+      const tams = usaSalvo ? tamsConta(ETAPA_FINAL) : recebidoTams;
       // o balde sem tamanho (lançado entre 21/07 e 10/08) não cabe em linha nenhuma,
       // mas é peça recebida de verdade — entra no total para não virar falso faltante.
       const resto    = residuo(ETAPA_FINAL);
@@ -310,6 +356,7 @@ header('Cache-Control: no-store, max-age=0');
       const recebido = tams.reduce((a, b) => a + b, 0) + resto;
       return {
         esperado, recebido, dif: recebido - esperado, resto,
+        presumido: usaSalvo && presumido(ETAPA_FINAL),
         linhas: TAMANHOS.map((rot, c) => ({
           rot, esperado: esperadoTams[c] || 0, recebido: tams[c] || 0,
           dif: (tams[c] || 0) - (esperadoTams[c] || 0),
@@ -328,6 +375,7 @@ header('Cache-Control: no-store, max-age=0');
           <span class="flex-1 tabular-nums text-slate-400">${l.recebido} de ${l.esperado}</span>
           <span class="w-14 text-right tabular-nums font-semibold ${cor(l.dif)}">${esc(sinal(l.dif))}</span>
         </div>`).join('')}
+        ${n.presumido ? '<p class="text-[11px] text-slate-400">Etapa concluída sem lançar tamanho — contando a grade da ficha como feita.</p>' : ''}
         ${n.resto > 0 ? `<p class="text-[11px] text-slate-500">+ ${n.resto} sem separação por tamanho</p>` : ''}
         <div class="flex items-center gap-3 text-sm border-t border-white/10 mt-1 pt-1">
           <span class="w-12 shrink-0 font-semibold text-slate-300">Total</span>
@@ -348,7 +396,8 @@ header('Cache-Control: no-store, max-age=0');
         v.className = 'text-sm rounded-xl px-3 py-2 text-slate-300';
         v.style.background = 'rgba(148,163,184,.12)';
         v.style.border = '1px solid rgba(148,163,184,.35)';
-        v.textContent = `Total confere. ${n.resto} peça(s) foram lançadas sem tamanho, `
+        v.textContent = `${n.dif === 0 ? 'Total confere.' : `Sobram ${n.dif} peça(s) no total.`} `
+          + `${n.resto} peça(s) foram lançadas sem tamanho, `
           + 'então a conferência por tamanho fica incompleta — confira a caixa na mão.';
         v.classList.remove('hidden');
         return;
