@@ -226,9 +226,10 @@ if ($method === 'POST') {
                 'produzido' => $produzido, 'totais' => op_totais($produzido)]);
     }
 
-    // ---- forma LEGADA: qtds:[7] por tamanho. A página do QR é PÚBLICA e sem
-    //      versionamento de asset — um celular com a versão antiga em cache continua
-    //      mandando este formato. Mantida para não dar 422 no chão de fábrica.
+    // ---- forma POR TAMANHO: qtds:[7], uma coluna por tamanho da grade.
+    //      Voltou a ser a forma usada pela página do QR (2026-08-10): o encarregado
+    //      lança quantas peças de CADA tamanho passaram pelo setor. Também é o que
+    //      um celular com a versão antiga em cache manda — os dois casos caem aqui.
     if (!is_array($qtds) || count($qtds) !== OP_GRID_COLS) json_out(['ok' => false, 'message' => 'Quantidades inválidas.'], 422);
 
     // valida ANTES de gravar qualquer coisa (nada de gravação parcial)
@@ -242,6 +243,21 @@ if ($method === 'POST') {
     }
     if (array_sum(array_map('abs', $limpo)) === 0) json_out(['ok' => false, 'message' => 'Informe ao menos uma quantidade.'], 422);
 
+    // PISO 0 NO SERVIDOR, POR TAMANHO: tirar não pode deixar um tamanho negativo.
+    // O caminho do total já tinha essa trava; aqui faltava — o único freio era o
+    // atributo `min` do input, que um POST forjado (ou um cache velho) fura.
+    // Soma todas as linhas do tamanho: é o número que o encarregado vê na célula.
+    $q = db()->prepare('SELECT tamanho, COALESCE(SUM(qtd),0) AS q FROM producao_apontamentos
+                        WHERE ficha_id=? AND etapa=? GROUP BY tamanho');
+    $q->execute([$id, $etapa]);
+    $atual = [];
+    foreach ($q->fetchAll() as $r) $atual[(int)$r['tamanho']] = (int)$r['q'];
+    foreach ($limpo as $c => $n) {
+      $tem = $atual[(int)$c] ?? 0;
+      if ($n < 0 && $tem + $n < 0) $limpo[$c] = -$tem;   // no máximo zera o tamanho
+    }
+    if (array_sum(array_map('abs', $limpo)) === 0) json_out(['ok' => false, 'message' => 'Nada a alterar.'], 422);
+
     $gravados = 0;
     foreach ($limpo as $c => $n) {
       if ($n === 0) continue;
@@ -250,9 +266,10 @@ if ($method === 'POST') {
     }
 
     audit('op_apontar', $enc, "$id $etapa linha=$linha total=" . array_sum($limpo));
+    $produzido = op_produzido($id);
     json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc,
               'lancamentos' => $gravados, 'total' => array_sum($limpo),
-              'produzido' => op_produzido($id)]);
+              'produzido' => $produzido, 'totais' => op_totais($produzido)]);
   }
 
   $id    = (string)($b['id'] ?? '');

@@ -124,6 +124,33 @@ check "Walk (ficha nova) confirma 'finalizado' -> status continua aberta" "$(g "
 CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/op.php?action=info&id=E&t=deadbeef")
 check "token invalido -> 403" "$CODE" "403"
 
+# --- apontamento POR TAMANHO (2026-08-10): o QR voltou a lançar qtds[7] ---
+ap() { # etapa, json de qtds -> grava e deixa a resposta em $J
+  curl -s "http://127.0.0.1:$PORT/api/op.php" -o "$J" -X POST -H 'Content-Type: application/json' \
+    -d '{"action":"apontar","id":"E","t":"'"$TE"'","etapa":"'"$1"'","encarregado":"Fulano da Silva","linha":0,"qtds":'"$2"'}'
+}
+# 11. Grava separado por tamanho e devolve `totais` — a tela do QR depende desse campo
+#     para a mensagem de sucesso (antes o caminho por tamanho não o devolvia).
+# PHP serializa as chaves de tamanho ora como lista, ora como objeto (depende de
+# haver buraco na numeração) — o helper lê os dois, igual ao Object.keys da tela.
+# `g` roda eval(), então nada de atribuição: TAM é uma expressão que acha a quantidade
+# do tamanho C na etapa corte, aceitando lista OU objeto (PHP serializa dos dois jeitos,
+# depende de haver buraco na numeração das chaves) — igual ao Object.keys da tela.
+TAM="(lambda v:(lambda x,c:(x[c] if isinstance(x,list) else x.get(str(c),0)))((v if isinstance(v,list) else list(v.values()))[0],C))(d['produzido']['corte'])"
+ap corte '[5,3,0,0,0,0,0]'
+check "apontar por tamanho -> soma no total do setor" "$(g "d['totais']['corte']")" "8"
+check "apontar por tamanho -> devolve produzido separado" \
+  "$(g "(${TAM//C/0}, ${TAM//C/1})")" "(5, 3)"
+# 12. Corrigir pra menos é o jeito de consertar: baixa só o tamanho mexido.
+ap corte '[-2,0,0,0,0,0,0]'
+check "corrigir pra menos abaixa so o tamanho mexido" \
+  "$(g "(${TAM//C/0}, d['totais']['corte'])")" "(3, 6)"
+# 13. PISO 0: tirar mais do que existe zera o tamanho, não deixa negativo. O `min` do
+#     input não protege — um POST forjado ou um celular com cache velho fura.
+ap corte '[-99,0,0,0,0,0,0]'
+check "tirar demais zera o tamanho (nao fica negativo)" \
+  "$(g "(${TAM//C/0}, d['totais']['corte'])")" "(0, 3)"
+
 if [ "$falhas" -eq 0 ]; then
   echo "OK: $total/$total"
 else

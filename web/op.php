@@ -181,25 +181,35 @@ header('Cache-Control: no-store, max-age=0');
         $('qtd-hint').textContent = meta > 0 ? `meta ${meta} · já feito ${feito}` : `já feito ${feito}`;
       }
 
-      // sem separação por tamanho o seletor de linha perdeu o sentido (o encarregado
-      // não tem como saber a que linha da grade o lote pertence) → sempre linha 0.
+      // o seletor de linha segue oculto: o encarregado não tem como saber a que linha
+      // da grade o lote pertence. As células somam as linhas na leitura e gravam na 0.
       $('linha-wrap').classList.add('hidden');
       LINHA = 0;
 
-      // O campo guarda o TOTAL JÁ SALVO do setor (decisão do operador 2026-07-21):
-      // o encarregado vê o número que está lá, edita pro certo e confirma. Baixar o
-      // número É a correção — por isso não existe mais "adicionar/tirar".
-      // Por baixo continua sendo gravada a DIFERENÇA (append-only): preserva o
+      // Uma célula POR TAMANHO (decisão do operador 2026-08-10): o encarregado lança
+      // quantas peças de cada tamanho passaram pelo setor, e o total é a soma.
+      // Os rótulos vêm do backend — grade adulto mostra letra (PP…XG2), infantil
+      // mostra número (2…14). Cada célula guarda o QUE JÁ ESTÁ SALVO naquele tamanho:
+      // ele vê o número, edita pro certo e confirma. Baixar o número É a correção.
+      // Por baixo grava-se a DIFERENÇA de cada tamanho (append-only): preserva o
       // histórico de quem/quando mudou e evita um encarregado sobrescrever o outro.
-      const ref = gradeRef();
+      const ref   = gradeRef();
+      const salvo = feitoTams(selSetor);
+      const resto = residuo(selSetor);
+      const celulas = TAMANHOS.map((rot, c) => `
+        <div>
+          <label class="block text-center text-[11px] font-semibold text-slate-400 mb-1"
+                 for="qtd-${c}">${esc(rot)}</label>
+          <input type="number" inputmode="numeric" min="0" max="2000" step="1"
+                 class="inp qtd-inp text-center px-1" id="qtd-${c}" data-col="${c}"
+                 value="${salvo[c] || 0}"
+                 aria-label="Peças do tamanho ${esc(rot)} produzidas neste setor" />
+        </div>`).join('');
+
       $('grade').innerHTML = `
         ${ref ? `<p class="text-[11px] text-slate-500">Grade da ficha (referência): ${esc(ref)}</p>` : ''}
-        <div class="flex items-center gap-3">
-          <span class="w-12 shrink-0 text-sm font-semibold text-slate-300">Total</span>
-          <input type="number" inputmode="numeric" min="0" max="20000" step="1"
-                 class="inp qtd-inp" id="qtd-uno" value="${feito}"
-                 aria-label="Total de peças produzidas neste setor" />
-        </div>
+        <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">${celulas}</div>
+        ${resto > 0 ? `<p class="text-[11px] text-slate-500">+ ${resto} lançadas sem separação por tamanho (contam no total)</p>` : ''}
         <p id="qtd-falta" class="text-[11px] text-slate-500"></p>`;
 
       document.querySelectorAll('.qtd-inp').forEach((i) => i.addEventListener('input', () => {
@@ -211,15 +221,48 @@ header('Cache-Control: no-store, max-age=0');
       drawConfere();     // Plano 110
     }
 
-    /** valor do campo = o TOTAL que o setor passa a ter (absoluto, não delta). */
-    function lerQtd() {
-      const i = $('qtd-uno');
-      const n = i ? parseInt(i.value, 10) : NaN;
-      return Number.isFinite(n) && n >= 0 ? n : 0;
+    /** o que já está salvo no setor, POR TAMANHO (soma as linhas da grade). */
+    function feitoTams(etapa) {
+      const linhas = OPDATA?.produzido?.[etapa] || {};
+      const out = TAMANHOS.map(() => 0);
+      Object.keys(linhas).forEach((l) => {
+        Object.keys(linhas[l] || {}).forEach((c) => {
+          const i = Number(c);
+          if (i >= 0 && i < out.length) out[i] += Number(linhas[l][c] ?? 0);
+        });
+      });
+      return out;
     }
 
-    /** o que será GRAVADO: a diferença entre o que ele digitou e o que já estava salvo. */
-    function delta() { return lerQtd() - feitoSetor(selSetor); }
+    // Entre 21/07 e 10/08 o QR gravou só o TOTAL, num balde sem tamanho (coluna -1).
+    // Esse resíduo continua contando no total do setor, mas não cabe em célula
+    // nenhuma. Mostramos como leitura para o total na tela bater com o do painel.
+    function residuo(etapa) {
+      return Math.max(0, feitoSetor(etapa) - feitoTams(etapa).reduce((a, b) => a + b, 0));
+    }
+
+    /** o que o encarregado digitou em cada célula (absoluto, não delta). */
+    function lerTams() {
+      return TAMANHOS.map((_, c) => {
+        const i = $('qtd-' + c);
+        const n = i ? parseInt(i.value, 10) : NaN;
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+      });
+    }
+
+    /** valor do campo = o TOTAL que o setor passa a ter (absoluto, não delta). */
+    function lerQtd() {
+      return lerTams().reduce((a, b) => a + b, 0) + residuo(selSetor);
+    }
+
+    /** o que será GRAVADO: a diferença de CADA tamanho contra o que já estava salvo. */
+    function deltaTams() {
+      const salvo = feitoTams(selSetor);
+      return lerTams().map((n, c) => n - (salvo[c] || 0));
+    }
+
+    /** o mesmo, somado — é o que a tela mostra como "+N / −N". */
+    function delta() { return deltaTams().reduce((a, b) => a + b, 0); }
 
     function recalcTotal() {
       const d = delta();
@@ -365,8 +408,9 @@ header('Cache-Control: no-store, max-age=0');
       if (selEnc.length < 2) return showMsg('Escreva seu nome para confirmar.');
       try { localStorage.setItem('op_enc_nome', selEnc); } catch (_) {}
 
-      // o campo é o TOTAL; gravamos a diferença contra o que já estava salvo
-      const enviar = delta();
+      // cada célula é o TOTAL daquele tamanho; gravamos a diferença de cada uma
+      const enviar = deltaTams();
+      const mudou  = enviar.some((n) => n !== 0);
       const obs    = $('obs').value;
       $('confirmar').disabled = true;
 
@@ -377,8 +421,8 @@ header('Cache-Control: no-store, max-age=0');
       // 2) grava a diferença, se o número mudou. Sem alteração é válido: o
       //    encarregado pode só estar marcando que a peça chegou nele.
       let apontou = null;
-      if (enviar !== 0) {
-        apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, qtd: enviar, obs });
+      if (mudou) {
+        apontou = await api('POST', 'api/op.php', { action: 'apontar', id: ID, t: T, etapa: selSetor, encarregado: selEnc, qtds: enviar, linha: LINHA, obs });
         if (!apontou.ok) {
           showMsg((apontou.message || 'Erro ao lançar a quantidade.') + ' A chegada foi registrada.');
           $('confirmar').disabled = false;
