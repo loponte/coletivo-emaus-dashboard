@@ -2,7 +2,7 @@
 // As funções vivem inline num <script> do PHP; aqui replicamos as 4 puras e
 // travamos o que quebra em silêncio: o resíduo do balde sem tamanho (coluna -1)
 // gravado entre 21/07 e 10/08, que conta no total mas não cabe em célula nenhuma.
-// Rodar: node web/tests/test_op_por_tamanho.mjs
+// Rodar: node deploy/test-op-por-tamanho.mjs
 import assert from 'node:assert/strict';
 
 const TAMANHOS = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XG2'];
@@ -74,4 +74,36 @@ const deltaTams = (prod, etapa, digitado) => {
   assert.equal(deltaTams({}, 'corte', TAMANHOS.map(() => 0)).length, 7);
 }
 
-console.log('ok: grade por tamanho do QR (6 casos)');
+// --- veredito da conferência do estoque (Plano 110, revisto 2026-08-10) ---
+// Réplica da decisão de pintaConfere: por tamanho E total, com a ressalva do balde
+// sem tamanho. É ramificada — é onde erro passa despercebido.
+const veredito = (metaT, recebT, resto) => {
+  const linhas = metaT.map((m, c) => ({ esperado: m, recebido: recebT[c], dif: recebT[c] - m }))
+                      .filter((l) => l.esperado > 0 || l.recebido > 0);
+  const trocados = linhas.filter((l) => l.dif !== 0);
+  const dif      = recebT.reduce((a, b) => a + b, 0) + resto - metaT.reduce((a, b) => a + b, 0);
+  const faltando = trocados.reduce((s, l) => s + (l.dif < 0 ? -l.dif : 0), 0);
+  if (resto > 0 && dif >= 0 && faltando <= resto) return 'incompleto';
+  if (dif === 0 && trocados.length === 0) return 'confere';
+  return 'divergencia';
+};
+const META = [10, 10, 10, 0, 0, 0, 0];
+
+// 7) tudo certo bate
+assert.equal(veredito(META, [10, 10, 10, 0, 0, 0, 0], 0), 'confere');
+
+// 8) O CASO QUE O TOTAL x TOTAL NÃO PEGAVA: 2 P a menos + 2 M a mais.
+//    Total fecha em 30, mas é caixa errada saindo pro cliente.
+assert.equal(veredito(META, [10, 8, 12, 0, 0, 0, 0], 0), 'divergencia');
+
+// 9) falta de verdade
+assert.equal(veredito(META, [10, 10, 5, 0, 0, 0, 0], 0), 'divergencia');
+
+// 10) resíduo cobre o buraco → "incompleto", NÃO falso faltante. As 18 peças sem
+//     tamanho podem ser justamente os P e M que a conferência não vê.
+assert.equal(veredito(META, [10, 2, 0, 0, 0, 0, 0], 18), 'incompleto');
+
+// 11) o resíduo NÃO pode engolir divergência real: falta maior do que ele acusa.
+assert.equal(veredito(META, [0, 2, 0, 0, 0, 0, 0], 18), 'divergencia');
+
+console.log('ok: grade por tamanho do QR + veredito da conferência (11 casos)');

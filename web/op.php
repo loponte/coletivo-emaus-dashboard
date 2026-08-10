@@ -149,16 +149,20 @@ header('Cache-Control: no-store, max-age=0');
     function metaTotal()        { return Number(OPDATA?.meta?.total ?? 0); }
     function feitoSetor(etapa)  { return Number(OPDATA?.totais?.[etapa] ?? 0); }
 
-    /** "PP 10 · P 20 · M 30" — a grade da ficha achatada (soma as 2 linhas). */
-    function gradeRef() {
+    /** a meta POR TAMANHO — a grade da ficha achatada (soma as 2 linhas). */
+    function metaTams() {
       const g = OPDATA?.meta?.grade || {};
-      const partes = [];
-      TAMANHOS.forEach((rot, c) => {
+      return TAMANHOS.map((_, c) => {
         let soma = 0;
         Object.keys(g).forEach((l) => { soma += Number(g[l]?.[c] ?? 0); });
-        if (soma > 0) partes.push(`${rot} ${soma}`);
+        return soma;
       });
-      return partes.join(' · ');
+    }
+
+    /** "PP 10 · P 20 · M 30" — a mesma meta, em texto de uma linha. */
+    function gradeRef() {
+      return metaTams().map((n, c) => (n > 0 ? `${TAMANHOS[c]} ${n}` : null))
+                       .filter(Boolean).join(' · ');
     }
 
     function drawGrade() {
@@ -289,29 +293,68 @@ header('Cache-Control: no-store, max-age=0');
       box.classList.remove('hidden');
     }
 
-    // Plano 110 (revisto 2026-07-21): a conferência do estoque vira TOTAL × TOTAL.
-    // Sem separação por tamanho no QR, comparar por tamanho acusaria a ficha inteira
-    // como faltante. A referência continua sendo a META (grade da ficha, ou o que o
-    // Corte definiu no produto Emaús) — só que somada. A grade aparece como leitura.
-    /** `recebidoAbs` (opcional) = total recebido a considerar; sem ele, usa o salvo. */
-    function confereNumeros(recebidoAbs) {
+    // Plano 110 (revisto 2026-08-10): a conferência confere POR TAMANHO **e** no total.
+    // Ela virou total × total em 21/07 só porque o QR tinha deixado de separar por
+    // tamanho — voltando a separação, a comparação por tamanho volta a fazer sentido
+    // e é ela que mostra ONDE falta (2 P a menos e 2 M a mais dão total certo).
+    // A referência continua sendo a META: grade da ficha, ou o que o Corte definiu no
+    // produto Emaús.
+    /** `recebidoTams` (opcional) = array por tamanho a considerar; sem ele, usa o salvo. */
+    function confereNumeros(recebidoTams) {
+      const esperadoTams = metaTams();
+      const tams = recebidoTams == null ? feitoTams(ETAPA_FINAL) : recebidoTams;
+      // o balde sem tamanho (lançado entre 21/07 e 10/08) não cabe em linha nenhuma,
+      // mas é peça recebida de verdade — entra no total para não virar falso faltante.
+      const resto    = residuo(ETAPA_FINAL);
       const esperado = metaTotal();
-      const recebido = recebidoAbs == null ? feitoSetor(ETAPA_FINAL) : recebidoAbs;
-      return { esperado, recebido, dif: recebido - esperado };
+      const recebido = tams.reduce((a, b) => a + b, 0) + resto;
+      return {
+        esperado, recebido, dif: recebido - esperado, resto,
+        linhas: TAMANHOS.map((rot, c) => ({
+          rot, esperado: esperadoTams[c] || 0, recebido: tams[c] || 0,
+          dif: (tams[c] || 0) - (esperadoTams[c] || 0),
+        })),
+      };
     }
 
     function pintaConfere(n) {
-      const cor   = n.dif === 0 ? 'text-emerald-400' : (n.dif < 0 ? 'text-brand-red' : 'text-brand-amber');
-      const sinal = n.dif === 0 ? 'ok' : (n.dif > 0 ? `+${n.dif}` : String(n.dif));
-      const ref   = gradeRef();
-      $('confere').innerHTML = `<div class="flex items-center gap-3 text-sm">
+      const cor   = (d) => d === 0 ? 'text-emerald-400' : (d < 0 ? 'text-brand-red' : 'text-brand-amber');
+      const sinal = (d) => d === 0 ? 'ok' : (d > 0 ? `+${d}` : String(d));
+      // some com o tamanho que não tem meta nem recebido — sujaria a lista com zeros
+      const linhas = n.linhas.filter((l) => l.esperado > 0 || l.recebido > 0);
+      $('confere').innerHTML = `
+        ${linhas.map((l) => `<div class="flex items-center gap-3 text-sm">
+          <span class="w-12 shrink-0 font-semibold text-slate-300">${esc(l.rot)}</span>
+          <span class="flex-1 tabular-nums text-slate-400">${l.recebido} de ${l.esperado}</span>
+          <span class="w-14 text-right tabular-nums font-semibold ${cor(l.dif)}">${esc(sinal(l.dif))}</span>
+        </div>`).join('')}
+        ${n.resto > 0 ? `<p class="text-[11px] text-slate-500">+ ${n.resto} sem separação por tamanho</p>` : ''}
+        <div class="flex items-center gap-3 text-sm border-t border-white/10 mt-1 pt-1">
           <span class="w-12 shrink-0 font-semibold text-slate-300">Total</span>
           <span class="flex-1 tabular-nums text-slate-400">${n.recebido} de ${n.esperado}</span>
-          <span class="w-14 text-right tabular-nums font-semibold ${cor}">${esc(sinal)}</span>
-        </div>${ref ? `<p class="text-[11px] text-slate-500 pt-1">Grade da ficha: ${esc(ref)}</p>` : ''}`;
+          <span class="w-14 text-right tabular-nums font-semibold ${cor(n.dif)}">${esc(sinal(n.dif))}</span>
+        </div>`;
 
+      // "confere" exige total certo E cada tamanho certo: 2 P a menos com 2 M a mais
+      // fecha o total e continua sendo caixa errada saindo pro cliente.
+      const trocados = linhas.filter((l) => l.dif !== 0);
       const v = $('confere-veredito');
-      if (n.dif === 0) {
+
+      // Peça lançada no balde sem tamanho (21/07 a 10/08) existe de verdade — só não
+      // se sabe de qual tamanho é. Enquanto ela cobrir o que falta, apontar "P -8" é
+      // falso faltante: a peça pode ser exatamente aquele P. Diz o que se sabe.
+      const faltando = trocados.reduce((s, l) => s + (l.dif < 0 ? -l.dif : 0), 0);
+      if (n.resto > 0 && n.dif >= 0 && faltando <= n.resto) {
+        v.className = 'text-sm rounded-xl px-3 py-2 text-slate-300';
+        v.style.background = 'rgba(148,163,184,.12)';
+        v.style.border = '1px solid rgba(148,163,184,.35)';
+        v.textContent = `Total confere. ${n.resto} peça(s) foram lançadas sem tamanho, `
+          + 'então a conferência por tamanho fica incompleta — confira a caixa na mão.';
+        v.classList.remove('hidden');
+        return;
+      }
+
+      if (n.dif === 0 && trocados.length === 0) {
         v.className = 'text-sm rounded-xl px-3 py-2 text-emerald-400';
         v.style.background = 'rgba(16,185,129,.12)';
         v.style.border = '1px solid rgba(16,185,129,.35)';
@@ -320,9 +363,13 @@ header('Cache-Control: no-store, max-age=0');
         v.className = 'text-sm rounded-xl px-3 py-2 text-brand-amber';
         v.style.background = 'rgba(245,158,11,.12)';
         v.style.border = '1px solid rgba(245,158,11,.35)';
-        v.textContent = n.dif < 0
-          ? `Divergência: faltam ${-n.dif} peça(s). Anote o motivo na observação antes de confirmar.`
-          : `Divergência: sobram ${n.dif} peça(s). Anote o motivo na observação antes de confirmar.`;
+        const porTam = trocados
+          .map((l) => `${l.rot} ${l.dif > 0 ? `+${l.dif}` : l.dif}`).join(', ');
+        const cabeca = n.dif === 0
+          ? `Divergência nos tamanhos (o total fecha): ${porTam}.`
+          : (n.dif < 0 ? `Divergência: faltam ${-n.dif} peça(s)` : `Divergência: sobram ${n.dif} peça(s)`)
+            + (porTam ? ` — ${porTam}.` : '.');
+        v.textContent = `${cabeca} Anote o motivo na observação antes de confirmar.`;
       }
       v.classList.remove('hidden');
     }
@@ -336,7 +383,7 @@ header('Cache-Control: no-store, max-age=0');
       const tit = $('confere-titulo');
       if (tit) tit.textContent = ETAPA_FINAL === 'envio' ? 'Conferência do envio' : 'Conferência do estoque';
 
-      const n = confereNumeros(0);
+      const n = confereNumeros();   // sem argumento = o que já está salvo no setor
       if (n.esperado === 0 && n.recebido === 0) {
         $('confere').innerHTML = '<p class="text-sm text-slate-500">Sem quantidade lançada ainda nesta ficha.</p>';
         $('confere-veredito').className = 'hidden';
@@ -345,10 +392,10 @@ header('Cache-Control: no-store, max-age=0');
       pintaConfere(n);
     }
 
-    // prévia — o campo já É o total recebido, então a divergência reage direto
-    // ao que a Milena digita, sem somar nada.
+    // prévia — as células já SÃO o recebido por tamanho, então a divergência reage
+    // direto ao que a Milena digita, sem somar nada.
     function drawConferePrevia() {
-      const n = confereNumeros(lerQtd());
+      const n = confereNumeros(lerTams());
       if (n.esperado === 0 && n.recebido === 0) return;
       pintaConfere(n);
     }
