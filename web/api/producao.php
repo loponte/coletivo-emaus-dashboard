@@ -184,6 +184,12 @@ if (($_GET['resumo'] ?? '') === '1') {
 
   $emProducao = 0; $atrasadas = 0; $finalizadasHoje = 0; $pecasEmProducao = 0;
   $metaDia = array_fill_keys(PROD_ETAPAS_QTD, 0);
+  // Plano 212: a tela Processos deixou de mostrar a meta RATEADA por dia e passou a
+  // mostrar o total: quanto cada setor já fez, contra o total de peças de todas as
+  // fichas em aberto. `meta_dia` continua sendo devolvido — nada mais o consome hoje,
+  // mas ele é a base do rateio e sair daqui é decisão de outro plano.
+  $metaSetor  = array_fill_keys(PROD_ETAPAS_QTD, 0);
+  $feitoSetor = array_fill_keys(PROD_ETAPAS_QTD, 0);
   $mapa    = array_fill_keys(PROD_COLUNAS, []);
   $abertos = [];
   $concluidas = [];   // fichas que chegaram no Estoque — viram a coluna Estoque + o arquivo
@@ -240,6 +246,15 @@ if (($_GET['resumo'] ?? '') === '1') {
     // desmarca e remarca — e sem esta tradução ela sumiria do kanban.
     $coluna = $etapaAtual ?? 'corte';
     if ($coluna === 'estoque' || $coluna === 'envio') $coluna = 'fim';
+
+    // Plano 212: meta TOTAL por setor. Só etapa que EXISTE nesta ficha — sem o filtro,
+    // toda ficha Emaús somaria meta para 'envio' (e a Walk para 'estoque'), criando um
+    // setor fantasma que nunca fecha. Mesmo filtro que o rateio já usa mais abaixo.
+    foreach (array_keys(etapas_da_ficha($payload)) as $e) {
+      if (!in_array($e, PROD_ETAPAS_QTD, true)) continue;   // 'finalizado' é marco, não produção
+      $metaSetor[$e]  += $metaTotal;
+      $feitoSetor[$e] += conta_da_etapa($p, $e, $ap($f['id'], $e)['por_tam'], $ap($f['id'], $e)['total'], $metaTotal);
+    }
 
     $vencida = ($entrega !== null && $entrega < $hoje);
     if ($vencida) $atrasadas++;
@@ -312,6 +327,8 @@ if (($_GET['resumo'] ?? '') === '1') {
     'finalizadas_hoje' => $finalizadasHoje,
     'atrasadas' => $atrasadas,
     'meta_dia' => $metaDia,
+    'meta_setor'  => $metaSetor,
+    'feito_setor' => $feitoSetor,
     'mapa' => $mapa,
     'abertos' => array_slice($abertos, 0, 12),
   ];
