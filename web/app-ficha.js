@@ -784,9 +784,18 @@ function prodCard(f) {
     const hasObs = !!(info && info.obs);
     const edit = `<button type="button" class="prod-edit text-[9px] inline-flex items-center gap-0.5 leading-tight cursor-pointer ${hasObs ? 'text-brand-amber hover:text-amber-300' : 'text-slate-600 hover:text-slate-300'}" data-id="${esc(f.id)}" data-etapa="${k}" aria-label="Editar data e observação da etapa ${esc(label)}" title="${hasObs ? esc(info.obs) : 'Adicionar data / observação'}"><i data-lucide="${hasObs ? 'sticky-note' : 'pencil'}" class="w-2.5 h-2.5"></i>${hasObs ? 'obs' : ''}</button>`;
     const line = i < etapas.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
+    // Plano 210: quanto tinha que fazer × quanto fez, por etapa. `feito` vem do
+    // api/ficha.php (action=list) e já embute a presunção "concluiu sem lançar =
+    // fez o da ficha" — a mesma regra que a tela do QR usa.
+    const metaEt  = Number(f.meta ?? 0);
+    const feitoEt = Number(f.feito?.[k] ?? 0);
+    const pecas = metaEt > 0
+      ? `<span class="text-[9px] text-slate-500 tabular-nums leading-tight">${feitoEt} de ${metaEt}</span>`
+      : '';
     return `<div class="flex flex-col items-center gap-1 w-16 shrink-0">
         <button type="button" class="prod-node w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold cursor-pointer ${circleCls}" data-id="${esc(f.id)}" data-etapa="${k}" title="${esc(label)}">${icon}</button>
         <span class="text-[9px] text-slate-400 text-center leading-tight">${esc(label)}</span>
+        ${pecas}
         ${who}
         ${edit}
       </div>${line}`;
@@ -805,7 +814,7 @@ function prodCard(f) {
       <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
       <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / etapas.length * 100)}%"></div></div>
       <div class="flex items-center justify-between">
-        <p class="text-[10px] text-slate-500">${doneCount}/${etapas.length} etapas</p>
+        <p class="text-[10px] text-slate-500">${doneCount}/${etapas.length} etapas${f.meta > 0 ? ` · meta ${f.meta} peças` : ''}</p>
         ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
       </div>
     </div>` : '';
@@ -854,7 +863,7 @@ function renderProdList() {
 
   $('prod-list').innerHTML = list.length ? list.map(prodCard).join('') : '<p class="text-sm text-slate-500 text-center py-10">Nenhuma ficha encontrada.</p>';
   document.querySelectorAll('.prod-node').forEach((btn) => {
-    btn.addEventListener('click', () => toggleEtapa(btn.dataset.id, btn.dataset.etapa));
+    btn.addEventListener('click', () => onNodeClick(btn.dataset.id, btn.dataset.etapa));
   });
   document.querySelectorAll('.prod-peek').forEach((btn) => {
     // o botão vive dentro da linha que abre/fecha → sem stopPropagation o clique
@@ -888,11 +897,11 @@ function updateProdCount() {
   if (el) el.textContent = PROD_FICHAS.length ? `(${n})` : '';
 }
 
-// clique num nó de etapa: otimista, reversível (clicar de novo desmarca) — sem confirm().
-async function toggleEtapa(id, etapa) {
+// marca/desmarca um nó de etapa: otimista, reversível — sem confirm(). `done` é
+// explícito (Plano 210): MARCAR passa pela caixa de conclusão antes de chamar isto;
+// DESMARCAR chama direto, em um clique.
+async function toggleEtapa(id, etapa, done) {
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
-  const was = !!f.processo?.[etapa]?.done;
-  const done = !was;
   const snap = JSON.parse(JSON.stringify(f.processo || {}));
 
   f.processo = f.processo || {};
@@ -912,12 +921,28 @@ async function toggleEtapa(id, etapa) {
     const d = await srv('POST', 'api/ficha.php', { action: 'processo', id, etapa, done });
     if (!d.ok) throw new Error(d.message || 'erro');
     f.processo = d.processo; f.status = d.status;
+    // Plano 210: a presunção do servidor muda `feito`/`apontado` (some ao desmarcar,
+    // aparece ao marcar) e o front só tem o que veio no último action=list. Recarrega
+    // pra não deixar o card com o "X de Y" velho até a próxima troca de aba.
+    await loadProd();
+    return;
   } catch (_) {
     f.processo = snap;
     f.status = statusDaFicha(f, f.processo);
     setStatus('Erro ao atualizar etapa.');
   }
   renderProdList();
+}
+
+// Plano 210: MARCAR passa pela caixa (mostra meta × feito e aceita o número).
+// DESMARCAR continua em um clique — é o desfazer.
+// Quem não pode lançar quantidade (PODE_AJUSTAR, :474) segue no clique único de
+// sempre: a presunção do servidor conta a ficha por ele.
+function onNodeClick(id, etapa) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  if (f.processo?.[etapa]?.done) return toggleEtapa(id, etapa, false);
+  if (!PODE_AJUSTAR)             return toggleEtapa(id, etapa, true);
+  openConcluirModal(id, etapa);
 }
 
 // ---- preview read-only (Plano 054): pinta um payload salvo numa folha própria
@@ -1022,6 +1047,70 @@ function openEtapaModal(id, etapa) {
   $('modal-etapa-obs').focus();
 }
 function closeEtapaModal() { $('modal-etapa').classList.add('hidden'); ETAPA_EDIT = null; }
+
+// ---- caixa de conclusão (Plano 210): MARCAR passa por aqui — mostra meta × já
+// feito e aceita o número, pré-preenchido com a meta. Só quem tem PODE_AJUSTAR
+// (onNodeClick) chega até aqui; os demais seguem no clique único de sempre. ----
+let CONCLUIR = null;   // { id, etapa, apontado, meta }
+function openConcluirModal(id, etapa) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  const label = (etapasDaFicha(f).find(([k]) => k === etapa) || [null, etapa])[1];
+  const meta = Number(f.meta ?? 0);
+  const feito = Number(f.feito?.[etapa] ?? 0);
+  CONCLUIR = { id, etapa, apontado: Number(f.apontado?.[etapa] ?? 0), meta };
+  $('modal-concluir-title').textContent = `${label} — ${fichaTitle(f)}`;
+  $('modal-concluir-hint').textContent = meta > 0 ? `meta ${meta} · já feito ${feito}` : '';
+  $('modal-concluir-msg').classList.add('hidden');
+  // sem meta não há o que presumir nem o que pré-preencher: a caixa vira só confirmação.
+  const qtdWrap = $('modal-concluir-qtd').closest('div');
+  if (meta > 0) {
+    if (qtdWrap) qtdWrap.classList.remove('hidden');
+    $('modal-concluir-qtd').value = String(meta);
+  } else if (qtdWrap) {
+    qtdWrap.classList.add('hidden');
+  }
+  $('modal-concluir').classList.remove('hidden');
+  lucide.createIcons();
+}
+function closeConcluirModal() { $('modal-concluir').classList.add('hidden'); CONCLUIR = null; }
+async function saveConcluirModal() {
+  if (!CONCLUIR) return;
+  // O campo é o TOTAL que a etapa passa a ter (absoluto), igual à tela do QR
+  // (web/op.php lerQtd()/delta()). Grava só a DIFERENÇA contra o APONTADO CRU —
+  // nunca contra o `feito`, que já embute a presunção: usar o presumido como base
+  // somaria em cima do que existe e o total dobraria (furo do commit 30bbfcd).
+  const { id, etapa, apontado, meta } = CONCLUIR;
+  const alvo  = parseInt($('modal-concluir-qtd').value, 10);
+  const delta = (meta > 0 && Number.isFinite(alvo) && alvo >= 0) ? alvo - apontado : 0;
+
+  // ⚠️ Reduzir não é suportado por esta caixa: o delta iria para o balde -1, e o piso 0
+  // por tamanho de api/ficha.php clampa — a tela mostraria um número e o banco outro.
+  // Para baixar, use "Ajustar quantidade" (#modal-ajuste), que edita por tamanho.
+  if (delta < 0) {
+    const msgEl = $('modal-concluir-msg');
+    msgEl.textContent = 'Para reduzir, use "Ajustar quantidade" — esta caixa só soma.';
+    msgEl.className = 'text-sm text-brand-amber';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+
+  // 1) marca a etapa, reusando o caminho otimista com rollback (já recarrega ao final)
+  await toggleEtapa(id, etapa, true);
+
+  // 2) grava a diferença só se houver. Sem diferença, a presunção do servidor cobre.
+  if (delta !== 0) {
+    const d = await srv('POST', 'api/ficha.php',
+      { action: 'ajustar', id, etapa, ajustes: { '-1': delta }, obs: 'concluído na ficha' });
+    // ⚠️ Falhar aqui em silêncio é PIOR que o estado de hoje: a etapa fica marcada, o
+    // número não entra, e a presunção passa a reportar a META mesmo que o operador
+    // tenha digitado outro valor. O sistema mentiria com confiança.
+    if (!d || d.ok === false) {
+      setStatus('Etapa marcada, mas a quantidade NÃO foi gravada' + (d && d.message ? ': ' + d.message : '.'));
+    }
+    await loadProd();   // toggleEtapa já recarregou, mas o delta muda o número de novo
+  }
+  closeConcluirModal();
+}
 
 // ---- editor manual de quantidade (só admin/analítico) ----
 let AJUSTE = null;   // { id, modelo, produzido:{etapa:{tamanho:total}} }
@@ -1172,6 +1261,10 @@ function bootFicha() {
   $('modal-etapa-bg')     && $('modal-etapa-bg').addEventListener('click', closeEtapaModal);
   $('modal-etapa-cancel') && $('modal-etapa-cancel').addEventListener('click', closeEtapaModal);
   $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
+  $('modal-concluir-close')  && $('modal-concluir-close').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-bg')     && $('modal-concluir-bg').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-cancel') && $('modal-concluir-cancel').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-ok')     && $('modal-concluir-ok').addEventListener('click', saveConcluirModal);
   $('modal-ajuste-close')  && $('modal-ajuste-close').addEventListener('click', closeAjusteModal);
   $('modal-ajuste-bg')     && $('modal-ajuste-bg').addEventListener('click', closeAjusteModal);
   $('modal-ajuste-cancel') && $('modal-ajuste-cancel').addEventListener('click', closeAjusteModal);

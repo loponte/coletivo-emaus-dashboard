@@ -169,10 +169,18 @@ if (($_GET['resumo'] ?? '') === '1') {
 
   $fichas = db()->query("SELECT id, cliente, nome, ref, status, prioridade, processo, payload, updated_at FROM fichas")->fetchAll();
 
+  // Plano 210: por tamanho (>=0) e total separados — o balde -1 não pode derrubar a
+  // presunção, senão esta regra discorda do presumido() da tela do QR.
   $acc = [];
-  foreach (db()->query('SELECT ficha_id, etapa, SUM(qtd) q FROM producao_apontamentos GROUP BY ficha_id, etapa')->fetchAll() as $r) {
-    $acc[$r['ficha_id']][$r['etapa']] = (int)$r['q'];
+  foreach (db()->query('SELECT ficha_id, etapa,
+                          COALESCE(SUM(CASE WHEN tamanho >= 0 THEN qtd ELSE 0 END), 0) AS por_tam,
+                          COALESCE(SUM(qtd), 0) AS total
+                        FROM producao_apontamentos GROUP BY ficha_id, etapa')->fetchAll() as $r) {
+    $acc[$r['ficha_id']][$r['etapa']] = ['por_tam' => (int)$r['por_tam'], 'total' => (int)$r['total']];
   }
+  $ap = function (string $id, string $e) use ($acc): array {
+    return $acc[$id][$e] ?? ['por_tam' => 0, 'total' => 0];
+  };
 
   $emProducao = 0; $atrasadas = 0; $finalizadasHoje = 0; $pecasEmProducao = 0;
   $metaDia = array_fill_keys(PROD_ETAPAS_QTD, 0);
@@ -191,7 +199,7 @@ if (($_GET['resumo'] ?? '') === '1') {
     foreach (($payload['grade'] ?? []) as $linha) {
       foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) $metaTotal += (int)$v; }
     }
-    if ($metaTotal === 0) $metaTotal = (int)($acc[$f['id']]['corte'] ?? 0);
+    if ($metaTotal === 0) $metaTotal = $ap($f['id'], 'corte')['total'];
 
     // CONCLUÍDA = chegou no Estoque (regra nova, 2026-07-21). Ela deixa de ser
     // descartada: vira card da coluna ESTOQUE do kanban e alimenta o arquivo.
@@ -209,7 +217,7 @@ if (($_GET['resumo'] ?? '') === '1') {
         // Plano 202: 'fim' é a COLUNA do kanban (as duas marcas caem aqui); $fim
         // (etapa real, 'estoque' ou 'envio') segue sendo usado pra ler o $acc certo.
         'etapa' => 'fim', 'meta' => $metaTotal,
-        'feito' => (int)($acc[$f['id']][$fim] ?? 0),
+        'feito' => conta_da_etapa($p, $fim, $ap($f['id'], $fim)['por_tam'], $ap($f['id'], $fim)['total'], $metaTotal),
         'entrega' => $entrega, 'atrasada' => false,
         'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
         'concluida_em' => $diaFim,
@@ -223,6 +231,10 @@ if (($_GET['resumo'] ?? '') === '1') {
 
     $etapaAtual = null;
     foreach (array_keys(etapas_da_ficha($payload)) as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
+    // Plano 210: 'fim' é COLUNA do kanban, não etapa — $acc é indexado por etapa
+    // real, então ler $acc[…]['fim'] devolvia sempre 0. E a etapa concluída à mão
+    // (sem apontamento por tamanho) passa a contar a meta, igual à tela do QR.
+    $etapaReal = $etapaAtual ?? 'corte';
     // Plano 202: 'estoque' e 'envio' são a MESMA coluna ('fim'). Uma ficha em aberto
     // com a etapa final marcada é caso de borda real — acontece quando alguém
     // desmarca e remarca — e sem esta tradução ela sumiria do kanban.
@@ -245,7 +257,7 @@ if (($_GET['resumo'] ?? '') === '1') {
         // Sem o primeiro filtro, toda ficha Emaús somaria meta para 'envio' (e vice-versa)
         // — uma coluna fantasma que nunca é cumprida e infla a meta do dia para sempre.
         if (!in_array($e, $daFicha, true)) continue;
-        $falta = $metaTotal - (int)($acc[$f['id']][$e] ?? 0);
+        $falta = $metaTotal - conta_da_etapa($p, $e, $ap($f['id'], $e)['por_tam'], $ap($f['id'], $e)['total'], $metaTotal);
         if ($falta > 0) $metaDia[$e] += (int)ceil($falta / $dias);
       }
     }
@@ -254,7 +266,7 @@ if (($_GET['resumo'] ?? '') === '1') {
       'id' => $f['id'],
       'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
       'etapa' => $coluna, 'meta' => $metaTotal,
-      'feito' => (int)($acc[$f['id']][$coluna] ?? 0),
+      'feito' => conta_da_etapa($p, $etapaReal, $ap($f['id'], $etapaReal)['por_tam'], $ap($f['id'], $etapaReal)['total'], $metaTotal),
       'entrega' => $entrega, 'atrasada' => $vencida,
       'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
     ];

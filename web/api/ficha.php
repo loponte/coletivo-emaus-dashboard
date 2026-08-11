@@ -47,7 +47,8 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
       json_extract(payload, '\$.vals.data_entrega') AS data_entrega,
       json_extract(payload, '\$.vals.data_envio') AS data_envio,
       json_extract(payload, '\$.brand')       AS brand,
-      json_extract(payload, '\$.checks.dtf')  AS dtf
+      json_extract(payload, '\$.checks.dtf')  AS dtf,
+      json_extract(payload, '\$.grade')       AS grade_json
       FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
   } catch (PDOException $e) {
     // json1 indisponível neste SQLite — decodifica o payload no PHP (Plano 053).
@@ -59,6 +60,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
       $r['data_envio'] = $payload['vals']['data_envio'] ?? null;
       $r['brand'] = $payload['brand'] ?? null;
       $r['dtf']   = !empty($payload['checks']['dtf']) ? 1 : 0;
+      $r['grade_json'] = json_encode($payload['grade'] ?? [], JSON_UNESCAPED_UNICODE);
       unset($r['payload']);
     }
     unset($r);
@@ -72,6 +74,44 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     $r['dtf']   = !empty($r['dtf']);
   }
   unset($r);
+
+  // Plano 210: a lista da aba Produção passa a mostrar "quanto tinha que fazer ×
+  // quanto fez" por etapa. Uma query só para todas as fichas (mesmo agregado que
+  // api/producao.php já faz) — não é N+1.
+  $acc = [];
+  foreach (db()->query('SELECT ficha_id, etapa,
+                          COALESCE(SUM(CASE WHEN tamanho >= 0 THEN qtd ELSE 0 END), 0) AS por_tam,
+                          COALESCE(SUM(qtd), 0) AS total
+                        FROM producao_apontamentos GROUP BY ficha_id, etapa')->fetchAll() as $a) {
+    $acc[$a['ficha_id']][$a['etapa']] = ['por_tam' => (int)$a['por_tam'], 'total' => (int)$a['total']];
+  }
+  foreach ($rows as &$r) {
+    $grade = json_decode((string)($r['grade_json'] ?? ''), true);
+    $meta = 0;
+    foreach ((array)$grade as $linha) {
+      foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) $meta += (int)$v; }
+    }
+    // produto Emaús sem grade: o Corte define a meta (mesma regra de api/op.php)
+    if ($meta === 0) $meta = (int)($acc[$r['id']]['corte']['total'] ?? 0);
+    $r['meta'] = $meta;
+
+    // ⚠️ As etapas vêm de etapas_da_ficha(), NÃO de array_keys($r['processo']).
+    // O QR grava quantidade sem marcar `done` (api/op.php action=apontar não toca em
+    // `processo`), então uma etapa com 30 peças apontadas e ainda não confirmada NÃO
+    // tem chave em `processo` — e é justamente a etapa que a caixa de conclusão abre.
+    // Iterar sobre `processo` devolveria apontado=0 e o delta somaria em cima: o
+    // total DOBRA. Este é o furo do commit 30bbfcd, por outro caminho.
+    $paraEtapas = ['brand' => $r['brand'], 'checks' => ['dtf' => $r['dtf']]];
+    $r['feito'] = []; $r['apontado'] = [];
+    foreach (array_keys(etapas_da_ficha($paraEtapas)) as $e) {
+      $n = $acc[$r['id']][$e] ?? ['por_tam' => 0, 'total' => 0];
+      $r['feito'][$e]    = conta_da_etapa($r['processo'], $e, $n['por_tam'], $n['total'], $meta);
+      $r['apontado'][$e] = $n['total'];    // CRU — é a base do delta na caixa de conclusão
+    }
+    unset($r['grade_json']);
+  }
+  unset($r);
+
   $total = (int)db()->query('SELECT COUNT(*) FROM fichas')->fetchColumn();
   json_out(['ok' => true, 'fichas' => $rows, 'total' => $total]);
 }

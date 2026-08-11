@@ -58,3 +58,31 @@ function status_da_ficha(array $payload, array $processo): string {
   if ($fim === 'envio' && !empty($processo['estoque']['done'])) return 'concluida';
   return 'aberta';
 }
+
+/** Plano 210: quanto CONTA numa etapa — o que foi apontado, ou a meta da ficha
+    quando a etapa foi marcada como concluída e ninguém lançou peça por tamanho.
+
+    "Concluiu sem lançar número = fez o que a ficha pede" é decisão do operador
+    (2026-08-10). A regra nasceu no JS da tela do QR (web/op.php, `presumido()`,
+    commit 30bbfcd) e valia só lá — o kanban de Processos, na MESMA ficha, dizia
+    "0 de 100". Aqui ela passa a valer para os dois, e a conta é a MESMA:
+
+      $porTamanho    = SUM(qtd) onde tamanho >= 0   (o que o QR chama de feitoTams)
+      $totalApontado = SUM(qtd) de tudo, inclusive o balde -1
+
+    ⚠️ A separação importa: o balde -1 ("total sem tamanho", gravado entre 21/07 e
+    10/08) NÃO derruba a presunção no QR, porque feitoTams() ignora índice negativo
+    (web/op.php:231-241). Uma regra baseada só em SUM(qtd) daria outro número e as
+    telas continuariam discordando — que é o defeito que este plano existe para
+    fechar. O resíduo (peça no balde -1 acima da meta) continua somando: nada se perde.
+
+    ⚠️ A presunção é de LEITURA e nunca vira linha em producao_apontamentos: numa
+    ficha que já tem peça gravada, gravar o presumido somaria em cima e o total
+    dobraria (o furo descrito no commit 30bbfcd). Ela cai sozinha assim que alguém
+    aponta um tamanho: quem contou manda no número, não a ficha. */
+function conta_da_etapa(array $processo, string $etapa, int $porTamanho, int $totalApontado, int $metaTotal): int {
+  $presumido = $porTamanho === 0 && !empty($processo[$etapa]['done']) && $metaTotal > 0;
+  $base      = $presumido ? $metaTotal : $porTamanho;
+  $residuo   = max(0, $totalApontado - $base);
+  return $base + $residuo;
+}

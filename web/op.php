@@ -252,6 +252,9 @@ header('Cache-Control: no-store, max-age=0');
     // tamanho lançado = fez o que a ficha pede — "concluiu o número que está lá".
     // É o caso das etapas que marcamos à mão antes do QR voltar a separar por
     // tamanho. Basta alguém lançar um tamanho de verdade e a presunção cai.
+    // ⚠️ Gêmea de conta_da_etapa() em web/inc/etapas.php (plano 210). Esta trabalha
+    // POR TAMANHO; aquela, com totais. As duas têm que dar o mesmo número no total —
+    // se divergirem, é bug. Mudou aqui, confira lá.
     function presumido(etapa) {
       return !!OPDATA?.etapas?.[etapa]?.done
         && !feitoTams(etapa).some((n) => n > 0)
