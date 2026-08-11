@@ -602,6 +602,11 @@ async function loadFicha(id) {
   if (!g) return;
   const d = g.payload;
   if (!d) return;
+  // Defeito relatado em 2026-08-11: clicando numa ficha salva com a aba Produção aberta,
+  // a ficha era carregada em #ficha-pane — que está hidden — e nada parecia acontecer.
+  // Fica aqui, e não nos dois cliques (sidebar e modal "Todas as fichas"), porque os dois
+  // passam por esta função: um lugar só conserta os dois caminhos.
+  setMode('ficha');
   resetState(false);
   // marca, modelo e prioridade
   applyBrand(d.brand || 'emaus');
@@ -719,6 +724,10 @@ const PROD_ABERTAS = new Set();
 let PROD_SEARCH = '';
 
 function setMode(mode) {
+  // Este arquivo também é carregado pelo painel.php (só pelo preview da folha), onde os
+  // botões de aba não existem. Sem esta guarda, chamar setMode() de lá quebraria com
+  // "Cannot read properties of null" — mesma razão do guard de bootFicha(), linha ~1234.
+  if (!$('mode-ficha') || !$('prod-pane')) return;
   const isProd = mode === 'prod';
   $('mode-ficha').classList.toggle('bg-brand-blue', !isProd);
   $('mode-ficha').classList.toggle('text-white', !isProd);
@@ -854,9 +863,18 @@ function renderProdList() {
     const q = PROD_SEARCH.toLowerCase();
     list = list.filter((f) => fichaTitle(f).toLowerCase().includes(q) || (f.ref || '').toLowerCase().includes(q));
   }
+  // ENTREGA manda, prioridade desempata — decisão do operador 2026-08-11, a mesma que o
+  // plano 213 aplicou no servidor para o kanban e a lista "Pedidos em aberto". Antes era
+  // prioridade → updated_at, e uma ficha Normal já atrasada afundava na lista.
+  // Aberta antes de concluída continua sendo o primeiro critério: é outro eixo (o que
+  // ainda dá trabalho vem primeiro), não prioridade.
+  // ⚠️ Ficha sem data de entrega vai para o fim (sentinela '9999-99-99', mesmo formato das
+  // datas reais para o comparador de string funcionar). Mesma consequência aceita do 213.
   list.sort((a, b) => {
     const aOpen = a.status !== 'concluida', bOpen = b.status !== 'concluida';
     if (aOpen !== bOpen) return aOpen ? -1 : 1;
+    const ea = a.data_entrega || '9999-99-99', eb = b.data_entrega || '9999-99-99';
+    if (ea !== eb) return ea < eb ? -1 : 1;
     if (a.prioridade !== b.prioridade) return a.prioridade - b.prioridade;
     return (b.updated_at || '').localeCompare(a.updated_at || '');
   });
@@ -1203,12 +1221,19 @@ function resetState(clearInputs = true) {
   document.querySelectorAll('.ov-x').forEach((e) => e.classList.remove('on'));
   setImage('frente', null); setImage('costas', null);
   [0,1,2,3,4].forEach((i) => applyCor(i, {}));   // limpa círculos + código
+  // Limpar os CAMPOS é incondicional desde 2026-08-11. Antes ficava inteiro dentro do
+  // `if (clearInputs)`, e quem chama com `false` (loadFicha e applyPayload) repovoa só as
+  // chaves PRESENTES no payload — então uma ficha sem `ref` herdava o `ref` da ficha
+  // anterior no input. O papel saía certo (os `.ov` são limpos acima), só o formulário
+  // mentia. Valia para os 10 campos com data-bind, inclusive `data_entrega`.
+  document.querySelectorAll('[data-bind]').forEach((i) => i.value = '');
+  document.querySelectorAll('[data-check]').forEach((c) => c.checked = false);
+  document.querySelectorAll('[data-grid]').forEach((i) => i.value = '');
+  document.querySelectorAll('[data-cor-hex]').forEach((i) => i.value = '#ffffff');
+  document.querySelectorAll('[data-cor-codigo]').forEach((i) => i.value = '');
   if (clearInputs) {
-    document.querySelectorAll('[data-bind]').forEach((i) => i.value = '');
-    document.querySelectorAll('[data-check]').forEach((c) => c.checked = false);
-    document.querySelectorAll('[data-grid]').forEach((i) => i.value = '');
-    document.querySelectorAll('[data-cor-hex]').forEach((i) => i.value = '#ffffff');
-    document.querySelectorAll('[data-cor-codigo]').forEach((i) => i.value = '');
+    // só a ficha NOVA volta aos padrões e preenche a data de hoje; quem está carregando
+    // uma ficha salva define marca/modelo/prioridade/data logo em seguida, com os valores dela.
     applyBrand('emaus'); applyModelo('adulto'); applyPrioridade(3);
     fillToday();
   }
