@@ -9,6 +9,9 @@
 #
 # Casos 1-8: api/producao.php?resumo=1 (kanban + meta do dia).
 # Casos 9-11: api/ficha.php?action=list (meta/feito/apontado por etapa).
+# Caso 12 (Plano 212): api/producao.php?resumo=1 — meta_setor.corte precisa somar
+# TODAS as fichas em aberto, com ou sem data_entrega (o acumulador do passo 4b fica
+# FORA do if($entrega), diferente do rateio de meta_dia que fica dentro).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
@@ -61,6 +64,12 @@ HOJE="$(date +%Y-%m-%d)"
 # CE8: grade 100, corte.done, 150 no balde -1             -> caso 8 (feito=150)
 # CE11: grade 100, SEM corte.done, 30 apontados no corte  -> caso 11 (feito.corte=30,
 #      apontado sem confirmar — prova que as etapas vêm de etapas_da_ficha())
+# CE12: grade 60, SEM data_entrega                        -> caso 12 (entra em
+#      meta_setor mesmo sem entrega — prova que o acumulador está FORA do if)
+# CE13: grade 45, COM data_entrega hoje, corte.done         -> caso 12 (meta diferente
+#      de CE12, para não mascarar um acumulador que só pegasse uma das duas).
+#      corte.done:true zera a falta do rateio (fica igual à meta) para não mexer no
+#      meta_dia.corte que o caso 6 já assere como 0.
 sqlite3 "$W/app.sqlite" <<SQL
 INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo, prioridade) VALUES
 ('CE1', 'Cliente 1', 'Ficha 1', 'REF-1', '{"grade":[[100]]}', 'aberta',
@@ -80,7 +89,11 @@ INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo, prioridad
 ('CE8', 'Cliente 8', 'Ficha 8', 'REF-8', '{"grade":[[100]]}', 'aberta',
  '{"corte":{"done":true}}', 3),
 ('CE11', 'Cliente 11', 'Ficha 11', 'REF-11', '{"grade":[[100]]}', 'aberta',
- '{}', 3);
+ '{}', 3),
+('CE12', 'Cliente 12', 'Ficha 12', 'REF-12', '{"grade":[[60]]}', 'aberta',
+ '{}', 3),
+('CE13', 'Cliente 13', 'Ficha 13', 'REF-13', '{"vals":{"data_entrega":"$HOJE"},"grade":[[45]]}', 'aberta',
+ '{"corte":{"done":true}}', 3);
 
 INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia) VALUES
 ('CE2',  'corte', 0, 0,  30, 't@t.t', '${HOJE}T10:00:00+00:00', '$HOJE'),
@@ -119,6 +132,15 @@ check "caso 8: CE8 corte.done, 150 no balde -1 -> feito=150" "$(feito_em_mapa CE
 # meta_dia.corte só existiria por causa de CE6 — e tem que ser 0.
 check "caso 6: meta_dia.corte nao conta o corte presumido de CE6" \
   "$(g "$J" "d['resumo']['meta_dia'].get('corte', 0)")" "0"
+
+# caso 12: meta_setor.corte tem que fechar com pecas_em_producao — 'corte' está em
+# TODA ficha (etapas_da_ficha() sempre a inclui), então a soma tem que bater
+# exatamente com a soma de metaTotal de todas as fichas em aberto. CE12 (sem
+# data_entrega) e CE13 (com data_entrega hoje) têm metas diferentes de propósito:
+# se o acumulador do passo 4b tivesse ficado DENTRO do if($entrega), CE12 sozinha
+# já derrubaria esta igualdade (a soma ficaria menor que pecas_em_producao).
+check "caso 12: meta_setor.corte == pecas_em_producao (com e sem data_entrega)" \
+  "$(g "$J" "d['resumo']['meta_setor']['corte']")" "$(g "$J" "d['resumo']['pecas_em_producao']")"
 
 # ==== casos 9-11: api/ficha.php?action=list ====
 J2="$W/list.json"
