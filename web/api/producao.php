@@ -18,10 +18,6 @@ const PROD_ETAPAS_QTD = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'
 // Colunas do kanban, na ordem. 'fim' NÃO é etapa: é a caixa que reúne as concluídas
 // das duas marcas (Emaús termina em 'estoque', Walk em 'envio').
 const PROD_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'finalizado', 'fim'];
-const PROD_SIZE_SETS = [
-  'adulto'   => ['PP','P','M','G','GG','XG','XG2'],
-  'infantil' => ['2','4','6','8','10','12','14'],
-];
 
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
@@ -89,12 +85,12 @@ $planejado = [];   // rótulo => qtd
 // ler o payload delas para depois descartar.
 foreach (db()->query("SELECT payload FROM fichas WHERE status <> 'concluida'")->fetchAll() as $row) {
   $p = json_decode($row['payload'] ?: '{}', true) ?: [];
-  $modelo = (($p['modelo'] ?? 'adulto') === 'infantil') ? 'infantil' : 'adulto';
+  $modelo = modelo_da_ficha($p);
   foreach (($p['grade'] ?? []) as $linha) {
     foreach ((array)$linha as $c => $v) {
       $n = (int)$v;
       if ($n <= 0) continue;
-      $rot = PROD_SIZE_SETS[$modelo][(int)$c] ?? ('#' . (int)$c);
+      $rot = tamanhos_do_modelo($modelo)[(int)$c] ?? ('#' . (int)$c);
       $planejado[$rot] = ($planejado[$rot] ?? 0) + $n;
     }
   }

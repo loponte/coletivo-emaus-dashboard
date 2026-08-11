@@ -81,7 +81,7 @@ const deltaTams = (op, etapa, digitado) => {
                    [1, 0, 0, 0, 0, 0, 0]);
 }
 
-// 6) o array enviado tem as 7 posições que o backend exige (OP_GRID_COLS)
+// 6) o array enviado tem uma posição por tamanho do modelo (adulto: 7)
 {
   assert.equal(deltaTams({}, 'corte', TAMANHOS.map(() => 0)).length, 7);
 }

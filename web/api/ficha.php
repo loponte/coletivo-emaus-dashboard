@@ -109,7 +109,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'producao') {
   $fr = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $fr->execute([$id]); $f = $fr->fetch();
   if (!$f) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
   $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
-  json_out(['ok' => true, 'produzido' => $prod, 'modelo' => (($payload['modelo'] ?? 'adulto') === 'infantil' ? 'infantil' : 'adulto')]);
+  json_out(['ok' => true, 'produzido' => $prod, 'modelo' => modelo_da_ficha($payload)]);
 }
 
 if ($method !== 'POST') json_out(['ok' => false], 405);
@@ -300,17 +300,26 @@ if ($action === 'ajustar') {
   $q->execute([$id, $etapa]);
   foreach ($q as $r) $cur[(int)$r['tamanho']] = (int)$r['s'];
 
+  // Plano 208: valida TUDO antes de gravar QUALQUER coisa — a ajustar não abre
+  // transação, então um json_out no meio do laço de INSERT deixaria metade aplicada
+  // (o teto de 5000 já tinha esse defeito). Mesmo espírito do comentário
+  // "valida ANTES de gravar qualquer coisa" em api/op.php.
+  // O teto de índice vem do MODELO: infantil tem 8 tamanhos, adulto 7. Antes era um
+  // literal de 7 colunas que DESCARTAVA o 8º devolvendo ok:true com `aplicados`
+  // menor — erro invisível. Agora é 422. O -1 é o balde "Total (QR)".
+  $maxC = tamanhos_colunas(modelo_da_ficha($payload));
+  foreach ($ajustes as $c => $delta) {
+    if (!is_numeric($c) || (int)$c < -1 || (int)$c >= $maxC) json_out(['ok' => false, 'message' => 'Tamanho inválido para esta ficha.'], 422);
+    if (abs((int)$delta) > 5000)                             json_out(['ok' => false, 'message' => 'Ajuste fora do limite (máx. 5000 por tamanho).'], 422);
+  }
+
   $ins = db()->prepare('INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia, ip, obs) VALUES (?,?,0,?,?,?,?,?,?,?)');
   $por = trim((string)($me['name'] ?? '')) ?: $me['email'];
   $ts  = gmdate('c'); $dia = date('Y-m-d'); $ip = client_ip();
   $aplicados = 0;
   foreach ($ajustes as $c => $delta) {
     $c = (int)$c; $delta = (int)$delta;
-    // -1 = balde "Total (QR)": desde 2026-07-21 o QR grava só o total, sem separar
-    // por tamanho. Sem liberar -1 aqui, o admin ficaria SEM forma de corrigir o que
-    // o QR lançou — e a API responderia ok:true com aplicados=0, sem avisar ninguém.
-    if ($c < -1 || $c > 6 || $delta === 0) continue;
-    if (abs($delta) > 5000) json_out(['ok' => false, 'message' => 'Ajuste fora do limite (máx. 5000 por tamanho).'], 422);
+    if ($delta === 0) continue;
     $atual = $cur[$c] ?? 0;
     if ($delta < 0 && $atual + $delta < 0) $delta = -$atual;   // piso 0: nunca abaixo de zero
     if ($delta === 0) continue;
