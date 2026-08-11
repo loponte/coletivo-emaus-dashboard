@@ -90,20 +90,43 @@ sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plan
 | 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | **DONE** — branch `worktree-agent-a59df2e2ca7cac5a7`, commit `aafa934` (contém o 208) |
 | 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | **DONE** — branch `worktree-agent-a92f9233bcec29453`, commit `eab9055` (contém 208+209) |
 
-### 🔀 COMO MERGEAR — são DOIS branches, não quatro
+### ✅ MERGEADO E NO AR (2026-08-11)
 
-Os executores rodaram em cadeia, então um branch acumula três planos:
+Autorizado pelo operador. `main` foi de `5426527` para **`998cc2c`**, com dois
+merges `--no-ff`:
 
-| mergear | traz | por quê |
-|---|---|---|
-| `worktree-agent-a92f9233bcec29453` | **208 + 209 + 210** | 209 exige o 208; 210 edita os mesmos arquivos dos dois |
-| `worktree-agent-a2fa68469a3f350ee` | **211** | independente, foi feito antes da cadeia |
+| merge | traz |
+|---|---|
+| `8af3267` ← `worktree-agent-a92f9233bcec29453` | **208 + 209 + 210** |
+| `998cc2c` ← `worktree-agent-a2fa68469a3f350ee` | **211** |
 
-⚠️ **Os dois são necessários.** Sem o 211, a ficha (inclusive a infantil de 8 tamanhos)
-continua saindo em 2 páginas com a primeira em branco. Confirmei isso imprimindo a
-partir do branch do 209: `position:static` aparece 0 vez lá e 1 vez no 211.
+**Antes de subir**, conferi: nenhum comando só-do-macOS nos dois testes que entram no
+CI (o runner é ubuntu); o teste do 211 ficou **fora** do CI de propósito (exige
+Chrome); e `merge-tree` sem conflito. Depois do merge, **rodei a suíte inteira na
+árvore mergeada** — porque `merge-tree` limpo não é o mesmo que sem defeito:
 
-Nenhum foi mergeado — integrar é decisão do operador.
+`ficha-uma-pagina` 3/3 · `conta-etapa` 13/13 · `tamanhos-16` 18/18 · `op-qr` 14/14 ·
+`processos-colunas` 10/10 · `etapas-da-ficha` 10/10 · `metas-config` ok ·
+`ficha-delete` ok · `op-por-tamanho` 18 casos · `LOAD OK` · `php -l` limpo nos 9.
+
+E o `web/ficha.php` mergeado carrega as **três** mudanças que disputavam o arquivo:
+8 `<th class="size-th">` (209), 10 ocorrências de `modal-concluir` (210) e
+`position:static` (211).
+
+**Prova final na árvore mergeada**: ficha infantil com os 8 tamanhos preenchidos →
+**1 página A4**, console com 0 erros.
+
+**CI e deploy**: `Testes do collector` ✅ e `Deploy do site para a HostGator` ✅, ambos
+no commit `998cc2c`. O deploy é automático em push para `main` que toque `web/**`, e
+passa por um gate de sintaxe antes do mirror.
+
+**Conferido em produção** (painelemaus.site, não no log do Actions):
+
+| o quê | resultado |
+|---|---|
+| `assets/ficha_walk_2026v3_plate_infantil.png` (não existia antes) | HTTP 200, 389.782 bytes, 2480×3508, **byte a byte igual ao repo** |
+| `app-ficha.js` | contém `'14','16'`; `GRID.cw` residual = **0** |
+| `ficha-sheet.css` · `ficha.php` | 200 · 302 (redireciona pro login = no ar) |
 
 **Comece pelo 211**: é o menor (2 linhas de CSS), o de menor risco, independente dos
 outros três, e resolve um desperdício diário de papel. Bom para destravar a esteira.
