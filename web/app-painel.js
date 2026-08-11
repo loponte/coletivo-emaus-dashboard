@@ -40,15 +40,6 @@ function panRange() {
   return { de, ate };
 }
 
-function panDur(s) {
-  if (s == null) return '—';
-  if (s < 60) return `${s}s`;
-  const min = Math.round(s / 60);
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60), m = min % 60;
-  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
-}
-
 async function boot() {
   buildTopNav('painel');
   bindShellControls();
@@ -109,11 +100,7 @@ function draw() {
       ${kpi('Atrasadas', nf(r.atrasadas), 'passaram da entrega', 'alert-triangle', C.amber)}
     </div>
 
-    <div class="grid lg:grid-cols-3 gap-4">
-      <div class="card rounded-2xl p-4">
-        <h4 class="text-sm font-semibold text-white mb-3">Produção por setor</h4>
-        <div class="h-60"><canvas id="pan-setor"></canvas></div>
-      </div>
+    <div class="grid lg:grid-cols-2 gap-4">
       <div class="card rounded-2xl p-4">
         <h4 class="text-sm font-semibold text-white mb-3">Evolução da produção</h4>
         <div class="h-60"><canvas id="pan-serie"></canvas></div>
@@ -124,15 +111,9 @@ function draw() {
       </div>
     </div>
 
-    <div class="grid lg:grid-cols-3 gap-4">
-      <div class="card rounded-2xl p-4">
-        <h4 class="text-sm font-semibold text-white mb-3">Tempo médio por setor</h4>
-        <div id="pan-gargalo" class="space-y-2"></div>
-      </div>
-      <div class="card rounded-2xl p-4 lg:col-span-2">
-        <h4 class="text-sm font-semibold text-white mb-3">Pedidos em aberto</h4>
-        <div id="pan-abertos" class="overflow-x-auto"></div>
-      </div>
+    <div class="card rounded-2xl p-4">
+      <h4 class="text-sm font-semibold text-white mb-3">Pedidos em aberto</h4>
+      <div id="pan-abertos" class="overflow-x-auto"></div>
     </div>
 
     <div class="card rounded-2xl p-4">
@@ -142,7 +123,6 @@ function draw() {
 
   drawCharts();
   drawMeta();
-  drawGargalo();
   drawAbertos();
   drawMapa();
 
@@ -159,12 +139,6 @@ function draw() {
 
 function drawCharts() {
   const d = PAN;
-  mkChart('pan-setor', 'bar', {
-    labels: PAN_ETAPAS.map((e) => PAN_LABEL[e]),
-    datasets: [{ data: PAN_ETAPAS.map((e) => d.por_setor[e] || 0),
-                 backgroundColor: barFillArr(PAN_ETAPAS.map((e) => PAN_COR[e])), borderRadius: 6 }],
-  }, { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: axisX(), y: axisYcat() } });
-
   mkChart('pan-serie', 'line', {
     labels: (d.serie || []).map((p) => p.dia.slice(8) + '/' + p.dia.slice(5, 7)),
     datasets: [{ data: (d.serie || []).map((p) => p.qtd), borderColor: C.blue,
@@ -192,19 +166,6 @@ function drawMeta() {
       <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,.07)">
         <div class="h-full rounded-full" style="width:${Math.min(100, pct)}%;background:${cor}"></div>
       </div>
-    </div>`;
-  }).join('');
-}
-
-function drawGargalo() {
-  const g = PAN.gargalos || {};
-  $('pan-gargalo').innerHTML = PAN_ETAPAS.map((e) => {
-    const s = g[e];
-    const cor = s == null ? C.slate : (s < 1800 ? C.green : (s < 7200 ? C.blue : C.amber));
-    return `<div class="flex items-center gap-2.5 text-sm">
-      <span class="w-2 h-2 rounded-full shrink-0" style="background:${cor}"></span>
-      <span class="flex-1 text-slate-300">${esc(PAN_LABEL[e])}</span>
-      <span class="tabular-nums text-slate-400">${esc(panDur(s))}</span>
     </div>`;
   }).join('');
 }
