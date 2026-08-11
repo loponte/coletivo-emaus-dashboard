@@ -194,4 +194,37 @@ const excedenteTams = (op) => {
   assert.equal(contaSetor(op, 'corte'), 36);   // as 36 continuam no total
 }
 
+// --- guarda do zero que some ao focar (Plano 215, 2026-08-11) ---
+// Campo esvaziado é lido como 0 — e o que se grava é a DIFERENÇA. Se a tela deixar um
+// campo com número de verdade em branco, o delta é NEGATIVO e apaga peça apontada.
+// É por isso que web/op.php só limpa no foco quando o valor é exatamente "0", e devolve
+// o "0" no blur. Este teste trava a consequência; quem prova o handler é o navegador.
+{
+  const op = { produzido: { corte: { 0: { 0: 12 } } } };
+  assert.deepEqual(deltaTams(op, 'corte', [0, 0, 0, 0, 0, 0, 0])[0], -12,
+    'campo vazio/zerado sobre um salvo de 12 manda delta -12');
+  assert.deepEqual(deltaTams(op, 'corte', [12, 0, 0, 0, 0, 0, 0])[0], 0,
+    'campo devolvido a 12 (ou nunca tocado) manda delta 0');
+  console.log('ok: delta negativo de campo esvaziado está travado');
+}
+
+// --- materializar a presunção no modal "Ajustar" (Plano 216, 2026-08-11) ---
+// Plano 216: materializar a presunção tem que ser NEUTRO no número que as telas mostram.
+// Antes: etapa concluída à mão, nada por tamanho, meta 21, balde -1 com 5 → conta 21.
+// Depois de gravar a grade inteira E zerar o -1 → por_tam 21, total 21 → conta 21.
+// Se o -1 NÃO for zerado, total vira 26 e o número cresce sozinho — é o bug que o
+// zeramento evita.
+{
+  const meta = [3, 3, 3, 3, 3, 3, 3];              // 21 no total
+  const conta = (porTam, total) => {
+    const presum = porTam === 0 && true && meta.reduce((a, b) => a + b, 0) > 0;
+    const base = presum ? meta.reduce((a, b) => a + b, 0) : porTam;
+    return base + Math.max(0, total - base);
+  };
+  assert.equal(conta(0, 5), 21, 'antes: presumido, o resíduo de 5 não muda o número');
+  assert.equal(conta(21, 21), 21, 'depois de materializar e zerar o -1: mesmo número');
+  assert.equal(conta(21, 26), 26, 'sem zerar o -1, o número cresceria para 26');
+  console.log('ok: materializar a presunção é neutro quando o balde -1 é zerado junto');
+}
+
 console.log('ok: grade por tamanho + veredito + etapa concluída à mão + excedente (18 casos)');

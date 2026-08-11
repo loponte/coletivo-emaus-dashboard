@@ -149,7 +149,11 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'producao') {
   $fr = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $fr->execute([$id]); $f = $fr->fetch();
   if (!$f) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
   $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
-  json_out(['ok' => true, 'produzido' => $prod, 'modelo' => modelo_da_ficha($payload)]);
+  // Plano 216: a grade vai junto porque o modal "Ajustar" precisa mostrar o número
+  // PRESUMIDO por tamanho (etapa concluída sem lançar tamanho conta a grade da ficha —
+  // regra do plano 210). O payload já está decodificado aqui; é só não descartá-lo.
+  json_out(['ok' => true, 'produzido' => $prod, 'modelo' => modelo_da_ficha($payload),
+            'grade' => $payload['grade'] ?? []]);
 }
 
 if ($method !== 'POST') json_out(['ok' => false], 405);

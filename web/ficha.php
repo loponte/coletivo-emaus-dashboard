@@ -395,7 +395,7 @@
         <h3 id="modal-ajuste-title" class="font-display text-lg font-bold text-white">Ajustar quantidade</h3>
         <button type="button" id="modal-ajuste-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <p class="text-[11px] text-slate-500">Some (+) ou tira (−) peças por tamanho. Fica registrado quem alterou. Nunca abaixo de 0.</p>
+      <p class="text-[11px] text-slate-500">Escreva o total que cada tamanho passa a ter. Fica registrado quem alterou. Nunca abaixo de 0.</p>
       <div>
         <label class="lbl" for="modal-ajuste-etapa">Etapa</label>
         <select id="modal-ajuste-etapa" class="inp"></select>
