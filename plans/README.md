@@ -53,7 +53,7 @@ junto — e traz o teste que prova que a operação é neutra no número.
 | Plano | Título | Prio | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
 | 212 | Processos: "Hoje", dois cards a menos e meta total | P1 | M | MED | — | **DONE** (2026-08-11, `advisor/212-processos-hoje-e-meta-total`, `ed71424`) |
-| 213 | A data de entrega manda nas listas e no kanban | P1 | M | MED | 212 ✅ | EM EXECUÇÃO |
+| 213 | A data de entrega manda nas listas e no kanban | P1 | M | MED | 212 ✅ | **DONE** (2026-08-11, `advisor/213-entrega-manda`, `13661db`) |
 | 214 | Ficha: troca de aba, campo fantasma e ordem por entrega | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/214-ficha-aba-campo-e-ordem`, commit `aaed51c`) |
 | 215 | O zero do QR some ao tocar no campo | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/215-zero-do-qr`, commit `43af718`) |
 | 216 | "Ajustar quantidade" passa a ser o número, não o delta | P2 | M | **HIGH** | 214 ✅ | **DONE** (2026-08-11, `advisor/216-ajuste-absoluto`, `e197b85`) |
@@ -132,6 +132,49 @@ Suítes re-rodadas pelo revisor: `test-conta-etapa.sh` **14/14** · `test-proces
 
 As duas linhas em negrito são as armadilhas ⚠️4 e ⚠️5 do plano 216, provadas desarmadas em
 banco real — não por teste-espelho.
+
+### Execução do 213 e a VERIFICAÇÃO DA COMBINAÇÃO (2026-08-11) — lote fechado
+
+**213 APROVADO** (`advisor/213-entrega-manda`, `13661db`, partindo de `advisor/212`).
+Escopo: os 3 arquivos declarados; o comparador das concluídas (`usort($concluidas, ...)`)
+ficou intocado, como o plano exigia. `test-processos-colunas.sh` **13/13** com as 3
+asserções novas, `test-conta-etapa.sh` 14/14.
+
+O executor fez, por conta própria, o **teste de mutação** da asserção de ordem: reverteu o
+comparador, viu 2 dos 13 checks ficarem vermelhos (`abertos[0]` deu `B` em vez de `A`),
+restaurou e conferiu byte a byte. É a diferença entre um teste que roda e um teste que afirma.
+
+Bancada, 8/8: três abas com contagem e rolagem própria · **todas** as fichas (bate com o KPI)
+· primeira linha é a Normal atrasada · aba Atrasadas só com o selo vermelho · aba Concluídas
+com cabeçalho "Concluída em" (provado com ficha concluída semeada, não pelo estado vazio) ·
+preview abre em qualquer aba · card do kanban com "atrasada · entrega 10/08/2026" · e a ordem
+**dentro** da coluna Corte: entrega de ontem antes da ficha sem data.
+
+⚠️ **Ponto de atenção que o revisor checou**: `let PAN_ABA` (linha 260) é declarado DEPOIS de
+`drawAbertos()` (linha 178), que o usa — *temporal dead zone*, exatamente o tipo de erro que
+`node --check` não pega e que já mordeu este repositório. É seguro **porque `boot()` está na
+linha 362**, no fim do arquivo: a declaração executa muito antes da primeira chamada.
+**Se alguém mover `boot()` para cima, isso quebra.**
+
+#### A combinação das duas trilhas foi verificada — não só os planos separados
+
+Aprovar 213 e 216 isolados **não é** aprovar os dois juntos (168+169 passaram sozinhos e
+deram 3 defeitos combinados). Então:
+
+- **Zero sobreposição de arquivos** entre as trilhas — conflito textual é impossível.
+  Trilha A: `producao.php`, `app-painel.js`, `app-shared.js`, `test-conta-etapa.sh`,
+  `test-processos-colunas.sh`. Trilha B: `app-ficha.js`, `op.php`, `api/ficha.php`,
+  `ficha.php`, `test-op-por-tamanho.mjs`.
+- Árvore integrada montada e **suíte completa verde**: 13/13 · 14/14 · 10/10 · 18/18 · 14/14
+  · `test-op-por-tamanho.mjs` exit 0 · `test-ficha-delete.php` OK.
+- **A superfície de interação real foi testada**: `painel.php` carrega os DOIS JS (o
+  `app-painel.js` do 213 e o `app-ficha.js` do 214/216, por causa do preview). Na árvore
+  integrada, o preview abre pela lista nova do 213 e desenha a folha — e a Ficha mantém troca
+  de aba, campo limpo, ordem por entrega e o modal presumido. Console limpo nas duas telas.
+
+**Ordem de merge** (as branches são encadeadas; duas bastam):
+`git merge advisor/213-entrega-manda` traz 212+213; `git merge advisor/216-ajuste-absoluto`
+traz 214+215+216.
 
 ### ⚠️ Um critério MEU que era insatisfazível (achado pelo executor do 212)
 
