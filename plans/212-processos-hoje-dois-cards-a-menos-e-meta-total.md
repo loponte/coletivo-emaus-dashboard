@@ -267,6 +267,7 @@ comentário explicativo para o contador bater.**
 - `web/app-shared.js` — só a função `periodoControl` (passo 1)
 - `web/app-painel.js` — passos 2, 3, 5, 6
 - `web/api/producao.php` — só o bloco do `?resumo=1` (passo 4)
+- `deploy/test-conta-etapa.sh` — a asserção nova da seção "Plano de teste"
 - `plans/README.md` — sua linha de status, no fim
 
 **Fora de escopo** (NÃO toque, mesmo parecendo relacionado):
