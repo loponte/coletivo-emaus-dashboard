@@ -45,14 +45,30 @@ const CHECKS = {
   fotolito:    { l:296,  t:3254, w:61, h:61 },
 };
 
-// ---- grade: box 917,2294 · 990×356 · 7 colunas · 3 linhas (linha 0 = tamanhos, linhas 1-2 = quantidades) ----
-const GRID = { x0:917, y0:2294, cw:990/7, rh:356/3, cols:7, rows:2 };
+// ---- grade: box 917,2294 · 990×356 · 3 linhas (linha 0 = tamanhos, linhas 1-2 =
+// quantidades). O número de COLUNAS depende do modelo (adulto 7, infantil 8), então
+// a largura da coluna é calculada em cwDo(), logo abaixo de SIZE_SETS. As
+// coordenadas batem ao pixel com a caixa desenhada na placa — ver
+// deploy/gerar-placa-infantil.php. ----
+const GRID = { x0:917, y0:2294, w:990, rh:356/3, rows:2 };
 
 // ---- conjuntos de tamanho (adulto padrão / infantil) ----
+// ESPELHO de web/inc/tamanhos.php (TAMANHOS_POR_MODELO) — PHP e JS não compartilham
+// arquivo neste repo. Mudou aqui, muda lá. O 16 entrou em 2026-08-10 e fez o infantil
+// ter 8 tamanhos contra 7 do adulto: a grade deixou de ter contagem fixa de colunas.
+// ⚠️ Acrescente sempre no FIM — o índice é o que está gravado em
+// producao_apontamentos.tamanho; inserir no meio remapeia todo o histórico.
 const SIZE_SETS = {
   adulto:   ['PP','P','M','G','GG','XG','XG2'],
-  infantil: ['2','4','6','8','10','12','14'],
+  infantil: ['2','4','6','8','10','12','14','16'],
 };
+
+// ⚠️ ORDEM IMPORTA: estes leem SIZE_SETS no load. Declarados junto do GRID (acima
+// dele), estouram "Cannot access 'SIZE_SETS' before initialization" e derrubam
+// ficha.php E painel.php — e `node --check` NÃO pega esse erro.
+const GRID_MAXCOLS = Math.max(...Object.values(SIZE_SETS).map((s) => s.length));  // 8
+const colsDo = (modelo) => (SIZE_SETS[modelo] || SIZE_SETS.adulto).length;
+const cwDo   = (modelo) => GRID.w / colsDo(modelo);
 
 // ---- caixas de imagem (frente/costas) na área branca ----
 const IMAGES = {
@@ -100,7 +116,7 @@ const RET_COVER = { l: 160, t: 2755, w: 560, h: 400 };
 const STATE = {
   brand:'emaus', modelo:'adulto', prioridade:3,
   vals:{}, checks:{},
-  grade:[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]],
+  grade: [Array(GRID_MAXCOLS).fill(null), Array(GRID_MAXCOLS).fill(null)],
   images:{ frente:null, costas:null },
   cores: freshCores(),
 };
@@ -221,20 +237,21 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
   }
 
   // grade: linha de tamanhos (linha 0)
-  for (let c = 0; c < GRID.cols; c++) {
+  // Plano 209: cria sempre o MÁXIMO de colunas (8) e NÃO as posiciona aqui — a
+  // largura da coluna depende do modelo (adulto 141,4 px; infantil 123,75 px).
+  // Quem posiciona e esconde as que sobram é layoutGrade().
+  for (let c = 0; c < GRID_MAXCOLS; c++) {
     const d = document.createElement('div');
     d.className = 'ov num'; d.id = pfx + 'ovsize-' + c;
-    setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0, w: GRID.cw, h: GRID.rh });
     d.style.fontSize = FZ_SM + 'cqh';
     sheet.appendChild(d);
   }
 
   // grade: células de quantidade (linhas 1-2)
   for (let r = 0; r < GRID.rows; r++) {
-    for (let c = 0; c < GRID.cols; c++) {
+    for (let c = 0; c < GRID_MAXCOLS; c++) {
       const d = document.createElement('div');
       d.className = 'ov num'; d.id = pfx + `ovg-${r}-${c}`;
-      setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0 + (r+1)*GRID.rh, w: GRID.cw, h: GRID.rh });
       d.style.fontSize = FZ_SM + 'cqh';
       sheet.appendChild(d);
     }
@@ -293,6 +310,8 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
   qr.className = 'ov-qr'; qr.id = pfx + 'ov-qr';
   setBox(qr, QR_BOX);
   sheet.appendChild(qr);
+
+  layoutGrade('adulto', pfx);
 }
 
 // ===================== binding do formulário =====================
@@ -346,13 +365,65 @@ function applyPrioridade(pr) {
     ? `<span style="color:${PRIO[pr][1]};margin-right:0.5cqw">●</span>PRIORIDADE: ${PRIO[pr][0].toUpperCase()}`
     : '';
 }
+/** Plano 209: posiciona (e esconde) as células da grade conforme o modelo.
+    Adulto = 7 colunas de 141,4 px; infantil = 8 de 123,75 px — a placa impressa de
+    cada modelo tem exatamente essas divisórias desenhadas. `pfx` é '' no editor e
+    'pk-' no preview (mesmo esquema de buildOverlay). */
+function layoutGrade(modelo, pfx = '') {
+  const cols = colsDo(modelo), cw = cwDo(modelo);
+  for (let c = 0; c < GRID_MAXCOLS; c++) {
+    const dentro = c < cols;
+    const cells = [$(pfx + 'ovsize-' + c)];
+    for (let r = 0; r < GRID.rows; r++) cells.push($(pfx + `ovg-${r}-${c}`));
+    cells.forEach((d, i) => {
+      if (!d) return;
+      d.style.display = dentro ? '' : 'none';
+      if (!dentro) return;
+      // i === 0 é a linha de tamanhos (linha 0); i >= 1 são as linhas de quantidade
+      setBox(d, { l: GRID.x0 + c * cw, t: GRID.y0 + i * GRID.rh, w: cw, h: GRID.rh });
+    });
+  }
+}
+
+/** Plano 209: a placa impressa tem a grade DESENHADA — 7 colunas no adulto, 8 no
+    infantil. Trocar só os rótulos deixaria o número fora da célula no papel. */
+function setPlate(pfx, modelo) {
+  const cont = $(pfx ? 'pk-sheet' : 'sheet');
+  const img  = cont && cont.querySelector('img.plate');
+  if (img) img.setAttribute('src', modelo === 'infantil'
+    ? 'assets/ficha_walk_2026v3_plate_infantil.png'
+    : 'assets/ficha_walk_2026v3_plate.png');
+}
+
 function applyModelo(modelo) {
   STATE.modelo = modelo;
   const sizes = SIZE_SETS[modelo] || SIZE_SETS.adulto;
+  layoutGrade(modelo);
+  setPlate('', modelo);
+  // Plano 209: percorre os TAMANHOS, não os <th> que existem — iterar sobre os <th>
+  // descartava em silêncio o 8º rótulo do infantil.
+  document.querySelectorAll('#grade-form thead th.size-th').forEach((th, c) => {
+    th.textContent = sizes[c] || '';
+    th.classList.toggle('hidden', c >= sizes.length);
+  });
+  document.querySelectorAll('#grade-form tbody td.size-td').forEach((td) => {
+    td.classList.toggle('hidden', Number(td.dataset.col) >= sizes.length);
+  });
+  // Plano 209: esconder a coluna NÃO apaga o que está nela. Sem isto, uma ficha
+  // marcada adulto pode ser salva com 8 quantidades (o operador passou pelo infantil).
+  for (let r = 0; r < GRID.rows; r++) {
+    for (let c = sizes.length; c < GRID_MAXCOLS; c++) {
+      STATE.grade[r][c] = null;
+      const inp = document.querySelector(`#grade-form input[data-grid="${r}-${c}"]`);
+      if (inp) inp.value = '';
+    }
+  }
   sizes.forEach((s, c) => { const el = $('ovsize-' + c); if (el) el.textContent = s; });
-  document.querySelectorAll('#grade-form thead th.size-th').forEach((th, c) => { th.textContent = sizes[c] || ''; });
   document.querySelectorAll('[data-modelo]').forEach((b) =>
     b.classList.toggle('active', b.dataset.modelo === modelo));
+  // Plano 209: sem isto, trocar de modelo deixa total1/total2 com a soma do modelo
+  // ANTERIOR até alguém tocar num input — e é esse número que sai na impressão.
+  recalcTotals();
 }
 function applyCor(i, patch) {
   Object.assign(STATE.cores[i], patch);
@@ -369,7 +440,7 @@ function applyCor(i, patch) {
 function recalcTotals() {
   for (let r = 0; r < GRID.rows; r++) {
     let sum = 0, any = false;
-    for (let c = 0; c < GRID.cols; c++) {
+    for (let c = 0; c < colsDo(STATE.modelo); c++) {
       const n = STATE.grade[r][c];
       if (n != null && n !== '') { sum += Number(n) || 0; any = true; }
       const g = $(`ovg-${r}-${c}`); if (g) g.textContent = (n != null && n !== '') ? n : '';
@@ -383,8 +454,8 @@ function recalcTotals() {
 function buildGradeForm() {
   document.querySelectorAll('#grade-form tbody tr').forEach((tr) => {
     const r = Number(tr.dataset.row);
-    for (let c = 0; c < GRID.cols; c++) {
-      const td = document.createElement('td'); td.className = 'py-1';
+    for (let c = 0; c < GRID_MAXCOLS; c++) {
+      const td = document.createElement('td'); td.className = 'py-1 size-td'; td.dataset.col = String(c);
       const inp = document.createElement('input');
       inp.type = 'number'; inp.min = '0'; inp.inputMode = 'numeric';
       inp.dataset.grid = `${r}-${c}`;
@@ -875,6 +946,8 @@ function paintSheet(pfx, d) {
   });
   const src = LOGO_SRC[d.brand] || LOGO_SRC.emaus;
   ['header', 'tagless'].forEach((k) => { const el = g('ovlogo-' + k); if (el) el.style.backgroundImage = `url('${src}')`; });
+  layoutGrade(d.modelo || 'adulto', pfx);
+  setPlate(pfx, d.modelo || 'adulto');
   const sizes = SIZE_SETS[d.modelo] || SIZE_SETS.adulto;
   sizes.forEach((s, c) => { const el = g('ovsize-' + c); if (el) el.textContent = s; });
   Object.entries(d.vals || {}).forEach(([k, v]) => {
@@ -888,7 +961,7 @@ function paintSheet(pfx, d) {
   const grade = d.grade || [[], []];
   for (let r = 0; r < GRID.rows; r++) {
     let sum = 0, any = false;
-    for (let c = 0; c < GRID.cols; c++) {
+    for (let c = 0; c < colsDo(d.modelo || 'adulto'); c++) {
       const n = grade[r] ? grade[r][c] : null;
       if (n != null && n !== '') { sum += Number(n) || 0; any = true; }
       const cell = g(`ovg-${r}-${c}`); if (cell) cell.textContent = (n != null && n !== '') ? n : '';
@@ -1034,7 +1107,7 @@ async function saveEtapaModal() {
 function resetState(clearInputs = true) {
   STATE.brand = 'emaus'; STATE.modelo = 'adulto'; STATE.prioridade = 3;
   STATE.vals = {}; STATE.checks = {};
-  STATE.grade = [[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]];
+  STATE.grade = [Array(GRID_MAXCOLS).fill(null), Array(GRID_MAXCOLS).fill(null)];
   STATE.images = { frente:null, costas:null };
   STATE.cores = freshCores();
   document.querySelectorAll('.ov').forEach((e) => { if (!e.classList.contains('ov-img')) e.textContent = ''; });

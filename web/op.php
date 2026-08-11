@@ -124,7 +124,7 @@ header('Cache-Control: no-store, max-age=0');
     let selSetor = null;
     // Plano 109: estado da grade de quantidade
     let OPDATA = null;          // resposta completa de ?action=info
-    let TAMANHOS = [];          // rótulos das 7 colunas (adulto ou infantil)
+    let TAMANHOS = [];          // rótulos das colunas (7 no adulto, 8 no infantil)
     let LINHA = 0;              // qual das 2 linhas da grade está sendo lançada
     let ESTEIRA = [];        // [{k, label}] — vem do servidor, depende da ficha
     let ETAPA_FINAL = 'estoque';
@@ -193,7 +193,7 @@ header('Cache-Control: no-store, max-age=0');
       // Uma célula POR TAMANHO (decisão do operador 2026-08-10): o encarregado lança
       // quantas peças de cada tamanho passaram pelo setor, e o total é a soma.
       // Os rótulos vêm do backend — grade adulto mostra letra (PP…XG2), infantil
-      // mostra número (2…14). Cada célula guarda o QUE JÁ ESTÁ SALVO naquele tamanho:
+      // mostra número (2…16). Cada célula guarda o QUE JÁ ESTÁ SALVO naquele tamanho:
       // ele vê o número, edita pro certo e confirma. Baixar o número É a correção.
       // Por baixo grava-se a DIFERENÇA de cada tamanho (append-only): preserva o
       // histórico de quem/quando mudou e evita um encarregado sobrescrever o outro.
@@ -212,7 +212,7 @@ header('Cache-Control: no-store, max-age=0');
 
       $('grade').innerHTML = `
         ${ref ? `<p class="text-[11px] text-slate-500">Grade da ficha (referência): ${esc(ref)}</p>` : ''}
-        <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">${celulas}</div>
+        <div class="grid grid-cols-4 ${TAMANHOS.length > 7 ? 'sm:grid-cols-8' : 'sm:grid-cols-7'} gap-2">${celulas}</div>
         ${presumido(selSetor) ? `<p class="text-[11px] text-slate-400">Setor concluído sem lançar tamanho — estamos contando a grade da
            ficha (${esc(ref)}) como feita. Só mexa aqui se o real foi outro: o que você gravar passa a valer no lugar da ficha,
            então escreva TODOS os tamanhos, não só o que mudou.</p>` : ''}
@@ -483,6 +483,9 @@ header('Cache-Control: no-store, max-age=0');
         { k: 'estoque', label: 'Estoque' },
       ];
       ETAPA_FINAL = d.op.etapa_final || 'estoque';
+      // rede: se o servidor não mandar `tamanhos`, assume adulto. Ficha infantil cai
+      // aqui com rótulo errado — é o preço de a página do QR ser pública; a fonte
+      // real é web/inc/tamanhos.php (plano 208).
       TAMANHOS = d.op.tamanhos || ['PP','P','M','G','GG','XG','XG2'];
       const title = [d.op.cliente, d.op.nome].filter(Boolean).join(' · ') || 'OP';
       $('op-meta').innerHTML = `<p class="text-white font-semibold">${title}</p>` +

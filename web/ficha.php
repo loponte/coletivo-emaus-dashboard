@@ -214,7 +214,7 @@
             <p class="text-xs text-slate-400">Quantidade por tamanho. O total de cada linha é somado automaticamente.</p>
             <div class="overflow-x-auto">
               <table class="w-full text-center text-sm" id="grade-form">
-                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
+                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
                 <tbody>
                   <tr data-row="0"><td class="text-left pl-1 text-slate-400">1</td></tr>
                   <tr data-row="1"><td class="text-left pl-1 text-slate-400">2</td></tr>
