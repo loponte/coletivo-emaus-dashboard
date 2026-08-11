@@ -86,7 +86,7 @@ sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plan
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |------|-------|----------|--------|------------|--------|
 | **211** | **A ficha para de imprimir em 2 páginas (a 1ª saía em branco)** | P1 | **S** | — | **DONE** — branch `worktree-agent-a2fa68469a3f350ee`, commit `b9fd198` (ver "Execução do 211") |
-| 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | TODO |
+| 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | **DONE** — branch `worktree-agent-aafb00703629b5325`, commit `67b1755` (ver "Execução do 208") |
 | 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | TODO |
 | 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | TODO |
 
@@ -148,6 +148,47 @@ linhas de CSS, e ela decide entre 1 página e 2.
 impressão do sistema (o `page.pdf()` é o mesmo motor de renderização, mas não é o
 diálogo). Se o operador quiser a confirmação final, é abrir a ficha, clicar em
 "Exportar PDF" e ver "1 página" na prévia.
+
+### Execução do 208 — APROVADO na revisão (2026-08-10)
+
+Branch `worktree-agent-aafb00703629b5325`, commit `67b1755`. **Não mergeado.**
+Diff: **9 arquivos, +255/−29** — exatamente os em escopo.
+
+O que eu **re-executei por conta própria** (sem confiar no relatório do executor):
+
+| verificação | resultado |
+|---|---|
+| escopo | 9 arquivos, nenhum fora da lista |
+| `php -l` nos 5 PHP tocados | limpo |
+| `grep` OP_SIZE_SETS / OP_GRID_COLS / PROD_SIZE_SETS / teto literal antigo / `0..6` | **0** em todos |
+| CI: teste novo ligado / guarda `18` intacta | `1` / `1` |
+| fonte única | `2,4,6,8,10,12,14,16\|8\|7\|8` |
+| `deploy/test-tamanhos-16.sh` (18 checks) | verde |
+| regressões: op-qr / processos-colunas / etapas-da-ficha | **14/14**, **10/10**, **10/10** |
+| `test-ficha-delete.php` · `test-op-por-tamanho.mjs` | OK · 18 casos |
+
+**Prova de mutação, reproduzida por mim** — montei uma árvore descartável com o
+código dele e reverti UMA mudança por vez, rodando o teste DELE:
+
+| reversão | caiu |
+|---|---|
+| tira o bloco de validação de `api/ficha.php` | casos **4 e 11** (4 checks) |
+| volta `count($qtds) !== 7` | caso **7** (2 checks) |
+| volta o teto de 7 colunas em `op_meta()` | caso **5** |
+| remove a validação de chave (índice) | caso **10** |
+
+Nenhuma reversão deixou a suíte verde. Nota honesta: minha reversão 1 diferiu da do
+executor (removi só o bloco novo; ele também restaurou a linha antiga), então caíram
+os casos 4 e 11 em vez de 3 e 11 — mutação diferente, mesma conclusão.
+
+**Leitura do diff**: a validação em `api/ficha.php` ficou **antes** do `prepare`/INSERT
+(sem gravação parcial — era o furo que o próprio plano apontava); `api/op.php` usa o
+teto do **modelo** nos dois pontos e o INSERT converte a chave com `(int)$c`; o `'16'`
+entrou no **fim** do array, preservando os índices já gravados.
+
+Desvio documentado e aceito: o plano citava a linha 86 do `test-op-por-tamanho.mjs`
+para um comentário que estava na 84. O executor corrigiu o comentário certo (pelo
+conteúdo, não pelo número) e reportou. Erro meu no plano, não drift.
 
 ## 211 — a impressão em 2 páginas (2026-08-10)
 
