@@ -129,4 +129,44 @@ check "meta_dia.envio == so a contribuicao da Walk (10)" \
 check "Emaus aberta continua em mapa.arremate" \
   "$(g "'EMA-ABERTA' in [f['id'] for f in d['resumo']['mapa'].get('arremate', [])]")" "True"
 
+
+# ---- Plano 213: a entrega manda na ordem (caso isolado, fichas zeradas) ----
+# Zera as fichas dos casos 1-10 pra este caso não se misturar com elas — senão o
+# check 13 (count(abertos) === 3) contaria também EMA-ABERTA e WALK-FINALIZADO.
+# Sem risco de FK: nenhuma delas tem linha em producao_apontamentos.
+sqlite3 "$W/app.sqlite" "DELETE FROM fichas;"
+
+ONTEM="$(python3 -c 'import datetime;print((datetime.date.today()-datetime.timedelta(days=1)).isoformat())')"
+DAQUI30="$(python3 -c 'import datetime;print((datetime.date.today()+datetime.timedelta(days=30)).isoformat())')"
+
+# A: Normal (3), entrega ONTEM — a mais atrasada de todas. Com a regra ANTIGA
+#    (prioridade manda) ela ficava atrás de B e C só por não ser Urgente; é
+#    exatamente essa inversão que os checks 11 e 12 provam.
+# B: Urgente (1), entrega daqui a 30 dias — longe do prazo, mesmo sendo Urgente.
+# C: Urgente (1), SEM data de entrega — vai para o fim, mesmo sendo Urgente.
+sqlite3 "$W/app.sqlite" <<SQL
+INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo, prioridade) VALUES
+('A', 'Cliente A', 'Ficha A', 'REF-A', '{"vals":{"data_entrega":"$ONTEM"},"grade":[[5]]}', 'aberta', '{}', 3),
+('B', 'Cliente B', 'Ficha B', 'REF-B', '{"vals":{"data_entrega":"$DAQUI30"},"grade":[[5]]}', 'aberta', '{}', 1),
+('C', 'Cliente C', 'Ficha C', 'REF-C', '{"grade":[[5]]}', 'aberta', '{}', 1);
+SQL
+
+J2="$W/out213.json"
+curl -s -b "PAINELSID=t202" "http://127.0.0.1:$PORT/api/producao.php?resumo=1" -o "$J2"
+g2() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(eval(sys.argv[2]))' "$J2" "$1"; }
+
+# 11. a Normal atrasada (A) vem ANTES da Urgente no prazo (B) e da Urgente sem data (C).
+# Era o oposto com a regra antiga (prioridade primeiro) — se este check passar contra
+# o comparador velho, ele não está provando nada.
+check "213: abertos[0] eh a ficha A (Normal, entrega ontem, mais atrasada de todas)" \
+  "$(g2 "d['resumo']['abertos'][0]['id']")" "A"
+
+# 12. a ficha sem data de entrega (C) vai pro fim da lista, mesmo sendo Urgente
+check "213: abertos[2] eh a ficha C (Urgente, sem data de entrega)" \
+  "$(g2 "d['resumo']['abertos'][2]['id']")" "C"
+
+# 13. nada foi cortado: as 3 fichas aparecem (prova do array_slice(...,0,300))
+check "213: abertos tem as 3 fichas, nada cortado" \
+  "$(g2 "len(d['resumo']['abertos'])")" "3"
+
 if [ "$falhas" = 0 ]; then echo "OK: $total/$total"; else echo "FALHOU: $falhas de $total checks"; exit 1; fi

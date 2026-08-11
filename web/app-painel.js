@@ -6,7 +6,7 @@
    setor, api/op.php:12-18.) */
 
 let PAN = null;
-let PAN_WIN = '7d';       // preset ativo (plano 155): '7d' | '14d' | '30d' | 'custom'
+let PAN_WIN = '7d';       // preset ativo: '1d' (Hoje) | '7d' | '14d' | '30d' | 'custom'
 let PAN_DE = null, PAN_ATE = null;   // usados só quando PAN_WIN === 'custom'
 // Plano 202: COLUNA do kanban ≠ ETAPA de dado. 'fim' reúne as concluídas das duas
 // marcas (Emaús termina em 'estoque', Walk em 'envio'). As etapas de QUANTIDADE
@@ -40,15 +40,6 @@ function panRange() {
   return { de, ate };
 }
 
-function panDur(s) {
-  if (s == null) return '—';
-  if (s < 60) return `${s}s`;
-  const min = Math.round(s / 60);
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60), m = min % 60;
-  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
-}
-
 async function boot() {
   buildTopNav('painel');
   bindShellControls();
@@ -78,7 +69,12 @@ async function load() {
 
 function draw() {
   const d = PAN, r = d.resumo || {};
-  const winBtns = periodoControl({ id: 'pan', valor: PAN_WIN, de: PAN_DE, ate: PAN_ATE, modo: 'exato' });
+  const winBtns = periodoControl({ id: 'pan', valor: PAN_WIN, de: PAN_DE, ate: PAN_ATE, modo: 'exato',
+                                   // '1d', não 'hoje': parseInt('1d') é 1 e ultimosNDias(1)
+                                   // já devolve [hoje, hoje]. Com 'hoje', parseInt daria NaN,
+                                   // o `|| 7` de panRange() assumiria e o chip mostraria 7
+                                   // dias de dado parecendo selecionado. Ver o passo 2b.
+                                   antes: [['1d', 'Hoje']] });
 
   const kpi = (rotulo, valor, sub, ico, cor) => `
     <div class="card rounded-2xl p-4">
@@ -104,30 +100,20 @@ function draw() {
       ${kpi('Atrasadas', nf(r.atrasadas), 'passaram da entrega', 'alert-triangle', C.amber)}
     </div>
 
-    <div class="grid lg:grid-cols-3 gap-4">
-      <div class="card rounded-2xl p-4">
-        <h4 class="text-sm font-semibold text-white mb-3">Produção por setor</h4>
-        <div class="h-60"><canvas id="pan-setor"></canvas></div>
-      </div>
+    <div class="grid lg:grid-cols-2 gap-4">
       <div class="card rounded-2xl p-4">
         <h4 class="text-sm font-semibold text-white mb-3">Evolução da produção</h4>
         <div class="h-60"><canvas id="pan-serie"></canvas></div>
       </div>
       <div class="card rounded-2xl p-4">
-        <h4 class="text-sm font-semibold text-white mb-3">Meta do dia</h4>
+        <h4 class="text-sm font-semibold text-white mb-3">Meta total</h4>
         <div id="pan-meta" class="space-y-2.5"></div>
       </div>
     </div>
 
-    <div class="grid lg:grid-cols-3 gap-4">
-      <div class="card rounded-2xl p-4">
-        <h4 class="text-sm font-semibold text-white mb-3">Tempo médio por setor</h4>
-        <div id="pan-gargalo" class="space-y-2"></div>
-      </div>
-      <div class="card rounded-2xl p-4 lg:col-span-2">
-        <h4 class="text-sm font-semibold text-white mb-3">Pedidos em aberto</h4>
-        <div id="pan-abertos" class="overflow-x-auto"></div>
-      </div>
+    <div class="card rounded-2xl p-4">
+      <h4 class="text-sm font-semibold text-white mb-3">Pedidos em aberto</h4>
+      <div id="pan-abertos" class="overflow-x-auto"></div>
     </div>
 
     <div class="card rounded-2xl p-4">
@@ -137,7 +123,6 @@ function draw() {
 
   drawCharts();
   drawMeta();
-  drawGargalo();
   drawAbertos();
   drawMapa();
 
@@ -154,12 +139,6 @@ function draw() {
 
 function drawCharts() {
   const d = PAN;
-  mkChart('pan-setor', 'bar', {
-    labels: PAN_ETAPAS.map((e) => PAN_LABEL[e]),
-    datasets: [{ data: PAN_ETAPAS.map((e) => d.por_setor[e] || 0),
-                 backgroundColor: barFillArr(PAN_ETAPAS.map((e) => PAN_COR[e])), borderRadius: 6 }],
-  }, { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: axisX(), y: axisYcat() } });
-
   mkChart('pan-serie', 'line', {
     labels: (d.serie || []).map((p) => p.dia.slice(8) + '/' + p.dia.slice(5, 7)),
     datasets: [{ data: (d.serie || []).map((p) => p.qtd), borderColor: C.blue,
@@ -167,17 +146,22 @@ function drawCharts() {
   }, { plugins: { legend: { display: false } }, scales: { x: axisXcat(), y: axisY() } });
 }
 
+// Plano 212: "meta do dia" (alvo rateado pelos dias até a entrega) virou "meta total":
+// quanto o setor já fez contra o total de peças de TODAS as fichas em aberto. O rateio
+// era um número derivado que ninguém conferia de cabeça; este bate com a fábrica.
 function drawMeta() {
   const r = PAN.resumo || {};
-  const meta = r.meta_dia || {}, feito = r.hoje_setor || {};
+  const meta = r.meta_setor || {}, feito = r.feito_setor || {};
   const temMeta = PAN_ETAPAS.some((e) => (meta[e] || 0) > 0);
   if (!temMeta) {
-    $('pan-meta').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto com data de entrega — sem meta a ratear.</p>';
+    $('pan-meta').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto — sem meta a cumprir.</p>';
     return;
   }
   $('pan-meta').innerHTML = PAN_ETAPAS.map((e) => {
     const alvo = meta[e] || 0, f = feito[e] || 0;
-    const pct = alvo > 0 ? Math.round((f / alvo) * 100) : 0;
+    // setor que não existe em nenhuma ficha aberta (ex.: 'envio' sem ficha Walk) não vira linha
+    if (alvo <= 0) return '';
+    const pct = Math.round((f / alvo) * 100);
     const cor = pct >= 100 ? C.green : (pct >= 70 ? C.blue : C.amber);
     return `<div>
       <div class="flex items-center justify-between text-xs mb-1">
@@ -191,43 +175,58 @@ function drawMeta() {
   }).join('');
 }
 
-function drawGargalo() {
-  const g = PAN.gargalos || {};
-  $('pan-gargalo').innerHTML = PAN_ETAPAS.map((e) => {
-    const s = g[e];
-    const cor = s == null ? C.slate : (s < 1800 ? C.green : (s < 7200 ? C.blue : C.amber));
-    return `<div class="flex items-center gap-2.5 text-sm">
-      <span class="w-2 h-2 rounded-full shrink-0" style="background:${cor}"></span>
-      <span class="flex-1 text-slate-300">${esc(PAN_LABEL[e])}</span>
-      <span class="tabular-nums text-slate-400">${esc(panDur(s))}</span>
-    </div>`;
-  }).join('');
-}
-
 function drawAbertos() {
-  const abertos = PAN.resumo?.abertos || [];
-  if (!abertos.length) { $('pan-abertos').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto.</p>'; return; }
-  $('pan-abertos').innerHTML = `<table class="w-full min-w-[560px] text-sm">
-    <thead><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
-      <th class="pb-2 font-medium">Cliente</th><th class="pb-2 font-medium">Fase</th>
-      <th class="pb-2 font-medium text-right">Peças</th><th class="pb-2 font-medium">Entrega</th>
-    </tr></thead><tbody>` +
-    abertos.map((o) => {
-      const badge = o.atrasada
-        ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}0f;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}0f;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
-      return `<tr class="border-t border-line">
-        <td class="py-2 pr-3 max-w-[240px]">
-          <div class="flex items-center gap-2 min-w-0">
-            ${prioDot(o)}
-            ${nomeFicha(o, 'block flex-1 min-w-0 text-slate-200 truncate')}
-          </div>
-        </td>
-        <td class="py-2 pr-3">${badge}</td>
-        <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(o.meta)}</td>
-        <td class="py-2 text-slate-400">${esc(dmy(o.entrega))}</td>
-      </tr>`;
-    }).join('') + '</tbody></table>';
+  const r = PAN.resumo || {};
+  const abertas    = r.abertos || [];
+  const atrasadas  = abertas.filter((o) => o.atrasada);
+  // as concluídas já vêm no mesmo payload, na coluna final do kanban — sem requisição nova
+  const concluidas = r.mapa?.fim || [];
+  const fonte = PAN_ABA === 'atrasadas' ? atrasadas : (PAN_ABA === 'concluidas' ? concluidas : abertas);
+  const ehConcluida = PAN_ABA === 'concluidas';
+
+  const aba = (k, rot, n) => `<button type="button" data-aba="${k}"
+    class="pan-aba px-3 py-1.5 text-xs rounded-lg cursor-pointer ${k === PAN_ABA
+      ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${rot} <span class="tabular-nums opacity-70">${nf(n)}</span></button>`;
+
+  const abas = `<div class="glass inline-flex p-1 rounded-xl mb-3">
+      ${aba('abertas', 'Em aberto', abertas.length)}
+      ${aba('atrasadas', 'Atrasadas', atrasadas.length)}
+      ${aba('concluidas', 'Concluídas', concluidas.length)}
+    </div>`;
+
+  const corpo = !fonte.length
+    ? '<p class="text-sm text-slate-500">Nenhuma ficha nesta aba.</p>'
+    : `<div class="max-h-[60vh] overflow-y-auto pr-1"><table class="w-full min-w-[560px] text-sm">
+        <thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
+          <th class="pb-2 font-medium">Cliente</th><th class="pb-2 font-medium">Fase</th>
+          <th class="pb-2 font-medium text-right">Peças</th>
+          <th class="pb-2 font-medium">${ehConcluida ? 'Concluída em' : 'Entrega'}</th>
+        </tr></thead><tbody>` +
+      fonte.map((o) => {
+        const badge = ehConcluida
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.green}0f;color:${C.green};border:1px solid ${C.green}55">Concluída</span>`
+          : (o.atrasada
+            ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}0f;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}0f;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`);
+        const data = ehConcluida ? o.concluida_em : o.entrega;
+        return `<tr class="border-t border-line">
+          <td class="py-2 pr-3 max-w-[240px]">
+            <div class="flex items-center gap-2 min-w-0">
+              ${prioDot(o)}
+              ${nomeFicha(o, 'block flex-1 min-w-0 text-slate-200 truncate')}
+            </div>
+          </td>
+          <td class="py-2 pr-3">${badge}</td>
+          <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(ehConcluida ? o.feito : o.meta)}</td>
+          <td class="py-2 text-slate-400">${esc(dmy(data))}</td>
+        </tr>`;
+      }).join('') + '</tbody></table></div>';
+
+  $('pan-abertos').innerHTML = abas + corpo;
+  // innerHTML reescreve tudo → re-anexa os listeners a cada render (padrão do arquivo)
+  document.querySelectorAll('.pan-aba').forEach((b) => b.addEventListener('click', () => {
+    PAN_ABA = b.dataset.aba; drawAbertos();
+  }));
   bindPeek();
 }
 
@@ -256,6 +255,10 @@ function bindPeek() {
   }));
 }
 
+// Plano 213: abas do card "Pedidos em aberto". Mesmo padrão do PROD_FILTER da aba Produção
+// da Ficha (web/app-ficha.js:715): variável de módulo, clique troca e re-renderiza.
+let PAN_ABA = 'abertas';   // 'abertas' | 'atrasadas' | 'concluidas'
+
 // colunas do mapa que estão expandidas (ver TODAS as fichas). Mesmo padrão do
 // PROC_ABERTAS da aba Processos: Set no módulo, clique alterna e re-desenha.
 // Sobrevive à troca de janela (Hoje/7/30) porque draw() re-chama drawMapa().
@@ -276,11 +279,14 @@ function drawMapa() {
     const teto   = aberta ? (fim ? PAN_FIM_CAP : fichas.length) : PAN_MAPA_CAP;
     const cards = fichas.slice(0, teto).map((o) => {
       const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
+      // Plano 213: o atraso deixou de ser só a cor da barra (que ninguém sabia ler) e
+      // passou a estar escrito no card, junto da data de entrega. A cor continua.
       const cor = o.atrasada ? C.red : PAN_COR[e];
       // na coluna final o que importa é QUANDO concluiu, não o quanto falta
       const rodape = fim
         ? `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${o.concluida_em ? 'concluída ' + dmy(o.concluida_em) : 'concluída'} · ${nf(o.feito)} peças</p>`
         : `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
+           ${o.entrega ? `<p class="text-[11px] tabular-nums mt-0.5 ${o.atrasada ? 'text-brand-red font-semibold' : 'text-slate-500'}">${o.atrasada ? 'atrasada · entrega ' : 'entrega '}${esc(dmy(o.entrega))}</p>` : ''}
            <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
              <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>
            </div>`;

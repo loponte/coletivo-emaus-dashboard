@@ -264,7 +264,7 @@ function gesTag(text, hex) {
                     a PÁGINA, via `dicaCustom` — não o componente (plano 168). */
 const PERIODO_PADRAO = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias']];
 
-/* opts: { id, valor, de, ate, extras, limpavel, modo, nota, dicaCustom, min, max } */
+/* opts: { id, valor, de, ate, antes, extras, limpavel, modo, nota, dicaCustom, min, max } */
 /* A ressalva do intervalo personalizado é de CADA PÁGINA, via `dicaCustom` — não do
    componente. Havia uma frase fixa aqui que mentia nas três telas onde aparecia:
    citava vocabulário de Anúncios (cliques e valor investido) que não existe no
@@ -274,7 +274,10 @@ const PERIODO_PADRAO = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias']
    `modo` ficou sem uso no componente; as páginas continuam passando-o sem efeito. */
 function periodoControl(o) {
   const id = o.id;
-  const presets = [...PERIODO_PADRAO, ...(o.extras || []), ['custom', 'Personalizado']];
+  // `antes` entra na frente dos padrões (o `extras` entra depois). Existe porque a tela
+  // Processos precisa de "Hoje" como PRIMEIRA opção, e concatenar no fim não resolveria.
+  // Aditivo de propósito: quem não passa `antes` continua com a lista de sempre.
+  const presets = [...(o.antes || []), ...PERIODO_PADRAO, ...(o.extras || []), ['custom', 'Personalizado']];
   const chips = presets.map(([k, label]) => {
     const on = k === o.valor;
     return `<button type="button" data-per="${esc(k)}" role="tab" aria-selected="${on}"
