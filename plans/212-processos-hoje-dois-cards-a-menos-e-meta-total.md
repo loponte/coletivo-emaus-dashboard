@@ -440,7 +440,11 @@ e antes do `$vencida`:
 
 **Verifique**:
 - `php -l web/api/producao.php` → `No syntax errors detected`
-- `grep -cF 'feito_setor' web/api/producao.php` → **≥ 2**
+- `grep -cF 'feito_setor' web/api/producao.php` → **1**
+  (⚠️ corrigido em 2026-08-11: a versão anterior deste critério pedia ≥ 2 e era
+  **insatisfazível**. A variável PHP é `$feitoSetor`, em camelCase; a string literal
+  `feito_setor` só aparece uma vez, na chave do JSON de saída. Um executor tentando
+  fazer o número bater renomearia a variável sem motivo.)
 - `grep -cF 'gargalos' web/api/producao.php` → **≥ 2** (continua existindo!)
 - `bash deploy/test-conta-etapa.sh` → exit 0
 - `bash deploy/test-processos-colunas.sh` → exit 0
@@ -555,7 +559,9 @@ Todos têm que valer:
 - [ ] `grep -cF 'panDur' web/app-painel.js` → 0
 - [ ] `grep -cF "PAN_WIN === 'hoje'" web/app-painel.js` → 0 (o chip é `'1d'`, sem ramo novo)
 - [ ] `grep -cF 'gargalos' web/api/producao.php` → ≥ 2 (**não** foi apagado)
-- [ ] `grep -cF 'por_setor' web/api/producao.php` → ≥ 2 (**não** foi apagado)
+- [ ] `grep -cF "'por_setor' =>" web/api/producao.php` → 1 (a chave **não** saiu do JSON)
+      (⚠️ corrigido em 2026-08-11: antes este critério pedia `grep -cF 'por_setor'` → ≥ 2,
+      que era insatisfazível já em `6b7ace3` — a variável é `$porSetor`, camelCase.)
 - [ ] `git diff --stat web/app-gestao.js` → **vazio** (o arquivo não foi tocado)
 - [ ] Passo 6 feito no navegador, console limpo, e a ressalva do período anotada no relatório
 - [ ] `git status` não mostra arquivo fora da lista "Em escopo"

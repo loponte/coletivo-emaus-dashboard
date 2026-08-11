@@ -5,10 +5,9 @@
 > item de "STOP conditions" acontecer, pare e reporte — não improvise. Ao terminar,
 > atualize a linha de status deste plano em `plans/README.md`.
 >
-> **Drift check (rode primeiro)**:
-> `git diff --stat 6b7ace3..HEAD -- web/api/producao.php web/app-painel.js`
-> Se algum arquivo em escopo mudou desde que este plano foi escrito, compare os
-> trechos de "Estado atual" com o código vivo antes de prosseguir. Divergiu = STOP.
+> **Drift check**: leia a "ATUALIZAÇÃO DE BASELINE" logo abaixo ANTES de rodar qualquer
+> coisa. Os dois arquivos em escopo **mudaram de propósito** (plano 212) e isso já está
+> explicado — não é motivo de STOP.
 
 ## Status
 
@@ -16,12 +15,52 @@
 - **Esforço**: M
 - **Risco**: MED — muda uma **regra de ordenação registrada** (ver "Por que isso importa")
   e mexe no kanban, que é o mapa que o operador olha todo dia.
-- **Depende de**: `plans/212-processos-hoje-dois-cards-a-menos-e-meta-total.md` — **não é
-  pré-requisito lógico**, mas os dois planos editam `web/app-painel.js` e
-  `web/api/producao.php`. **Execute o 212 primeiro** e parta do branch dele, senão você vai
-  resolver conflito à mão. Se o 212 ainda não entrou, PARE e reporte.
+- **Depende de**: `plans/212-...` — **JÁ EXECUTADO E APROVADO** em 2026-08-11
+  (branch `advisor/212-processos-hoje-e-meta-total`, commit `ed71424`).
 - **Categoria**: feature
 - **Planejado em**: commit `6b7ace3`, 2026-08-11
+- **Baseline revisado**: 2026-08-11 — parta de `advisor/212-processos-hoje-e-meta-total`
+
+## ⚠️ ATUALIZAÇÃO DE BASELINE — leia antes do Passo 1
+
+Este plano foi escrito contra `6b7ace3`. O plano **212 já entrou** e mexeu nos **dois**
+arquivos em escopo. Comece com:
+
+```
+git merge --ff-only advisor/212-processos-hoje-e-meta-total
+```
+
+Se falhar, **PARE e reporte**.
+
+**O que o 212 mudou** (contexto, não é seu trabalho): em `web/app-painel.js`, saíram os
+cards "Produção por setor" e "Tempo médio por setor" (com `drawGargalo()`, `panDur()` e o
+`mkChart('pan-setor')`), o chip `'1d'`/"Hoje" entrou, e `drawMeta()` passou a ler
+`meta_setor`/`feito_setor`. Em `web/api/producao.php`, entraram dois acumuladores e dois
+campos novos no `$resumo` — **só adições, nada removido**.
+
+⚠️ **Nada disso encosta no que este plano edita** (`$ordem`, o `array_slice` do `abertos`,
+`drawAbertos()` e `drawMapa()`): tudo continua **byte a byte idêntico** ao citado em
+"Estado atual". Mudou só a POSIÇÃO. Medido:
+
+| Âncora | Linha no plano (6b7ace3) | Linha depois do 212 |
+|---|---|---|
+| `web/api/producao.php` — `$vencida = ($entrega ...` | 244 | **259** |
+| `web/api/producao.php` — `$ordem = function ($a, $b) {` | 281 | **296** |
+| `web/api/producao.php` — `'abertos' => array_slice($abertos, 0, 12),` | 316 | **333** |
+| `web/app-painel.js` — `function drawAbertos() {` | 207 | **178** |
+| `web/app-painel.js` — `const PAN_MAPA_ABERTAS = new Set();` | 262 | **233** |
+| `web/app-painel.js` — `const PAN_FIM_CAP = 15;` | 268 | **239** |
+| `web/app-painel.js` — `function drawMapa() {` | 270 | **241** |
+
+(`producao.php` desceu ~15; `app-painel.js` **subiu** 29, porque o 212 removeu mais do que
+acrescentou. Não presuma a direção do deslocamento.)
+
+**Compare sempre o CONTEÚDO, nunca o número da linha.**
+
+⚠️ **Uma nota do 212 que muda o que você deve esperar do Passo 6**: o bloco `?resumo=1` de
+`web/api/producao.php` **ignora `de`/`ate`** — ele calcula sobre `date('Y-m-d')` e sobre a
+tabela inteira. Logo os chips de período **não** mexem em "Pedidos em aberto" nem no Mapa da
+produção. Isso é o comportamento correto e já verificado; não tente "consertar".
 
 ## Por que isso importa
 
