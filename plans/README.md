@@ -85,13 +85,46 @@ sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plan
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |------|-------|----------|--------|------------|--------|
-| **211** | **A ficha para de imprimir em 2 páginas (a 1ª saía em branco)** | P1 | **S** | — | TODO |
+| **211** | **A ficha para de imprimir em 2 páginas (a 1ª saía em branco)** | P1 | **S** | — | **DONE** — branch `worktree-agent-a2fa68469a3f350ee`, commit `b9fd198` (ver "Execução do 211") |
 | 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | TODO |
 | 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | TODO |
 | 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | TODO |
 
 **Comece pelo 211**: é o menor (2 linhas de CSS), o de menor risco, independente dos
 outros três, e resolve um desperdício diário de papel. Bom para destravar a esteira.
+
+### Execução do 211 — APROVADO na revisão (2026-08-10)
+
+Executado por um subagente em worktree isolado; **revisado por mim, sem confiar no
+relatório dele**. Branch `worktree-agent-a2fa68469a3f350ee`, commit `b9fd198`.
+**Não foi mergeado — isso é decisão do operador.**
+
+Diff: **2 arquivos, +118, −0** — exatamente os dois em escopo.
+`web/ficha.php` (+9, tudo dentro do `@media print`) e `deploy/test-ficha-uma-pagina.sh` (novo).
+
+O que eu **re-executei por conta própria**:
+
+| verificação | resultado |
+|---|---|
+| escopo (`git diff --stat` vs lista do plano) | 2 arquivos, nenhum fora |
+| `#print-root` continua `position:absolute` | sim (não virou `fixed`) |
+| a regra vazou para fora do `@media print`? | não |
+| `php -l web/ficha.php` | limpo |
+| `grep -cF 'position:static !important'` | `1` |
+| `deploy/test-ficha-uma-pagina.sh` | **3/3** |
+| `deploy/test-processos-colunas.sh` (regressão) | **10/10** |
+| **prova de mutação, reproduzida por mim** | montei uma árvore com o `web/` do baseline (`git archive 5426527`) + o teste dele → **`FALHOU: /Count got='2' esperado='1'`, exit 1** |
+| PDF do código corrigido | **1 página**, content stream **2.972 bytes** — idêntico ao que medi no planejamento |
+| conferência visual da página | a ficha sai **completa e alinhada** |
+
+A prova de mutação é o ponto: não bastava o teste passar verde: contra o código
+antigo ele **fica vermelho pelo motivo certo**. Reproduzi isso sem tocar no código
+do executor.
+
+⚠️ **O que NÃO foi verificado**: o passo 3 do plano (abrir o `ficha.php` no Chrome do
+operador, clicar em "Exportar PDF" e olhar o diálogo). O executor reportou
+honestamente como NÃO FEITO — não tinha navegador interativo. A causa e o conserto
+estão provados em Chrome headless real; falta só o clique humano de confirmação.
 
 ## 211 — a impressão em 2 páginas (2026-08-10)
 
