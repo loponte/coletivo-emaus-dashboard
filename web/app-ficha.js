@@ -1131,7 +1131,7 @@ async function saveConcluirModal() {
 }
 
 // ---- editor manual de quantidade (só admin/analítico) ----
-let AJUSTE = null;   // { id, modelo, produzido:{etapa:{tamanho:total}} }
+let AJUSTE = null;   // { id, modelo, produzido:{etapa:{tamanho:total}}, grade, processo, meta }
 async function openAjusteModal(id) {
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
   $('modal-ajuste-title').textContent = 'Ajustar — ' + fichaTitle(f);
@@ -1145,41 +1145,116 @@ async function openAjusteModal(id) {
   try { d = await srv('GET', 'api/ficha.php?action=producao&id=' + encodeURIComponent(id)); }
   catch (_) { d = null; }
   if (!d || d.ok === false) { $('modal-ajuste-grid').innerHTML = `<p class="text-sm text-brand-red py-2">${esc((d && d.message) || 'Erro ao carregar.')}</p>`; return; }
-  AJUSTE = { id, modelo: d.modelo || 'adulto', produzido: d.produzido || {} };
+  // Plano 216: `grade`/`processo`/`meta` entram para o modal conseguir mostrar o número
+  // presumido (etapa concluída à mão sem lançar tamanho). `f` vem de PROD_FICHAS, que é a
+  // resposta de action=list — ela já traz processo e meta.
+  AJUSTE = { id, modelo: d.modelo || 'adulto', produzido: d.produzido || {},
+             grade: d.grade || [], processo: f.processo || {}, meta: Number(f.meta || 0) };
   renderAjusteGrid();
 }
+/** meta por tamanho: soma as LINHAS da grade na mesma coluna (mesma conta do QR). */
+function ajusteMetaTams(sizes) {
+  return sizes.map((_, c) =>
+    (AJUSTE.grade || []).reduce((s, linha) => s + Number((linha || {})[c] ?? 0), 0));
+}
+
+/** Etapa CONCLUÍDA sem nenhum tamanho lançado = fez o que a ficha pede.
+    ⚠️ TRIGÊMEA de conta_da_etapa() em web/inc/etapas.php (PHP, por totais) e de
+    presumido() em web/op.php (JS, por tamanho). As três têm que concordar — se
+    divergirem, é bug. Mudou aqui, confira nas outras duas.
+    (Sem número de linha de propósito: o plano 215 desloca as linhas de op.php.) */
+function ajustePresumido(etapa, sizes) {
+  const prod = AJUSTE.produzido[etapa] || {};
+  const porTam = sizes.reduce((s, _, c) => s + Number(prod[c] || 0), 0);
+  return porTam === 0 && !!AJUSTE.processo?.[etapa]?.done
+      && ajusteMetaTams(sizes).some((n) => n > 0);
+}
+
 function renderAjusteGrid() {
   if (!AJUSTE) return;
   const etapa = $('modal-ajuste-etapa').value;
   const sizes = SIZE_SETS[AJUSTE.modelo] || SIZE_SETS.adulto;
   const prod  = AJUSTE.produzido[etapa] || {};
-  const linha = (rot, c, hint) => {
-    const atual = Number(prod[c] || 0);
+  const presumido = ajustePresumido(etapa, sizes);
+  const metaTams  = ajusteMetaTams(sizes);
+
+  // Plano 216: o campo passou a ser o NÚMERO, não o quanto somar. `data-salvo` guarda o que
+  // está GRAVADO (base do delta no salvamento); o `value` é o que a tela CONTA — que difere
+  // do gravado exatamente no caso presumido. Mesmo desenho da tela do QR (web/op.php:275-296).
+  const linha = (rot, c, hint, opts = {}) => {
+    const salvo = Number(prod[c] || 0);
+    const mostra = opts.mostra ?? salvo;
     return `<div class="flex items-center gap-3">
       <span class="w-20 shrink-0 text-sm font-semibold text-slate-300">${esc(rot)}</span>
-      <span class="w-16 shrink-0 text-xs tabular-nums text-slate-500">atual ${atual}</span>
-      <input type="number" inputmode="numeric" step="1" class="inp aj-inp" data-c="${c}" placeholder="0 (+ soma, − tira)"
-             aria-label="Ajuste em ${esc(hint || rot)}" />
+      <input type="number" inputmode="numeric" min="0" step="1" class="inp aj-inp" data-c="${c}"
+             data-salvo="${salvo}" data-mostra="${mostra}" value="${mostra}"
+             ${opts.disabled ? 'disabled' : ''}
+             aria-label="Quantidade em ${esc(hint || rot)}" />
     </div>`;
   };
-  // -1 = o que veio do QR (que desde 2026-07-21 marca só o total, sem tamanho).
-  // Fica em cima e separado, senão o admin não consegue corrigir o lançamento do QR.
-  $('modal-ajuste-grid').innerHTML =
-    linha('Total (QR)', -1, 'o total lançado pelo QR')
-    + '<p class="text-[11px] text-slate-500 pt-1">abaixo, por tamanho (lançamentos manuais e histórico):</p>'
-    + sizes.map((rot, c) => linha(rot, c, 'tamanho ' + rot)).join('');
+
+  const aviso = presumido
+    ? `<p class="text-[11px] text-brand-amber pb-1">Etapa concluída sem lançar tamanho — estamos
+       contando a grade da ficha (${nf(AJUSTE.meta)} peças) como feita, e é ela que aparece abaixo.
+       Se você salvar, esses números passam a valer no lugar da ficha: confira TODOS os tamanhos,
+       não só o que você quer mudar. O "Total (QR)" é zerado junto, para não contar duas vezes.</p>`
+    : '';
+
+  $('modal-ajuste-grid').innerHTML = aviso
+    // -1 = o balde "total sem tamanho" do QR antigo (2026-07-21 a 2026-08-10). Fica em cima e
+    // separado, senão o admin não consegue corrigir aquele lançamento. Com a presunção em pé
+    // ele é somente-leitura: editá-lo junto com a materialização daria dupla contagem.
+    + linha('Total (QR)', -1, 'o total lançado pelo QR', { disabled: presumido })
+    + '<p class="text-[11px] text-slate-500 pt-1">abaixo, por tamanho (escreva o total que a etapa passa a ter):</p>'
+    + sizes.map((rot, c) => linha(rot, c, 'tamanho ' + rot,
+        presumido ? { mostra: metaTams[c] } : {})).join('');
 }
 function closeAjusteModal() { $('modal-ajuste').classList.add('hidden'); AJUSTE = null; }
 async function saveAjuste() {
   if (!AJUSTE) return;
   const etapa = $('modal-ajuste-etapa').value;
-  const ajustes = {};
-  document.querySelectorAll('.aj-inp').forEach((i) => {
+  const sizes = SIZE_SETS[AJUSTE.modelo] || SIZE_SETS.adulto;
+  const presumido = ajustePresumido(etapa, sizes);
+  const campos = [...document.querySelectorAll('.aj-inp')];
+
+  // "mudou" se mede contra o que a tela MOSTRAVA, não contra o gravado: com a presunção em
+  // pé os dois diferem, e comparar com o gravado acusaria mudança em campo que ninguém tocou.
+  const mudou = campos.some((i) => {
     const n = parseInt(i.value, 10);
-    if (Number.isFinite(n) && n !== 0) ajustes[i.dataset.c] = n;
+    return Number.isFinite(n) && n !== Number(i.dataset.mostra);
   });
+
   const msg = $('modal-ajuste-msg');
-  if (!Object.keys(ajustes).length) { msg.textContent = 'Digite ao menos um ajuste (+ ou −).'; msg.className = 'text-sm text-brand-amber'; return; }
+  msg.classList.remove('hidden');
+  if (!mudou) { msg.textContent = 'Nada mudou — escreva o número novo em algum tamanho.'; msg.className = 'text-sm text-brand-amber'; return; }
+
+  const ajustes = {};
+  campos.forEach((i) => {
+    const n = parseInt(i.value, 10);
+    if (!Number.isFinite(n) || n < 0) return;
+    // o servidor continua recebendo DELTA (piso 0, validação e append-only do histórico
+    // vivem lá) — a conversão é aqui, igual à tela do QR (web/op.php deltaTams()).
+    const delta = n - Number(i.dataset.salvo);
+    if (delta !== 0) ajustes[i.dataset.c] = delta;
+  });
+
+  // ⚠️ MATERIALIZAÇÃO. Com a presunção em pé, gravar só o tamanho que o operador mexeu
+  // derruba a presunção (por_tam deixa de ser 0) e TODOS os outros tamanhos passam a valer
+  // 0: a ficha cairia de "21 de 21" para "3 de 21", em todas as telas, sem erro nenhum.
+  // Então gravamos a grade INTEIRA que a tela mostrava, e zeramos o balde -1 junto — senão
+  // conta_da_etapa() somaria o resíduo por cima e o número CRESCERIA sozinho.
+  if (presumido) {
+    campos.forEach((i) => {
+      const c = i.dataset.c;
+      if (c === '-1') return;
+      const n = parseInt(i.value, 10);
+      if (Number.isFinite(n) && n > 0) ajustes[c] = n - Number(i.dataset.salvo);
+    });
+    const resto = Number((AJUSTE.produzido[etapa] || {})['-1'] || 0);
+    if (resto > 0) ajustes['-1'] = -resto;
+  }
+
+  if (!Object.keys(ajustes).length) { msg.textContent = 'Nada para ajustar.'; msg.className = 'text-sm text-brand-amber'; return; }
   $('modal-ajuste-save').disabled = true;
   let d;
   try { d = await srv('POST', 'api/ficha.php', { action: 'ajustar', id: AJUSTE.id, etapa, ajustes, obs: $('modal-ajuste-obs').value }); }
@@ -1187,8 +1262,7 @@ async function saveAjuste() {
   $('modal-ajuste-save').disabled = false;
   if (!d || d.ok === false) { msg.textContent = (d && d.message) || 'Erro ao salvar.'; msg.className = 'text-sm text-brand-red'; return; }
   AJUSTE.produzido[etapa] = d.totais || {};
-  document.querySelectorAll('.aj-inp').forEach((i) => { i.value = ''; });
-  renderAjusteGrid();
+  renderAjusteGrid();   // repinta com os valores novos (não limpe os campos: eles são o número)
   msg.textContent = `${d.aplicados} ajuste${d.aplicados === 1 ? '' : 's'} salvo${d.aplicados === 1 ? '' : 's'} — registrado no seu nome. O dashboard já reflete.`;
   msg.className = 'text-sm text-emerald-400';
 }
