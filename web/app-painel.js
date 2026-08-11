@@ -106,7 +106,7 @@ function draw() {
         <div class="h-60"><canvas id="pan-serie"></canvas></div>
       </div>
       <div class="card rounded-2xl p-4">
-        <h4 class="text-sm font-semibold text-white mb-3">Meta do dia</h4>
+        <h4 class="text-sm font-semibold text-white mb-3">Meta total</h4>
         <div id="pan-meta" class="space-y-2.5"></div>
       </div>
     </div>
@@ -146,17 +146,22 @@ function drawCharts() {
   }, { plugins: { legend: { display: false } }, scales: { x: axisXcat(), y: axisY() } });
 }
 
+// Plano 212: "meta do dia" (alvo rateado pelos dias até a entrega) virou "meta total":
+// quanto o setor já fez contra o total de peças de TODAS as fichas em aberto. O rateio
+// era um número derivado que ninguém conferia de cabeça; este bate com a fábrica.
 function drawMeta() {
   const r = PAN.resumo || {};
-  const meta = r.meta_dia || {}, feito = r.hoje_setor || {};
+  const meta = r.meta_setor || {}, feito = r.feito_setor || {};
   const temMeta = PAN_ETAPAS.some((e) => (meta[e] || 0) > 0);
   if (!temMeta) {
-    $('pan-meta').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto com data de entrega — sem meta a ratear.</p>';
+    $('pan-meta').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto — sem meta a cumprir.</p>';
     return;
   }
   $('pan-meta').innerHTML = PAN_ETAPAS.map((e) => {
     const alvo = meta[e] || 0, f = feito[e] || 0;
-    const pct = alvo > 0 ? Math.round((f / alvo) * 100) : 0;
+    // setor que não existe em nenhuma ficha aberta (ex.: 'envio' sem ficha Walk) não vira linha
+    if (alvo <= 0) return '';
+    const pct = Math.round((f / alvo) * 100);
     const cor = pct >= 100 ? C.green : (pct >= 70 ? C.blue : C.amber);
     return `<div>
       <div class="flex items-center justify-between text-xs mb-1">
