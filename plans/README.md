@@ -87,7 +87,7 @@ sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plan
 |------|-------|----------|--------|------------|--------|
 | **211** | **A ficha para de imprimir em 2 páginas (a 1ª saía em branco)** | P1 | **S** | — | **DONE** — branch `worktree-agent-a2fa68469a3f350ee`, commit `b9fd198` (ver "Execução do 211") |
 | 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | **DONE** — branch `worktree-agent-aafb00703629b5325`, commit `67b1755` (ver "Execução do 208") |
-| 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | TODO |
+| 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | **DONE** — branch `worktree-agent-a59df2e2ca7cac5a7`, commit `aafa934` (contém o 208) |
 | 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | TODO |
 
 **Comece pelo 211**: é o menor (2 linhas de CSS), o de menor risco, independente dos
@@ -189,6 +189,45 @@ entrou no **fim** do array, preservando os índices já gravados.
 Desvio documentado e aceito: o plano citava a linha 86 do `test-op-por-tamanho.mjs`
 para um comentário que estava na 84. O executor corrigiu o comentário certo (pelo
 conteúdo, não pelo número) e reportou. Erro meu no plano, não drift.
+
+### Execução do 209 — APROVADO na revisão (2026-08-10)
+
+Branch `worktree-agent-a59df2e2ca7cac5a7`, commit `aafa934` (parte do 208 por
+fast-forward, então **contém os dois**). **Não mergeado.**
+Diff do 209 sozinho: **5 arquivos, +138/−18**. `web/painel.php` corretamente
+**não** foi tocado — o contêiner do preview já tinha `id="pk-sheet"`.
+
+O que eu **re-executei por conta própria**:
+
+| verificação | resultado |
+|---|---|
+| `node --check` + `php -l` (ficha/op/painel) | limpo |
+| **comando de LOAD** (executa o JS — pega o `ReferenceError` que o `--check` não pega) | **`LOAD OK`** |
+| `grep -cF 'GRID.cols'` · `grep -cF 'GRID.cw'` | **0** · **0** |
+| `'14','16'` · `<th class="size-th">` · `sm:grid-cols-8` · `2…14` residual | 1 · **8** · 1 · **0** |
+| placa do **adulto** modificada? | **não** — `git status --porcelain` vazio |
+| placa infantil | existe, **2480×3508**, conferida a olho: 8 colunas na mesma caixa, "total:" intacto |
+
+**Verificação em navegador real** (playwright-cli + Chrome — o passo 8 do plano, que
+o executor honestamente reportou como NÃO FEITO por não ter navegador):
+
+| item | resultado |
+|---|---|
+| carrega | **0 erros de console** (só o warning do CDN do Tailwind) |
+| clicar **Infantil** | 8 rótulos `2 4 6 8 10 12 14 16`, 0 escondidos, 16 `<td>` visíveis |
+| troca de placa | `ficha_walk_2026v3_plate_infantil.png` |
+| **geometria** | largura de célula **4,98992% = 123,75 px** e coluna 0 em **917 px** — bate ao pixel com a tinta da placa de 8 |
+| preencher as 8 | totais **36** e **8**, somando a coluna nova |
+| clicar **Adulto** | volta a 7 (`PP…XG2`), placa de 7, 8ª célula `display:none` |
+| **totais recalculam** | **28** e **7** — era o defeito nº 4 que a leitura fria pegou no plano; está corrigido |
+| reposicionamento | as 7 células voltam a **141,43 px** em **917 px** — batendo com as verticais que medi na placa de 7 |
+| **ficha infantil impressa** (com o 211 aplicado numa árvore de teste) | **1 página A4**, cabeçalho `2…16`, números **dentro** das células, totais **72** e **8** |
+
+⚠️ **Descoberta da combinação**: o branch do 209 **não** contém o 211, então imprimir
+a partir dele ainda dá 2 páginas (a 1ª em branco). Não é regressão do 209 — confirmei
+que `position:static` aparece 0 vez no 209 e 1 vez no 211. **Os dois branches
+precisam ser mergeados.** Foi imprimindo uma árvore com 208+209+211 juntos que
+consegui ver a ficha infantil sair correta em 1 página.
 
 ## 211 — a impressão em 2 páginas (2026-08-10)
 
