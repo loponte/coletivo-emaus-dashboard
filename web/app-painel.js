@@ -6,7 +6,7 @@
    setor, api/op.php:12-18.) */
 
 let PAN = null;
-let PAN_WIN = '7d';       // preset ativo (plano 155): '7d' | '14d' | '30d' | 'custom'
+let PAN_WIN = '7d';       // preset ativo: '1d' (Hoje) | '7d' | '14d' | '30d' | 'custom'
 let PAN_DE = null, PAN_ATE = null;   // usados só quando PAN_WIN === 'custom'
 // Plano 202: COLUNA do kanban ≠ ETAPA de dado. 'fim' reúne as concluídas das duas
 // marcas (Emaús termina em 'estoque', Walk em 'envio'). As etapas de QUANTIDADE
@@ -78,7 +78,12 @@ async function load() {
 
 function draw() {
   const d = PAN, r = d.resumo || {};
-  const winBtns = periodoControl({ id: 'pan', valor: PAN_WIN, de: PAN_DE, ate: PAN_ATE, modo: 'exato' });
+  const winBtns = periodoControl({ id: 'pan', valor: PAN_WIN, de: PAN_DE, ate: PAN_ATE, modo: 'exato',
+                                   // '1d', não 'hoje': parseInt('1d') é 1 e ultimosNDias(1)
+                                   // já devolve [hoje, hoje]. Com 'hoje', parseInt daria NaN,
+                                   // o `|| 7` de panRange() assumiria e o chip mostraria 7
+                                   // dias de dado parecendo selecionado. Ver o passo 2b.
+                                   antes: [['1d', 'Hoje']] });
 
   const kpi = (rotulo, valor, sub, ico, cor) => `
     <div class="card rounded-2xl p-4">
