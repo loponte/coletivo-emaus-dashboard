@@ -85,9 +85,41 @@ sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plan
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
 |------|-------|----------|--------|------------|--------|
+| **211** | **A ficha para de imprimir em 2 páginas (a 1ª saía em branco)** | P1 | **S** | — | TODO |
 | 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | TODO |
 | 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | TODO |
 | 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | TODO |
+
+**Comece pelo 211**: é o menor (2 linhas de CSS), o de menor risco, independente dos
+outros três, e resolve um desperdício diário de papel. Bom para destravar a esteira.
+
+## 211 — a impressão em 2 páginas (2026-08-10)
+
+O operador relatou "o pdf está saindo com 2 páginas" e sugeriu trocar o PDF por um
+JPEG. **Reproduzi com Chrome headless de verdade antes de planejar** — e o defeito é
+pior do que o relato: a **página 1 sai EM BRANCO** (content stream de 211 bytes) e a
+ficha inteira vai para a **página 2**. Toda impressão desperdiça uma folha.
+
+**Causa, medida no navegador:** `#print-root` é `position:absolute`, e absolute se
+ancora no ancestral **posicionado**, não na página. O card `.lg` que envolve a
+pré-visualização (`ficha.php:266`) é `position:relative` (`theme.css:37-38`), então a
+folha começava **6,61 mm** abaixo do topo. 297 mm começando a 6,61 mm não cabem na
+página 1, e o navegador empurra o bloco inteiro para a 2ª.
+
+**Cinco variantes impressas e contadas:** baseline **2 páginas**; `position:static`
+nos cards **1**; `#print-root{position:fixed}` **1** (PDF byte-idêntico); clamp de
+altura 1 (rejeitada — esconde o sintoma); B+296,9 mm 1 (os 0,1 mm são desnecessários).
+Escolhida a `position:static`, e conferido que a saída de 1 página **tem a ficha
+completa** (não é uma página em branco sozinha). Robusto até com "cabeçalhos e
+rodapés" ligado no diálogo.
+
+**Sobre o JPEG — não é necessário e o plano não o implementa.** A causa é o bloco de
+contenção; o conserto são 2 linhas de CSS provadas. Um exportador JPEG exigiria
+dependência externa (o repo não tem npm nem build) ou um segundo renderizador em
+canvas duplicando cada overlay, imprimiria texto rasterizado (pior que vetor), e
+deixaria o defeito de posicionamento vivo na pré-visualização. Se o operador quiser a
+imagem para **outra** finalidade — mandar a ficha por WhatsApp para o chão de fábrica,
+por exemplo — isso é funcionalidade nova e merece plano próprio.
 
 Valores de status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em uma linha) |
 REJEITADO (com a razão em uma linha).
