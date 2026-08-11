@@ -214,7 +214,7 @@
             <p class="text-xs text-slate-400">Quantidade por tamanho. O total de cada linha é somado automaticamente.</p>
             <div class="overflow-x-auto">
               <table class="w-full text-center text-sm" id="grade-form">
-                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
+                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
                 <tbody>
                   <tr data-row="0"><td class="text-left pl-1 text-slate-400">1</td></tr>
                   <tr data-row="1"><td class="text-left pl-1 text-slate-400">2</td></tr>
@@ -351,6 +351,29 @@
       <div class="flex items-center justify-end gap-2">
         <button type="button" id="modal-etapa-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
         <button type="button" id="modal-etapa-save" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plano 210: marcar etapa pronta abre esta caixa (meta × já feito), pré-preenchida
+       com a meta — confirmar sem mexer = fez o que a ficha pede. Só para PODE_AJUSTAR. -->
+  <div id="modal-concluir" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Concluir etapa">
+    <div id="modal-concluir-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="modal-concluir-title" class="font-display text-lg font-bold text-white">Concluir etapa</h3>
+        <button type="button" id="modal-concluir-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="modal-concluir-hint" class="text-[11px] text-slate-500"></p>
+      <div>
+        <label class="lbl" for="modal-concluir-qtd">Quantidade feita</label>
+        <input type="number" min="0" step="1" id="modal-concluir-qtd" class="inp" />
+        <p class="text-[11px] text-slate-500 mt-1">Deixe como está se você concluiu o que a ficha pede.</p>
+      </div>
+      <p id="modal-concluir-msg" class="hidden text-sm"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="modal-concluir-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
+        <button type="button" id="modal-concluir-ok" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Confirmar</button>
       </div>
     </div>
   </div>

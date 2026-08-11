@@ -118,7 +118,7 @@ function db_migrate(PDO $pdo, array $cfg): void {
   // tamanho, por dia. APPEND-ONLY: cada lançamento é uma linha nova; nada é
   // sobrescrito. É a fonte dos relatórios e gráficos de produção.
   //   linha   = 0|1  → qual das 2 linhas da grade da ficha (app-ficha.js: GRID.rows=2)
-  //   tamanho = 0..6 → índice da coluna; o rótulo sai de SIZE_SETS[payload.modelo][tamanho]
+  //   tamanho = índice da coluna (0..N-1, N = tamanhos do modelo; -1 = total sem tamanho)
   //   qtd     = peças lançadas NESTE apontamento (incremental, não acumulado).
   //             Aceita negativo para estorno de digitação errada.
   //   dia     = 'YYYY-MM-DD' em America/Sao_Paulo, calculado no PHP porque

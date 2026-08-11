@@ -44,6 +44,7 @@ $GLOBALS['CFG'] = $CFG;
 require_once __DIR__ . '/util.php';
 require_once __DIR__ . '/roles.php';
 require_once __DIR__ . '/etapas.php';
+require_once __DIR__ . '/tamanhos.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/otp.php';

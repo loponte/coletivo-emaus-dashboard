@@ -114,6 +114,13 @@ jobs:
           # Plano 203: o índice geográfico de `pedidos` existe E o planner o usa —
           # sem ele o filtro por cidade da aba Clientes estoura o max_execution_time.
           bash deploy/test-indice-geo.sh
+          # Plano 210: etapa concluída à mão conta a ficha no kanban e na meta do
+          # dia, igual à tela do QR — e 'fim' deixa de ler uma etapa que não existe.
+          bash deploy/test-conta-etapa.sh
+          # Plano 208: o infantil tem 8 tamanhos (o 16 entrou em 2026-08-10); o QR
+          # aceita a contagem do modelo, o índice é validado nas duas APIs, e o
+          # ajuste manual no 8º tamanho grava em vez de sumir em silêncio.
+          bash deploy/test-tamanhos-16.sh
 
       # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
       # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php

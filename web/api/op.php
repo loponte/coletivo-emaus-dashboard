@@ -11,24 +11,17 @@ require_once __DIR__ . '/../inc/bootstrap.php';
 // etapas e da tabela de encarregados fixos — a Walk tem "Pedido finalizado" e
 // "Envio", e o DTF renomeia a Estamparia. (Plano 103 removeu 'entrega'.)
 
-// Plano 108: a grade da ficha tem 7 colunas (app-ficha.js: GRID.cols=7).
-const OP_GRID_COLS = 7;
 // Teto de sanidade por tamanho num único apontamento — pega dedo escorregado
 // no teclado do celular (ex.: 5000 em vez de 50).
 const OP_QTD_MAX = 2000;
 // Decisão do operador (2026-07-21): ao escanear o QR NÃO há separação por tamanho —
 // o encarregado marca só o TOTAL (a ficha impressa continua sendo a fonte do mix).
 // A coluna `tamanho` é NOT NULL, então o lançamento "total" usa este sentinela.
-// Histórico gravado por tamanho (0..6) continua somando junto: tudo é SUM(qtd).
+// Histórico gravado por tamanho (índice da coluna) continua somando junto: tudo é SUM(qtd).
 const OP_TAM_TOTAL = -1;
 // teto de UM lançamento total. O OP_QTD_MAX era POR TAMANHO (7×2000 = 14000 efetivo);
 // aplicá-lo ao total barraria lote grande legítimo.
 const OP_TOTAL_MAX = 20000;
-// Plano 108: ESPELHO de SIZE_SETS (app-ficha.js:53). Mudou lá, muda aqui.
-const OP_SIZE_SETS = [
-  'adulto'   => ['PP','P','M','G','GG','XG','XG2'],
-  'infantil' => ['2','4','6','8','10','12','14'],
-];
 
 function op_token_ok(string $id, string $t): bool {
   $secret = (string)($GLOBALS['CFG']['OP_TOKEN_SECRET'] ?? '');
@@ -72,12 +65,13 @@ function op_meta(array $payload, array $produzido): array {
 
   $daFicha = []; $temFicha = false;
   for ($r = 0; $r < 2; $r++) {
-    for ($c = 0; $c < OP_GRID_COLS; $c++) {
-      $v = $grade[$r][$c] ?? null;
+    // Plano 208: varre o que a grade TEM, em vez de um teto fixo de colunas — o
+    // infantil passou a ter 8 e o adulto continua com 7.
+    foreach ((array)($grade[$r] ?? []) as $c => $v) {
       if ($v === null || $v === '') continue;
       $n = (int)$v;
       if ($n <= 0) continue;
-      $daFicha[$r][$c] = $n; $temFicha = true;
+      $daFicha[$r][(int)$c] = $n; $temFicha = true;
     }
   }
   if ($temFicha) return ['origem' => 'ficha', 'grade' => $daFicha, 'total' => op_soma_grade($daFicha)];
@@ -131,7 +125,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'info') {
     $etapas[$e] = ['done' => !empty($proc[$e]['done']), 'por' => $proc[$e]['por'] ?? null, 'ts' => $proc[$e]['ts'] ?? null];
   }
 
-  $modelo    = ($payload['modelo'] ?? 'adulto') === 'infantil' ? 'infantil' : 'adulto';
+  $modelo    = modelo_da_ficha($payload);
   $produzido = op_produzido($id);
   $meta      = op_meta($payload, $produzido);   // payload já decodificado acima — não relê o banco
 
@@ -146,7 +140,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'info') {
     'etapa_final'  => etapa_final($payload),
     'encarregados' => [],
     'modelo'    => $modelo,
-    'tamanhos'  => OP_SIZE_SETS[$modelo],
+    'tamanhos'  => tamanhos_do_modelo($modelo),
     'meta'      => $meta,
     'produzido' => $produzido,
     'totais'    => op_totais($produzido),
@@ -161,7 +155,7 @@ if ($method === 'POST') {
   if (!in_array($action, ['confirmar', 'apontar'], true)) json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
 
   // ---- Plano 108: apontar QUANTIDADE produzida (append-only) ----
-  // Body: {action:'apontar', id, t, etapa, encarregado, linha, qtds:[7 inteiros], obs?}
+  // Body: {action:'apontar', id, t, etapa, encarregado, linha, qtds:[um inteiro por tamanho do modelo], obs?}
   // qtds[c] = peças produzidas AGORA no tamanho da coluna c. Zeros são ignorados.
   if ($action === 'apontar') {
     $id    = (string)($b['id'] ?? '');
@@ -230,11 +224,21 @@ if ($method === 'POST') {
     //      Voltou a ser a forma usada pela página do QR (2026-08-10): o encarregado
     //      lança quantas peças de CADA tamanho passaram pelo setor. Também é o que
     //      um celular com a versão antiga em cache manda — os dois casos caem aqui.
-    if (!is_array($qtds) || count($qtds) !== OP_GRID_COLS) json_out(['ok' => false, 'message' => 'Quantidades inválidas.'], 422);
+    // Plano 208: o teto é do MODELO — 7 no adulto, 8 no infantil. A tela manda uma
+    // célula por tamanho do modelo, e o celular com cache antigo do op.php manda 7
+    // (que cabe nos dois). Travar num número fixo derrubaria um dos clientes, e esta
+    // página é pública e sem versionamento de asset (ver o comentário acima).
+    $maxC = tamanhos_colunas(modelo_da_ficha($payload));
+    $nq   = is_array($qtds) ? count($qtds) : 0;
+    if ($nq < 1 || $nq > $maxC) json_out(['ok' => false, 'message' => 'Quantidades inválidas.'], 422);
 
     // valida ANTES de gravar qualquer coisa (nada de gravação parcial)
     $limpo = [];
     foreach ($qtds as $c => $v) {
+      // Plano 208: a chave é o ÍNDICE do tamanho e nunca era validada — o antigo
+      // count()===7 mascarava isso. Sem esta linha, um POST com {"7":2} grava
+      // tamanho=7 numa ficha adulto, que api/ficha.php recusa: duas regras opostas.
+      if (!is_numeric($c) || (int)$c < 0 || (int)$c >= $maxC) json_out(['ok' => false, 'message' => 'Tamanho inválido para esta ficha.'], 422);
       if ($v === '' || $v === null) { $limpo[$c] = 0; continue; }
       if (!is_numeric($v))                    json_out(['ok' => false, 'message' => 'Quantidade não numérica.'], 422);
       $n = (int)$v;
