@@ -54,9 +54,52 @@ junto — e traz o teste que prova que a operação é neutra no número.
 |---|---|---|---|---|---|---|
 | 212 | Processos: "Hoje", dois cards a menos e meta total | P1 | M | MED | — | TODO |
 | 213 | A data de entrega manda nas listas e no kanban | P1 | M | MED | 212 (mesmos arquivos) | TODO |
-| 214 | Ficha: troca de aba, campo fantasma e ordem por entrega | P1 | S | MED | — | TODO |
-| 215 | O zero do QR some ao tocar no campo | P1 | S | MED | — | TODO |
+| 214 | Ficha: troca de aba, campo fantasma e ordem por entrega | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/214-ficha-aba-campo-e-ordem`, commit `aaed51c`) |
+| 215 | O zero do QR some ao tocar no campo | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/215-zero-do-qr`, commit `43af718`) |
 | 216 | "Ajustar quantidade" passa a ser o número, não o delta | P2 | M | **HIGH** | 214 (mesmo arquivo) | TODO |
+
+### Execução do 214 e do 215 — o que foi provado, e como (2026-08-11)
+
+Executados por agentes separados, cada um em worktree isolado a partir de `6b7ace3`;
+revisados e re-verificados pelo autor dos planos. **Os dois APROVADOS.**
+
+Escopo conferido por `diff -rq` de `web/` e `deploy/` inteiros contra a base:
+o 214 mudou **só** `web/app-ficha.js`; o 215, **só** `web/op.php` +
+`deploy/test-op-por-tamanho.mjs`. Nada fora do declarado.
+
+Suítes re-rodadas pelo revisor (não confiando no relatório do executor):
+`test-etapas-da-ficha.sh` 10/10 · `test-tamanhos-16.sh` 18/18 · `test-ficha-delete.php` OK ·
+`test-op-qr.sh` 14/14 · `test-op-por-tamanho.mjs` exit 0 com a asserção nova ·
+`php -l` e `node --check` limpos.
+
+**A conferência de navegador que os planos exigiam foi FEITA** — nenhum dos dois executores
+conseguiu (falta `painel-config.php`), então o revisor montou uma bancada: config e sqlite
+sintéticos + sessão de admin forjada + `php -S`, no mesmo molde de
+`deploy/test-ficha-delete.php`, com um *router script* fora do repositório só para entregar
+o cookie de sessão (que é HttpOnly, e por isso o JS não consegue forjar).
+
+Cada defeito foi **capturado no código sem correção antes** e reconferido depois, no MESMO
+banco — sem o "antes", o "depois" não prova nada:
+
+| Prova | Sem correção | Com correção |
+|---|---|---|
+| Clicar ficha salva na aba Produção | `ficha-pane` continua `hidden`, mas o status já diz "Ficha carregada" | troca para a aba Ficha ✓ (pelos **dois** pontos de entrada: barra lateral e modal "Todas as fichas") |
+| Carregar ficha COM ref/DTF e depois uma SEM | `ref` = `REFERENCIA-EXCLUSIVA-DA-F1`, `dtf` = `true` (fantasmas) | `ref` = `''`, `dtf` = `false` ✓ |
+| Voltar para a ficha que TEM ref | — | os valores reaparecem ✓ (não limpou demais) |
+| Ordem da aba Produção | B (10/09) → C (sem data) → **A (10/08, atrasada) por último** | **A → B → C** ✓ |
+| "Nova ficha" | — | tudo vazio, `data` = hoje ✓ (o `fillToday()` ficou dentro do `if`) |
+| `painel.php` com o app-ficha.js carregado | — | carrega e o preview do kanban abre, console limpo ✓ (guarda do `setMode`) |
+| Célula "0" do QR: focar e digitar 5 | campo continua "0" → sai **"50"** | campo esvazia → sai **"5"**, rodapé "+5", e o 5 permanece ✓ |
+| Tocar célula "0" e desistir | — | volta a "0", rodapé "sem alteração" ✓ |
+| Célula com 12 peças gravadas | — | **não** esvazia ao focar ✓ (é o que impede o delta −12) |
+| Apagar o 12 à mão | — | rodapé "−12" e campo volta a "0" ✓ (correção para baixo continua possível) |
+
+⚠️ **Uma armadilha de método, registrada porque quase virou veredicto errado**: a primeira
+sonda usou `elemento.focus()` por JS e o campo **não** esvaziou — parecia que a correção do
+215 tinha falhado. Não tinha: o documento não estava em foco, então o evento `focus` nunca
+disparou. Com um **clique real** (`computer left_click`) o campo esvaziou na hora. Sonda que
+não interage de verdade pode reprovar código correto — e, pior, aprovar código errado por
+asserção trivialmente verdadeira.
 
 **Dependências são de arquivo, não de lógica.** Duas trilhas independentes, que podem correr
 em paralelo entre si mas **não** internamente:
