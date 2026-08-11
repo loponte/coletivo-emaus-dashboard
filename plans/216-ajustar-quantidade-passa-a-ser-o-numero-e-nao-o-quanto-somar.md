@@ -5,10 +5,11 @@
 > item de "STOP conditions" acontecer, pare e reporte — não improvise. Ao terminar,
 > atualize a linha de status deste plano em `plans/README.md`.
 >
-> **Drift check (rode primeiro)**:
-> `git diff --stat 6b7ace3..HEAD -- web/app-ficha.js web/api/ficha.php web/inc/etapas.php web/op.php`
-> Se algum arquivo em escopo mudou desde que este plano foi escrito, compare os
-> trechos de "Estado atual" com o código vivo antes de prosseguir. Divergiu = STOP.
+> **Drift check (rode primeiro)** — leia a "ATUALIZAÇÃO DE BASELINE" logo abaixo ANTES
+> de rodar, senão você vai parar por um motivo que já está explicado:
+> `git diff --stat 6b7ace3..HEAD -- web/api/ficha.php web/ficha.php web/inc/etapas.php web/op.php`
+> Esses quatro **não podem** ter mudado. `web/app-ficha.js` mudou de propósito (plano 214)
+> e é tratado na seção de baseline.
 
 ## Status
 
@@ -17,11 +18,49 @@
 - **Risco**: **HIGH** — este modal escreve na tabela de apontamentos da fábrica. A
   armadilha da seção ⚠️ 4 faz uma ficha cair de "21 de 21" para "3 de 21" se o passo 4 for
   feito pela metade. **Leia o plano inteiro antes da primeira linha de código.**
-- **Depende de**: `plans/214-a-ficha-troca-de-aba-limpa-o-campo-fantasma-e-ordena-por-entrega.md`
-  — não é pré-requisito lógico, mas os dois editam `web/app-ficha.js`. **Execute o 214
-  primeiro** e parta do branch dele, ou você resolverá conflito à mão.
+- **Depende de**: `plans/214-...` — **JÁ EXECUTADO E APROVADO** em 2026-08-11
+  (branch `advisor/214-ficha-aba-campo-e-ordem`, commit `aaed51c`). Ver a seção de baseline.
 - **Categoria**: bug
 - **Planejado em**: commit `6b7ace3`, 2026-08-11
+- **Baseline revisado**: 2026-08-11 — parta de `advisor/214-ficha-aba-campo-e-ordem`
+
+## ⚠️ ATUALIZAÇÃO DE BASELINE — leia antes do Passo 1
+
+Este plano foi escrito contra `6b7ace3`. O plano **214 já entrou** e mexeu no MESMO arquivo
+(`web/app-ficha.js`). Comece com:
+
+```
+git merge --ff-only advisor/214-ficha-aba-campo-e-ordem
+```
+
+Se falhar, **PARE e reporte** — sem o 214 os números de linha abaixo não batem.
+
+**O que o 214 mudou em `web/app-ficha.js`** (nada disso é seu trabalho; é contexto para você
+não estranhar): uma chamada `setMode('ficha')` dentro de `loadFicha`, uma guarda de null no
+começo de `setMode`, `data_entrega` no comparador de `renderProdList`, e as cinco linhas de
+limpeza de campos que saíram de dentro do `if (clearInputs)` em `resetState`.
+
+⚠️ **Nada disso encosta no modal "Ajustar"** — todo o código que este plano edita continua
+**byte a byte idêntico** ao que está citado em "Estado atual". O que mudou foi só a POSIÇÃO:
+tudo na região do modal desceu **+18 linhas**. Medido:
+
+| Âncora | Linha no plano (6b7ace3) | Linha depois do 214 |
+|---|---|---|
+| `let AJUSTE = null;` | 1116 | **1134** |
+| `async function openAjusteModal(id)` | 1117 | **1135** |
+| `function renderAjusteGrid()` | 1133 | **1151** |
+| `const linha = (rot, c, hint) =>` | 1138 | **1156** |
+| `function closeAjusteModal()` | 1154 | **1172** |
+| `async function saveAjuste()` | 1155 | **1173** |
+
+**Compare sempre o CONTEÚDO, nunca o número da linha.** Onde o texto abaixo disser
+"linha ~1133", entenda "a função `renderAjusteGrid`".
+
+⚠️ **Sobre `web/op.php`**: este plano o cita como gêmeo (a função `presumido()`), mas **não o
+edita**. Se você tiver mesclado também o `advisor/215-zero-do-qr`, as linhas de `op.php`
+desceram ~15. Por isso, no comentário que o Passo 3 manda escrever, **cite as funções pelo
+NOME, sem número de linha** (`presumido()` em `web/op.php`), senão o comentário nasce
+apontando para o lugar errado.
 
 ## Por que isso importa
 
@@ -292,9 +331,10 @@ function ajusteMetaTams(sizes) {
 }
 
 /** Etapa CONCLUÍDA sem nenhum tamanho lançado = fez o que a ficha pede.
-    ⚠️ TRIGÊMEA de conta_da_etapa() em web/inc/etapas.php:83 (PHP, por totais) e de
-    presumido() em web/op.php:258 (JS, por tamanho). As três têm que concordar — se
-    divergirem, é bug. Mudou aqui, confira nas outras duas. */
+    ⚠️ TRIGÊMEA de conta_da_etapa() em web/inc/etapas.php (PHP, por totais) e de
+    presumido() em web/op.php (JS, por tamanho). As três têm que concordar — se
+    divergirem, é bug. Mudou aqui, confira nas outras duas.
+    (Sem número de linha de propósito: o plano 215 desloca as linhas de op.php.) */
 function ajustePresumido(etapa, sizes) {
   const prod = AJUSTE.produzido[etapa] || {};
   const porTam = sizes.reduce((s, _, c) => s + Number(prod[c] || 0), 0);
