@@ -289,14 +289,24 @@ if (($_GET['resumo'] ?? '') === '1') {
     $abertos[] = $item;
   }
 
-  // PRIORIDADE primeiro (1=Urgente, 2=Alta, 3=Normal) — decisão do operador 2026-07-21:
-  // urgente sempre no topo, em toda lista de ficha. Desempate: atrasada antes, depois
-  // entrega mais próxima. (Antes "atrasada" vinha primeiro e uma Normal atrasada
-  // aparecia acima de uma Urgente no prazo.)
+  // ENTREGA primeiro — decisão do operador 2026-08-11, que INVERTE a de 2026-07-21
+  // ("urgente sempre no topo"). O motivo veio de um print: uma ficha Normal com entrega
+  // 17/07 (a mais atrasada de todas) aparecia abaixo de uma Urgente com entrega 17/08.
+  // Quem está mais perto do prazo — ou já passou dele — vem primeiro; a prioridade
+  // desempata entre fichas do MESMO dia.
+  //
+  // `atrasada` saiu do comparador de propósito e nada se perdeu: ordenar por entrega
+  // crescente já põe toda data passada na frente de toda data futura. Era redundante.
+  //
+  // ⚠️ Ficha SEM data de entrega vai para o fim (sentinela '9999-99-99'), inclusive se for
+  // Urgente. É consequência aceita de "a entrega manda": sem data não há como priorizar
+  // por prazo. Se isso incomodar na prática, a saída é exigir data de entrega na ficha,
+  // não remendar aqui.
   $ordem = function ($a, $b) {
-    if ($a['prioridade'] !== $b['prioridade']) return $a['prioridade'] <=> $b['prioridade'];
-    if ($a['atrasada'] !== $b['atrasada']) return $a['atrasada'] ? -1 : 1;
-    return strcmp((string)($a['entrega'] ?? '9999'), (string)($b['entrega'] ?? '9999'));
+    $ea = (string)($a['entrega'] ?? '9999-99-99');
+    $eb = (string)($b['entrega'] ?? '9999-99-99');
+    if ($ea !== $eb) return strcmp($ea, $eb);
+    return $a['prioridade'] <=> $b['prioridade'];
   };
   usort($abertos, $ordem);
   // o mapa (kanban) também precisa da mesma ordem: sem isso as colunas saíam na
@@ -330,7 +340,10 @@ if (($_GET['resumo'] ?? '') === '1') {
     'meta_setor'  => $metaSetor,
     'feito_setor' => $feitoSetor,
     'mapa' => $mapa,
-    'abertos' => array_slice($abertos, 0, 12),
+    // Plano 213: a lista passa a trazer TODAS as fichas em aberto (o front ganhou abas e
+    // rolagem própria). O teto alto continua existindo só para o JSON não crescer sem
+    // limite — mesmo espírito do teto de 200 das concluídas, algumas linhas acima.
+    'abertos' => array_slice($abertos, 0, 300),
   ];
 }
 

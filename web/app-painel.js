@@ -176,29 +176,57 @@ function drawMeta() {
 }
 
 function drawAbertos() {
-  const abertos = PAN.resumo?.abertos || [];
-  if (!abertos.length) { $('pan-abertos').innerHTML = '<p class="text-sm text-slate-500">Nenhuma ficha em aberto.</p>'; return; }
-  $('pan-abertos').innerHTML = `<table class="w-full min-w-[560px] text-sm">
-    <thead><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
-      <th class="pb-2 font-medium">Cliente</th><th class="pb-2 font-medium">Fase</th>
-      <th class="pb-2 font-medium text-right">Peças</th><th class="pb-2 font-medium">Entrega</th>
-    </tr></thead><tbody>` +
-    abertos.map((o) => {
-      const badge = o.atrasada
-        ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}0f;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}0f;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`;
-      return `<tr class="border-t border-line">
-        <td class="py-2 pr-3 max-w-[240px]">
-          <div class="flex items-center gap-2 min-w-0">
-            ${prioDot(o)}
-            ${nomeFicha(o, 'block flex-1 min-w-0 text-slate-200 truncate')}
-          </div>
-        </td>
-        <td class="py-2 pr-3">${badge}</td>
-        <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(o.meta)}</td>
-        <td class="py-2 text-slate-400">${esc(dmy(o.entrega))}</td>
-      </tr>`;
-    }).join('') + '</tbody></table>';
+  const r = PAN.resumo || {};
+  const abertas    = r.abertos || [];
+  const atrasadas  = abertas.filter((o) => o.atrasada);
+  // as concluídas já vêm no mesmo payload, na coluna final do kanban — sem requisição nova
+  const concluidas = r.mapa?.fim || [];
+  const fonte = PAN_ABA === 'atrasadas' ? atrasadas : (PAN_ABA === 'concluidas' ? concluidas : abertas);
+  const ehConcluida = PAN_ABA === 'concluidas';
+
+  const aba = (k, rot, n) => `<button type="button" data-aba="${k}"
+    class="pan-aba px-3 py-1.5 text-xs rounded-lg cursor-pointer ${k === PAN_ABA
+      ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${rot} <span class="tabular-nums opacity-70">${nf(n)}</span></button>`;
+
+  const abas = `<div class="glass inline-flex p-1 rounded-xl mb-3">
+      ${aba('abertas', 'Em aberto', abertas.length)}
+      ${aba('atrasadas', 'Atrasadas', atrasadas.length)}
+      ${aba('concluidas', 'Concluídas', concluidas.length)}
+    </div>`;
+
+  const corpo = !fonte.length
+    ? '<p class="text-sm text-slate-500">Nenhuma ficha nesta aba.</p>'
+    : `<div class="max-h-[60vh] overflow-y-auto pr-1"><table class="w-full min-w-[560px] text-sm">
+        <thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
+          <th class="pb-2 font-medium">Cliente</th><th class="pb-2 font-medium">Fase</th>
+          <th class="pb-2 font-medium text-right">Peças</th>
+          <th class="pb-2 font-medium">${ehConcluida ? 'Concluída em' : 'Entrega'}</th>
+        </tr></thead><tbody>` +
+      fonte.map((o) => {
+        const badge = ehConcluida
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.green}0f;color:${C.green};border:1px solid ${C.green}55">Concluída</span>`
+          : (o.atrasada
+            ? `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.red}0f;color:${C.red};border:1px solid ${C.red}55">Atrasado</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[11px]" style="background:${C.blue}0f;color:${C.blue};border:1px solid ${C.blue}55">${esc(PAN_LABEL[o.etapa] || o.etapa)}</span>`);
+        const data = ehConcluida ? o.concluida_em : o.entrega;
+        return `<tr class="border-t border-line">
+          <td class="py-2 pr-3 max-w-[240px]">
+            <div class="flex items-center gap-2 min-w-0">
+              ${prioDot(o)}
+              ${nomeFicha(o, 'block flex-1 min-w-0 text-slate-200 truncate')}
+            </div>
+          </td>
+          <td class="py-2 pr-3">${badge}</td>
+          <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(ehConcluida ? o.feito : o.meta)}</td>
+          <td class="py-2 text-slate-400">${esc(dmy(data))}</td>
+        </tr>`;
+      }).join('') + '</tbody></table></div>';
+
+  $('pan-abertos').innerHTML = abas + corpo;
+  // innerHTML reescreve tudo → re-anexa os listeners a cada render (padrão do arquivo)
+  document.querySelectorAll('.pan-aba').forEach((b) => b.addEventListener('click', () => {
+    PAN_ABA = b.dataset.aba; drawAbertos();
+  }));
   bindPeek();
 }
 
@@ -227,6 +255,10 @@ function bindPeek() {
   }));
 }
 
+// Plano 213: abas do card "Pedidos em aberto". Mesmo padrão do PROD_FILTER da aba Produção
+// da Ficha (web/app-ficha.js:715): variável de módulo, clique troca e re-renderiza.
+let PAN_ABA = 'abertas';   // 'abertas' | 'atrasadas' | 'concluidas'
+
 // colunas do mapa que estão expandidas (ver TODAS as fichas). Mesmo padrão do
 // PROC_ABERTAS da aba Processos: Set no módulo, clique alterna e re-desenha.
 // Sobrevive à troca de janela (Hoje/7/30) porque draw() re-chama drawMapa().
@@ -247,11 +279,14 @@ function drawMapa() {
     const teto   = aberta ? (fim ? PAN_FIM_CAP : fichas.length) : PAN_MAPA_CAP;
     const cards = fichas.slice(0, teto).map((o) => {
       const pct = o.meta > 0 ? Math.min(100, Math.round((o.feito / o.meta) * 100)) : 0;
+      // Plano 213: o atraso deixou de ser só a cor da barra (que ninguém sabia ler) e
+      // passou a estar escrito no card, junto da data de entrega. A cor continua.
       const cor = o.atrasada ? C.red : PAN_COR[e];
       // na coluna final o que importa é QUANDO concluiu, não o quanto falta
       const rodape = fim
         ? `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${o.concluida_em ? 'concluída ' + dmy(o.concluida_em) : 'concluída'} · ${nf(o.feito)} peças</p>`
         : `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
+           ${o.entrega ? `<p class="text-[11px] tabular-nums mt-0.5 ${o.atrasada ? 'text-brand-red font-semibold' : 'text-slate-500'}">${o.atrasada ? 'atrasada · entrega ' : 'entrega '}${esc(dmy(o.entrega))}</p>` : ''}
            <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
              <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>
            </div>`;
