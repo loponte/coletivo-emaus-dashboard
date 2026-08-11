@@ -88,7 +88,22 @@ sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plan
 | **211** | **A ficha para de imprimir em 2 páginas (a 1ª saía em branco)** | P1 | **S** | — | **DONE** — branch `worktree-agent-a2fa68469a3f350ee`, commit `b9fd198` (ver "Execução do 211") |
 | 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | **DONE** — branch `worktree-agent-aafb00703629b5325`, commit `67b1755` (ver "Execução do 208") |
 | 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | **DONE** — branch `worktree-agent-a59df2e2ca7cac5a7`, commit `aafa934` (contém o 208) |
-| 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | TODO |
+| 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | **DONE** — branch `worktree-agent-a92f9233bcec29453`, commit `eab9055` (contém 208+209) |
+
+### 🔀 COMO MERGEAR — são DOIS branches, não quatro
+
+Os executores rodaram em cadeia, então um branch acumula três planos:
+
+| mergear | traz | por quê |
+|---|---|---|
+| `worktree-agent-a92f9233bcec29453` | **208 + 209 + 210** | 209 exige o 208; 210 edita os mesmos arquivos dos dois |
+| `worktree-agent-a2fa68469a3f350ee` | **211** | independente, foi feito antes da cadeia |
+
+⚠️ **Os dois são necessários.** Sem o 211, a ficha (inclusive a infantil de 8 tamanhos)
+continua saindo em 2 páginas com a primeira em branco. Confirmei isso imprimindo a
+partir do branch do 209: `position:static` aparece 0 vez lá e 1 vez no 211.
+
+Nenhum foi mergeado — integrar é decisão do operador.
 
 **Comece pelo 211**: é o menor (2 linhas de CSS), o de menor risco, independente dos
 outros três, e resolve um desperdício diário de papel. Bom para destravar a esteira.
@@ -189,6 +204,54 @@ entrou no **fim** do array, preservando os índices já gravados.
 Desvio documentado e aceito: o plano citava a linha 86 do `test-op-por-tamanho.mjs`
 para um comentário que estava na 84. O executor corrigiu o comentário certo (pelo
 conteúdo, não pelo número) e reportou. Erro meu no plano, não drift.
+
+### Execução do 210 — APROVADO na revisão (2026-08-10)
+
+Branch `worktree-agent-a92f9233bcec29453`, commit `eab9055` (contém 208+209).
+Diff do 210 sozinho: **8 arquivos, +349/−13** — exatamente os em escopo, e
+`web/op.php` recebeu **só 3 linhas de comentário** (conferido no diff).
+
+**A tabela-verdade:** `100,30,100,150,0,0`. O terceiro valor é **100, não 50** — é o
+que faz a regra do servidor concordar com o `presumido()` do QR.
+
+**Auditoria do `$acc`** (o risco de o kanban mentir em silêncio): o arquivo tem
+**dois** `$acc` diferentes. O das linhas 101-125 é o acumulador de *gargalos*
+(formato `['soma','n']`), consumido na 125; o da 174 é o novo. Conferi as 7
+ocorrências: nenhuma leitura crua do formato novo sobrou — todas passam pelo `$ap()`.
+
+**Prova de mutação, reproduzida por mim** com reversões mais finas que as do
+executor, para isolar um defeito por vez:
+
+| reversão | caiu |
+|---|---|
+| só a presunção (volta a ler o total cru) | casos **1 e 7** |
+| só o conserto do `'fim'` (lê pela coluna, não pela etapa real) | caso **5** |
+| a regra passa a somar o balde `-1` | caso **7**, com `got='50'` |
+| `action=list` volta a iterar sobre o `processo` | caso **11** (a chave some) |
+
+A terceira é a que mais importa: é exatamente a divergência com o QR que eu tinha
+apontado na leitura fria do plano, e o teste a pega.
+
+**Suíte completa na árvore COMBINADA (208+209+210)**: conta-etapa 13/13,
+tamanhos-16 18/18, op-qr 14/14, processos-colunas 10/10, etapas-da-ficha 10/10,
+metas-config todos, ficha-delete OK, op-por-tamanho 18 casos. `LOAD OK` continua
+valendo (o 210 não quebrou o portão do 209).
+
+**Verificação em navegador real** (o passo 9, que o executor reportou como NÃO FEITO):
+
+| item | resultado |
+|---|---|
+| card da Produção | **`0 de 100`** em cada uma das 5 etapas; rodapé `0/5 etapas · meta 100 peças` |
+| clicar em Corte | caixa abre: título `Corte — CER Ide · Camiseta Revisao`, hint **`meta 100 · já feito 0`**, campo já com **100** |
+| confirmar sem mexer | card vira **`100 de 100`**, rodapé `1/5 etapas` |
+| **o kanban concorda** | `api/producao.php` → `coluna=corte meta=100 **feito=100**` — antes diria `0`. **É o ponto central do plano.** |
+| **não dobra** (ficha que já tinha 30) | hint `meta 100 · já feito 30`; confirmar gravou delta **70**, não 100 → total **100**, não 130 |
+| desmarcar | **um clique, sem caixa**; as peças gravadas não somem (kanban segue 100) |
+| console | **0 erros** |
+
+Decisão do executor no passo 6.7 (o plano deixava a escolha): `toggleEtapa()` passou
+a chamar `loadProd()` no fim do caminho de sucesso, fechando a janela de `feito`
+desatualizado em vez de só documentá-la. Uma linha, e usa função que já existia.
 
 ### Execução do 209 — APROVADO na revisão (2026-08-10)
 
