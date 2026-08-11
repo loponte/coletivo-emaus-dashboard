@@ -223,6 +223,21 @@ header('Cache-Control: no-store, max-age=0');
         recalcTotal();
         if (selSetor === ETAPA_FINAL) drawConferePrevia();   // Plano 110
       }));
+
+      // Relato do operador (2026-08-11): num campo estreito, no celular, o toque cai ANTES
+      // do dígito — digitar 5 sobre o "0" produzia "50". O zero sai do caminho ao focar.
+      //
+      // ⚠️ Limpa SÓ quando o valor é exatamente "0". Célula com número de verdade (ex.: 12)
+      // nunca é esvaziada por nós: o que se grava é `lerTams() - salvo` (deltaTams, ~linha
+      // 290) e campo vazio é lido como 0 — esvaziar um 12 mandaria delta −12 e apagaria as
+      // peças já apontadas.
+      //
+      // ⚠️ O blur devolve o "0" quando o campo ficou vazio (tocou e desistiu, ou apagou à
+      // mão). Sem ele o campo fica em branco e o mesmo −salvo acontece pelo outro caminho.
+      document.querySelectorAll('.qtd-inp').forEach((i) => {
+        i.addEventListener('focus', () => { if (i.value === '0') i.value = ''; });
+        i.addEventListener('blur',  () => { if (i.value.trim() === '') { i.value = '0'; recalcTotal(); } });
+      });
       recalcTotal();
       drawExcedente();
       drawConfere();     // Plano 110

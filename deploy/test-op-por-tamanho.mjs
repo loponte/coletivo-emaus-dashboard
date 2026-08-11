@@ -194,4 +194,18 @@ const excedenteTams = (op) => {
   assert.equal(contaSetor(op, 'corte'), 36);   // as 36 continuam no total
 }
 
+// --- guarda do zero que some ao focar (Plano 215, 2026-08-11) ---
+// Campo esvaziado é lido como 0 — e o que se grava é a DIFERENÇA. Se a tela deixar um
+// campo com número de verdade em branco, o delta é NEGATIVO e apaga peça apontada.
+// É por isso que web/op.php só limpa no foco quando o valor é exatamente "0", e devolve
+// o "0" no blur. Este teste trava a consequência; quem prova o handler é o navegador.
+{
+  const op = { produzido: { corte: { 0: { 0: 12 } } } };
+  assert.deepEqual(deltaTams(op, 'corte', [0, 0, 0, 0, 0, 0, 0])[0], -12,
+    'campo vazio/zerado sobre um salvo de 12 manda delta -12');
+  assert.deepEqual(deltaTams(op, 'corte', [12, 0, 0, 0, 0, 0, 0])[0], 0,
+    'campo devolvido a 12 (ou nunca tocado) manda delta 0');
+  console.log('ok: delta negativo de campo esvaziado está travado');
+}
+
 console.log('ok: grade por tamanho + veredito + etapa concluída à mão + excedente (18 casos)');
