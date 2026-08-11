@@ -121,10 +121,33 @@ A prova de mutação é o ponto: não bastava o teste passar verde: contra o có
 antigo ele **fica vermelho pelo motivo certo**. Reproduzi isso sem tocar no código
 do executor.
 
-⚠️ **O que NÃO foi verificado**: o passo 3 do plano (abrir o `ficha.php` no Chrome do
-operador, clicar em "Exportar PDF" e olhar o diálogo). O executor reportou
-honestamente como NÃO FEITO — não tinha navegador interativo. A causa e o conserto
-estão provados em Chrome headless real; falta só o clique humano de confirmação.
+### Passo 3 fechado no navegador de verdade (playwright-cli, 2026-08-10)
+
+O executor reportou o passo 3 como NÃO FEITO (sem navegador interativo). Fechei
+depois, com `playwright-cli` + Chrome real, e com a ficha **preenchida** — os testes
+anteriores imprimiam uma ficha vazia.
+
+Fluxo: cookie de sessão injetado (`cookie-set`), `ficha.php` aberta autenticada,
+campos preenchidos (cliente, nome, ref, modelagem, cor) e as **14 células da grade**
+(linha 1 = 5·10·15·20·25·30·35 = 140; linha 2 = 2·4·6·8·10·12·14 = 56). PDF gerado
+com `page.pdf({ preferCSSPageSize: true })` — que é o caminho de renderização que o
+Chrome usa no "Salvar como PDF", respeitando o `@page{size:A4}`.
+
+| verificação | resultado |
+|---|---|
+| console do navegador | **0 erros** (só o warning pré-existente do CDN do Tailwind) |
+| pré-visualização **na tela** | intacta: campos preenchidos, totais **140** e **56** corretos |
+| PDF do código **corrigido** | **1 página**, A4 (594,96 × 841,92 pt), conteúdo 7.373 bytes |
+| números dentro das células impressas | sim — conferido a olho na página renderizada |
+| **mesmo fluxo contra o código ANTIGO** | **2 páginas**: pág. 1 com **211 bytes (EM BRANCO)**, ficha na pág. 2 |
+
+Ou seja: mesmo papel, mesmos dados, mesmo navegador — a única diferença são as 2
+linhas de CSS, e ela decide entre 1 página e 2.
+
+⚠️ **Limite honesto do que foi feito**: não houve clique humano no diálogo nativo de
+impressão do sistema (o `page.pdf()` é o mesmo motor de renderização, mas não é o
+diálogo). Se o operador quiser a confirmação final, é abrir a ficha, clicar em
+"Exportar PDF" e ver "1 página" na prévia.
 
 ## 211 — a impressão em 2 páginas (2026-08-10)
 
