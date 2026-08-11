@@ -9,6 +9,97 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 212-216 — Processos, Ficha e a gramática da quantidade (2026-08-11)
+
+Escritos contra o commit `6b7ace3`. Origem: o operador mandou 6 prints com anotações
+sobre a tela **Processos** (`web/painel.php`), a **Ficha Técnica** e a tela do **QR**.
+
+### As duas decisões que ele tomou nesta sessão
+
+1. **A data de entrega passa a mandar na ordem das fichas; a prioridade desempata.**
+   Isso **inverte** a decisão de 2026-07-21 ("urgente sempre no topo, em toda lista de
+   ficha"), que está escrita em `web/api/producao.php:277-280`. O motivo veio de um print:
+   uma ficha de prioridade Normal com entrega **17/07** (a mais atrasada de todas) aparecia
+   na 9ª linha, abaixo de fichas com entrega 17/08, só por não ser Urgente.
+   Vale nos três lugares: Pedidos em aberto, Mapa da produção (plano 213) e aba Produção
+   da Ficha (plano 214).
+2. **Saem os dois cards** marcados com "remover" no print: *Produção por setor* e
+   *Tempo médio por setor* — na tela **Processos** apenas. Os mesmos números continuam na
+   aba **Gestão → Processos**, que é outra tela e não foi tocada.
+
+### Os três defeitos com causa raiz medida (não são pedidos de feature)
+
+| # | Sintoma relatado | Causa raiz, lida no código |
+|---|---|---|
+| B1 | Clicar numa ficha salva com a aba Produção aberta "não faz nada" | `loadFicha()` (`web/app-ficha.js:600`) nunca chama `setMode('ficha')`. A ficha É carregada — em `#ficha-pane`, que está `hidden`. |
+| B2 | A Referência da ficha anterior fica no campo da ficha nova | `loadFicha` chama `resetState(false)` (`:605`), e o `false` pula justamente as linhas 1207-1211 que limpam o DOM. Os `.ov` (o papel) SÃO limpos — daí "não vai pro papel, mas o campo fica preenchido". **Atinge 10 campos**, inclusive `data_entrega`. `applyPayload()` (`:168`) tem o mesmo defeito. |
+| B3 | No QR, digitar 5 sobre o 0 vira "50" | `web/op.php:209` usa `value="${salvo[c] || 0}"` — um `value` de verdade, não placeholder. Num campo estreito, no celular, o toque cai antes do dígito. |
+
+### A armadilha que o plano 216 existe para desarmar
+
+O modal "Ajustar quantidade" mostra `atual 0` numa ficha que todas as outras telas mostram
+como **21 de 21**: desde o plano 210 a presunção *"etapa concluída sem lançar tamanho = fez
+o que a ficha pede"* (`conta_da_etapa()`, `web/inc/etapas.php:83`) vale em todo lugar —
+**menos** nesse modal, que lê o número cru.
+
+Ao consertar isso, aparece um risco que não está óbvio: a presunção **cai** assim que
+existir um único tamanho lançado. Se o modal pré-preencher com a grade e o operador mudar
+**um** tamanho, os outros passam a valer 0 e a ficha cai de **"21 de 21" para "3 de 21"**,
+em todas as telas, sem erro nenhum. O plano 216 grava a grade inteira e zera o balde `-1`
+junto — e traz o teste que prova que a operação é neutra no número.
+
+### Ordem de execução & status — lote 212-216
+
+| Plano | Título | Prio | Esforço | Risco | Depende de | Status |
+|---|---|---|---|---|---|---|
+| 212 | Processos: "Hoje", dois cards a menos e meta total | P1 | M | MED | — | TODO |
+| 213 | A data de entrega manda nas listas e no kanban | P1 | M | MED | 212 (mesmos arquivos) | TODO |
+| 214 | Ficha: troca de aba, campo fantasma e ordem por entrega | P1 | S | MED | — | TODO |
+| 215 | O zero do QR some ao tocar no campo | P1 | S | MED | — | TODO |
+| 216 | "Ajustar quantidade" passa a ser o número, não o delta | P2 | M | **HIGH** | 214 (mesmo arquivo) | TODO |
+
+**Dependências são de arquivo, não de lógica.** Duas trilhas independentes, que podem correr
+em paralelo entre si mas **não** internamente:
+
+- **Trilha A (Processos)**: `212 → 213` — os dois editam `web/app-painel.js` e
+  `web/api/producao.php`.
+- **Trilha B (Ficha/QR)**: `214 → 216` — os dois editam `web/app-ficha.js`.
+- **215** é solto: só toca `web/op.php`. Pode entrar a qualquer momento.
+
+### Ressalvas honestas deste lote
+
+- **Nenhum destes planos tem teste automatizado que prove o comportamento de tela.** O
+  repositório não tem harness de JS de navegador, e `deploy/test-op-por-tamanho.mjs` é um
+  **espelho** das funções puras — ele prova aritmética, não o DOM. Por isso **todos** os
+  cinco planos têm um passo de conferência no navegador marcado como obrigatório, com os
+  itens listados um a um. Executor que pular esse passo não entregou o plano.
+- **Ficha sem data de entrega vai para o fim de todas as listas**, inclusive se for Urgente.
+  É consequência aceita de "a entrega manda". Se incomodar, o conserto certo é tornar a data
+  obrigatória na ficha — não remendar o comparador.
+- **A regra da presunção passa a existir em três lugares** (`web/inc/etapas.php`,
+  `web/op.php`, `web/app-ficha.js`), cada um apontando para os outros por comentário. É a
+  convenção da casa para regra duplicada, mas **três é o limite** — a quarta cópia exige
+  extrair para `web/app-shared.js`.
+
+### Considerado e recusado (para ninguém reauditar)
+
+- **Apagar `por_setor` e `gargalos` de `web/api/producao.php`** junto com os cards. Recusado:
+  `web/app-gestao.js:1491-1503` consome os dois na aba Gestão → Processos. A remoção é só de
+  front. Apagar o cálculo zeraria a linha "peças · média —" da Gestão em silêncio.
+- **Mudar `action=ajustar` para receber valor absoluto no servidor.** Recusado: o servidor é
+  onde vivem o piso 0, a validação-antes-de-gravar e o append-only do histórico ("fica
+  registrado quem alterou"). A conversão absoluto→delta fica no cliente, como
+  `web/op.php` já faz.
+- **Trocar o `value` inicial do campo do QR por `placeholder`.** Recusado: mostrar o que já
+  está gravado é o desenho da tela ("ele vê o número, edita pro certo e confirma",
+  `web/op.php:197`). O que muda é o comportamento ao **tocar**.
+- **Aplicar a exibição presumida também às células da tela do QR** (`web/op.php:209`).
+  Adiado, não recusado: tem a mesma armadilha do modal, e mexer na tela do chão de fábrica
+  no mesmo lote que mexe no modal do admin dobra a superfície de risco. Faça depois do 216.
+- **Unificar o seletor de período do Processos com o da aba Gestão → Processos.** São duas
+  implementações do mesmo controle (`periodoControl` vs. o de `web/app-gestao.js:1480`).
+  Adiado: é limpeza, não pedido.
+
 ## 🆕 LOTE 203-207 — A aba Clientes: o filtro que travava e a lentidão (2026-08-07)
 
 Escritos contra o commit `461706b`. Origem: o operador relatou, com prints, que
