@@ -48,6 +48,39 @@ apontamento por tamanho ao QR). Origem: dois pedidos do operador —
 - **Marcar pronto**: abre uma caixa curta com `meta N · já feito M` e o campo já
   preenchido; confirmar sem mexer = concluiu o que a ficha pede.
 
+**Revisão a frio (obrigatória antes de executar) — os 3 planos foram reescritos**
+
+Cada plano foi entregue a um leitor sem contexto nenhum, instruído a abrir os
+arquivos citados e dizer onde travaria. Ele achou **11 defeitos BLOQUEANTES** — três
+deles teriam quebrado produção. Todos foram verificados à mão e corrigidos:
+
+| defeito encontrado | onde | consequência se tivesse ido assim |
+|---|---|---|
+| `GRID_MAXCOLS` declarado **antes** de `SIZE_SETS` | 209 | `ReferenceError` no load: `ficha.php` **e** `painel.php` morrem. `node --check` passa nesse erro |
+| `GRID.cw` órfão em `buildOverlay` | 209 | `left:NaN%` → as 24 células perdem posição, **sem erro no console** |
+| `applyModelo` sem `recalcTotals()` | 209 | trocar de modelo deixa o **total impresso** com a soma do modelo anterior |
+| o comentário que o plano mandava colar continha `$c > 6` | 208 | derrubava o próprio critério `grep` → o executor apagaria a explicação para o número bater |
+| `json_out(422)` **dentro** do laço que grava | 208 | a `ajustar` não abre transação → gravação parcial + erro |
+| "o índice já é validado no laço abaixo" | 208 | **falso**; `{"7":2}` gravaria tamanho 7 em ficha adulto, regra oposta à de `api/ficha.php` |
+| o teste precisava do token HMAC do QR | 208 | o plano não citava a palavra "token"; 6 casos dariam 403 |
+| a regra do servidor **não batia** com o `presumido()` do QR | 210 | `feitoTams()` ignora o balde `-1`; usar `SUM(qtd)` manteria as telas discordando — o defeito que o plano existe para fechar |
+| `apontado` montado sobre `array_keys($processo)` | 210 | o QR aponta sem marcar `done` → base 0 → **o total DOBRA** |
+| `grade_json` ambíguo no fallback sem json1 | 210 | meta errada em produção no SQLite do HostGator, **sem erro** |
+| papel `ficha` alcança a aba e não pode `ajustar` | 210 | STOP garantido no meio da execução |
+
+O verificador do `ReferenceError` foi ele mesmo **provado por mutação**: `node --check`
+sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plano.
+
+**Decisões de produto tomadas na revisão** (o operador pode reverter):
+
+- A caixa de conclusão só abre para quem tem `PODE_AJUSTAR` (`app-ficha.js:474` —
+  admin/analítico). O papel `ficha` continua com o clique único de hoje e é atendido
+  pela presunção do servidor. **Nenhuma permissão foi afrouxada.**
+- Reduzir quantidade pela caixa de conclusão **não** é suportado (o piso 0 por tamanho
+  clampa o balde `-1`). Para baixar, o "Ajustar quantidade" que já existe.
+- O plano 208 sozinho já liga o 8º campo na tela do QR do chão de fábrica; o resíduo
+  é cosmético (8 células num grid CSS de 7) e o 209 fecha. Está escrito no 208.
+
 **Ordem de execução & status**
 
 | Plano | Título | Prioridade | Esforço | Depende de | Status |
