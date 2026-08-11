@@ -9,6 +9,256 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 212-216 — Processos, Ficha e a gramática da quantidade (2026-08-11)
+
+Escritos contra o commit `6b7ace3`. Origem: o operador mandou 6 prints com anotações
+sobre a tela **Processos** (`web/painel.php`), a **Ficha Técnica** e a tela do **QR**.
+
+### As duas decisões que ele tomou nesta sessão
+
+1. **A data de entrega passa a mandar na ordem das fichas; a prioridade desempata.**
+   Isso **inverte** a decisão de 2026-07-21 ("urgente sempre no topo, em toda lista de
+   ficha"), que está escrita em `web/api/producao.php:277-280`. O motivo veio de um print:
+   uma ficha de prioridade Normal com entrega **17/07** (a mais atrasada de todas) aparecia
+   na 9ª linha, abaixo de fichas com entrega 17/08, só por não ser Urgente.
+   Vale nos três lugares: Pedidos em aberto, Mapa da produção (plano 213) e aba Produção
+   da Ficha (plano 214).
+2. **Saem os dois cards** marcados com "remover" no print: *Produção por setor* e
+   *Tempo médio por setor* — na tela **Processos** apenas. Os mesmos números continuam na
+   aba **Gestão → Processos**, que é outra tela e não foi tocada.
+
+### Os três defeitos com causa raiz medida (não são pedidos de feature)
+
+| # | Sintoma relatado | Causa raiz, lida no código |
+|---|---|---|
+| B1 | Clicar numa ficha salva com a aba Produção aberta "não faz nada" | `loadFicha()` (`web/app-ficha.js:600`) nunca chama `setMode('ficha')`. A ficha É carregada — em `#ficha-pane`, que está `hidden`. |
+| B2 | A Referência da ficha anterior fica no campo da ficha nova | `loadFicha` chama `resetState(false)` (`:605`), e o `false` pula justamente as linhas 1207-1211 que limpam o DOM. Os `.ov` (o papel) SÃO limpos — daí "não vai pro papel, mas o campo fica preenchido". **Atinge 10 campos**, inclusive `data_entrega`. `applyPayload()` (`:168`) tem o mesmo defeito. |
+| B3 | No QR, digitar 5 sobre o 0 vira "50" | `web/op.php:209` usa `value="${salvo[c] || 0}"` — um `value` de verdade, não placeholder. Num campo estreito, no celular, o toque cai antes do dígito. |
+
+### A armadilha que o plano 216 existe para desarmar
+
+O modal "Ajustar quantidade" mostra `atual 0` numa ficha que todas as outras telas mostram
+como **21 de 21**: desde o plano 210 a presunção *"etapa concluída sem lançar tamanho = fez
+o que a ficha pede"* (`conta_da_etapa()`, `web/inc/etapas.php:83`) vale em todo lugar —
+**menos** nesse modal, que lê o número cru.
+
+Ao consertar isso, aparece um risco que não está óbvio: a presunção **cai** assim que
+existir um único tamanho lançado. Se o modal pré-preencher com a grade e o operador mudar
+**um** tamanho, os outros passam a valer 0 e a ficha cai de **"21 de 21" para "3 de 21"**,
+em todas as telas, sem erro nenhum. O plano 216 grava a grade inteira e zera o balde `-1`
+junto — e traz o teste que prova que a operação é neutra no número.
+
+### Ordem de execução & status — lote 212-216
+
+| Plano | Título | Prio | Esforço | Risco | Depende de | Status |
+|---|---|---|---|---|---|---|
+| 212 | Processos: "Hoje", dois cards a menos e meta total | P1 | M | MED | — | **DONE** (2026-08-11, `advisor/212-processos-hoje-e-meta-total`, `ed71424`) |
+| 213 | A data de entrega manda nas listas e no kanban | P1 | M | MED | 212 ✅ | **DONE** (2026-08-11, `advisor/213-entrega-manda`, `13661db`) |
+| 214 | Ficha: troca de aba, campo fantasma e ordem por entrega | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/214-ficha-aba-campo-e-ordem`, commit `aaed51c`) |
+| 215 | O zero do QR some ao tocar no campo | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/215-zero-do-qr`, commit `43af718`) |
+| 216 | "Ajustar quantidade" passa a ser o número, não o delta | P2 | M | **HIGH** | 214 ✅ | **DONE** (2026-08-11, `advisor/216-ajuste-absoluto`, `e197b85`) |
+
+### Execução do 214 e do 215 — o que foi provado, e como (2026-08-11)
+
+Executados por agentes separados, cada um em worktree isolado a partir de `6b7ace3`;
+revisados e re-verificados pelo autor dos planos. **Os dois APROVADOS.**
+
+Escopo conferido por `diff -rq` de `web/` e `deploy/` inteiros contra a base:
+o 214 mudou **só** `web/app-ficha.js`; o 215, **só** `web/op.php` +
+`deploy/test-op-por-tamanho.mjs`. Nada fora do declarado.
+
+Suítes re-rodadas pelo revisor (não confiando no relatório do executor):
+`test-etapas-da-ficha.sh` 10/10 · `test-tamanhos-16.sh` 18/18 · `test-ficha-delete.php` OK ·
+`test-op-qr.sh` 14/14 · `test-op-por-tamanho.mjs` exit 0 com a asserção nova ·
+`php -l` e `node --check` limpos.
+
+**A conferência de navegador que os planos exigiam foi FEITA** — nenhum dos dois executores
+conseguiu (falta `painel-config.php`), então o revisor montou uma bancada: config e sqlite
+sintéticos + sessão de admin forjada + `php -S`, no mesmo molde de
+`deploy/test-ficha-delete.php`, com um *router script* fora do repositório só para entregar
+o cookie de sessão (que é HttpOnly, e por isso o JS não consegue forjar).
+
+Cada defeito foi **capturado no código sem correção antes** e reconferido depois, no MESMO
+banco — sem o "antes", o "depois" não prova nada:
+
+| Prova | Sem correção | Com correção |
+|---|---|---|
+| Clicar ficha salva na aba Produção | `ficha-pane` continua `hidden`, mas o status já diz "Ficha carregada" | troca para a aba Ficha ✓ (pelos **dois** pontos de entrada: barra lateral e modal "Todas as fichas") |
+| Carregar ficha COM ref/DTF e depois uma SEM | `ref` = `REFERENCIA-EXCLUSIVA-DA-F1`, `dtf` = `true` (fantasmas) | `ref` = `''`, `dtf` = `false` ✓ |
+| Voltar para a ficha que TEM ref | — | os valores reaparecem ✓ (não limpou demais) |
+| Ordem da aba Produção | B (10/09) → C (sem data) → **A (10/08, atrasada) por último** | **A → B → C** ✓ |
+| "Nova ficha" | — | tudo vazio, `data` = hoje ✓ (o `fillToday()` ficou dentro do `if`) |
+| `painel.php` com o app-ficha.js carregado | — | carrega e o preview do kanban abre, console limpo ✓ (guarda do `setMode`) |
+| Célula "0" do QR: focar e digitar 5 | campo continua "0" → sai **"50"** | campo esvazia → sai **"5"**, rodapé "+5", e o 5 permanece ✓ |
+| Tocar célula "0" e desistir | — | volta a "0", rodapé "sem alteração" ✓ |
+| Célula com 12 peças gravadas | — | **não** esvazia ao focar ✓ (é o que impede o delta −12) |
+| Apagar o 12 à mão | — | rodapé "−12" e campo volta a "0" ✓ (correção para baixo continua possível) |
+
+### Execução do 212 e do 216 — o que foi provado (2026-08-11)
+
+Onda paralela: 212 partiu de `origin/main`; 216 partiu de `advisor/214` **+** `advisor/215`
+(os dois editam `deploy/test-op-por-tamanho.mjs`; mesclar antes evita conflito depois).
+**Os dois APROVADOS.**
+
+Escopo por `diff -rq` de `web/` e `deploy/` inteiros. O 212 mudou os 4 arquivos declarados e
+**nada** em `web/app-gestao.js`; o diff de `web/api/producao.php` é **só adições**, com o
+acumulador **fora** do `if ($entrega)` — a STOP condition do plano. O 216 mudou os 4 dele, e
+o bloco `action === 'ajustar'` de `web/api/ficha.php` ficou intacto (só a linha do `json_out`).
+
+Suítes re-rodadas pelo revisor: `test-conta-etapa.sh` **14/14** · `test-processos-colunas.sh`
+10/10 · `test-ficha-delete.php` OK · `test-etapas-da-ficha.sh` 10/10 · `test-tamanhos-16.sh`
+18/18 · `test-op-por-tamanho.mjs` exit 0 · `php -l` e `node --check` limpos.
+
+**Bancada de navegador (15 provas):**
+
+| 212 — Processos | Resultado |
+|---|---|
+| Ordem dos chips | `Hoje · 7 dias · 14 dias · 30 dias · Personalizado` ✓ |
+| Clicar "Hoje" | pede `de=<hoje>&ate=<hoje>` ✓ (sem ramo novo em `panRange`) |
+| Os dois cards | sumiram ✓ |
+| "Meta total" | denominador **42** em toda linha = o KPI "42 peças em 3 fichas" ✓ |
+| Ressalva do período | trocar para "Hoje" **não** move KPI, Meta nem Mapa ✓ (só o gráfico de evolução) |
+| API | `por_setor`, `gargalos` e `total` continuam na resposta ✓ |
+
+| 216 — Ajustar quantidade | Resultado |
+|---|---|
+| Caso normal (F3) | campos mostram o gravado (2 e 1), sem texto de delta ✓ |
+| Mudar 2 → 5 | "1 ajuste salvo", `feito.costura` 3 → **6** (+3, não +5) ✓ |
+| Campo depois de salvar | mostra `5`, não esvazia ✓ |
+| Caso presumido (F1) | aviso âmbar, células com a **grade** (3 cada, não 0), Total (QR) travado ✓ |
+| Salvar sem mexer | "Nada mudou" e o banco **byte a byte idêntico** ✓ |
+| **Mudar UM tamanho** | grava os **7** (`[5,3,3,3,3,3,3]`), `feito.corte` = **23** — **sem colapso** ✓ |
+| **Presumido com resíduo (F2)** | balde `-1` zerado; total 14 → **16** (o +2 digitado). Seria **21** sem zerar ✓ |
+
+As duas linhas em negrito são as armadilhas ⚠️4 e ⚠️5 do plano 216, provadas desarmadas em
+banco real — não por teste-espelho.
+
+### Execução do 213 e a VERIFICAÇÃO DA COMBINAÇÃO (2026-08-11) — lote fechado
+
+**213 APROVADO** (`advisor/213-entrega-manda`, `13661db`, partindo de `advisor/212`).
+Escopo: os 3 arquivos declarados; o comparador das concluídas (`usort($concluidas, ...)`)
+ficou intocado, como o plano exigia. `test-processos-colunas.sh` **13/13** com as 3
+asserções novas, `test-conta-etapa.sh` 14/14.
+
+O executor fez, por conta própria, o **teste de mutação** da asserção de ordem: reverteu o
+comparador, viu 2 dos 13 checks ficarem vermelhos (`abertos[0]` deu `B` em vez de `A`),
+restaurou e conferiu byte a byte. É a diferença entre um teste que roda e um teste que afirma.
+
+Bancada, 8/8: três abas com contagem e rolagem própria · **todas** as fichas (bate com o KPI)
+· primeira linha é a Normal atrasada · aba Atrasadas só com o selo vermelho · aba Concluídas
+com cabeçalho "Concluída em" (provado com ficha concluída semeada, não pelo estado vazio) ·
+preview abre em qualquer aba · card do kanban com "atrasada · entrega 10/08/2026" · e a ordem
+**dentro** da coluna Corte: entrega de ontem antes da ficha sem data.
+
+⚠️ **Ponto de atenção que o revisor checou**: `let PAN_ABA` (linha 260) é declarado DEPOIS de
+`drawAbertos()` (linha 178), que o usa — *temporal dead zone*, exatamente o tipo de erro que
+`node --check` não pega e que já mordeu este repositório. É seguro **porque `boot()` está na
+linha 362**, no fim do arquivo: a declaração executa muito antes da primeira chamada.
+**Se alguém mover `boot()` para cima, isso quebra.**
+
+#### A combinação das duas trilhas foi verificada — não só os planos separados
+
+Aprovar 213 e 216 isolados **não é** aprovar os dois juntos (168+169 passaram sozinhos e
+deram 3 defeitos combinados). Então:
+
+- **Zero sobreposição de arquivos** entre as trilhas — conflito textual é impossível.
+  Trilha A: `producao.php`, `app-painel.js`, `app-shared.js`, `test-conta-etapa.sh`,
+  `test-processos-colunas.sh`. Trilha B: `app-ficha.js`, `op.php`, `api/ficha.php`,
+  `ficha.php`, `test-op-por-tamanho.mjs`.
+- Árvore integrada montada e **suíte completa verde**: 13/13 · 14/14 · 10/10 · 18/18 · 14/14
+  · `test-op-por-tamanho.mjs` exit 0 · `test-ficha-delete.php` OK.
+- **A superfície de interação real foi testada**: `painel.php` carrega os DOIS JS (o
+  `app-painel.js` do 213 e o `app-ficha.js` do 214/216, por causa do preview). Na árvore
+  integrada, o preview abre pela lista nova do 213 e desenha a folha — e a Ficha mantém troca
+  de aba, campo limpo, ordem por entrega e o modal presumido. Console limpo nas duas telas.
+
+**Ordem de merge** (as branches são encadeadas; duas bastam):
+`git merge advisor/213-entrega-manda` traz 212+213; `git merge advisor/216-ajuste-absoluto`
+traz 214+215+216.
+
+### ⚠️ Um critério MEU que era insatisfazível (achado pelo executor do 212)
+
+O plano 212 pedia `grep -cF 'feito_setor' web/api/producao.php` → **≥ 2**, e o mesmo para
+`por_setor`. Os dois são impossíveis: as variáveis PHP são **camelCase** (`$feitoSetor`,
+`$porSetor`) e a string snake_case só aparece uma vez, na chave do JSON. Provado: em
+`6b7ace3`, **antes de qualquer mudança**, `grep -cF 'por_setor'` já devolvia **1**.
+
+O executor **recusou renomear a variável** para fazer o contador bater e reportou o problema.
+Foi a decisão certa — critério ruim empurra executor a estragar código pelo número, e isso já
+aconteceu neste repositório. Critérios corrigidos no plano.
+
+⚠️ **Uma armadilha de método, registrada porque quase virou veredicto errado**: a primeira
+sonda usou `elemento.focus()` por JS e o campo **não** esvaziou — parecia que a correção do
+215 tinha falhado. Não tinha: o documento não estava em foco, então o evento `focus` nunca
+disparou. Com um **clique real** (`computer left_click`) o campo esvaziou na hora. Sonda que
+não interage de verdade pode reprovar código correto — e, pior, aprovar código errado por
+asserção trivialmente verdadeira.
+
+**Dependências são de arquivo, não de lógica.** Duas trilhas independentes, que podem correr
+em paralelo entre si mas **não** internamente:
+
+- **Trilha A (Processos)**: `212 → 213` — os dois editam `web/app-painel.js` e
+  `web/api/producao.php`.
+- **Trilha B (Ficha/QR)**: `214 → 216` — os dois editam `web/app-ficha.js`.
+- **215** é solto: só toca `web/op.php`. Pode entrar a qualquer momento.
+
+### Ressalvas honestas deste lote
+
+- **Nenhum destes planos tem teste automatizado que prove o comportamento de tela.** O
+  repositório não tem harness de JS de navegador, e `deploy/test-op-por-tamanho.mjs` é um
+  **espelho** das funções puras — ele prova aritmética, não o DOM. Por isso **todos** os
+  cinco planos têm um passo de conferência no navegador marcado como obrigatório, com os
+  itens listados um a um. Executor que pular esse passo não entregou o plano.
+- **O seletor de período move MENOS coisa do que parece — e depois do 212 move só uma.**
+  Medido: o bloco `resumo` de `web/api/producao.php` (linhas 162-318) **ignora `de`/`ate`**;
+  ele calcula sobre `date('Y-m-d')` e sobre a tabela inteira de fichas. Os 4 KPIs, a Meta, o
+  Mapa e Pedidos em aberto **nunca** responderam ao período. Com "Produção por setor"
+  removido, sobra **só o gráfico "Evolução da produção"** reagindo aos chips — então clicar
+  em "Hoje" mostra um gráfico de um ponto e mais nada muda. Não é defeito introduzido pelo
+  lote; é como sempre foi. Se o operador quiser o período filtrando a tela toda, é outro
+  plano (grande: `resumo` teria que passar a receber recorte de data).
+- **Ficha sem data de entrega vai para o fim de todas as listas**, inclusive se for Urgente.
+  É consequência aceita de "a entrega manda". Se incomodar, o conserto certo é tornar a data
+  obrigatória na ficha — não remendar o comparador.
+- **A regra da presunção passa a existir em três lugares** (`web/inc/etapas.php`,
+  `web/op.php`, `web/app-ficha.js`), cada um apontando para os outros por comentário. É a
+  convenção da casa para regra duplicada, mas **três é o limite** — a quarta cópia exige
+  extrair para `web/app-shared.js`.
+
+### Considerado e recusado (para ninguém reauditar)
+
+- **Apagar `por_setor` e `gargalos` de `web/api/producao.php`** junto com os cards. Recusado —
+  mas **não pelo motivo óbvio**. O consumidor aparente (`web/app-gestao.js:1464-1546`, a aba
+  Gestão → Processos) é **código inalcançável**: `GES_TABS_VALIDAS` (`:16`) não tem
+  `'processos'` desde 2026-07-21, quando a aba virou a página `painel.php`. Os motivos reais
+  de manter são outros três: (a) `deploy/test-ficha-delete.php:132-134` assere sobre
+  `por_setor` direto na API; (b) o próprio código documenta como reativar a aba, e apagar a
+  fonte de dado dela em silêncio quebra um caminho documentado; (c) apagar o bloco dos
+  gargalos é ganho de **performance**, que merece plano e medição próprios em vez de pegar
+  carona numa remoção de card.
+- **Remover o código morto de `web/app-gestao.js`** (~170 linhas, `renderProcessos` e
+  amigos, mais um segundo seletor de período escrito à mão em `:1480`). Adiado, não
+  recusado: é faxina legítima, mas não foi pedida e escondê-la dentro de um plano de UI é
+  exatamente o que faz revisão passar batido.
+- **Consertar as 3 varreduras completas de `fichas` por request** em `web/api/producao.php`
+  (linhas 86, 100 e 170 — a tabela só cresce e duas delas não filtram período). Adiado: é o
+  mesmo perfil de degradação silenciosa do índice geográfico do plano 203, mas **precisa de
+  medição antes**, e um filtro ingênuo quebra `deploy/test-processos-colunas.sh` (a coluna
+  `fim` do kanban depende de ler as concluídas).
+- **Mudar `action=ajustar` para receber valor absoluto no servidor.** Recusado: o servidor é
+  onde vivem o piso 0, a validação-antes-de-gravar e o append-only do histórico ("fica
+  registrado quem alterou"). A conversão absoluto→delta fica no cliente, como
+  `web/op.php` já faz.
+- **Trocar o `value` inicial do campo do QR por `placeholder`.** Recusado: mostrar o que já
+  está gravado é o desenho da tela ("ele vê o número, edita pro certo e confirma",
+  `web/op.php:197`). O que muda é o comportamento ao **tocar**.
+- **Aplicar a exibição presumida também às células da tela do QR** (`web/op.php:209`).
+  Adiado, não recusado: tem a mesma armadilha do modal, e mexer na tela do chão de fábrica
+  no mesmo lote que mexe no modal do admin dobra a superfície de risco. Faça depois do 216.
+- **Unificar o seletor de período do Processos com o da aba Gestão → Processos.** São duas
+  implementações do mesmo controle (`periodoControl` vs. o de `web/app-gestao.js:1480`).
+  Adiado: é limpeza, não pedido.
+
 ## 🆕 LOTE 203-207 — A aba Clientes: o filtro que travava e a lentidão (2026-08-07)
 
 Escritos contra o commit `461706b`. Origem: o operador relatou, com prints, que
