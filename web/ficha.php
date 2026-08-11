@@ -58,6 +58,15 @@
       *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
       body *{ visibility:hidden !important; }
       #print-root, #print-root *{ visibility:visible !important; }
+      /* O #print-root é position:absolute, e absolute se ancora no ancestral
+         POSICIONADO mais próximo — não na página. O card que envolve a
+         pré-visualização é .lg, que é position:relative (theme.css:37-38), então a
+         folha começava 6,61 mm abaixo do topo. Uma folha de 297 mm que começa a
+         6,61 mm não cabe na página 1, e o navegador empurrava o bloco INTEIRO para
+         a página 2 — saía uma folha em branco na frente, toda vez.
+         Na impressão esses cards são só embalagem (o conteúdo deles é no-print),
+         então tirá-los do jogo devolve a página como bloco de contenção. */
+      .lg, .lg-strong, .lg-solid, .card, .glass{ position:static !important; }
       #print-root{ position:absolute; left:0; top:0; margin:0; padding:0; width:210mm; max-width:none !important; }
       .ficha-sheet{ width:210mm; height:297mm; aspect-ratio:auto; border-radius:0; box-shadow:none; }
       .ov-img .ph{ display:none !important; }     /* sem moldura tracejada no PDF */
