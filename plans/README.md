@@ -73,6 +73,14 @@ em paralelo entre si mas **não** internamente:
   **espelho** das funções puras — ele prova aritmética, não o DOM. Por isso **todos** os
   cinco planos têm um passo de conferência no navegador marcado como obrigatório, com os
   itens listados um a um. Executor que pular esse passo não entregou o plano.
+- **O seletor de período move MENOS coisa do que parece — e depois do 212 move só uma.**
+  Medido: o bloco `resumo` de `web/api/producao.php` (linhas 162-318) **ignora `de`/`ate`**;
+  ele calcula sobre `date('Y-m-d')` e sobre a tabela inteira de fichas. Os 4 KPIs, a Meta, o
+  Mapa e Pedidos em aberto **nunca** responderam ao período. Com "Produção por setor"
+  removido, sobra **só o gráfico "Evolução da produção"** reagindo aos chips — então clicar
+  em "Hoje" mostra um gráfico de um ponto e mais nada muda. Não é defeito introduzido pelo
+  lote; é como sempre foi. Se o operador quiser o período filtrando a tela toda, é outro
+  plano (grande: `resumo` teria que passar a receber recorte de data).
 - **Ficha sem data de entrega vai para o fim de todas as listas**, inclusive se for Urgente.
   É consequência aceita de "a entrega manda". Se incomodar, o conserto certo é tornar a data
   obrigatória na ficha — não remendar o comparador.
@@ -83,9 +91,24 @@ em paralelo entre si mas **não** internamente:
 
 ### Considerado e recusado (para ninguém reauditar)
 
-- **Apagar `por_setor` e `gargalos` de `web/api/producao.php`** junto com os cards. Recusado:
-  `web/app-gestao.js:1491-1503` consome os dois na aba Gestão → Processos. A remoção é só de
-  front. Apagar o cálculo zeraria a linha "peças · média —" da Gestão em silêncio.
+- **Apagar `por_setor` e `gargalos` de `web/api/producao.php`** junto com os cards. Recusado —
+  mas **não pelo motivo óbvio**. O consumidor aparente (`web/app-gestao.js:1464-1546`, a aba
+  Gestão → Processos) é **código inalcançável**: `GES_TABS_VALIDAS` (`:16`) não tem
+  `'processos'` desde 2026-07-21, quando a aba virou a página `painel.php`. Os motivos reais
+  de manter são outros três: (a) `deploy/test-ficha-delete.php:132-134` assere sobre
+  `por_setor` direto na API; (b) o próprio código documenta como reativar a aba, e apagar a
+  fonte de dado dela em silêncio quebra um caminho documentado; (c) apagar o bloco dos
+  gargalos é ganho de **performance**, que merece plano e medição próprios em vez de pegar
+  carona numa remoção de card.
+- **Remover o código morto de `web/app-gestao.js`** (~170 linhas, `renderProcessos` e
+  amigos, mais um segundo seletor de período escrito à mão em `:1480`). Adiado, não
+  recusado: é faxina legítima, mas não foi pedida e escondê-la dentro de um plano de UI é
+  exatamente o que faz revisão passar batido.
+- **Consertar as 3 varreduras completas de `fichas` por request** em `web/api/producao.php`
+  (linhas 86, 100 e 170 — a tabela só cresce e duas delas não filtram período). Adiado: é o
+  mesmo perfil de degradação silenciosa do índice geográfico do plano 203, mas **precisa de
+  medição antes**, e um filtro ingênuo quebra `deploy/test-processos-colunas.sh` (a coluna
+  `fim` do kanban depende de ler as concluídas).
 - **Mudar `action=ajustar` para receber valor absoluto no servidor.** Recusado: o servidor é
   onde vivem o piso 0, a validação-antes-de-gravar e o append-only do histórico ("fica
   registrado quem alterou"). A conversão absoluto→delta fica no cliente, como

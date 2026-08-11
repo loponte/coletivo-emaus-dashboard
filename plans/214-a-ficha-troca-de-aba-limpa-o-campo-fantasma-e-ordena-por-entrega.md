@@ -129,10 +129,27 @@ por isso **o papel sai certo**. Os `<input>` do formulário só seriam limpos de
 `if (clearInputs)`, que está desligado. Uma chave ausente em `d.vals` nunca é visitada pelo
 `forEach` → o input mantém o texto da ficha anterior. É exatamente o sintoma relatado.
 
-**Alcance**: os 10 campos com `data-bind` em `web/ficha.php` —
-`cliente`, `cor_tecido`, `data`, `data_entrega`, `data_envio`, `largura`, `modelagem`,
-`nome`, `ref`, `tipo_malha`. Mais os `[data-check]` (mesma estrutura, linha 618) e os
-`[data-cor-hex]`/`[data-cor-codigo]` acima da quantidade de cores carregada.
+**Alcance** (verificado neste commit — é maior do que o relato sugere):
+
+- **10 campos de texto/data** com `data-bind` (`web/ficha.php:159-241`): `ref`, `cliente`,
+  `nome`, `data`, `modelagem`, `cor_tecido`, `tipo_malha`, `largura`, **`data_entrega`**,
+  `data_envio`.
+- **8 checkboxes** com `data-check` (`web/ficha.php:192-197,244-245`): `morder`, `tripinha`,
+  `quadrada`, `branco`, `preto`, `cliente_etq`, `dtf`, `fotolito`. Mesma estrutura
+  (`Object.entries(d.checks || {})`, linha 618) → mesmo defeito: uma caixa marcada na ficha
+  A continua marcada na ficha B que não a tem.
+  ⚠️ Repare que **`dtf` é um deles** — e `dtf` decide o rótulo da etapa de estamparia
+  (`web/inc/etapas.php:29`). Um `dtf` fantasma marcado muda o que a tela chama a etapa.
+- **Cores**: `[data-cor-hex]` / `[data-cor-codigo]` acima da quantidade de cores carregada
+  (o laço da linha 629 só visita as cores que vieram).
+
+**Por que a chave falta, e não é `if (value)`**: `bindForm` (`web/app-ficha.js:471`) só
+chama `applyValue(k, v)` no evento `input`. Ou seja, `STATE.vals['ref']` **só passa a
+existir se alguém digitou** naquele campo. `snapshot()` (`:534-539`) serializa `STATE.vals`
+como está. Do lado do servidor, `action=save` faz `json_encode($payload)` direto
+(`web/api/ficha.php:171`) e `action=get` devolve o payload sem reconciliar com a coluna
+`ref` (que é só cópia denormalizada para busca/título). Logo uma ficha sem referência tem
+`payload.vals` genuinamente **sem a chave** — não é string vazia filtrada por engano.
 
 **O segundo chamador tem o mesmo defeito**: `applyPayload(d)`, `web/app-ficha.js:168-170`,
 que restaura o rascunho e cujo comentário diz *"espelha o corpo de loadFicha de propósito"*.
@@ -331,6 +348,10 @@ Com o console aberto:
 2. **Defeito B** — carregue uma ficha que **tenha** Referência preenchida, confira o campo,
    e em seguida carregue uma que **não tenha**. O campo "Referência" tem que ficar **vazio**.
    Repita olhando **"Data de entrega"** — é o campo que mais importa.
+2b. **Defeito B, nos checkboxes** — carregue uma ficha com **DTF marcado**, depois uma sem
+   DTF. A caixa tem que **desmarcar**. (Se ficar marcada, o laço dos `[data-check]` não
+   entrou na limpeza incondicional — e um `dtf` fantasma muda o rótulo da etapa de
+   estamparia, `web/inc/etapas.php:29`.)
 3. **Defeito B (não regrediu)** — carregue uma ficha com Referência: o campo tem que
    aparecer **preenchido**. Se ficou vazio, o passo 3 limpou depois de repovoar (ordem
    errada) — o `resetState` tem que rodar **antes** do `forEach` de `d.vals`.

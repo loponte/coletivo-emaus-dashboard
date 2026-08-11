@@ -40,6 +40,24 @@ O ganho do item 3 é o que dá sentido aos outros dois: a meta rateada por dia �
 derivado que ninguém consegue conferir de cabeça; "fez 1.053 das 1.147 peças pedidas" é
 um número que bate com a fábrica.
 
+### ⚠️ Ressalva que precisa chegar ao operador: o período move MENOS coisa do que parece
+
+Medido neste commit: o bloco `resumo` de `web/api/producao.php` (linhas 162-318) **ignora
+`$de`/`$ate` por completo**. Ele calcula tudo sobre `$hoje = date('Y-m-d')` (linha 163) e
+sobre a tabela inteira de fichas (linha 170, `SELECT ... FROM fichas` sem `WHERE`).
+
+Ou seja, os chips de período **nunca** mexeram nos 4 KPIs, na Meta, no Mapa da produção nem
+em Pedidos em aberto. Eles alimentam só os campos de topo (`por_setor`, `serie`, ...).
+
+**Depois deste plano, com "Produção por setor" removido, o seletor de período passa a mover
+exatamente UMA coisa na tela: o gráfico "Evolução da produção".** Clicar em "Hoje" vai
+mostrar um gráfico de um ponto só e mais nada muda.
+
+Isso **não é um defeito introduzido aqui** e não está no escopo consertar. Mas o executor
+deve registrar isso no relatório final, e o operador precisa saber — senão o chip novo vai
+parecer quebrado. Se ele quiser que o período filtre o resto da tela, é outro plano (e uma
+mudança grande: `resumo` teria que passar a receber recorte de data).
+
 ## Estado atual
 
 Arquivos e papéis:
@@ -78,24 +96,24 @@ function panRange() {
 }
 ```
 
-⚠️ **Armadilha**: `parseInt('hoje', 10)` devolve `NaN`, e `NaN || 7` devolve **7**. Se
-você só acrescentar o chip sem tocar em `panRange()`, clicar em "Hoje" mostra
-silenciosamente 7 dias. É o defeito mais provável deste plano — o passo 2 existe por causa dele.
+⚠️ **Armadilha, e a decisão que a desarma**: o valor do chip novo **tem que ser `'1d'`, não
+`'hoje'`**.
 
-**Exemplar dentro do próprio repositório**: a aba Gestão → Processos JÁ tem um chip
-"Hoje" que funciona. `web/app-gestao.js:1480` e `:1449`:
+- `parseInt('hoje', 10)` é `NaN`, e `NaN || 7` é **7** — um chip com valor `'hoje'`
+  apareceria selecionado mostrando **7 dias de dado**, sem erro nenhum. É o defeito mais
+  provável deste plano.
+- `parseInt('1d', 10)` é `1`, e `ultimosNDias(1)` já devolve `[hoje, hoje]`
+  (`web/app-shared.js:348-353`: `de.setDate(de.getDate() - (n - 1))` com `n=1` não recua
+  nada). Ou seja: **com `'1d'` o mecanismo genérico que já existe resolve sozinho, sem
+  nenhum ramo novo em `panRange()`** — e o valor fica consistente com `'7d'`/`'14d'`/`'30d'`.
 
-```js
-const winBtns = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['custom', 'Personalizado']].map(...)
-...
-const dias = PROC_WIN === 'hoje' ? 0 : (PROC_WIN === '7' ? 6 : 29);
-```
-
-Copie o espírito (um ramo explícito para `'hoje'`), não a letra (lá os valores são
-`'7'`/`'30'`, aqui são `'7d'`/`'30d'`).
+Existe um chip "Hoje" em `web/app-gestao.js:1480`, mas ele usa o valor `'hoje'` com um ramo
+explícito (`const dias = PROC_WIN === 'hoje' ? 0 : ...`, linha 1449). **Não copie esse** —
+aquele arquivo tem um seletor próprio, escrito à mão, com outra escala de valores
+(`'7'`/`'30'` sem o `d`), e — como a seção ⚠️ 4 mostra — é código inalcançável.
 
 `ultimosNDias(n)` está em `web/app-shared.js:348` e devolve `[de, ate]` cobrindo N dias
-**incluindo hoje** — logo `ultimosNDias(1)` já é exatamente "hoje".
+**incluindo hoje**.
 
 ### 2. Os dois cards que saem
 
@@ -177,26 +195,44 @@ denominador que o operador pediu.
 `conta_da_etapa()` mora em `web/inc/etapas.php:83` e já embute a regra "etapa concluída à
 mão sem lançar tamanho conta a meta da ficha" (plano 210). **Use ela, não reimplemente.**
 
-### ⚠️ 4. O que NÃO pode ser apagado da API
+### ⚠️ 4. Por que os blocos da API ficam, mesmo sem tela consumindo
 
-`web/api/producao.php` serve **duas** páginas. A aba Gestão → Processos busca o MESMO
-endpoint sem `?resumo=1` (`web/app-gestao.js:1468`) e consome os campos que este plano
-tira da tela Processos — `web/app-gestao.js:1491-1503`:
+Existe um segundo consumidor **aparente** de `por_setor`/`gargalos`/`total`:
+`web/app-gestao.js:1464-1546` (`renderProcessos`), que busca o mesmo endpoint sem
+`?resumo=1` na linha 1468. **Ele é código inalcançável** — verificado neste commit:
 
 ```js
-  const cards = d.etapas.map((e) => `
-    <div class="card rounded-2xl p-4">
-      <p class="text-[11px] uppercase tracking-wider text-slate-500">${esc(PROC_LABEL[e] || e)}</p>
-      <p class="font-display text-2xl font-bold text-white tabular-nums mt-1">${nf(d.por_setor[e] || 0)}</p>
-      <p class="text-[11px] text-slate-500 mt-0.5">peças · média ${esc(procDur(d.gargalos[e]))}</p>
-    </div>`).join('');
-...
-        <span class="text-[11px] text-slate-500">· ${nf(d.total)} peças no período</span>
+// web/app-gestao.js:13-16
+// 'processos' saiu em 2026-07-21: virou a página "Processos" (painel.php). Fora desta
+// lista, ?tab=processos cai na aba padrão — o renderProcessos continua no arquivo,
+// só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
+const GES_TABS_VALIDAS = ['clientes', 'trafego', 'produtos'];
 ```
 
-Ou seja: **`por_setor`, `gargalos` e `total` continuam sendo usados.** Este plano remove
-os cards do **front do Processos** e não toca nos blocos 1 e 5 de `web/api/producao.php`.
-Apagar o cálculo dos gargalos zeraria a linha "peças · média —" da Gestão em silêncio.
+`renderTab()` (`web/app-gestao.js:196-201`) tem a linha
+`if (GES_TAB === 'processos') return renderProcessos();`, mas `GES_TAB` nunca recebe esse
+valor: ele nasce filtrado por `GES_TABS_VALIDAS` (linha 19-22) e só muda por `setGesTab(k)`
+(linha 188), alimentado pela sidebar, que vem de `inc/roles.php`.
+
+**Mesmo assim, NÃO apague nada da API neste plano.** Três razões:
+
+1. **Tem teste.** `deploy/test-ficha-delete.php:132-134` bate direto no endpoint e assere
+   sobre `por_setor` **e** `ops`:
+   ```php
+   $somaPorSetor = array_sum($prod['por_setor'] ?? []);
+   check('soma de por_setor == soma das OPs que sobraram (11, so F2TEST)', $somaPorSetor, 11);
+   ```
+   Apagar o bloco 1 quebra esse teste, que não tem nada a ver com o pedido do operador.
+2. **A reativação é documentada.** O comentário acima diz como devolver a aba
+   ("Reativar: devolver 'processos' aqui E em roles.php"). Apagar a fonte de dados dela em
+   silêncio transforma um caminho documentado num caminho quebrado.
+3. **Apagar o bloco 5 (gargalos) é uma mudança de PERFORMANCE, não de UI.** É a query mais
+   cara do endpoint (varre todas as fichas com `processo` e decodifica dois JSONs por linha,
+   sem filtro de período). Vale fazer — **em plano próprio, com medição antes e depois**.
+   Pendurá-la numa remoção de card é como esconder um refactor dentro de um PR de layout.
+
+Resumo: este plano remove **só o front**. `web/api/producao.php` sai deste plano com
+exatamente uma mudança — a do passo 4 (campos novos), nada removido.
 
 ### Convenções da casa que valem aqui
 
@@ -234,11 +270,13 @@ comentário explicativo para o contador bater.**
 - `plans/README.md` — sua linha de status, no fim
 
 **Fora de escopo** (NÃO toque, mesmo parecendo relacionado):
-- `web/app-gestao.js` — a aba Gestão → Processos continua exatamente como está,
-  com o gráfico por setor e a média por etapa. O operador pediu a mudança na tela
-  **Processos**, que é `web/painel.php`.
+- `web/app-gestao.js` — inclusive `renderProcessos()` e todo o bloco 1464-1546, que é
+  código inalcançável (seção ⚠️ 4). Remover código morto é faxina legítima, mas **não
+  neste plano**: ele tem comentário próprio dizendo como reativar a aba, e apagá-lo de
+  carona numa mudança de UI esconde a decisão.
 - Os blocos 1 (`$porSetor`) e 5 (`$gargalos`) de `web/api/producao.php` — ver a seção
-  ⚠️ 4 acima. Eles alimentam a Gestão.
+  ⚠️ 4 acima: um tem teste (`deploy/test-ficha-delete.php`), o outro é uma mudança de
+  performance que merece plano e medição próprios.
 - `web/painel.php` — o shell não tem nenhum dos cards; não há o que mudar lá.
 - As outras 7 chamadas de `periodoControl` (`web/app-gestao.js:530` e `:1136`,
   `web/app-relatorios-numeros.js:94`, `web/app-loja.js:705`, `web/app-anuncios.js:163`,
@@ -276,7 +314,7 @@ Atualize também o comentário de opções na linha ~267 para incluir `antes`.
 - `grep -cF 'o.antes' web/app-shared.js` → **≥ 1**
 - `grep -cF 'PERIODO_PADRAO' web/app-shared.js` → **2** (a definição e o uso)
 
-### Passo 2: a tela Processos ganha o chip "Hoje" e `panRange()` passa a entendê-lo
+### Passo 2: a tela Processos ganha o chip "Hoje"
 
 Em `web/app-painel.js`:
 
@@ -284,29 +322,26 @@ Em `web/app-painel.js`:
 
 ```js
   const winBtns = periodoControl({ id: 'pan', valor: PAN_WIN, de: PAN_DE, ate: PAN_ATE, modo: 'exato',
-                                   antes: [['hoje', 'Hoje']] });
+                                   // '1d', não 'hoje': parseInt('1d') é 1 e ultimosNDias(1)
+                                   // já devolve [hoje, hoje]. Com 'hoje', parseInt daria NaN,
+                                   // o `|| 7` de panRange() assumiria e o chip mostraria 7
+                                   // dias de dado parecendo selecionado. Ver o passo 2b.
+                                   antes: [['1d', 'Hoje']] });
 ```
 
-**2b.** Em `panRange()` (linha ~35), acrescente o ramo explícito ANTES da conta genérica:
+**2b.** **Não mexa em `panRange()`.** Confirme, lendo a linha ~39, que ela é exatamente:
 
 ```js
-function panRange() {
-  if (PAN_WIN === 'custom' && PAN_DE && PAN_ATE) return { de: PAN_DE, ate: PAN_ATE };
-  // 'hoje' PRECISA de ramo próprio: parseInt('hoje') é NaN e o `|| 7` abaixo devolveria
-  // 7 dias em silêncio — o chip pareceria funcionar mostrando o período errado.
-  if (PAN_WIN === 'hoje') return (([de, ate]) => ({ de, ate }))(ultimosNDias(1));
   const [de, ate] = ultimosNDias(parseInt(PAN_WIN, 10) || 7);
-  return { de, ate };
-}
 ```
 
-(Se preferir, escreva em duas linhas com uma variável intermediária — o que importa é o
-ramo existir e devolver `{de, ate}` com a data de hoje nos dois campos.)
+Com `PAN_WIN === '1d'` isso já devolve hoje..hoje. **Se você sentir vontade de acrescentar
+um ramo aqui, o valor do chip está errado** — volte ao 2a.
 
 **2c.** Atualize o comentário de `PAN_WIN` (linha ~9) para listar o valor novo:
 
 ```js
-let PAN_WIN = '7d';       // preset ativo: 'hoje' | '7d' | '14d' | '30d' | 'custom'
+let PAN_WIN = '7d';       // preset ativo: '1d' (Hoje) | '7d' | '14d' | '30d' | 'custom'
 ```
 
 **O padrão continua `'7d'`** — o operador pediu o chip em primeiro lugar, não que ele
@@ -314,7 +349,10 @@ venha selecionado.
 
 **Verifique**:
 - `node --check web/app-painel.js` → exit 0
-- `grep -cF "'hoje'" web/app-painel.js` → **≥ 2** (o preset e o ramo do `panRange`)
+- `grep -cF "'1d'" web/app-painel.js` → **≥ 1**
+- `grep -cF "PAN_WIN === 'hoje'" web/app-painel.js` → **0** (não há ramo novo)
+- `grep -cF 'ultimosNDias(parseInt(PAN_WIN, 10) || 7)' web/app-painel.js` → **1**
+  (`panRange` intacta)
 
 ### Passo 3: remover os dois cards do front
 
@@ -476,13 +514,17 @@ Confira, com o console do navegador aberto:
 2. O seletor mostra **`Hoje · 7 dias · 14 dias · 30 dias · Personalizado`**, nessa ordem.
 3. Clicando em **Hoje**, a requisição na aba Network vai para
    `api/producao.php?resumo=1&de=<hoje>&ate=<hoje>` — **as duas datas iguais e iguais a hoje**.
-   Se vier um intervalo de 7 dias, o ramo do passo 2b não pegou.
+   Se vier um intervalo de 7 dias, o valor do chip não é `'1d'` — volte ao passo 2a.
 4. Os cards "Produção por setor" e "Tempo médio por setor" **sumiram**.
 5. O card se chama **"Meta total"** e o denominador de cada linha é o mesmo número que o
    card "Em produção" mostra como "N peças em M fichas".
-6. Abra **`http://localhost:8100/gestao.php` → aba Processos**: o gráfico "Produção por
-   setor" e o "peças · média ..." de cada card **continuam lá e com número**. Se a média
-   virou "—" em todas, você apagou o bloco 5 da API — reverta.
+6. **Confirme a ressalva do período** (a que precisa ir para o operador): alternando entre
+   Hoje / 7 dias / 30 dias, o **único** elemento que muda é o gráfico "Evolução da
+   produção". Os 4 KPIs, a Meta total, o Mapa da produção e Pedidos em aberto ficam
+   idênticos. Isso é o comportamento **esperado** (ver "Por que isso importa") — anote no
+   relatório, não tente consertar.
+7. A resposta da API **ainda traz** `por_setor` e `gargalos` (confira o JSON na aba
+   Network). Se sumiram, você apagou bloco da API — reverta; a remoção é só de front.
 
 ## Plano de teste
 
@@ -506,12 +548,15 @@ Todos têm que valer:
 - [ ] `node --check web/app-painel.js && node --check web/app-shared.js` → exit 0
 - [ ] `bash deploy/test-processos-colunas.sh` → exit 0
 - [ ] `bash deploy/test-conta-etapa.sh` → exit 0, com a asserção nova
+- [ ] `php deploy/test-ficha-delete.php` → exit 0 (é ele que assere `por_setor` na API)
 - [ ] `grep -cF 'pan-setor' web/app-painel.js` → 0
 - [ ] `grep -cF 'drawGargalo' web/app-painel.js` → 0
 - [ ] `grep -cF 'panDur' web/app-painel.js` → 0
+- [ ] `grep -cF "PAN_WIN === 'hoje'" web/app-painel.js` → 0 (o chip é `'1d'`, sem ramo novo)
 - [ ] `grep -cF 'gargalos' web/api/producao.php` → ≥ 2 (**não** foi apagado)
 - [ ] `grep -cF 'por_setor' web/api/producao.php` → ≥ 2 (**não** foi apagado)
-- [ ] Passo 6 feito no navegador, console limpo, e a aba Gestão → Processos intacta
+- [ ] `git diff --stat web/app-gestao.js` → **vazio** (o arquivo não foi tocado)
+- [ ] Passo 6 feito no navegador, console limpo, e a ressalva do período anotada no relatório
 - [ ] `git status` não mostra arquivo fora da lista "Em escopo"
 - [ ] Linha deste plano atualizada em `plans/README.md`
 
@@ -520,8 +565,10 @@ Todos têm que valer:
 Pare e reporte, sem improvisar, se:
 
 - Os trechos de "Estado atual" não baterem com o código vivo (o repositório andou).
-- `web/app-gestao.js:1491-1503` não mais existir ou não mais usar `d.gargalos` — a premissa
-  do que pode ou não ser apagado da API depende disso. **Confira antes do passo 4.**
+- `GES_TABS_VALIDAS` (`web/app-gestao.js:16`) passar a **incluir** `'processos'`. Isso
+  significaria que a aba foi reativada e `renderProcessos()` voltou a rodar — a seção ⚠️ 4
+  mudaria de "código morto que fica por precaução" para "consumidor vivo", e apagar
+  qualquer coisa da API viraria quebra de tela. **Confira antes do passo 4.**
 - Depois do passo 5, `meta_setor` de algum setor vier **menor** que `feito_setor` do mesmo
   setor num banco de verdade. Isso significa que uma ficha está contando feito sem contar
   meta, e não é o que este plano quer.
@@ -536,11 +583,23 @@ Pare e reporte, sem improvisar, se:
   removê-lo é uma decisão de produto, não de faxina. Se um dia sair, saia com o
   `$dias`/`$falta` junto.
 - **O revisor deve olhar com atenção**: (a) que os blocos 1 e 5 de `web/api/producao.php`
-  continuam intactos — é o jeito mais fácil de quebrar a Gestão sem perceber; (b) que o
-  acumulador do passo 4b está fora do `if` da entrega.
+  continuam intactos; (b) que o acumulador do passo 4b está **fora** do `if` da entrega;
+  (c) que o chip é `'1d'` e `panRange()` não ganhou ramo.
 - **`periodoControl` ganhou uma terceira posição de inserção** (`antes`, `extras`). Se uma
   quarta aparecer, é sinal de que o componente deveria aceitar a lista inteira por
   parâmetro — troque as três por um `o.presets` opcional aí.
-- **Adiado de propósito**: unificar o seletor de período da tela Processos com o da aba
-  Gestão → Processos (que é um segundo componente, escrito à mão em `web/app-gestao.js:1480`).
-  São duas implementações do mesmo controle; juntar é um plano próprio.
+- **Dívida vizinha, registrada e NÃO feita aqui** (nenhuma foi pedida pelo operador; cada
+  uma merece plano próprio):
+  - `web/app-gestao.js:1464-1546` (`renderProcessos` e amigos, ~170 linhas) é **código
+    morto** desde 2026-07-21 e continua sendo baixado por todo mundo que abre a Gestão.
+    Junto dele morre o segundo seletor de período escrito à mão (`:1480`).
+    O comentário de `web/app-painel.js:260` ("Mesmo padrão do PROC_ABERTAS da aba
+    Processos") aponta para dentro desse código morto — referência cruzada enganosa.
+  - **`web/api/producao.php` varre a tabela `fichas` inteira três vezes por request**
+    (linhas 86, 100 e 170), decodificando JSON linha a linha, sem filtro de período nas
+    duas últimas. A tabela só cresce. É o mesmo perfil de degradação silenciosa do índice
+    geográfico (plano 203): rápido até não ser. **Meça antes de mexer** — os três blocos
+    leem "todas as fichas" por razões diferentes (o de planejado só quer abertas; o de
+    gargalos quer `processo` preenchido; o do resumo precisa das concluídas para a coluna
+    `fim` do kanban), então um filtro ingênuo quebra `deploy/test-processos-colunas.sh`.
+  - `serie_setor` (`web/api/producao.php:326`) não é consumido por nenhum JS.
