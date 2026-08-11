@@ -52,11 +52,11 @@ junto — e traz o teste que prova que a operação é neutra no número.
 
 | Plano | Título | Prio | Esforço | Risco | Depende de | Status |
 |---|---|---|---|---|---|---|
-| 212 | Processos: "Hoje", dois cards a menos e meta total | P1 | M | MED | — | TODO |
-| 213 | A data de entrega manda nas listas e no kanban | P1 | M | MED | 212 (mesmos arquivos) | TODO |
+| 212 | Processos: "Hoje", dois cards a menos e meta total | P1 | M | MED | — | **DONE** (2026-08-11, `advisor/212-processos-hoje-e-meta-total`, `ed71424`) |
+| 213 | A data de entrega manda nas listas e no kanban | P1 | M | MED | 212 ✅ | EM EXECUÇÃO |
 | 214 | Ficha: troca de aba, campo fantasma e ordem por entrega | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/214-ficha-aba-campo-e-ordem`, commit `aaed51c`) |
 | 215 | O zero do QR some ao tocar no campo | P1 | S | MED | — | **DONE** (2026-08-11, `advisor/215-zero-do-qr`, commit `43af718`) |
-| 216 | "Ajustar quantidade" passa a ser o número, não o delta | P2 | M | **HIGH** | 214 (mesmo arquivo) | TODO |
+| 216 | "Ajustar quantidade" passa a ser o número, não o delta | P2 | M | **HIGH** | 214 ✅ | **DONE** (2026-08-11, `advisor/216-ajuste-absoluto`, `e197b85`) |
 
 ### Execução do 214 e do 215 — o que foi provado, e como (2026-08-11)
 
@@ -93,6 +93,56 @@ banco — sem o "antes", o "depois" não prova nada:
 | Tocar célula "0" e desistir | — | volta a "0", rodapé "sem alteração" ✓ |
 | Célula com 12 peças gravadas | — | **não** esvazia ao focar ✓ (é o que impede o delta −12) |
 | Apagar o 12 à mão | — | rodapé "−12" e campo volta a "0" ✓ (correção para baixo continua possível) |
+
+### Execução do 212 e do 216 — o que foi provado (2026-08-11)
+
+Onda paralela: 212 partiu de `origin/main`; 216 partiu de `advisor/214` **+** `advisor/215`
+(os dois editam `deploy/test-op-por-tamanho.mjs`; mesclar antes evita conflito depois).
+**Os dois APROVADOS.**
+
+Escopo por `diff -rq` de `web/` e `deploy/` inteiros. O 212 mudou os 4 arquivos declarados e
+**nada** em `web/app-gestao.js`; o diff de `web/api/producao.php` é **só adições**, com o
+acumulador **fora** do `if ($entrega)` — a STOP condition do plano. O 216 mudou os 4 dele, e
+o bloco `action === 'ajustar'` de `web/api/ficha.php` ficou intacto (só a linha do `json_out`).
+
+Suítes re-rodadas pelo revisor: `test-conta-etapa.sh` **14/14** · `test-processos-colunas.sh`
+10/10 · `test-ficha-delete.php` OK · `test-etapas-da-ficha.sh` 10/10 · `test-tamanhos-16.sh`
+18/18 · `test-op-por-tamanho.mjs` exit 0 · `php -l` e `node --check` limpos.
+
+**Bancada de navegador (15 provas):**
+
+| 212 — Processos | Resultado |
+|---|---|
+| Ordem dos chips | `Hoje · 7 dias · 14 dias · 30 dias · Personalizado` ✓ |
+| Clicar "Hoje" | pede `de=<hoje>&ate=<hoje>` ✓ (sem ramo novo em `panRange`) |
+| Os dois cards | sumiram ✓ |
+| "Meta total" | denominador **42** em toda linha = o KPI "42 peças em 3 fichas" ✓ |
+| Ressalva do período | trocar para "Hoje" **não** move KPI, Meta nem Mapa ✓ (só o gráfico de evolução) |
+| API | `por_setor`, `gargalos` e `total` continuam na resposta ✓ |
+
+| 216 — Ajustar quantidade | Resultado |
+|---|---|
+| Caso normal (F3) | campos mostram o gravado (2 e 1), sem texto de delta ✓ |
+| Mudar 2 → 5 | "1 ajuste salvo", `feito.costura` 3 → **6** (+3, não +5) ✓ |
+| Campo depois de salvar | mostra `5`, não esvazia ✓ |
+| Caso presumido (F1) | aviso âmbar, células com a **grade** (3 cada, não 0), Total (QR) travado ✓ |
+| Salvar sem mexer | "Nada mudou" e o banco **byte a byte idêntico** ✓ |
+| **Mudar UM tamanho** | grava os **7** (`[5,3,3,3,3,3,3]`), `feito.corte` = **23** — **sem colapso** ✓ |
+| **Presumido com resíduo (F2)** | balde `-1` zerado; total 14 → **16** (o +2 digitado). Seria **21** sem zerar ✓ |
+
+As duas linhas em negrito são as armadilhas ⚠️4 e ⚠️5 do plano 216, provadas desarmadas em
+banco real — não por teste-espelho.
+
+### ⚠️ Um critério MEU que era insatisfazível (achado pelo executor do 212)
+
+O plano 212 pedia `grep -cF 'feito_setor' web/api/producao.php` → **≥ 2**, e o mesmo para
+`por_setor`. Os dois são impossíveis: as variáveis PHP são **camelCase** (`$feitoSetor`,
+`$porSetor`) e a string snake_case só aparece uma vez, na chave do JSON. Provado: em
+`6b7ace3`, **antes de qualquer mudança**, `grep -cF 'por_setor'` já devolvia **1**.
+
+O executor **recusou renomear a variável** para fazer o contador bater e reportou o problema.
+Foi a decisão certa — critério ruim empurra executor a estragar código pelo número, e isso já
+aconteceu neste repositório. Critérios corrigidos no plano.
 
 ⚠️ **Uma armadilha de método, registrada porque quase virou veredicto errado**: a primeira
 sonda usou `elemento.focus()` por JS e o campo **não** esvaziou — parecia que a correção do
