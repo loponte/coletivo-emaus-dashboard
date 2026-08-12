@@ -22,13 +22,13 @@ Metas, Processos e performance.
 | 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO (código; navegador não verificado — sem acesso) |
 | 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | FEITO (código; navegador não verificado — sem acesso) |
 | 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | TODO |
-| 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | TODO |
+| 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO (whitelist testado c/ injeção; navegador não verificado) |
 | 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO (código; `test-metas-config.sh` verde; navegador não verificado) |
 | 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | TODO |
 | 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | TODO |
 | 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | TODO |
 | 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | FEITO (cache+timeout no proxy; N+1 do front NÃO atacado — pendente; navegador não verificado — sem acesso) |
-| 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | FEITO (14/14 + 2 regressões verdes; aviso na tela do QR PENDENTE) |
+| 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | FEITO (17/17 + 2 regressões verdes; ficha sem grade corrigida; aviso na tela do QR PENDENTE) |
 | 227 | As três tabelas fora do padrão adotam a fonte de Clientes | P3 | S | — | FEITO (código; navegador não verificado — sem acesso) |
 
 Status: TODO | EM ANDAMENTO | FEITO | BLOQUEADO (com motivo) | REJEITADO (com motivo)
