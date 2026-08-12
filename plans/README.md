@@ -20,10 +20,10 @@ Metas, Processos e performance.
 | Plano | Título | P | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
 | 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO (código; navegador não verificado — sem acesso) |
-| 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | TODO |
+| 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | FEITO (código; navegador não verificado — sem acesso) |
 | 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | TODO |
 | 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | TODO |
-| 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | TODO |
+| 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO (código; `test-metas-config.sh` verde; navegador não verificado) |
 | 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | TODO |
 | 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | TODO |
 | 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | TODO |
