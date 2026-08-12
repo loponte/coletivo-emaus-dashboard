@@ -132,6 +132,17 @@ O que a validação mudou:
   `substr(data_criacao,1,10)` em `relatorios_loja.php:69,145-146`) — é o que
   torna válida a regra do plano 218 de ordenar pelo valor cru e nunca pelo
   texto já formatado por `dmy()`.
+- 🔴 **O plano 227 estava inflado — e foi reduzido.** Eu supus que as três
+  tabelas fora do padrão herdavam o **bold** do navegador. Verificado
+  `<th>` por `<th>`: **as três já têm `font-medium`**
+  (`app-painel.js:201-203` e `:344-346`, `admin.php:78-82`). **A única tabela
+  realmente em negrito no site é a do Tráfego×Vendas**, e ela é do **plano 217**.
+  O que sobra no 227 são divergências sutis — `tracking-wider` (0,05em) contra
+  `tracking-wide` (0,025em) no Processos, e falta de
+  `text-[11px] uppercase` no Admin. Continua valendo para o site ficar coerente,
+  mas **não é** o "está em bold" do print, e o plano agora diz isso na abertura
+  para ninguém executá-lo esperando aquilo. Os passos passaram a trazer o HTML
+  exato de antes/depois, em vez de mandar o executor procurar.
 - **Confirmado que `recorte=top` já devolve** `local_cidade`, `atacado`,
   `dias_sem_comprar` etc. — `$selectCols` é compartilhado entre a lista e o Top
   (`api/clientes.php:349`), só o `LIMIT` difere. Sem isso o plano 220 teria furo.

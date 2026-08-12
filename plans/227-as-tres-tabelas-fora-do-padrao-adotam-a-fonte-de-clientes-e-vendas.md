@@ -28,15 +28,36 @@ do Tráfego: *"usar esse estilo de fonte também, porque lá está em bold"*.
 
 **O diagnóstico do "está em bold"**: um `<th>` sem classe de peso herda o
 padrão do navegador, que é **`font-weight: bold`**. As tabelas padronizadas
-declaram `font-medium` no `<th>`; as que esquecem ficam em negrito e destoam.
+declaram `font-medium` no `<th>`.
 
-**A boa notícia**: o site já é quase todo padronizado. Levantamento completo
-das 19 tabelas do `web/` (2026-08-12): **14 já seguem o padrão**, 5 divergem —
-e uma delas (a do Tráfego) é corrigida pelo plano 217. **Sobram três**, e uma
-delas deve ficar como está.
+## ⚠️ Antes de começar: este plano é MENOR do que parece
 
-Este plano é pequeno de propósito: não é uma refatoração de CSS do site, é
-fechar as últimas divergências.
+Levantamento completo das 19 tabelas do `web/`, verificado tabela por tabela em
+2026-08-12:
+
+- **14 já seguem o padrão inteiro.**
+- **A única tabela realmente em negrito é a do Tráfego×Vendas**
+  (`app-gestao.js:1186`) — e ela é corrigida pelo **plano 217**, não por este.
+- As três deste plano **já têm `font-medium` nos seus `<th>`**. Verificado:
+  `app-painel.js:201-203` e `:344-346` e `admin.php:78-82` todos declaram
+  `font-medium`. **Nenhuma delas está em bold.**
+
+Ou seja: o que sobra aqui **não é o problema que o operador apontou no print** —
+aquele é do 217. São divergências **sutis** de tipografia:
+
+| Local | O que realmente diverge |
+|---|---|
+| `app-painel.js:200` | `tracking-wider` em vez de `tracking-wide` |
+| `app-painel.js:343` | `tracking-wider` em vez de `tracking-wide` |
+| `admin.php:76` | falta `text-[11px] uppercase tracking-wide`; cor é `text-slate-400` (padrão é `text-slate-500`) |
+
+`tracking-wider` é `0.05em` contra `0.025em` do `tracking-wide` — diferença
+real, mas discreta.
+
+**Por isso este plano é P3.** Ele fecha as últimas divergências para o site
+ficar coerente; não conserta nada quebrado. Se a fila estiver cheia, adie sem
+culpa — e **não** o execute esperando resolver o "está em bold" do print, que é
+o 217.
 
 ## Estado atual
 
@@ -160,41 +181,70 @@ Deixe as duas **exatamente como estão**. Se você fizer um "substituir tudo" de
 
 ### Passo 1: `web/app-painel.js:200`
 
-Alinhe as classes do `<tr>` ao padrão, **mantendo** o `sticky` e o `background`
-do `<thead>`:
-
+**Como está hoje** (linha 200, na íntegra):
 ```js
-<thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
 ```
 
-E confira os `<th>` desta tabela: se algum não tiver `font-medium`,
-acrescente — é o que tira o negrito herdado.
+**Como fica** — muda **uma palavra**, `tracking-wider` → `tracking-wide`:
+```js
+        <thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-[11px] uppercase tracking-wide text-slate-500 text-left">
+```
+
+⚠️ **Preserve** `sticky top-0` e o `style="background:…"` — mantêm o cabeçalho
+visível na rolagem. E **não reordene** as classes: `text-left` no fim funciona
+igual; mexer nisso só engorda o diff.
+
+ℹ️ Os `<th>` desta tabela (linhas 201-203) **já têm `font-medium`** — verificado.
+Não há nada a fazer neles.
 
 **Verify**: `node --check web/app-painel.js` → exit 0
 
 ### Passo 2: `web/app-painel.js:343`
 
+**Como está hoje**:
 ```js
-<thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <thead><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
 ```
-(era `tracking-wider` e com `text-left` no fim; o conteúdo das classes é o
-mesmo do padrão, só normalizado.)
 
-Idem para os `<th>`: garanta `font-medium`.
+**Como fica** — mesma troca de uma palavra:
+```js
+        <thead><tr class="text-[11px] uppercase tracking-wide text-slate-500 text-left">
+```
+
+ℹ️ Os `<th>` (linhas 344-346) **já têm `font-medium`**. Nada a fazer neles.
 
 **Verify**: `node --check web/app-painel.js` → exit 0
 
 ### Passo 3: `web/admin.php:76`
 
+**Como está hoje** (linhas 76-82, na íntegra):
 ```php
-<thead class="border-b border-line"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+              <thead class="text-slate-400 border-b border-line">
+                <tr class="text-left">
+                  <th class="px-4 py-3 font-medium">Usuário</th>
+                  <th class="px-4 py-3 font-medium">Papel</th>
+                  <th class="px-4 py-3 font-medium">Status</th>
+                  <th class="px-4 py-3 font-medium hidden sm:table-cell">Último acesso</th>
+                  <th class="px-4 py-3 font-medium text-right">Ações</th>
 ```
 
-⚠️ Este `<thead>` hoje **não tem** um `<tr>` com classe — leia as linhas ao
-redor no arquivo antes de editar, para ver se o `<tr>` existe e onde as
-classes devem entrar. Preserve a `border-b border-line`.
+O `<tr>` **existe** e tem só `text-left`; a cor está no `<thead>`
+(`text-slate-400`, enquanto o padrão do site é `text-slate-500`).
 
-Garanta `font-medium` nos `<th>` desta tabela.
+**Como fica** — a tipografia desce para o `<tr>`, a `border` fica no `<thead>`:
+```php
+              <thead class="border-b border-line">
+                <tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+```
+
+⚠️ **Preserve** `border-b border-line` (é o separador visual).
+ℹ️ Os cinco `<th>` **já têm `font-medium`** — não os toque.
+
+⚠️ Esta é a única das três em que o texto muda de **tamanho** (passa a
+`text-[11px]`) e vira **maiúsculas**. Confira no navegador que as cinco colunas
+ainda cabem sem quebrar o layout, inclusive a coluna "Último acesso", que é
+`hidden sm:table-cell`.
 
 **Verify**: `php -l web/admin.php` → sem erro
 
@@ -204,12 +254,17 @@ Garanta `font-medium` nos `<th>` desta tabela.
 2. Abra a aba **Clientes & Vendas** da Gestão e deixe-a aberta noutra janela
    como referência visual.
 3. Compare, uma a uma:
-   - [ ] **Processos** (`painel.php`) — as duas tabelas: cabeçalho cinza,
-         maiúsculo, **sem negrito**, igual ao de Clientes.
+   - [ ] **Processos** (`painel.php`) — as duas tabelas: o espaçamento entre
+         letras do cabeçalho fica igual ao de Clientes (a diferença é sutil,
+         `0.025em` contra `0.05em`; compare lado a lado).
    - [ ] Na tabela com cabeçalho fixo, ele **continua grudado no topo** ao
          rolar (o `sticky` não se perdeu).
-   - [ ] **Admin** (`admin.php`) — cabeçalho no mesmo padrão, e a **linha
-         separadora embaixo continua lá**.
+   - [ ] **Admin** (`admin.php`) — cabeçalho agora menor e em maiúsculas, no
+         padrão; a **linha separadora embaixo continua lá**; e as **cinco
+         colunas ainda cabem** sem quebrar (inclusive "Último acesso").
+   - [ ] Nenhum cabeçalho ficou em **negrito** (todos os `<th>` já tinham
+         `font-medium` antes; se algum aparecer em bold, você removeu a classe
+         sem querer).
    - [ ] A **grade de tamanhos da Ficha** continua exatamente como estava
          (você não deve tê-la tocado).
 4. Troque para o **tema claro** e repita as três primeiras verificações:
@@ -245,6 +300,13 @@ bash deploy/test-ficha-uma-pagina.sh
       `tracking-wide` de verdade no arquivo.
 - [ ] `grep -c "sticky top-0" web/app-painel.js` → **1** (preservado)
 - [ ] `grep -c "border-b border-line" web/admin.php` → **≥ 1** (preservado)
+- [ ] `grep -o "font-medium" web/app-painel.js | wc -l` → **igual ao valor de
+      antes da sua mudança** (rode e anote antes de começar). Você **não deve**
+      acrescentar nem remover nenhum — todos os `<th>` das três tabelas já
+      tinham a classe.
+- [ ] `grep -o "font-medium" web/admin.php | wc -l` → **igual ao de antes**
+- [ ] `grep -c "text-slate-400" web/admin.php` → **um a menos que antes**
+      (a cor do `<thead>` virou `text-slate-500` no `<tr>`)
 - [ ] `git status` mostra **apenas** `web/app-painel.js` e `web/admin.php`
       modificados — em especial, **nada** de `ficha.php`, `app-ficha.js` ou
       `app-gestao.js`
