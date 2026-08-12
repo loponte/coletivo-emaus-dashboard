@@ -16,6 +16,11 @@ let REL_JAN = '30d';                 // preset do componente de período (plano 
 let REL_DE = null, REL_ATE = null;
 let REL_DADOS = null;
 let REL_SEQ = 0;                     // descarta resposta velha (idioma de CLI_FETCH_SEQ)
+/* Plano 218: ordenação LOCAL da tabela. As linhas já chegaram inteiras do
+   servidor — reordenar não refaz request. Mesmo ciclo de 3 cliques da tabela de
+   Clientes na Gestão (app-shared.js:230): 1º decrescente, 2º crescente, 3º volta
+   à ordem que o servidor mandou. */
+let REL_SORT = { key: null, dir: -1 };
 
 const REL_TIPOS = [
   ['vendas_por_data', 'Vendas por data'],
@@ -73,7 +78,9 @@ function scaffold() {
     <div id="rel-cabecalho" class="mb-3"></div>
     <div id="rel-corpo"></div>`;
   document.querySelectorAll('.rel-btn').forEach((b) => b.addEventListener('click', () => {
-    REL_TIPO = b.dataset.rel; pintaTipos(); carregar();
+    REL_TIPO = b.dataset.rel;
+    REL_SORT = { key: null, dir: -1 };   // plano 218: cada aba tem colunas próprias
+    pintaTipos(); carregar();
   }));
   pintaTipos();
   desenhaPeriodo();
@@ -120,6 +127,16 @@ async function carregar() {
   desenha();
 }
 
+/* Acessores para sortRows: valor CRU (r[k]), nunca o texto formatado — `dmy()`
+   devolve dd/mm/aaaa, que ordenado como string põe 01/09 antes de 02/08. Número
+   vai como Number para o sortRows comparar numericamente. Compartilhado entre
+   desenha() e baixarCSV() (plano 218) para a tela e o CSV saírem na mesma ordem. */
+function acessoresDe(cols) {
+  return Object.fromEntries(cols.map(([k, , f]) => [
+    k, (f === 'brl' || f === 'num') ? (r) => Number(r[k]) || 0 : (r) => String(r[k] ?? ''),
+  ]));
+}
+
 function desenha() {
   const j = REL_DADOS;
   const rot = (REL_TIPOS.find(([k]) => k === REL_TIPO) || [, REL_TIPO])[1];
@@ -140,9 +157,14 @@ function desenha() {
   const fmt = (v, f) => f === 'brl' ? brl(v || 0) : f === 'num' ? nf(v || 0) : f === 'data' ? dmy(v) : esc(v == null ? '—' : v);
   const alin = (f) => (f === 'txt' ? '' : 'text-right');
 
-  const cabec = cols.map(([, rot2, f]) =>
-    `<th class="pb-2 px-3 font-medium whitespace-nowrap ${alin(f)}">${esc(rot2)}</th>`).join('');
-  const corpo = linhas.map((r) => `<tr class="border-t border-line">${
+  const linhasOrd = sortRows(linhas, REL_SORT, acessoresDe(cols));
+
+  const cabec = cols.map(([k, rot2, f]) => {
+    const ativo = REL_SORT.key === k;
+    const seta = ativo ? (REL_SORT.dir === -1 ? ' ↓' : ' ↑') : '';
+    return `<th class="pb-2 px-3 font-medium whitespace-nowrap cursor-pointer select-none hover:text-white ${alin(f)}" data-sort="${esc(k)}">${esc(rot2)}${seta}</th>`;
+  }).join('');
+  const corpo = linhasOrd.map((r) => `<tr class="border-t border-line">${
     cols.map(([k, , f]) => `<td class="py-2 px-3 whitespace-nowrap ${alin(f)} ${f === 'txt' ? 'text-slate-200' : 'text-slate-300 tnum'}">${fmt(r[k], f)}</td>`).join('')
   }</tr>`).join('');
 
@@ -168,6 +190,7 @@ function desenha() {
       <div class="mt-4"><button id="rel-csv" class="min-h-11 px-4 text-sm rounded-lg bg-brand-blue text-white cursor-pointer font-medium">Baixar CSV</button></div>
     </div>`;
   $('rel-csv').addEventListener('click', baixarCSV);
+  bindSort($('rel-corpo'), REL_SORT, desenha);   // plano 218: só redesenha, sem request
 }
 
 function desenhaResumo(r) {
@@ -217,7 +240,7 @@ function ressalvas(j, linhas) {
    de exportClientesCSV, em app-gestao.js). */
 function baixarCSV() {
   const cols = REL_COLS[REL_TIPO];
-  const linhas = (REL_DADOS && REL_DADOS.linhas) || [];
+  const linhas = sortRows((REL_DADOS && REL_DADOS.linhas) || [], REL_SORT, acessoresDe(cols));
   const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   const numBR = (v) => String(Number(v || 0).toFixed(2)).replace('.', ',');
   const head = cols.map(([, rot]) => q(rot)).join(';');
