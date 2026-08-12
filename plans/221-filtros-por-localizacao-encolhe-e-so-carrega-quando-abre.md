@@ -130,6 +130,29 @@ Use `<details>` — sem `open` para nascer fechado. Não escreva um acordeão em
 JS; o elemento nativo já dá teclado e acessibilidade de graça, e é o idioma
 desta base.
 
+### ⚠️ A armadilha do `<details>` que mordeu o plano irmão
+
+O atributo `open` é **estado do DOM**. Se algum código reescrever o
+`innerHTML` do contêiner que envolve o `<details>`, ele volta ao estado
+declarado no template — ou seja, **fecha sozinho**.
+
+Foi exatamente o que aconteceu no plano 217 (aba Tráfego): lá `drawTrafego()`
+reescreve `ges-body.innerHTML` a cada clique, e o acordeão fechava toda vez que
+o operador clicava numa categoria. A correção foi guardar o estado numa variável
+e emitir `${ABERTO ? 'open' : ''}`, com um listener de `toggle`.
+
+**Nesta aba o risco é menor, e você deve confirmar por quê**: `renderClientes()`
+(`web/app-gestao.js:357`) escreve `ges-body.innerHTML` **uma vez**, quando a aba
+abre (chamado da linha 197). As atualizações de filtro passam por
+`drawClientesTable()` e `drawLocais()`, que escrevem em elementos **internos**
+(`#cli-locais`, `#cli-count`, `#cli-range-hint`) e **não** recriam o
+`<details>`.
+
+Confirme isso antes de confiar: se você descobrir algum caminho que reescreva
+`ges-body` com a aba Clientes já montada, o `<details>` vai fechar sozinho e
+você precisa do mesmo tratamento de estado que o 217. O Passo 4 tem um
+checkbox para isso.
+
 ### Convenções deste repositório
 
 - **JS vanilla, sem build.** `esc()` escapa; `nf()`/`brl()` formatam.
@@ -279,6 +302,12 @@ aberto.
    - [ ] Depois de trocar o período, **abrir** a seção busca de novo e os
          números refletem o período novo (compare o total de clientes de um
          estado em 7d vs 30d — devem ser diferentes).
+   - [ ] 🔴 **A seção ABERTA continua aberta** depois de: trocar o período,
+         clicar num estado, clicar numa cidade, e paginar a lista de clientes.
+         Se ela fechar sozinha em algum desses, algum caminho está reescrevendo
+         `ges-body` — aplique o tratamento de estado descrito na seção "A
+         armadilha do `<details>`" (variável + `${ABERTO ? 'open' : ''}` +
+         listener de `toggle`) antes de dar o plano por pronto.
 4. Console (F12):
    - [ ] nenhum erro.
 

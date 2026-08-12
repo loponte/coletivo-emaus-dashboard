@@ -271,6 +271,49 @@ Forma-alvo (adapte, mantendo o conteúdo interno intacto):
 
 **Verify**: `node --check web/app-gestao.js` → exit 0, sem saída.
 
+### 🔴 O estado do acordeão — descoberto na execução (2026-08-12)
+
+**Este passo, como escrito acima, introduz um defeito.** Foi encontrado pelo
+executor e a correção está incorporada aqui.
+
+O atributo `open` de um `<details>` é **estado do DOM**. E `drawTrafego()`
+reescreve `$('ges-body').innerHTML` **inteiro a cada clique** — em categoria, em
+subcategoria, ao ordenar, ao trocar o período. Resultado: o operador abre
+Categorias, clica em "Masculino", e o acordeão **fecha**; ele precisa reabrir
+para chegar em "Básicas". Ou seja, o plano trocaria um defeito por outro,
+justamente no caminho que veio consertar.
+
+Conserto, em três partes:
+
+**(1)** Duas variáveis de estado, junto de `GA4_SORT`:
+
+```js
+/* Plano 217: o `open` de um <details> é estado do DOM, e drawTrafego() reescreve o
+   innerHTML inteiro a cada clique. Sem guardar aqui, clicar numa categoria fechava o
+   acordeão e obrigava a reabri-lo para chegar na subcategoria — justamente o caminho
+   "clico em Masculino, clico em Básicas" que este plano veio consertar. */
+let GA4_CATS_ABERTO = false;   // Categorias nascem fechadas
+let GA4_TAB_ABERTA = true;     // a tabela de produtos nasce aberta
+```
+
+**(2)** Emitir o atributo condicionalmente, com id em cada `<details>`:
+
+```js
+<details id="gtraf-cats-det" ${GA4_CATS_ABERTO ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+<details id="gtraf-tab-det"  ${GA4_TAB_ABERTA  ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+```
+
+**(3)** Listeners de `toggle` no bloco de binds do fim de `drawTrafego`:
+
+```js
+const dCats = $('gtraf-cats-det'); if (dCats) dCats.addEventListener('toggle', () => { GA4_CATS_ABERTO = dCats.open; });
+const dTab  = $('gtraf-tab-det');  if (dTab)  dTab.addEventListener('toggle', () => { GA4_TAB_ABERTA  = dTab.open; });
+```
+
+⚠️ **Consequência**: o critério antigo `grep -cF '<details class="card …">'`
+deixa de casar, porque agora há `id=` e `${...}` entre `<details` e `class=`.
+O "Done criteria" já traz o critério substituto.
+
 ### Passo 2: criar o estado de ordenação da tabela de produtos
 
 Perto das outras variáveis de estado do Tráfego (linhas 25-28, onde vivem
@@ -426,7 +469,18 @@ bash deploy/test-correlacao.sh
 Todos devem valer:
 
 - [ ] `node --check web/app-gestao.js` → exit 0
-- [ ] `grep -cF '<details class="card rounded-2xl p-4 mb-3">' web/app-gestao.js` → ≥ 1 (categorias fechadas)
+- [ ] `grep -c 'id="gtraf-cats-det"' web/app-gestao.js` → **1**, e a linha contém
+      `${GA4_CATS_ABERTO ? 'open' : ''}`; e `grep -c "let GA4_CATS_ABERTO = false"`
+      → **1** (as categorias nascem fechadas)
+
+      ⚠️ **Critério corrigido em 2026-08-12, durante a execução.** A versão
+      anterior era `grep -cF '<details class="card rounded-2xl p-4 mb-3">'` → ≥1,
+      e ela virou **impossível** assim que o `<details>` ganhou `id=` e o
+      `${... ? 'open' : ''}` entre `<details` e `class=` (ver a seção "O estado
+      do acordeão" no Passo 1). Não existe ordem de atributos que preserve
+      aquele literal e ainda tenha id. O executor reportou em vez de contornar —
+      que é o comportamento certo; um critério insatisfazível deve ser
+      denunciado, nunca "resolvido" mudando o código para casar com a string.
 - [ ] `grep -o 'sortableTh(' web/app-gestao.js | wc -l` → **9** (eram 4 em Clientes + 5 novos)
       ⚠️ conte com `grep -o | wc -l`, **não** com `grep -c`: `grep -c` conta
       LINHAS, e a linha 766 tem duas chamadas na mesma linha. Hoje, antes da

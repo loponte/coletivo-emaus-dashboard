@@ -19,7 +19,7 @@ Metas, Processos e performance.
 
 | Plano | Título | P | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
-| 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | TODO |
+| 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO (código; navegador não verificado — sem acesso) |
 | 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | TODO |
 | 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | TODO |
 | 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | TODO |
@@ -29,7 +29,7 @@ Metas, Processos e performance.
 | 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | TODO |
 | 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | TODO |
 | 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | TODO |
-| 227 | As três tabelas fora do padrão adotam a fonte de Clientes | P3 | S | — | TODO |
+| 227 | As três tabelas fora do padrão adotam a fonte de Clientes | P3 | S | — | FEITO (código; navegador não verificado — sem acesso) |
 
 Status: TODO | EM ANDAMENTO | FEITO | BLOQUEADO (com motivo) | REJEITADO (com motivo)
 
