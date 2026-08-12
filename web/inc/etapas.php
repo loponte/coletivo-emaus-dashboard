@@ -100,6 +100,18 @@ function meta_total_da_ficha(array $payload, int $corteTotal): int {
   return $metaTotal;
 }
 
+/** Plano 226: true quando a ficha tem grade DECLARADA (o pedido diz quantas peças
+    quer). Mesmo teste de "grade vazia" que a soma acima e producao.php:204-208 já
+    fazem — extraído porque quem chama precisa saber, ANTES do fallback, se o
+    metaTotal é um ALVO real ou só "quanto já foi feito" (ver uso em
+    avanca_etapa_se_bateu_meta). producao.php pode reaproveitar depois. */
+function ficha_tem_grade(array $payload): bool {
+  foreach (($payload['grade'] ?? []) as $linha) {
+    foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) return true; }
+  }
+  return false;
+}
+
 /* Plano 226: bater a meta do setor É concluir o setor. Antes, a ficha só mudava de
    coluna quando alguém marcava `done` à mão — um setor podia ter apontado 100 de 100
    e a ficha ficar parada.
@@ -111,7 +123,13 @@ function meta_total_da_ficha(array $payload, int $corteTotal): int {
    Devolve a etapa para a qual avançou, ou null se não houve avanço. */
 function avanca_etapa_se_bateu_meta(array &$processo, array $payload, string $etapa,
                                     int $feito, int $metaTotal, string $por): ?string {
-  if ($metaTotal <= 0) return null;                    // ficha sem grade nunca avança sozinha
+  // Ficha sem grade não tem meta DECLARADA: o "total" vem do fallback pro que o Corte
+  // já cortou (meta_total_da_ficha()) — ou seja, é o que já foi FEITO, não um alvo, e
+  // feito >= meta seria sempre verdadeiro (o setor "bateria a meta" no 1º apontamento,
+  // fosse 1 peça ou 500). Quem decide que o setor acabou aqui é a pessoa, marcando a
+  // etapa à mão — o caminho manual continua existindo pra isso.
+  if (!ficha_tem_grade($payload)) return null;
+  if ($metaTotal <= 0) return null;                    // grade declarada, mas somando zero
   if ($feito < $metaTotal) return null;
   if ($etapa === etapa_final($payload)) return null;    // conclusão é de status_da_ficha(), não daqui
 

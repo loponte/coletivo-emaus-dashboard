@@ -70,6 +70,8 @@ tok() { php -r 'echo substr(hash_hmac("sha256", $argv[1], $argv[2]), 0, 20);' "$
 # AA6: Emaús, grade VAZIA                                -> caso 6 (aponta 50 na estamparia)
 # AA7: Emaús, grade 100, processo vazio                  -> caso 7 (aponta 100 no estoque, etapa final)
 # AA8: Walk,  grade 100, processo vazio                  -> caso 8 (aponta 100 no arremate)
+# AA9: Emaús, grade VAZIA, processo vazio                 -> caso 10 (aponta 50 no PRÓPRIO corte —
+#      sem guarda, o fallback pro total do corte faria metaTotal=50=feito e avançaria sempre)
 sqlite3 "$W/app.sqlite" <<SQL
 INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo, prioridade) VALUES
 ('AA1', 'C1', 'F1', 'R1', '{"grade":[[100]]}', 'aberta', '{}', 3),
@@ -79,7 +81,8 @@ INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo, prioridad
 ('AA5', 'C5', 'F5', 'R5', '{"grade":[[100]]}', 'aberta', '{"corte":{"done":true,"ts":"x","por":"y"}}', 3),
 ('AA6', 'C6', 'F6', 'R6', '{"grade":[]}', 'aberta', '{}', 3),
 ('AA7', 'C7', 'F7', 'R7', '{"grade":[[100]]}', 'aberta', '{}', 3),
-('AA8', 'C8', 'F8', 'R8', '{"brand":"walk","grade":[[100]]}', 'aberta', '{}', 3);
+('AA8', 'C8', 'F8', 'R8', '{"brand":"walk","grade":[[100]]}', 'aberta', '{}', 3),
+('AA9', 'C9', 'F9', 'R9', '{"grade":[]}', 'aberta', '{}', 3);
 
 INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia) VALUES
 ('AA4', 'corte', 0, -1, 100, 't@t.t', '2026-01-01T10:00:00+00:00', '2026-01-01'),
@@ -135,6 +138,17 @@ check "caso 7: nao marca done via apontamento (so a acao confirmar marca)" "$(pr
 # setor que ela não tem. A sequência certa da Walk é ...arremate, finalizado, envio.
 apontar AA8 arremate 100
 check "caso 8: Walk bate meta no arremate -> avanca p/ finalizado (nao estoque)" "$(g "$W/r.json" "d['avancou_para']")" "finalizado"
+
+# ---- caso 10: ficha SEM grade, aponta no PRÓPRIO corte -> NÃO avança ----
+# Achado do próprio plano 226: sem guarda, meta_total_da_ficha() cai no fallback pro
+# total já cortado — e como o apontamento acabou de gravar ESSE total, feito==meta
+# sempre, e o corte "bateria a meta" no 1º lançamento (1 peça ou 500). Ficha sem grade
+# não tem meta declarada; quem decide que o setor acabou é a pessoa, à mão.
+apontar AA9 corte 50
+check "caso 10: sem grade, aponta 50 no corte -> nao avanca" "$(g "$W/r.json" "d['avancou_para']")" "None"
+check "caso 10: corte.done continua ausente" "$(processo AA9 | python3 -c 'import json,sys; print(json.load(sys.stdin).get("corte",{}).get("done", False))')" "False"
+# confirma que o caminho normal (COM grade) continua avançando — já é o caso 1 acima.
+check "caso 10: caminho normal (AA1, grade 100/100) continua avancando" "$(processo AA1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["corte"]["done"])')" "True"
 
 # ---- caso 9: o avanço fica registrado em audit ----
 N="$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='op_avanco_auto' AND detail LIKE 'AA1 corte -> estamparia%'")"
