@@ -120,6 +120,18 @@ O que a validação mudou:
   **`CORRELATED` é o que importa, não o nome do índice.**
 - **Baselines confirmados verdes** antes do plano 226 (o de maior risco):
   `test-etapas-da-ficha.sh` → 10/10, `test-conta-etapa.sh` → 14/14.
+- 🔴 **"Todos os produtos" não é o catálogo inteiro.** O `cross` que alimenta a
+  tabela do Tráfego tem corte de **`min_views: 30`** (medido em `ga4.json`:
+  `cortes.min_views = 30`, 199 produtos, o menor com exatamente 30 visitas). Uma
+  peça com 12 visitas **não aparece** — de propósito, porque conversão sobre 12
+  visitas é ruído. O plano 217 foi corrigido para o rótulo dizer "com tráfego ·
+  a partir de 30 visitas", senão o operador procuraria uma peça, não acharia, e
+  concluiria que a tela quebrou. Isso importa mais agora que as Categorias
+  nascem fechadas: o parágrafo que explicava o corte sai de vista.
+- **Confirmado que as datas de Relatórios vêm em ISO** (`yyyy-mm-dd`, via
+  `substr(data_criacao,1,10)` em `relatorios_loja.php:69,145-146`) — é o que
+  torna válida a regra do plano 218 de ordenar pelo valor cru e nunca pelo
+  texto já formatado por `dmy()`.
 - **Confirmado que `recorte=top` já devolve** `local_cidade`, `atacado`,
   `dias_sem_comprar` etc. — `$selectCols` é compartilhado entre a lista e o Top
   (`api/clientes.php:349`), só o `LIMIT` difere. Sem isso o plano 220 teria furo.

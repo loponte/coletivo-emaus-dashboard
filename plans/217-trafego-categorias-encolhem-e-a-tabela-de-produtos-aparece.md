@@ -334,16 +334,33 @@ direita. **Isso é aceitável e é como a tabela de Clientes funciona** — não
 altere `sortableTh` em `app-shared.js` para resolver isso (está fora de escopo
 e afetaria Clientes).
 
-**(c) Título do `<summary>` sem a promessa de ordem fixa.** O rótulo atual diz
-"· por visitas", que deixa de ser verdade quando o usuário ordena por outra
-coluna. Troque por algo neutro, e deixe claro quando há filtro ativo:
+**(c) Título do `<summary>` sem a promessa de ordem fixa — e sem prometer
+"todos".** O rótulo atual diz "· por visitas", que deixa de ser verdade quando o
+usuário ordena por outra coluna.
+
+🔴 **Mas atenção ao que você promete no rótulo.** `cross` **não é** o catálogo
+inteiro: o collector aplica um corte de **`min_views: 30`** — só entram produtos
+com **pelo menos 30 visitas** na janela. Medido em `web/data/ga4.json`
+(2026-08-12): `cortes.min_views = 30`, `cross` tem **199 produtos**, e o de menor
+tráfego tem exatamente 30 visitas.
+
+Ou seja: um produto do catálogo com 12 visitas **não aparece nesta tabela** — e
+isso é de propósito, porque conversão sobre 12 visitas é ruído. Se o rótulo
+disser apenas "Todos os produtos", o operador vai procurar uma peça, não achar,
+e concluir que a tela está quebrada. **Mantenha "com tráfego" no rótulo**, que é
+o que o texto original já fazia certo:
 
 ```js
       <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
-        <i data-lucide="table" class="w-4 h-4 text-brand-blue"></i>Todos os produtos
-        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)} com tráfego${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · clique no cabeçalho para ordenar</span>
+        <i data-lucide="table" class="w-4 h-4 text-brand-blue"></i>Todos os produtos com tráfego
+        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)}${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · a partir de 30 visitas na janela · clique no cabeçalho para ordenar</span>
       </summary>
 ```
+
+⚠️ O parágrafo explicativo que fica dentro do `<details>` das Categorias (Passo 1)
+já diz "Só entram produtos com pelo menos 30 visitas na janela" — mas com as
+Categorias **fechadas** ele deixa de estar à vista. Por isso a ressalva precisa
+aparecer também aqui, no subtítulo desta tabela.
 
 **Verify**: `node --check web/app-gestao.js` → exit 0.
 
