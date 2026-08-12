@@ -27,8 +27,8 @@ Metas, Processos e performance.
 | 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | TODO |
 | 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | TODO |
 | 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | TODO |
-| 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | TODO |
-| 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | TODO |
+| 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | FEITO (cache+timeout no proxy; N+1 do front NÃO atacado — pendente; navegador não verificado — sem acesso) |
+| 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | FEITO (14/14 + 2 regressões verdes; aviso na tela do QR PENDENTE) |
 | 227 | As três tabelas fora do padrão adotam a fonte de Clientes | P3 | S | — | FEITO (código; navegador não verificado — sem acesso) |
 
 Status: TODO | EM ANDAMENTO | FEITO | BLOQUEADO (com motivo) | REJEITADO (com motivo)
