@@ -1,7 +1,7 @@
 <?php
 /* api/clientes.php — clientes/pedidos do banco local (Plano 060/061), filtrado/
    ordenado/paginado no SERVIDOR (nunca manda o banco inteiro pro navegador).
-   GET ?recorte=lista|top|top20&publico=todos|varejo|atacado&inativo=1&busca=
+   GET ?recorte=lista|top|top20&n=10|15|20|100&publico=todos|varejo|atacado&inativo=1&busca=
        &de=YYYY-MM-DD&ate=YYYY-MM-DD&sort=nome|total_gasto|total_pedidos|ultima_compra|dias_sem_comprar
        &dir=asc|desc&per=25&page=1
    `inativo=1` e `publico` são filtros INDEPENDENTES de `recorte` — compõem (AND)
@@ -127,10 +127,13 @@ $cidadeLista = trim((string)($_GET['cidade'] ?? '')); $cidadeLista = $cidadeList
 $busca   = trim((string)($_GET['busca'] ?? ''));
 $recorte = (string)($_GET['recorte'] ?? 'lista');   // lista | top | top20 | atacado
 $inativoOnly = !empty($_GET['inativo']);            // filtro INDEPENDENTE — compõe (AND) com qualquer recorte
-// Top N (Plano 066; reusado pelo 069): recorte=top&n=10|15|20; `top20` é alias fixo de n=20.
+// Top N (Plano 066; reusado pelo 069): recorte=top&n=10|15|20|100; `top20` é alias fixo de n=20.
+// Plano 220: o 100 entrou para o "Top 100" da aba Clientes. O whitelist é o que
+// mantém seguro o `LIMIT $n` interpolado lá embaixo (linha ~351) — se algum dia
+// alguém trocar isto por (int) solto, vira injeção de SQL.
 $isTop = ($recorte === 'top' || $recorte === 'top20');
 $n = ($recorte === 'top20') ? 20
-   : (in_array((int)($_GET['n'] ?? 20), [10, 15, 20], true) ? (int)$_GET['n'] : 20);
+   : (in_array((int)($_GET['n'] ?? 20), [10, 15, 20, 100], true) ? (int)$_GET['n'] : 20);
 
 /* Plano 185 — PÚBLICO é dimensão separada de RECORTE.
    `recorte` diz a FORMA da listagem (lista paginada ou Top N); `publico` diz QUEM
@@ -348,7 +351,7 @@ $selectCols = "
 ";
 $rowsSql = $cte . "SELECT " . $selectCols . $joinTail . " ORDER BY $sort $dir ";
 if ($isTop) {
-  $rowsSql .= " LIMIT $n ";   // $n é inteiro validado do whitelist [10,15,20] — seguro interpolar
+  $rowsSql .= " LIMIT $n ";   // $n é inteiro validado do whitelist [10,15,20,100] — seguro interpolar
 } else {
   $rowsSql .= " LIMIT :per OFFSET :offset ";
   $params[':per'] = $per;

@@ -44,6 +44,21 @@ const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
 const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id}/detalhar` : null;
 const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
 
+// Plano 220: tipoTag/diasTxt saíram de dentro de drawClientesTable() pro escopo do
+// módulo — o ranking "quem mais gastou" (fetchTop20) reusa a MESMA cópia, pra
+// etiqueta de atacado nunca divergir entre as duas tabelas.
+const diasTxt = (c) => c.dias_sem_comprar == null ? 'nunca comprou' : `${nf(c.dias_sem_comprar)} dias`;
+/* Plano 184: atacado = 10+ peças num pedido só (decisão do operador, 2026-08-06).
+   PJ virou etiqueta separada — deixou de ser critério, mas continua sendo
+   informação útil na hora de emitir nota. As duas podem aparecer juntas. */
+const tipoTag = (c) => {
+  const pj = c.pessoa_juridica * 1 ? gesTag('PJ', C.violet) : '';
+  const tag = c.atacado * 1
+    ? `<span title="Maior pedido: ${nf(c.max_pecas_pedido)} peças">${gesTag('Atacado', C.amber)}</span>`
+    : gesTag('Varejo', C.slate);
+  return tag + (pj ? ' ' + pj : '');
+};
+
 /* ---------- helpers ---------- */
 // gesTag foi para app-shared.js no plano 159: passou a ser usado por duas telas
 // (Gestão e a nova página Metas), e helper com dois donos não mora em nenhum deles.
@@ -230,7 +245,7 @@ const CORRELACAO_NOTA = 'Sugestão por correlação de compra: quem levou esta p
    operador pediu "top 20 de varejo" e "inativos de varejo, não de atacado" —
    varejo deixou de ser "o que sobra" e virou recorte de primeira classe. */
 let CLI_PUBLICO = 'todos';        // 'todos' | 'varejo' | 'atacado'
-let CLI_TOP_PUBLICO = 'varejo';   // público da seção Top 20 — nasce em VAREJO (ver passo 5)
+let CLI_TOP_PUBLICO = 'varejo';   // público da seção Top 100 — nasce em VAREJO (ver passo 5)
 let CLI_TOTAIS = null;            // agregados do recorte, vindos do endpoint (plano 160)
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
@@ -360,7 +375,7 @@ async function fetchSugestoesDeCliente(cid) {
   return j;
 }
 
-// Shell da aba: calendário EM DESTAQUE + recortes (Top 20/Atacado, sem "Todos")
+// Shell da aba: calendário EM DESTAQUE + recortes (Top 100/Atacado, sem "Todos")
 // + Inativos (filtro independente) + busca única (nome/e-mail/nº pedido) +
 // export. Monta uma vez; toda interação chama fetchClientes() (nunca filtra
 // localmente).
@@ -432,7 +447,7 @@ function renderClientes() {
     }
     else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
-    fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 20 depende disso
+    fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 100 depende disso
   }));
   pintaCliFiltros();
 
@@ -558,23 +573,35 @@ function desenhaCliPeriodo() {
   if (window.lucide) lucide.createIcons();
 }
 
-// Seção Top 20 (Plano 066): read-only, sem drilldown, imune ao filtro corrente da lista.
-// Busca própria em recorte=top&n=20 por total_gasto desc — não reusa CLI_ROWS.
+// Seção "quem mais gastou" (Plano 066, ampliada pra 100 no 220): read-only, sem
+// drilldown, imune ao filtro corrente da lista. Busca própria em recorte=top, por
+// total_gasto desc, pedindo o teto novo do whitelist (ver clientes.php).
+// HISTÓRICO de propósito — decisão do operador em 2026-08-12: o ranking é da base
+// inteira, não da janela. Por isso o aviso de "filtros ativos" logo abaixo.
+// Os ids `cli-top20`/`cli-top20-titulo` e a classe `.top20p-btn` NÃO foram renomeados
+// (plano 220): aparecem em vários pontos do arquivo e renomear tudo é diff grande,
+// sem ganho — só o texto visível ao usuário mudou.
 async function fetchTop20() {
   const el = $('cli-top20'); if (!el) return;
   const rotulo = { varejo: 'de varejo', atacado: 'de atacado', todos: '' }[CLI_TOP_PUBLICO] || '';
   const tt = $('cli-top20-titulo');
-  if (tt) tt.textContent = `Top 20 ${rotulo} — quem mais gastou`.replace('  ', ' ');
-  const j = await fetch(`api/clientes.php?recorte=top&n=20&publico=${CLI_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' })
+  if (tt) tt.textContent = `Top 100 ${rotulo} — quem mais gastou`.replace('  ', ' ');
+  const j = await fetch(`api/clientes.php?recorte=top&n=100&publico=${CLI_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   if (!el.isConnected) return;
-  if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 20 agora.</p>'; return; }
+  if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 100 agora.</p>'; return; }
   const rows = j.rows || [];
   if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados suficientes.</p>'; return; }
+  // Plano 220: espelho da tabela de Clientes — mesmas 8 colunas, mesmos helpers
+  // (tipoTag/diasTxt, agora de escopo de módulo). Local usa local_cidade/local_estado
+  // (a ENTREGA mais recente), não cidade/estado (o cadastro) — ver plano 204.
   const body = rows.map((c, i) => `<tr class="border-t border-line">
     <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
     <td class="py-2 pr-4 text-white min-w-0"><div class="min-w-0">${esc(c.nome || '—')}${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}</div></td>
-    <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
+    <td class="py-2 pr-4">${tipoTag(c)}</td>
+    <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
+    <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
     <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
   /* Avisar é mais barato — e mais honesto — do que fazer o Top 20 seguir o filtro:
@@ -583,10 +610,15 @@ async function fetchTop20() {
   const comFiltro = CLI_DE || CLI_ATE || CLI_PUBLICO !== 'todos' || CLI_INATIVO;
   const aviso = comFiltro
     ? '<p class="text-[12px] text-brand-amber mb-2">Você tem filtros ativos na lista acima — este ranking não os usa.</p>' : '';
-  el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm">
+  el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
-      <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
+      <th class="pb-2 pr-3 font-medium text-right">#</th>
+      <th class="pb-2 pr-4 font-medium">Cliente</th>
+      <th class="pb-2 pr-4 font-medium">Tipo</th>
+      <th class="pb-2 pr-4 font-medium">Local</th>
+      <th class="pb-2 pr-4 font-medium">Sem comprar</th>
+      <th class="pb-2 pr-4 font-medium">Última compra</th>
+      <th class="pb-2 pr-4 font-medium">Pedidos</th>
       <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -699,17 +731,7 @@ function drawClientesTable(estado) {
   if (!CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Nenhum cliente no filtro.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
 
   const podeLinkLI = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // só quem já acessa a LI de verdade
-  const diasTxt = (c) => c.dias_sem_comprar == null ? 'nunca comprou' : `${nf(c.dias_sem_comprar)} dias`;
-  /* Plano 184: atacado = 10+ peças num pedido só (decisão do operador, 2026-08-06).
-     PJ virou etiqueta separada — deixou de ser critério, mas continua sendo
-     informação útil na hora de emitir nota. As duas podem aparecer juntas. */
-  const tipoTag = (c) => {
-    const pj = c.pessoa_juridica * 1 ? gesTag('PJ', C.violet) : '';
-    const tag = c.atacado * 1
-      ? `<span title="Maior pedido: ${nf(c.max_pecas_pedido)} peças">${gesTag('Atacado', C.amber)}</span>`
-      : gesTag('Varejo', C.slate);
-    return tag + (pj ? ' ' + pj : '');
-  };
+  // tipoTag/diasTxt agora são módulo (Plano 220) — mesma cópia usada pelo ranking "quem mais gastou".
   // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
   const liDe = (c) => {
