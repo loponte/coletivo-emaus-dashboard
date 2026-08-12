@@ -86,3 +86,45 @@ function conta_da_etapa(array $processo, string $etapa, int $porTamanho, int $to
   $residuo   = max(0, $totalApontado - $base);
   return $base + $residuo;
 }
+
+/** Plano 226: meta TOTAL de peças da ficha — MESMA soma de api/producao.php:204-208
+    (grade da ficha; se vier vazia, cai para o total já cortado). Existe aqui para não
+    duplicar essa conta: hoje só api/op.php chama; producao.php pode passar a chamar
+    também (fora de escopo deste plano — ele só LÊ, não precisa mudar). */
+function meta_total_da_ficha(array $payload, int $corteTotal): int {
+  $metaTotal = 0;
+  foreach (($payload['grade'] ?? []) as $linha) {
+    foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) $metaTotal += (int)$v; }
+  }
+  if ($metaTotal === 0) $metaTotal = $corteTotal;
+  return $metaTotal;
+}
+
+/* Plano 226: bater a meta do setor É concluir o setor. Antes, a ficha só mudava de
+   coluna quando alguém marcava `done` à mão — um setor podia ter apontado 100 de 100
+   e a ficha ficar parada.
+
+   Decisão do operador (2026-08-12): AVANÇA E NÃO VOLTA. Correção para menos depois
+   do avanço não traz a ficha de volta — ficha pulando sozinha entre colunas a cada
+   correção de digitação é pior que uma correção manual ocasional.
+
+   Devolve a etapa para a qual avançou, ou null se não houve avanço. */
+function avanca_etapa_se_bateu_meta(array &$processo, array $payload, string $etapa,
+                                    int $feito, int $metaTotal, string $por): ?string {
+  if ($metaTotal <= 0) return null;                    // ficha sem grade nunca avança sozinha
+  if ($feito < $metaTotal) return null;
+  if ($etapa === etapa_final($payload)) return null;    // conclusão é de status_da_ficha(), não daqui
+
+  // a sequência SEMPRE vem da ficha — nunca de uma lista fixa (marca e DTF mudam a esteira)
+  $seq = array_keys(etapas_da_ficha($payload));
+  $i = array_search($etapa, $seq, true);
+  if ($i === false || !isset($seq[$i + 1])) return null;   // etapa fora da esteira, ou já é a última
+  $proxima = $seq[$i + 1];
+
+  // idempotente: dois apontamentos simultâneos (ou reenvio) não avançam duas vezes
+  if (!empty($processo[$etapa]['done']) || !empty($processo[$proxima]['done'])) return null;
+
+  $processo[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => $por];
+  // a próxima etapa NÃO ganha entrada — sem apontamento é o "com o número 0" do operador
+  return $proxima;
+}

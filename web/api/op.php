@@ -178,10 +178,13 @@ if ($method === 'POST') {
     if ($linha !== 0 && $linha !== 1)               json_out(['ok' => false, 'message' => 'Linha da grade inválida.'], 422);
     if (mb_strlen($obs) > 500)                      json_out(['ok' => false, 'message' => 'Observação muito longa (máx. 500).'], 422);
 
-    $st = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $st->execute([$id]);
+    $st = db()->prepare('SELECT payload, processo FROM fichas WHERE id=?'); $st->execute([$id]);
     $fr = $st->fetch();
     if (!$fr) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
-    $payload = json_decode($fr['payload'] ?: '{}', true) ?: [];
+    $payload  = json_decode($fr['payload'] ?: '{}', true) ?: [];
+    // Plano 226: lido aqui e mutado (por referência) pela regra de avanço automático
+    // nos dois caminhos abaixo — a forma "total" e a forma "por tamanho".
+    $processo = json_decode($fr['processo'] ?: '{}', true) ?: [];
     if (!isset(etapas_da_ficha($payload)[$etapa])) {
       // Mensagem específica de propósito: o caso mais provável é celular com a tela
       // ANTIGA em cache mandando 'estoque' numa ficha Walk. "Setor inválido" faria
@@ -215,9 +218,23 @@ if ($method === 'POST') {
         audit('op_apontar', $enc, "$id $etapa total=$n");
       }
       $produzido = op_produzido($id);
+      $totais    = op_totais($produzido);
+
+      // Plano 226: bater a meta do setor avança a ficha para o próximo, zerada.
+      // Meta com a MESMA regra de api/producao.php:204-208 (soma da grade, com
+      // fallback pro total já cortado); "feito" é o total desta etapa incluindo
+      // o lançamento que acabou de gravar.
+      $metaTotal   = meta_total_da_ficha($payload, $totais['corte'] ?? 0);
+      $avancouPara = avanca_etapa_se_bateu_meta($processo, $payload, $etapa, $totais[$etapa] ?? 0, $metaTotal, $enc);
+      if ($avancouPara !== null) {
+        db()->prepare("UPDATE fichas SET processo=?, updated_at=datetime('now') WHERE id=?")
+            ->execute([json_encode($processo, JSON_UNESCAPED_UNICODE), $id]);
+        audit('op_avanco_auto', $enc, "$id $etapa -> $avancouPara (feito=" . ($totais[$etapa] ?? 0) . " meta=$metaTotal)");
+      }
+
       json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc,
                 'lancamentos' => $gravados, 'total' => $n,
-                'produzido' => $produzido, 'totais' => op_totais($produzido)]);
+                'produzido' => $produzido, 'totais' => $totais, 'avancou_para' => $avancouPara]);
     }
 
     // ---- forma POR TAMANHO: qtds:[7], uma coluna por tamanho da grade.
@@ -271,9 +288,20 @@ if ($method === 'POST') {
 
     audit('op_apontar', $enc, "$id $etapa linha=$linha total=" . array_sum($limpo));
     $produzido = op_produzido($id);
+    $totais    = op_totais($produzido);
+
+    // Plano 226: mesma regra de avanço automático do caminho "total" acima.
+    $metaTotal   = meta_total_da_ficha($payload, $totais['corte'] ?? 0);
+    $avancouPara = avanca_etapa_se_bateu_meta($processo, $payload, $etapa, $totais[$etapa] ?? 0, $metaTotal, $enc);
+    if ($avancouPara !== null) {
+      db()->prepare("UPDATE fichas SET processo=?, updated_at=datetime('now') WHERE id=?")
+          ->execute([json_encode($processo, JSON_UNESCAPED_UNICODE), $id]);
+      audit('op_avanco_auto', $enc, "$id $etapa -> $avancouPara (feito=" . ($totais[$etapa] ?? 0) . " meta=$metaTotal)");
+    }
+
     json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc,
               'lancamentos' => $gravados, 'total' => array_sum($limpo),
-              'produzido' => $produzido, 'totais' => op_totais($produzido)]);
+              'produzido' => $produzido, 'totais' => $totais, 'avancou_para' => $avancouPara]);
   }
 
   $id    = (string)($b['id'] ?? '');
