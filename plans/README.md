@@ -22,7 +22,7 @@ Metas, Processos e performance.
 | 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO (código; navegador não verificado — sem acesso) |
 | 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | FEITO (código; navegador não verificado — sem acesso) |
 | 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | TODO |
-| 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO (whitelist testado c/ injeção; navegador não verificado) |
+| 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO (whitelist testado c/ injeção; 100 linhas = 0,126s, sem custo; navegador não verificado) |
 | 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO (código; `test-metas-config.sh` verde; navegador não verificado) |
 | 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | TODO |
 | 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | TODO |
@@ -146,6 +146,22 @@ O que a validação mudou:
 - **Confirmado que `recorte=top` já devolve** `local_cidade`, `atacado`,
   `dias_sem_comprar` etc. — `$selectCols` é compartilhado entre a lista e o Top
   (`api/clientes.php:349`), só o `LIMIT` difere. Sem isso o plano 220 teria furo.
+
+### Medições feitas durante a execução (2026-08-12)
+
+- **Top 100 não custa mais que Top 20.** O STOP condition do plano 220 pedia
+  medir; o executor não conseguiu (o `clientes.sqlite` real não existe dentro do
+  worktree — é gitignored e vive no repo principal). Medido depois, contra a base
+  de 49.324 clientes / 70.688 pedidos, **quente contra quente, 3 rodadas**:
+  `LIMIT 20` → 0,125 s · `LIMIT 100` → **0,126 s**. Praticamente idênticos, e
+  ~16× abaixo do teto de 2 s. Faz sentido: o CTE agrega tudo antes e o `LIMIT` só
+  decide quantas linhas voltam.
+  ⚠️ A primeira leitura a frio deu 0,327 s — se alguém medir uma vez só, vai
+  concluir errado. Meça sempre quente contra quente neste banco.
+  ⚠️ Medição no banco do Mac; produção tem o índice composto do plano 203, que
+  chega por webhook e não por deploy. Vale reconferir lá depois do deploy.
+- **As queries de Leads e Sugestões** (planos 224 e 223) foram medidas antes de
+  escrever os planos: 5.223 e 34.464 linhas, ambas em ~50 ms a quente.
 
 ### O que NÃO foi coberto
 
