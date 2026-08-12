@@ -563,7 +563,7 @@ function desenhaCliPeriodo() {
     else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
-    fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 20 depende disso
+    fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 100 depende disso
     /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
        Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
        os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
@@ -604,7 +604,7 @@ async function fetchTop20() {
     <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
     <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
-  /* Avisar é mais barato — e mais honesto — do que fazer o Top 20 seguir o filtro:
+  /* Avisar é mais barato — e mais honesto — do que fazer o Top 100 seguir o filtro:
      ele é um ranking HISTÓRICO por decisão do plano 066, e mudá-lo mudaria o que a
      seção significa. O defeito real era ignorar o filtro EM SILÊNCIO. */
   const comFiltro = CLI_DE || CLI_ATE || CLI_PUBLICO !== 'todos' || CLI_INATIVO;
