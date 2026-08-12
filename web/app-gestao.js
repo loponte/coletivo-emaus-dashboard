@@ -27,6 +27,16 @@ let GA4_WIN = '30d';      // preset ativo da aba Tráfego: '7d' | '14d' | '30d' 
 let GA4_DE = null, GA4_ATE = null;   // usados só quando GA4_WIN === 'custom'
 let GA4_CAT = null;       // ID do nó de categoria filtrado na aba Tráfego (plano 157; era nome de balde)
 let GA4_CAT_ABERTA = null;// ID da categoria-mãe expandida (só uma por vez)
+// Plano 217: ordenação LOCAL da tabela "Todos os produtos" — os produtos já estão
+// todos em memória (w.cross), então ordenar não custa request. Mesmo helper e mesmo
+// ciclo de 3 cliques da tabela de Clientes (app-shared.js:230).
+let GA4_SORT = { key: 'views', dir: -1 };   // nasce por visitas, decrescente — era o padrão do rótulo antigo
+/* Plano 217: o `open` de um <details> é estado do DOM, e drawTrafego() reescreve o
+   innerHTML inteiro a cada clique. Sem guardar aqui, clicar numa categoria fechava o
+   acordeão e obrigava a reabri-lo para chegar na subcategoria — justamente o caminho
+   "clico em Masculino, clico em Básicas" que este plano veio consertar. */
+let GA4_CATS_ABERTO = false;   // Categorias nascem fechadas
+let GA4_TAB_ABERTA = true;     // a tabela de produtos nasce aberta
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
 // Links pro painel da Loja Integrada (portado de app-loja.js — Planos 029/030). Só linka id numérico.
@@ -1128,6 +1138,18 @@ function drawTrafego() {
   };
   const sug = sugestoesTrafego(cross);
 
+  /* Plano 217: a tabela é a resposta ao clique numa subcategoria — `cross` já vem
+     filtrado por `inCat` (linha 1087). Ela vivia num <details> FECHADO no rodapé, e
+     era por isso que clicar em "Básicas" parecia "não mostrar nada": os dois cards
+     acima são listas CURADAS e ficam vazios numa subcategoria pequena. */
+  const crossOrd = sortRows(cross, GA4_SORT, {
+    nome: (r) => String(r.nome || ''),
+    views: (r) => Number(r.views) || 0,
+    sold: (r) => Number(r.sold) || 0,
+    conv_rate: (r) => Number(r.conv_rate) || 0,
+    estoque: (r) => Number(r.estoque) || 0,
+  });
+
   $('ges-body').innerHTML = `
     <!-- o componente não desenha mais ressalva própria (plano 168) — esta tela
          precisa da dica personalizada abaixo porque a linha 819 força tudo pra
@@ -1140,21 +1162,50 @@ function drawTrafego() {
         + 'tráfego × vendas é calculado na coleta, e todos os números abaixo continuam '
         + 'na janela de 30 dias.',
     })}</div>
+    <!-- Plano 217: as categorias nascem ENCOLHIDAS. Elas ocupavam a tela inteira e
+         empurravam a tabela de produtos para o rodapé, onde ninguém a via. Com o
+         <details> fechado, o filtro ativo precisa aparecer no próprio <summary>:
+         o botão "Limpar filtro" fica dentro e ficaria inalcançável sem esse aviso. -->
     ${raizes.length ? `
-    <div class="flex items-center gap-2 mb-2">
-      <i data-lucide="folder-tree" class="w-4 h-4 text-brand-blue"></i>
-      <h3 class="font-display font-semibold text-white text-sm">Categorias</h3>
-      <span class="text-[12px] text-slate-500">clique para abrir as subcategorias</span>
-      ${GA4_CAT ? `<button id="gtraf-cat-clear" class="ml-auto min-h-11 px-3 text-sm rounded-lg text-slate-400 hover:text-white cursor-pointer">Limpar filtro: ${esc(nomeDe(GA4_CAT))}</button>` : ''}
-    </div>
-    <div class="space-y-2 mb-2" id="gtraf-cats">${raizes.map(blocoRaiz).join('')}</div>
-    <p class="text-[12px] text-slate-500 mb-4">
-      Um produto pode estar em várias categorias ao mesmo tempo — uma camiseta oversized masculina em promoção
-      conta em Masculino, Camisetas e Outlet. Por isso a soma das categorias supera o total de
-      <b>${nBR((w.soma_supera_total || {}).produtos_no_cross || cross.length)}</b> produtos com tráfego.
-      A conversão aparece nas subcategorias, onde é comparável: a da categoria-mãe é a média de tudo que está dentro dela.
-      Só entram produtos com pelo menos 30 visitas na janela.
-    </p>` : ''}
+    <details id="gtraf-cats-det" ${GA4_CATS_ABERTO ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="folder-tree" class="w-4 h-4 text-brand-blue"></i>Categorias
+        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(raizes.length)} categorias · clique para abrir as subcategorias</span>
+        ${GA4_CAT ? `<span class="ml-auto text-[11px] text-brand-blue font-normal">filtrando: ${esc(nomeDe(GA4_CAT))}</span>` : ''}
+      </summary>
+      <div class="mt-3">
+        ${GA4_CAT ? `<button id="gtraf-cat-clear" class="mb-2 min-h-11 px-3 text-sm rounded-lg text-slate-400 hover:text-white cursor-pointer">Limpar filtro: ${esc(nomeDe(GA4_CAT))}</button>` : ''}
+        <div class="space-y-2 mb-2" id="gtraf-cats">${raizes.map(blocoRaiz).join('')}</div>
+        <p class="text-[12px] text-slate-500">
+          Um produto pode estar em várias categorias ao mesmo tempo — uma camiseta oversized masculina em promoção
+          conta em Masculino, Camisetas e Outlet. Por isso a soma das categorias supera o total de
+          <b>${nBR((w.soma_supera_total || {}).produtos_no_cross || cross.length)}</b> produtos com tráfego.
+          A conversão aparece nas subcategorias, onde é comparável: a da categoria-mãe é a média de tudo que está dentro dela.
+          Só entram produtos com pelo menos 30 visitas na janela.
+        </p>
+      </div>
+    </details>` : ''}
+    <!-- Plano 217: a tabela subiu do rodapé para cá e nasce ABERTA: é ela que responde ao
+         clique numa subcategoria. Os dois cards de "Conversões" logo abaixo são listas
+         CURADAS por regra e ficam vazios numa subcategoria pequena — era isso que fazia
+         o clique em "Básicas" parecer não mostrar nada. -->
+    <details id="gtraf-tab-det" ${GA4_TAB_ABERTA ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="table" class="w-4 h-4 text-brand-blue"></i>Todos os produtos com tráfego
+        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)}${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · a partir de 30 visitas na janela · clique no cabeçalho para ordenar</span>
+      </summary>
+      <div class="mt-3 overflow-x-auto"><table id="gtraf-tab" class="w-full text-sm min-w-[640px]">
+        <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+          <th class="pb-2 pr-3 font-medium"></th>
+          ${sortableTh('Produto', 'nome', GA4_SORT)}
+          ${sortableTh('Visitas', 'views', GA4_SORT)}
+          ${sortableTh('Vendas', 'sold', GA4_SORT)}
+          ${sortableTh('Conv%', 'conv_rate', GA4_SORT)}
+          ${sortableTh('Estoque', 'estoque', GA4_SORT)}
+        </tr></thead>
+        <tbody>${crossOrd.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
+      </table></div>
+    </details>
     <h3 class="font-display font-semibold text-white text-sm mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões</h3>
     <div class="grid md:grid-cols-2 gap-3">
       <div class="card rounded-2xl p-4 min-w-0">
@@ -1180,13 +1231,6 @@ function drawTrafego() {
         <!-- espaço p/ crescer: novos blocos de sugestão entram aqui -->
       </div>
     </details>
-    <details class="card rounded-2xl p-4 mt-3">
-      <summary class="cursor-pointer text-sm text-slate-300">Todos os produtos com tráfego (${cross.length}) · por visitas</summary>
-      <div class="mt-3 overflow-x-auto"><table class="w-full text-sm min-w-[640px]">
-        <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3"></th><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th><th class="py-1 pr-3 text-right">Estoque</th></tr></thead>
-        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
-      </table></div>
-    </details>
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
 
   periodoBind($('ges-body'), { id: 'ga4', de: GA4_DE, ate: GA4_ATE,
@@ -1203,6 +1247,12 @@ function drawTrafego() {
   const catClear = $('gtraf-cat-clear');
   if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });
   document.querySelectorAll('.gtraf-exp').forEach((b) => b.addEventListener('click', () => toggleTrafVariacoes(b)));
+  // Ordenação local: só redesenha. Diferente de Clientes (bindSort mais acima nesta
+  // mesma tela), que refaz a busca no servidor porque lá a lista é paginada.
+  bindSort($('gtraf-tab'), GA4_SORT, () => drawTrafego());
+  // 'toggle' é o evento nativo do <details>: guarda aberto/fechado antes do próximo redraw.
+  const dCats = $('gtraf-cats-det'); if (dCats) dCats.addEventListener('toggle', () => { GA4_CATS_ABERTO = dCats.open; });
+  const dTab = $('gtraf-tab-det'); if (dTab) dTab.addEventListener('toggle', () => { GA4_TAB_ABERTA = dTab.open; });
   lucide.createIcons();
 }
 
