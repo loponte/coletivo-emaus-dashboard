@@ -103,6 +103,27 @@ código fora do escopo:
   Orgânico), sem relação com Metas — uma busca cruzada por ele faria o executor
   parar à toa.
 
+### Validação feita depois de escrever (2026-08-12)
+
+Os planos foram revalidados contra o código e o banco antes de ficarem prontos.
+O que a validação mudou:
+
+- **As queries de Leads e Sugestões foram escritas e MEDIDAS**, não só descritas.
+  Ambas em **50 ms a quente** (3 execuções), com plano de execução limpo. As
+  queries validadas estão **dentro dos planos 223 e 224** — o executor começa
+  delas em vez de inventar.
+- 🔴 **Um STOP condition meu estava perigoso**: eu mandava parar se
+  `idx_pedidos_cancelado` aparecesse no `EXPLAIN QUERY PLAN`. Ele **aparece** na
+  query de Sugestões — e ainda assim ela roda em 50 ms, porque está num
+  CO-ROUTINE, não numa subquery correlacionada. O critério faria o executor
+  parar à toa. Corrigido nos dois planos com a distinção explícita:
+  **`CORRELATED` é o que importa, não o nome do índice.**
+- **Baselines confirmados verdes** antes do plano 226 (o de maior risco):
+  `test-etapas-da-ficha.sh` → 10/10, `test-conta-etapa.sh` → 14/14.
+- **Confirmado que `recorte=top` já devolve** `local_cidade`, `atacado`,
+  `dias_sem_comprar` etc. — `$selectCols` é compartilhado entre a lista e o Top
+  (`api/clientes.php:349`), só o `LIMIT` difere. Sem isso o plano 220 teria furo.
+
 ### O que NÃO foi coberto
 
 - `web/app-loja.js` tem tabela de clientes própria (linha 444+) com o mesmo tipo

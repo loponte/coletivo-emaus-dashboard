@@ -312,24 +312,70 @@ Crie `renderSugestoes()` em `web/app-gestao.js`, no molde de
 
 🔴 **Obrigatório** — este banco já derrubou uma tela por plano de query ruim.
 
-```bash
-sqlite3 collector/data/clientes.sqlite "EXPLAIN QUERY PLAN <sua query aqui>"
+### A query já foi validada — comece por ela
+
+Esta forma foi escrita e **medida em 2026-08-12** contra o banco real. Use-a
+como base em vez de inventar outra:
+
+```sql
+WITH agg AS (
+  SELECT p.cliente_id AS cid, COUNT(*) AS total_pedidos, SUM(p.valor_total) AS total_gasto,
+         MAX(p.data_criacao) AS ultima_compra
+  FROM pedidos p WHERE p.cancelado = 0 GROUP BY p.cliente_id
+)
+SELECT c.id, c.nome, c.email, c.cidade, c.estado,
+       agg.total_pedidos, agg.total_gasto, agg.ultima_compra,
+       CAST(julianday('now','-3 hours') - julianday(agg.ultima_compra) AS INTEGER) AS dias
+FROM clientes c JOIN agg ON agg.cid = c.id
+WHERE CAST(julianday('now','-3 hours') - julianday(agg.ultima_compra) AS INTEGER) >= 90
+ORDER BY agg.total_gasto DESC
+LIMIT 50 OFFSET 0;
 ```
 
-- **Esperado**: `SCAN`/`SEARCH` usando `idx_pedidos_cliente` ou `idx_pedidos_data`.
-- **STOP** se aparecer `SEARCH … USING INDEX idx_pedidos_cancelado (cancelado=?)`
-  dentro de `CORRELATED SCALAR SUBQUERY` — é exatamente o padrão que travou o
-  filtro por cidade em 2026-08-07. Reescreva com `GROUP BY` em CTE.
+**Medido**: 34.464 linhas, **50 ms a quente** (3 execuções: 50/50/47 ms).
 
-Meça o tempo, **quente contra quente, com repetição**:
-```bash
-time sqlite3 collector/data/clientes.sqlite "<sua query>" > /dev/null
+Plano de execução obtido:
 ```
-Rode 3 vezes e considere a última. ⚠️ A primeira medição a frio pode dar mais de
-100× o valor real neste banco — não conclua nada da primeira.
+|--CO-ROUTINE agg
+|  |--SEARCH p USING INDEX idx_pedidos_cancelado (cancelado=?)
+|  `--USE TEMP B-TREE FOR GROUP BY
+|--SCAN agg
+|--SEARCH c USING INTEGER PRIMARY KEY (rowid=?)
+`--USE TEMP B-TREE FOR ORDER BY
+```
 
-**Esperado**: abaixo de ~1 s a quente. Se passar de 2 s, reporte o número medido
-e o `EXPLAIN QUERY PLAN` antes de seguir.
+### ⚠️ Como ler esse plano — a distinção que importa
+
+Note que `idx_pedidos_cancelado` **aparece**, e mesmo assim a query roda em
+50 ms. **Isso é aceitável.** O que é patológico neste banco não é o índice em
+si, é o índice dentro de **subquery correlacionada**:
+
+| padrão | veredito |
+|---|---|
+| `SEARCH … idx_pedidos_cancelado` dentro de **`CORRELATED SCALAR SUBQUERY`** | 🔴 **PARE** — varre a tabela para cada linha externa. Foi isto que fez a query do filtro por cidade não terminar em 5 min (2026-08-07) |
+| `SEARCH … idx_pedidos_cancelado` num **CO-ROUTINE / CTE** com `GROUP BY` | ✅ **ok** — varredura única, medida em 50 ms |
+
+Não pare só porque viu o nome do índice. Pare se vir `CORRELATED`.
+
+### Verificação
+
+```bash
+sqlite3 collector/data/clientes.sqlite "EXPLAIN QUERY PLAN <sua query>"
+```
+
+Meça o tempo **quente contra quente, com repetição** — use `.timer on` num
+arquivo `.sql` com a query repetida 3 vezes, e considere a última:
+
+⚠️ A primeira medição a frio pode dar mais de 100× o valor real neste banco —
+não conclua nada da primeira.
+
+**Esperado**: abaixo de ~1 s a quente (a referência acima faz em 0,05 s). Se
+passar de 2 s, reporte o número medido e o `EXPLAIN QUERY PLAN` antes de seguir.
+
+ℹ️ **Sobre o número exato**: a contagem oscila com o dia e com o fuso — medi
+34.465 com `'now'` e 34.464 com `'now','-3 hours'`. Use sempre `'-3 hours'` (a
+convenção do repo, já que `now` no SQLite é UTC); um cliente a mais ou a menos
+na fronteira dos 90 dias é esperado, não é bug.
 
 ### Passo 5: teste do endpoint
 
@@ -409,8 +455,9 @@ bash deploy/test-clientes-locais.sh
 Pare e reporte se:
 
 - O plano 222 não estiver pronto — esta aba depende dele.
-- `EXPLAIN QUERY PLAN` mostrar subquery correlacionada usando
-  `idx_pedidos_cancelado`.
+- `EXPLAIN QUERY PLAN` mostrar `idx_pedidos_cancelado` dentro de uma
+  **`CORRELATED SCALAR SUBQUERY`**. ⚠️ Ver o Passo 4: o índice aparecer num
+  CO-ROUTINE/CTE é **normal e rápido** (medido: 50 ms) — não pare por isso.
 - A query passar de 2 s a quente.
 - Você precisar acrescentar telefone à listagem para o botão de WhatsApp
   funcionar — não precisa; use a ficha.

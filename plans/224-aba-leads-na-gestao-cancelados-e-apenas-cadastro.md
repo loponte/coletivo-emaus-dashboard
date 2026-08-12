@@ -268,22 +268,77 @@ Crie `renderLeads()` em `web/app-gestao.js`. Elementos:
 
 🔴 **Obrigatório.**
 
+### As duas queries já foram validadas — comece por elas
+
+Escritas e **medidas em 2026-08-12** contra o banco real. Use como base.
+
+**"Clientes Cancelados"** (tem pedido, todos cancelados):
+
+```sql
+WITH agg AS (
+  SELECT p.cliente_id AS cid,
+         SUM(CASE WHEN p.cancelado = 0 THEN 1 ELSE 0 END) AS validos,
+         SUM(CASE WHEN p.cancelado = 1 THEN 1 ELSE 0 END) AS cancelados,
+         MAX(CASE WHEN p.cancelado = 1 THEN p.data_criacao END) AS ultima_tentativa
+  FROM pedidos p GROUP BY p.cliente_id
+)
+SELECT c.id, c.nome, c.email, c.cidade, c.estado, c.data_criacao,
+       agg.cancelados, agg.ultima_tentativa
+FROM clientes c JOIN agg ON agg.cid = c.id
+WHERE agg.validos = 0 AND agg.cancelados > 0
+ORDER BY agg.ultima_tentativa DESC
+LIMIT 50 OFFSET 0;
+```
+
+**Medido**: 5.223 linhas, **50 ms a quente** (3 execuções: 51/47/50 ms).
+
+Plano de execução obtido — limpo, sem subquery correlacionada:
+```
+|--CO-ROUTINE agg
+|  `--SCAN p USING INDEX idx_pedidos_cliente
+|--SCAN agg
+|--SEARCH c USING INTEGER PRIMARY KEY (rowid=?)
+`--USE TEMP B-TREE FOR ORDER BY
+```
+
+⚠️ Note que o `validos = 0 AND cancelados > 0` está no `WHERE` **de fora**, sobre
+o CTE agregado — é isso que expressa "**todos** os pedidos cancelados" e evita o
+`EXISTS` correlacionado. Não reescreva como `NOT EXISTS`.
+
+**"Apenas Cadastro"** (nenhum pedido) — validado com `LEFT JOIN … IS NULL`:
+
+```sql
+SELECT count(*) FROM clientes c
+LEFT JOIN pedidos p ON p.cliente_id = c.id
+WHERE p.numero IS NULL;
+```
+**Medido**: 8.615 linhas.
+
+### ⚠️ Como ler o plano de execução — a distinção que importa
+
+O que é patológico neste banco **não é o índice `idx_pedidos_cancelado` em si**,
+é ele dentro de **subquery correlacionada**:
+
+| padrão | veredito |
+|---|---|
+| `SEARCH … idx_pedidos_cancelado` dentro de **`CORRELATED SCALAR SUBQUERY`** | 🔴 **PARE** — varre a tabela para cada linha externa. Foi isto que fez a query do filtro por cidade não terminar em 5 min (2026-08-07) |
+| `SEARCH … idx_pedidos_cancelado` num **CO-ROUTINE / CTE** com `GROUP BY` | ✅ **ok** — varredura única. A query irmã do plano 223 faz isso em 50 ms |
+
+Não pare só porque viu o nome do índice. Pare se vir `CORRELATED`.
+
+### Verificação
+
 ```bash
 sqlite3 collector/data/clientes.sqlite "EXPLAIN QUERY PLAN <sua query>"
 ```
 
-- **STOP** se aparecer `SEARCH … USING INDEX idx_pedidos_cancelado (cancelado=?)`
-  dentro de `CORRELATED SCALAR SUBQUERY`.
-- Meça **quente contra quente**, 3 repetições, considerando a última:
-  ```bash
-  time sqlite3 collector/data/clientes.sqlite "<sua query>" > /dev/null
-  ```
-- **Esperado**: abaixo de ~1 s. Acima de 2 s, reporte o número e o plano de
-  execução antes de seguir.
+Meça **quente contra quente**, 3 repetições (use `.timer on` num arquivo `.sql`
+com a query repetida), considerando a última.
 
-**Referência**: as duas contagens deste plano (8.615 e 5.223) foram medidas em
-segundos com `LEFT JOIN … IS NULL` e `GROUP BY … HAVING`. Se a sua demora
-muito mais que isso, a forma da query está errada, não o banco.
+- **Esperado**: abaixo de ~1 s (as referências acima fazem em 0,05 s). Acima de
+  2 s, reporte o número e o plano de execução antes de seguir.
+- ⚠️ A primeira medição a frio pode dar mais de 100× o valor real — não conclua
+  nada da primeira.
 
 ### Passo 5: teste do endpoint
 
@@ -363,8 +418,10 @@ bash deploy/test-clientes-publico.sh
 Pare e reporte se:
 
 - O plano 222 não estiver pronto.
-- `EXPLAIN QUERY PLAN` mostrar subquery correlacionada com
-  `idx_pedidos_cancelado`, ou a query passar de 2 s a quente.
+- `EXPLAIN QUERY PLAN` mostrar `idx_pedidos_cancelado` dentro de uma
+  **`CORRELATED SCALAR SUBQUERY`**, ou a query passar de 2 s a quente.
+  ⚠️ Ver o Passo 4: o índice aparecer num CO-ROUTINE/CTE é **normal e rápido** —
+  não pare por isso.
 - Aparecer na lista alguém que já comprou de verdade — a regra do operador foi
   violada.
 - Você se vir criando coluna nova no banco (ex.: "lead contatado"). Isso é
