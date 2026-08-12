@@ -197,7 +197,7 @@ function drawAbertos() {
   const corpo = !fonte.length
     ? '<p class="text-sm text-slate-500">Nenhuma ficha nesta aba.</p>'
     : `<div class="max-h-[60vh] overflow-y-auto pr-1"><table class="w-full min-w-[560px] text-sm">
-        <thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
+        <thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-[11px] uppercase tracking-wide text-slate-500 text-left">
           <th class="pb-2 font-medium">Cliente</th><th class="pb-2 font-medium">Fase</th>
           <th class="pb-2 font-medium text-right">Peças</th>
           <th class="pb-2 font-medium">${ehConcluida ? 'Concluída em' : 'Entrega'}</th>
@@ -340,7 +340,7 @@ function abrirArquivo() {
     ? '1 ficha concluída' : `${nf(lista.length)} fichas concluídas`;
   $('modal-arquivo-lista').innerHTML = lista.length
     ? `<table class="w-full text-sm">
-        <thead><tr class="text-[11px] uppercase tracking-wider text-slate-500 text-left">
+        <thead><tr class="text-[11px] uppercase tracking-wide text-slate-500 text-left">
           <th class="pb-2 font-medium">Cliente</th>
           <th class="pb-2 font-medium text-right">Peças</th>
           <th class="pb-2 font-medium">Concluída em</th>
