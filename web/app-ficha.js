@@ -709,9 +709,25 @@ function renderFichasModal() {
       <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
       ${prioLabel ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style="background:${prioColor}0f;color:${prioColor}">${prioLabel}</span>` : ''}
       <span class="text-[10px] text-slate-500 shrink-0 whitespace-nowrap">${meta}</span>
+      ${/* Plano 230: excluir também aqui, no mesmo idioma da sidebar. `fichas-del` e não
+            `del` para o seletor do clique de ABRIR (que é `[data-id]` na linha de baixo)
+            não capturar o botão — sem isso, clicar na lixeira abriria a ficha e apagaria
+            ao mesmo tempo. O stopPropagation dentro de deleteFicha fecha o resto. */ ''}
+      <button type="button" class="fichas-del shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-brand-red cursor-pointer"
+              data-del="${esc(f.id)}" title="Excluir esta ficha" aria-label="Excluir ${esc(f.title)}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
     </div>`;
   }).join('') : '<p class="text-xs text-slate-500 px-2">Nenhuma ficha encontrada.</p>';
-  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', () => guardLeave(() => { clearDraft(); loadFicha(row.dataset.id); closeFichasModal(); })));
+  box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', (e) => {
+    if (e.target.closest('.fichas-del')) return;      // o clique da lixeira não abre a ficha
+    guardLeave(() => { clearDraft(); loadFicha(row.dataset.id); closeFichasModal(); });
+  }));
+  box.querySelectorAll('.fichas-del').forEach((b) => b.addEventListener('click', async (e) => {
+    await deleteFicha(b.dataset.del, e);
+    // a ficha saiu do banco: o cache do modal e a lista de produção precisam refletir isso
+    ALL_FICHAS_CACHE = null;
+    if (typeof loadProd === 'function') await loadProd();
+    await openFichasModal();
+  }));
   lucide.createIcons();
 }
 
@@ -822,9 +838,17 @@ function prodCard(f) {
     <div class="mt-3 pt-3 border-t border-line space-y-3">
       <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
       <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / etapas.length * 100)}%"></div></div>
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-[10px] text-slate-500">${doneCount}/${etapas.length} etapas${f.meta > 0 ? ` · meta ${f.meta} peças` : ''}</p>
-        ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
+        <div class="flex items-center gap-3">
+          ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
+          ${/* Plano 230: excluir a ficha daqui também. Fica DENTRO do acordeão aberto, não
+                na linha fechada, de propósito: a linha inteira é o alvo de abrir/fechar, e
+                uma lixeira ali seria clicada sem querer ao tentar expandir. Mesma permissão
+                do ajuste (admin/analítico) — quem não pode mexer na quantidade não apaga
+                a ficha inteira. */ ''}
+          ${PODE_AJUSTAR ? `<button type="button" class="prod-del text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-red cursor-pointer" data-id="${esc(f.id)}" title="Excluir esta ficha e os apontamentos dela"><i data-lucide="trash-2" class="w-3 h-3"></i>Excluir ficha</button>` : ''}
+        </div>
       </div>
     </div>` : '';
 
@@ -904,6 +928,17 @@ function renderProdList() {
   });
   document.querySelectorAll('.prod-ajuste').forEach((btn) => {
     btn.addEventListener('click', () => openAjusteModal(btn.dataset.id));
+  });
+  // Plano 230: excluir da aba Produção. Recarrega a lista do servidor em vez de tirar a
+  // linha do array em memória — a ficha sai de VÁRIAS listas (produção, sidebar, modal,
+  // kanban) e recarregar é o que garante que nenhuma delas fique com um fantasma.
+  document.querySelectorAll('.prod-del').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      await deleteFicha(btn.dataset.id, e);
+      ALL_FICHAS_CACHE = null;
+      await loadProd();
+      renderProdList();
+    });
   });
   lucide.createIcons();
   updateProdCount();
