@@ -122,15 +122,20 @@ _POR_JANELA = {
     "properties": {k: _DIAG_RECS for k in _JANELAS},
     "required": list(_JANELAS),
 }
-# Orgânico: diag+recs por janela; roteiros e retenção continuam de 30d.
+# Orgânico: diag+recs por janela; a retenção continua de 30d.
+# SEM 'roteiros' desde 13/08/2026 (decisão do operador: "não temos mais roteiros"). A aba já
+# estava escondida na tela desde 03/08 (Plano 158) e a geração seguia obrigatória — era texto
+# caro de escrever que ninguém lia. Os roteiros JÁ gravados não são apagados: collect.py
+# preserva o bloco anterior por `_roteiros_author` quando a resposta nova não traz roteiros.
+# Para voltar a gerar, devolva "roteiros" a properties E a required aqui, e o item (B) ao
+# prompt de build_organico() — os dois juntos, senão o schema pede o que o prompt não manda.
 _SCHEMA_V2 = {
     "type": "object",
     "properties": {
         "por_janela": _POR_JANELA,
-        "roteiros": _SCHEMA["properties"]["roteiros"],
         "retencao_video": _SCHEMA["properties"]["retencao_video"],
     },
-    "required": ["por_janela", "roteiros", "retencao_video"],
+    "required": ["por_janela", "retencao_video"],
 }
 
 _SYSTEM = (
@@ -372,11 +377,9 @@ def build_organico(analysis_windows: dict, profile: dict, demographics: dict) ->
         + "\n\nDADOS POR JANELA (JSON):\n" + dados
         + f"\n\nDEMOGRAFIA DA CONTA (não varia por janela):\n{demografia}"
         # _TOM_GUIA + _NARRAÇÕES migraram para o cache_prefix (_VOZ) — Plan 016
-        + "\n\nTÉCNICA DE GANCHO E DURAÇÃO (roteiros): cada roteiro deve PRENDER nos 3 primeiros "
-          "segundos (gancho visual + frase de impacto já na cara, sem introdução lenta) e ser "
-          "CURTO e direto — duração-alvo 0:20–0:45 (no máximo 0:50). Corte tudo que não serve ao "
-          "gancho; em 'duracao' use esse alvo curto."
-        + "\n\nProduza UM objeto JSON com três chaves:\n"
+        # A "TÉCNICA DE GANCHO E DURAÇÃO" saiu junto com o item (B) dos roteiros em 13/08/2026:
+        # ela só existia para calibrar o campo 'duracao' de roteiro, que não é mais pedido.
+        + "\n\nProduza UM objeto JSON com duas chaves:\n"
           f"(A) 'por_janela': para CADA UMA das {len(_JANELAS)} janelas ({_JANELAS_TXT}) — "
           "nenhuma pode faltar —, um 'diagnostico' (funcionando, travando, maior_gap) e "
           "'recomendacoes' acionáveis, ORDENADAS por impacto (as de impacto 'alto' primeiro e "
@@ -386,14 +389,7 @@ def build_organico(analysis_windows: dict, profile: dict, demographics: dict) ->
           "outras duas — nelas, priorize o que só aparece naquele recorte e não repita o que já "
           "está dito na janela vizinha. Cada recomendação distinta e executável, ancorada nos "
           "NÚMEROS DAQUELA janela (cada janela tem conclusões próprias).\n"
-          "(B) 'roteiros': 3 ROTEIROS COMPLETOS baseados na JANELA DE 30 DIAS — um para cada "
-          "um dos 3 reels de maior engajamento de 30d. Cada roteiro deve REPLICAR O PADRÃO "
-          "VENCEDOR daquele reel (formato/lógica que deu certo), com TEMA ORIGINAL E NOVO "
-          "(não copie o conteúdo do reel), 100% na voz do Tom e na estrutura completa (titulo, "
-          "tema, objetivo, duracao, gancho, setup, desenvolvimento em beats, virada, cta, "
-          "cena_a_cena, legenda). Em 'baseado_em' diga qual reel serviu de base e em "
-          "'por_que_esse_padrao' por que aquele padrão (ancorado nas métricas).\n"
-          "(C) 'retencao_video' (JANELA DE 30d): use o bloco 'retencao_video', que aparece uma "
+          "(B) 'retencao_video' (JANELA DE 30d): use o bloco 'retencao_video', que aparece uma "
           "única vez no payload, dentro da janela de 30d — "
           "'tempo_medio_s' (segundo médio em que largam) e 'pct_assistido' (= tempo médio ÷ duração) "
           "são os números reais; priorize o 'pct_assistido' por ser mais justo. NÃO existe curva por "
@@ -405,19 +401,22 @@ def build_organico(analysis_windows: dict, profile: dict, demographics: dict) ->
 
 
 def generate(analysis_windows: dict, profile: dict, demographics: dict) -> dict:
-    """Retorna {por_janela:{7d,14d,30d,60d,90d:{diagnostico,recomendacoes}}, roteiros,
-    retencao_video}. `analysis_windows` = analysis['windows'] (as 5 janelas de analyze.WINDOWS).
-    Diag+recs são feitos por janela (Plan 004); roteiros e retenção usam a janela-base (30d).
-    Fallback factual se a IA falhar."""
+    """Retorna {por_janela:{7d,14d,30d,60d,90d:{diagnostico,recomendacoes}}, retencao_video}.
+    `analysis_windows` = analysis['windows'] (as 5 janelas de analyze.WINDOWS).
+    Diag+recs são feitos por janela (Plan 004); a retenção usa a janela-base (30d).
+    Não há mais 'roteiros' desde 13/08/2026 — ver _SCHEMA_V2. Fallback factual se a IA falhar."""
     prompt, schema, cache_prefix = build_organico(analysis_windows, profile, demographics)
     parsed, reason = _call_ai(prompt, schema, 0.7, cache_prefix=cache_prefix)
     return parsed if parsed is not None else _fallback_v2(analysis_windows, reason)
 
 
 def _fallback_v2(analysis_windows: dict, reason: str) -> dict:
-    """Fallback factual no formato Plan 004: diag+recs por janela + roteiros/retenção de 30d.
+    """Fallback factual no formato Plan 004: diag+recs por janela + retenção de 30d.
     Cobre as MESMAS janelas do prompt — senão todo run em fallback republica um painel com
-    14d/60d vazios, que é exatamente o sintoma que este arquivo passou a corrigir."""
+    14d/60d vazios, que é exatamente o sintoma que este arquivo passou a corrigir.
+    Não devolve 'roteiros' desde 13/08/2026: devolver a chave faria o fallback GRAVAR roteiro
+    de máquina onde ainda não houvesse um autoral — criando de volta o que o operador mandou
+    parar de criar. `_fallback()` continua montando o campo porque o formato v1 ainda o usa."""
     por_janela = {}
     for k in _JANELAS:
         fb = _fallback(analysis_windows.get(k, {}) or {}, reason)
@@ -426,7 +425,6 @@ def _fallback_v2(analysis_windows: dict, reason: str) -> dict:
     return {
         "_source": "fallback", "_reason": reason,
         "por_janela": por_janela,
-        "roteiros": base30["roteiros"],
         "retencao_video": base30["retencao_video"],
     }
 

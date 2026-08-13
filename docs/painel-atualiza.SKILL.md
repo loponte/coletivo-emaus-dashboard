@@ -2,26 +2,33 @@
      Esta cópia existe só para a skill ter histórico no git — ela já mudou
      em silêncio antes (29/07/2026: mandava publicar por `git add`, prática
      recusada desde o PR #10, e não havia diff para ninguém revisar).
-     Ao editar a skill, copie de novo:
-       cp ~/.claude/skills/painel-atualiza/SKILL.md docs/painel-atualiza.SKILL.md
+     Ao editar a skill, traga a nova versão PRESERVANDO este cabeçalho (17 linhas):
+       head -17 docs/painel-atualiza.SKILL.md > /tmp/h && \
+         cat /tmp/h ~/.claude/skills/painel-atualiza/SKILL.md > docs/painel-atualiza.SKILL.md
+     (o `cp` direto que ficava aqui até 13/08/2026 apagava este próprio bloco, e a
+     receita de restauração abaixo passava a cortar linhas de conteúdo real)
+     Confira depois: `diff <(tail -n +18 este_arquivo) a_instalada` tem que ser vazio.
+     ⚠️ Mexeu no tamanho deste bloco? Acerte os números 17/18 aqui e na linha do tail.
      ⚠️ A cópia só vale NESTA direção. Copiar repo → instalada arrasta este
      comentário para o topo, empurra o frontmatter YAML para baixo da linha 1 e a
      skill perde nome e descrição (aconteceu em 05/08/2026). Para restaurar a
      instalada a partir daqui, pule este bloco:
-       tail -n +13 docs/painel-atualiza.SKILL.md > ~/.claude/skills/painel-atualiza/SKILL.md -->
+       tail -n +18 docs/painel-atualiza.SKILL.md > ~/.claude/skills/painel-atualiza/SKILL.md -->
 
 ---
 name: painel-atualiza
-description: Gera as 3 seções de IA do Painel Emaús (Orgânico, Loja, Anúncios) usando o Claude Code local (plano Max) em vez da API paga, e publica o resultado. Use quando o operador disser "atualizar painel", "gerar recomendações do painel", "rodar a IA do painel", ou pedir para gerar diagnóstico/recomendações/roteiros do dashboard.
+description: Gera as 3 seções de IA do Painel Emaús (Orgânico, Loja, Anúncios) usando o Claude Code local (plano Max) em vez da API paga, e publica o resultado. Use quando o operador disser "atualizar painel", "gerar recomendações do painel", "rodar a IA do painel", ou pedir para gerar o diagnóstico/as recomendações/a análise de retenção do dashboard. NÃO é a skill de escrever roteiro de Reel — essa é a emaus-criar-roteiro.
 ---
 
 # /painel-atualiza
 
 Atualiza a IA do Painel Emaús (dashboard.json, loja.json, ads.json) gerando as seções de
-diagnóstico, recomendações e roteiros aqui mesmo, no Claude Code (plano Max — sem custo por
-token), em vez de pagar a API Claude a cada run.
+diagnóstico, recomendações e análise de retenção aqui mesmo, no Claude Code (plano Max — sem
+custo por token), em vez de pagar a API Claude a cada run.
 
-**Esta skill gera o TEXTO de IA do painel** — diagnóstico, recomendações e roteiros.
+**Esta skill gera o TEXTO de IA do painel** — diagnóstico, recomendações e retenção de vídeo.
+**Roteiro de Reel não faz mais parte disto** (saiu em 13/08/2026); para roteiro, a skill é a
+`emaus-criar-roteiro`.
 Os NÚMEROS já vêm do `coleta-diaria.yml`, que roda sozinho às 06:13 (BRT) e publica.
 
 **O que esta skill NÃO precisa atualizar:** pedido, produto, preço e estoque chegam por
@@ -89,14 +96,19 @@ ser zero.
    entrada:
    - Leia `instrucoes` (o prompt com os dados reais da janela) e `voz` (guia de tom — para
      "loja" vem vazio, é só análise de números).
-   - Para reforçar a voz do Tom nos roteiros (organico/ads), releia também
-     `/Users/mac/Documents/Emaus/Dashboard/collector/narracoes_recentes.md` antes
-     de escrever.
-   - ℹ️ **Os `roteiros` do Orgânico continuam OBRIGATÓRIOS mas não aparecem mais
-     na tela** — a aba foi escondida em 03/08/2026 (Plano 158); a geração ficou de
-     propósito, para o texto autoral não se perder (`dashboard.json` é gitignored,
-     não volta pelo git). Escreva-os com qualidade, mas sem gastar o tempo que
-     gastaria num texto que o operador vai ler hoje.
+   - 🛑 **NÃO escreva roteiros.** O Orgânico pede duas chaves: `por_janela` e
+     `retencao_video`. A aba de roteiros foi escondida da tela em 03/08/2026 (Plano
+     158) e a geração saiu do fluxo em 13/08/2026 a pedido do operador ("não temos
+     mais roteiros") — era o texto mais caro de escrever e ninguém o lia. Se o
+     `schema` da entrada `organico` vier pedindo `roteiros`, é código antigo: pare e
+     avise, não escreva por conta própria.
+   - Os roteiros JÁ gravados continuam no `dashboard.json` e **não são apagados**: o
+     `--apply-ai` preserva o bloco anterior pela marca `_roteiros_author`. Não tente
+     "reescrever para não perder" — preservar é automático.
+   - O campo `voz` ainda vem preenchido para `organico` e `ads`: use-o como referência
+     de TOM ao redigir recomendações que sugiram conteúdo. Ler
+     `/Users/mac/Documents/Emaus/Dashboard/collector/narracoes_recentes.md` virou
+     opcional — era pré-requisito só para os roteiros.
    - Responda com um objeto JSON que obedeça EXATAMENTE o `schema` daquela entrada (mesmas
      chaves, mesmos tipos — é o mesmo schema que ia para a API).
    - **`por_janela` (organico e loja) tem que trazer as CINCO janelas: `7d`, `14d`, `30d`,
@@ -121,9 +133,9 @@ ser zero.
    cd /Users/mac/Documents/Emaus/Dashboard/collector && uv run collect.py --apply-ai data/ai_answers.json
    ```
    Isso grava `.ai._source = "claude:code-max"` em `web/data/dashboard.json`,
-   `web/data/loja.json` e `web/data/ads.json`, preservando os roteiros autorais do Claude
-   (mesma regra do fluxo antigo) e abortando sem gravar se alguma resposta estiver sem chave
-   obrigatória do schema.
+   `web/data/loja.json` e `web/data/ads.json`, preservando os roteiros autorais que já
+   estavam gravados (mesma regra do fluxo antigo, agora que não se gera mais nenhum) e
+   abortando sem gravar se alguma resposta estiver sem chave obrigatória do schema.
 
 4. **Mostrar um resumo ao operador e perguntar antes de subir.** Resuma o diagnóstico/maior
    gap de cada seção em poucas linhas. Só depois de aprovado:
@@ -147,6 +159,14 @@ ser zero.
   `sugestao_anuncio` e `roteiro_anuncio` foram removidos do schema em 03/08/2026
   (Plano 164): eram obrigatórios e não tinham NENHUMA tela que os lesse — davam
   trabalho manual toda semana para nada.
+- **Orgânico pede só `por_janela` e `retencao_video`.** Os `roteiros` saíram em
+  13/08/2026 pelo mesmo motivo do item acima, levado ao fim: a aba já estava escondida
+  desde o Plano 158 e a geração continuava obrigatória. Mudaram juntos
+  `llm._SCHEMA_V2`, o item (B) do prompt em `llm.build_organico()`,
+  `collect._AI_REQUIRED_KEYS` e o `_fallback_v2()` (que fabricava roteiro de máquina
+  quando a IA falhava). Os dois primeiros TÊM que casar: se o schema exigir o que o
+  prompt não pede, todo `--apply-ai` aborta sem gravar. Coberto por
+  `deploy/test-sem-roteiros.sh`.
 - Se `--emit-ai` não encontrar credencial de Instagram/Loja/Anúncios, ele ainda roda (o
   coletor é tolerante a credencial faltando) — só a seção correspondente vem com dados mais
   pobres; siga em frente com o que tiver.

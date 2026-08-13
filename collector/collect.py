@@ -962,9 +962,12 @@ def _write_emit(path: str, emit: list[dict]) -> None:
 
 
 # id -> (arquivo publicado, chaves obrigatórias da resposta) — usado por --apply-ai.
+# 'roteiros' saiu de organico em 13/08/2026 (decisão do operador: "não temos mais roteiros";
+# a aba já estava escondida desde o Plano 158). Tem que casar com llm._SCHEMA_V2: exigir aqui
+# o que o prompt não pede lá faria todo --apply-ai abortar sem gravar nada.
 _AI_TARGETS: dict[str, Path] = {"organico": DASHBOARD_JSON, "loja": LOJA_JSON, "ads": ADS_JSON}
 _AI_REQUIRED_KEYS: dict[str, set[str]] = {
-    "organico": {"por_janela", "roteiros", "retencao_video"},
+    "organico": {"por_janela", "retencao_video"},
     "loja": {"por_janela"},
     "ads": {"diagnostico", "recomendacoes"},
 }
@@ -1035,7 +1038,9 @@ def main() -> int:
                     help="não coleta nada: aplica respostas de IA (geradas pelo Claude Code) de "
                          "PATH nos 3 JSON publicados (Plan 027)")
     ap.add_argument("--refresh-roteiros", action="store_true",
-                    help="deixa o Claude regenerar os roteiros (ignora os autorais do Claude)")
+                    help="SEM EFEITO desde 13/08/2026: a IA não gera mais roteiros (llm._SCHEMA_V2). "
+                         "A flag continua aqui só para não quebrar script antigo que a passe; "
+                         "os roteiros já gravados seguem preservados de qualquer jeito.")
     ap.add_argument("--no-loja", action="store_true", help="não coleta a Loja Integrada")
     ap.add_argument("--no-ads", action="store_true", help="não coleta os Anúncios")
     ap.add_argument("--no-ga4", action="store_true", help="não cruza o tráfego do GA4 (Plano 040)")
