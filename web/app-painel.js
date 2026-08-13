@@ -51,6 +51,14 @@ async function boot() {
   }
   $('modal-arquivo-close') && $('modal-arquivo-close').addEventListener('click', fecharArquivo);
   $('modal-arquivo-bg')    && $('modal-arquivo-bg').addEventListener('click', fecharArquivo);
+  // Plano 230 — popup de processo: fechar por X, por clique no fundo e por Esc (as três
+  // saídas que os outros modais do painel já oferecem; faltar uma delas prende o usuário).
+  $('modal-proc-close') && $('modal-proc-close').addEventListener('click', fecharProcesso);
+  $('modal-proc-bg')    && $('modal-proc-bg').addEventListener('click', fecharProcesso);
+  $('modal-proc-del')   && $('modal-proc-del').addEventListener('click', () => excluirDoKanban(PROC_FICHA_ID));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('modal-proc')?.classList.contains('hidden')) fecharProcesso();
+  });
   window.__rerender = () => { if (PAN) draw(); };   // repinta gráficos ao trocar tema
   await load();
 }
@@ -252,8 +260,78 @@ function nomeFicha(o, cls) {
     title="Ver a ficha">${esc(titulo)}</button>`;
 }
 
+/* ================= Plano 230: popup do PROCESSO a partir do kanban =================
+   Espelho da aba Produção: o HTML sai do MESMO `prodCard()` de app-ficha.js, que
+   painel.php já carrega. Reusar em vez de reescrever é o que impede as duas telas de
+   divergirem — e foi por isso que o operador pediu "espelhado".
+
+   LEITURA: os controles internos do card (marcar etapa, ajustar quantidade) chamam
+   `renderProdList()`, que escreve em `#prod-pane` — elemento que só existe na Ficha
+   Técnica. Deixá-los ativos aqui daria clique morto. Então são desligados e o rodapé
+   oferece o caminho para editar de verdade. */
+let PROC_FICHA_ID = null;
+
+async function abrirProcesso(id, titulo) {
+  const modal = $('modal-proc'); if (!modal) return;
+  PROC_FICHA_ID = id;
+  $('modal-proc-title').textContent = titulo || 'Processo';
+  $('modal-proc-meta').textContent  = 'carregando…';
+  $('modal-proc-body').innerHTML    = '<p class="text-sm text-slate-500 py-6 text-center">Carregando o processo…</p>';
+  $('modal-proc-abrir').href        = 'ficha.php?id=' + encodeURIComponent(id);
+  modal.classList.remove('hidden');
+
+  // PROD_FICHAS é populado por loadProd() (app-ficha.js). No painel ele nunca rodou,
+  // então a primeira abertura busca; as seguintes reaproveitam.
+  try {
+    if (typeof loadProd === 'function' && (typeof PROD_FICHAS === 'undefined' || !PROD_FICHAS.length)) await loadProd();
+  } catch (_) { /* segue: o erro aparece como "não encontrei" abaixo */ }
+
+  const f = (typeof PROD_FICHAS !== 'undefined' ? PROD_FICHAS : []).find((x) => x.id === id);
+  if (!f || typeof prodCard !== 'function') {
+    $('modal-proc-meta').textContent = '';
+    $('modal-proc-body').innerHTML = '<p class="text-sm text-brand-red py-6 text-center">Não consegui carregar o processo desta ficha agora.</p>';
+    return;
+  }
+  // o card nasce FECHADO na aba Produção; no popup ele só faz sentido aberto
+  if (typeof PROD_ABERTAS !== 'undefined') PROD_ABERTAS.add(id);
+  $('modal-proc-meta').textContent = [f.ref, f.data_entrega ? 'entrega ' + dmy(f.data_entrega) : ''].filter(Boolean).join(' · ');
+  $('modal-proc-body').innerHTML = prodCard(f);
+  // desliga o que não funciona fora da Ficha Técnica, sem esconder (a informação
+  // continua legível — o que some é a falsa promessa de clique).
+  $('modal-proc-body').querySelectorAll('.prod-node, .prod-ajuste, .prod-del, .prod-toggle, .prod-edit').forEach((el) => {
+    el.classList.remove('cursor-pointer');
+    el.classList.add('pointer-events-none', 'opacity-70');
+    el.setAttribute('tabindex', '-1');
+  });
+  if (window.lucide) lucide.createIcons();
+}
+
+function fecharProcesso() { const m = $('modal-proc'); if (m) m.classList.add('hidden'); PROC_FICHA_ID = null; }
+
+/* Excluir a ficha do kanban. Some de TODOS os lugares porque o backend já apaga a ficha
+   e os apontamentos numa transação (plano 197) — aqui basta recarregar o painel. */
+async function excluirDoKanban(id) {
+  if (!id) return;
+  if (!confirm('Excluir esta ficha? Ela sai do kanban, da Ficha Técnica e da produção, junto com os apontamentos dela. Não dá para desfazer.')) return;
+  try {
+    await fetch('api/ficha.php', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id, csrf: window.__CSRF }),
+    }).then((r) => r.json()).then((j) => { if (!j || j.ok === false) throw new Error(j && j.message); });
+  } catch (e) {
+    alert((e && e.message) || 'Não consegui excluir a ficha agora.');
+    return;
+  }
+  fecharProcesso();
+  if (typeof PROD_FICHAS !== 'undefined') PROD_FICHAS = [];   // força recarregar no próximo popup
+  await load();                                               // redesenha o kanban inteiro
+}
+
 // re-anexado a cada render (innerHTML reescreve tudo)
 function bindPeek() {
+  document.querySelectorAll('.pan-proc').forEach((b) => b.addEventListener('click', () => {
+    abrirProcesso(b.dataset.id, b.dataset.titulo);
+  }));
   document.querySelectorAll('.pan-peek').forEach((b) => b.addEventListener('click', () => {
     if (typeof openPeek !== 'function') return;   // app-ficha.js ausente → não quebra
     openPeek(b.dataset.id, { titulo: b.dataset.titulo, meta: b.dataset.meta });
@@ -288,9 +366,19 @@ function drawMapa() {
       // passou a estar escrito no card, junto da data de entrega. A cor continua.
       const cor = o.atrasada ? C.red : PAN_COR[e];
       // na coluna final o que importa é QUANDO concluiu, não o quanto falta
+      /* Plano 230: o número de peças virou o gatilho do popup de PROCESSO (o nome já
+         abria a ficha desde o plano 174 — são dois alvos diferentes de propósito, foi o
+         pedido do operador). `pan-proc` como <button> e não como div clicável: precisa
+         de foco por teclado e de nome acessível, já que é o único caminho para o
+         processo a partir do kanban. */
+      const pecasBtn = (txt) => PODE_FICHA
+        ? `<button type="button" class="pan-proc text-[11px] text-slate-500 tabular-nums mt-0.5 text-left hover:text-brand-blue hover:underline decoration-dotted underline-offset-2 cursor-pointer"
+             data-id="${esc(o.id)}" data-titulo="${esc([o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id)}"
+             title="Ver o processo desta ficha">${txt}</button>`
+        : `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${txt}</p>`;
       const rodape = fim
-        ? `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${o.concluida_em ? 'concluída ' + dmy(o.concluida_em) : 'concluída'} · ${nf(o.feito)} peças</p>`
-        : `<p class="text-[11px] text-slate-500 tabular-nums mt-0.5">${nf(o.feito)} de ${nf(o.meta)} peças</p>
+        ? pecasBtn(`${o.concluida_em ? 'concluída ' + dmy(o.concluida_em) : 'concluída'} · ${nf(o.feito)} peças`)
+        : `${pecasBtn(`${nf(o.feito)} de ${nf(o.meta)} peças`)}
            ${o.entrega ? `<p class="text-[11px] tabular-nums mt-0.5 ${o.atrasada ? 'text-brand-red font-semibold' : 'text-slate-500'}">${o.atrasada ? 'atrasada · entrega ' : 'entrega '}${esc(dmy(o.entrega))}</p>` : ''}
            <div class="h-1 rounded-full overflow-hidden mt-1.5" style="background:rgba(255,255,255,.07)">
              <div class="h-full rounded-full" style="width:${pct}%;background:${cor}"></div>

@@ -145,6 +145,32 @@
     </div>
   </div>
 
+  <?php /* Plano 230 — popup do PROCESSO daquela ficha, aberto pelo "X de Y peças" do
+           kanban. É o espelho da aba Produção: o HTML vem do MESMO `prodCard()` de
+           app-ficha.js (que painel.php já carrega), então as duas telas não podem
+           divergir de aparência com o tempo.
+           Em modo LEITURA de propósito: os controles do card (marcar etapa, ajustar
+           quantidade) chamam `renderProdList()`, que escreve em `#prod-pane` — um
+           elemento que só existe na Ficha Técnica. Ligá-los aqui daria erro silencioso
+           no clique. Quem precisa agir usa o link para a Ficha Técnica no rodapé. */ ?>
+  <div id="modal-proc" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Processo da ficha">
+    <div id="modal-proc-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-2xl p-5 space-y-3 max-h-[88vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="modal-proc-title" class="font-display text-base font-bold text-white truncate">Processo</h3>
+          <p id="modal-proc-meta" class="text-[11px] text-slate-400 truncate"></p>
+        </div>
+        <button type="button" id="modal-proc-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="modal-proc-body" class="overflow-y-auto"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
+        <a id="modal-proc-abrir" href="ficha.php" class="text-[12px] text-brand-blue hover:underline">Abrir na Ficha Técnica para editar →</a>
+        <button type="button" id="modal-proc-del" class="text-[12px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-red cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Excluir esta ficha</button>
+      </div>
+    </div>
+  </div>
+
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
   <script src="app-ficha.js"></script>
