@@ -1,15 +1,34 @@
 <?php
-/* api/users.php — CRUD de usuários (somente admin, com CSRF nas mutações).
-   GET  ?action=list                                  → lista usuários
-   POST {action:'save', csrf, id?, email, name, role, active}
-   POST {action:'delete', csrf, id} */
+/* api/users.php — CRUD de usuários. TUDO aqui é do DONO do painel.
+   GET  ?action=list                                            → só o dono
+   POST {action:'save', csrf, id?, email, name, role, active}   → só o dono
+   POST {action:'delete', csrf, id}                             → só o dono
+
+   Decisão do operador (2026-08-13): a Administração INTEIRA é dele. Para os demais
+   admins a página some do menu e nem abre (inc/guard.php → pode_recurso), e este
+   endpoint, que é a fonte de dados dela, fecha junto — senão a tela sumiria mas os
+   dados continuariam a uma requisição de distância.
+
+   `pode_recurso($me,'admin')` cobre papel E identidade de uma vez: é a MESMA função que
+   guarda a página, então os dois não podem divergir com o tempo. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
 $me = current_user();
-if (!$me)                         json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
+if (!$me)                            json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
 if (!role_can($me['role'], 'admin')) json_out(['ok' => false, 'message' => 'Apenas administradores.'], 403);
+if (!pode_recurso($me, 'admin'))     json_out(['ok' => false, 'message' => 'Área restrita ao dono do painel.'], 403);
 
-$owner = norm_email($GLOBALS['CFG']['OWNER_EMAIL'] ?? '');
+$owner = owner_email();
+
+/* Redundante com a guarda de topo — de propósito. Se um dia o operador quiser devolver a
+   LISTAGEM aos admins (para verem quem tem acesso, sem poder mexer), basta afrouxar lá
+   em cima e as mutações continuam trancadas aqui. Sem estas duas linhas, aquele
+   afrouxamento de uma linha devolveria criar/editar/excluir junto, sem ninguém notar. */
+function exige_dono(array $me): void {
+  if (usuario_eh_dono($me)) return;
+  json_out(['ok' => false,
+            'message' => 'Só o dono do painel pode incluir, alterar ou remover usuários.'], 403);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'list') {
   $rows = db()->query('SELECT id,email,name,role,active,created_at,last_login FROM users ORDER BY
@@ -24,6 +43,7 @@ if (!csrf_check($b['csrf'] ?? '')) json_out(['ok' => false, 'message' => 'Token 
 $action = $b['action'] ?? '';
 
 if ($action === 'save') {
+  exige_dono($me);          // criar E editar — ver a nota do cabeçalho
   $id     = isset($b['id']) ? (int)$b['id'] : 0;
   $email  = norm_email($b['email'] ?? '');
   $name   = trim((string)($b['name'] ?? ''));
@@ -57,6 +77,7 @@ if ($action === 'save') {
 }
 
 if ($action === 'delete') {
+  exige_dono($me);
   $id  = (int)($b['id'] ?? 0);
   $cur = db()->prepare('SELECT email FROM users WHERE id=?'); $cur->execute([$id]); $cur = $cur->fetch();
   if (!$cur) json_out(['ok' => false, 'message' => 'Usuário não encontrado.'], 404);
