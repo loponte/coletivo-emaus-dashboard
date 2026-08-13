@@ -37,6 +37,13 @@ let GA4_SORT = { key: 'views', dir: -1 };   // nasce por visitas, decrescente �
    "clico em Masculino, clico em Básicas" que este plano veio consertar. */
 let GA4_CATS_ABERTO = false;   // Categorias nascem fechadas
 let GA4_TAB_ABERTA = true;     // a tabela de produtos nasce aberta
+/* Plano 228: a tabela paginava nada — renderizava o array inteiro (centenas de linhas
+   numa janela ampla). 20 por página a pedido do operador. `sortRows` continua ordenando
+   o conjunto TODO antes do fatiamento: paginar sobre o já ordenado é o que faz a
+   página 1 ser mesmo o topo do ranking, e não os 20 primeiros que chegaram. */
+const GA4_TAB_PER = 20;
+let GA4_TAB_PAGE  = 1;
+let GA4_CONV_ABERTA = false;   // "Conversões" nasce ENCOLHIDA (plano 228)
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
 // Links pro painel da Loja Integrada (portado de app-loja.js — Planos 029/030). Só linka id numérico.
@@ -1330,6 +1337,15 @@ function drawTrafego() {
     conv_rate: (r) => Number(r.conv_rate) || 0,
     estoque: (r) => Number(r.estoque) || 0,
   });
+  /* Plano 228 — 20 por página. O fatiamento vem DEPOIS do sortRows de propósito: a
+     página 1 tem de ser o topo do ranking, não os 20 primeiros da ordem de chegada.
+     A página é presa ao total porque trocar de categoria ou de janela encolhe a lista:
+     sem isso, quem estava na página 7 de "tudo" e clicava numa subcategoria de 12 itens
+     via uma tabela VAZIA e concluía que o filtro não achou nada. */
+  const gtrafPaginas = Math.max(1, Math.ceil(crossOrd.length / GA4_TAB_PER));
+  const gtrafPage    = Math.min(Math.max(1, GA4_TAB_PAGE), gtrafPaginas);
+  GA4_TAB_PAGE       = gtrafPage;
+  const gtrafPagina  = crossOrd.slice((gtrafPage - 1) * GA4_TAB_PER, gtrafPage * GA4_TAB_PER);
 
   $('ges-body').innerHTML = `
     <!-- o componente não desenha mais ressalva própria (plano 168) — esta tela
@@ -1370,10 +1386,33 @@ function drawTrafego() {
          clique numa subcategoria. Os dois cards de "Conversões" logo abaixo são listas
          CURADAS por regra e ficam vazios numa subcategoria pequena — era isso que fazia
          o clique em "Básicas" parecer não mostrar nada. -->
+    ${/* Plano 228 — "Conversões" SUBIU para cá (antes vinha depois da tabela) e virou
+          um <details> que nasce FECHADO. Motivo do operador: a tabela é longa e as duas
+          listas curadas ficavam no fim da rolagem, onde ninguém as via. Fechada, ela
+          fica visível como título logo no topo e abre quando interessa.
+          "O que fazer" continua onde estava, depois da tabela — foi pedido explícito. */ ''}
+    <details id="gtraf-conv-det" ${GA4_CONV_ABERTA ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões
+        <span class="text-[11px] text-slate-500 font-normal ml-1">muito visto × pouco vendido, e o contrário · listas curadas</span>
+      </summary>
+      <div class="grid md:grid-cols-2 gap-3 mt-3">
+        <div class="card rounded-2xl p-4 min-w-0">
+          <div class="flex items-center gap-2 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 text-brand-amber"></i><h3 class="font-display font-semibold text-white text-sm">Muito visto, pouco vendido</h3></div>
+          <p class="text-[11px] text-slate-500 mb-2">Tráfego alto e quase nenhuma venda → revisar preço, foto ou página. Talvez não valha anúncio.</p>
+          <div>${mv.length ? mv.map((r, i) => trafItem(r, i, C.amber, r.sold ? ('conv ' + r.conv_rate + '%') : 'sem venda')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
+        </div>
+        <div class="card rounded-2xl p-4 min-w-0">
+          <div class="flex items-center gap-2 mb-1"><i data-lucide="rocket" class="w-4 h-4 text-brand-green"></i><h3 class="font-display font-semibold text-white text-sm">Converte bem, pouco visto</h3></div>
+          <p class="text-[11px] text-slate-500 mb-2">Vende bem com pouca visita → dar palco / jogar como anúncio.</p>
+          <div>${bc.length ? bc.map((r, i) => trafItem(r, i, C.green, 'conv ' + r.conv_rate + '%')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
+        </div>
+      </div>
+    </details>
     <details id="gtraf-tab-det" ${GA4_TAB_ABERTA ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
       <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
         <i data-lucide="table" class="w-4 h-4 text-brand-blue"></i>Todos os produtos com tráfego
-        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)}${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · a partir de 30 visitas na janela · clique no cabeçalho para ordenar</span>
+        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)}${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · a partir de 30 visitas na janela · clique no cabeçalho para ordenar${gtrafPaginas > 1 ? ` · página ${gtrafPage} de ${gtrafPaginas}` : ''}</span>
       </summary>
       <div class="mt-3 overflow-x-auto"><table id="gtraf-tab" class="w-full text-sm min-w-[640px]">
         <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
@@ -1384,22 +1423,10 @@ function drawTrafego() {
           ${sortableTh('Conv%', 'conv_rate', GA4_SORT, 'text-right')}
           ${sortableTh('Estoque', 'estoque', GA4_SORT, 'text-right')}
         </tr></thead>
-        <tbody>${crossOrd.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
+        <tbody>${gtrafPagina.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
       </table></div>
+      <div id="gtraf-pager" class="flex flex-wrap items-center gap-1 mt-3">${pagerHtml(gtrafPage, gtrafPaginas, 'gtraf-page')}</div>
     </details>
-    <h3 class="font-display font-semibold text-white text-sm mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões</h3>
-    <div class="grid md:grid-cols-2 gap-3">
-      <div class="card rounded-2xl p-4 min-w-0">
-        <div class="flex items-center gap-2 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 text-brand-amber"></i><h3 class="font-display font-semibold text-white text-sm">Muito visto, pouco vendido</h3></div>
-        <p class="text-[11px] text-slate-500 mb-2">Tráfego alto e quase nenhuma venda → revisar preço, foto ou página. Talvez não valha anúncio.</p>
-        <div>${mv.length ? mv.map((r, i) => trafItem(r, i, C.amber, r.sold ? ('conv ' + r.conv_rate + '%') : 'sem venda')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
-      </div>
-      <div class="card rounded-2xl p-4 min-w-0">
-        <div class="flex items-center gap-2 mb-1"><i data-lucide="rocket" class="w-4 h-4 text-brand-green"></i><h3 class="font-display font-semibold text-white text-sm">Converte bem, pouco visto</h3></div>
-        <p class="text-[11px] text-slate-500 mb-2">Vende bem com pouca visita → dar palco / jogar como anúncio.</p>
-        <div>${bc.length ? bc.map((r, i) => trafItem(r, i, C.green, 'conv ' + r.conv_rate + '%')).join('') : '<p class="text-sm text-slate-500 py-3">Nada nesta janela.</p>'}</div>
-      </div>
-    </div>
     <details open class="card rounded-2xl p-4 mt-3">
       <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
         <i data-lucide="lightbulb" class="w-4 h-4 text-brand-amber"></i>O que fazer
@@ -1430,10 +1457,16 @@ function drawTrafego() {
   document.querySelectorAll('.gtraf-exp').forEach((b) => b.addEventListener('click', () => toggleTrafVariacoes(b)));
   // Ordenação local: só redesenha. Diferente de Clientes (bindSort mais acima nesta
   // mesma tela), que refaz a busca no servidor porque lá a lista é paginada.
-  bindSort($('gtraf-tab'), GA4_SORT, () => drawTrafego());
+  // Plano 228: reordenar VOLTA para a página 1 — sem isso, ordenar por "Vendas" estando
+  // na página 5 mostraria o meio do ranking novo, e o topo (que é o motivo de ordenar)
+  // ficaria escondido.
+  bindSort($('gtraf-tab'), GA4_SORT, () => { GA4_TAB_PAGE = 1; drawTrafego(); });
+  document.querySelectorAll('.gtraf-page[data-page]').forEach((b) =>
+    b.addEventListener('click', () => { GA4_TAB_PAGE = parseInt(b.dataset.page, 10); drawTrafego(); }));
   // 'toggle' é o evento nativo do <details>: guarda aberto/fechado antes do próximo redraw.
   const dCats = $('gtraf-cats-det'); if (dCats) dCats.addEventListener('toggle', () => { GA4_CATS_ABERTO = dCats.open; });
   const dTab = $('gtraf-tab-det'); if (dTab) dTab.addEventListener('toggle', () => { GA4_TAB_ABERTA = dTab.open; });
+  const dConv = $('gtraf-conv-det'); if (dConv) dConv.addEventListener('toggle', () => { GA4_CONV_ABERTA = dConv.open; });
   lucide.createIcons();
 }
 
@@ -1476,6 +1509,11 @@ let PROD_FILTRO = 'todos';
 let PROD_ROWS = [];
 let PROD_OFFSET = 0;    // offset bruto na LI (conta objetos crus, antes do filtro local)
 let PROD_TOTAL = null;  // meta.total_count da LI; null = a API não devolveu meta nesta consulta
+// Plano 228 — paginação numerada no lugar do "Carregar mais".
+let PROD_PER   = 20;    // itens por página (o seletor oferece 20/50/100)
+let PROD_PAGE  = 1;
+let PROD_VISTA = [];    // lista que está na tela: PROD_ROWS, ou o resultado de uma busca
+let PROD_ULTIMO_CHEIO = true;   // último bloco da API veio cheio? (heurística do plano 051)
 
 /* O selo de frescor genérico (frescorBadge) não serve aqui. Ele foi feito para fonte que
    grava o tempo todo — 48h de silêncio ali é alarme. O webhook de produto só dispara quando
@@ -1579,19 +1617,10 @@ function drawContato() {
 
 function drawContPager() {
   const wrap = $('cont-pager'); if (!wrap) return;
-  const pages = Math.max(1, Math.ceil(CONT_TOTAL / CONT_PER));
-  if (pages <= 1) { wrap.innerHTML = ''; return; }
-  const btn = (label, page, on, dis) =>
-    `<button class="cont-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
-  const span = 9;
-  let start = Math.max(1, CONT_PAGE - Math.floor(span / 2));
-  let end = Math.min(pages, start + span);
-  start = Math.max(1, end - span);
-  let html = btn('‹', CONT_PAGE - 1, false, CONT_PAGE === 1);
-  for (let p = start; p <= end; p++) html += btn(String(p), p, p === CONT_PAGE, false);
-  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, CONT_PAGE === pages, false);
-  html += btn('›', CONT_PAGE + 1, false, CONT_PAGE === pages);
-  wrap.innerHTML = html;
+  // Plano 228: o cálculo da janela foi para pagerHtml() (app-shared.js) — era o mesmo
+  // que renderPedidosPager() já fazia em app-loja.js, e mais duas telas passaram a
+  // precisar dele neste plano.
+  wrap.innerHTML = pagerHtml(CONT_PAGE, Math.max(1, Math.ceil(CONT_TOTAL / CONT_PER)), 'cont-page');
   wrap.querySelectorAll('.cont-page[data-page]').forEach((b) =>
     b.addEventListener('click', () => { CONT_PAGE = parseInt(b.dataset.page, 10); fetchContato(); }));
 }
@@ -1657,25 +1686,47 @@ function renderProdutos() {
       <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel da própria LI. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para ver o estoque por tamanho. ⚠️ O estoque vem da Loja Integrada e só muda quando o produto é <b>editado lá</b> — ele <b>não desconta as vendas</b> desde a última edição. Para saber o que saiu, olhe os pedidos.</p>
     </div>
     <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
-    <div class="text-center mt-3"><button id="prod-mais" class="hidden cursor-pointer px-4 py-2 rounded-lg bg-ink-700/60 text-slate-300 hover:text-white text-sm">Carregar mais</button></div>`;
+    ${/* Plano 228: "Carregar mais" virou paginação numerada + itens por página, a pedido
+          do operador ("fica melhor para visualização"). O seletor 20/50/100 é o mesmo
+          componente que app-loja.js já usa em Pedidos e Clientes. */ ''}
+    <div class="flex flex-wrap items-center gap-2 mt-3">
+      <label class="text-xs text-slate-400">por página
+        <select id="prod-per" class="ml-1 min-h-9 bg-ink-700/60 border border-line rounded-lg px-2 py-1 text-sm text-white cursor-pointer">
+          ${[20, 50, 100].map((n) => `<option value="${n}"${n === PROD_PER ? ' selected' : ''}>${n}</option>`).join('')}
+        </select>
+      </label>
+      <span id="prod-contagem" class="text-[11px] text-slate-500"></span>
+      <div id="prod-pager" class="flex flex-wrap items-center gap-1 ml-auto"></div>
+    </div>`;
   document.querySelectorAll('.pf-btn').forEach((b) => b.addEventListener('click', () => {
     PROD_FILTRO = b.dataset.f;
     document.querySelectorAll('.pf-btn').forEach((x) => { const on = x.dataset.f === PROD_FILTRO; x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on); });
     carregarProdutos(true);
   }));
   $('prod-recarregar').addEventListener('click', () => carregarProdutos(true));
-  $('prod-mais').addEventListener('click', () => carregarProdutos(false));
+  $('prod-per').addEventListener('change', (e) => {
+    PROD_PER = parseInt(e.target.value, 10) || 20;
+    PROD_PAGE = 1;                       // trocar o tamanho da página invalida o número dela
+    drawProdutos(PROD_VISTA);
+  });
   $('prod-busca').addEventListener('input', () => {
     const q = $('prod-busca').value.trim();
+    PROD_PAGE = 1;                       // busca nova começa da 1ª página
     drawProdutos(q ? buscarIndice(q).map(idxToProdutoRow) : PROD_ROWS);
   });
   $('prod-busca').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscaProdutoSku($('prod-busca').value.trim()); });
   carregarProdutos(true);
 }
 
+/* Plano 228 — true enquanto a API ainda tem produto para dar.
+   Sem meta.total_count: heurística — última página cheia sugere que há mais (plano 051). */
+function produtosTemMais() {
+  return PROD_TOTAL != null ? PROD_OFFSET < PROD_TOTAL : PROD_ULTIMO_CHEIO;
+}
+
 // carrega principais ao vivo, paginando por offset. reset=true zera e busca a 1ª página.
 async function carregarProdutos(reset) {
-  if (reset) { PROD_ROWS = []; PROD_OFFSET = 0; PROD_TOTAL = null; }
+  if (reset) { PROD_ROWS = []; PROD_OFFSET = 0; PROD_TOTAL = null; PROD_PAGE = 1; PROD_ULTIMO_CHEIO = true; }
   if (reset) $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
   const limit = 80;
   let path = `produto/?limit=${limit}&offset=${PROD_OFFSET}`;
@@ -1686,14 +1737,29 @@ async function carregarProdutos(reset) {
   const meta = j && j.data && j.data.meta;
   if (meta && typeof meta.total_count === 'number') PROD_TOTAL = meta.total_count;
   PROD_OFFSET += objs.length;
+  PROD_ULTIMO_CHEIO = objs.length === limit;
   // só produtos principais: normal + pai (atributo). Esconde filhos (atributo_opcao) e removidos (lixeira).
   const novos = objs.filter((o) => o.tipo !== 'atributo_opcao' && !o.removido)
     .map((o) => ({ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }));
   PROD_ROWS = reset ? novos : PROD_ROWS.concat(novos);
   drawProdutos(PROD_ROWS);
-  // sem meta.total_count: heurística — página cheia sugere que ainda há mais (Plano 051)
-  const podeMais = PROD_TOTAL != null ? PROD_OFFSET < PROD_TOTAL : objs.length === limit;
-  $('prod-mais').classList.toggle('hidden', !podeMais);
+}
+
+/* Plano 228 — busca da API até cobrir a página pedida, ou até a API acabar.
+   Por que não paginar direto na API com limit/offset: o filtro de variações e removidos
+   roda DEPOIS do fetch, então um bloco de 20 da API pode virar 6 na tela — as páginas
+   sairiam de tamanhos diferentes e o total de páginas mentiria. Buscando em blocos de 80
+   e fatiando o resultado JÁ FILTRADO, toda página tem o tamanho que promete.
+   O laço tem trava dupla: pára quando a API se esgota e quando um ciclo não acrescenta
+   nada, para uma API que devolva sempre a mesma coisa não virar laço infinito. */
+async function garantirProdutosAte(page) {
+  let guarda = 0;
+  while (PROD_ROWS.length < page * PROD_PER && produtosTemMais() && guarda < 40) {
+    const antes = PROD_ROWS.length;
+    await carregarProdutos(false);
+    if (PROD_ROWS.length === antes) break;
+    guarda++;
+  }
 }
 
 async function buscaProdutoSku(q) {
@@ -1711,7 +1777,43 @@ async function buscaProdutoSku(q) {
 
 function drawProdutos(rows) {
   const list = $('prod-list');
-  if (!rows.length) { list.innerHTML = '<p class="text-sm text-slate-500 p-3">Nenhum produto no filtro.</p>'; return; }
+  /* Plano 228: guarda a lista corrente para o seletor de "por página" e o pager
+     poderem redesenhar sem refazer a busca — `rows` tanto pode ser o catálogo
+     (PROD_ROWS) quanto o resultado de uma busca por nome. */
+  PROD_VISTA = rows;
+  const pager = $('prod-pager'), cont = $('prod-contagem');
+  if (!rows.length) {
+    list.innerHTML = '<p class="text-sm text-slate-500 p-3">Nenhum produto no filtro.</p>';
+    if (pager) pager.innerHTML = '';
+    if (cont) cont.textContent = '';
+    return;
+  }
+  /* Só sabemos o total de páginas do que já foi carregado. Enquanto a API tiver mais,
+     o número é um piso — por isso o "+" na contagem, em vez de fingir um total exato. */
+  const paginas = Math.max(1, Math.ceil(rows.length / PROD_PER));
+  const page    = Math.min(Math.max(1, PROD_PAGE), paginas);
+  PROD_PAGE     = page;
+  const ini     = (page - 1) * PROD_PER;
+  rows          = rows.slice(ini, ini + PROD_PER);
+
+  if (cont) {
+    const daBusca = PROD_VISTA !== PROD_ROWS;
+    cont.textContent = `${ini + 1}–${ini + rows.length} de ${nBR(PROD_VISTA.length)}${(!daBusca && produtosTemMais()) ? '+' : ''}`;
+  }
+  if (pager) {
+    pager.innerHTML = pagerHtml(page, paginas + ((PROD_VISTA === PROD_ROWS && produtosTemMais()) ? 1 : 0), 'prod-page');
+    pager.querySelectorAll('.prod-page[data-page]').forEach((b) => b.addEventListener('click', async () => {
+      const p = parseInt(b.dataset.page, 10);
+      PROD_PAGE = p;
+      // a página pedida pode estar além do que já veio da API — busca o que faltar
+      if (PROD_VISTA === PROD_ROWS && p * PROD_PER > PROD_ROWS.length && produtosTemMais()) {
+        b.textContent = '…';
+        await garantirProdutosAte(p);
+        return;                      // carregarProdutos já redesenha
+      }
+      drawProdutos(PROD_VISTA);
+    }));
+  }
   list.innerHTML = rows.map((p, i) => `
     <div class="prod-parent border-b border-line" data-sku="${esc(p.sku)}" data-i="${i}">
       <div class="flex items-center gap-3 py-3 px-2">
