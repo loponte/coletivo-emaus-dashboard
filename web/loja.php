@@ -22,7 +22,7 @@
 
     <!-- ===== SIDEBAR ===== -->
     <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen">
-      <div class="flex items-center gap-3 px-6 h-20">
+      <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 px-6 h-20 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
           <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
         </div>
@@ -30,7 +30,7 @@
           <p class="font-display font-bold text-white leading-tight">Emaús</p>
           <p class="text-xs text-slate-400 leading-tight">Loja Integrada</p>
         </div>
-      </div>
+      </a>
       <div class="px-3 pt-4 pb-2">
         <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
         <nav class="space-y-1 text-sm" id="topnav"></nav>
@@ -49,13 +49,13 @@
             <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
               <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
-            <div class="lg:hidden flex items-center gap-2 min-w-0">
+            <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="lg:hidden flex items-center gap-2 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
               <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-7 h-7 object-contain shrink-0" />
               <div class="leading-tight min-w-0">
                 <p class="font-display font-bold text-white text-sm leading-tight truncate">Emaús</p>
                 <p class="text-[10px] text-slate-400 leading-tight">Loja Integrada</p>
               </div>
-            </div>
+            </a>
             <div class="min-w-0 hidden lg:block">
               <h1 class="font-display text-2xl font-bold text-white">Loja Integrada</h1>
               <p class="text-xs text-slate-400" id="updated-at">Carregando…</p>
@@ -99,6 +99,7 @@
     <div id="drawer-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
     <aside id="drawer-panel" class="lg-strong absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
       <div class="flex items-center gap-3 mb-5">
+        <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 rounded-lg">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0">
           <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
         </div>
@@ -106,6 +107,7 @@
           <p class="font-display font-bold text-white">Emaús</p>
           <p class="text-xs text-slate-400">Loja Integrada</p>
         </div>
+        </a>
         <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white" aria-label="Fechar menu">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
