@@ -117,6 +117,65 @@ if (!empty($_GET['locais'])) {
   exit;
 }
 
+/* Plano 222: ficha de UM cliente, sob demanda. Os campos de contato (telefone,
+   endereço, CPF/CNPJ) NÃO entram no $selectCols da listagem de propósito: lá eles
+   viajariam para 50 clientes por página, em toda tela, mesmo sem ninguém abrir
+   ficha nenhuma. Dado pessoal se busca quando se vai usar.
+
+   Papel: só admin/loja podem ver — mesma regra que já valia para o ícone que
+   abria o cliente na Loja Integrada (era `podeLinkLI`, app-gestao.js:733).
+   Checar aqui é obrigatório: o front já esconde o botão, mas controle só no
+   front não é controle.
+
+   Sem :de/:ate de propósito — a ficha é o histórico COMPLETO do cliente, mesmo
+   idioma do modo `pedidos_de` acima (linha 33): é o mesmo "história inteira,
+   não a janela filtrada" que aquele bloco já documenta. */
+if (isset($_GET['ficha'])) {
+  if (!in_array($u['role'], ['admin', 'loja'], true)) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+  if (!preg_match('/^[1-9]\d*$/', (string)$_GET['ficha'])) { http_response_code(400); exit('{"ok":false,"error":"id invalido"}'); }
+  $fichaId = (int) $_GET['ficha'];
+  $minPecasFicha = ATACADO_MIN_PECAS_PEDIDO;   // constante -> variável: só variável interpola em string com aspas duplas
+
+  // Mesmos CTEs `agg`/`pecas` da listagem (linhas ~165-201), restritos a UM
+  // cliente via `WHERE c.id = :cid` — o total_gasto/total_pedidos da ficha nunca
+  // diverge do da linha da tabela. Mesmo critério `cancelado = 0` da listagem
+  // (⚠️ divergência consciente documentada acima — NÃO trocar por PEDIDO_PAGO_SQL).
+  $fSql = "
+    WITH agg AS (
+      SELECT p.cliente_id AS cid, COUNT(*) AS total_pedidos, SUM(p.valor_total) AS total_gasto,
+             MAX(p.data_criacao) AS ultima_compra
+      FROM pedidos p WHERE p.cancelado = 0 AND p.cliente_id = :cid GROUP BY p.cliente_id
+    ),
+    pecas AS (
+      SELECT por_pedido.cliente_id AS cid, MAX(por_pedido.pecas_no_pedido) AS max_pecas_pedido
+      FROM (
+        SELECT p.cliente_id, p.numero, SUM(i.quantidade) AS pecas_no_pedido
+        FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+        WHERE p.cancelado = 0 AND p.cliente_id = :cid GROUP BY p.numero
+      ) AS por_pedido GROUP BY por_pedido.cliente_id
+    )
+    SELECT c.id AS cliente_id, c.nome, c.email, c.telefone, c.endereco, c.bairro,
+           c.cidade, c.estado, c.cep, c.tipo, c.cpf, c.cnpj, c.razao_social,
+           c.data_criacao, c.data_criacao AS cliente_desde,
+           (c.tipo = 'PJ') AS pessoa_juridica,
+           (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecasFicha}) AS atacado,
+           COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
+           COALESCE(agg.total_pedidos, 0) AS total_pedidos,
+           COALESCE(agg.total_gasto, 0.0) AS total_gasto,
+           agg.ultima_compra,
+           CASE WHEN agg.ultima_compra IS NULL THEN NULL
+                ELSE CAST(julianday('now') - julianday(agg.ultima_compra) AS INTEGER) END AS dias_sem_comprar
+    FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id
+    WHERE c.id = :cid
+  ";
+  $fSt = $pdo->prepare($fSql);
+  $fSt->bindValue(':cid', $fichaId, PDO::PARAM_INT);
+  $fSt->execute();
+  $cliente = $fSt->fetch();
+  if (!$cliente) { http_response_code(404); exit('{"ok":false,"error":"nao encontrado"}'); }
+  json_out(['ok' => true, 'cliente' => $cliente]);
+}
+
 /* Plano 186 — validações do recorte geográfico da LISTA (passo 2). `cidade` é
    texto livre (acento, espaço, hífen) então não dá para validar por regex
    estreita — vai sempre por bindValue, nunca concatenada. Mesmo tratamento que

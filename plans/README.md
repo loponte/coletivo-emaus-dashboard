@@ -24,7 +24,7 @@ Metas, Processos e performance.
 | 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | TODO |
 | 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO (whitelist testado c/ injeção; 100 linhas = 0,126s, sem custo; navegador não verificado) |
 | 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO (código; `test-metas-config.sh` verde; navegador não verificado) |
-| 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | TODO |
+| 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | FEITO (16/16 no teste novo, 403 do servidor provado; navegador não verificado) |
 | 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | TODO |
 | 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | TODO |
 | 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | FEITO (cache+timeout no proxy; N+1 do front NÃO atacado — pendente; navegador não verificado — sem acesso) |

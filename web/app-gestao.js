@@ -41,8 +41,10 @@ const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carreg
 
 // Links pro painel da Loja Integrada (portado de app-loja.js — Planos 029/030). Só linka id numérico.
 const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
-const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id}/detalhar` : null;
-const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
+/* Plano 222: `cliUrl`/`liLink` saíram daqui — o único uso era o ícone que abria o
+   CLIENTE no admin da LI, e ele agora abre a ficha local (fichaDe/abreFichaCliente).
+   `LI_BASE` fica: a aba Produtos ainda linka o produto no admin (linha ~231).
+   app-loja.js tem cópia própria dos dois helpers — remover aqui não o afeta. */
 
 // Plano 220: tipoTag/diasTxt saíram de dentro de drawClientesTable() pro escopo do
 // módulo — o ranking "quem mais gastou" (fetchTop20) reusa a MESMA cópia, pra
@@ -58,6 +60,110 @@ const tipoTag = (c) => {
     : gesTag('Varejo', C.slate);
   return tag + (pj ? ' ' + pj : '');
 };
+
+/* Plano 222: ficha do cliente em modal. Criada aqui no escopo do módulo — não
+   dentro de drawClientesTable() — porque três telas a usam: Clientes & Vendas,
+   Sugestões de WhatsApp e Leads. Busca sob demanda (api clientes.php?ficha=<id>):
+   dado pessoal não viaja em listagem. */
+const CLI_FICHA_CACHE = {};   // id -> objeto; evita rebuscar ao reabrir na mesma sessão
+
+/* Só dígitos + 55 na frente. O banco guarda sem máscara (medido: 47.424 com 11
+   dígitos, 1.729 com 10), mas normalizar é barato e cobre o registro sujo. */
+function waLink(tel) {
+  const d = String(tel || '').replace(/\D/g, '');
+  if (d.length < 10) return null;                 // sem DDD não dá para montar link
+  return 'https://wa.me/55' + d;
+}
+
+let CLI_FICHA_ESC_HANDLER = null;   // listener de Esc do modal aberto — precisa ser removido ao fechar
+function fechaFichaCliente() {
+  const el = $('cli-ficha-modal');
+  if (el) el.remove();
+  if (CLI_FICHA_ESC_HANDLER) { document.removeEventListener('keydown', CLI_FICHA_ESC_HANDLER); CLI_FICHA_ESC_HANDLER = null; }
+}
+
+function fichaClienteHtml(c) {
+  const endereco = [c.endereco, c.bairro].filter(Boolean).join(', ');
+  const localidade = [c.cidade, c.estado].filter(Boolean).join(' / ');
+  const wa = waLink(c.telefone);
+  const campo = (rot, val) => `<div><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-200 break-words">${val}</div></div>`;
+  return `
+    <div class="flex items-start justify-between gap-3 mb-3">
+      <div class="min-w-0">
+        <h2 class="text-lg font-semibold text-white break-words">${esc(c.nome || '—')}</h2>
+        <div class="mt-1">${tipoTag(c)}</div>
+      </div>
+      <button type="button" id="cli-ficha-fechar" class="shrink-0 p-1 rounded hover:bg-ink-700/60" aria-label="Fechar ficha"><i data-lucide="x" class="w-5 h-5 text-slate-400"></i></button>
+    </div>
+    <div class="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+      ${campo('E-mail', esc(c.email || '—'))}
+      ${campo('Telefone', esc(c.telefone || '—'))}
+      ${campo('Endereço', esc(endereco || '—'))}
+      ${campo('Cidade/UF', esc(localidade || '—'))}
+      ${campo('CEP', esc(c.cep || '—'))}
+      ${c.cpf ? campo('CPF', esc(c.cpf)) : ''}
+      ${c.cnpj ? campo('CNPJ', esc(c.cnpj)) : ''}
+      ${c.razao_social ? campo('Razão social', esc(c.razao_social)) : ''}
+      ${campo('Cliente desde', dmy(c.cliente_desde))}
+      ${campo('Pedidos', nf(c.total_pedidos))}
+      ${campo('Total gasto', brl(c.total_gasto))}
+      ${campo('Última compra', dmy(c.ultima_compra))}
+      ${campo('Sem comprar', diasTxt(c))}
+    </div>
+    <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-line">
+      ${wa
+        ? `<a href="${wa}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>`
+        : `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed" title="sem telefone cadastrado"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp indisponível</span>`}
+      ${c.email
+        ? `<a href="mailto:${esc(c.email)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="mail" class="w-4 h-4"></i> E-mail</a>`
+        : ''}
+      ${c.telefone
+        ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
+        : ''}
+    </div>`;
+}
+
+/* Abre a ficha do cliente `id` num modal (fecha com ✕, clique no fundo ou Esc —
+   nunca alert()/confirm()). Chamada pelo ícone da tabela (Passo 4) e, nos
+   próximos planos, pelas abas de Sugestões/Leads. */
+async function abreFichaCliente(id) {
+  const cid = Number(id);
+  if (!cid) return;
+  fechaFichaCliente();   // não empilha modal se já tinha um aberto
+  const shell = document.createElement('div');
+  shell.id = 'cli-ficha-modal';
+  shell.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4';
+  shell.setAttribute('role', 'dialog');
+  shell.setAttribute('aria-modal', 'true');
+  shell.innerHTML = `<div id="cli-ficha-box" class="bg-ink-800 border border-line rounded-xl p-4 w-full max-w-md max-h-[85vh] overflow-y-auto"><p class="text-sm text-slate-400 py-6 text-center">Carregando…</p></div>`;
+  document.body.appendChild(shell);
+  shell.addEventListener('click', (e) => { if (e.target === shell) fechaFichaCliente(); });
+  CLI_FICHA_ESC_HANDLER = (e) => { if (e.key === 'Escape') fechaFichaCliente(); };
+  document.addEventListener('keydown', CLI_FICHA_ESC_HANDLER);
+
+  let c = CLI_FICHA_CACHE[cid];
+  if (!c) {
+    const j = await fetch('api/clientes.php?ficha=' + cid, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    if (!$('cli-ficha-modal')) return;   // fechado enquanto a busca corria
+    if (!j || j.ok === false) {
+      const box = $('cli-ficha-box');
+      if (box) box.innerHTML = '<p class="text-sm text-brand-red py-6 text-center">Não consegui carregar a ficha deste cliente agora.</p>';
+      return;
+    }
+    c = j.cliente;
+    CLI_FICHA_CACHE[cid] = c;
+  }
+  const box = $('cli-ficha-box');
+  if (!box) return;   // modal fechado enquanto a busca corria
+  box.innerHTML = fichaClienteHtml(c);
+  lucide.createIcons();
+  const fechar = $('cli-ficha-fechar');
+  if (fechar) { fechar.addEventListener('click', fechaFichaCliente); fechar.focus(); }
+  const copiar = $('cli-ficha-copiar');
+  if (copiar) copiar.addEventListener('click', () => {
+    (navigator.clipboard?.writeText(copiar.dataset.tel) || Promise.reject()).then(() => flash(copiar, true)).catch(() => {});
+  });
+}
 
 /* ---------- helpers ---------- */
 // gesTag foi para app-shared.js no plano 159: passou a ser usado por duas telas
@@ -730,14 +836,17 @@ function drawClientesTable(estado) {
   if (CLI_LOADING && !CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
   if (!CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Nenhum cliente no filtro.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
 
-  const podeLinkLI = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // só quem já acessa a LI de verdade
+  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // mesma regra que já valia para o link da LI
   // tipoTag/diasTxt agora são módulo (Plano 220) — mesma cópia usada pelo ranking "quem mais gastou".
   // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
-  const liDe = (c) => {
-    const cu = cliUrl(c.cliente_id);
-    return (podeLinkLI && cu) ? ' ' + liLink(cu, '<i data-lucide="external-link" class="w-3 h-3 inline text-slate-600 hover:text-brand-cyan"></i>') : '';
-  };
+  /* Plano 222: este ícone abria o cliente no admin da Loja Integrada. Agora abre a
+     ficha AQUI — os dados (telefone, endereço) já estão no nosso banco, e sair do
+     painel para ver um telefone era o pedido do operador em 2026-08-12.
+     A regra de papel é a mesma de antes (admin/loja) e o backend também a checa. */
+  const fichaDe = (c) => podeVerFicha
+    ? ` <button type="button" class="cli-ficha p-0.5 align-middle cursor-pointer" data-cid="${c.cliente_id}" aria-label="Ver ficha de ${esc(c.nome || 'cliente')}" title="Ver ficha do cliente"><i data-lucide="id-card" class="w-3.5 h-3.5 inline text-slate-600 hover:text-brand-cyan"></i></button>`
+    : '';
   // desktop: tabela (hidden md:table) — 1 linha por cliente, drilldown em <tr> extra
   /* Plano 204: LOCAL vem da ENTREGA mais recente da janela (local_cidade/local_estado),
      não do cadastro (c.cidade). O filtro por cidade casa `pedidos.cidade`; mostrar o
@@ -746,7 +855,7 @@ function drawClientesTable(estado) {
      Com a entrega, a divergência medida é ZERO. */
   const body = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
-    const li = liDe(c);
+    const li = fichaDe(c);
     const main = `<tr class="cli-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
       <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li}<br><span class="text-[11px] text-slate-500">${esc(c.email || '')}</span></div></td>
       <td class="py-2 pr-4">${tipoTag(c)}</td>
@@ -762,7 +871,7 @@ function drawClientesTable(estado) {
   const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
   const cards = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
-    const li = liDe(c);
+    const li = fichaDe(c);
     const card = `<div class="cli-row cursor-pointer rounded-xl border p-3 ${aberto ? 'border-brand-blue/40 bg-ink-700/20 rounded-b-none' : 'border-line'}" data-cid="${c.cliente_id}">
       <div class="flex items-start gap-2">
         <i data-lucide="chevron-right" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
@@ -802,8 +911,15 @@ function drawClientesTable(estado) {
   // reunião 2026-07-08: clicar no NOME abre o espelho local, nunca a Loja
   // Integrada). Mesmo idioma de `e.target.closest('a')` que o Plano 030 já
   // usava pra não interceptar o link quando existe.
+  /* Plano 222: o ícone da ficha vive DENTRO da linha do cliente, e a linha expande o
+     drilldown no clique. Sem stopPropagation o clique faria as duas coisas: abriria a
+     ficha E expandiria a linha. Mesmo idioma do `.ped-row` logo abaixo. */
+  tbl.querySelectorAll('.cli-ficha').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    abreFichaCliente(b.dataset.cid);
+  }));
   tbl.querySelectorAll('.cli-row').forEach((tr) => tr.addEventListener('click', (e) => {
-    if (e.target.closest('a')) return;
+    if (e.target.closest('a') || e.target.closest('.cli-ficha')) return;
     const cid = Number(tr.dataset.cid);
     const abrindo = CLI_EXPANDED !== cid;
     CLI_EXPANDED = abrindo ? cid : null;
