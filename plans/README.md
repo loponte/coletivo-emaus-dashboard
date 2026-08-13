@@ -9,6 +9,191 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 217-227 — Gestão, Tráfego×Vendas, Relatórios e Kanban (2026-08-12)
+
+Escritos contra o commit `37250c4`. Origem: o operador mandou 14 pedidos em
+texto corrido + 3 prints anotados, cobrindo Gestão, Tráfego×Vendas, Relatórios,
+Metas, Processos e performance.
+
+### Ordem de execução
+
+| Plano | Título | P | Esforço | Depende de | Status |
+|---|---|---|---|---|---|
+| 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO ✅ navegador: clicar em "Basicas" mostra os 6 produtos (era o bug B1); acordeão sobrevive ao redraw. Ajuste extra: cabeçalho numérico alinhado ao número |
+| 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | FEITO ✅ navegador: Produtos ordena 39/48/68 com ↑↓ no cabeçalho |
+| 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | FEITO ✅ navegador: nasce vazio, carrega os 5 estados só ao abrir |
+| 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO ✅ navegador: "Top 100 de varejo", nenhum resquício de "Top 20" na tela |
+| 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO ✅ navegador: a página não contém mais "Top clientes" |
+| 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | FEITO ✅ navegador: o ícone abre o modal com WhatsApp/e-mail e NÃO expande a linha junto |
+| 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | FEITO ✅ navegador: aba na sidebar, ranqueada por valor, filtros de faixa, modal reusado |
+| 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | FEITO ✅ navegador + API: 28 leads, e quem cancelou MAS comprou fica fora |
+| 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | FEITO ✅ N+1 do front FECHADO: as 2 leituras de cada variação saem juntas. Medido com fetch real, 7 variações: 3.933ms → 2.054ms, mesmas 14 requisições |
+| 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | FEITO ✅ aviso do QR ENTREGUE — e o avanço automático **não disparava pelo QR** (ver abaixo). test-op-qr 22/22, 4 casos novos provados por mutação |
+| 227 | As três tabelas fora do padrão adotam a fonte de Clientes | P3 | S | — | FEITO ✅ navegador: Processos e Administração com o cabeçalho no padrão |
+
+Status: TODO | EM ANDAMENTO | FEITO | BLOQUEADO (com motivo) | REJEITADO (com motivo)
+
+### 🔴 O que a verificação em navegador pegou (2026-08-13)
+
+**O plano 226 estava inerte no caminho real.** A tela do QR chama `confirmar` ANTES
+de `apontar`, e o `confirmar` marcava a etapa como `done` com qualquer quantidade —
+então o avanço automático encontrava a etapa já concluída e a guarda de idempotência
+devolvia `null`. Provado na tela: **1 peça de 39 fechava o Corte**, e a auditoria não
+tinha nenhuma linha `op_avanco_auto`. O aviso do Passo 4 nunca apareceria.
+
+Decisão do operador (2026-08-13): numa ficha **com grade**, confirmar registra a
+passagem sem concluir; quem conclui é bater a meta. Duas saídas ficam abertas de
+propósito — a etapa **final** continua concluindo na confirmação (sem isso a ficha
+nunca fecharia) e a ficha **sem grade** também, porque nela não existe meta declarada.
+
+Nenhum dos testes existentes cobria isso (as fixtures não tinham grade). Os 4 casos
+novos em `test-op-qr.sh` foram provados por mutação: forçando `$conclui = true`,
+4 checks caem — inclusive `avancou_para` voltando a `null`.
+
+### Dependências que importam
+
+- **222 antes de 223 e 224.** Os três mostram os mesmos dados de cliente; o 222
+  cria o endpoint `?ficha=<id>` e o modal `abreFichaCliente()` que os outros
+  dois reusam. Fazer fora de ordem significa escrever o mesmo componente três
+  vezes — e três cópias divergem.
+- **220 antes de 219** (recomendado, não obrigatório): assim nunca existe uma
+  janela em que o operador fica sem nenhuma lista de "quem mais gastou".
+- **217 e 227 não se cruzam**: o 217 corrige a fonte da tabela do Tráfego
+  (`app-gestao.js`), o 227 corrige as demais (`app-painel.js`, `admin.php`).
+- **223 e 224 tocam os mesmos 3 arquivos** (`roles.php`, `app-gestao.js`,
+  `api/clientes.php`). Se forem executados em paralelo, vão conflitar — rode em
+  sequência, ou dê worktrees isolados e reconcilie na integração.
+
+### Os três defeitos com causa raiz medida (não são pedidos de feature)
+
+| # | Sintoma relatado | Causa raiz, lida no código |
+|---|---|---|
+| B1 | "Clico em Básicas, cria o filtro mas não aparece nada, só o texto do produto de maior conversão" | A tabela com todos os produtos **já existe e já é filtrada** (`app-gestao.js:1183-1189`, `cross` filtrado por `inCat` na :1090) — mas está num `<details>` **sem `open`**, no rodapé. Os dois cards acima são listas **curadas** e ficam vazios numa subcategoria pequena. Nada estava faltando: estava fechado. |
+| B2 | "Usar esse estilo de fonte, porque lá está em bold" | O `<th>` da tabela do Tráfego (`app-gestao.js:1186`) não declara peso, e o padrão do navegador para `<th>` é **bold**. As tabelas padronizadas usam `font-medium`. |
+| B3 | "Lugares que abrem o estoque estão demorando muito" | `1 + 2N` chamadas à LI por produto expandido (7 tamanhos = **15**), em 3 camadas sequenciais, com `cache: 'no-store'` no front (`app-gestao.js:70`) **e** `Cache-Control: no-store` no proxy (`loja_proxy.php:6`), e `CURLOPT_TIMEOUT => 30` sem `CONNECTTIMEOUT` (`loja_client.php:22`). |
+
+### Decisões do operador (2026-08-12)
+
+1. **Kanban: avança e não volta.** Ao bater a meta a ficha vai para o próximo
+   setor com 0; se corrigirem para menos depois, ela **permanece** lá. Motivo:
+   ficha pulando sozinha entre colunas a cada correção de digitação é pior que
+   uma correção manual ocasional.
+2. **Leads = quem nunca converteu.** Cliente com pedido cancelado que **também**
+   já comprou não entra — é cliente, e aparece em Clientes & Vendas. É o que
+   mantém a lista acionável.
+3. **Ordenação: manter os 3 estados** (1º decrescente → 2º crescente → 3º limpa),
+   como a tabela de Clientes já faz. Não reduzir para 2.
+4. **Top 100 continua histórico**, ignorando o filtro de período, com o aviso
+   que já existe na tela.
+5. **Sugestões de WhatsApp: lista ranqueada por valor + recência**, com filtro de
+   faixa, **50 por página, sem teto**.
+
+### Os números que moldaram os planos (medidos no banco em 2026-08-12)
+
+Base: 49.324 clientes, 70.688 pedidos, 17.455 cancelados.
+
+- **8.615** clientes sem nenhum pedido → aba Leads / "Apenas Cadastro"
+- **5.223** clientes com pedido **só** cancelado → Leads / "Clientes Cancelados"
+- **99,7%** dos clientes têm telefone e endereço no banco (49.154 de 49.324), e
+  o telefone está **sem máscara** → o link `wa.me` é viável
+- **34.465 de 35.486 compradores (97%) não compram há 90+ dias** → é por isso
+  que a aba de Sugestões **ranqueia** em vez de só filtrar. A lista útil está
+  entre 90 e 365 dias (~3.400 pessoas); acima de 2 anos são 26.054.
+- Só **1 das 19 tabelas** do site tinha ordenação clicável, embora o helper
+  (`app-shared.js:213-239`) já esteja carregado em todas as 10 páginas.
+- **14 das 19 tabelas** já seguem o padrão de fonte de Clientes & Vendas.
+
+### Armadilhas que os planos desarmam (verificadas uma a uma)
+
+Cada critério de verificação foi **rodado contra o código atual** antes de
+entrar no plano. Quatro estavam errados e teriam feito o executor estragar
+código fora do escopo:
+
+- `grep -c` conta **linhas**, não ocorrências: `sortableTh(` aparece 4 vezes em
+  3 linhas. Onde a contagem importa, os planos mandam `grep -o … | wc -l`.
+- `tracking-wider` existe em **3** lugares de `app-gestao.js` (só 1 é a tabela;
+  2 são rótulos de Processos) e em **4** de `app-painel.js` (só 2 são
+  cabeçalhos). Um critério "→ 0" teria mandado apagar código fora do escopo.
+- `grep -c "tracking-wide"` casa `tracking-wide**r**` por substring — os planos
+  usam `grep -cw`.
+- O id `sec-top` existe em `index.php` e `app-organico.js` ("Top conteúdos" do
+  Orgânico), sem relação com Metas — uma busca cruzada por ele faria o executor
+  parar à toa.
+
+### Validação feita depois de escrever (2026-08-12)
+
+Os planos foram revalidados contra o código e o banco antes de ficarem prontos.
+O que a validação mudou:
+
+- **As queries de Leads e Sugestões foram escritas e MEDIDAS**, não só descritas.
+  Ambas em **50 ms a quente** (3 execuções), com plano de execução limpo. As
+  queries validadas estão **dentro dos planos 223 e 224** — o executor começa
+  delas em vez de inventar.
+- 🔴 **Um STOP condition meu estava perigoso**: eu mandava parar se
+  `idx_pedidos_cancelado` aparecesse no `EXPLAIN QUERY PLAN`. Ele **aparece** na
+  query de Sugestões — e ainda assim ela roda em 50 ms, porque está num
+  CO-ROUTINE, não numa subquery correlacionada. O critério faria o executor
+  parar à toa. Corrigido nos dois planos com a distinção explícita:
+  **`CORRELATED` é o que importa, não o nome do índice.**
+- **Baselines confirmados verdes** antes do plano 226 (o de maior risco):
+  `test-etapas-da-ficha.sh` → 10/10, `test-conta-etapa.sh` → 14/14.
+- 🔴 **"Todos os produtos" não é o catálogo inteiro.** O `cross` que alimenta a
+  tabela do Tráfego tem corte de **`min_views: 30`** (medido em `ga4.json`:
+  `cortes.min_views = 30`, 199 produtos, o menor com exatamente 30 visitas). Uma
+  peça com 12 visitas **não aparece** — de propósito, porque conversão sobre 12
+  visitas é ruído. O plano 217 foi corrigido para o rótulo dizer "com tráfego ·
+  a partir de 30 visitas", senão o operador procuraria uma peça, não acharia, e
+  concluiria que a tela quebrou. Isso importa mais agora que as Categorias
+  nascem fechadas: o parágrafo que explicava o corte sai de vista.
+- **Confirmado que as datas de Relatórios vêm em ISO** (`yyyy-mm-dd`, via
+  `substr(data_criacao,1,10)` em `relatorios_loja.php:69,145-146`) — é o que
+  torna válida a regra do plano 218 de ordenar pelo valor cru e nunca pelo
+  texto já formatado por `dmy()`.
+- 🔴 **O plano 227 estava inflado — e foi reduzido.** Eu supus que as três
+  tabelas fora do padrão herdavam o **bold** do navegador. Verificado
+  `<th>` por `<th>`: **as três já têm `font-medium`**
+  (`app-painel.js:201-203` e `:344-346`, `admin.php:78-82`). **A única tabela
+  realmente em negrito no site é a do Tráfego×Vendas**, e ela é do **plano 217**.
+  O que sobra no 227 são divergências sutis — `tracking-wider` (0,05em) contra
+  `tracking-wide` (0,025em) no Processos, e falta de
+  `text-[11px] uppercase` no Admin. Continua valendo para o site ficar coerente,
+  mas **não é** o "está em bold" do print, e o plano agora diz isso na abertura
+  para ninguém executá-lo esperando aquilo. Os passos passaram a trazer o HTML
+  exato de antes/depois, em vez de mandar o executor procurar.
+- **Confirmado que `recorte=top` já devolve** `local_cidade`, `atacado`,
+  `dias_sem_comprar` etc. — `$selectCols` é compartilhado entre a lista e o Top
+  (`api/clientes.php:349`), só o `LIMIT` difere. Sem isso o plano 220 teria furo.
+
+### Medições feitas durante a execução (2026-08-12)
+
+- **Top 100 não custa mais que Top 20.** O STOP condition do plano 220 pedia
+  medir; o executor não conseguiu (o `clientes.sqlite` real não existe dentro do
+  worktree — é gitignored e vive no repo principal). Medido depois, contra a base
+  de 49.324 clientes / 70.688 pedidos, **quente contra quente, 3 rodadas**:
+  `LIMIT 20` → 0,125 s · `LIMIT 100` → **0,126 s**. Praticamente idênticos, e
+  ~16× abaixo do teto de 2 s. Faz sentido: o CTE agrega tudo antes e o `LIMIT` só
+  decide quantas linhas voltam.
+  ⚠️ A primeira leitura a frio deu 0,327 s — se alguém medir uma vez só, vai
+  concluir errado. Meça sempre quente contra quente neste banco.
+  ⚠️ Medição no banco do Mac; produção tem o índice composto do plano 203, que
+  chega por webhook e não por deploy. Vale reconferir lá depois do deploy.
+- **As queries de Leads e Sugestões** (planos 224 e 223) foram medidas antes de
+  escrever os planos: 5.223 e 34.464 linhas, ambas em ~50 ms a quente.
+
+### O que NÃO foi coberto
+
+- `web/app-loja.js` tem tabela de clientes própria (linha 444+) com o mesmo tipo
+  de link para a Loja Integrada. Ficou fora do 222 de propósito — se o operador
+  quiser lá também, é plano novo.
+- A grade de tamanhos da Ficha (`ficha.php:226`, `app-ficha.js:403`) mantém o
+  estilo próprio: é dimensionada para **impressão**, com testes próprios.
+- A regra de atacado (`ATACADO_MIN_PECAS_PEDIDO = 10`) **não muda** no 220 — ela
+  passa a ser **exibida**. Se, com a coluna à vista, o operador concluir que a
+  regra precisa mudar, é decisão nova.
+- A coluna Estoque continua vindo de `produtos.estoque_quantidade`, que é
+  "estoque na última edição do catálogo" e **não desconta venda**. Não foi
+  "consertada" de propósito — ver a nota de manutenção do 217.
+
 ## 🆕 LOTE 212-216 — Processos, Ficha e a gramática da quantidade (2026-08-11)
 
 Escritos contra o commit `6b7ace3`. Origem: o operador mandou 6 prints com anotações

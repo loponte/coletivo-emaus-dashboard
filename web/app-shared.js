@@ -222,10 +222,14 @@ function sortRows(rows, state, accessors) {
   });
 }
 // th clicável: label + seta conforme o estado. onclick chama toggleSort + re-render (via bindSort).
-function sortableTh(label, key, state) {
+/* `extra` só existe para quem alinha a COLUNA à direita: sem ele o rótulo fica na
+   borda esquerda e o número na direita, e aí o cabeçalho parece pertencer à coluna
+   vizinha (era o caso da tabela do Tráfego). Quem alinha tudo à esquerda — as demais
+   tabelas — não passa nada e nada muda. */
+function sortableTh(label, key, state, extra) {
   const active = state.key === key;
   const arrow = active ? (state.dir === -1 ? ' ↓' : ' ↑') : '';
-  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white" data-sort="${key}">${esc(label)}${arrow}</th>`;
+  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white ${extra || ''}" data-sort="${key}">${esc(label)}${arrow}</th>`;
 }
 function bindSort(container, state, onChange) {
   if (!container) return;

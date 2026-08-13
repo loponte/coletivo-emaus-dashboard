@@ -13,7 +13,7 @@ const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || w
 // 'processos' saiu em 2026-07-21: virou a página "Processos" (painel.php). Fora desta
 // lista, ?tab=processos cai na aba padrão — o renderProcessos continua no arquivo,
 // só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
-const GES_TABS_VALIDAS = ['clientes', 'trafego', 'produtos'];
+const GES_TABS_VALIDAS = ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos'];
 const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
                      : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
 let GES_TAB = (() => {
@@ -27,12 +27,143 @@ let GA4_WIN = '30d';      // preset ativo da aba Tráfego: '7d' | '14d' | '30d' 
 let GA4_DE = null, GA4_ATE = null;   // usados só quando GA4_WIN === 'custom'
 let GA4_CAT = null;       // ID do nó de categoria filtrado na aba Tráfego (plano 157; era nome de balde)
 let GA4_CAT_ABERTA = null;// ID da categoria-mãe expandida (só uma por vez)
+// Plano 217: ordenação LOCAL da tabela "Todos os produtos" — os produtos já estão
+// todos em memória (w.cross), então ordenar não custa request. Mesmo helper e mesmo
+// ciclo de 3 cliques da tabela de Clientes (app-shared.js:230).
+let GA4_SORT = { key: 'views', dir: -1 };   // nasce por visitas, decrescente — era o padrão do rótulo antigo
+/* Plano 217: o `open` de um <details> é estado do DOM, e drawTrafego() reescreve o
+   innerHTML inteiro a cada clique. Sem guardar aqui, clicar numa categoria fechava o
+   acordeão e obrigava a reabri-lo para chegar na subcategoria — justamente o caminho
+   "clico em Masculino, clico em Básicas" que este plano veio consertar. */
+let GA4_CATS_ABERTO = false;   // Categorias nascem fechadas
+let GA4_TAB_ABERTA = true;     // a tabela de produtos nasce aberta
 const LOJA_URL = 'https://www.coletivoemaus.com';  // SEM www o site não carrega (operador, 2026-07-06)
 
 // Links pro painel da Loja Integrada (portado de app-loja.js — Planos 029/030). Só linka id numérico.
 const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
-const cliUrl = (id) => /^\d+$/.test(String(id || '')) ? `${LI_BASE}/cliente/${id}/detalhar` : null;
-const liLink = (url, html) => url ? `<a href="${url}" target="_blank" rel="noopener" class="hover:text-brand-cyan underline-offset-2 hover:underline">${html}</a>` : html;
+/* Plano 222: `cliUrl`/`liLink` saíram daqui — o único uso era o ícone que abria o
+   CLIENTE no admin da LI, e ele agora abre a ficha local (fichaDe/abreFichaCliente).
+   `LI_BASE` fica: a aba Produtos ainda linka o produto no admin (linha ~231).
+   app-loja.js tem cópia própria dos dois helpers — remover aqui não o afeta. */
+
+// Plano 220: tipoTag/diasTxt saíram de dentro de drawClientesTable() pro escopo do
+// módulo — o ranking "quem mais gastou" (fetchTop20) reusa a MESMA cópia, pra
+// etiqueta de atacado nunca divergir entre as duas tabelas.
+const diasTxt = (c) => c.dias_sem_comprar == null ? 'nunca comprou' : `${nf(c.dias_sem_comprar)} dias`;
+/* Plano 184: atacado = 10+ peças num pedido só (decisão do operador, 2026-08-06).
+   PJ virou etiqueta separada — deixou de ser critério, mas continua sendo
+   informação útil na hora de emitir nota. As duas podem aparecer juntas. */
+const tipoTag = (c) => {
+  const pj = c.pessoa_juridica * 1 ? gesTag('PJ', C.violet) : '';
+  const tag = c.atacado * 1
+    ? `<span title="Maior pedido: ${nf(c.max_pecas_pedido)} peças">${gesTag('Atacado', C.amber)}</span>`
+    : gesTag('Varejo', C.slate);
+  return tag + (pj ? ' ' + pj : '');
+};
+
+/* Plano 222: ficha do cliente em modal. Criada aqui no escopo do módulo — não
+   dentro de drawClientesTable() — porque três telas a usam: Clientes & Vendas,
+   Sugestões de WhatsApp e Leads. Busca sob demanda (api clientes.php?ficha=<id>):
+   dado pessoal não viaja em listagem. */
+const CLI_FICHA_CACHE = {};   // id -> objeto; evita rebuscar ao reabrir na mesma sessão
+
+/* Só dígitos + 55 na frente. O banco guarda sem máscara (medido: 47.424 com 11
+   dígitos, 1.729 com 10), mas normalizar é barato e cobre o registro sujo. */
+function waLink(tel) {
+  const d = String(tel || '').replace(/\D/g, '');
+  if (d.length < 10) return null;                 // sem DDD não dá para montar link
+  return 'https://wa.me/55' + d;
+}
+
+let CLI_FICHA_ESC_HANDLER = null;   // listener de Esc do modal aberto — precisa ser removido ao fechar
+function fechaFichaCliente() {
+  const el = $('cli-ficha-modal');
+  if (el) el.remove();
+  if (CLI_FICHA_ESC_HANDLER) { document.removeEventListener('keydown', CLI_FICHA_ESC_HANDLER); CLI_FICHA_ESC_HANDLER = null; }
+}
+
+function fichaClienteHtml(c) {
+  const endereco = [c.endereco, c.bairro].filter(Boolean).join(', ');
+  const localidade = [c.cidade, c.estado].filter(Boolean).join(' / ');
+  const wa = waLink(c.telefone);
+  const campo = (rot, val) => `<div><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-200 break-words">${val}</div></div>`;
+  return `
+    <div class="flex items-start justify-between gap-3 mb-3">
+      <div class="min-w-0">
+        <h2 class="text-lg font-semibold text-white break-words">${esc(c.nome || '—')}</h2>
+        <div class="mt-1">${tipoTag(c)}</div>
+      </div>
+      <button type="button" id="cli-ficha-fechar" class="shrink-0 p-1 rounded hover:bg-ink-700/60" aria-label="Fechar ficha"><i data-lucide="x" class="w-5 h-5 text-slate-400"></i></button>
+    </div>
+    <div class="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+      ${campo('E-mail', esc(c.email || '—'))}
+      ${campo('Telefone', esc(c.telefone || '—'))}
+      ${campo('Endereço', esc(endereco || '—'))}
+      ${campo('Cidade/UF', esc(localidade || '—'))}
+      ${campo('CEP', esc(c.cep || '—'))}
+      ${c.cpf ? campo('CPF', esc(c.cpf)) : ''}
+      ${c.cnpj ? campo('CNPJ', esc(c.cnpj)) : ''}
+      ${c.razao_social ? campo('Razão social', esc(c.razao_social)) : ''}
+      ${campo('Cliente desde', dmy(c.cliente_desde))}
+      ${campo('Pedidos', nf(c.total_pedidos))}
+      ${campo('Total gasto', brl(c.total_gasto))}
+      ${campo('Última compra', dmy(c.ultima_compra))}
+      ${campo('Sem comprar', diasTxt(c))}
+    </div>
+    <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-line">
+      ${wa
+        ? `<a href="${wa}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>`
+        : `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed" title="sem telefone cadastrado"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp indisponível</span>`}
+      ${c.email
+        ? `<a href="mailto:${esc(c.email)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="mail" class="w-4 h-4"></i> E-mail</a>`
+        : ''}
+      ${c.telefone
+        ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
+        : ''}
+    </div>`;
+}
+
+/* Abre a ficha do cliente `id` num modal (fecha com ✕, clique no fundo ou Esc —
+   nunca alert()/confirm()). Chamada pelo ícone da tabela (Passo 4) e, nos
+   próximos planos, pelas abas de Sugestões/Leads. */
+async function abreFichaCliente(id) {
+  const cid = Number(id);
+  if (!cid) return;
+  fechaFichaCliente();   // não empilha modal se já tinha um aberto
+  const shell = document.createElement('div');
+  shell.id = 'cli-ficha-modal';
+  shell.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4';
+  shell.setAttribute('role', 'dialog');
+  shell.setAttribute('aria-modal', 'true');
+  shell.innerHTML = `<div id="cli-ficha-box" class="bg-ink-800 border border-line rounded-xl p-4 w-full max-w-md max-h-[85vh] overflow-y-auto"><p class="text-sm text-slate-400 py-6 text-center">Carregando…</p></div>`;
+  document.body.appendChild(shell);
+  shell.addEventListener('click', (e) => { if (e.target === shell) fechaFichaCliente(); });
+  CLI_FICHA_ESC_HANDLER = (e) => { if (e.key === 'Escape') fechaFichaCliente(); };
+  document.addEventListener('keydown', CLI_FICHA_ESC_HANDLER);
+
+  let c = CLI_FICHA_CACHE[cid];
+  if (!c) {
+    const j = await fetch('api/clientes.php?ficha=' + cid, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    if (!$('cli-ficha-modal')) return;   // fechado enquanto a busca corria
+    if (!j || j.ok === false) {
+      const box = $('cli-ficha-box');
+      if (box) box.innerHTML = '<p class="text-sm text-brand-red py-6 text-center">Não consegui carregar a ficha deste cliente agora.</p>';
+      return;
+    }
+    c = j.cliente;
+    CLI_FICHA_CACHE[cid] = c;
+  }
+  const box = $('cli-ficha-box');
+  if (!box) return;   // modal fechado enquanto a busca corria
+  box.innerHTML = fichaClienteHtml(c);
+  lucide.createIcons();
+  const fechar = $('cli-ficha-fechar');
+  if (fechar) { fechar.addEventListener('click', fechaFichaCliente); fechar.focus(); }
+  const copiar = $('cli-ficha-copiar');
+  if (copiar) copiar.addEventListener('click', () => {
+    (navigator.clipboard?.writeText(copiar.dataset.tel) || Promise.reject()).then(() => flash(copiar, true)).catch(() => {});
+  });
+}
 
 /* ---------- helpers ---------- */
 // gesTag foi para app-shared.js no plano 159: passou a ser usado por duas telas
@@ -154,19 +285,22 @@ async function sobreporIndiceVivo() {
     if (t) LOJA_MTIME = t;
   } catch (_) { /* fica com o snapshot */ }
 }
-// variações (filhos) de um produto-pai: fetch de cada filho em paralelo
+/* Variações (filhos) de um produto-pai. Plano 225: as duas leituras de cada filho saem
+   JUNTAS. Elas nunca dependeram uma da outra — o id do estoque vem da própria URI do
+   filho, não da resposta do produto — mas o código esperava TODOS os `produto/` voltarem
+   para só então pedir os `produto_estoque/`. Com 7 tamanhos, o filho mais lento da 1ª
+   camada segurava as 7 chamadas da 2ª. Nada muda em quantidade de requisições nem na
+   fonte do número: `produto_estoque` continua mandando, e `qtdDe(o)` segue como fallback
+   de quando ele falha. */
 async function fetchVariacoes(parentObj) {
   const uris = (parentObj && parentObj.filhos) || [];
   const res = await Promise.all(uris.map((uri) => {
     const id = String(uri).split('/').filter(Boolean).pop();
-    return lojaProxy('produto/' + id).then((j) => (j && j.data) || null).catch(() => null);
+    const pProduto = lojaProxy('produto/' + id).then((j) => (j && j.data) || null).catch(() => null);
+    const pEstoque = lojaProxy('produto_estoque/' + id).then((j) => (j && j.data) || null).catch(() => null);
+    return Promise.all([pProduto, pEstoque]).then(([o, e]) => (o ? { ...o, _qtd: e ? qtdDe(e) : qtdDe(o) } : null));
   }));
-  // estoque ao vivo de cada filho (produto_estoque/<id>)
-  const withStock = await Promise.all(res.filter(Boolean).map(async (o) => {
-    const e = await lojaProxy('produto_estoque/' + o.id).then((j) => (j && j.data) || null).catch(() => null);
-    return { ...o, _qtd: e ? qtdDe(e) : qtdDe(o) };
-  }));
-  return withStock;
+  return res.filter(Boolean);
 }
 
 async function boot() {
@@ -195,6 +329,10 @@ function scaffold() {
 }
 function renderTab() {
   if (GES_TAB === 'clientes') return renderClientes();
+  // Planos 223/224: as duas listas de contato dividem o mesmo render — a diferença
+  // entre elas é a coluna e o chip, não a estrutura.
+  if (GES_TAB === 'sugestoes') return renderContato('sugestoes');
+  if (GES_TAB === 'leads') return renderContato('leads');
   if (GES_TAB === 'trafego') return renderTrafego();
   if (GES_TAB === 'produtos') return renderProdutos();
   if (GES_TAB === 'processos') return renderProcessos();
@@ -220,7 +358,7 @@ const CORRELACAO_NOTA = 'Sugestão por correlação de compra: quem levou esta p
    operador pediu "top 20 de varejo" e "inativos de varejo, não de atacado" —
    varejo deixou de ser "o que sobra" e virou recorte de primeira classe. */
 let CLI_PUBLICO = 'todos';        // 'todos' | 'varejo' | 'atacado'
-let CLI_TOP_PUBLICO = 'varejo';   // público da seção Top 20 — nasce em VAREJO (ver passo 5)
+let CLI_TOP_PUBLICO = 'varejo';   // público da seção Top 100 — nasce em VAREJO (ver passo 5)
 let CLI_TOTAIS = null;            // agregados do recorte, vindos do endpoint (plano 160)
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
@@ -256,6 +394,14 @@ let LOC_ROWS = [];          // linhas do nível corrente (estados ou cidades)
 let LOC_UF_ABERTA = null;   // UF expandida — só uma por vez, idioma de CLI_EXPANDED
 let LOC_CIDADES = [];       // cidades da UF aberta
 let LOC_SEQ = 0;            // Plano 207: descarta resposta desatualizada — mesmo idioma de CLI_FETCH_SEQ (linha 246)
+/* Plano 221: a seção "Filtros por localização" nasce FECHADA e só busca quando abre.
+   `LOC_CARREGADO` evita refazer a consulta a cada abre/fecha; a troca de período o
+   invalida, para não mostrar número velho sob rótulo novo.
+   `LOC_ABERTO` guarda o estado do <details> porque `open` é estado do DOM e
+   renderClientes() reescreve o innerHTML — sem isso a seção fecharia sozinha ao
+   redesenhar (foi exatamente o defeito que o plano 217 pegou na aba Tráfego). */
+let LOC_CARREGADO = false;
+let LOC_ABERTO = false;
 let CLI_UF = null;          // filtro geográfico aplicado À LISTA
 let CLI_CIDADE = null;
 
@@ -350,7 +496,7 @@ async function fetchSugestoesDeCliente(cid) {
   return j;
 }
 
-// Shell da aba: calendário EM DESTAQUE + recortes (Top 20/Atacado, sem "Todos")
+// Shell da aba: calendário EM DESTAQUE + recortes (Top 100/Atacado, sem "Todos")
 // + Inativos (filtro independente) + busca única (nome/e-mail/nº pedido) +
 // export. Monta uma vez; toda interação chama fetchClientes() (nunca filtra
 // localmente).
@@ -366,14 +512,18 @@ function renderClientes() {
     </div>
     <div id="cli-totais" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
     <p id="cli-criterio" class="text-[12px] text-slate-500 -mt-1 mb-3"></p>
-    <div class="card rounded-2xl p-4 mb-3">
-      <div class="flex items-center gap-2 mb-3">
-        <i data-lucide="map-pin" class="w-4 h-4 text-brand-blue"></i>
-        <h3 class="font-display font-semibold text-white text-sm">Por localização</h3>
-        <span class="text-[12px] text-slate-500">· clique num estado para ver as cidades, e numa cidade para filtrar os clientes abaixo</span>
-      </div>
-      <div id="cli-locais"></div>
-    </div>
+    <!-- Plano 221: nasce ENCOLHIDA. Ocupava a tela inteira entre os totais e a tabela
+         de Clientes & Vendas, que é a que o operador usa. E a consulta que a alimenta é
+         a mais lenta desta aba (ver a nota do plano 207 no onChange do período): fechada,
+         ela só roda quando alguém abre — uma requisição pesada a menos no carregamento
+         e a cada troca de filtro. -->
+    <details id="cli-locais-det" ${LOC_ABERTO ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="map-pin" class="w-4 h-4 text-brand-blue"></i>Filtros por localização
+        <span class="text-[11px] text-slate-500 font-normal ml-1">clique num estado para ver as cidades, e numa cidade para filtrar os clientes abaixo</span>
+      </summary>
+      <div id="cli-locais" class="mt-3"></div>
+    </details>
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
@@ -422,7 +572,7 @@ function renderClientes() {
     }
     else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
-    fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 20 depende disso
+    fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 100 depende disso
   }));
   pintaCliFiltros();
 
@@ -455,11 +605,11 @@ function renderClientes() {
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
-  /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
-     Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
-     os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
-     e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
-  { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; drawLocais(); } }); }
+  /* Plano 221: a busca de locais SAIU do boot. Ela é a mais lenta desta aba e rodava
+     sempre, mesmo com ninguém olhando a seção — que agora nasce fechada. Passa a rodar
+     no `toggle` do <details>, na primeira abertura. A guarda LOC_SEQ do plano 207
+     continua valendo dentro de carregaLocaisSeAberto(). */
+  { const det = $('cli-locais-det'); if (det) det.addEventListener('toggle', carregaLocaisSeAberto); }
 }
 
 function pintaTop20Btns() {
@@ -538,45 +688,69 @@ function desenhaCliPeriodo() {
     else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
-    fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 20 depende disso
+    fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 100 depende disso
     /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
        Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
        os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
-       e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
-    { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); } }); }
+       e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta.
+       Plano 221: com a seção FECHADA nem busca — marca como suja e a próxima abertura
+       busca já com o período novo. Zerar LOC_ROWS e LOC_UF_ABERTA é o que impede a
+       seção de reabrir mostrando os estados do período anterior com a cidade antiga
+       ainda expandida. */
+    LOC_CARREGADO = false; LOC_ROWS = []; LOC_CIDADES = []; LOC_UF_ABERTA = null;
+    { const det = $('cli-locais-det');
+      if (det && det.open) { const s = ++LOC_SEQ;
+        fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_CARREGADO = true; LOC_ROWS = r; drawLocais(); } }); } }
   } });
   if (window.lucide) lucide.createIcons();
 }
 
-// Seção Top 20 (Plano 066): read-only, sem drilldown, imune ao filtro corrente da lista.
-// Busca própria em recorte=top&n=20 por total_gasto desc — não reusa CLI_ROWS.
+// Seção "quem mais gastou" (Plano 066, ampliada pra 100 no 220): read-only, sem
+// drilldown, imune ao filtro corrente da lista. Busca própria em recorte=top, por
+// total_gasto desc, pedindo o teto novo do whitelist (ver clientes.php).
+// HISTÓRICO de propósito — decisão do operador em 2026-08-12: o ranking é da base
+// inteira, não da janela. Por isso o aviso de "filtros ativos" logo abaixo.
+// Os ids `cli-top20`/`cli-top20-titulo` e a classe `.top20p-btn` NÃO foram renomeados
+// (plano 220): aparecem em vários pontos do arquivo e renomear tudo é diff grande,
+// sem ganho — só o texto visível ao usuário mudou.
 async function fetchTop20() {
   const el = $('cli-top20'); if (!el) return;
   const rotulo = { varejo: 'de varejo', atacado: 'de atacado', todos: '' }[CLI_TOP_PUBLICO] || '';
   const tt = $('cli-top20-titulo');
-  if (tt) tt.textContent = `Top 20 ${rotulo} — quem mais gastou`.replace('  ', ' ');
-  const j = await fetch(`api/clientes.php?recorte=top&n=20&publico=${CLI_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' })
+  if (tt) tt.textContent = `Top 100 ${rotulo} — quem mais gastou`.replace('  ', ' ');
+  const j = await fetch(`api/clientes.php?recorte=top&n=100&publico=${CLI_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   if (!el.isConnected) return;
-  if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 20 agora.</p>'; return; }
+  if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 100 agora.</p>'; return; }
   const rows = j.rows || [];
   if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados suficientes.</p>'; return; }
+  // Plano 220: espelho da tabela de Clientes — mesmas 8 colunas, mesmos helpers
+  // (tipoTag/diasTxt, agora de escopo de módulo). Local usa local_cidade/local_estado
+  // (a ENTREGA mais recente), não cidade/estado (o cadastro) — ver plano 204.
   const body = rows.map((c, i) => `<tr class="border-t border-line">
     <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
     <td class="py-2 pr-4 text-white min-w-0"><div class="min-w-0">${esc(c.nome || '—')}${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}</div></td>
-    <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
+    <td class="py-2 pr-4">${tipoTag(c)}</td>
+    <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
+    <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
     <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
-  /* Avisar é mais barato — e mais honesto — do que fazer o Top 20 seguir o filtro:
+  /* Avisar é mais barato — e mais honesto — do que fazer o Top 100 seguir o filtro:
      ele é um ranking HISTÓRICO por decisão do plano 066, e mudá-lo mudaria o que a
      seção significa. O defeito real era ignorar o filtro EM SILÊNCIO. */
   const comFiltro = CLI_DE || CLI_ATE || CLI_PUBLICO !== 'todos' || CLI_INATIVO;
   const aviso = comFiltro
     ? '<p class="text-[12px] text-brand-amber mb-2">Você tem filtros ativos na lista acima — este ranking não os usa.</p>' : '';
-  el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm">
+  el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
-      <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
+      <th class="pb-2 pr-3 font-medium text-right">#</th>
+      <th class="pb-2 pr-4 font-medium">Cliente</th>
+      <th class="pb-2 pr-4 font-medium">Tipo</th>
+      <th class="pb-2 pr-4 font-medium">Local</th>
+      <th class="pb-2 pr-4 font-medium">Sem comprar</th>
+      <th class="pb-2 pr-4 font-medium">Última compra</th>
+      <th class="pb-2 pr-4 font-medium">Pedidos</th>
       <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -596,6 +770,23 @@ async function fetchLocais(uf) {
   const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   return (j && j.ok) ? j.linhas : [];
+}
+
+/* Plano 221: busca os locais na PRIMEIRA abertura da seção, e só nela. Chamada pelo
+   evento `toggle` do <details>, que dispara ao abrir E ao fechar — daí a guarda do
+   `.open`. `LOC_ABERTO` sobrevive ao redesenho; `LOC_CARREGADO` evita rebuscar a cada
+   abre/fecha. A guarda LOC_SEQ (plano 207) fica: sem ela a resposta antiga pode chegar
+   depois da nova e deixar números de 7 dias sob o rótulo de 30, sem erro na tela. */
+function carregaLocaisSeAberto() {
+  const det = $('cli-locais-det');
+  if (!det) return;
+  LOC_ABERTO = det.open;
+  if (!det.open || LOC_CARREGADO) return;
+  LOC_CARREGADO = true;
+  const el = $('cli-locais');
+  if (el && !LOC_ROWS.length) el.innerHTML = '<p class="text-sm text-slate-500 py-2">Carregando…</p>';
+  const s = ++LOC_SEQ;
+  fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; drawLocais(); } });
 }
 
 /* Tabela "Por localização": nível 1 são os ESTADOS (LOC_ROWS); clicar expande as
@@ -688,24 +879,17 @@ function drawClientesTable(estado) {
   if (CLI_LOADING && !CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
   if (!CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Nenhum cliente no filtro.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
 
-  const podeLinkLI = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // só quem já acessa a LI de verdade
-  const diasTxt = (c) => c.dias_sem_comprar == null ? 'nunca comprou' : `${nf(c.dias_sem_comprar)} dias`;
-  /* Plano 184: atacado = 10+ peças num pedido só (decisão do operador, 2026-08-06).
-     PJ virou etiqueta separada — deixou de ser critério, mas continua sendo
-     informação útil na hora de emitir nota. As duas podem aparecer juntas. */
-  const tipoTag = (c) => {
-    const pj = c.pessoa_juridica * 1 ? gesTag('PJ', C.violet) : '';
-    const tag = c.atacado * 1
-      ? `<span title="Maior pedido: ${nf(c.max_pecas_pedido)} peças">${gesTag('Atacado', C.amber)}</span>`
-      : gesTag('Varejo', C.slate);
-    return tag + (pj ? ' ' + pj : '');
-  };
+  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // mesma regra que já valia para o link da LI
+  // tipoTag/diasTxt agora são módulo (Plano 220) — mesma cópia usada pelo ranking "quem mais gastou".
   // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
-  const liDe = (c) => {
-    const cu = cliUrl(c.cliente_id);
-    return (podeLinkLI && cu) ? ' ' + liLink(cu, '<i data-lucide="external-link" class="w-3 h-3 inline text-slate-600 hover:text-brand-cyan"></i>') : '';
-  };
+  /* Plano 222: este ícone abria o cliente no admin da Loja Integrada. Agora abre a
+     ficha AQUI — os dados (telefone, endereço) já estão no nosso banco, e sair do
+     painel para ver um telefone era o pedido do operador em 2026-08-12.
+     A regra de papel é a mesma de antes (admin/loja) e o backend também a checa. */
+  const fichaDe = (c) => podeVerFicha
+    ? ` <button type="button" class="cli-ficha p-0.5 align-middle cursor-pointer" data-cid="${c.cliente_id}" aria-label="Ver ficha de ${esc(c.nome || 'cliente')}" title="Ver ficha do cliente"><i data-lucide="id-card" class="w-3.5 h-3.5 inline text-slate-600 hover:text-brand-cyan"></i></button>`
+    : '';
   // desktop: tabela (hidden md:table) — 1 linha por cliente, drilldown em <tr> extra
   /* Plano 204: LOCAL vem da ENTREGA mais recente da janela (local_cidade/local_estado),
      não do cadastro (c.cidade). O filtro por cidade casa `pedidos.cidade`; mostrar o
@@ -714,7 +898,7 @@ function drawClientesTable(estado) {
      Com a entrega, a divergência medida é ZERO. */
   const body = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
-    const li = liDe(c);
+    const li = fichaDe(c);
     const main = `<tr class="cli-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
       <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li}<br><span class="text-[11px] text-slate-500">${esc(c.email || '')}</span></div></td>
       <td class="py-2 pr-4">${tipoTag(c)}</td>
@@ -730,7 +914,7 @@ function drawClientesTable(estado) {
   const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
   const cards = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
-    const li = liDe(c);
+    const li = fichaDe(c);
     const card = `<div class="cli-row cursor-pointer rounded-xl border p-3 ${aberto ? 'border-brand-blue/40 bg-ink-700/20 rounded-b-none' : 'border-line'}" data-cid="${c.cliente_id}">
       <div class="flex items-start gap-2">
         <i data-lucide="chevron-right" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
@@ -770,8 +954,15 @@ function drawClientesTable(estado) {
   // reunião 2026-07-08: clicar no NOME abre o espelho local, nunca a Loja
   // Integrada). Mesmo idioma de `e.target.closest('a')` que o Plano 030 já
   // usava pra não interceptar o link quando existe.
+  /* Plano 222: o ícone da ficha vive DENTRO da linha do cliente, e a linha expande o
+     drilldown no clique. Sem stopPropagation o clique faria as duas coisas: abriria a
+     ficha E expandiria a linha. Mesmo idioma do `.ped-row` logo abaixo. */
+  tbl.querySelectorAll('.cli-ficha').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    abreFichaCliente(b.dataset.cid);
+  }));
   tbl.querySelectorAll('.cli-row').forEach((tr) => tr.addEventListener('click', (e) => {
-    if (e.target.closest('a')) return;
+    if (e.target.closest('a') || e.target.closest('.cli-ficha')) return;
     const cid = Number(tr.dataset.cid);
     const abrindo = CLI_EXPANDED !== cid;
     CLI_EXPANDED = abrindo ? cid : null;
@@ -1128,6 +1319,18 @@ function drawTrafego() {
   };
   const sug = sugestoesTrafego(cross);
 
+  /* Plano 217: a tabela é a resposta ao clique numa subcategoria — `cross` já vem
+     filtrado por `inCat` (linha 1087). Ela vivia num <details> FECHADO no rodapé, e
+     era por isso que clicar em "Básicas" parecia "não mostrar nada": os dois cards
+     acima são listas CURADAS e ficam vazios numa subcategoria pequena. */
+  const crossOrd = sortRows(cross, GA4_SORT, {
+    nome: (r) => String(r.nome || ''),
+    views: (r) => Number(r.views) || 0,
+    sold: (r) => Number(r.sold) || 0,
+    conv_rate: (r) => Number(r.conv_rate) || 0,
+    estoque: (r) => Number(r.estoque) || 0,
+  });
+
   $('ges-body').innerHTML = `
     <!-- o componente não desenha mais ressalva própria (plano 168) — esta tela
          precisa da dica personalizada abaixo porque a linha 819 força tudo pra
@@ -1140,21 +1343,50 @@ function drawTrafego() {
         + 'tráfego × vendas é calculado na coleta, e todos os números abaixo continuam '
         + 'na janela de 30 dias.',
     })}</div>
+    <!-- Plano 217: as categorias nascem ENCOLHIDAS. Elas ocupavam a tela inteira e
+         empurravam a tabela de produtos para o rodapé, onde ninguém a via. Com o
+         <details> fechado, o filtro ativo precisa aparecer no próprio <summary>:
+         o botão "Limpar filtro" fica dentro e ficaria inalcançável sem esse aviso. -->
     ${raizes.length ? `
-    <div class="flex items-center gap-2 mb-2">
-      <i data-lucide="folder-tree" class="w-4 h-4 text-brand-blue"></i>
-      <h3 class="font-display font-semibold text-white text-sm">Categorias</h3>
-      <span class="text-[12px] text-slate-500">clique para abrir as subcategorias</span>
-      ${GA4_CAT ? `<button id="gtraf-cat-clear" class="ml-auto min-h-11 px-3 text-sm rounded-lg text-slate-400 hover:text-white cursor-pointer">Limpar filtro: ${esc(nomeDe(GA4_CAT))}</button>` : ''}
-    </div>
-    <div class="space-y-2 mb-2" id="gtraf-cats">${raizes.map(blocoRaiz).join('')}</div>
-    <p class="text-[12px] text-slate-500 mb-4">
-      Um produto pode estar em várias categorias ao mesmo tempo — uma camiseta oversized masculina em promoção
-      conta em Masculino, Camisetas e Outlet. Por isso a soma das categorias supera o total de
-      <b>${nBR((w.soma_supera_total || {}).produtos_no_cross || cross.length)}</b> produtos com tráfego.
-      A conversão aparece nas subcategorias, onde é comparável: a da categoria-mãe é a média de tudo que está dentro dela.
-      Só entram produtos com pelo menos 30 visitas na janela.
-    </p>` : ''}
+    <details id="gtraf-cats-det" ${GA4_CATS_ABERTO ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="folder-tree" class="w-4 h-4 text-brand-blue"></i>Categorias
+        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(raizes.length)} categorias · clique para abrir as subcategorias</span>
+        ${GA4_CAT ? `<span class="ml-auto text-[11px] text-brand-blue font-normal">filtrando: ${esc(nomeDe(GA4_CAT))}</span>` : ''}
+      </summary>
+      <div class="mt-3">
+        ${GA4_CAT ? `<button id="gtraf-cat-clear" class="mb-2 min-h-11 px-3 text-sm rounded-lg text-slate-400 hover:text-white cursor-pointer">Limpar filtro: ${esc(nomeDe(GA4_CAT))}</button>` : ''}
+        <div class="space-y-2 mb-2" id="gtraf-cats">${raizes.map(blocoRaiz).join('')}</div>
+        <p class="text-[12px] text-slate-500">
+          Um produto pode estar em várias categorias ao mesmo tempo — uma camiseta oversized masculina em promoção
+          conta em Masculino, Camisetas e Outlet. Por isso a soma das categorias supera o total de
+          <b>${nBR((w.soma_supera_total || {}).produtos_no_cross || cross.length)}</b> produtos com tráfego.
+          A conversão aparece nas subcategorias, onde é comparável: a da categoria-mãe é a média de tudo que está dentro dela.
+          Só entram produtos com pelo menos 30 visitas na janela.
+        </p>
+      </div>
+    </details>` : ''}
+    <!-- Plano 217: a tabela subiu do rodapé para cá e nasce ABERTA: é ela que responde ao
+         clique numa subcategoria. Os dois cards de "Conversões" logo abaixo são listas
+         CURADAS por regra e ficam vazios numa subcategoria pequena — era isso que fazia
+         o clique em "Básicas" parecer não mostrar nada. -->
+    <details id="gtraf-tab-det" ${GA4_TAB_ABERTA ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="table" class="w-4 h-4 text-brand-blue"></i>Todos os produtos com tráfego
+        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)}${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · a partir de 30 visitas na janela · clique no cabeçalho para ordenar</span>
+      </summary>
+      <div class="mt-3 overflow-x-auto"><table id="gtraf-tab" class="w-full text-sm min-w-[640px]">
+        <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+          <th class="pb-2 pr-3 font-medium"></th>
+          ${sortableTh('Produto', 'nome', GA4_SORT)}
+          ${sortableTh('Visitas', 'views', GA4_SORT, 'text-right')}
+          ${sortableTh('Vendas', 'sold', GA4_SORT, 'text-right')}
+          ${sortableTh('Conv%', 'conv_rate', GA4_SORT, 'text-right')}
+          ${sortableTh('Estoque', 'estoque', GA4_SORT, 'text-right')}
+        </tr></thead>
+        <tbody>${crossOrd.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
+      </table></div>
+    </details>
     <h3 class="font-display font-semibold text-white text-sm mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-brand-blue"></i>Conversões</h3>
     <div class="grid md:grid-cols-2 gap-3">
       <div class="card rounded-2xl p-4 min-w-0">
@@ -1180,13 +1412,6 @@ function drawTrafego() {
         <!-- espaço p/ crescer: novos blocos de sugestão entram aqui -->
       </div>
     </details>
-    <details class="card rounded-2xl p-4 mt-3">
-      <summary class="cursor-pointer text-sm text-slate-300">Todos os produtos com tráfego (${cross.length}) · por visitas</summary>
-      <div class="mt-3 overflow-x-auto"><table class="w-full text-sm min-w-[640px]">
-        <thead><tr class="text-left text-[11px] uppercase tracking-wider text-slate-500"><th class="py-1 pr-3"></th><th class="py-1 pr-3">Produto</th><th class="py-1 pr-3 text-right">Visitas</th><th class="py-1 pr-3 text-right">Vendas</th><th class="py-1 pr-3 text-right">Conv%</th><th class="py-1 pr-3 text-right">Estoque</th></tr></thead>
-        <tbody>${cross.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
-      </table></div>
-    </details>
     <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
 
   periodoBind($('ges-body'), { id: 'ga4', de: GA4_DE, ate: GA4_ATE,
@@ -1203,6 +1428,12 @@ function drawTrafego() {
   const catClear = $('gtraf-cat-clear');
   if (catClear) catClear.addEventListener('click', () => { GA4_CAT = null; drawTrafego(); });
   document.querySelectorAll('.gtraf-exp').forEach((b) => b.addEventListener('click', () => toggleTrafVariacoes(b)));
+  // Ordenação local: só redesenha. Diferente de Clientes (bindSort mais acima nesta
+  // mesma tela), que refaz a busca no servidor porque lá a lista é paginada.
+  bindSort($('gtraf-tab'), GA4_SORT, () => drawTrafego());
+  // 'toggle' é o evento nativo do <details>: guarda aberto/fechado antes do próximo redraw.
+  const dCats = $('gtraf-cats-det'); if (dCats) dCats.addEventListener('toggle', () => { GA4_CATS_ABERTO = dCats.open; });
+  const dTab = $('gtraf-tab-det'); if (dTab) dTab.addEventListener('toggle', () => { GA4_TAB_ABERTA = dTab.open; });
   lucide.createIcons();
 }
 
@@ -1260,6 +1491,153 @@ function catalogoIdade(tsMs, vivo) {
   // Sem vermelho: silêncio não é falha. Âmbar só a partir de 30d, aí já é estranho de verdade.
   const cor = d >= 30 ? 'text-amber-400' : 'text-slate-500';
   return `<span class="text-[11px] ${cor}">catálogo editado ${quando} na Loja Integrada</span>`;
+}
+
+/* ============ SUGESTÕES DE WHATSAPP (223) e LEADS (224) ============
+   Duas telas irmãs: "com quem falar". A fronteira entre elas é JÁ COMPROU —
+   Sugestões é quem comprou e sumiu, Leads é quem nunca converteu. As duas
+   listam sem PII e abrem a ficha do plano 222 no clique do nome, que é de onde
+   sai o telefone. Compartilham este render porque a diferença entre elas é a
+   coluna e o chip, não a estrutura. */
+let CONT_TAB = null;      // 'sugestoes' | 'leads' — qual tela está montada
+let CONT_ROWS = [];
+let CONT_TOTAL = 0;
+let CONT_PAGE = 1;
+const CONT_PER = 50;      // decisão do operador (2026-08-12): 50 por página, sem teto
+let CONT_FILTRO = null;   // faixa (sugestões) ou grupo (leads)
+let CONT_LOADING = false;
+let CONT_SEQ = 0;         // descarta resposta velha — mesmo idioma de CLI_FETCH_SEQ
+
+/* Os recortes de cada tela. `todas`/`todos` primeiro no objeto mas NÃO é o padrão:
+   Sugestões nasce em 'todas' (o ranking por valor já resolve a ordem) e Leads nasce
+   em 'cancelados' — o operador disse que são prioridade, por serem mais fáceis de
+   converter (escolheram produto, preencheram dados, e algo travou). */
+const CONT_CHIPS = {
+  sugestoes: [['todas', 'Todas'], ['90_180', '90–180 dias'], ['180_365', '6–12 meses'],
+              ['1_2a', '1–2 anos'], ['2a_mais', '2+ anos']],
+  leads:     [['cancelados', 'Clientes Cancelados'], ['cadastro', 'Apenas Cadastro'], ['todos', 'Todos']],
+};
+
+async function fetchContato() {
+  const qs = new URLSearchParams({ recorte: CONT_TAB, page: String(CONT_PAGE), per: String(CONT_PER) });
+  if (CONT_FILTRO) qs.set(CONT_TAB === 'sugestoes' ? 'faixa' : 'grupo', CONT_FILTRO);
+  CONT_LOADING = true;
+  const s = ++CONT_SEQ;
+  const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (s !== CONT_SEQ) return;   // chegou fora de ordem: a busca seguinte manda
+  CONT_LOADING = false;
+  CONT_ROWS = (j && j.ok) ? (j.rows || []) : [];
+  CONT_TOTAL = (j && j.ok) ? (j.total || 0) : 0;
+  drawContato();
+}
+
+function drawContato() {
+  const el = $('cont-body'); if (!el) return;
+  if (CONT_LOADING && !CONT_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
+  if (!CONT_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-3">Ninguém neste recorte.</p>'; if ($('cont-pager')) $('cont-pager').innerHTML = ''; return; }
+
+  const ehSug = CONT_TAB === 'sugestoes';
+  /* O nome abre a FICHA (plano 222) — nunca a Loja Integrada. É de lá que sai o
+     telefone: a listagem não o traz, por PII. */
+  const nomeCel = (c) => `<button type="button" class="cont-ficha text-left text-white hover:text-brand-cyan cursor-pointer" data-cid="${c.cliente_id}">${esc(c.nome || '—')}</button>${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}`;
+  const local = (c) => esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—');
+
+  const body = CONT_ROWS.map((c) => ehSug
+    ? `<tr class="border-t border-line">
+        <td class="py-2 pr-4 min-w-0">${nomeCel(c)}</td>
+        <td class="py-2 pr-4">${tipoTag(c)}</td>
+        <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
+        <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
+        <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
+        <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
+        <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`
+    : `<tr class="border-t border-line">
+        <td class="py-2 pr-4 min-w-0">${nomeCel(c)}</td>
+        <td class="py-2 pr-4">${c.grupo === 'cancelados' ? gesTag('Cancelado', C.amber) : gesTag('Só cadastro', C.slate)}</td>
+        <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
+        <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.data_criacao)}</td>
+        <td class="py-2 pr-4 text-slate-300 tnum">${c.grupo === 'cancelados' ? nf(c.pedidos_cancelados) : '—'}</td>
+        <td class="py-2 text-slate-400 whitespace-nowrap">${c.ultima_tentativa ? dmy(c.ultima_tentativa) : '—'}</td></tr>`
+  ).join('');
+
+  // Cabeçalho no padrão de Clientes & Vendas — font-medium é obrigatório: sem ele o
+  // <th> herda o bold do navegador (era o "está em bold" do plano 217).
+  const th = (t) => `<th class="pb-2 pr-4 font-medium">${t}</th>`;
+  const cabec = ehSug
+    ? th('Cliente') + th('Tipo') + th('Local') + th('Sem comprar') + th('Última compra') + th('Pedidos') + th('Total gasto')
+    : th('Cliente') + th('Grupo') + th('Local') + th('Cadastrado em') + th('Tentativas') + th('Última tentativa');
+
+  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
+    <tbody>${body}</tbody></table></div>`;
+
+  el.querySelectorAll('.cont-ficha').forEach((b) =>
+    b.addEventListener('click', () => abreFichaCliente(b.dataset.cid)));
+  drawContPager();
+}
+
+function drawContPager() {
+  const wrap = $('cont-pager'); if (!wrap) return;
+  const pages = Math.max(1, Math.ceil(CONT_TOTAL / CONT_PER));
+  if (pages <= 1) { wrap.innerHTML = ''; return; }
+  const btn = (label, page, on, dis) =>
+    `<button class="cont-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
+  const span = 9;
+  let start = Math.max(1, CONT_PAGE - Math.floor(span / 2));
+  let end = Math.min(pages, start + span);
+  start = Math.max(1, end - span);
+  let html = btn('‹', CONT_PAGE - 1, false, CONT_PAGE === 1);
+  for (let p = start; p <= end; p++) html += btn(String(p), p, p === CONT_PAGE, false);
+  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, CONT_PAGE === pages, false);
+  html += btn('›', CONT_PAGE + 1, false, CONT_PAGE === pages);
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.cont-page[data-page]').forEach((b) =>
+    b.addEventListener('click', () => { CONT_PAGE = parseInt(b.dataset.page, 10); fetchContato(); }));
+}
+
+function renderContato(tab) {
+  CONT_TAB = tab;
+  CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1;
+  CONT_FILTRO = tab === 'leads' ? 'cancelados' : 'todas';   // Leads nasce em Cancelados (prioridade do operador)
+  const ehSug = tab === 'sugestoes';
+  const titulo = ehSug ? 'Sugestões de WhatsApp' : 'Leads';
+  /* A tela se explica sozinha: sem esta linha, ninguém sabe por que um cliente que
+     teve pedido cancelado NÃO aparece em Leads (é porque ele comprou noutra vez). */
+  const nota = ehSug
+    ? 'Quem já comprou e parou de comprar, do maior gasto para o menor. Quem nunca comprou está em Leads.'
+    : 'Leads são pessoas que nunca compraram. Quem teve pedido cancelado mas comprou em outra ocasião aparece em Clientes & Vendas.';
+
+  $('ges-body').innerHTML = `
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-center gap-2 mb-1">
+        <i data-lucide="${ehSug ? 'message-circle' : 'user-plus'}" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">${titulo}</h3>
+        <span id="cont-count" class="text-[12px] text-slate-500"></span>
+      </div>
+      <p class="text-[12px] text-slate-500 mb-3">${nota}</p>
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        ${CONT_CHIPS[tab].map(([k, rot]) => `<button type="button" data-cont-f="${k}" class="cont-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">${rot}</button>`).join('')}
+      </div>
+      <div id="cont-body"></div>
+      <div id="cont-pager" class="flex flex-wrap gap-1 mt-3"></div>
+    </div>`;
+
+  document.querySelectorAll('.cont-fil').forEach((b) => b.addEventListener('click', () => {
+    CONT_FILTRO = b.dataset.contF; CONT_PAGE = 1; pintaContChips(); fetchContato();
+  }));
+  pintaContChips();
+  lucide.createIcons();
+  fetchContato();
+}
+
+function pintaContChips() {
+  document.querySelectorAll('.cont-fil').forEach((x) => {
+    const on = x.dataset.contF === CONT_FILTRO;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on);
+    x.classList.toggle('text-slate-400', !on); x.classList.toggle('border', !on);
+    x.classList.toggle('border-line', !on);
+  });
 }
 
 function renderProdutos() {

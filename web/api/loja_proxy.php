@@ -28,6 +28,30 @@ if (!in_array($res, $ALLOW, true)) { http_response_code(400); exit('{"ok":false,
 // repassa só querystrings simples (sem o 'path')
 $qs = $_GET; unset($qs['path']);
 $full = $path . ($qs ? ('?' . http_build_query($qs)) : '');
+
+/* Plano 225: cache curto de LEITURA. O front expande estoque por variação e dispara
+   1 + 2N chamadas por produto (7 tamanhos = 15) — reabrir a mesma linha refazia tudo.
+   TTL curto de propósito: estoque velho com cara de atual faz vender o que não tem.
+   Entra DEPOIS das checagens de auth/papel/whitelist acima, nunca antes. Chave = sha1
+   do path COMPLETO com querystring (nunca a entrada crua como nome de arquivo). Só
+   resposta 200 vira cache — erro/502 nunca gruda. Cache é do SERVIDOR: o cabeçalho
+   de topo do arquivo (que proíbe cache no navegador) continua valendo — F5 sempre relê. */
+$TTL = ['produto_estoque' => 60, 'marca' => 3600, 'categoria' => 3600];
+$ttl = $TTL[$res] ?? 300; // produto e produto_preco caem aqui
+
+$cacheDir  = loja_cache_dir();
+$cacheFile = $cacheDir . sha1($full) . '.json';
+
+$hit = loja_cache_read($cacheFile, $ttl);
+if ($hit !== null) {
+  header('X-Cache: HIT');
+  echo $hit;
+  exit;
+}
+header('X-Cache: MISS');
+
 [$st, $j] = loja_get($full);
 http_response_code($st === 200 ? 200 : 502);
-echo json_encode(['ok' => $st === 200, 'status' => $st, 'data' => $j], JSON_UNESCAPED_UNICODE);
+$body = json_encode(['ok' => $st === 200, 'status' => $st, 'data' => $j], JSON_UNESCAPED_UNICODE);
+echo $body;
+if ($st === 200) loja_cache_write($cacheDir, $cacheFile, $body);

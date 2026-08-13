@@ -47,6 +47,10 @@ const GESTAO_SUB = [
   // 'metas' e 'cupons' saíram no plano 159 — viraram ACCESS['metas'], porque
   // deixaram de ser sub-abas da Gestão.
   'ga4'      => ['admin', 'analitico', 'loja', 'social'],
+  // Planos 223/224: as duas listas de contato. Mesmos papéis de 'clientes' — quem vê
+  // cliente vê quem chamar. `social` fica de fora: ele só tem a aba de tráfego.
+  'sugestoes' => ['admin', 'analitico', 'loja', 'vendedor'],
+  'leads'     => ['admin', 'analitico', 'loja', 'vendedor'],
   // Plano 111. INATIVO E OCULTO desde 2026-07-21 (decisão do operador): a visão de
   // produção virou a página "Processos" (recurso 'painel'). Lista vazia = some do menu
   // E bloqueia o acesso — mesmo idioma do ACCESS['studio']. Reativar: ['admin','analitico','loja']
@@ -63,6 +67,10 @@ function gestao_sub_can(string $role, string $sub): bool {
 // via ROLE_GES_TABS (app-gestao.js) — este plano NÃO muda permissão, só onde o menu aparece.
 const GESTAO_TABS = [
   ['clientes',  'Clientes & Vendas', 'users',       ['admin', 'analitico', 'loja', 'vendedor']],
+  // Planos 223/224: adjacentes a Clientes de propósito — as três respondem "com quem
+  // falar". Sugestões = quem JÁ comprou e sumiu; Leads = quem NUNCA converteu.
+  ['sugestoes', 'Sugestões de WhatsApp', 'message-circle', ['admin', 'analitico', 'loja', 'vendedor']],
+  ['leads',     'Leads',             'user-plus',   ['admin', 'analitico', 'loja', 'vendedor']],
   // 'metas' saiu para metas.php no plano 159 (2026-08-03). NÃO devolva aqui: seriam
   // duas telas com o mesmo localStorage de meta anual, divergindo sem ninguém ver.
   ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'analitico', 'loja', 'social']],

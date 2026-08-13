@@ -141,6 +141,39 @@ J8="$W/xpto.json"
 curl -s -b "PAINELSID=t185" "http://127.0.0.1:$PORT/api/clientes.php?publico=xpto&per=50" -o "$J8"
 check "?publico=xpto cai em todos (4 clientes)" "$(ids_of "$J8")" "[10, 11, 12, 13]"
 
+# Plano 220: whitelist do `n` (recorte=top) sobe de [10,15,20] para [10,15,20,100] —
+# o Top 20 virou Top 100. Fixture só tem 4 clientes, então "não corta em 20" e
+# "chega em 100" dão o mesmo JSON aqui; a prova que importa é que o fallback
+# (n fora do whitelist, ou n malicioso) sempre cai no MESMO resultado de n=20
+# explícito, nunca em erro — é o whitelist barrando, não um `(int)` solto.
+
+# recorte=top&n=100 -> whitelist aceita, devolve os 4 (não fica menor que isso)
+J9="$W/top100.json"
+curl -s -b "PAINELSID=t185" "http://127.0.0.1:$PORT/api/clientes.php?recorte=top&n=100&sort=total_gasto&dir=desc" -o "$J9"
+check "recorte=top&n=100 devolve os 4 (whitelist aceitou 100)" "$(ids_of "$J9")" "[10, 11, 12, 13]"
+
+J11="$W/top20explicito.json"
+curl -s -b "PAINELSID=t185" "http://127.0.0.1:$PORT/api/clientes.php?recorte=top&n=20&sort=total_gasto&dir=desc" -o "$J11"
+
+# recorte=top&n=99 (fora do whitelist [10,15,20,100]) cai no default 20 -> mesmo
+# JSON que n=20 explícito, HTTP 200, nunca 500
+J10="$W/top99.json"
+HTTP99="$(curl -s -b "PAINELSID=t185" -o "$J10" -w '%{http_code}' "http://127.0.0.1:$PORT/api/clientes.php?recorte=top&n=99&sort=total_gasto&dir=desc")"
+check "recorte=top&n=99 -> HTTP 200 (nao 500)" "$HTTP99" "200"
+check "recorte=top&n=99 cai no mesmo resultado de n=20 (fallback do whitelist)" "$(ids_of "$J10")" "$(ids_of "$J11")"
+
+# recorte=top&n=100&publico=atacado continua respeitando o publico -> [10, 12]
+J12="$W/top100_atacado.json"
+curl -s -b "PAINELSID=t185" "http://127.0.0.1:$PORT/api/clientes.php?recorte=top&n=100&publico=atacado&sort=total_gasto&dir=desc" -o "$J12"
+check "recorte=top&n=100&publico=atacado devolve [10, 12]" "$(ids_of "$J12")" "[10, 12]"
+
+# n malicioso (tentativa de injecao de SQL): $n é interpolado direto na query
+# (LIMIT $n), só o whitelist impede. Deve cair em 20, HTTP 200, sem 500.
+J13="$W/top_injecao.json"
+HTTPINJ="$(curl -s -b "PAINELSID=t185" -o "$J13" -w '%{http_code}' "http://127.0.0.1:$PORT/api/clientes.php?recorte=top&n=1%20UNION%20SELECT&sort=total_gasto&dir=desc")"
+check "recorte=top&n=<injecao SQL> -> HTTP 200 (whitelist barrou)" "$HTTPINJ" "200"
+check "recorte=top&n=<injecao SQL> cai no mesmo resultado de n=20 (fallback seguro)" "$(ids_of "$J13")" "$(ids_of "$J11")"
+
 if [ "$falhas" = 0 ]; then echo "test-clientes-publico: TODOS OS CHECKS PASSARAM"; else echo "test-clientes-publico: $falhas CHECK(S) FALHARAM"; exit 1; fi
 
 # PROVA POR MUTAÇÃO (à mão, fora do CI):

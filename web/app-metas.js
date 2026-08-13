@@ -2,23 +2,27 @@
    Saiu de dentro da Gestão, onde era uma aba com mais QUATRO sub-abas: eram três
    níveis de navegação até "quanto vendi hoje contra o alvo do dia", que é o número
    mais olhado do painel. Agora é UMA página que rola, no estilo do Processos:
-   período -> cartões de meta -> gráficos -> ticket médio -> top clientes -> cupons.
+   período -> cartões de meta -> gráficos -> ticket médio -> cupons.
 
    NENHUMA conta mudou na mudança de arquivo. `metaSelo`, `metaCard`, a pró-rata,
    METAS_SEM_MES, os filtros de cupom e o rankBarra vieram como estavam. Se algum
    número divergir do que a aba mostrava, é bug — não "ajuste".
 
-   Fonte: api/metas.php (determinístico, sem IA) + api/clientes.php?recorte=top +
-   api/cupons.php. O front NUNCA soma receita: só divide a meta e compara.
+   Fonte: api/metas.php (determinístico, sem IA) + api/cupons.php. O front NUNCA
+   soma receita: só divide a meta e compara.
 
    Ganho de graça: gestao.php JÁ carregava Chart.js (havia um comentário dizendo o
    contrário, desatualizado), mas a aba desenhava a série anual com barras de CSS.
    Aqui ela é gráfico — e o `serie_mensal`, que o endpoint sempre mandou e ninguém
    consumia, virou o segundo. */
 
+/* O "Top clientes — quem mais gastou" saiu daqui em 2026-08-12 (plano 219): existia
+   igual na Gestão → Clientes & Vendas, alimentado pelo MESMO api/clientes.php?recorte=top,
+   e duas listas do mesmo ranking em telas diferentes faziam o operador comparar
+   números e achar que um estava errado. A da Gestão é a que ficou (e virou Top 100).
+   NÃO devolva esta seção aqui. */
+
 let METAS_DATA = null;        // cache do fetch único de api/metas.php
-let METAS_TOP_N = 20;         // toggle Top clientes (default 20)
-let METAS_TOP_PUBLICO = 'varejo';   // Plano 185 — público do Top clientes, nasce em VAREJO
 const METAS_SEM_MES = 4.345;  // semanas médias por mês
 let METAS_MES_EDITAR = null;  // mês selecionado no editor de meta do admin (plano 188)
 /* Período livre (plano 162): ano · mês · intervalo. Nasce no mês corrente porque
@@ -83,20 +87,18 @@ async function boot() {
   desenhaPeriodo(); carregarPeriodo();
   drawGraficos();
   drawPerfil();
-  drawTop();
   fetchCupons();
   lucide.createIcons();
 }
 
-/* Uma página que rola, no lugar de 4 sub-abas. Cada bloco pesado (Top clientes,
-   Cupons) faz o PRÓPRIO fetch e desenha quando chega — a página não espera todos. */
+/* Uma página que rola, no lugar de 4 sub-abas. Cada bloco pesado (Cupons) faz o
+   PRÓPRIO fetch e desenha quando chega — a página não espera todos. */
 function scaffold() {
   $('content').innerHTML = `
     <div id="sec-metas"><p class="text-sm text-slate-500 py-3">Carregando…</p></div>
     <div id="sec-periodo"></div>
     <div id="sec-graficos" class="grid lg:grid-cols-2 gap-4"></div>
     <div id="sec-perfil"></div>
-    <div id="sec-top"></div>
     <div id="sec-cupons"></div>`;
 }
 
@@ -440,61 +442,6 @@ function drawPerfil() {
       </div>
     </div>`;
   lucide.createIcons();
-}
-
-function drawTop() {
-  $('sec-top').innerHTML = `
-    <div class="card rounded-2xl p-4">
-      <div class="flex items-center gap-2 mb-3">
-        <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
-        <h4 class="font-display font-semibold text-white text-sm">Top clientes — quem mais gastou</h4>
-        <span class="ml-auto flex gap-1">
-          ${['varejo', 'atacado', 'todos'].map((p) => `<button data-topp="${p}" class="topp-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400 capitalize">${p}</button>`).join('')}
-          ${[10, 15, 20].map((n) => `<button data-topn="${n}" class="topn-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400">${n}</button>`).join('')}
-        </span>
-      </div>
-      <div id="metas-top-table"><p class="text-sm text-slate-500 py-2">Carregando…</p></div>
-    </div>`;
-  document.querySelectorAll('.topn-btn').forEach((b) => b.addEventListener('click', () => { METAS_TOP_N = +b.dataset.topn; paintTopNBtns(); fetchMetasTop(); }));
-  document.querySelectorAll('.topp-btn').forEach((b) => b.addEventListener('click', () => { METAS_TOP_PUBLICO = b.dataset.topp; paintTopPBtns(); fetchMetasTop(); }));
-  paintTopNBtns();
-  paintTopPBtns();
-  lucide.createIcons();
-  fetchMetasTop();
-}
-
-function paintTopNBtns() {
-  document.querySelectorAll('.topn-btn').forEach((x) => {
-    const on = +x.dataset.topn === METAS_TOP_N;
-    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-  });
-}
-
-function paintTopPBtns() {
-  document.querySelectorAll('.topp-btn').forEach((x) => {
-    const on = x.dataset.topp === METAS_TOP_PUBLICO;
-    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-  });
-}
-
-async function fetchMetasTop() {
-  const box = $('metas-top-table'); if (!box) return;
-  const j = await fetch(`api/clientes.php?recorte=top&n=${METAS_TOP_N}&publico=${METAS_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-  if (!box.isConnected) return;
-  if (!j || j.ok === false) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar agora.</p>'; return; }
-  const rows = j.rows || [];
-  if (!rows.length) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados suficientes.</p>'; return; }
-  const body = rows.map((c, i) => `<tr class="border-t border-line">
-    <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
-    <td class="py-2 pr-4 text-white min-w-0"><div class="min-w-0">${esc(c.nome || '—')}${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}</div></td>
-    <td class="py-2 pr-4 text-slate-400">${esc([c.cidade, c.estado].filter(Boolean).join(' / ') || '—')}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
-    <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
-  box.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
-    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-2 pr-3 font-medium text-right">#</th><th class="pb-2 pr-4 font-medium">Cliente</th>
-      <th class="pb-2 pr-4 font-medium">Local</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
-      <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 async function fetchCupons() {
