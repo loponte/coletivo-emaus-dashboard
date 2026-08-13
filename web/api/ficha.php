@@ -332,7 +332,9 @@ if ($action === 'ajustar') {
 
   // Plano 199: a etapa válida depende da ficha (Walk troca 'estoque' por
   // 'finalizado'+'envio'); precisa do payload para saber quais valem aqui.
-  $st = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $st->execute([$id]);
+  // Plano 228: passa a ler `processo` também — o avanço de etapa no fim desta ação
+  // precisa dele.
+  $st = db()->prepare('SELECT payload, processo FROM fichas WHERE id=?'); $st->execute([$id]);
   $fr = $st->fetch();
   if (!$fr) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
   $payload = json_decode($fr['payload'] ?: '{}', true) ?: [];
@@ -376,7 +378,42 @@ if ($action === 'ajustar') {
   $q2->execute([$id, $etapa]);
   foreach ($q2 as $r) $prod[(int)$r['tamanho']] = (int)$r['s'];
   audit('ficha_ajuste', $me['email'], "$id $etapa aplicados=$aplicados");
-  json_out(['ok' => true, 'etapa' => $etapa, 'aplicados' => $aplicados, 'totais' => $prod]);
+
+  /* ================= Plano 228: o ajuste manual também avança a etapa =================
+     O plano 226 fez o setor que bate a meta passar a ficha adiante, mas ligou isso
+     SÓ em api/op.php — os dois caminhos do QR. Este aqui, o ajuste manual da Ficha
+     Técnica, gravava os apontamentos e parava: a peça era contada, a meta era batida,
+     e o card não saía da coluna no Kanban de Processos. Era o "mesmo mudando
+     manualmente em produção em ficha técnica" que o operador relatou em 2026-08-13.
+
+     Mesma regra, mesma função — não uma cópia. avanca_etapa_se_bateu_meta() é quem
+     decide, e ela já protege sozinha os casos que não devem avançar: ficha sem grade
+     (não há meta declarada), etapa final (quem conclui é status_da_ficha) e reentrada
+     (a guarda de idempotência).
+
+     ZERAR: a próxima etapa NÃO ganha entrada em `processo` de propósito — ela nasce
+     sem apontamento nenhum, ou seja, em zero. É isso que faz o setor seguinte começar
+     do zero e ter de refazer todas as peças que o anterior terminou. */
+  $processo    = json_decode($fr['processo'] ?: '{}', true) ?: [];
+  $totais      = producao_totais(producao_por_etapa(db(), $id));
+  $metaTotal   = meta_total_da_ficha($payload, $totais['corte'] ?? 0);
+  $porQuem     = trim((string)($me['name'] ?? '')) ?: $me['email'];
+  $avancouPara = avanca_etapa_se_bateu_meta($processo, $payload, $etapa, $totais[$etapa] ?? 0, $metaTotal, $porQuem);
+  $status      = null;
+  if ($avancouPara !== null) {
+    /* Grava `status` junto: sem isso uma ficha que avançasse para a etapa final pelo
+       ajuste manual mudaria de coluna com o status velho, e a lista de fichas e o
+       Kanban passariam a discordar. api/op.php só atualiza `processo` porque lá o
+       avanço nunca alcança a etapa final (a função retorna null nela). */
+    $status = status_da_ficha($payload, $processo);
+    db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
+        ->execute([json_encode($processo, JSON_UNESCAPED_UNICODE), $status, $id]);
+    audit('ficha_avanco_auto', $me['email'],
+          "$id $etapa -> $avancouPara (feito=" . ($totais[$etapa] ?? 0) . " meta=$metaTotal)");
+  }
+
+  json_out(['ok' => true, 'etapa' => $etapa, 'aplicados' => $aplicados, 'totais' => $prod,
+            'avancou_para' => $avancouPara, 'processo' => $processo, 'status' => $status]);
 }
 
 json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
