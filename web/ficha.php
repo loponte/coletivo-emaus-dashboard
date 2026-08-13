@@ -362,7 +362,7 @@
     <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
       <div class="flex items-center justify-between gap-3">
         <h3 id="modal-etapa-title" class="font-display text-lg font-bold text-white">Etapa</h3>
-        <button type="button" id="modal-etapa-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" id="modal-etapa-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div id="modal-etapa-datewrap">
         <label class="lbl" for="modal-etapa-date">Data em que foi concluída</label>
@@ -387,7 +387,7 @@
     <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
       <div class="flex items-center justify-between gap-3">
         <h3 id="modal-concluir-title" class="font-display text-lg font-bold text-white">Concluir etapa</h3>
-        <button type="button" id="modal-concluir-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" id="modal-concluir-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p id="modal-concluir-hint" class="text-[11px] text-slate-500"></p>
       <div>
@@ -406,10 +406,19 @@
   <!-- editor manual de quantidade (só admin/analítico) -->
   <div id="modal-ajuste" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ajustar quantidade">
     <div id="modal-ajuste-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-md p-6 space-y-4">
+    <?php /* Plano 228 — `max-h-[85vh] overflow-y-auto`. Era o ÚNICO modal do painel sem
+             esse invólucro (modal-fichas e modal-peek já tinham max-h-[80vh]/[92vh]).
+             O grid é dinâmico: grade infantil dá 8 tamanhos + o balde "Total (QR)" = 9
+             linhas, e o modal chega a 747px de altura. Medido num iPhone SE (375x667):
+             "Salvar ajuste" ficava 54px FORA da tela, e como o modal é `fixed inset-0`,
+             rolar a página não o traz de volta — o botão ficava inalcançável.
+             É o modal do ajuste manual de quantidade, o mesmo caminho que este plano
+             fez avançar a etapa no Kanban: sem isto, o operador de telefone chega até
+             o número certo e não consegue salvar. */ ?>
+    <div class="lg-strong relative rounded-2xl w-full max-w-md p-6 space-y-4 max-h-[85vh] overflow-y-auto">
       <div class="flex items-center justify-between gap-3">
         <h3 id="modal-ajuste-title" class="font-display text-lg font-bold text-white">Ajustar quantidade</h3>
-        <button type="button" id="modal-ajuste-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" id="modal-ajuste-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="text-[11px] text-slate-500">Escreva o total que cada tamanho passa a ter. Fica registrado quem alterou. Nunca abaixo de 0.</p>
       <div>

@@ -538,11 +538,18 @@ function renderClientes() {
         <span id="cli-count" class="text-[12px] text-slate-500"></span>
       </div>
       <div class="flex flex-wrap gap-2 items-center mb-2">
-        <div class="glass inline-flex p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
-          <button type="button" data-fil="todos"   class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Todos</button>
-          <button type="button" data-fil="varejo"  class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Varejo</button>
-          <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Atacado</button>
-          <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Sem comprar há tempo</button>
+        ${/* Plano 228 — mesma correção da régua de período: `max-w-full overflow-x-auto`
+              no grupo e `shrink-0 whitespace-nowrap` nos botões. Medido em 350px de
+              largura útil: "Sem comprar há tempo" terminava em 359 — CORTADO e sem
+              jeito de clicar, porque `html,body{overflow-x:clip}` (theme.css:27) impede
+              a página de rolar. Ou seja, o filtro mais comprido — e o mais útil — era o
+              que sumia. A 380px ainda cabia, e foi por isso que a primeira medição
+              deste plano não o pegou. */ ''}
+        <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
+          <button type="button" data-fil="todos"   class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Todos</button>
+          <button type="button" data-fil="varejo"  class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Varejo</button>
+          <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Atacado</button>
+          <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Sem comprar há tempo</button>
         </div>
         <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[240px] min-h-11 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white outline-none focus:border-brand-blue">
         <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>

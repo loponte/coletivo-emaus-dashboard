@@ -193,7 +193,7 @@ function drawAbertos() {
     class="pan-aba px-3 py-1.5 text-xs rounded-lg cursor-pointer ${k === PAN_ABA
       ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${rot} <span class="tabular-nums opacity-70">${nf(n)}</span></button>`;
 
-  const abas = `<div class="glass inline-flex p-1 rounded-xl mb-3">
+  const abas = `<div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl mb-3">
       ${aba('abertas', 'Em aberto', abertas.length)}
       ${aba('atrasadas', 'Atrasadas', atrasadas.length)}
       ${aba('concluidas', 'Concluídas', concluidas.length)}

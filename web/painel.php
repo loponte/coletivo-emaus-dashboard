@@ -120,7 +120,7 @@
           <h3 class="font-display text-base font-bold text-white">Fichas concluídas</h3>
           <p id="modal-arquivo-sub" class="text-[11px] text-slate-400"></p>
         </div>
-        <button type="button" id="modal-arquivo-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" id="modal-arquivo-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div id="modal-arquivo-lista" class="overflow-y-auto"></div>
     </div>
@@ -135,7 +135,7 @@
           <h3 id="modal-peek-title" class="font-display text-base font-bold text-white truncate">Ficha</h3>
           <p id="modal-peek-meta" class="text-[11px] text-slate-400 truncate"></p>
         </div>
-        <button type="button" id="modal-peek-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button type="button" id="modal-peek-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div id="modal-peek-sheet-wrap" class="overflow-y-auto transition-opacity">
         <div class="ficha-sheet" id="pk-sheet">
