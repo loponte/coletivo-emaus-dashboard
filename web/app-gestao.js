@@ -285,19 +285,22 @@ async function sobreporIndiceVivo() {
     if (t) LOJA_MTIME = t;
   } catch (_) { /* fica com o snapshot */ }
 }
-// variações (filhos) de um produto-pai: fetch de cada filho em paralelo
+/* Variações (filhos) de um produto-pai. Plano 225: as duas leituras de cada filho saem
+   JUNTAS. Elas nunca dependeram uma da outra — o id do estoque vem da própria URI do
+   filho, não da resposta do produto — mas o código esperava TODOS os `produto/` voltarem
+   para só então pedir os `produto_estoque/`. Com 7 tamanhos, o filho mais lento da 1ª
+   camada segurava as 7 chamadas da 2ª. Nada muda em quantidade de requisições nem na
+   fonte do número: `produto_estoque` continua mandando, e `qtdDe(o)` segue como fallback
+   de quando ele falha. */
 async function fetchVariacoes(parentObj) {
   const uris = (parentObj && parentObj.filhos) || [];
   const res = await Promise.all(uris.map((uri) => {
     const id = String(uri).split('/').filter(Boolean).pop();
-    return lojaProxy('produto/' + id).then((j) => (j && j.data) || null).catch(() => null);
+    const pProduto = lojaProxy('produto/' + id).then((j) => (j && j.data) || null).catch(() => null);
+    const pEstoque = lojaProxy('produto_estoque/' + id).then((j) => (j && j.data) || null).catch(() => null);
+    return Promise.all([pProduto, pEstoque]).then(([o, e]) => (o ? { ...o, _qtd: e ? qtdDe(e) : qtdDe(o) } : null));
   }));
-  // estoque ao vivo de cada filho (produto_estoque/<id>)
-  const withStock = await Promise.all(res.filter(Boolean).map(async (o) => {
-    const e = await lojaProxy('produto_estoque/' + o.id).then((j) => (j && j.data) || null).catch(() => null);
-    return { ...o, _qtd: e ? qtdDe(e) : qtdDe(o) };
-  }));
-  return withStock;
+  return res.filter(Boolean);
 }
 
 async function boot() {
