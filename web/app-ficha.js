@@ -471,7 +471,21 @@ function bindForm() {
     inp.addEventListener('input', () => applyValue(inp.dataset.bind, inp.value));
   });
   document.querySelectorAll('[data-check]').forEach((c) => {
-    c.addEventListener('change', () => applyCheck(c.dataset.check, c.checked));
+    c.addEventListener('change', () => {
+      /* Plano 231: DTF e FOTOLITO são EXCLUSIVOS — decisão do operador (13/08/2026):
+         "nunca marco os dois juntos". Eles põem a estampa em momentos diferentes da
+         esteira (fotolito depois do corte, DTF depois do arremate), então marcar os
+         dois pediria duas passagens de estampa que a fábrica não faz.
+         Desmarcar aqui, no clique, em vez de deixar o backend "decidir" com uma regra
+         escondida (era o antigo "com ambos marcados, DTF vence") — assim o operador VÊ
+         o que ficou valendo, em vez de descobrir depois pela ordem das etapas. */
+      const par = { dtf: 'fotolito', fotolito: 'dtf' }[c.dataset.check];
+      if (par && c.checked) {
+        const outro = document.querySelector(`[data-check="${par}"]`);
+        if (outro && outro.checked) { outro.checked = false; applyCheck(par, false); }
+      }
+      applyCheck(c.dataset.check, c.checked);
+    });
   });
   document.querySelectorAll('[data-brand]').forEach((b) => {
     b.addEventListener('click', () => applyBrand(b.dataset.brand));

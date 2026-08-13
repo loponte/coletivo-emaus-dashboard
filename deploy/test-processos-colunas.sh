@@ -92,7 +92,20 @@ INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo) VALUES
 ('ATE-ESTAMPA', 'Cliente G', 'Ficha G', 'REF-G',
  '{"grade":[[30]]}', 'aberta', '{"corte":{"done":true},"estamparia":{"done":true}}'),
 ('ZERADA', 'Cliente H', 'Ficha H', 'REF-H',
- '{"grade":[[30]]}', 'aberta', '{}');
+ '{"grade":[[30]]}', 'aberta', '{}'),
+-- Plano 231: DTF estampa a peca PRONTA (depois de costura+arremate); FOTOLITO estampa a
+-- peca CORTADA (logo depois do corte). A CHAVE da etapa continua sendo 'estamparia' nos
+-- dois casos — o que muda e a POSICAO dela na esteira.
+-- ⚠️ ASPAS SIMPLES, nunca crase: este heredoc e <<SQL sem aspas, entao o bash expande
+-- crase como SUBSTITUICAO DE COMANDO. Escrevendo o nome entre crases aqui, o teste
+-- passava 23/23 e cuspia "estamparia: command not found" no meio da saida.
+('DTF-CORTE', 'Cliente I', 'Ficha I', 'REF-I',
+ '{"grade":[[30]],"checks":{"dtf":true}}', 'aberta', '{"corte":{"done":true}}'),
+('DTF-ARREM', 'Cliente J', 'Ficha J', 'REF-J',
+ '{"grade":[[30]],"checks":{"dtf":true}}', 'aberta',
+ '{"corte":{"done":true},"costura":{"done":true},"arremate":{"done":true}}'),
+('FOTO-CORTE', 'Cliente K', 'Ficha K', 'REF-K',
+ '{"grade":[[30]],"checks":{"fotolito":true}}', 'aberta', '{"corte":{"done":true}}');
 SQL
 
 J="$W/out.json"
@@ -100,9 +113,12 @@ curl -s -b "PAINELSID=t202" "http://127.0.0.1:$PORT/api/producao.php?resumo=1" -
 
 g() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(eval(sys.argv[2]))' "$J" "$1"; }
 
-# 1. colunas: 6 itens, na ordem certa (prova tamanho, ordem e as posicoes 5/6 juntos)
-check "colunas: 6 itens na ordem certa (5=finalizado, 6=fim)" \
-  "$(g "d['colunas']")" "['corte', 'estamparia', 'costura', 'arremate', 'finalizado', 'fim']"
+# 1. colunas: 7 itens, na ordem certa.
+# Plano 231: entrou 'dtf' na posicao 5, DEPOIS do arremate — o DTF estampa a peca PRONTA,
+# entao so da para faze-lo depois de costura e arremate. O fotolito (silk) continua na
+# posicao 2, porque estampa a peca CORTADA.
+check "colunas: 7 itens na ordem certa (5=dtf, 6=finalizado, 7=fim)" \
+  "$(g "d['colunas']")" "['corte', 'estamparia', 'costura', 'arremate', 'dtf', 'finalizado', 'fim']"
 
 # 2. etapas (lista de quantidade) NAO contem finalizado
 check "etapas: nao contem finalizado" "$(g "'finalizado' in d['etapas']")" "False"
@@ -163,6 +179,20 @@ check "229: a estamparia recebeu a ficha que o corte terminou" \
 check "229: e o corte NAO a segura mais" \
   "$(g "'CORTE-OK' in [f['id'] for f in d['resumo']['mapa'].get('corte', [])]")" "False"
 
+# ---- Plano 231: DTF depois do arremate, FOTOLITO depois do corte ----
+# O DTF estampa a peca PRONTA; o fotolito estampa a peca CORTADA. Antes deste plano os
+# dois ocupavam a MESMA posicao (2), entao a ficha de DTF aparecia antes da costura —
+# o encarregado lia o mapa ao contrario.
+check "231: DTF com o corte pronto PULA a estamparia e vai para COSTURA" "$(col_de DTF-CORTE)"  "['costura']"
+check "231: DTF depois do arremate cai na coluna DTF (posicao 5)"        "$(col_de DTF-ARREM)"  "['dtf']"
+check "231: FOTOLITO com o corte pronto vai para ESTAMPARIA (posicao 2)" "$(col_de FOTO-CORTE)" "['estamparia']"
+# A separacao e o ponto: as duas fichas estao na MESMA etapa de dado (`estamparia`) e
+# aparecem em colunas diferentes, porque a tecnica muda o MOMENTO, nao o nome da chave.
+check "231: DTF e FOTOLITO nao se misturam na mesma coluna" \
+  "$(g "'DTF-ARREM' in [f['id'] for f in d['resumo']['mapa'].get('estamparia', [])]")" "False"
+check "231: e a coluna dtf nao recebe ficha de fotolito" \
+  "$(g "'FOTO-CORTE' in [f['id'] for f in d['resumo']['mapa'].get('dtf', [])]")" "False"
+
 
 # ---- Plano 213: a entrega manda na ordem (caso isolado, fichas zeradas) ----
 # Zera as fichas dos casos 1-10 pra este caso não se misturar com elas — senão o
@@ -215,3 +245,19 @@ if [ "$falhas" = 0 ]; then echo "OK: $total/$total"; else echo "FALHOU: $falhas 
 #  ⚠️ O check "Emaus aberta continua em mapa.arremate" segue VERDE nas duas versoes,
 #  de proposito: aquela ficha cai na borda do 'fim'. Ele nao prova o plano 229 — quem
 #  prova sao os 4 acima.
+#
+#  [Plano 231] A mudanca tem DUAS metades, e cada uma tem os seus checks:
+#
+#  a) A ORDEM (web/inc/etapas.php): force a variavel ehDtf para false, devolvendo o DTF
+#     para a posicao do fotolito. TEM de falhar: "DTF com o corte pronto PULA a
+#     estamparia" (got=['dtf'] em vez de ['costura']) — a ficha volta a ser cobrada de
+#     estampa antes da costura. Observado: 1 de 23.
+#
+#  b) A COLUNA (web/api/producao.php): comente a linha que traduz a etapa 'estamparia'
+#     de uma ficha de DTF para a coluna 'dtf'. TEM de falhar: "DTF depois do arremate cai
+#     na coluna DTF" (got=['estamparia']) e "DTF e FOTOLITO nao se misturam". Observado:
+#     2 de 23.
+#
+#  As duas juntas sao o plano inteiro: (a) manda a ficha pela esteira certa, (b) desenha
+#  isso no mapa. Uma sem a outra deixa metade do defeito de pe.
+

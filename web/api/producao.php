@@ -17,7 +17,15 @@ const PROD_ETAPAS_QTD = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'
 
 // Colunas do kanban, na ordem. 'fim' NÃO é etapa: é a caixa que reúne as concluídas
 // das duas marcas (Emaús termina em 'estoque', Walk em 'envio').
-const PROD_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'finalizado', 'fim'];
+/* Plano 231: entra a coluna 'dtf', DEPOIS do arremate. Ela não é uma etapa nova — a
+   etapa continua sendo `estamparia` (ver a nota em inc/etapas.php sobre por que a chave
+   não muda). É uma COLUNA de kanban que separa visualmente as duas técnicas, que agora
+   acontecem em pontos diferentes da esteira:
+     · ficha de FOTOLITO na etapa `estamparia` → coluna 'estamparia' (posição 2)
+     · ficha de DTF      na etapa `estamparia` → coluna 'dtf'        (posição 5)
+   Sem essa separação, a ficha de DTF apareceria na coluna 2 — antes de Costura — mesmo
+   já tendo passado por costura e arremate. O encarregado leria o mapa ao contrário. */
+const PROD_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'dtf', 'finalizado', 'fim'];
 
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
@@ -260,6 +268,12 @@ if (($_GET['resumo'] ?? '') === '1') {
     $proxima   = null;
     foreach ($seqFicha as $e) { if (empty($p[$e]['done'])) { $proxima = $e; break; } }
     $coluna    = $proxima ?? $etapaReal;
+
+    /* Plano 231: a etapa `estamparia` de uma ficha de DTF vai para a COLUNA 'dtf'.
+       Traduzir aqui, e não em etapas_da_ficha(), é o que mantém a chave do DADO
+       intacta — a etapa gravada continua `estamparia`, e nenhum apontamento antigo
+       precisa ser reescrito. */
+    if ($coluna === 'estamparia' && !empty($payload['checks']['dtf'])) $coluna = 'dtf';
 
     /* ⚠️ BORDA QUE NÃO PODE SER INGÊNUA: a coluna 'fim' É a lista de concluídas —
        `$mapa['fim'] = $concluidas` mais abaixo SOBRESCREVE tudo que tenha sido posto

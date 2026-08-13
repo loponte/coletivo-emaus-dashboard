@@ -11,18 +11,27 @@ let PAN_DE = null, PAN_ATE = null;   // usados só quando PAN_WIN === 'custom'
 // Plano 202: COLUNA do kanban ≠ ETAPA de dado. 'fim' reúne as concluídas das duas
 // marcas (Emaús termina em 'estoque', Walk em 'envio'). As etapas de QUANTIDADE
 // (gráficos, meta, gargalo) são outra lista — 'finalizado' é marco, não produção.
-const PAN_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'finalizado', 'fim'];
+// Plano 231: 'dtf' entra DEPOIS do arremate. Tem de espelhar PROD_COLUNAS de
+// api/producao.php — se as duas listas divergirem, a coluna existe no dado e some da
+// tela (ou vice-versa), e as fichas de DTF desaparecem do mapa sem erro nenhum.
+const PAN_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'dtf', 'finalizado', 'fim'];
 const PAN_ETAPAS  = ['corte', 'estamparia', 'costura', 'arremate', 'estoque', 'envio'];
 // Rótulo AGREGADO: aqui somam-se fichas de marcas diferentes, então o nome não pode
-// variar por ficha. "Estamparia / DTF" cobre as duas; o rótulo específico da ficha
-// (DTF ou Estamparia) aparece na aba Produção e na tela do QR, onde há uma ficha só.
+// variar por ficha. O rótulo específico da ficha aparece na aba Produção e na tela do
+// QR, onde há uma ficha só.
+// Plano 231: a coluna 2 voltou a se chamar só "Estamparia" — ela deixou de receber DTF,
+// que agora tem coluna própria depois do Arremate. Manter "Estamparia / DTF" ali passaria
+// a MENTIR: o DTF não passa mais por aquele ponto da esteira.
 const PAN_LABEL = {
-  corte: 'Corte', estamparia: 'Estamparia / DTF', costura: 'Costura',
-  arremate: 'Arremate', finalizado: 'Pedido finalizado',
+  corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura',
+  arremate: 'Arremate', dtf: 'DTF', finalizado: 'Pedido finalizado',
   fim: 'Estoque / Envio', estoque: 'Estoque', envio: 'Envio',
 };
 const PAN_COR = {
   corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber,
+  // DTF divide o azul com a Estamparia de propósito: são a mesma família de trabalho
+  // (estampa), separadas por MOMENTO da esteira, não por natureza.
+  dtf: C.blue,
   finalizado: C.cyan, fim: C.pink, estoque: C.pink, envio: C.pink,
 };
 // 1=Urgente, 2=Alta, 3=Normal (mesma escala da ficha, app-ficha.js PRIO).
