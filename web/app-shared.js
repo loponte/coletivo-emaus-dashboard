@@ -307,8 +307,11 @@ function periodoControl(o) {
   const presets = [...(o.antes || []), ...PERIODO_PADRAO, ...(o.extras || []), ['custom', 'Personalizado']];
   const chips = presets.map(([k, label]) => {
     const on = k === o.valor;
+    /* Plano 228 — `shrink-0` + `whitespace-nowrap`: dentro de um flex que agora rola,
+       sem eles os botões se espremeriam até "Personalizado" virar duas linhas de letra
+       picada em vez de simplesmente sair de vista e esperar a rolagem. */
     return `<button type="button" data-per="${esc(k)}" role="tab" aria-selected="${on}"
-      class="per-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer transition-colors ${
+      class="per-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer transition-colors shrink-0 whitespace-nowrap ${
         on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${esc(label)}</button>`;
   }).join('');
 
@@ -336,8 +339,15 @@ function periodoControl(o) {
     </div>
     ${o.dicaCustom ? `<p class="text-[12px] text-slate-500 mt-1.5">${esc(o.dicaCustom)}</p>` : ''}` : '';
 
-  return `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${chips}${limpar}</div>
+  /* Plano 228 — a régua de período era `inline-flex` sem wrap e sem rolagem. Em 380px
+     de largura ela terminava em 392: "Personalizado" ficava cortado FORA da tela, sem
+     jeito de alcançar — medido no navegador, na tela de Processos, que tem 5 opções
+     porque ganha "Hoje" na frente.
+     `max-w-full` + `overflow-x-auto` fazem a régua rolar dentro de si mesma, em vez de
+     empurrar a página. Não vira `flex-wrap` de propósito: quebrada em duas linhas ela
+     deixa de ler como um controle segmentado único, e é a mesma régua de 6 telas. */
+  return `<div class="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
+      <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${chips}${limpar}</div>
       ${o.nota ? `<p class="text-[12px] text-slate-500">${esc(o.nota)}</p>` : ''}
     </div>${campos}`;
 }

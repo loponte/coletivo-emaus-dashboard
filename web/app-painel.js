@@ -90,7 +90,12 @@ function draw() {
 
   $('content').innerHTML = `
     <div class="flex flex-wrap items-center gap-2 mb-1">
-      <div>${winBtns}</div>
+      ${/* Plano 228: `min-w-0 max-w-full` não é enfeite. Esta div é item de um flex, e
+            item de flex nasce com `min-width:auto` — ele se recusa a encolher abaixo do
+            conteúdo. Sem isto a régua de período (5 opções nesta tela, que ganha "Hoje"
+            na frente) esticava a div para 424px numa viewport de 380 e "Personalizado"
+            ficava fora da tela, inalcançável. Medido no navegador. */ ''}
+      <div class="min-w-0 max-w-full">${winBtns}</div>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -188,7 +193,7 @@ function drawAbertos() {
     class="pan-aba px-3 py-1.5 text-xs rounded-lg cursor-pointer ${k === PAN_ABA
       ? 'bg-brand-blue text-white' : 'text-slate-400 hover:text-white'}">${rot} <span class="tabular-nums opacity-70">${nf(n)}</span></button>`;
 
-  const abas = `<div class="glass inline-flex p-1 rounded-xl mb-3">
+  const abas = `<div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl mb-3">
       ${aba('abertas', 'Em aberto', abertas.length)}
       ${aba('atrasadas', 'Atrasadas', atrasadas.length)}
       ${aba('concluidas', 'Concluídas', concluidas.length)}

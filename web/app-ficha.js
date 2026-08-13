@@ -752,7 +752,7 @@ function ensureProdShell() {
   pane.dataset.shell = '1';
   pane.innerHTML = `
     <div class="flex flex-wrap items-center gap-2">
-      <div class="glass inline-flex p-1 rounded-xl">
+      <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl">
         <button type="button" data-filter="todas" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Todas</button>
         <button type="button" data-filter="producao" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Em produção</button>
         <button type="button" data-filter="concluidas" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Concluídas</button>

@@ -289,7 +289,7 @@ function desenhaPeriodo() {
         <span class="text-[12px] text-slate-500">escolha um mês, um ano inteiro, ou um intervalo</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <div class="glass inline-flex p-1 rounded-xl gap-1" role="tablist">
+        <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="tablist">
           <button type="button" data-pmodo="mes"    class="pmodo-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Mês / ano</button>
           <button type="button" data-pmodo="custom" class="pmodo-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">Intervalo</button>
         </div>
