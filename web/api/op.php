@@ -331,10 +331,29 @@ if ($method === 'POST') {
     json_out(['ok' => false, 'message' => 'Este setor não existe nesta ficha. Recarregue a página (puxe a tela para baixo) e escaneie de novo.'], 422);
   }
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
-  $entry = ['done' => true, 'ts' => gmdate('c'), 'por' => $enc];
+
+  /* Decisão do operador (2026-08-13): numa ficha COM grade, confirmar não conclui mais o
+     setor sozinho — quem conclui é bater a meta (avanca_etapa_se_bateu_meta, no `apontar`).
+     Antes desta guarda o botão marcava `done` com qualquer quantidade, e como a tela chama
+     `confirmar` ANTES de `apontar` (op.php), a etapa já chegava concluída no avanço
+     automático do plano 226 e a guarda de idempotência dele devolvia null: o avanço nunca
+     disparava pelo QR, que é o único caminho do chão de fábrica.
+     Duas saídas ficam abertas de propósito: a etapa FINAL continua concluindo na
+     confirmação (é o "fim da esteira = concluída" de 21/07 — sem isso a ficha nunca
+     fecharia), e a ficha SEM grade também, porque nela não existe meta declarada. */
+  $totaisAgora = op_totais(op_produzido($id));
+  $metaTotal   = meta_total_da_ficha($payload, $totaisAgora['corte'] ?? 0);
+  $feitoEtapa  = $totaisAgora[$etapa] ?? 0;
+  $conclui = !ficha_tem_grade($payload)
+          || $etapa === etapa_final($payload)
+          || $metaTotal <= 0
+          || $feitoEtapa >= $metaTotal
+          || !empty($p[$etapa]['done']);   // já concluída antes: confirmar de novo não desmarca
+
+  $entry = $conclui ? ['done' => true, 'ts' => gmdate('c'), 'por' => $enc] : [];
   if ($obs !== '')                       $entry['obs'] = $obs;
   elseif (!empty($p[$etapa]['obs']))     $entry['obs'] = $p[$etapa]['obs'];  // preserva obs anterior
-  $p[$etapa] = $entry;
+  if ($entry) $p[$etapa] = $entry; else unset($p[$etapa]);
 
   // Decisão do operador (2026-07-21): CHEGOU NO FIM DA ESTEIRA = concluída. Reversível:
   // desmarcar a etapa final reabre. Plano 199: a regra era COPIADA em 3 lugares e agora
@@ -343,8 +362,9 @@ if ($method === 'POST') {
 
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
-  audit('op_confirmar', $enc, "$id $etapa" . ($status === 'concluida' ? ' (concluida)' : ''));
-  json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc, 'status' => $status]);
+  audit('op_confirmar', $enc, "$id $etapa" . ($conclui ? '' : ' (presenca)') . ($status === 'concluida' ? ' (concluida)' : ''));
+  json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc, 'status' => $status,
+            'concluiu' => $conclui, 'meta' => $metaTotal, 'feito' => $feitoEtapa]);
 }
 
 json_out(['ok' => false, 'message' => 'Requisição inválida.'], 400);

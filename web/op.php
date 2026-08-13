@@ -113,6 +113,9 @@ header('Cache-Control: no-store, max-age=0');
         <i data-lucide="check-circle-2" class="w-14 h-14 mx-auto text-emerald-400"></i>
         <p id="success-text" class="text-white font-semibold"></p>
         <p id="success-sub" class="text-sm text-slate-400"></p>
+        <!-- Plano 226: sem esta linha a ficha sai da tela do encarregado sem explicação —
+             ele bate a meta, a ficha avança de setor e ninguém avisa. -->
+        <p id="success-avanco" class="hidden text-sm font-medium text-amber-300"></p>
       </div>
     </div>
   </main>
@@ -555,9 +558,27 @@ header('Cache-Control: no-store, max-age=0');
       $('success-text').textContent = apontou
         ? `${nomeSetor}: total agora é ${totalFinal} peça${totalFinal === 1 ? '' : 's'} (por ${d.encarregado})`
         : `Etapa ${nomeSetor} confirmada por ${d.encarregado}`;
+      /* Numa ficha com grade, confirmar sem bater a meta registra passagem e NÃO conclui
+         o setor (api/op.php). Dizer "confirmada" e parar aí faria o encarregado achar que
+         fechou o setor — o rodapé precisa mostrar quanto falta. */
+      const faltam = (d.concluiu === false && d.meta > 0)
+        ? Math.max(0, d.meta - (apontou ? Number(apontou.totais?.[d.etapa] ?? 0) : Number(d.feito || 0)))
+        : 0;
       $('success-sub').textContent = d.status === 'concluida'
         ? (ETAPA_FINAL === 'envio' ? `Pedido enviado em ${hoje} — OP concluída.` : `OP concluída em ${hoje} — segue para o estoque.`)
-        : `Registrado em ${hoje}.`;
+        : (faltam > 0
+            ? `Registrado em ${hoje} — faltam ${faltam} peça${faltam === 1 ? '' : 's'} para fechar o ${nomeSetor}.`
+            : `Registrado em ${hoje}.`);
+      /* Plano 226: as DUAS chamadas podem avançar a ficha — `confirmar` marca chegada e
+         `apontar` lança a quantidade, e cada uma chama avanca_etapa_se_bateu_meta no
+         servidor. Ler só a de apontar perderia o aviso quando a meta já estava batida. */
+      const avancou = (apontou && apontou.avancou_para) || d.avancou_para || null;
+      const elAv = $('success-avanco');
+      elAv.classList.toggle('hidden', !avancou);
+      if (avancou) {
+        const nomeProx = (ESTEIRA.find((s) => s.k === avancou) || {}).label || avancou;
+        elAv.textContent = `Meta do ${nomeSetor} atingida — a ficha foi para ${nomeProx}.`;
+      }
       $('success').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     });

@@ -55,10 +55,14 @@ sqlite3 "$W/app.sqlite" <<SQL
 INSERT INTO fichas (id, cliente, nome, ref, payload, processo, status) VALUES
  ('W',  'Cliente W',  'Ficha Walk',      'REF-W',  '{"brand":"walk","checks":{"dtf":true}}', '{}', 'aberta'),
  ('W2', 'Cliente W2', 'Ficha Walk nova', 'REF-W2', '{"brand":"walk"}',                        '{}', 'aberta'),
- ('E',  'Cliente E',  'Ficha Emaus',     'REF-E',  '{"brand":"emaus"}',                       '{}', 'aberta');
+ ('E',  'Cliente E',  'Ficha Emaus',     'REF-E',  '{"brand":"emaus"}',                       '{}', 'aberta'),
+ -- ficha COM grade (soma 10): a única em que a guarda de "confirmar não conclui
+ -- antes da meta" tem efeito. As de cima não têm grade e seguem concluindo na
+ -- confirmação — é o contraste que torna os casos 14-16 honestos.
+ ('G',  'Cliente G',  'Ficha com grade', 'REF-G',  '{"brand":"emaus","grade":[[4,6,0,0,0,0,0]]}', '{}', 'aberta');
 SQL
 
-TW="$(tok W)"; TW2="$(tok W2)"; TE="$(tok E)"
+TW="$(tok W)"; TW2="$(tok W2)"; TE="$(tok E)"; TG="$(tok G)"
 J="$W/out.json"
 g() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(eval(sys.argv[2]))' "$J" "$1"; }
 MSG_RECARREGA='Este setor não existe nesta ficha. Recarregue a página (puxe a tela para baixo) e escaneie de novo.'
@@ -150,6 +154,40 @@ check "corrigir pra menos abaixa so o tamanho mexido" \
 ap corte '[-99,0,0,0,0,0,0]'
 check "tirar demais zera o tamanho (nao fica negativo)" \
   "$(g "(${TAM//C/0}, d['totais']['corte'])")" "(0, 3)"
+
+# --- confirmar NÃO conclui o setor antes da meta (decisão do operador, 2026-08-13) ---
+# Por que existe: a tela chama `confirmar` ANTES de `apontar`. Enquanto o confirmar
+# marcava `done` com qualquer quantidade, o avanço automático do plano 226 encontrava a
+# etapa já concluída e a guarda de idempotência dele devolvia null — o avanço nunca
+# disparava pelo QR, que é o único caminho do chão de fábrica.
+cg() { # etapa -> confirma na ficha G e deixa a resposta em $J
+  curl -s "http://127.0.0.1:$PORT/api/op.php" -o "$J" -X POST -H 'Content-Type: application/json' \
+    -d '{"action":"confirmar","id":"G","t":"'"$TG"'","etapa":"'"$1"'","encarregado":"Fulano da Silva"}'
+}
+# 14. Sem apontamento nenhum: confirmar registra passagem, mas não fecha o corte.
+cg corte
+check "grade 10: confirmar sem apontar -> concluiu=false" "$(g "d['concluiu']")" "False"
+check "grade 10: confirmar sem apontar -> meta ecoada" "$(g "d['meta']")" "10"
+check "grade 10: corte NAO fica done" \
+  "$(sqlite3 "$W/app.sqlite" "SELECT COALESCE(json_extract(processo,'\$.corte.done'),'ausente') FROM fichas WHERE id='G'")" "ausente"
+# 15. Metade da meta: continua sem concluir — é o caso que o operador descreveu
+#     ("apontou 1 de 39 e a ficha saiu do corte").
+curl -s "http://127.0.0.1:$PORT/api/op.php" -o /dev/null -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"apontar","id":"G","t":"'"$TG"'","etapa":"corte","encarregado":"Fulano da Silva","linha":0,"qtds":[4,1,0,0,0,0,0]}'
+cg corte
+check "grade 10: 5 de 10 -> concluiu=false" "$(g "d['concluiu']")" "False"
+check "grade 10: 5 de 10 -> feito ecoado" "$(g "d['feito']")" "5"
+# 16. Batida a meta pelo apontamento, o avanço automático fecha o corte e a
+#     confirmação seguinte encontra a etapa já concluída (idempotente).
+curl -s "http://127.0.0.1:$PORT/api/op.php" -o "$J" -X POST -H 'Content-Type: application/json' \
+  -d '{"action":"apontar","id":"G","t":"'"$TG"'","etapa":"corte","encarregado":"Fulano da Silva","linha":0,"qtds":[0,5,0,0,0,0,0]}'
+check "grade 10: 10 de 10 -> avancou_para=estamparia" "$(g "d['avancou_para']")" "estamparia"
+cg corte
+check "grade 10: confirmar depois do avanco -> concluiu=true" "$(g "d['concluiu']")" "True"
+# 17. A etapa FINAL continua concluindo na confirmação, mesmo sem bater a meta —
+#     sem esta saída a ficha com grade nunca fecharia.
+cg estoque
+check "grade 10: etapa final conclui na confirmacao" "$(g "d['status']")" "concluida"
 
 if [ "$falhas" -eq 0 ]; then
   echo "OK: $total/$total"
