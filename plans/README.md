@@ -19,19 +19,36 @@ Metas, Processos e performance.
 
 | Plano | Título | P | Esforço | Depende de | Status |
 |---|---|---|---|---|---|
-| 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO (código; navegador não verificado — sem acesso) |
-| 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | FEITO (código; navegador não verificado — sem acesso) |
-| 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | FEITO (lazy-load + estado do acordeão; navegador não verificado) |
-| 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO (whitelist testado c/ injeção; 100 linhas = 0,126s, sem custo; navegador não verificado) |
-| 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO (código; `test-metas-config.sh` verde; navegador não verificado) |
-| 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | FEITO (16/16 no teste novo, 403 do servidor provado; navegador não verificado) |
-| 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | FEITO (20/20 no teste; query medida 0,31s; navegador não verificado) |
-| 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | FEITO (caso decisivo provado por mutação; 8.615/5.223 conferem; navegador não verificado) |
-| 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | FEITO (cache+timeout no proxy; N+1 do front NÃO atacado — pendente; navegador não verificado — sem acesso) |
-| 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | FEITO (17/17 + 2 regressões verdes; ficha sem grade corrigida; aviso na tela do QR PENDENTE) |
-| 227 | As três tabelas fora do padrão adotam a fonte de Clientes | P3 | S | — | FEITO (código; navegador não verificado — sem acesso) |
+| 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO ✅ navegador: clicar em "Basicas" mostra os 6 produtos (era o bug B1); acordeão sobrevive ao redraw. Ajuste extra: cabeçalho numérico alinhado ao número |
+| 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | FEITO ✅ navegador: Produtos ordena 39/48/68 com ↑↓ no cabeçalho |
+| 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | FEITO ✅ navegador: nasce vazio, carrega os 5 estados só ao abrir |
+| 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO ✅ navegador: "Top 100 de varejo", nenhum resquício de "Top 20" na tela |
+| 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO ✅ navegador: a página não contém mais "Top clientes" |
+| 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | FEITO ✅ navegador: o ícone abre o modal com WhatsApp/e-mail e NÃO expande a linha junto |
+| 223 | Nova aba "Sugestões de WhatsApp" | P1 | L | **222** | FEITO ✅ navegador: aba na sidebar, ranqueada por valor, filtros de faixa, modal reusado |
+| 224 | Nova aba "Leads" (Cancelados / Apenas Cadastro) | P1 | L | **222** | FEITO ✅ navegador + API: 28 leads, e quem cancelou MAS comprou fica fora |
+| 225 | O estoque ao vivo da Loja para de demorar | P1 | M | — | FEITO ✅ N+1 do front FECHADO: as 2 leituras de cada variação saem juntas. Medido com fetch real, 7 variações: 3.933ms → 2.054ms, mesmas 14 requisições |
+| 226 | O setor que bate a meta passa a ficha para o próximo | P2 | M | — | FEITO ✅ aviso do QR ENTREGUE — e o avanço automático **não disparava pelo QR** (ver abaixo). test-op-qr 22/22, 4 casos novos provados por mutação |
+| 227 | As três tabelas fora do padrão adotam a fonte de Clientes | P3 | S | — | FEITO ✅ navegador: Processos e Administração com o cabeçalho no padrão |
 
 Status: TODO | EM ANDAMENTO | FEITO | BLOQUEADO (com motivo) | REJEITADO (com motivo)
+
+### 🔴 O que a verificação em navegador pegou (2026-08-13)
+
+**O plano 226 estava inerte no caminho real.** A tela do QR chama `confirmar` ANTES
+de `apontar`, e o `confirmar` marcava a etapa como `done` com qualquer quantidade —
+então o avanço automático encontrava a etapa já concluída e a guarda de idempotência
+devolvia `null`. Provado na tela: **1 peça de 39 fechava o Corte**, e a auditoria não
+tinha nenhuma linha `op_avanco_auto`. O aviso do Passo 4 nunca apareceria.
+
+Decisão do operador (2026-08-13): numa ficha **com grade**, confirmar registra a
+passagem sem concluir; quem conclui é bater a meta. Duas saídas ficam abertas de
+propósito — a etapa **final** continua concluindo na confirmação (sem isso a ficha
+nunca fecharia) e a ficha **sem grade** também, porque nela não existe meta declarada.
+
+Nenhum dos testes existentes cobria isso (as fixtures não tinham grade). Os 4 casos
+novos em `test-op-qr.sh` foram provados por mutação: forçando `$conclui = true`,
+4 checks caem — inclusive `avancou_para` voltando a `null`.
 
 ### Dependências que importam
 
