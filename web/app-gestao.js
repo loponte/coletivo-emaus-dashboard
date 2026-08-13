@@ -13,7 +13,7 @@ const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || w
 // 'processos' saiu em 2026-07-21: virou a página "Processos" (painel.php). Fora desta
 // lista, ?tab=processos cai na aba padrão — o renderProcessos continua no arquivo,
 // só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
-const GES_TABS_VALIDAS = ['clientes', 'trafego', 'produtos'];
+const GES_TABS_VALIDAS = ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos'];
 const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
                      : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
 let GES_TAB = (() => {
@@ -326,6 +326,10 @@ function scaffold() {
 }
 function renderTab() {
   if (GES_TAB === 'clientes') return renderClientes();
+  // Planos 223/224: as duas listas de contato dividem o mesmo render — a diferença
+  // entre elas é a coluna e o chip, não a estrutura.
+  if (GES_TAB === 'sugestoes') return renderContato('sugestoes');
+  if (GES_TAB === 'leads') return renderContato('leads');
   if (GES_TAB === 'trafego') return renderTrafego();
   if (GES_TAB === 'produtos') return renderProdutos();
   if (GES_TAB === 'processos') return renderProcessos();
@@ -1484,6 +1488,153 @@ function catalogoIdade(tsMs, vivo) {
   // Sem vermelho: silêncio não é falha. Âmbar só a partir de 30d, aí já é estranho de verdade.
   const cor = d >= 30 ? 'text-amber-400' : 'text-slate-500';
   return `<span class="text-[11px] ${cor}">catálogo editado ${quando} na Loja Integrada</span>`;
+}
+
+/* ============ SUGESTÕES DE WHATSAPP (223) e LEADS (224) ============
+   Duas telas irmãs: "com quem falar". A fronteira entre elas é JÁ COMPROU —
+   Sugestões é quem comprou e sumiu, Leads é quem nunca converteu. As duas
+   listam sem PII e abrem a ficha do plano 222 no clique do nome, que é de onde
+   sai o telefone. Compartilham este render porque a diferença entre elas é a
+   coluna e o chip, não a estrutura. */
+let CONT_TAB = null;      // 'sugestoes' | 'leads' — qual tela está montada
+let CONT_ROWS = [];
+let CONT_TOTAL = 0;
+let CONT_PAGE = 1;
+const CONT_PER = 50;      // decisão do operador (2026-08-12): 50 por página, sem teto
+let CONT_FILTRO = null;   // faixa (sugestões) ou grupo (leads)
+let CONT_LOADING = false;
+let CONT_SEQ = 0;         // descarta resposta velha — mesmo idioma de CLI_FETCH_SEQ
+
+/* Os recortes de cada tela. `todas`/`todos` primeiro no objeto mas NÃO é o padrão:
+   Sugestões nasce em 'todas' (o ranking por valor já resolve a ordem) e Leads nasce
+   em 'cancelados' — o operador disse que são prioridade, por serem mais fáceis de
+   converter (escolheram produto, preencheram dados, e algo travou). */
+const CONT_CHIPS = {
+  sugestoes: [['todas', 'Todas'], ['90_180', '90–180 dias'], ['180_365', '6–12 meses'],
+              ['1_2a', '1–2 anos'], ['2a_mais', '2+ anos']],
+  leads:     [['cancelados', 'Clientes Cancelados'], ['cadastro', 'Apenas Cadastro'], ['todos', 'Todos']],
+};
+
+async function fetchContato() {
+  const qs = new URLSearchParams({ recorte: CONT_TAB, page: String(CONT_PAGE), per: String(CONT_PER) });
+  if (CONT_FILTRO) qs.set(CONT_TAB === 'sugestoes' ? 'faixa' : 'grupo', CONT_FILTRO);
+  CONT_LOADING = true;
+  const s = ++CONT_SEQ;
+  const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (s !== CONT_SEQ) return;   // chegou fora de ordem: a busca seguinte manda
+  CONT_LOADING = false;
+  CONT_ROWS = (j && j.ok) ? (j.rows || []) : [];
+  CONT_TOTAL = (j && j.ok) ? (j.total || 0) : 0;
+  drawContato();
+}
+
+function drawContato() {
+  const el = $('cont-body'); if (!el) return;
+  if (CONT_LOADING && !CONT_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
+  if (!CONT_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-3">Ninguém neste recorte.</p>'; if ($('cont-pager')) $('cont-pager').innerHTML = ''; return; }
+
+  const ehSug = CONT_TAB === 'sugestoes';
+  /* O nome abre a FICHA (plano 222) — nunca a Loja Integrada. É de lá que sai o
+     telefone: a listagem não o traz, por PII. */
+  const nomeCel = (c) => `<button type="button" class="cont-ficha text-left text-white hover:text-brand-cyan cursor-pointer" data-cid="${c.cliente_id}">${esc(c.nome || '—')}</button>${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}`;
+  const local = (c) => esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—');
+
+  const body = CONT_ROWS.map((c) => ehSug
+    ? `<tr class="border-t border-line">
+        <td class="py-2 pr-4 min-w-0">${nomeCel(c)}</td>
+        <td class="py-2 pr-4">${tipoTag(c)}</td>
+        <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
+        <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
+        <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
+        <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
+        <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`
+    : `<tr class="border-t border-line">
+        <td class="py-2 pr-4 min-w-0">${nomeCel(c)}</td>
+        <td class="py-2 pr-4">${c.grupo === 'cancelados' ? gesTag('Cancelado', C.amber) : gesTag('Só cadastro', C.slate)}</td>
+        <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
+        <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.data_criacao)}</td>
+        <td class="py-2 pr-4 text-slate-300 tnum">${c.grupo === 'cancelados' ? nf(c.pedidos_cancelados) : '—'}</td>
+        <td class="py-2 text-slate-400 whitespace-nowrap">${c.ultima_tentativa ? dmy(c.ultima_tentativa) : '—'}</td></tr>`
+  ).join('');
+
+  // Cabeçalho no padrão de Clientes & Vendas — font-medium é obrigatório: sem ele o
+  // <th> herda o bold do navegador (era o "está em bold" do plano 217).
+  const th = (t) => `<th class="pb-2 pr-4 font-medium">${t}</th>`;
+  const cabec = ehSug
+    ? th('Cliente') + th('Tipo') + th('Local') + th('Sem comprar') + th('Última compra') + th('Pedidos') + th('Total gasto')
+    : th('Cliente') + th('Grupo') + th('Local') + th('Cadastrado em') + th('Tentativas') + th('Última tentativa');
+
+  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
+    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
+    <tbody>${body}</tbody></table></div>`;
+
+  el.querySelectorAll('.cont-ficha').forEach((b) =>
+    b.addEventListener('click', () => abreFichaCliente(b.dataset.cid)));
+  drawContPager();
+}
+
+function drawContPager() {
+  const wrap = $('cont-pager'); if (!wrap) return;
+  const pages = Math.max(1, Math.ceil(CONT_TOTAL / CONT_PER));
+  if (pages <= 1) { wrap.innerHTML = ''; return; }
+  const btn = (label, page, on, dis) =>
+    `<button class="cont-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
+  const span = 9;
+  let start = Math.max(1, CONT_PAGE - Math.floor(span / 2));
+  let end = Math.min(pages, start + span);
+  start = Math.max(1, end - span);
+  let html = btn('‹', CONT_PAGE - 1, false, CONT_PAGE === 1);
+  for (let p = start; p <= end; p++) html += btn(String(p), p, p === CONT_PAGE, false);
+  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, CONT_PAGE === pages, false);
+  html += btn('›', CONT_PAGE + 1, false, CONT_PAGE === pages);
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.cont-page[data-page]').forEach((b) =>
+    b.addEventListener('click', () => { CONT_PAGE = parseInt(b.dataset.page, 10); fetchContato(); }));
+}
+
+function renderContato(tab) {
+  CONT_TAB = tab;
+  CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1;
+  CONT_FILTRO = tab === 'leads' ? 'cancelados' : 'todas';   // Leads nasce em Cancelados (prioridade do operador)
+  const ehSug = tab === 'sugestoes';
+  const titulo = ehSug ? 'Sugestões de WhatsApp' : 'Leads';
+  /* A tela se explica sozinha: sem esta linha, ninguém sabe por que um cliente que
+     teve pedido cancelado NÃO aparece em Leads (é porque ele comprou noutra vez). */
+  const nota = ehSug
+    ? 'Quem já comprou e parou de comprar, do maior gasto para o menor. Quem nunca comprou está em Leads.'
+    : 'Leads são pessoas que nunca compraram. Quem teve pedido cancelado mas comprou em outra ocasião aparece em Clientes & Vendas.';
+
+  $('ges-body').innerHTML = `
+    <div class="card rounded-2xl p-4">
+      <div class="flex items-center gap-2 mb-1">
+        <i data-lucide="${ehSug ? 'message-circle' : 'user-plus'}" class="w-4 h-4 text-brand-blue"></i>
+        <h3 class="font-display font-semibold text-white text-sm">${titulo}</h3>
+        <span id="cont-count" class="text-[12px] text-slate-500"></span>
+      </div>
+      <p class="text-[12px] text-slate-500 mb-3">${nota}</p>
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        ${CONT_CHIPS[tab].map(([k, rot]) => `<button type="button" data-cont-f="${k}" class="cont-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">${rot}</button>`).join('')}
+      </div>
+      <div id="cont-body"></div>
+      <div id="cont-pager" class="flex flex-wrap gap-1 mt-3"></div>
+    </div>`;
+
+  document.querySelectorAll('.cont-fil').forEach((b) => b.addEventListener('click', () => {
+    CONT_FILTRO = b.dataset.contF; CONT_PAGE = 1; pintaContChips(); fetchContato();
+  }));
+  pintaContChips();
+  lucide.createIcons();
+  fetchContato();
+}
+
+function pintaContChips() {
+  document.querySelectorAll('.cont-fil').forEach((x) => {
+    const on = x.dataset.contF === CONT_FILTRO;
+    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on);
+    x.classList.toggle('text-slate-400', !on); x.classList.toggle('border', !on);
+    x.classList.toggle('border-line', !on);
+  });
 }
 
 function renderProdutos() {
