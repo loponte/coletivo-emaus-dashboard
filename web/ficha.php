@@ -107,18 +107,32 @@
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
       <header class="sticky top-0 z-30 lg-strong no-print">
-        <div class="px-4 sm:px-8">
-          <div class="flex items-center gap-2 sm:gap-3 h-16 lg:h-20">
+        <?php /* Plano 228: px-3/gap-1.5 no telefone. São 4 blocos numa barra de 348px —
+                 cada 8px de folga aqui vale mais que a margem visual. */ ?>
+        <div class="px-3 sm:px-8">
+          <div class="flex items-center gap-1.5 sm:gap-3 h-16 lg:h-20">
             <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0" aria-label="Abrir menu"><i data-lucide="menu" class="w-5 h-5"></i></button>
+            <?php /* Plano 228: no telefone some o TÍTULO, não o bloco. Ele já vinha sendo
+                     espremido a ZERO de largura ali — não estava sendo lido de qualquer
+                     forma, só ocupava lugar na conta do flex. O `ficha-status` logo abaixo
+                     continua visível: é ele que diz "Nova ficha" / "Salva" e some-lo tiraria
+                     do operador o único aviso de que a ficha foi gravada.
+                     O nome da tela segue no logo ao lado. */ ?>
             <div class="min-w-0">
-              <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate">Ficha de Produção</h1>
+              <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate hidden sm:block">Ficha de Produção</h1>
               <p class="text-xs text-slate-400 truncate" id="ficha-status">Nova ficha</p>
             </div>
-            <div class="glass inline-flex p-1 rounded-xl ml-2 sm:ml-4" role="tablist" aria-label="Modo">
-              <button id="mode-ficha" class="mode-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white">Ficha</button>
-              <button id="mode-prod"  class="mode-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Produção <span id="mode-prod-count" class="opacity-70"></span></button>
+            <?php /* Plano 228: `shrink-0` + padding menor no telefone. Sem shrink-0, o
+                     seletor de modo era espremido pelos vizinhos e "Produção (32)"
+                     quebrava em duas linhas dentro de um botão de 32px de altura. */ ?>
+            <div class="glass inline-flex p-1 rounded-xl ml-1 sm:ml-4 shrink-0" role="tablist" aria-label="Modo">
+              <button id="mode-ficha" class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white whitespace-nowrap">Ficha</button>
+              <?php /* "Prod." no telefone, "Produção" a partir de sm — economiza ~28px numa
+                       barra que estava 23px acima do que cabia. O contador continua ao lado
+                       nos dois casos: é ele que diz quantas fichas estão em produção. */ ?>
+              <button id="mode-prod"  class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400 whitespace-nowrap"><span class="sm:hidden">Prod.</span><span class="hidden sm:inline">Produção</span> <span id="mode-prod-count" class="opacity-70"></span></button>
             </div>
-            <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
+            <div class="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
               <!-- ações compactas (mobile/topbar) -->
               <button id="btn-pdf-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Exportar PDF"><i data-lucide="printer" class="w-5 h-5"></i></button>
               <button id="btn-save-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Salvar"><i data-lucide="save" class="w-5 h-5"></i></button>

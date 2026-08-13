@@ -86,11 +86,18 @@ function user_chip(array $me): string {
   $ini = mb_strtoupper(mb_substr($partes[0], 0, 1));
   if (count($partes) > 1) $ini .= mb_strtoupper(mb_substr((string) end($partes), 0, 1));
 
-  return '<div class="flex items-center gap-2.5 rounded-xl pl-1.5 pr-3 py-1.5 glass"'
+  /* Plano 228 — no telefone sobra só a inicial; nome e papel voltam a partir de `sm`.
+     O chip cheio custava ~150px numa topbar de 348, e ela tem mais quatro coisas para
+     acomodar. Medido na Ficha de Produção em 380px: os filhos somavam 468px, o título
+     "Ficha de Produção" já estava espremido a ZERO e o bloco ainda terminava em 516.
+     Quem está logado é o dono do aparelho — no celular isso é a informação mais
+     dispensável da barra. O `title` e o texto de leitor de tela seguem completos, então
+     nada se perde para quem precisa. É helper compartilhado: vale para as 12 páginas. */
+  return '<div class="flex items-center gap-2.5 rounded-xl pl-1.5 pr-1.5 sm:pr-3 py-1.5 glass shrink-0"'
        . ' title="' . h($nome . ' · ' . $me['email'] . ' · ' . $papel) . '">'
        . '<span aria-hidden="true" class="grid place-items-center w-8 h-8 shrink-0 rounded-lg'
        . ' bg-brand-blue/15 text-brand-blue text-xs font-semibold">' . h($ini) . '</span>'
-       . '<span class="leading-tight min-w-0">'
+       . '<span class="leading-tight min-w-0 hidden sm:block">'
        .   '<span class="block text-sm font-semibold text-white truncate max-w-[10rem]">' . h($nome) . '</span>'
        .   '<span class="block text-[11px] text-slate-400 truncate max-w-[10rem]">' . h($papel) . '</span>'
        . '</span>'

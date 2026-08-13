@@ -90,7 +90,12 @@ function draw() {
 
   $('content').innerHTML = `
     <div class="flex flex-wrap items-center gap-2 mb-1">
-      <div>${winBtns}</div>
+      ${/* Plano 228: `min-w-0 max-w-full` não é enfeite. Esta div é item de um flex, e
+            item de flex nasce com `min-width:auto` — ele se recusa a encolher abaixo do
+            conteúdo. Sem isto a régua de período (5 opções nesta tela, que ganha "Hoje"
+            na frente) esticava a div para 424px numa viewport de 380 e "Personalizado"
+            ficava fora da tela, inalcançável. Medido no navegador. */ ''}
+      <div class="min-w-0 max-w-full">${winBtns}</div>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">

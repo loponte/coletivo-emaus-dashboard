@@ -40,6 +40,18 @@ body { min-height: 100vh; background: var(--bg); color: #14122b; }
   border: 1px solid var(--hairline);
   box-shadow: var(--card-shadow);
 }
+/* Plano 228 — card dentro de grid/flex PODE encolher.
+   Item de grid e item de flex nascem com `min-width: auto`, que significa "nunca menor
+   que o conteúdo". Um card com gráfico Chart.js dentro disso vira um empurra-empurra:
+   o Chart.js dimensiona o canvas pela largura do container, o container cresce para
+   caber o canvas, e o canvas não volta a encolher quando a tela diminui.
+   Medido em index.php a 380px: o card "Alcance médio por formato" ficava com 526px
+   dentro de um grid de 340 — 146px de conteúdo fora da tela.
+   `min-width: 0` só REMOVE esse piso; não força largura nenhuma, então no desktop nada
+   muda. Vale para os ~20 cards de cada página de uma vez, em vez de um `min-w-0` caçado
+   a cada tela nova. */
+.card { min-width: 0; }
+
 /* header + sidebar são uma superfície contínua: sem sombra, só a hairline que os
    separa do conteúdo (mesma intenção da regra antiga que zerava o rim deles). */
 header.lg-strong { box-shadow: none; border: 0; border-bottom: 1px solid var(--hairline); }
