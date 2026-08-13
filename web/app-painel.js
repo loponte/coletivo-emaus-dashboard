@@ -140,7 +140,14 @@ function draw() {
 
     <div class="card rounded-2xl p-4">
       <h4 class="text-sm font-semibold text-white mb-3">Mapa da produção <span class="text-[11px] text-slate-500 font-normal">· em tempo real</span></h4>
-      <div id="pan-mapa" class="grid grid-cols-1 md:grid-cols-6 gap-3"></div>
+      ${/* Plano 232: kanban de verdade — as colunas ficam LADO A LADO e o mapa rola na
+            horizontal, como Trello/Notion. Era `md:grid-cols-6` com 7 colunas: a sétima
+            (Estoque/Envio) quebrava para baixo e ficava perdida embaixo do Corte, longe
+            do fim da esteira a que pertence.
+            `w-72 shrink-0` em cada coluna: sem o shrink-0 o flex espremeria todas para
+            caber, que é justamente o que se quer evitar aqui.
+            `md:` porque no telefone empilhar continua sendo melhor que rolar de lado. */ ''}
+      <div id="pan-mapa" class="grid grid-cols-1 gap-3 md:flex md:gap-3 md:overflow-x-auto md:pb-2 md:items-start"></div>
     </div>`;
 
   drawCharts();
@@ -417,7 +424,11 @@ function drawMapa() {
     // expandida: limita a altura e rola dentro da coluna, senão uma coluna com
     // muitas fichas estica a página e desalinha as outras 4.
     const lista = `<div class="space-y-2${aberta ? ' max-h-[70vh] overflow-y-auto pr-1' : ''}">${cards || '<p class="text-[11px] text-slate-600">vazio</p>'}</div>`;
-    return `<div class="space-y-2">
+    /* Plano 232: `md:w-72 md:shrink-0` — largura fixa e proibida de encolher, que é o
+       que faz as 7 colunas ficarem lado a lado e o mapa rolar na horizontal em vez de
+       espremer tudo. No telefone a coluna volta a ocupar a linha inteira (empilhado
+       continua sendo melhor que rolar de lado numa tela de 380px). */
+    return `<div class="space-y-2 md:w-72 md:shrink-0">
       <div class="flex items-center justify-between">
         <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${i + 1}. ${esc(PAN_LABEL[e])}</p>
         <span class="text-[11px] text-slate-500">${fichas.length}</span>

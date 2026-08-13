@@ -119,13 +119,29 @@ curl -s -b "PAINELSID=t210" "http://127.0.0.1:$PORT/api/producao.php?resumo=1" -
 feito_em_mapa()    { g "$J" "next(x['feito'] for c in d['resumo']['mapa'].values() for x in c if x['id']=='$1')"; }
 feito_em_abertos() { g "$J" "next(x['feito'] for x in d['resumo']['abertos'] if x['id']=='$1')"; }
 
-check "caso 1: CE1 corte.done sem apontamento -> feito=100" "$(feito_em_mapa CE1)" "100"
-check "caso 2: CE2 corte.done com 30 por tamanho -> feito=30" "$(feito_em_mapa CE2)" "30"
+# ⚠️ PLANO 232 MUDOU O QUE ESTES CHECKS PERGUNTAM — leia antes de "consertar" um deles.
+#
+# A regra do plano 210 ("etapa concluida sem lancar numero conta a meta da ficha") NAO
+# foi revogada: o caso 10, mais abaixo, mede exatamente isso pela aba Producao
+# (api/ficha.php?action=list) e continua devolvendo feito.corte=100.
+#
+# O que mudou foi QUAL ETAPA o card do kanban exibe. Ate o plano 229 a ficha ficava na
+# coluna da ultima etapa CONCLUIDA, entao o `feito` do card era o do corte — e a
+# presuncao do 210 aparecia ali. Desde o 229 a ficha vai para a coluna da PROXIMA etapa,
+# e o plano 232 fez o numero acompanhar: uma ficha que acabou o corte aparece na
+# Estamparia mostrando 0, nao "100 de 100".
+# Foi pedido do operador, com print: "como passou para a estamparia o numero tinha que
+# estar 0". Antes disso o card dizia que a estamparia ja tinha feito tudo.
+#
+# Ou seja: 100 continua sendo a resposta certa para "quanto o CORTE fez" (caso 10);
+# 0 e a resposta certa para "quanto a ESTAMPARIA fez" (os casos abaixo).
+check "caso 1 (232): CE1 corte fechado -> ja esta na estamparia, que nao comecou -> 0" "$(feito_em_mapa CE1)" "0"
+check "caso 2 (232): CE2 corte fechado com 30 -> estamparia zerada -> 0" "$(feito_em_mapa CE2)" "0"
 check "caso 3: CE3 corte.done e grade vazia -> feito=0" "$(feito_em_mapa CE3)" "0"
 check "caso 4: CE4 sem corte.done, zero apontamento -> feito=0" "$(feito_em_mapa CE4)" "0"
-check "caso 5: CE5 aberta+estoque.done, 40 no estoque -> feito=40 (nao 0)" "$(feito_em_abertos CE5)" "40"
-check "caso 7: CE7 corte.done, 50 no balde -1 -> feito=100 (nao 50)" "$(feito_em_mapa CE7)" "100"
-check "caso 8: CE8 corte.done, 150 no balde -1 -> feito=150" "$(feito_em_mapa CE8)" "150"
+check "caso 5 (232): CE5 aberta+estoque.done -> o card le a etapa da coluna -> 0" "$(feito_em_abertos CE5)" "0"
+check "caso 7 (232): CE7 corte fechado (balde -1) -> estamparia zerada -> 0" "$(feito_em_mapa CE7)" "0"
+check "caso 8 (232): CE8 corte fechado (balde -1) -> estamparia zerada -> 0" "$(feito_em_mapa CE8)" "0"
 
 # caso 6: meta do dia desconta o presumido — CE6 entrega hoje, corte.done, zero
 # apontamento. Nenhuma outra ficha desta fixture tem entrega setada, então

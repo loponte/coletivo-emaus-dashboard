@@ -105,7 +105,18 @@ INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo) VALUES
  '{"grade":[[30]],"checks":{"dtf":true}}', 'aberta',
  '{"corte":{"done":true},"costura":{"done":true},"arremate":{"done":true}}'),
 ('FOTO-CORTE', 'Cliente K', 'Ficha K', 'REF-K',
- '{"grade":[[30]],"checks":{"fotolito":true}}', 'aberta', '{"corte":{"done":true}}');
+ '{"grade":[[30]],"checks":{"fotolito":true}}', 'aberta', '{"corte":{"done":true}}'),
+-- Plano 232: o NUMERO do card e o da etapa em que a ficha ESTA.
+-- NUM-ZERO: corte fechado 30/30, estamparia intocada -> tem de mostrar 0 de 30.
+-- NUM-PARTE: corte fechado, estamparia com 12        -> 12 de 30.
+('NUM-ZERO', 'Cliente L', 'Ficha L', 'REF-L',
+ '{"grade":[[30]]}', 'aberta', '{"corte":{"done":true}}'),
+('NUM-PARTE', 'Cliente M', 'Ficha M', 'REF-M',
+ '{"grade":[[30]]}', 'aberta', '{"corte":{"done":true}}');
+INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia) VALUES
+ ('NUM-ZERO','corte',0,-1,30,'t','2026-08-13T10:00:00+00:00','2026-08-13'),
+ ('NUM-PARTE','corte',0,-1,30,'t','2026-08-13T10:00:00+00:00','2026-08-13'),
+ ('NUM-PARTE','estamparia',0,-1,12,'t','2026-08-13T11:00:00+00:00','2026-08-13');
 SQL
 
 J="$W/out.json"
@@ -192,6 +203,22 @@ check "231: DTF e FOTOLITO nao se misturam na mesma coluna" \
   "$(g "'DTF-ARREM' in [f['id'] for f in d['resumo']['mapa'].get('estamparia', [])]")" "False"
 check "231: e a coluna dtf nao recebe ficha de fotolito" \
   "$(g "'FOTO-CORTE' in [f['id'] for f in d['resumo']['mapa'].get('dtf', [])]")" "False"
+
+# ---- Plano 232: o NUMERO do card e o da etapa em que a ficha ESTA ----
+# O plano 229 moveu a COLUNA para a proxima etapa mas deixou o `feito` saindo da ultima
+# CONCLUIDA. Na tela, uma ficha recem-chegada na Estamparia mostrava "30 de 30" — o total
+# do Corte — e o operador lia "a estamparia ja fez tudo".
+feito_de() { g "[f['feito'] for c in d['colunas'] for f in d['resumo']['mapa'].get(c, []) if f['id'] == '$1']"; }
+
+check "232: chegou na estamparia sem produzir -> 0 (nao o 30 do corte)" "$(feito_de NUM-ZERO)"  "[0]"
+check "232: estamparia com 12 apontados -> 12"                          "$(feito_de NUM-PARTE)" "[12]"
+# a meta continua sendo a da FICHA (30), nao a da etapa — os dois numeros do card vem de
+# fontes diferentes de proposito.
+check "232: a meta do card continua sendo a da ficha (30)" \
+  "$(g "[f['meta'] for c in d['colunas'] for f in d['resumo']['mapa'].get(c, []) if f['id'] == 'NUM-ZERO']")" "[30]"
+# REGRESSAO: ficha que ainda esta no CORTE segue lendo o corte. A ZERADA nao tem
+# apontamento nenhum, entao 0 — o valor certo, e o mesmo de antes deste plano.
+check "232: ficha ainda no corte le o corte (ZERADA nao apontou nada -> 0)" "$(feito_de ZERADA)" "[0]"
 
 
 # ---- Plano 213: a entrega manda na ordem (caso isolado, fichas zeradas) ----
