@@ -80,12 +80,12 @@
   <div class="flex min-h-screen">
     <!-- ===== SIDEBAR ===== -->
     <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen no-print">
-      <div class="flex items-center gap-3 px-6 h-20">
+      <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 px-6 h-20 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
           <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
         </div>
         <div><p class="font-display font-bold text-white leading-tight">Emaús</p><p class="text-xs text-slate-400 leading-tight">Painel</p></div>
-      </div>
+      </a>
       <div class="px-3 pt-4 pb-2">
         <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
         <nav class="space-y-1 text-sm" id="topnav"></nav>
@@ -295,8 +295,10 @@
     <div id="drawer-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
     <aside id="drawer-panel" class="lg-strong absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
       <div class="flex items-center gap-3 mb-5">
+        <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 rounded-lg">
         <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0"><img src="assets/emaus-icon-white.png" class="brand-logo w-full h-full object-contain" /></div>
         <div class="leading-tight"><p class="font-display font-bold text-white">Emaús</p><p class="text-xs text-slate-400">Painel</p></div>
+        </a>
         <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>

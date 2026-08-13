@@ -57,12 +57,15 @@ function mesCorrente() {
      2. base derivada / 12             -> régua histórica, marcada como tal na tela
    Nunca invente um terceiro caminho silencioso: a tela precisa dizer qual dos dois
    está mostrando (é o que faltava e fez o operador procurar "as metas de venda"). */
-function metaDoMes() {
+function metaDeMes(ym) {
   const cad = (METAS_DATA && METAS_DATA.metas_cadastradas) || {};
-  const m = cad[mesCorrente()];
+  const m = cad[ym];
   if (m > 0) return { valor: m, origem: 'cadastrada' };
   return { valor: metaAnualBase() / 12, origem: 'derivada' };
 }
+/* Os CARDS (Hoje/Esta semana/Este mês) são sempre do mês corrente — eles comparam com
+   o que já foi vendido HOJE. Só o formulário de cima navega por outros meses. */
+function metaDoMes() { return metaDeMes(mesCorrente()); }
 
 async function boot() {
   buildTopNav('metas');
@@ -130,16 +133,21 @@ function metaCard(titulo, meta, realizado, esperado, contexto) {
   </div>`;
 }
 
-/* Meses que o admin pode editar no seletor: do mês passado até 12 meses à frente —
-   "definir a meta de meses futuros sem esperar chegar" (nota do plano 188). */
-function mesesParaEditar() {
-  const out = [];
-  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
-  for (let i = 0; i < 14; i++) {
-    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-    d.setMonth(d.getMonth() + 1);
-  }
-  return out;
+/* Meses do seletor, AGRUPADOS POR ANO (plano 228).
+   O operador pediu "mostrar todos os meses do ano que estamos". Antes a lista era
+   corrida — mês passado + 12 à frente — e começava em julho do ano corrente, então
+   nem o ano de agora aparecia inteiro (janeiro a junho ficavam de fora) e a lista
+   atravessava a virada de ano sem dizer isso em lugar nenhum.
+   Agora: o ano corrente COMPLETO (jan–dez) e o ano seguinte completo, cada um sob o
+   seu rótulo. O ano seguinte fica porque o plano 188 existe para "definir a meta de
+   meses futuros sem esperar chegar" — restringir só ao ano corrente tiraria isso
+   justamente em dezembro, quando planejar janeiro é mais útil. */
+function anosParaEditar() {
+  const ano = new Date().getFullYear();
+  return [ano, ano + 1].map((a) => ({
+    ano: a,
+    meses: Array.from({ length: 12 }, (_, i) => `${a}-${String(i + 1).padStart(2, '0')}`),
+  }));
 }
 function rotuloMesAno(ymKey) {
   const [ano, mes] = ymKey.split('-');
@@ -183,7 +191,14 @@ function drawMetas() {
   const cad = d.metas_cadastradas || {};
   const legado = metaLegadoLocal();
   const semMetaEsteMes = !(cad[mesCorrente()] > 0);
-  const valorEditar = cad[METAS_MES_EDITAR] != null ? cad[METAS_MES_EDITAR] : '';
+  /* Plano 228 — o operador pediu a meta "calculada automaticamente". Ela já era
+     derivada (média dos 12 meses) para os CARDS, mas o campo nascia VAZIO com um
+     placeholder "R$": para congelar a automática era preciso digitar o número à mão,
+     copiando-o da frase abaixo. Agora o campo já vem com o valor efetivo do mês —
+     o cadastrado, se houver, senão o automático arredondado. Salvar continua sendo
+     um ato explícito: nada é gravado sem o operador clicar. */
+  const alvoEditar  = metaDeMes(METAS_MES_EDITAR);
+  const valorEditar = cad[METAS_MES_EDITAR] != null ? cad[METAS_MES_EDITAR] : Math.round(alvoEditar.valor);
 
   // A série anual saiu daqui: virou gráfico em drawGraficos(). Era desenhada com
   // barras de CSS porque um comentário dizia que gestao.php não carregava Chart.js.
@@ -193,13 +208,21 @@ function drawMetas() {
       <div class="flex flex-wrap items-center gap-2">
         <label class="text-sm text-slate-300">Meta de venda de</label>
         <select id="meta-mes-sel" class="min-h-11 bg-ink-700 border border-line rounded-lg px-3 text-sm cursor-pointer">
-          ${mesesParaEditar().map((ym) => `<option value="${ym}"${ym === METAS_MES_EDITAR ? ' selected' : ''}>${esc(rotuloMesAno(ym))}</option>`).join('')}
+          ${anosParaEditar().map((g) => `<optgroup label="${g.ano}">${
+            g.meses.map((ym) => `<option value="${ym}"${ym === METAS_MES_EDITAR ? ' selected' : ''}>${esc(rotuloMesAno(ym))}${cad[ym] > 0 ? ' ✓' : ''}</option>`).join('')
+          }</optgroup>`).join('')}
         </select>
         <input id="meta-mes-in" type="number" min="0" step="1000" value="${valorEditar}" placeholder="R$" class="w-40 bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
         <button id="meta-mes-salvar" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue text-white text-sm font-medium">Salvar meta deste mês</button>
         <span id="meta-mes-status" class="text-[12px] text-slate-500"></span>
       </div>
-      ${alvo.origem === 'derivada' ? `<p class="text-[12px] text-slate-500 mt-2">Nenhuma meta definida para ${esc(rotuloMesAno(mesCorrente()))}. Usando a média dos últimos 12 meses (${brl(metaAnualBase() / 12)}/mês) como referência.</p>` : ''}
+      ${/* Plano 228 — a frase passou a falar do mês SELECIONADO, não do corrente.
+            Antes ela dizia sempre "nenhuma meta definida para <mês de hoje>", mesmo
+            com outro mês escolhido no seletor logo acima: escolher Novembro e ler
+            "Agosto" fazia parecer que o seletor não tinha pego. */ ''}
+      ${alvoEditar.origem === 'derivada'
+        ? `<p class="text-[12px] text-slate-500 mt-2">${esc(rotuloMesAno(METAS_MES_EDITAR))} está usando a meta <b>automática</b> de ${brl(alvoEditar.valor)} — a média dos últimos 12 meses de faturamento pago. O campo já vem com esse valor: é só salvar para congelá-lo, ou trocar pelo seu.</p>`
+        : `<p class="text-[12px] text-slate-500 mt-2">${esc(rotuloMesAno(METAS_MES_EDITAR))} tem meta <b>definida por você</b>: ${brl(alvoEditar.valor)}. A automática seria ${brl(metaAnualBase() / 12)} (média dos últimos 12 meses).</p>`}
       ${(legado != null && semMetaEsteMes) ? `<button id="meta-importar-legado" class="cursor-pointer mt-2 px-3 py-1.5 rounded-lg text-brand-blue hover:underline text-[12px]">Importar a meta que estava salva neste navegador (${brl(legado)}/ano → ${brl(legado / 12)}/mês)</button>` : ''}
       ` : `
       <div class="text-sm text-slate-300">Meta de ${esc(rotuloMesAno(mesCorrente()))}: <strong class="text-white">${brl(mMes)}</strong>

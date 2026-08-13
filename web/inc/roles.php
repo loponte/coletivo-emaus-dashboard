@@ -125,7 +125,12 @@ const NAV_TREE = [
   // permitido — para o papel `loja`, ele aparece com só "Metas" dentro, que é o
   // comportamento certo. O rótulo da PÁGINA relatorios.php virou "Publicados" para
   // o menu não ler "Relatórios › Relatórios".
-  ['group', 'Relatórios', 'file-text', ['relatorios', 'metas']],
+  // Plano 228 (operador, 2026-08-13): "Metas" passa a vir ANTES de "Da loja".
+  // ⚠️ Trocar a ordem AQUI é seguro; trocar em PAGE_META NÃO seria. É de lá que
+  // default_page_for() tira a página inicial (a primeira permitida ao papel), e
+  // as duas estão no fim daquela lista de propósito para ninguém cair num
+  // relatório ao logar. Ver o comentário nas linhas 109-114.
+  ['group', 'Relatórios', 'file-text', ['metas', 'relatorios']],
   ['page',  'painel'],   // Processos — logo acima da Ficha Técnica (operador, 2026-07-21)
   ['page',  'ficha'],
   ['page',  'studio'],

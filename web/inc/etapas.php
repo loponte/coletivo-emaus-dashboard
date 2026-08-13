@@ -112,6 +112,37 @@ function ficha_tem_grade(array $payload): bool {
   return false;
 }
 
+/** Soma dos apontamentos de uma ficha, agrupada por etapa/linha/tamanho (plano 108).
+    Retorna ['corte' => [linha => [tamanho => qtd]], ...] só com o que tem lançamento.
+
+    Plano 228: vivia em api/op.php. Subiu para cá porque o caminho MANUAL
+    (api/ficha.php action=ajustar) passou a precisar da mesma conta para decidir o
+    avanço de etapa, e api/op.php não é incluível — é um arquivo de rota, incluí-lo
+    executaria a rota. Copiar seria a terceira cópia da mesma regra nesta base; o
+    plano 199 já teve de desfazer exatamente isso com status_da_ficha(). */
+function producao_por_etapa(PDO $pdo, string $id): array {
+  $st = $pdo->prepare('SELECT etapa, linha, tamanho, SUM(qtd) AS q
+                       FROM producao_apontamentos WHERE ficha_id=?
+                       GROUP BY etapa, linha, tamanho');
+  $st->execute([$id]);
+  $out = [];
+  foreach ($st->fetchAll() as $r) {
+    $out[$r['etapa']][(int)$r['linha']][(int)$r['tamanho']] = (int)$r['q'];
+  }
+  return $out;
+}
+
+/** Total por etapa (soma de todos os tamanhos e linhas) — plano 108, movido no 228. */
+function producao_totais(array $produzido): array {
+  $t = [];
+  foreach ($produzido as $etapa => $linhas) {
+    $s = 0;
+    foreach ($linhas as $tams) $s += array_sum($tams);
+    $t[$etapa] = $s;
+  }
+  return $t;
+}
+
 /* Plano 226: bater a meta do setor É concluir o setor. Antes, a ficha só mudava de
    coluna quando alguém marcava `done` à mão — um setor podia ter apontado 100 de 100
    e a ficha ficar parada.

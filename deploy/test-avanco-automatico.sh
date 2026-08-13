@@ -154,4 +154,102 @@ check "caso 10: caminho normal (AA1, grade 100/100) continua avancando" "$(proce
 N="$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='op_avanco_auto' AND detail LIKE 'AA1 corte -> estamparia%'")"
 check "caso 9: avanco de AA1 registrado em audit(op_avanco_auto)" "$N" "1"
 
+# ===================== Plano 228: o CAMINHO MANUAL também avança =====================
+# Até aqui todo caso passou por api/op.php — os dois caminhos do QR. O ajuste manual da
+# Ficha Técnica (api/ficha.php action=ajustar) gravava os apontamentos e NÃO avançava:
+# a peça era contada, a meta batida, e o card não saía da coluna no Kanban.
+# Precisa de sessão admin + csrf (a rota é admin/analitico), receita do test-tamanhos-16.
+UID_ADMIN="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='admin' LIMIT 1")"
+CSRF="csrf-plano228"; NOW="$(date +%s)"
+printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;csrf|s:%s:"%s";' "$UID_ADMIN" "$NOW" "$NOW" "${#CSRF}" "$CSRF" \
+  > "$W/sessions/sess_t228"
+
+ajustar() { # id, etapa, ajustes(json) -> grava resposta em $W/r.json
+  curl -s -o "$W/r.json" -X POST -b "PAINELSID=t228" -H 'Content-Type: application/json' \
+    -d '{"action":"ajustar","csrf":"'"$CSRF"'","id":"'"$1"'","etapa":"'"$2"'","ajustes":'"$3"'}' \
+    "http://127.0.0.1:$PORT/api/ficha.php"
+}
+
+# MA1 grade 100, vazia          -> ajuste manual de 100 no corte DEVE avançar
+# MA2 grade 100, vazia          -> ajuste manual de 99 NÃO avança (fronteira)
+# MA3 grade VAZIA               -> sem meta declarada, nunca avança
+# MA4 grade 100, corte JÁ done  -> idempotência: não re-avança
+# MA5 grade 100, vazia          -> etapa FINAL não avança (quem conclui é status_da_ficha)
+sqlite3 "$W/app.sqlite" <<SQL
+INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo, prioridade) VALUES
+('MA1','CM1','FM1','RM1','{"grade":[[100]]}','aberta','{}',3),
+('MA2','CM2','FM2','RM2','{"grade":[[100]]}','aberta','{}',3),
+('MA3','CM3','FM3','RM3','{"grade":[]}','aberta','{}',3),
+('MA4','CM4','FM4','RM4','{"grade":[[100]]}','aberta','{"corte":{"done":true,"ts":"x","por":"y"}}',3),
+('MA5','CM5','FM5','RM5','{"grade":[[100]]}','aberta','{}',3);
+INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia) VALUES
+('MA4','corte',0,-1,100,'t@t.t','2026-01-01T10:00:00+00:00','2026-01-01');
+SQL
+
+# caso 11: o caso do operador — ajusta 100 de 100 na mão e a ficha TEM de mudar de coluna
+ajustar MA1 corte '{"-1":100}'
+check "caso 11: ajuste manual 100/100 no corte -> avancou_para=estamparia" "$(g "$W/r.json" "d['avancou_para']")" "estamparia"
+check "caso 11: corte.done=true (o card sai da coluna Corte)" \
+  "$(processo MA1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["corte"]["done"])')" "True"
+# ZERAR: a próxima etapa nasce SEM entrada em processo — é isso que faz a Estamparia
+# começar do zero e ter de refazer as 100 peças que o Corte terminou.
+check "caso 11: ZERA — estamparia nasce sem entrada em processo (comeca do zero)" \
+  "$(processo MA1 | python3 -c 'import json,sys; print("estamparia" in json.load(sys.stdin))')" "False"
+check "caso 11: estamparia tem 0 apontamento (contagem do setor seguinte zerada)" \
+  "$(sqlite3 "$W/app.sqlite" "SELECT COALESCE(SUM(qtd),0) FROM producao_apontamentos WHERE ficha_id='MA1' AND etapa='estamparia'")" "0"
+check "caso 11: avanco registrado em audit(ficha_avanco_auto)" \
+  "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='ficha_avanco_auto' AND detail LIKE 'MA1 corte -> estamparia%'")" "1"
+
+# caso 12: fronteira — 99 de 100 não avança (prova que o corte é a meta, não "houve ajuste")
+ajustar MA2 corte '{"-1":99}'
+check "caso 12: ajuste manual 99/100 -> nao avanca" "$(g "$W/r.json" "d['avancou_para']")" "None"
+check "caso 12: corte.done continua ausente" \
+  "$(processo MA2 | python3 -c 'import json,sys; print(json.load(sys.stdin).get("corte",{}).get("done", False))')" "False"
+
+# caso 13: ficha SEM grade não tem meta declarada — o fallback faria meta=feito e
+# avançaria sempre. Mesma guarda do caso 10, agora pelo caminho manual.
+ajustar MA3 corte '{"-1":50}'
+check "caso 13: sem grade, ajuste manual nao avanca" "$(g "$W/r.json" "d['avancou_para']")" "None"
+
+# caso 14: idempotência — etapa já concluída não re-avança
+ajustar MA4 corte '{"-1":50}'
+check "caso 14: corte ja done -> ajuste manual nao re-avanca" "$(g "$W/r.json" "d['avancou_para']")" "None"
+
+# caso 15: etapa final não avança para lugar nenhum (quem conclui é status_da_ficha)
+ajustar MA5 estoque '{"-1":100}'
+check "caso 15: etapa final -> ajuste manual nao tenta proxima" "$(g "$W/r.json" "d['avancou_para']")" "None"
+
+# caso 16: o caminho do QR continua funcionando igual depois do refactor de
+# op_produzido/op_totais para inc/etapas.php — AA1 é o caso 1 lá de cima.
+check "caso 16: refactor nao quebrou o caminho do QR (AA1 segue avancado)" \
+  "$(processo AA1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["corte"]["done"])')" "True"
+
 if [ "$falhas" = 0 ]; then echo "OK: $total/$total"; else echo "FALHOU: $falhas de $total checks"; exit 1; fi
+
+# PROVA POR MUTAÇÃO (rode à mão) — Plano 228, em web/api/ficha.php, ação `ajustar`:
+#
+#  A) [FEITA nesta sessão] Descarte o retorno do avanço — troque
+#     `$avancouPara = avanca_etapa_se_bateu_meta($processo,` por
+#     `$avancouPara = null; avanca_etapa_se_bateu_meta($processo,`:
+#     EXATAMENTE 3 checks do caso 11 têm de falhar, e são estes:
+#       · "avancou_para=estamparia"                  got='None'
+#       · "corte.done=true (o card sai da coluna)"   got='' (a chave nem existe)
+#       · "avanco registrado em audit"               got='0'
+#     É o estado exato em que o operador encontrou o painel em 2026-08-13 ("o kanban
+#     ainda não está mudando a posição").
+#     ⚠️ Os outros DOIS checks do caso 11 (os de ZERAR) continuam VERDES nesta mutação,
+#     e isso é esperado, não falha do teste: sem avanço nenhum, a estamparia também
+#     nasce sem entrada e com 0 apontamento. Eles não provam o avanço — provam que o
+#     avanço não semeia a etapa seguinte. Quem prova o avanço são os 3 acima.
+#     Os casos 12 a 15 também seguem verdes, porque todos esperam "não avança": eles
+#     são o contrapeso, provam que a correção não avança DEMAIS.
+#
+#  B) Troque `$totais[$etapa] ?? 0` por `$aplicados`:
+#     o caso 14 TEM de falhar. `$aplicados` conta quantos tamanhos foram tocados nesta
+#     requisição, não quanto o setor tem no total — um ajuste de +1 numa etapa que já
+#     tinha 100 passaria a ser lido como "1 peça", e a meta nunca fecharia pelo total.
+#
+#  C) Em inc/etapas.php, remova a linha `if (!ficha_tem_grade($payload)) return null;`:
+#     o caso 13 TEM de falhar. Sem grade o metaTotal cai no fallback "o que já foi
+#     feito", então feito >= meta é sempre verdadeiro e QUALQUER ajuste avançaria a
+#     ficha — inclusive um de 1 peça.

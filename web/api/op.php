@@ -32,28 +32,14 @@ function op_token_ok(string $id, string $t): bool {
 
 /** Plano 108: soma dos apontamentos de uma ficha, agrupada por etapa/linha/tamanho.
     Retorna ['corte' => [linha => [tamanho => qtd]], ...] só com o que tem lançamento. */
-function op_produzido(string $id): array {
-  $st = db()->prepare('SELECT etapa, linha, tamanho, SUM(qtd) AS q
-                       FROM producao_apontamentos WHERE ficha_id=?
-                       GROUP BY etapa, linha, tamanho');
-  $st->execute([$id]);
-  $out = [];
-  foreach ($st->fetchAll() as $r) {
-    $out[$r['etapa']][(int)$r['linha']][(int)$r['tamanho']] = (int)$r['q'];
-  }
-  return $out;
-}
+/* Plano 228: o corpo destas duas subiu para inc/etapas.php — api/ficha.php precisa da
+   MESMA conta para o avanço de etapa no caminho manual, e não dá para incluir este
+   arquivo (é rota, incluir executaria). Ficam aqui só como nomes, para não mexer nas
+   ~10 chamadas espalhadas por op.php. */
+function op_produzido(string $id): array { return producao_por_etapa(db(), $id); }
 
 /** Plano 108: total por etapa (soma de todos os tamanhos e linhas). */
-function op_totais(array $produzido): array {
-  $t = [];
-  foreach ($produzido as $etapa => $linhas) {
-    $s = 0;
-    foreach ($linhas as $tams) $s += array_sum($tams);
-    $t[$etapa] = $s;
-  }
-  return $t;
-}
+function op_totais(array $produzido): array { return producao_totais($produzido); }
 
 /** Plano 108: meta por linha/tamanho de uma ficha.
     Devolve ['origem' => 'ficha'|'corte', 'grade' => [linha => [tamanho => qtd]]].

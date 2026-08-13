@@ -242,6 +242,29 @@ function bindSort(container, state, onChange) {
   }));
 }
 
+/* Paginação numerada — ‹ 1 … 5 6 7 … 20 › (plano 228).
+   Extraído de drawContPager()/renderPedidosPager(), que já eram a mesma coisa escrita
+   duas vezes. O plano 228 precisava dela mais duas vezes (tabela de Tráfego × Vendas e
+   catálogo de Produtos): seriam QUATRO cópias do mesmo cálculo de janela.
+
+   Devolve só HTML — quem chama liga o listener nos `button[data-page]`, porque cada
+   tela recarrega de um jeito (fetch novo x refatiar array em memória).
+   Devolve '' quando há uma página só: um pager de um botão é ruído. */
+function pagerHtml(page, pages, classe) {
+  if (pages <= 1) return '';
+  const btn = (label, p, on, dis) =>
+    `<button class="${classe} cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${p}"`}>${label}</button>`;
+  const span = 9;
+  let start = Math.max(1, page - Math.floor(span / 2));
+  const end = Math.min(pages, start + span);
+  start = Math.max(1, end - span);
+  let html = btn('‹', page - 1, false, page === 1);
+  for (let p = start; p <= end; p++) html += btn(String(p), p, p === page, false);
+  if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, page === pages, false);
+  html += btn('›', page + 1, false, page === pages);
+  return html;
+}
+
 /* Chip de estado. O preenchimento é MUITO leve de propósito (plano 154): a 13% de
    opacidade, texto e fundo da mesma cor davam 3,9:1 em 11px — medido no navegador.
    A 6% o texto volta a passar 4,5:1 e o chip continua lendo como chip, porque a
