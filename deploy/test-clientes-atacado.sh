@@ -161,7 +161,41 @@ check "publico=atacado NAO inclui 104 (9 pecas, fronteira)"     "$(in_atacado "$
 check "publico=atacado NAO inclui 105 (PJ com 1 peca)"          "$(in_atacado "$JA" 105)" "0"
 check "publico=atacado NAO inclui 106 (cancelado, 20 pecas)"    "$(in_atacado "$JA" 106)" "0"
 
+# ============ Plano 228: o card PEDIDOS conta TUDO; receita e ticket, não ============
+# A fixture tem 11 pedidos: 10 não cancelados + o nº 40 (cliente 106, R$ 900, cancelado).
+# Receita não cancelada = 500+600+(6×100)+300+50 = 2050.
+# float() normaliza: o JSON do PHP serializa 2050.0 como `2050`, e comparar texto
+# ("2050" vs "2050.0") faria o check falhar por formatação, não por número errado.
+tot()  { python3 -c "import json;print(json.load(open('$1'))['totais'][$2])"; }
+totf() { python3 -c "import json;print(float(json.load(open('$1'))['totais'][$2]))"; }
+
+check "totais.pedidos == 11 (conta o cancelado — o card mostra este)"  "$(tot "$J" "'pedidos'")"         "11"
+check "totais.pedidos_validos == 10 (só os nao cancelados)"            "$(tot "$J" "'pedidos_validos'")" "10"
+check "totais.receita == 2050 (INALTERADA: o cancelado de 900 fica de fora)" \
+  "$(totf "$J" "'receita'")" "2050.0"
+# 2050/10 = 205.00 com o divisor certo. Se o ticket passasse a dividir pelos 11 brutos
+# daria 186.36 — este check é o que separa os dois, e é o motivo de o `pedidos_validos`
+# existir em vez de o ticket reusar o `pedidos` novo.
+check "totais.ticket == 205.0 (receita / pedidos VALIDOS, nao / 11)"   "$(totf "$J" "'ticket'")"        "205.0"
+check "totais.clientes == 6 (quem entra na lista nao mudou)"           "$(tot "$J" "'clientes'")"       "6"
+
 if [ "$falhas" = 0 ]; then echo "test-clientes-atacado: TODOS OS CHECKS PASSARAM"; else echo "test-clientes-atacado: $falhas CHECK(S) FALHARAM"; exit 1; fi
+
+# PROVA POR MUTAÇÃO (rode à mão) — em web/api/clientes.php:
+#
+#  1) Troque `'pedidos' => (int) $t['pedidos_brutos']` por `(int) $t['pedidos']`
+#     (ou seja, desfaça o plano 228): "totais.pedidos == 11" TEM de falhar com got='10'.
+#     É o check que prova que o card passou a contar cancelado.
+#
+#  2) Troque o divisor do ticket de `$t['pedidos']` para `$t['pedidos_brutos']`:
+#     "totais.ticket == 205.0" TEM de falhar com got='186.36'. É o check que prova
+#     que a mudança do card NÃO contaminou o ticket — a decisão do operador em
+#     2026-08-13 foi mudar só a contagem, não o dinheiro.
+#
+#  3) Tire o `WHERE p.cancelado = 0` do CTE `agg` (o jeito "óbvio" e ERRADO de atender
+#     o pedido): "totais.receita == 2050" TEM de falhar com got='2950' — a receita
+#     passaria a somar o pedido cancelado de R$ 900. Foi exatamente por isso que o
+#     plano criou o CTE `brutos` em vez de mexer no `agg`.
 
 # PROVA POR MUTAÇÃO (rode à mão, não faz parte do CI):
 #   Em web/api/clientes.php, reverta o CTE `pecas` para a forma ANTIGA — a que somava

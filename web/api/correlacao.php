@@ -45,9 +45,48 @@ tot AS (SELECT COUNT(DISTINCT cid) AS n FROM cp),
 pop AS (SELECT prod, COUNT(*) AS base FROM cp GROUP BY prod)
 ";
 
+/* Plano 228 — só sugere o que dá para COMPRAR hoje.
+ *
+ * Medido em 2026-08-13 na base real: dos 3.443 nomes de produto que aparecem em
+ * pedido_itens, 2.306 estão INATIVOS no catálogo e outros 796 nem constam mais nele
+ * (23%). Ou seja, a maioria das sugestões apontava para peça que ninguém consegue
+ * comprar — foi exatamente o que o operador viu na tela.
+ *
+ * O casamento é por NOME porque `pedido_itens.produto_id` é NULL em 100% das 144.491
+ * linhas (ver a nota do cabeçalho). Nome que não consta no catálogo é tratado como
+ * NÃO vendável: se saiu do catálogo, não está à venda.
+ *
+ * Só o que é SUGERIDO passa por este filtro. O produto-alvo e o histórico do cliente
+ * (`ja_tem`) continuam inteiros — o que a pessoa já comprou é fato, esteja ativo ou não.
+ *
+ * DEGRADAÇÃO SEGURA: se a tabela `produtos` estiver vazia (ambiente onde o webhook de
+ * produto ainda não semeou), o filtro é DESLIGADO em vez de zerar a tela. Sem isto, um
+ * catálogo vazio faria toda sugestão sumir e pareceria defeito da correlação. */
+function correlacao_tem_catalogo(PDO $pdo): bool {
+  static $tem = null;
+  if ($tem !== null) return $tem;
+  try {
+    /* Conta a tabela INTEIRA, não só os ativos. A pergunta desta guarda é "existe
+       catálogo?", não "existe produto à venda?" — e as duas divergem: um catálogo
+       com 3.000 produtos todos inativos É um catálogo, e nesse caso o certo é não
+       sugerir nada. Contar só `ativo = 1` religava o filtro ao contrário: bastava
+       a última peça sair de linha para o painel voltar a sugerir a loja inteira,
+       inativos inclusive. Pego pelo estado 2 do test-correlacao.sh. */
+    $tem = ((int) $pdo->query("SELECT COUNT(*) FROM produtos")->fetchColumn()) > 0;
+  } catch (Throwable $e) {
+    $tem = false;   // tabela ainda não existe nesta base
+  }
+  return $tem;
+}
+
 /* Sugestões correlacionadas com UM produto-alvo, com os dois pisos aplicados
  * (Plano 189). Até 12 linhas, ordenadas por lift desc (juntos desc para empate). */
 function correlacao_sugestoes(PDO $pdo, string $cte, string $alvo): array {
+  /* O filtro entra no WHERE, não depois em PHP: assim o LIMIT 12 já conta 12 sugestões
+     VÁLIDAS. Filtrar o resultado depois devolveria 3 de 12 e a tela pareceria vazia. */
+  $soAtivos = correlacao_tem_catalogo($pdo)
+    ? " AND EXISTS (SELECT 1 FROM produtos pr WHERE pr.nome = co.prod AND pr.ativo = 1 AND pr.removido = 0) "
+    : "";
   $sql = $cte . "
     , alvo AS (SELECT cid FROM cp WHERE prod = :alvo)
     , co AS (
@@ -60,7 +99,7 @@ function correlacao_sugestoes(PDO $pdo, string $cte, string $alvo): array {
       ROUND((co.juntos * 1.0 / (SELECT COUNT(*) FROM alvo)) /
             (pop.base * 1.0 / (SELECT n FROM tot)), 1) AS lift
     FROM co JOIN pop ON pop.prod = co.prod
-    WHERE pop.base >= :minBase AND co.juntos >= :minJuntos
+    WHERE pop.base >= :minBase AND co.juntos >= :minJuntos" . $soAtivos . "
     ORDER BY lift DESC, co.juntos DESC
     LIMIT 12
   ";

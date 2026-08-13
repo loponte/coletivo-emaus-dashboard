@@ -390,6 +390,26 @@ pagos AS (
     AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
     AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
   GROUP BY p.cliente_id
+),
+/* Plano 228 — DECISÃO DO OPERADOR (2026-08-13): o card PEDIDOS passa a contar TUDO,
+   inclusive cancelado e reembolsado. Ele responde \"quantos pedidos entraram\", não
+   \"quanto dinheiro entrou\".
+
+   Por que um CTE novo em vez de tirar o `cancelado = 0` do `agg`: aquele filtro faz
+   DUAS coisas ao mesmo tempo — conta/soma E define quem é cliente com compra válida.
+   Mexer nele mudaria junto a RECEITA (que o operador quer INALTERADA) e faria o
+   cliente de pedido-só-cancelado migrar de Leads para esta aba, quebrando a divisão
+   das duas telas. Mesmo idioma do CTE `pagos` acima: número alternativo por LEFT JOIN,
+   sem tocar nas linhas.
+
+   Só o card PEDIDOS usa isto. RECEITA e TICKET MÉDIO continuam saindo de `agg`
+   (`cancelado = 0`) — o ticket dividiria dinheiro real por pedido que nunca foi pago. */
+brutos AS (
+  SELECT p.cliente_id AS cid, COUNT(*) AS pedidos_brutos
+  FROM pedidos p
+  WHERE (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+    AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+  GROUP BY p.cliente_id
 )
 ";
 
@@ -461,7 +481,9 @@ if ($ufLista !== null || $cidadeLista !== null) {
 $filtraLista = ($de !== null || $ate !== null) && $busca === '' && !$inativoOnly;
 if ($filtraLista) $whereExtra .= " AND agg.cid IS NOT NULL ";
 
-$joinTail = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id " . $whereExtra;
+/* `brutos` é 1 linha por cliente (GROUP BY cliente_id), então o LEFT JOIN não
+   duplica linha nenhuma — o COUNT(*) da linha 475 e a paginação seguem intactos. */
+$joinTail = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id LEFT JOIN brutos ON brutos.cid = c.id " . $whereExtra;
 
 /* Plano 206 — no modo Top N o front lê SÓ `rows` (app-gestao.js:513-517). O count e os
    totais custavam 0,33 s medidos — duas materializações completas dos CTEs `agg`,
@@ -491,16 +513,21 @@ $total = (int) $countSt->fetchColumn();
 $totSt = $pdo->prepare($cte . "SELECT
     COUNT(*)                                    AS clientes,
     COALESCE(SUM(agg.total_pedidos), 0)         AS pedidos,
+    COALESCE(SUM(brutos.pedidos_brutos), 0)     AS pedidos_brutos,
     COALESCE(SUM(agg.total_gasto), 0.0)         AS receita,
     COALESCE(SUM(pagos.receita_paga), 0.0)      AS receita_paga " . $joinTail);
 foreach ($params as $k => $v) {
   $totSt->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
 }
 $totSt->execute();
-$t = $totSt->fetch() ?: ['clientes' => 0, 'pedidos' => 0, 'receita' => 0, 'receita_paga' => 0];
+$t = $totSt->fetch() ?: ['clientes' => 0, 'pedidos' => 0, 'pedidos_brutos' => 0, 'receita' => 0, 'receita_paga' => 0];
 $totais = [
   'clientes'     => (int) $t['clientes'],
-  'pedidos'      => (int) $t['pedidos'],
+  /* `pedidos` = tudo (plano 228), é o que o card mostra.
+     `pedidos_validos` = só não-cancelado; continua sendo o divisor do ticket, para o
+     ticket não cair por dividir dinheiro real por pedido que nunca foi pago. */
+  'pedidos'         => (int) $t['pedidos_brutos'],
+  'pedidos_validos' => (int) $t['pedidos'],
   'receita'      => (float) $t['receita'],
   'receita_paga' => (float) $t['receita_paga'],
   'ticket'       => ((int) $t['pedidos']) > 0 ? round(((float) $t['receita']) / ((int) $t['pedidos']), 2) : 0.0,
