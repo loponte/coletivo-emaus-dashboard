@@ -1379,10 +1379,10 @@ function drawTrafego() {
         <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
           <th class="pb-2 pr-3 font-medium"></th>
           ${sortableTh('Produto', 'nome', GA4_SORT)}
-          ${sortableTh('Visitas', 'views', GA4_SORT)}
-          ${sortableTh('Vendas', 'sold', GA4_SORT)}
-          ${sortableTh('Conv%', 'conv_rate', GA4_SORT)}
-          ${sortableTh('Estoque', 'estoque', GA4_SORT)}
+          ${sortableTh('Visitas', 'views', GA4_SORT, 'text-right')}
+          ${sortableTh('Vendas', 'sold', GA4_SORT, 'text-right')}
+          ${sortableTh('Conv%', 'conv_rate', GA4_SORT, 'text-right')}
+          ${sortableTh('Estoque', 'estoque', GA4_SORT, 'text-right')}
         </tr></thead>
         <tbody>${crossOrd.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
       </table></div>
