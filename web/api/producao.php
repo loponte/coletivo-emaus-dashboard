@@ -241,11 +241,36 @@ if (($_GET['resumo'] ?? '') === '1') {
     // real, então ler $acc[…]['fim'] devolvia sempre 0. E a etapa concluída à mão
     // (sem apontamento por tamanho) passa a contar a meta, igual à tela do QR.
     $etapaReal = $etapaAtual ?? 'corte';
-    // Plano 202: 'estoque' e 'envio' são a MESMA coluna ('fim'). Uma ficha em aberto
-    // com a etapa final marcada é caso de borda real — acontece quando alguém
-    // desmarca e remarca — e sem esta tradução ela sumiria do kanban.
-    $coluna = $etapaAtual ?? 'corte';
-    if ($coluna === 'estoque' || $coluna === 'envio') $coluna = 'fim';
+
+    /* ========== Plano 229: a coluna é ONDE A FICHA ESTÁ, não onde ela ESTEVE ==========
+       `$etapaAtual` é a última etapa CONCLUÍDA. Usá-la como coluna deixava a ficha
+       parada no setor que acabou de terminar: com o Corte fechado em 59/59, o card
+       continuava na coluna CORTE em vez de aparecer na Estamparia zerada.
+
+       Era o que o operador via em 13/08/2026 — e é também o motivo de o plano 226 (o
+       setor que bate a meta passa a ficha adiante) e o plano 228 (o mesmo avanço pelo
+       ajuste manual) parecerem inertes: os dois GRAVAM certo, `corte.done = true` e a
+       etapa seguinte sem apontamento nenhum, mas o kanban EXIBIA pela etapa concluída.
+       O dado estava certo; a leitura é que estava um passo atrás.
+
+       Agora a coluna é a PRÓXIMA etapa ainda não concluída, na sequência da própria
+       ficha (a esteira muda com marca e DTF — por isso etapas_da_ficha, nunca uma lista
+       fixa). */
+    $seqFicha  = array_keys(etapas_da_ficha($payload));
+    $proxima   = null;
+    foreach ($seqFicha as $e) { if (empty($p[$e]['done'])) { $proxima = $e; break; } }
+    $coluna    = $proxima ?? $etapaReal;
+
+    /* ⚠️ BORDA QUE NÃO PODE SER INGÊNUA: a coluna 'fim' É a lista de concluídas —
+       `$mapa['fim'] = $concluidas` mais abaixo SOBRESCREVE tudo que tenha sido posto
+       nela. Uma ficha ABERTA cuja próxima etapa é a final (estoque/envio) cairia ali e
+       SUMIRIA do kanban. Por isso ela fica na última etapa de trabalho concluída: ainda
+       não concluiu, e some-la da tela seria muito pior que mostrá-la um passo atrás.
+       O caso de borda antigo (ficha aberta com a etapa final marcada, que acontece quando
+       alguém desmarca e remarca) segue tratado pela mesma linha. */
+    if ($coluna === 'estoque' || $coluna === 'envio') {
+      $coluna = ($proxima !== null) ? $etapaReal : 'fim';
+    }
 
     // Plano 212: meta TOTAL por setor. Só etapa que EXISTE nesta ficha — sem o filtro,
     // toda ficha Emaús somaria meta para 'envio' (e a Walk para 'estoque'), criando um

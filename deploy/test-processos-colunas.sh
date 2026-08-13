@@ -82,7 +82,17 @@ INSERT INTO fichas (id, cliente, nome, ref, payload, status, processo) VALUES
 ('WALK-LEGADO', 'Cliente E', 'Ficha E', 'REF-E',
  '{"brand":"walk"}',
  'concluida',
- '{"estoque":{"done":true,"ts":"2026-07-01T10:00:00+00:00"}}');
+ '{"estoque":{"done":true,"ts":"2026-07-01T10:00:00+00:00"}}'),
+-- Plano 229: a coluna passa a ser ONDE A FICHA ESTÁ, não onde ela esteve.
+-- CORTE-OK: só o corte concluído  -> tem de aparecer na ESTAMPARIA, não no corte.
+-- ATE-ESTAMPA: corte+estamparia   -> COSTURA.
+-- ZERADA: nada concluído          -> CORTE (regressão: o começo não pode se mexer).
+('CORTE-OK', 'Cliente F', 'Ficha F', 'REF-F',
+ '{"grade":[[30]]}', 'aberta', '{"corte":{"done":true,"ts":"2026-08-13T10:00:00+00:00"}}'),
+('ATE-ESTAMPA', 'Cliente G', 'Ficha G', 'REF-G',
+ '{"grade":[[30]]}', 'aberta', '{"corte":{"done":true},"estamparia":{"done":true}}'),
+('ZERADA', 'Cliente H', 'Ficha H', 'REF-H',
+ '{"grade":[[30]]}', 'aberta', '{}');
 SQL
 
 J="$W/out.json"
@@ -125,9 +135,33 @@ check "meta_dia sem finalizado" "$(g "d['resumo']['meta_dia'].get('finalizado', 
 check "meta_dia.envio == so a contribuicao da Walk (10)" \
   "$(g "d['resumo']['meta_dia']['envio']")" "10"
 
-# 10. Emaus em aberto continua na coluna do arremate (regressao: comportamento antigo)
-check "Emaus aberta continua em mapa.arremate" \
+# 10. Emaus em aberto continua na coluna do arremate.
+# ⚠️ Este check sobreviveu ao plano 229 SEM MUDAR, e por um motivo que vale registrar:
+# EMA-ABERTA tem corte+estamparia+costura+arremate concluidos, entao a proxima etapa
+# dela e 'estoque' — que mapeia para a coluna 'fim'. E 'fim' e SOBRESCRITA pela lista
+# de concluidas (`$mapa['fim'] = $concluidas`), o que faria a ficha ABERTA sumir do
+# kanban. Por isso a borda mantem essa ficha na ultima etapa de trabalho.
+# Ou seja: continuar verde aqui NAO significa que o plano 229 nao fez nada — significa
+# que ele preservou de proposito o unico caso em que avancar a coluna apagaria a ficha.
+check "Emaus aberta continua em mapa.arremate (borda: a proxima seria 'fim')" \
   "$(g "'EMA-ABERTA' in [f['id'] for f in d['resumo']['mapa'].get('arremate', [])]")" "True"
+
+# ---- Plano 229: a coluna e ONDE A FICHA ESTA, nao onde ela esteve ----
+# O defeito relatado pelo operador em 13/08/2026: "o corte ja esta completo, era para
+# estar zerado em estamparia". O avanco automatico (planos 226 e 228) GRAVAVA certo —
+# corte.done=true e a etapa seguinte sem apontamento — mas o kanban LIA pela ultima
+# etapa concluida, entao o card nunca saia da coluna do setor que acabara de terminar.
+col_de() { g "[c for c in d['colunas'] if '$1' in [f['id'] for f in d['resumo']['mapa'].get(c, [])]]"; }
+
+check "229: so o CORTE concluido -> a ficha aparece na ESTAMPARIA" "$(col_de CORTE-OK)"    "['estamparia']"
+check "229: corte+estamparia     -> a ficha aparece na COSTURA"    "$(col_de ATE-ESTAMPA)" "['costura']"
+check "229: nada concluido       -> continua no CORTE"             "$(col_de ZERADA)"      "['corte']"
+# Uma ficha nao pode aparecer em duas colunas nem sumir de todas — o `col_de` devolve a
+# LISTA de colunas em que o id aparece, entao os checks acima ja provam "exatamente uma".
+check "229: a estamparia recebeu a ficha que o corte terminou" \
+  "$(g "'CORTE-OK' in [f['id'] for f in d['resumo']['mapa'].get('estamparia', [])]")" "True"
+check "229: e o corte NAO a segura mais" \
+  "$(g "'CORTE-OK' in [f['id'] for f in d['resumo']['mapa'].get('corte', [])]")" "False"
 
 
 # ---- Plano 213: a entrega manda na ordem (caso isolado, fichas zeradas) ----
@@ -170,3 +204,14 @@ check "213: abertos tem as 3 fichas, nada cortado" \
   "$(g2 "len(d['resumo']['abertos'])")" "3"
 
 if [ "$falhas" = 0 ]; then echo "OK: $total/$total"; else echo "FALHOU: $falhas de $total checks"; exit 1; fi
+
+# PROVA POR MUTACAO (rode a mao) — em web/api/producao.php:
+#
+#  [Plano 229, FEITA nesta sessao] Troque `$coluna = $proxima ?? $etapaReal;` por
+#  `$coluna = $etapaReal;` (o comportamento de antes):
+#  os 4 checks "229:" TEM de falhar, e falham reproduzindo o print do operador —
+#  "so o CORTE concluido" volta a devolver ['corte'] em vez de ['estamparia'].
+#  Resultado observado: 4 de 18 checks falharam.
+#  ⚠️ O check "Emaus aberta continua em mapa.arremate" segue VERDE nas duas versoes,
+#  de proposito: aquela ficha cai na borda do 'fim'. Ele nao prova o plano 229 — quem
+#  prova sao os 4 acima.
