@@ -58,3 +58,91 @@ function status_da_ficha(array $payload, array $processo): string {
   if ($fim === 'envio' && !empty($processo['estoque']['done'])) return 'concluida';
   return 'aberta';
 }
+
+/** Plano 210: quanto CONTA numa etapa — o que foi apontado, ou a meta da ficha
+    quando a etapa foi marcada como concluída e ninguém lançou peça por tamanho.
+
+    "Concluiu sem lançar número = fez o que a ficha pede" é decisão do operador
+    (2026-08-10). A regra nasceu no JS da tela do QR (web/op.php, `presumido()`,
+    commit 30bbfcd) e valia só lá — o kanban de Processos, na MESMA ficha, dizia
+    "0 de 100". Aqui ela passa a valer para os dois, e a conta é a MESMA:
+
+      $porTamanho    = SUM(qtd) onde tamanho >= 0   (o que o QR chama de feitoTams)
+      $totalApontado = SUM(qtd) de tudo, inclusive o balde -1
+
+    ⚠️ A separação importa: o balde -1 ("total sem tamanho", gravado entre 21/07 e
+    10/08) NÃO derruba a presunção no QR, porque feitoTams() ignora índice negativo
+    (web/op.php:231-241). Uma regra baseada só em SUM(qtd) daria outro número e as
+    telas continuariam discordando — que é o defeito que este plano existe para
+    fechar. O resíduo (peça no balde -1 acima da meta) continua somando: nada se perde.
+
+    ⚠️ A presunção é de LEITURA e nunca vira linha em producao_apontamentos: numa
+    ficha que já tem peça gravada, gravar o presumido somaria em cima e o total
+    dobraria (o furo descrito no commit 30bbfcd). Ela cai sozinha assim que alguém
+    aponta um tamanho: quem contou manda no número, não a ficha. */
+function conta_da_etapa(array $processo, string $etapa, int $porTamanho, int $totalApontado, int $metaTotal): int {
+  $presumido = $porTamanho === 0 && !empty($processo[$etapa]['done']) && $metaTotal > 0;
+  $base      = $presumido ? $metaTotal : $porTamanho;
+  $residuo   = max(0, $totalApontado - $base);
+  return $base + $residuo;
+}
+
+/** Plano 226: meta TOTAL de peças da ficha — MESMA soma de api/producao.php:204-208
+    (grade da ficha; se vier vazia, cai para o total já cortado). Existe aqui para não
+    duplicar essa conta: hoje só api/op.php chama; producao.php pode passar a chamar
+    também (fora de escopo deste plano — ele só LÊ, não precisa mudar). */
+function meta_total_da_ficha(array $payload, int $corteTotal): int {
+  $metaTotal = 0;
+  foreach (($payload['grade'] ?? []) as $linha) {
+    foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) $metaTotal += (int)$v; }
+  }
+  if ($metaTotal === 0) $metaTotal = $corteTotal;
+  return $metaTotal;
+}
+
+/** Plano 226: true quando a ficha tem grade DECLARADA (o pedido diz quantas peças
+    quer). Mesmo teste de "grade vazia" que a soma acima e producao.php:204-208 já
+    fazem — extraído porque quem chama precisa saber, ANTES do fallback, se o
+    metaTotal é um ALVO real ou só "quanto já foi feito" (ver uso em
+    avanca_etapa_se_bateu_meta). producao.php pode reaproveitar depois. */
+function ficha_tem_grade(array $payload): bool {
+  foreach (($payload['grade'] ?? []) as $linha) {
+    foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) return true; }
+  }
+  return false;
+}
+
+/* Plano 226: bater a meta do setor É concluir o setor. Antes, a ficha só mudava de
+   coluna quando alguém marcava `done` à mão — um setor podia ter apontado 100 de 100
+   e a ficha ficar parada.
+
+   Decisão do operador (2026-08-12): AVANÇA E NÃO VOLTA. Correção para menos depois
+   do avanço não traz a ficha de volta — ficha pulando sozinha entre colunas a cada
+   correção de digitação é pior que uma correção manual ocasional.
+
+   Devolve a etapa para a qual avançou, ou null se não houve avanço. */
+function avanca_etapa_se_bateu_meta(array &$processo, array $payload, string $etapa,
+                                    int $feito, int $metaTotal, string $por): ?string {
+  // Ficha sem grade não tem meta DECLARADA: o "total" vem do fallback pro que o Corte
+  // já cortou (meta_total_da_ficha()) — ou seja, é o que já foi FEITO, não um alvo, e
+  // feito >= meta seria sempre verdadeiro (o setor "bateria a meta" no 1º apontamento,
+  // fosse 1 peça ou 500). Quem decide que o setor acabou aqui é a pessoa, marcando a
+  // etapa à mão — o caminho manual continua existindo pra isso.
+  if (!ficha_tem_grade($payload)) return null;
+  if ($metaTotal <= 0) return null;                    // grade declarada, mas somando zero
+  if ($feito < $metaTotal) return null;
+  if ($etapa === etapa_final($payload)) return null;    // conclusão é de status_da_ficha(), não daqui
+
+  // a sequência SEMPRE vem da ficha — nunca de uma lista fixa (marca e DTF mudam a esteira)
+  $seq = array_keys(etapas_da_ficha($payload));
+  $i = array_search($etapa, $seq, true);
+  if ($i === false || !isset($seq[$i + 1])) return null;   // etapa fora da esteira, ou já é a última
+  $proxima = $seq[$i + 1];
+
+  // idempotente: dois apontamentos simultâneos (ou reenvio) não avançam duas vezes
+  if (!empty($processo[$etapa]['done']) || !empty($processo[$proxima]['done'])) return null;
+
+  $processo[$etapa] = ['done' => true, 'ts' => gmdate('c'), 'por' => $por];
+  // a próxima etapa NÃO ganha entrada — sem apontamento é o "com o número 0" do operador
+  return $proxima;
+}

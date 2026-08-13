@@ -11,24 +11,17 @@ require_once __DIR__ . '/../inc/bootstrap.php';
 // etapas e da tabela de encarregados fixos — a Walk tem "Pedido finalizado" e
 // "Envio", e o DTF renomeia a Estamparia. (Plano 103 removeu 'entrega'.)
 
-// Plano 108: a grade da ficha tem 7 colunas (app-ficha.js: GRID.cols=7).
-const OP_GRID_COLS = 7;
 // Teto de sanidade por tamanho num único apontamento — pega dedo escorregado
 // no teclado do celular (ex.: 5000 em vez de 50).
 const OP_QTD_MAX = 2000;
 // Decisão do operador (2026-07-21): ao escanear o QR NÃO há separação por tamanho —
 // o encarregado marca só o TOTAL (a ficha impressa continua sendo a fonte do mix).
 // A coluna `tamanho` é NOT NULL, então o lançamento "total" usa este sentinela.
-// Histórico gravado por tamanho (0..6) continua somando junto: tudo é SUM(qtd).
+// Histórico gravado por tamanho (índice da coluna) continua somando junto: tudo é SUM(qtd).
 const OP_TAM_TOTAL = -1;
 // teto de UM lançamento total. O OP_QTD_MAX era POR TAMANHO (7×2000 = 14000 efetivo);
 // aplicá-lo ao total barraria lote grande legítimo.
 const OP_TOTAL_MAX = 20000;
-// Plano 108: ESPELHO de SIZE_SETS (app-ficha.js:53). Mudou lá, muda aqui.
-const OP_SIZE_SETS = [
-  'adulto'   => ['PP','P','M','G','GG','XG','XG2'],
-  'infantil' => ['2','4','6','8','10','12','14'],
-];
 
 function op_token_ok(string $id, string $t): bool {
   $secret = (string)($GLOBALS['CFG']['OP_TOKEN_SECRET'] ?? '');
@@ -72,12 +65,13 @@ function op_meta(array $payload, array $produzido): array {
 
   $daFicha = []; $temFicha = false;
   for ($r = 0; $r < 2; $r++) {
-    for ($c = 0; $c < OP_GRID_COLS; $c++) {
-      $v = $grade[$r][$c] ?? null;
+    // Plano 208: varre o que a grade TEM, em vez de um teto fixo de colunas — o
+    // infantil passou a ter 8 e o adulto continua com 7.
+    foreach ((array)($grade[$r] ?? []) as $c => $v) {
       if ($v === null || $v === '') continue;
       $n = (int)$v;
       if ($n <= 0) continue;
-      $daFicha[$r][$c] = $n; $temFicha = true;
+      $daFicha[$r][(int)$c] = $n; $temFicha = true;
     }
   }
   if ($temFicha) return ['origem' => 'ficha', 'grade' => $daFicha, 'total' => op_soma_grade($daFicha)];
@@ -131,7 +125,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'info') {
     $etapas[$e] = ['done' => !empty($proc[$e]['done']), 'por' => $proc[$e]['por'] ?? null, 'ts' => $proc[$e]['ts'] ?? null];
   }
 
-  $modelo    = ($payload['modelo'] ?? 'adulto') === 'infantil' ? 'infantil' : 'adulto';
+  $modelo    = modelo_da_ficha($payload);
   $produzido = op_produzido($id);
   $meta      = op_meta($payload, $produzido);   // payload já decodificado acima — não relê o banco
 
@@ -146,7 +140,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'info') {
     'etapa_final'  => etapa_final($payload),
     'encarregados' => [],
     'modelo'    => $modelo,
-    'tamanhos'  => OP_SIZE_SETS[$modelo],
+    'tamanhos'  => tamanhos_do_modelo($modelo),
     'meta'      => $meta,
     'produzido' => $produzido,
     'totais'    => op_totais($produzido),
@@ -161,7 +155,7 @@ if ($method === 'POST') {
   if (!in_array($action, ['confirmar', 'apontar'], true)) json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
 
   // ---- Plano 108: apontar QUANTIDADE produzida (append-only) ----
-  // Body: {action:'apontar', id, t, etapa, encarregado, linha, qtds:[7 inteiros], obs?}
+  // Body: {action:'apontar', id, t, etapa, encarregado, linha, qtds:[um inteiro por tamanho do modelo], obs?}
   // qtds[c] = peças produzidas AGORA no tamanho da coluna c. Zeros são ignorados.
   if ($action === 'apontar') {
     $id    = (string)($b['id'] ?? '');
@@ -184,10 +178,13 @@ if ($method === 'POST') {
     if ($linha !== 0 && $linha !== 1)               json_out(['ok' => false, 'message' => 'Linha da grade inválida.'], 422);
     if (mb_strlen($obs) > 500)                      json_out(['ok' => false, 'message' => 'Observação muito longa (máx. 500).'], 422);
 
-    $st = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $st->execute([$id]);
+    $st = db()->prepare('SELECT payload, processo FROM fichas WHERE id=?'); $st->execute([$id]);
     $fr = $st->fetch();
     if (!$fr) json_out(['ok' => false, 'message' => 'OP não encontrada.'], 404);
-    $payload = json_decode($fr['payload'] ?: '{}', true) ?: [];
+    $payload  = json_decode($fr['payload'] ?: '{}', true) ?: [];
+    // Plano 226: lido aqui e mutado (por referência) pela regra de avanço automático
+    // nos dois caminhos abaixo — a forma "total" e a forma "por tamanho".
+    $processo = json_decode($fr['processo'] ?: '{}', true) ?: [];
     if (!isset(etapas_da_ficha($payload)[$etapa])) {
       // Mensagem específica de propósito: o caso mais provável é celular com a tela
       // ANTIGA em cache mandando 'estoque' numa ficha Walk. "Setor inválido" faria
@@ -221,20 +218,44 @@ if ($method === 'POST') {
         audit('op_apontar', $enc, "$id $etapa total=$n");
       }
       $produzido = op_produzido($id);
+      $totais    = op_totais($produzido);
+
+      // Plano 226: bater a meta do setor avança a ficha para o próximo, zerada.
+      // Meta com a MESMA regra de api/producao.php:204-208 (soma da grade, com
+      // fallback pro total já cortado); "feito" é o total desta etapa incluindo
+      // o lançamento que acabou de gravar.
+      $metaTotal   = meta_total_da_ficha($payload, $totais['corte'] ?? 0);
+      $avancouPara = avanca_etapa_se_bateu_meta($processo, $payload, $etapa, $totais[$etapa] ?? 0, $metaTotal, $enc);
+      if ($avancouPara !== null) {
+        db()->prepare("UPDATE fichas SET processo=?, updated_at=datetime('now') WHERE id=?")
+            ->execute([json_encode($processo, JSON_UNESCAPED_UNICODE), $id]);
+        audit('op_avanco_auto', $enc, "$id $etapa -> $avancouPara (feito=" . ($totais[$etapa] ?? 0) . " meta=$metaTotal)");
+      }
+
       json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc,
                 'lancamentos' => $gravados, 'total' => $n,
-                'produzido' => $produzido, 'totais' => op_totais($produzido)]);
+                'produzido' => $produzido, 'totais' => $totais, 'avancou_para' => $avancouPara]);
     }
 
     // ---- forma POR TAMANHO: qtds:[7], uma coluna por tamanho da grade.
     //      Voltou a ser a forma usada pela página do QR (2026-08-10): o encarregado
     //      lança quantas peças de CADA tamanho passaram pelo setor. Também é o que
     //      um celular com a versão antiga em cache manda — os dois casos caem aqui.
-    if (!is_array($qtds) || count($qtds) !== OP_GRID_COLS) json_out(['ok' => false, 'message' => 'Quantidades inválidas.'], 422);
+    // Plano 208: o teto é do MODELO — 7 no adulto, 8 no infantil. A tela manda uma
+    // célula por tamanho do modelo, e o celular com cache antigo do op.php manda 7
+    // (que cabe nos dois). Travar num número fixo derrubaria um dos clientes, e esta
+    // página é pública e sem versionamento de asset (ver o comentário acima).
+    $maxC = tamanhos_colunas(modelo_da_ficha($payload));
+    $nq   = is_array($qtds) ? count($qtds) : 0;
+    if ($nq < 1 || $nq > $maxC) json_out(['ok' => false, 'message' => 'Quantidades inválidas.'], 422);
 
     // valida ANTES de gravar qualquer coisa (nada de gravação parcial)
     $limpo = [];
     foreach ($qtds as $c => $v) {
+      // Plano 208: a chave é o ÍNDICE do tamanho e nunca era validada — o antigo
+      // count()===7 mascarava isso. Sem esta linha, um POST com {"7":2} grava
+      // tamanho=7 numa ficha adulto, que api/ficha.php recusa: duas regras opostas.
+      if (!is_numeric($c) || (int)$c < 0 || (int)$c >= $maxC) json_out(['ok' => false, 'message' => 'Tamanho inválido para esta ficha.'], 422);
       if ($v === '' || $v === null) { $limpo[$c] = 0; continue; }
       if (!is_numeric($v))                    json_out(['ok' => false, 'message' => 'Quantidade não numérica.'], 422);
       $n = (int)$v;
@@ -267,9 +288,20 @@ if ($method === 'POST') {
 
     audit('op_apontar', $enc, "$id $etapa linha=$linha total=" . array_sum($limpo));
     $produzido = op_produzido($id);
+    $totais    = op_totais($produzido);
+
+    // Plano 226: mesma regra de avanço automático do caminho "total" acima.
+    $metaTotal   = meta_total_da_ficha($payload, $totais['corte'] ?? 0);
+    $avancouPara = avanca_etapa_se_bateu_meta($processo, $payload, $etapa, $totais[$etapa] ?? 0, $metaTotal, $enc);
+    if ($avancouPara !== null) {
+      db()->prepare("UPDATE fichas SET processo=?, updated_at=datetime('now') WHERE id=?")
+          ->execute([json_encode($processo, JSON_UNESCAPED_UNICODE), $id]);
+      audit('op_avanco_auto', $enc, "$id $etapa -> $avancouPara (feito=" . ($totais[$etapa] ?? 0) . " meta=$metaTotal)");
+    }
+
     json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc,
               'lancamentos' => $gravados, 'total' => array_sum($limpo),
-              'produzido' => $produzido, 'totais' => op_totais($produzido)]);
+              'produzido' => $produzido, 'totais' => $totais, 'avancou_para' => $avancouPara]);
   }
 
   $id    = (string)($b['id'] ?? '');
@@ -299,10 +331,29 @@ if ($method === 'POST') {
     json_out(['ok' => false, 'message' => 'Este setor não existe nesta ficha. Recarregue a página (puxe a tela para baixo) e escaneie de novo.'], 422);
   }
   $p = json_decode($row['processo'] ?: '{}', true) ?: [];
-  $entry = ['done' => true, 'ts' => gmdate('c'), 'por' => $enc];
+
+  /* Decisão do operador (2026-08-13): numa ficha COM grade, confirmar não conclui mais o
+     setor sozinho — quem conclui é bater a meta (avanca_etapa_se_bateu_meta, no `apontar`).
+     Antes desta guarda o botão marcava `done` com qualquer quantidade, e como a tela chama
+     `confirmar` ANTES de `apontar` (op.php), a etapa já chegava concluída no avanço
+     automático do plano 226 e a guarda de idempotência dele devolvia null: o avanço nunca
+     disparava pelo QR, que é o único caminho do chão de fábrica.
+     Duas saídas ficam abertas de propósito: a etapa FINAL continua concluindo na
+     confirmação (é o "fim da esteira = concluída" de 21/07 — sem isso a ficha nunca
+     fecharia), e a ficha SEM grade também, porque nela não existe meta declarada. */
+  $totaisAgora = op_totais(op_produzido($id));
+  $metaTotal   = meta_total_da_ficha($payload, $totaisAgora['corte'] ?? 0);
+  $feitoEtapa  = $totaisAgora[$etapa] ?? 0;
+  $conclui = !ficha_tem_grade($payload)
+          || $etapa === etapa_final($payload)
+          || $metaTotal <= 0
+          || $feitoEtapa >= $metaTotal
+          || !empty($p[$etapa]['done']);   // já concluída antes: confirmar de novo não desmarca
+
+  $entry = $conclui ? ['done' => true, 'ts' => gmdate('c'), 'por' => $enc] : [];
   if ($obs !== '')                       $entry['obs'] = $obs;
   elseif (!empty($p[$etapa]['obs']))     $entry['obs'] = $p[$etapa]['obs'];  // preserva obs anterior
-  $p[$etapa] = $entry;
+  if ($entry) $p[$etapa] = $entry; else unset($p[$etapa]);
 
   // Decisão do operador (2026-07-21): CHEGOU NO FIM DA ESTEIRA = concluída. Reversível:
   // desmarcar a etapa final reabre. Plano 199: a regra era COPIADA em 3 lugares e agora
@@ -311,8 +362,9 @@ if ($method === 'POST') {
 
   db()->prepare("UPDATE fichas SET processo=?, status=?, updated_at=datetime('now') WHERE id=?")
       ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $status, $id]);
-  audit('op_confirmar', $enc, "$id $etapa" . ($status === 'concluida' ? ' (concluida)' : ''));
-  json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc, 'status' => $status]);
+  audit('op_confirmar', $enc, "$id $etapa" . ($conclui ? '' : ' (presenca)') . ($status === 'concluida' ? ' (concluida)' : ''));
+  json_out(['ok' => true, 'etapa' => $etapa, 'encarregado' => $enc, 'status' => $status,
+            'concluiu' => $conclui, 'meta' => $metaTotal, 'feito' => $feitoEtapa]);
 }
 
 json_out(['ok' => false, 'message' => 'Requisição inválida.'], 400);

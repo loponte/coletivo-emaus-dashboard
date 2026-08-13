@@ -47,7 +47,8 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
       json_extract(payload, '\$.vals.data_entrega') AS data_entrega,
       json_extract(payload, '\$.vals.data_envio') AS data_envio,
       json_extract(payload, '\$.brand')       AS brand,
-      json_extract(payload, '\$.checks.dtf')  AS dtf
+      json_extract(payload, '\$.checks.dtf')  AS dtf,
+      json_extract(payload, '\$.grade')       AS grade_json
       FROM fichas ORDER BY updated_at DESC$limitSql")->fetchAll();
   } catch (PDOException $e) {
     // json1 indisponível neste SQLite — decodifica o payload no PHP (Plano 053).
@@ -59,6 +60,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
       $r['data_envio'] = $payload['vals']['data_envio'] ?? null;
       $r['brand'] = $payload['brand'] ?? null;
       $r['dtf']   = !empty($payload['checks']['dtf']) ? 1 : 0;
+      $r['grade_json'] = json_encode($payload['grade'] ?? [], JSON_UNESCAPED_UNICODE);
       unset($r['payload']);
     }
     unset($r);
@@ -72,6 +74,44 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     $r['dtf']   = !empty($r['dtf']);
   }
   unset($r);
+
+  // Plano 210: a lista da aba Produção passa a mostrar "quanto tinha que fazer ×
+  // quanto fez" por etapa. Uma query só para todas as fichas (mesmo agregado que
+  // api/producao.php já faz) — não é N+1.
+  $acc = [];
+  foreach (db()->query('SELECT ficha_id, etapa,
+                          COALESCE(SUM(CASE WHEN tamanho >= 0 THEN qtd ELSE 0 END), 0) AS por_tam,
+                          COALESCE(SUM(qtd), 0) AS total
+                        FROM producao_apontamentos GROUP BY ficha_id, etapa')->fetchAll() as $a) {
+    $acc[$a['ficha_id']][$a['etapa']] = ['por_tam' => (int)$a['por_tam'], 'total' => (int)$a['total']];
+  }
+  foreach ($rows as &$r) {
+    $grade = json_decode((string)($r['grade_json'] ?? ''), true);
+    $meta = 0;
+    foreach ((array)$grade as $linha) {
+      foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) $meta += (int)$v; }
+    }
+    // produto Emaús sem grade: o Corte define a meta (mesma regra de api/op.php)
+    if ($meta === 0) $meta = (int)($acc[$r['id']]['corte']['total'] ?? 0);
+    $r['meta'] = $meta;
+
+    // ⚠️ As etapas vêm de etapas_da_ficha(), NÃO de array_keys($r['processo']).
+    // O QR grava quantidade sem marcar `done` (api/op.php action=apontar não toca em
+    // `processo`), então uma etapa com 30 peças apontadas e ainda não confirmada NÃO
+    // tem chave em `processo` — e é justamente a etapa que a caixa de conclusão abre.
+    // Iterar sobre `processo` devolveria apontado=0 e o delta somaria em cima: o
+    // total DOBRA. Este é o furo do commit 30bbfcd, por outro caminho.
+    $paraEtapas = ['brand' => $r['brand'], 'checks' => ['dtf' => $r['dtf']]];
+    $r['feito'] = []; $r['apontado'] = [];
+    foreach (array_keys(etapas_da_ficha($paraEtapas)) as $e) {
+      $n = $acc[$r['id']][$e] ?? ['por_tam' => 0, 'total' => 0];
+      $r['feito'][$e]    = conta_da_etapa($r['processo'], $e, $n['por_tam'], $n['total'], $meta);
+      $r['apontado'][$e] = $n['total'];    // CRU — é a base do delta na caixa de conclusão
+    }
+    unset($r['grade_json']);
+  }
+  unset($r);
+
   $total = (int)db()->query('SELECT COUNT(*) FROM fichas')->fetchColumn();
   json_out(['ok' => true, 'fichas' => $rows, 'total' => $total]);
 }
@@ -109,7 +149,11 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'producao') {
   $fr = db()->prepare('SELECT payload FROM fichas WHERE id=?'); $fr->execute([$id]); $f = $fr->fetch();
   if (!$f) json_out(['ok' => false, 'message' => 'Ficha não encontrada.'], 404);
   $payload = json_decode($f['payload'] ?: '{}', true) ?: [];
-  json_out(['ok' => true, 'produzido' => $prod, 'modelo' => (($payload['modelo'] ?? 'adulto') === 'infantil' ? 'infantil' : 'adulto')]);
+  // Plano 216: a grade vai junto porque o modal "Ajustar" precisa mostrar o número
+  // PRESUMIDO por tamanho (etapa concluída sem lançar tamanho conta a grade da ficha —
+  // regra do plano 210). O payload já está decodificado aqui; é só não descartá-lo.
+  json_out(['ok' => true, 'produzido' => $prod, 'modelo' => modelo_da_ficha($payload),
+            'grade' => $payload['grade'] ?? []]);
 }
 
 if ($method !== 'POST') json_out(['ok' => false], 405);
@@ -300,17 +344,26 @@ if ($action === 'ajustar') {
   $q->execute([$id, $etapa]);
   foreach ($q as $r) $cur[(int)$r['tamanho']] = (int)$r['s'];
 
+  // Plano 208: valida TUDO antes de gravar QUALQUER coisa — a ajustar não abre
+  // transação, então um json_out no meio do laço de INSERT deixaria metade aplicada
+  // (o teto de 5000 já tinha esse defeito). Mesmo espírito do comentário
+  // "valida ANTES de gravar qualquer coisa" em api/op.php.
+  // O teto de índice vem do MODELO: infantil tem 8 tamanhos, adulto 7. Antes era um
+  // literal de 7 colunas que DESCARTAVA o 8º devolvendo ok:true com `aplicados`
+  // menor — erro invisível. Agora é 422. O -1 é o balde "Total (QR)".
+  $maxC = tamanhos_colunas(modelo_da_ficha($payload));
+  foreach ($ajustes as $c => $delta) {
+    if (!is_numeric($c) || (int)$c < -1 || (int)$c >= $maxC) json_out(['ok' => false, 'message' => 'Tamanho inválido para esta ficha.'], 422);
+    if (abs((int)$delta) > 5000)                             json_out(['ok' => false, 'message' => 'Ajuste fora do limite (máx. 5000 por tamanho).'], 422);
+  }
+
   $ins = db()->prepare('INSERT INTO producao_apontamentos (ficha_id, etapa, linha, tamanho, qtd, por, ts, dia, ip, obs) VALUES (?,?,0,?,?,?,?,?,?,?)');
   $por = trim((string)($me['name'] ?? '')) ?: $me['email'];
   $ts  = gmdate('c'); $dia = date('Y-m-d'); $ip = client_ip();
   $aplicados = 0;
   foreach ($ajustes as $c => $delta) {
     $c = (int)$c; $delta = (int)$delta;
-    // -1 = balde "Total (QR)": desde 2026-07-21 o QR grava só o total, sem separar
-    // por tamanho. Sem liberar -1 aqui, o admin ficaria SEM forma de corrigir o que
-    // o QR lançou — e a API responderia ok:true com aplicados=0, sem avisar ninguém.
-    if ($c < -1 || $c > 6 || $delta === 0) continue;
-    if (abs($delta) > 5000) json_out(['ok' => false, 'message' => 'Ajuste fora do limite (máx. 5000 por tamanho).'], 422);
+    if ($delta === 0) continue;
     $atual = $cur[$c] ?? 0;
     if ($delta < 0 && $atual + $delta < 0) $delta = -$atual;   // piso 0: nunca abaixo de zero
     if ($delta === 0) continue;

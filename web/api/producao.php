@@ -18,10 +18,6 @@ const PROD_ETAPAS_QTD = ['corte', 'estamparia', 'costura', 'arremate', 'estoque'
 // Colunas do kanban, na ordem. 'fim' NÃO é etapa: é a caixa que reúne as concluídas
 // das duas marcas (Emaús termina em 'estoque', Walk em 'envio').
 const PROD_COLUNAS = ['corte', 'estamparia', 'costura', 'arremate', 'finalizado', 'fim'];
-const PROD_SIZE_SETS = [
-  'adulto'   => ['PP','P','M','G','GG','XG','XG2'],
-  'infantil' => ['2','4','6','8','10','12','14'],
-];
 
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
@@ -89,12 +85,12 @@ $planejado = [];   // rótulo => qtd
 // ler o payload delas para depois descartar.
 foreach (db()->query("SELECT payload FROM fichas WHERE status <> 'concluida'")->fetchAll() as $row) {
   $p = json_decode($row['payload'] ?: '{}', true) ?: [];
-  $modelo = (($p['modelo'] ?? 'adulto') === 'infantil') ? 'infantil' : 'adulto';
+  $modelo = modelo_da_ficha($p);
   foreach (($p['grade'] ?? []) as $linha) {
     foreach ((array)$linha as $c => $v) {
       $n = (int)$v;
       if ($n <= 0) continue;
-      $rot = PROD_SIZE_SETS[$modelo][(int)$c] ?? ('#' . (int)$c);
+      $rot = tamanhos_do_modelo($modelo)[(int)$c] ?? ('#' . (int)$c);
       $planejado[$rot] = ($planejado[$rot] ?? 0) + $n;
     }
   }
@@ -173,13 +169,27 @@ if (($_GET['resumo'] ?? '') === '1') {
 
   $fichas = db()->query("SELECT id, cliente, nome, ref, status, prioridade, processo, payload, updated_at FROM fichas")->fetchAll();
 
+  // Plano 210: por tamanho (>=0) e total separados — o balde -1 não pode derrubar a
+  // presunção, senão esta regra discorda do presumido() da tela do QR.
   $acc = [];
-  foreach (db()->query('SELECT ficha_id, etapa, SUM(qtd) q FROM producao_apontamentos GROUP BY ficha_id, etapa')->fetchAll() as $r) {
-    $acc[$r['ficha_id']][$r['etapa']] = (int)$r['q'];
+  foreach (db()->query('SELECT ficha_id, etapa,
+                          COALESCE(SUM(CASE WHEN tamanho >= 0 THEN qtd ELSE 0 END), 0) AS por_tam,
+                          COALESCE(SUM(qtd), 0) AS total
+                        FROM producao_apontamentos GROUP BY ficha_id, etapa')->fetchAll() as $r) {
+    $acc[$r['ficha_id']][$r['etapa']] = ['por_tam' => (int)$r['por_tam'], 'total' => (int)$r['total']];
   }
+  $ap = function (string $id, string $e) use ($acc): array {
+    return $acc[$id][$e] ?? ['por_tam' => 0, 'total' => 0];
+  };
 
   $emProducao = 0; $atrasadas = 0; $finalizadasHoje = 0; $pecasEmProducao = 0;
   $metaDia = array_fill_keys(PROD_ETAPAS_QTD, 0);
+  // Plano 212: a tela Processos deixou de mostrar a meta RATEADA por dia e passou a
+  // mostrar o total: quanto cada setor já fez, contra o total de peças de todas as
+  // fichas em aberto. `meta_dia` continua sendo devolvido — nada mais o consome hoje,
+  // mas ele é a base do rateio e sair daqui é decisão de outro plano.
+  $metaSetor  = array_fill_keys(PROD_ETAPAS_QTD, 0);
+  $feitoSetor = array_fill_keys(PROD_ETAPAS_QTD, 0);
   $mapa    = array_fill_keys(PROD_COLUNAS, []);
   $abertos = [];
   $concluidas = [];   // fichas que chegaram no Estoque — viram a coluna Estoque + o arquivo
@@ -195,7 +205,7 @@ if (($_GET['resumo'] ?? '') === '1') {
     foreach (($payload['grade'] ?? []) as $linha) {
       foreach ((array)$linha as $v) { if ($v !== null && $v !== '' && (int)$v > 0) $metaTotal += (int)$v; }
     }
-    if ($metaTotal === 0) $metaTotal = (int)($acc[$f['id']]['corte'] ?? 0);
+    if ($metaTotal === 0) $metaTotal = $ap($f['id'], 'corte')['total'];
 
     // CONCLUÍDA = chegou no Estoque (regra nova, 2026-07-21). Ela deixa de ser
     // descartada: vira card da coluna ESTOQUE do kanban e alimenta o arquivo.
@@ -213,7 +223,7 @@ if (($_GET['resumo'] ?? '') === '1') {
         // Plano 202: 'fim' é a COLUNA do kanban (as duas marcas caem aqui); $fim
         // (etapa real, 'estoque' ou 'envio') segue sendo usado pra ler o $acc certo.
         'etapa' => 'fim', 'meta' => $metaTotal,
-        'feito' => (int)($acc[$f['id']][$fim] ?? 0),
+        'feito' => conta_da_etapa($p, $fim, $ap($f['id'], $fim)['por_tam'], $ap($f['id'], $fim)['total'], $metaTotal),
         'entrega' => $entrega, 'atrasada' => false,
         'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
         'concluida_em' => $diaFim,
@@ -227,11 +237,24 @@ if (($_GET['resumo'] ?? '') === '1') {
 
     $etapaAtual = null;
     foreach (array_keys(etapas_da_ficha($payload)) as $e) if (!empty($p[$e]['done'])) $etapaAtual = $e;
+    // Plano 210: 'fim' é COLUNA do kanban, não etapa — $acc é indexado por etapa
+    // real, então ler $acc[…]['fim'] devolvia sempre 0. E a etapa concluída à mão
+    // (sem apontamento por tamanho) passa a contar a meta, igual à tela do QR.
+    $etapaReal = $etapaAtual ?? 'corte';
     // Plano 202: 'estoque' e 'envio' são a MESMA coluna ('fim'). Uma ficha em aberto
     // com a etapa final marcada é caso de borda real — acontece quando alguém
     // desmarca e remarca — e sem esta tradução ela sumiria do kanban.
     $coluna = $etapaAtual ?? 'corte';
     if ($coluna === 'estoque' || $coluna === 'envio') $coluna = 'fim';
+
+    // Plano 212: meta TOTAL por setor. Só etapa que EXISTE nesta ficha — sem o filtro,
+    // toda ficha Emaús somaria meta para 'envio' (e a Walk para 'estoque'), criando um
+    // setor fantasma que nunca fecha. Mesmo filtro que o rateio já usa mais abaixo.
+    foreach (array_keys(etapas_da_ficha($payload)) as $e) {
+      if (!in_array($e, PROD_ETAPAS_QTD, true)) continue;   // 'finalizado' é marco, não produção
+      $metaSetor[$e]  += $metaTotal;
+      $feitoSetor[$e] += conta_da_etapa($p, $e, $ap($f['id'], $e)['por_tam'], $ap($f['id'], $e)['total'], $metaTotal);
+    }
 
     $vencida = ($entrega !== null && $entrega < $hoje);
     if ($vencida) $atrasadas++;
@@ -249,7 +272,7 @@ if (($_GET['resumo'] ?? '') === '1') {
         // Sem o primeiro filtro, toda ficha Emaús somaria meta para 'envio' (e vice-versa)
         // — uma coluna fantasma que nunca é cumprida e infla a meta do dia para sempre.
         if (!in_array($e, $daFicha, true)) continue;
-        $falta = $metaTotal - (int)($acc[$f['id']][$e] ?? 0);
+        $falta = $metaTotal - conta_da_etapa($p, $e, $ap($f['id'], $e)['por_tam'], $ap($f['id'], $e)['total'], $metaTotal);
         if ($falta > 0) $metaDia[$e] += (int)ceil($falta / $dias);
       }
     }
@@ -258,7 +281,7 @@ if (($_GET['resumo'] ?? '') === '1') {
       'id' => $f['id'],
       'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
       'etapa' => $coluna, 'meta' => $metaTotal,
-      'feito' => (int)($acc[$f['id']][$coluna] ?? 0),
+      'feito' => conta_da_etapa($p, $etapaReal, $ap($f['id'], $etapaReal)['por_tam'], $ap($f['id'], $etapaReal)['total'], $metaTotal),
       'entrega' => $entrega, 'atrasada' => $vencida,
       'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
     ];
@@ -266,14 +289,24 @@ if (($_GET['resumo'] ?? '') === '1') {
     $abertos[] = $item;
   }
 
-  // PRIORIDADE primeiro (1=Urgente, 2=Alta, 3=Normal) — decisão do operador 2026-07-21:
-  // urgente sempre no topo, em toda lista de ficha. Desempate: atrasada antes, depois
-  // entrega mais próxima. (Antes "atrasada" vinha primeiro e uma Normal atrasada
-  // aparecia acima de uma Urgente no prazo.)
+  // ENTREGA primeiro — decisão do operador 2026-08-11, que INVERTE a de 2026-07-21
+  // ("urgente sempre no topo"). O motivo veio de um print: uma ficha Normal com entrega
+  // 17/07 (a mais atrasada de todas) aparecia abaixo de uma Urgente com entrega 17/08.
+  // Quem está mais perto do prazo — ou já passou dele — vem primeiro; a prioridade
+  // desempata entre fichas do MESMO dia.
+  //
+  // `atrasada` saiu do comparador de propósito e nada se perdeu: ordenar por entrega
+  // crescente já põe toda data passada na frente de toda data futura. Era redundante.
+  //
+  // ⚠️ Ficha SEM data de entrega vai para o fim (sentinela '9999-99-99'), inclusive se for
+  // Urgente. É consequência aceita de "a entrega manda": sem data não há como priorizar
+  // por prazo. Se isso incomodar na prática, a saída é exigir data de entrega na ficha,
+  // não remendar aqui.
   $ordem = function ($a, $b) {
-    if ($a['prioridade'] !== $b['prioridade']) return $a['prioridade'] <=> $b['prioridade'];
-    if ($a['atrasada'] !== $b['atrasada']) return $a['atrasada'] ? -1 : 1;
-    return strcmp((string)($a['entrega'] ?? '9999'), (string)($b['entrega'] ?? '9999'));
+    $ea = (string)($a['entrega'] ?? '9999-99-99');
+    $eb = (string)($b['entrega'] ?? '9999-99-99');
+    if ($ea !== $eb) return strcmp($ea, $eb);
+    return $a['prioridade'] <=> $b['prioridade'];
   };
   usort($abertos, $ordem);
   // o mapa (kanban) também precisa da mesma ordem: sem isso as colunas saíam na
@@ -304,8 +337,13 @@ if (($_GET['resumo'] ?? '') === '1') {
     'finalizadas_hoje' => $finalizadasHoje,
     'atrasadas' => $atrasadas,
     'meta_dia' => $metaDia,
+    'meta_setor'  => $metaSetor,
+    'feito_setor' => $feitoSetor,
     'mapa' => $mapa,
-    'abertos' => array_slice($abertos, 0, 12),
+    // Plano 213: a lista passa a trazer TODAS as fichas em aberto (o front ganhou abas e
+    // rolagem própria). O teto alto continua existindo só para o JSON não crescer sem
+    // limite — mesmo espírito do teto de 200 das concluídas, algumas linhas acima.
+    'abertos' => array_slice($abertos, 0, 300),
   ];
 }
 

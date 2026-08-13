@@ -222,10 +222,14 @@ function sortRows(rows, state, accessors) {
   });
 }
 // th clicável: label + seta conforme o estado. onclick chama toggleSort + re-render (via bindSort).
-function sortableTh(label, key, state) {
+/* `extra` só existe para quem alinha a COLUNA à direita: sem ele o rótulo fica na
+   borda esquerda e o número na direita, e aí o cabeçalho parece pertencer à coluna
+   vizinha (era o caso da tabela do Tráfego). Quem alinha tudo à esquerda — as demais
+   tabelas — não passa nada e nada muda. */
+function sortableTh(label, key, state, extra) {
   const active = state.key === key;
   const arrow = active ? (state.dir === -1 ? ' ↓' : ' ↑') : '';
-  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white" data-sort="${key}">${esc(label)}${arrow}</th>`;
+  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white ${extra || ''}" data-sort="${key}">${esc(label)}${arrow}</th>`;
 }
 function bindSort(container, state, onChange) {
   if (!container) return;
@@ -264,7 +268,7 @@ function gesTag(text, hex) {
                     a PÁGINA, via `dicaCustom` — não o componente (plano 168). */
 const PERIODO_PADRAO = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias']];
 
-/* opts: { id, valor, de, ate, extras, limpavel, modo, nota, dicaCustom, min, max } */
+/* opts: { id, valor, de, ate, antes, extras, limpavel, modo, nota, dicaCustom, min, max } */
 /* A ressalva do intervalo personalizado é de CADA PÁGINA, via `dicaCustom` — não do
    componente. Havia uma frase fixa aqui que mentia nas três telas onde aparecia:
    citava vocabulário de Anúncios (cliques e valor investido) que não existe no
@@ -274,7 +278,10 @@ const PERIODO_PADRAO = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias']
    `modo` ficou sem uso no componente; as páginas continuam passando-o sem efeito. */
 function periodoControl(o) {
   const id = o.id;
-  const presets = [...PERIODO_PADRAO, ...(o.extras || []), ['custom', 'Personalizado']];
+  // `antes` entra na frente dos padrões (o `extras` entra depois). Existe porque a tela
+  // Processos precisa de "Hoje" como PRIMEIRA opção, e concatenar no fim não resolveria.
+  // Aditivo de propósito: quem não passa `antes` continua com a lista de sempre.
+  const presets = [...(o.antes || []), ...PERIODO_PADRAO, ...(o.extras || []), ['custom', 'Personalizado']];
   const chips = presets.map(([k, label]) => {
     const on = k === o.valor;
     return `<button type="button" data-per="${esc(k)}" role="tab" aria-selected="${on}"

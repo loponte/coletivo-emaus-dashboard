@@ -113,6 +113,9 @@ header('Cache-Control: no-store, max-age=0');
         <i data-lucide="check-circle-2" class="w-14 h-14 mx-auto text-emerald-400"></i>
         <p id="success-text" class="text-white font-semibold"></p>
         <p id="success-sub" class="text-sm text-slate-400"></p>
+        <!-- Plano 226: sem esta linha a ficha sai da tela do encarregado sem explicação —
+             ele bate a meta, a ficha avança de setor e ninguém avisa. -->
+        <p id="success-avanco" class="hidden text-sm font-medium text-amber-300"></p>
       </div>
     </div>
   </main>
@@ -124,7 +127,7 @@ header('Cache-Control: no-store, max-age=0');
     let selSetor = null;
     // Plano 109: estado da grade de quantidade
     let OPDATA = null;          // resposta completa de ?action=info
-    let TAMANHOS = [];          // rótulos das 7 colunas (adulto ou infantil)
+    let TAMANHOS = [];          // rótulos das colunas (7 no adulto, 8 no infantil)
     let LINHA = 0;              // qual das 2 linhas da grade está sendo lançada
     let ESTEIRA = [];        // [{k, label}] — vem do servidor, depende da ficha
     let ETAPA_FINAL = 'estoque';
@@ -193,7 +196,7 @@ header('Cache-Control: no-store, max-age=0');
       // Uma célula POR TAMANHO (decisão do operador 2026-08-10): o encarregado lança
       // quantas peças de cada tamanho passaram pelo setor, e o total é a soma.
       // Os rótulos vêm do backend — grade adulto mostra letra (PP…XG2), infantil
-      // mostra número (2…14). Cada célula guarda o QUE JÁ ESTÁ SALVO naquele tamanho:
+      // mostra número (2…16). Cada célula guarda o QUE JÁ ESTÁ SALVO naquele tamanho:
       // ele vê o número, edita pro certo e confirma. Baixar o número É a correção.
       // Por baixo grava-se a DIFERENÇA de cada tamanho (append-only): preserva o
       // histórico de quem/quando mudou e evita um encarregado sobrescrever o outro.
@@ -212,7 +215,7 @@ header('Cache-Control: no-store, max-age=0');
 
       $('grade').innerHTML = `
         ${ref ? `<p class="text-[11px] text-slate-500">Grade da ficha (referência): ${esc(ref)}</p>` : ''}
-        <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">${celulas}</div>
+        <div class="grid grid-cols-4 ${TAMANHOS.length > 7 ? 'sm:grid-cols-8' : 'sm:grid-cols-7'} gap-2">${celulas}</div>
         ${presumido(selSetor) ? `<p class="text-[11px] text-slate-400">Setor concluído sem lançar tamanho — estamos contando a grade da
            ficha (${esc(ref)}) como feita. Só mexa aqui se o real foi outro: o que você gravar passa a valer no lugar da ficha,
            então escreva TODOS os tamanhos, não só o que mudou.</p>` : ''}
@@ -223,6 +226,21 @@ header('Cache-Control: no-store, max-age=0');
         recalcTotal();
         if (selSetor === ETAPA_FINAL) drawConferePrevia();   // Plano 110
       }));
+
+      // Relato do operador (2026-08-11): num campo estreito, no celular, o toque cai ANTES
+      // do dígito — digitar 5 sobre o "0" produzia "50". O zero sai do caminho ao focar.
+      //
+      // ⚠️ Limpa SÓ quando o valor é exatamente "0". Célula com número de verdade (ex.: 12)
+      // nunca é esvaziada por nós: o que se grava é `lerTams() - salvo` (deltaTams, ~linha
+      // 290) e campo vazio é lido como 0 — esvaziar um 12 mandaria delta −12 e apagaria as
+      // peças já apontadas.
+      //
+      // ⚠️ O blur devolve o "0" quando o campo ficou vazio (tocou e desistiu, ou apagou à
+      // mão). Sem ele o campo fica em branco e o mesmo −salvo acontece pelo outro caminho.
+      document.querySelectorAll('.qtd-inp').forEach((i) => {
+        i.addEventListener('focus', () => { if (i.value === '0') i.value = ''; });
+        i.addEventListener('blur',  () => { if (i.value.trim() === '') { i.value = '0'; recalcTotal(); } });
+      });
       recalcTotal();
       drawExcedente();
       drawConfere();     // Plano 110
@@ -252,6 +270,9 @@ header('Cache-Control: no-store, max-age=0');
     // tamanho lançado = fez o que a ficha pede — "concluiu o número que está lá".
     // É o caso das etapas que marcamos à mão antes do QR voltar a separar por
     // tamanho. Basta alguém lançar um tamanho de verdade e a presunção cai.
+    // ⚠️ Gêmea de conta_da_etapa() em web/inc/etapas.php (plano 210). Esta trabalha
+    // POR TAMANHO; aquela, com totais. As duas têm que dar o mesmo número no total —
+    // se divergirem, é bug. Mudou aqui, confira lá.
     function presumido(etapa) {
       return !!OPDATA?.etapas?.[etapa]?.done
         && !feitoTams(etapa).some((n) => n > 0)
@@ -483,6 +504,9 @@ header('Cache-Control: no-store, max-age=0');
         { k: 'estoque', label: 'Estoque' },
       ];
       ETAPA_FINAL = d.op.etapa_final || 'estoque';
+      // rede: se o servidor não mandar `tamanhos`, assume adulto. Ficha infantil cai
+      // aqui com rótulo errado — é o preço de a página do QR ser pública; a fonte
+      // real é web/inc/tamanhos.php (plano 208).
       TAMANHOS = d.op.tamanhos || ['PP','P','M','G','GG','XG','XG2'];
       const title = [d.op.cliente, d.op.nome].filter(Boolean).join(' · ') || 'OP';
       $('op-meta').innerHTML = `<p class="text-white font-semibold">${title}</p>` +
@@ -534,9 +558,27 @@ header('Cache-Control: no-store, max-age=0');
       $('success-text').textContent = apontou
         ? `${nomeSetor}: total agora é ${totalFinal} peça${totalFinal === 1 ? '' : 's'} (por ${d.encarregado})`
         : `Etapa ${nomeSetor} confirmada por ${d.encarregado}`;
+      /* Numa ficha com grade, confirmar sem bater a meta registra passagem e NÃO conclui
+         o setor (api/op.php). Dizer "confirmada" e parar aí faria o encarregado achar que
+         fechou o setor — o rodapé precisa mostrar quanto falta. */
+      const faltam = (d.concluiu === false && d.meta > 0)
+        ? Math.max(0, d.meta - (apontou ? Number(apontou.totais?.[d.etapa] ?? 0) : Number(d.feito || 0)))
+        : 0;
       $('success-sub').textContent = d.status === 'concluida'
         ? (ETAPA_FINAL === 'envio' ? `Pedido enviado em ${hoje} — OP concluída.` : `OP concluída em ${hoje} — segue para o estoque.`)
-        : `Registrado em ${hoje}.`;
+        : (faltam > 0
+            ? `Registrado em ${hoje} — faltam ${faltam} peça${faltam === 1 ? '' : 's'} para fechar o ${nomeSetor}.`
+            : `Registrado em ${hoje}.`);
+      /* Plano 226: as DUAS chamadas podem avançar a ficha — `confirmar` marca chegada e
+         `apontar` lança a quantidade, e cada uma chama avanca_etapa_se_bateu_meta no
+         servidor. Ler só a de apontar perderia o aviso quando a meta já estava batida. */
+      const avancou = (apontou && apontou.avancou_para) || d.avancou_para || null;
+      const elAv = $('success-avanco');
+      elAv.classList.toggle('hidden', !avancou);
+      if (avancou) {
+        const nomeProx = (ESTEIRA.find((s) => s.k === avancou) || {}).label || avancou;
+        elAv.textContent = `Meta do ${nomeSetor} atingida — a ficha foi para ${nomeProx}.`;
+      }
       $('success').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     });

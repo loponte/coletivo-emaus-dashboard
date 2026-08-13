@@ -45,14 +45,30 @@ const CHECKS = {
   fotolito:    { l:296,  t:3254, w:61, h:61 },
 };
 
-// ---- grade: box 917,2294 · 990×356 · 7 colunas · 3 linhas (linha 0 = tamanhos, linhas 1-2 = quantidades) ----
-const GRID = { x0:917, y0:2294, cw:990/7, rh:356/3, cols:7, rows:2 };
+// ---- grade: box 917,2294 · 990×356 · 3 linhas (linha 0 = tamanhos, linhas 1-2 =
+// quantidades). O número de COLUNAS depende do modelo (adulto 7, infantil 8), então
+// a largura da coluna é calculada em cwDo(), logo abaixo de SIZE_SETS. As
+// coordenadas batem ao pixel com a caixa desenhada na placa — ver
+// deploy/gerar-placa-infantil.php. ----
+const GRID = { x0:917, y0:2294, w:990, rh:356/3, rows:2 };
 
 // ---- conjuntos de tamanho (adulto padrão / infantil) ----
+// ESPELHO de web/inc/tamanhos.php (TAMANHOS_POR_MODELO) — PHP e JS não compartilham
+// arquivo neste repo. Mudou aqui, muda lá. O 16 entrou em 2026-08-10 e fez o infantil
+// ter 8 tamanhos contra 7 do adulto: a grade deixou de ter contagem fixa de colunas.
+// ⚠️ Acrescente sempre no FIM — o índice é o que está gravado em
+// producao_apontamentos.tamanho; inserir no meio remapeia todo o histórico.
 const SIZE_SETS = {
   adulto:   ['PP','P','M','G','GG','XG','XG2'],
-  infantil: ['2','4','6','8','10','12','14'],
+  infantil: ['2','4','6','8','10','12','14','16'],
 };
+
+// ⚠️ ORDEM IMPORTA: estes leem SIZE_SETS no load. Declarados junto do GRID (acima
+// dele), estouram "Cannot access 'SIZE_SETS' before initialization" e derrubam
+// ficha.php E painel.php — e `node --check` NÃO pega esse erro.
+const GRID_MAXCOLS = Math.max(...Object.values(SIZE_SETS).map((s) => s.length));  // 8
+const colsDo = (modelo) => (SIZE_SETS[modelo] || SIZE_SETS.adulto).length;
+const cwDo   = (modelo) => GRID.w / colsDo(modelo);
 
 // ---- caixas de imagem (frente/costas) na área branca ----
 const IMAGES = {
@@ -100,7 +116,7 @@ const RET_COVER = { l: 160, t: 2755, w: 560, h: 400 };
 const STATE = {
   brand:'emaus', modelo:'adulto', prioridade:3,
   vals:{}, checks:{},
-  grade:[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]],
+  grade: [Array(GRID_MAXCOLS).fill(null), Array(GRID_MAXCOLS).fill(null)],
   images:{ frente:null, costas:null },
   cores: freshCores(),
 };
@@ -221,20 +237,21 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
   }
 
   // grade: linha de tamanhos (linha 0)
-  for (let c = 0; c < GRID.cols; c++) {
+  // Plano 209: cria sempre o MÁXIMO de colunas (8) e NÃO as posiciona aqui — a
+  // largura da coluna depende do modelo (adulto 141,4 px; infantil 123,75 px).
+  // Quem posiciona e esconde as que sobram é layoutGrade().
+  for (let c = 0; c < GRID_MAXCOLS; c++) {
     const d = document.createElement('div');
     d.className = 'ov num'; d.id = pfx + 'ovsize-' + c;
-    setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0, w: GRID.cw, h: GRID.rh });
     d.style.fontSize = FZ_SM + 'cqh';
     sheet.appendChild(d);
   }
 
   // grade: células de quantidade (linhas 1-2)
   for (let r = 0; r < GRID.rows; r++) {
-    for (let c = 0; c < GRID.cols; c++) {
+    for (let c = 0; c < GRID_MAXCOLS; c++) {
       const d = document.createElement('div');
       d.className = 'ov num'; d.id = pfx + `ovg-${r}-${c}`;
-      setBox(d, { l: GRID.x0 + c*GRID.cw, t: GRID.y0 + (r+1)*GRID.rh, w: GRID.cw, h: GRID.rh });
       d.style.fontSize = FZ_SM + 'cqh';
       sheet.appendChild(d);
     }
@@ -293,6 +310,8 @@ function buildOverlay(sheet = $('sheet'), pfx = '', interactive = true) {
   qr.className = 'ov-qr'; qr.id = pfx + 'ov-qr';
   setBox(qr, QR_BOX);
   sheet.appendChild(qr);
+
+  layoutGrade('adulto', pfx);
 }
 
 // ===================== binding do formulário =====================
@@ -346,13 +365,65 @@ function applyPrioridade(pr) {
     ? `<span style="color:${PRIO[pr][1]};margin-right:0.5cqw">●</span>PRIORIDADE: ${PRIO[pr][0].toUpperCase()}`
     : '';
 }
+/** Plano 209: posiciona (e esconde) as células da grade conforme o modelo.
+    Adulto = 7 colunas de 141,4 px; infantil = 8 de 123,75 px — a placa impressa de
+    cada modelo tem exatamente essas divisórias desenhadas. `pfx` é '' no editor e
+    'pk-' no preview (mesmo esquema de buildOverlay). */
+function layoutGrade(modelo, pfx = '') {
+  const cols = colsDo(modelo), cw = cwDo(modelo);
+  for (let c = 0; c < GRID_MAXCOLS; c++) {
+    const dentro = c < cols;
+    const cells = [$(pfx + 'ovsize-' + c)];
+    for (let r = 0; r < GRID.rows; r++) cells.push($(pfx + `ovg-${r}-${c}`));
+    cells.forEach((d, i) => {
+      if (!d) return;
+      d.style.display = dentro ? '' : 'none';
+      if (!dentro) return;
+      // i === 0 é a linha de tamanhos (linha 0); i >= 1 são as linhas de quantidade
+      setBox(d, { l: GRID.x0 + c * cw, t: GRID.y0 + i * GRID.rh, w: cw, h: GRID.rh });
+    });
+  }
+}
+
+/** Plano 209: a placa impressa tem a grade DESENHADA — 7 colunas no adulto, 8 no
+    infantil. Trocar só os rótulos deixaria o número fora da célula no papel. */
+function setPlate(pfx, modelo) {
+  const cont = $(pfx ? 'pk-sheet' : 'sheet');
+  const img  = cont && cont.querySelector('img.plate');
+  if (img) img.setAttribute('src', modelo === 'infantil'
+    ? 'assets/ficha_walk_2026v3_plate_infantil.png'
+    : 'assets/ficha_walk_2026v3_plate.png');
+}
+
 function applyModelo(modelo) {
   STATE.modelo = modelo;
   const sizes = SIZE_SETS[modelo] || SIZE_SETS.adulto;
+  layoutGrade(modelo);
+  setPlate('', modelo);
+  // Plano 209: percorre os TAMANHOS, não os <th> que existem — iterar sobre os <th>
+  // descartava em silêncio o 8º rótulo do infantil.
+  document.querySelectorAll('#grade-form thead th.size-th').forEach((th, c) => {
+    th.textContent = sizes[c] || '';
+    th.classList.toggle('hidden', c >= sizes.length);
+  });
+  document.querySelectorAll('#grade-form tbody td.size-td').forEach((td) => {
+    td.classList.toggle('hidden', Number(td.dataset.col) >= sizes.length);
+  });
+  // Plano 209: esconder a coluna NÃO apaga o que está nela. Sem isto, uma ficha
+  // marcada adulto pode ser salva com 8 quantidades (o operador passou pelo infantil).
+  for (let r = 0; r < GRID.rows; r++) {
+    for (let c = sizes.length; c < GRID_MAXCOLS; c++) {
+      STATE.grade[r][c] = null;
+      const inp = document.querySelector(`#grade-form input[data-grid="${r}-${c}"]`);
+      if (inp) inp.value = '';
+    }
+  }
   sizes.forEach((s, c) => { const el = $('ovsize-' + c); if (el) el.textContent = s; });
-  document.querySelectorAll('#grade-form thead th.size-th').forEach((th, c) => { th.textContent = sizes[c] || ''; });
   document.querySelectorAll('[data-modelo]').forEach((b) =>
     b.classList.toggle('active', b.dataset.modelo === modelo));
+  // Plano 209: sem isto, trocar de modelo deixa total1/total2 com a soma do modelo
+  // ANTERIOR até alguém tocar num input — e é esse número que sai na impressão.
+  recalcTotals();
 }
 function applyCor(i, patch) {
   Object.assign(STATE.cores[i], patch);
@@ -369,7 +440,7 @@ function applyCor(i, patch) {
 function recalcTotals() {
   for (let r = 0; r < GRID.rows; r++) {
     let sum = 0, any = false;
-    for (let c = 0; c < GRID.cols; c++) {
+    for (let c = 0; c < colsDo(STATE.modelo); c++) {
       const n = STATE.grade[r][c];
       if (n != null && n !== '') { sum += Number(n) || 0; any = true; }
       const g = $(`ovg-${r}-${c}`); if (g) g.textContent = (n != null && n !== '') ? n : '';
@@ -383,8 +454,8 @@ function recalcTotals() {
 function buildGradeForm() {
   document.querySelectorAll('#grade-form tbody tr').forEach((tr) => {
     const r = Number(tr.dataset.row);
-    for (let c = 0; c < GRID.cols; c++) {
-      const td = document.createElement('td'); td.className = 'py-1';
+    for (let c = 0; c < GRID_MAXCOLS; c++) {
+      const td = document.createElement('td'); td.className = 'py-1 size-td'; td.dataset.col = String(c);
       const inp = document.createElement('input');
       inp.type = 'number'; inp.min = '0'; inp.inputMode = 'numeric';
       inp.dataset.grid = `${r}-${c}`;
@@ -531,6 +602,11 @@ async function loadFicha(id) {
   if (!g) return;
   const d = g.payload;
   if (!d) return;
+  // Defeito relatado em 2026-08-11: clicando numa ficha salva com a aba Produção aberta,
+  // a ficha era carregada em #ficha-pane — que está hidden — e nada parecia acontecer.
+  // Fica aqui, e não nos dois cliques (sidebar e modal "Todas as fichas"), porque os dois
+  // passam por esta função: um lugar só conserta os dois caminhos.
+  setMode('ficha');
   resetState(false);
   // marca, modelo e prioridade
   applyBrand(d.brand || 'emaus');
@@ -648,6 +724,10 @@ const PROD_ABERTAS = new Set();
 let PROD_SEARCH = '';
 
 function setMode(mode) {
+  // Este arquivo também é carregado pelo painel.php (só pelo preview da folha), onde os
+  // botões de aba não existem. Sem esta guarda, chamar setMode() de lá quebraria com
+  // "Cannot read properties of null" — mesma razão do guard de bootFicha(), linha ~1234.
+  if (!$('mode-ficha') || !$('prod-pane')) return;
   const isProd = mode === 'prod';
   $('mode-ficha').classList.toggle('bg-brand-blue', !isProd);
   $('mode-ficha').classList.toggle('text-white', !isProd);
@@ -713,9 +793,18 @@ function prodCard(f) {
     const hasObs = !!(info && info.obs);
     const edit = `<button type="button" class="prod-edit text-[9px] inline-flex items-center gap-0.5 leading-tight cursor-pointer ${hasObs ? 'text-brand-amber hover:text-amber-300' : 'text-slate-600 hover:text-slate-300'}" data-id="${esc(f.id)}" data-etapa="${k}" aria-label="Editar data e observação da etapa ${esc(label)}" title="${hasObs ? esc(info.obs) : 'Adicionar data / observação'}"><i data-lucide="${hasObs ? 'sticky-note' : 'pencil'}" class="w-2.5 h-2.5"></i>${hasObs ? 'obs' : ''}</button>`;
     const line = i < etapas.length - 1 ? `<div class="flex-1 h-0.5 mt-3.5 ${isDone ? 'bg-emerald-500/60' : 'bg-slate-700'}"></div>` : '';
+    // Plano 210: quanto tinha que fazer × quanto fez, por etapa. `feito` vem do
+    // api/ficha.php (action=list) e já embute a presunção "concluiu sem lançar =
+    // fez o da ficha" — a mesma regra que a tela do QR usa.
+    const metaEt  = Number(f.meta ?? 0);
+    const feitoEt = Number(f.feito?.[k] ?? 0);
+    const pecas = metaEt > 0
+      ? `<span class="text-[9px] text-slate-500 tabular-nums leading-tight">${feitoEt} de ${metaEt}</span>`
+      : '';
     return `<div class="flex flex-col items-center gap-1 w-16 shrink-0">
         <button type="button" class="prod-node w-7 h-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold cursor-pointer ${circleCls}" data-id="${esc(f.id)}" data-etapa="${k}" title="${esc(label)}">${icon}</button>
         <span class="text-[9px] text-slate-400 text-center leading-tight">${esc(label)}</span>
+        ${pecas}
         ${who}
         ${edit}
       </div>${line}`;
@@ -734,7 +823,7 @@ function prodCard(f) {
       <div class="flex items-start overflow-x-auto pb-1">${steps}</div>
       <div class="h-1 rounded-full bg-slate-700/60 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.round(doneCount / etapas.length * 100)}%"></div></div>
       <div class="flex items-center justify-between">
-        <p class="text-[10px] text-slate-500">${doneCount}/${etapas.length} etapas</p>
+        <p class="text-[10px] text-slate-500">${doneCount}/${etapas.length} etapas${f.meta > 0 ? ` · meta ${f.meta} peças` : ''}</p>
         ${PODE_AJUSTAR ? `<button type="button" class="prod-ajuste text-[11px] inline-flex items-center gap-1 text-slate-400 hover:text-brand-blue cursor-pointer" data-id="${esc(f.id)}"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i>Ajustar quantidade</button>` : ''}
       </div>
     </div>` : '';
@@ -774,16 +863,25 @@ function renderProdList() {
     const q = PROD_SEARCH.toLowerCase();
     list = list.filter((f) => fichaTitle(f).toLowerCase().includes(q) || (f.ref || '').toLowerCase().includes(q));
   }
+  // ENTREGA manda, prioridade desempata — decisão do operador 2026-08-11, a mesma que o
+  // plano 213 aplicou no servidor para o kanban e a lista "Pedidos em aberto". Antes era
+  // prioridade → updated_at, e uma ficha Normal já atrasada afundava na lista.
+  // Aberta antes de concluída continua sendo o primeiro critério: é outro eixo (o que
+  // ainda dá trabalho vem primeiro), não prioridade.
+  // ⚠️ Ficha sem data de entrega vai para o fim (sentinela '9999-99-99', mesmo formato das
+  // datas reais para o comparador de string funcionar). Mesma consequência aceita do 213.
   list.sort((a, b) => {
     const aOpen = a.status !== 'concluida', bOpen = b.status !== 'concluida';
     if (aOpen !== bOpen) return aOpen ? -1 : 1;
+    const ea = a.data_entrega || '9999-99-99', eb = b.data_entrega || '9999-99-99';
+    if (ea !== eb) return ea < eb ? -1 : 1;
     if (a.prioridade !== b.prioridade) return a.prioridade - b.prioridade;
     return (b.updated_at || '').localeCompare(a.updated_at || '');
   });
 
   $('prod-list').innerHTML = list.length ? list.map(prodCard).join('') : '<p class="text-sm text-slate-500 text-center py-10">Nenhuma ficha encontrada.</p>';
   document.querySelectorAll('.prod-node').forEach((btn) => {
-    btn.addEventListener('click', () => toggleEtapa(btn.dataset.id, btn.dataset.etapa));
+    btn.addEventListener('click', () => onNodeClick(btn.dataset.id, btn.dataset.etapa));
   });
   document.querySelectorAll('.prod-peek').forEach((btn) => {
     // o botão vive dentro da linha que abre/fecha → sem stopPropagation o clique
@@ -817,11 +915,11 @@ function updateProdCount() {
   if (el) el.textContent = PROD_FICHAS.length ? `(${n})` : '';
 }
 
-// clique num nó de etapa: otimista, reversível (clicar de novo desmarca) — sem confirm().
-async function toggleEtapa(id, etapa) {
+// marca/desmarca um nó de etapa: otimista, reversível — sem confirm(). `done` é
+// explícito (Plano 210): MARCAR passa pela caixa de conclusão antes de chamar isto;
+// DESMARCAR chama direto, em um clique.
+async function toggleEtapa(id, etapa, done) {
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
-  const was = !!f.processo?.[etapa]?.done;
-  const done = !was;
   const snap = JSON.parse(JSON.stringify(f.processo || {}));
 
   f.processo = f.processo || {};
@@ -841,12 +939,28 @@ async function toggleEtapa(id, etapa) {
     const d = await srv('POST', 'api/ficha.php', { action: 'processo', id, etapa, done });
     if (!d.ok) throw new Error(d.message || 'erro');
     f.processo = d.processo; f.status = d.status;
+    // Plano 210: a presunção do servidor muda `feito`/`apontado` (some ao desmarcar,
+    // aparece ao marcar) e o front só tem o que veio no último action=list. Recarrega
+    // pra não deixar o card com o "X de Y" velho até a próxima troca de aba.
+    await loadProd();
+    return;
   } catch (_) {
     f.processo = snap;
     f.status = statusDaFicha(f, f.processo);
     setStatus('Erro ao atualizar etapa.');
   }
   renderProdList();
+}
+
+// Plano 210: MARCAR passa pela caixa (mostra meta × feito e aceita o número).
+// DESMARCAR continua em um clique — é o desfazer.
+// Quem não pode lançar quantidade (PODE_AJUSTAR, :474) segue no clique único de
+// sempre: a presunção do servidor conta a ficha por ele.
+function onNodeClick(id, etapa) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  if (f.processo?.[etapa]?.done) return toggleEtapa(id, etapa, false);
+  if (!PODE_AJUSTAR)             return toggleEtapa(id, etapa, true);
+  openConcluirModal(id, etapa);
 }
 
 // ---- preview read-only (Plano 054): pinta um payload salvo numa folha própria
@@ -875,6 +989,8 @@ function paintSheet(pfx, d) {
   });
   const src = LOGO_SRC[d.brand] || LOGO_SRC.emaus;
   ['header', 'tagless'].forEach((k) => { const el = g('ovlogo-' + k); if (el) el.style.backgroundImage = `url('${src}')`; });
+  layoutGrade(d.modelo || 'adulto', pfx);
+  setPlate(pfx, d.modelo || 'adulto');
   const sizes = SIZE_SETS[d.modelo] || SIZE_SETS.adulto;
   sizes.forEach((s, c) => { const el = g('ovsize-' + c); if (el) el.textContent = s; });
   Object.entries(d.vals || {}).forEach(([k, v]) => {
@@ -888,7 +1004,7 @@ function paintSheet(pfx, d) {
   const grade = d.grade || [[], []];
   for (let r = 0; r < GRID.rows; r++) {
     let sum = 0, any = false;
-    for (let c = 0; c < GRID.cols; c++) {
+    for (let c = 0; c < colsDo(d.modelo || 'adulto'); c++) {
       const n = grade[r] ? grade[r][c] : null;
       if (n != null && n !== '') { sum += Number(n) || 0; any = true; }
       const cell = g(`ovg-${r}-${c}`); if (cell) cell.textContent = (n != null && n !== '') ? n : '';
@@ -950,8 +1066,72 @@ function openEtapaModal(id, etapa) {
 }
 function closeEtapaModal() { $('modal-etapa').classList.add('hidden'); ETAPA_EDIT = null; }
 
+// ---- caixa de conclusão (Plano 210): MARCAR passa por aqui — mostra meta × já
+// feito e aceita o número, pré-preenchido com a meta. Só quem tem PODE_AJUSTAR
+// (onNodeClick) chega até aqui; os demais seguem no clique único de sempre. ----
+let CONCLUIR = null;   // { id, etapa, apontado, meta }
+function openConcluirModal(id, etapa) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  const label = (etapasDaFicha(f).find(([k]) => k === etapa) || [null, etapa])[1];
+  const meta = Number(f.meta ?? 0);
+  const feito = Number(f.feito?.[etapa] ?? 0);
+  CONCLUIR = { id, etapa, apontado: Number(f.apontado?.[etapa] ?? 0), meta };
+  $('modal-concluir-title').textContent = `${label} — ${fichaTitle(f)}`;
+  $('modal-concluir-hint').textContent = meta > 0 ? `meta ${meta} · já feito ${feito}` : '';
+  $('modal-concluir-msg').classList.add('hidden');
+  // sem meta não há o que presumir nem o que pré-preencher: a caixa vira só confirmação.
+  const qtdWrap = $('modal-concluir-qtd').closest('div');
+  if (meta > 0) {
+    if (qtdWrap) qtdWrap.classList.remove('hidden');
+    $('modal-concluir-qtd').value = String(meta);
+  } else if (qtdWrap) {
+    qtdWrap.classList.add('hidden');
+  }
+  $('modal-concluir').classList.remove('hidden');
+  lucide.createIcons();
+}
+function closeConcluirModal() { $('modal-concluir').classList.add('hidden'); CONCLUIR = null; }
+async function saveConcluirModal() {
+  if (!CONCLUIR) return;
+  // O campo é o TOTAL que a etapa passa a ter (absoluto), igual à tela do QR
+  // (web/op.php lerQtd()/delta()). Grava só a DIFERENÇA contra o APONTADO CRU —
+  // nunca contra o `feito`, que já embute a presunção: usar o presumido como base
+  // somaria em cima do que existe e o total dobraria (furo do commit 30bbfcd).
+  const { id, etapa, apontado, meta } = CONCLUIR;
+  const alvo  = parseInt($('modal-concluir-qtd').value, 10);
+  const delta = (meta > 0 && Number.isFinite(alvo) && alvo >= 0) ? alvo - apontado : 0;
+
+  // ⚠️ Reduzir não é suportado por esta caixa: o delta iria para o balde -1, e o piso 0
+  // por tamanho de api/ficha.php clampa — a tela mostraria um número e o banco outro.
+  // Para baixar, use "Ajustar quantidade" (#modal-ajuste), que edita por tamanho.
+  if (delta < 0) {
+    const msgEl = $('modal-concluir-msg');
+    msgEl.textContent = 'Para reduzir, use "Ajustar quantidade" — esta caixa só soma.';
+    msgEl.className = 'text-sm text-brand-amber';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+
+  // 1) marca a etapa, reusando o caminho otimista com rollback (já recarrega ao final)
+  await toggleEtapa(id, etapa, true);
+
+  // 2) grava a diferença só se houver. Sem diferença, a presunção do servidor cobre.
+  if (delta !== 0) {
+    const d = await srv('POST', 'api/ficha.php',
+      { action: 'ajustar', id, etapa, ajustes: { '-1': delta }, obs: 'concluído na ficha' });
+    // ⚠️ Falhar aqui em silêncio é PIOR que o estado de hoje: a etapa fica marcada, o
+    // número não entra, e a presunção passa a reportar a META mesmo que o operador
+    // tenha digitado outro valor. O sistema mentiria com confiança.
+    if (!d || d.ok === false) {
+      setStatus('Etapa marcada, mas a quantidade NÃO foi gravada' + (d && d.message ? ': ' + d.message : '.'));
+    }
+    await loadProd();   // toggleEtapa já recarregou, mas o delta muda o número de novo
+  }
+  closeConcluirModal();
+}
+
 // ---- editor manual de quantidade (só admin/analítico) ----
-let AJUSTE = null;   // { id, modelo, produzido:{etapa:{tamanho:total}} }
+let AJUSTE = null;   // { id, modelo, produzido:{etapa:{tamanho:total}}, grade, processo, meta }
 async function openAjusteModal(id) {
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
   $('modal-ajuste-title').textContent = 'Ajustar — ' + fichaTitle(f);
@@ -965,41 +1145,116 @@ async function openAjusteModal(id) {
   try { d = await srv('GET', 'api/ficha.php?action=producao&id=' + encodeURIComponent(id)); }
   catch (_) { d = null; }
   if (!d || d.ok === false) { $('modal-ajuste-grid').innerHTML = `<p class="text-sm text-brand-red py-2">${esc((d && d.message) || 'Erro ao carregar.')}</p>`; return; }
-  AJUSTE = { id, modelo: d.modelo || 'adulto', produzido: d.produzido || {} };
+  // Plano 216: `grade`/`processo`/`meta` entram para o modal conseguir mostrar o número
+  // presumido (etapa concluída à mão sem lançar tamanho). `f` vem de PROD_FICHAS, que é a
+  // resposta de action=list — ela já traz processo e meta.
+  AJUSTE = { id, modelo: d.modelo || 'adulto', produzido: d.produzido || {},
+             grade: d.grade || [], processo: f.processo || {}, meta: Number(f.meta || 0) };
   renderAjusteGrid();
 }
+/** meta por tamanho: soma as LINHAS da grade na mesma coluna (mesma conta do QR). */
+function ajusteMetaTams(sizes) {
+  return sizes.map((_, c) =>
+    (AJUSTE.grade || []).reduce((s, linha) => s + Number((linha || {})[c] ?? 0), 0));
+}
+
+/** Etapa CONCLUÍDA sem nenhum tamanho lançado = fez o que a ficha pede.
+    ⚠️ TRIGÊMEA de conta_da_etapa() em web/inc/etapas.php (PHP, por totais) e de
+    presumido() em web/op.php (JS, por tamanho). As três têm que concordar — se
+    divergirem, é bug. Mudou aqui, confira nas outras duas.
+    (Sem número de linha de propósito: o plano 215 desloca as linhas de op.php.) */
+function ajustePresumido(etapa, sizes) {
+  const prod = AJUSTE.produzido[etapa] || {};
+  const porTam = sizes.reduce((s, _, c) => s + Number(prod[c] || 0), 0);
+  return porTam === 0 && !!AJUSTE.processo?.[etapa]?.done
+      && ajusteMetaTams(sizes).some((n) => n > 0);
+}
+
 function renderAjusteGrid() {
   if (!AJUSTE) return;
   const etapa = $('modal-ajuste-etapa').value;
   const sizes = SIZE_SETS[AJUSTE.modelo] || SIZE_SETS.adulto;
   const prod  = AJUSTE.produzido[etapa] || {};
-  const linha = (rot, c, hint) => {
-    const atual = Number(prod[c] || 0);
+  const presumido = ajustePresumido(etapa, sizes);
+  const metaTams  = ajusteMetaTams(sizes);
+
+  // Plano 216: o campo passou a ser o NÚMERO, não o quanto somar. `data-salvo` guarda o que
+  // está GRAVADO (base do delta no salvamento); o `value` é o que a tela CONTA — que difere
+  // do gravado exatamente no caso presumido. Mesmo desenho da tela do QR (web/op.php:275-296).
+  const linha = (rot, c, hint, opts = {}) => {
+    const salvo = Number(prod[c] || 0);
+    const mostra = opts.mostra ?? salvo;
     return `<div class="flex items-center gap-3">
       <span class="w-20 shrink-0 text-sm font-semibold text-slate-300">${esc(rot)}</span>
-      <span class="w-16 shrink-0 text-xs tabular-nums text-slate-500">atual ${atual}</span>
-      <input type="number" inputmode="numeric" step="1" class="inp aj-inp" data-c="${c}" placeholder="0 (+ soma, − tira)"
-             aria-label="Ajuste em ${esc(hint || rot)}" />
+      <input type="number" inputmode="numeric" min="0" step="1" class="inp aj-inp" data-c="${c}"
+             data-salvo="${salvo}" data-mostra="${mostra}" value="${mostra}"
+             ${opts.disabled ? 'disabled' : ''}
+             aria-label="Quantidade em ${esc(hint || rot)}" />
     </div>`;
   };
-  // -1 = o que veio do QR (que desde 2026-07-21 marca só o total, sem tamanho).
-  // Fica em cima e separado, senão o admin não consegue corrigir o lançamento do QR.
-  $('modal-ajuste-grid').innerHTML =
-    linha('Total (QR)', -1, 'o total lançado pelo QR')
-    + '<p class="text-[11px] text-slate-500 pt-1">abaixo, por tamanho (lançamentos manuais e histórico):</p>'
-    + sizes.map((rot, c) => linha(rot, c, 'tamanho ' + rot)).join('');
+
+  const aviso = presumido
+    ? `<p class="text-[11px] text-brand-amber pb-1">Etapa concluída sem lançar tamanho — estamos
+       contando a grade da ficha (${nf(AJUSTE.meta)} peças) como feita, e é ela que aparece abaixo.
+       Se você salvar, esses números passam a valer no lugar da ficha: confira TODOS os tamanhos,
+       não só o que você quer mudar. O "Total (QR)" é zerado junto, para não contar duas vezes.</p>`
+    : '';
+
+  $('modal-ajuste-grid').innerHTML = aviso
+    // -1 = o balde "total sem tamanho" do QR antigo (2026-07-21 a 2026-08-10). Fica em cima e
+    // separado, senão o admin não consegue corrigir aquele lançamento. Com a presunção em pé
+    // ele é somente-leitura: editá-lo junto com a materialização daria dupla contagem.
+    + linha('Total (QR)', -1, 'o total lançado pelo QR', { disabled: presumido })
+    + '<p class="text-[11px] text-slate-500 pt-1">abaixo, por tamanho (escreva o total que a etapa passa a ter):</p>'
+    + sizes.map((rot, c) => linha(rot, c, 'tamanho ' + rot,
+        presumido ? { mostra: metaTams[c] } : {})).join('');
 }
 function closeAjusteModal() { $('modal-ajuste').classList.add('hidden'); AJUSTE = null; }
 async function saveAjuste() {
   if (!AJUSTE) return;
   const etapa = $('modal-ajuste-etapa').value;
-  const ajustes = {};
-  document.querySelectorAll('.aj-inp').forEach((i) => {
+  const sizes = SIZE_SETS[AJUSTE.modelo] || SIZE_SETS.adulto;
+  const presumido = ajustePresumido(etapa, sizes);
+  const campos = [...document.querySelectorAll('.aj-inp')];
+
+  // "mudou" se mede contra o que a tela MOSTRAVA, não contra o gravado: com a presunção em
+  // pé os dois diferem, e comparar com o gravado acusaria mudança em campo que ninguém tocou.
+  const mudou = campos.some((i) => {
     const n = parseInt(i.value, 10);
-    if (Number.isFinite(n) && n !== 0) ajustes[i.dataset.c] = n;
+    return Number.isFinite(n) && n !== Number(i.dataset.mostra);
   });
+
   const msg = $('modal-ajuste-msg');
-  if (!Object.keys(ajustes).length) { msg.textContent = 'Digite ao menos um ajuste (+ ou −).'; msg.className = 'text-sm text-brand-amber'; return; }
+  msg.classList.remove('hidden');
+  if (!mudou) { msg.textContent = 'Nada mudou — escreva o número novo em algum tamanho.'; msg.className = 'text-sm text-brand-amber'; return; }
+
+  const ajustes = {};
+  campos.forEach((i) => {
+    const n = parseInt(i.value, 10);
+    if (!Number.isFinite(n) || n < 0) return;
+    // o servidor continua recebendo DELTA (piso 0, validação e append-only do histórico
+    // vivem lá) — a conversão é aqui, igual à tela do QR (web/op.php deltaTams()).
+    const delta = n - Number(i.dataset.salvo);
+    if (delta !== 0) ajustes[i.dataset.c] = delta;
+  });
+
+  // ⚠️ MATERIALIZAÇÃO. Com a presunção em pé, gravar só o tamanho que o operador mexeu
+  // derruba a presunção (por_tam deixa de ser 0) e TODOS os outros tamanhos passam a valer
+  // 0: a ficha cairia de "21 de 21" para "3 de 21", em todas as telas, sem erro nenhum.
+  // Então gravamos a grade INTEIRA que a tela mostrava, e zeramos o balde -1 junto — senão
+  // conta_da_etapa() somaria o resíduo por cima e o número CRESCERIA sozinho.
+  if (presumido) {
+    campos.forEach((i) => {
+      const c = i.dataset.c;
+      if (c === '-1') return;
+      const n = parseInt(i.value, 10);
+      if (Number.isFinite(n) && n > 0) ajustes[c] = n - Number(i.dataset.salvo);
+    });
+    const resto = Number((AJUSTE.produzido[etapa] || {})['-1'] || 0);
+    if (resto > 0) ajustes['-1'] = -resto;
+  }
+
+  if (!Object.keys(ajustes).length) { msg.textContent = 'Nada para ajustar.'; msg.className = 'text-sm text-brand-amber'; return; }
   $('modal-ajuste-save').disabled = true;
   let d;
   try { d = await srv('POST', 'api/ficha.php', { action: 'ajustar', id: AJUSTE.id, etapa, ajustes, obs: $('modal-ajuste-obs').value }); }
@@ -1007,8 +1262,7 @@ async function saveAjuste() {
   $('modal-ajuste-save').disabled = false;
   if (!d || d.ok === false) { msg.textContent = (d && d.message) || 'Erro ao salvar.'; msg.className = 'text-sm text-brand-red'; return; }
   AJUSTE.produzido[etapa] = d.totais || {};
-  document.querySelectorAll('.aj-inp').forEach((i) => { i.value = ''; });
-  renderAjusteGrid();
+  renderAjusteGrid();   // repinta com os valores novos (não limpe os campos: eles são o número)
   msg.textContent = `${d.aplicados} ajuste${d.aplicados === 1 ? '' : 's'} salvo${d.aplicados === 1 ? '' : 's'} — registrado no seu nome. O dashboard já reflete.`;
   msg.className = 'text-sm text-emerald-400';
 }
@@ -1034,19 +1288,26 @@ async function saveEtapaModal() {
 function resetState(clearInputs = true) {
   STATE.brand = 'emaus'; STATE.modelo = 'adulto'; STATE.prioridade = 3;
   STATE.vals = {}; STATE.checks = {};
-  STATE.grade = [[null,null,null,null,null,null,null],[null,null,null,null,null,null,null]];
+  STATE.grade = [Array(GRID_MAXCOLS).fill(null), Array(GRID_MAXCOLS).fill(null)];
   STATE.images = { frente:null, costas:null };
   STATE.cores = freshCores();
   document.querySelectorAll('.ov').forEach((e) => { if (!e.classList.contains('ov-img')) e.textContent = ''; });
   document.querySelectorAll('.ov-x').forEach((e) => e.classList.remove('on'));
   setImage('frente', null); setImage('costas', null);
   [0,1,2,3,4].forEach((i) => applyCor(i, {}));   // limpa círculos + código
+  // Limpar os CAMPOS é incondicional desde 2026-08-11. Antes ficava inteiro dentro do
+  // `if (clearInputs)`, e quem chama com `false` (loadFicha e applyPayload) repovoa só as
+  // chaves PRESENTES no payload — então uma ficha sem `ref` herdava o `ref` da ficha
+  // anterior no input. O papel saía certo (os `.ov` são limpos acima), só o formulário
+  // mentia. Valia para os 10 campos com data-bind, inclusive `data_entrega`.
+  document.querySelectorAll('[data-bind]').forEach((i) => i.value = '');
+  document.querySelectorAll('[data-check]').forEach((c) => c.checked = false);
+  document.querySelectorAll('[data-grid]').forEach((i) => i.value = '');
+  document.querySelectorAll('[data-cor-hex]').forEach((i) => i.value = '#ffffff');
+  document.querySelectorAll('[data-cor-codigo]').forEach((i) => i.value = '');
   if (clearInputs) {
-    document.querySelectorAll('[data-bind]').forEach((i) => i.value = '');
-    document.querySelectorAll('[data-check]').forEach((c) => c.checked = false);
-    document.querySelectorAll('[data-grid]').forEach((i) => i.value = '');
-    document.querySelectorAll('[data-cor-hex]').forEach((i) => i.value = '#ffffff');
-    document.querySelectorAll('[data-cor-codigo]').forEach((i) => i.value = '');
+    // só a ficha NOVA volta aos padrões e preenche a data de hoje; quem está carregando
+    // uma ficha salva define marca/modelo/prioridade/data logo em seguida, com os valores dela.
     applyBrand('emaus'); applyModelo('adulto'); applyPrioridade(3);
     fillToday();
   }
@@ -1099,6 +1360,10 @@ function bootFicha() {
   $('modal-etapa-bg')     && $('modal-etapa-bg').addEventListener('click', closeEtapaModal);
   $('modal-etapa-cancel') && $('modal-etapa-cancel').addEventListener('click', closeEtapaModal);
   $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
+  $('modal-concluir-close')  && $('modal-concluir-close').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-bg')     && $('modal-concluir-bg').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-cancel') && $('modal-concluir-cancel').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-ok')     && $('modal-concluir-ok').addEventListener('click', saveConcluirModal);
   $('modal-ajuste-close')  && $('modal-ajuste-close').addEventListener('click', closeAjusteModal);
   $('modal-ajuste-bg')     && $('modal-ajuste-bg').addEventListener('click', closeAjusteModal);
   $('modal-ajuste-cancel') && $('modal-ajuste-cancel').addEventListener('click', closeAjusteModal);

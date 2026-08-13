@@ -58,6 +58,15 @@
       *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
       body *{ visibility:hidden !important; }
       #print-root, #print-root *{ visibility:visible !important; }
+      /* O #print-root é position:absolute, e absolute se ancora no ancestral
+         POSICIONADO mais próximo — não na página. O card que envolve a
+         pré-visualização é .lg, que é position:relative (theme.css:37-38), então a
+         folha começava 6,61 mm abaixo do topo. Uma folha de 297 mm que começa a
+         6,61 mm não cabe na página 1, e o navegador empurrava o bloco INTEIRO para
+         a página 2 — saía uma folha em branco na frente, toda vez.
+         Na impressão esses cards são só embalagem (o conteúdo deles é no-print),
+         então tirá-los do jogo devolve a página como bloco de contenção. */
+      .lg, .lg-strong, .lg-solid, .card, .glass{ position:static !important; }
       #print-root{ position:absolute; left:0; top:0; margin:0; padding:0; width:210mm; max-width:none !important; }
       .ficha-sheet{ width:210mm; height:297mm; aspect-ratio:auto; border-radius:0; box-shadow:none; }
       .ov-img .ph{ display:none !important; }     /* sem moldura tracejada no PDF */
@@ -214,7 +223,7 @@
             <p class="text-xs text-slate-400">Quantidade por tamanho. O total de cada linha é somado automaticamente.</p>
             <div class="overflow-x-auto">
               <table class="w-full text-center text-sm" id="grade-form">
-                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
+                <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
                 <tbody>
                   <tr data-row="0"><td class="text-left pl-1 text-slate-400">1</td></tr>
                   <tr data-row="1"><td class="text-left pl-1 text-slate-400">2</td></tr>
@@ -355,6 +364,29 @@
     </div>
   </div>
 
+  <!-- Plano 210: marcar etapa pronta abre esta caixa (meta × já feito), pré-preenchida
+       com a meta — confirmar sem mexer = fez o que a ficha pede. Só para PODE_AJUSTAR. -->
+  <div id="modal-concluir" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Concluir etapa">
+    <div id="modal-concluir-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="modal-concluir-title" class="font-display text-lg font-bold text-white">Concluir etapa</h3>
+        <button type="button" id="modal-concluir-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="modal-concluir-hint" class="text-[11px] text-slate-500"></p>
+      <div>
+        <label class="lbl" for="modal-concluir-qtd">Quantidade feita</label>
+        <input type="number" min="0" step="1" id="modal-concluir-qtd" class="inp" />
+        <p class="text-[11px] text-slate-500 mt-1">Deixe como está se você concluiu o que a ficha pede.</p>
+      </div>
+      <p id="modal-concluir-msg" class="hidden text-sm"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="modal-concluir-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
+        <button type="button" id="modal-concluir-ok" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- editor manual de quantidade (só admin/analítico) -->
   <div id="modal-ajuste" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ajustar quantidade">
     <div id="modal-ajuste-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
@@ -363,7 +395,7 @@
         <h3 id="modal-ajuste-title" class="font-display text-lg font-bold text-white">Ajustar quantidade</h3>
         <button type="button" id="modal-ajuste-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <p class="text-[11px] text-slate-500">Some (+) ou tira (−) peças por tamanho. Fica registrado quem alterou. Nunca abaixo de 0.</p>
+      <p class="text-[11px] text-slate-500">Escreva o total que cada tamanho passa a ter. Fica registrado quem alterou. Nunca abaixo de 0.</p>
       <div>
         <label class="lbl" for="modal-ajuste-etapa">Etapa</label>
         <select id="modal-ajuste-etapa" class="inp"></select>

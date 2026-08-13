@@ -1,7 +1,7 @@
 <?php
 /* api/clientes.php — clientes/pedidos do banco local (Plano 060/061), filtrado/
    ordenado/paginado no SERVIDOR (nunca manda o banco inteiro pro navegador).
-   GET ?recorte=lista|top|top20&publico=todos|varejo|atacado&inativo=1&busca=
+   GET ?recorte=lista|top|top20&n=10|15|20|100&publico=todos|varejo|atacado&inativo=1&busca=
        &de=YYYY-MM-DD&ate=YYYY-MM-DD&sort=nome|total_gasto|total_pedidos|ultima_compra|dias_sem_comprar
        &dir=asc|desc&per=25&page=1
    `inativo=1` e `publico` são filtros INDEPENDENTES de `recorte` — compõem (AND)
@@ -117,6 +117,183 @@ if (!empty($_GET['locais'])) {
   exit;
 }
 
+/* Plano 222: ficha de UM cliente, sob demanda. Os campos de contato (telefone,
+   endereço, CPF/CNPJ) NÃO entram no $selectCols da listagem de propósito: lá eles
+   viajariam para 50 clientes por página, em toda tela, mesmo sem ninguém abrir
+   ficha nenhuma. Dado pessoal se busca quando se vai usar.
+
+   Papel: só admin/loja podem ver — mesma regra que já valia para o ícone que
+   abria o cliente na Loja Integrada (era `podeLinkLI`, app-gestao.js:733).
+   Checar aqui é obrigatório: o front já esconde o botão, mas controle só no
+   front não é controle.
+
+   Sem :de/:ate de propósito — a ficha é o histórico COMPLETO do cliente, mesmo
+   idioma do modo `pedidos_de` acima (linha 33): é o mesmo "história inteira,
+   não a janela filtrada" que aquele bloco já documenta. */
+if (isset($_GET['ficha'])) {
+  if (!in_array($u['role'], ['admin', 'loja'], true)) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+  if (!preg_match('/^[1-9]\d*$/', (string)$_GET['ficha'])) { http_response_code(400); exit('{"ok":false,"error":"id invalido"}'); }
+  $fichaId = (int) $_GET['ficha'];
+  $minPecasFicha = ATACADO_MIN_PECAS_PEDIDO;   // constante -> variável: só variável interpola em string com aspas duplas
+
+  // Mesmos CTEs `agg`/`pecas` da listagem (linhas ~165-201), restritos a UM
+  // cliente via `WHERE c.id = :cid` — o total_gasto/total_pedidos da ficha nunca
+  // diverge do da linha da tabela. Mesmo critério `cancelado = 0` da listagem
+  // (⚠️ divergência consciente documentada acima — NÃO trocar por PEDIDO_PAGO_SQL).
+  $fSql = "
+    WITH agg AS (
+      SELECT p.cliente_id AS cid, COUNT(*) AS total_pedidos, SUM(p.valor_total) AS total_gasto,
+             MAX(p.data_criacao) AS ultima_compra
+      FROM pedidos p WHERE p.cancelado = 0 AND p.cliente_id = :cid GROUP BY p.cliente_id
+    ),
+    pecas AS (
+      SELECT por_pedido.cliente_id AS cid, MAX(por_pedido.pecas_no_pedido) AS max_pecas_pedido
+      FROM (
+        SELECT p.cliente_id, p.numero, SUM(i.quantidade) AS pecas_no_pedido
+        FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+        WHERE p.cancelado = 0 AND p.cliente_id = :cid GROUP BY p.numero
+      ) AS por_pedido GROUP BY por_pedido.cliente_id
+    )
+    SELECT c.id AS cliente_id, c.nome, c.email, c.telefone, c.endereco, c.bairro,
+           c.cidade, c.estado, c.cep, c.tipo, c.cpf, c.cnpj, c.razao_social,
+           c.data_criacao, c.data_criacao AS cliente_desde,
+           (c.tipo = 'PJ') AS pessoa_juridica,
+           (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecasFicha}) AS atacado,
+           COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
+           COALESCE(agg.total_pedidos, 0) AS total_pedidos,
+           COALESCE(agg.total_gasto, 0.0) AS total_gasto,
+           agg.ultima_compra,
+           CASE WHEN agg.ultima_compra IS NULL THEN NULL
+                ELSE CAST(julianday('now') - julianday(agg.ultima_compra) AS INTEGER) END AS dias_sem_comprar
+    FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id
+    WHERE c.id = :cid
+  ";
+  $fSt = $pdo->prepare($fSql);
+  $fSt->bindValue(':cid', $fichaId, PDO::PARAM_INT);
+  $fSt->execute();
+  $cliente = $fSt->fetch();
+  if (!$cliente) { http_response_code(404); exit('{"ok":false,"error":"nao encontrado"}'); }
+  json_out(['ok' => true, 'cliente' => $cliente]);
+}
+
+/* Planos 223 e 224 — as duas listas de CONTATO, irmãs e complementares:
+     · sugestoes → quem JÁ comprou e sumiu    (converter de novo)
+     · leads     → quem NUNCA converteu       (converter a primeira vez)
+   A fronteira entre elas é "já comprou alguma vez", e é o que mantém as duas
+   acionáveis: sem isso, a lista de leads encheria de cliente ativo.
+
+   🔒 PII: nenhuma das duas devolve telefone/endereço. O contato vem do ?ficha=<id>
+   (plano 222), sob demanda, um cliente por vez. Aqui vai só o suficiente para
+   DECIDIR a quem ligar.
+
+   ⚠️ PERFORMANCE — o motivo destas queries terem a forma que têm: este banco não
+   tem ANALYZE, e num EXISTS correlacionado o planner escolhe idx_pedidos_cancelado
+   (cardinalidade 2) e varre a tabela para cada linha externa. Foi o que fez a
+   consulta do filtro por cidade não terminar em 5 minutos em 2026-08-07. Por isso
+   ambas agregam UMA vez num CTE e filtram por FORA — medido: 50 ms cada.
+   NÃO reescreva como NOT EXISTS. */
+if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], true) ? $_GET['recorte'] : null)) {
+  // Mesma constante da listagem e da ficha — a etiqueta de atacado não pode divergir
+  // entre telas (é `int` vindo do código, nunca de request: interpolar é seguro).
+  $minPecasContato = ATACADO_MIN_PECAS_PEDIDO;
+  $per  = min(200, max(1, (int)($_GET['per'] ?? 50)));   // 50 é o padrão que o operador escolheu
+  $page = max(1, (int)($_GET['page'] ?? 1));
+  $off  = ($page - 1) * $per;
+
+  if ($recorteContato === 'sugestoes') {
+    /* Plano 223. O corte de 90 dias sozinho pega 97% da base (34.465 de 35.486,
+       medido em 2026-08-12) — uma lista de 34 mil pessoas não é acionável. Por isso
+       a tela RANQUEIA por valor e oferece faixa de recência: o topo é sempre o mais
+       quente, e a faixa útil (90-365 dias) tem ~3.400 pessoas.
+       `'-3 hours'` porque `now` do SQLite é UTC — convenção do repo (metas.php). */
+    $FAIXAS = [
+      '90_180'   => [90, 180],
+      '180_365'  => [180, 365],
+      '1_2a'     => [365, 730],
+      '2a_mais'  => [730, 100000],
+      'todas'    => [90, 100000],
+    ];
+    $faixa = $FAIXAS[$_GET['faixa'] ?? 'todas'] ?? $FAIXAS['todas'];
+
+    $cte = "
+      WITH agg AS (
+        SELECT p.cliente_id AS cid, COUNT(*) AS total_pedidos, SUM(p.valor_total) AS total_gasto,
+               MAX(p.data_criacao) AS ultima_compra
+        FROM pedidos p WHERE p.cancelado = 0 GROUP BY p.cliente_id
+      ),
+      pecas AS (
+        SELECT por_pedido.cliente_id AS cid, MAX(por_pedido.pecas_no_pedido) AS max_pecas_pedido
+        FROM (
+          SELECT p.cliente_id, p.numero, SUM(i.quantidade) AS pecas_no_pedido
+          FROM pedidos p JOIN pedido_itens i ON i.pedido_numero = p.numero
+          WHERE p.cancelado = 0 GROUP BY p.cliente_id, p.numero
+        ) AS por_pedido GROUP BY por_pedido.cliente_id
+      ),
+      base AS (
+        SELECT c.id AS cliente_id, c.nome, c.email,
+               c.cidade AS local_cidade, c.estado AS local_estado,
+               (c.tipo = 'PJ') AS pessoa_juridica,
+               (COALESCE(pecas.max_pecas_pedido, 0) >= {$minPecasContato}) AS atacado,
+               COALESCE(pecas.max_pecas_pedido, 0) AS max_pecas_pedido,
+               agg.total_pedidos, agg.total_gasto, agg.ultima_compra,
+               CAST(julianday('now','-3 hours') - julianday(agg.ultima_compra) AS INTEGER) AS dias_sem_comprar
+        FROM clientes c
+        JOIN agg ON agg.cid = c.id
+        LEFT JOIN pecas ON pecas.cid = c.id
+      )
+      SELECT * FROM base WHERE dias_sem_comprar >= :d1 AND dias_sem_comprar < :d2 ";
+    $bind = [':d1' => $faixa[0], ':d2' => $faixa[1]];
+    $ordem = ' ORDER BY total_gasto DESC ';
+  } else {
+    /* Plano 224. Duas origens, e a regra que as define:
+         · cancelados → tem pedido, TODOS cancelados  (5.223 em 2026-08-12)
+         · cadastro   → nenhum pedido                  (8.615 em 2026-08-12)
+       Quem tem pedido cancelado MAS também comprou de verdade NÃO é lead — é
+       cliente, e já aparece em Clientes & Vendas (decisão do operador, 2026-08-12).
+       O `validos = 0` no WHERE de FORA, sobre o CTE agregado, é o que expressa
+       "TODOS cancelados" sem EXISTS correlacionado. */
+    $GRUPOS = ['cancelados', 'cadastro', 'todos'];
+    $grupo = in_array($_GET['grupo'] ?? '', $GRUPOS, true) ? $_GET['grupo'] : 'todos';
+
+    $cte = "
+      WITH agg AS (
+        SELECT p.cliente_id AS cid,
+               SUM(CASE WHEN p.cancelado = 0 THEN 1 ELSE 0 END) AS validos,
+               SUM(CASE WHEN p.cancelado = 1 THEN 1 ELSE 0 END) AS cancelados,
+               MAX(CASE WHEN p.cancelado = 1 THEN p.data_criacao END) AS ultima_tentativa
+        FROM pedidos p GROUP BY p.cliente_id
+      ),
+      base AS (
+        SELECT c.id AS cliente_id, c.nome, c.email, c.cidade AS local_cidade,
+               c.estado AS local_estado, c.data_criacao,
+               CASE WHEN agg.cid IS NULL THEN 'cadastro' ELSE 'cancelados' END AS grupo,
+               COALESCE(agg.cancelados, 0) AS pedidos_cancelados,
+               agg.ultima_tentativa
+        FROM clientes c LEFT JOIN agg ON agg.cid = c.id
+        WHERE agg.cid IS NULL OR (agg.validos = 0 AND agg.cancelados > 0)
+      )
+      SELECT * FROM base ";
+    $bind = [];
+    if ($grupo !== 'todos') { $cte .= " WHERE grupo = :g "; $bind[':g'] = $grupo; }
+    // cancelados: o mais recente primeiro (mais fácil de converter). cadastro: idem por cadastro.
+    $ordem = ' ORDER BY COALESCE(ultima_tentativa, data_criacao) DESC ';
+  }
+
+  $cSt = $pdo->prepare("SELECT COUNT(*) FROM (" . $cte . ")");
+  foreach ($bind as $k => $v) $cSt->bindValue($k, $v);
+  $cSt->execute();
+  $total = (int)$cSt->fetchColumn();
+
+  $rSt = $pdo->prepare($cte . $ordem . " LIMIT :per OFFSET :off ");
+  foreach ($bind as $k => $v) $rSt->bindValue($k, $v);
+  $rSt->bindValue(':per', $per, PDO::PARAM_INT);
+  $rSt->bindValue(':off', $off, PDO::PARAM_INT);
+  $rSt->execute();
+
+  json_out(['ok' => true, 'rows' => $rSt->fetchAll(), 'total' => $total,
+            'page' => $page, 'per' => $per]);
+}
+
 /* Plano 186 — validações do recorte geográfico da LISTA (passo 2). `cidade` é
    texto livre (acento, espaço, hífen) então não dá para validar por regex
    estreita — vai sempre por bindValue, nunca concatenada. Mesmo tratamento que
@@ -127,10 +304,13 @@ $cidadeLista = trim((string)($_GET['cidade'] ?? '')); $cidadeLista = $cidadeList
 $busca   = trim((string)($_GET['busca'] ?? ''));
 $recorte = (string)($_GET['recorte'] ?? 'lista');   // lista | top | top20 | atacado
 $inativoOnly = !empty($_GET['inativo']);            // filtro INDEPENDENTE — compõe (AND) com qualquer recorte
-// Top N (Plano 066; reusado pelo 069): recorte=top&n=10|15|20; `top20` é alias fixo de n=20.
+// Top N (Plano 066; reusado pelo 069): recorte=top&n=10|15|20|100; `top20` é alias fixo de n=20.
+// Plano 220: o 100 entrou para o "Top 100" da aba Clientes. O whitelist é o que
+// mantém seguro o `LIMIT $n` interpolado lá embaixo (linha ~351) — se algum dia
+// alguém trocar isto por (int) solto, vira injeção de SQL.
 $isTop = ($recorte === 'top' || $recorte === 'top20');
 $n = ($recorte === 'top20') ? 20
-   : (in_array((int)($_GET['n'] ?? 20), [10, 15, 20], true) ? (int)$_GET['n'] : 20);
+   : (in_array((int)($_GET['n'] ?? 20), [10, 15, 20, 100], true) ? (int)$_GET['n'] : 20);
 
 /* Plano 185 — PÚBLICO é dimensão separada de RECORTE.
    `recorte` diz a FORMA da listagem (lista paginada ou Top N); `publico` diz QUEM
@@ -348,7 +528,7 @@ $selectCols = "
 ";
 $rowsSql = $cte . "SELECT " . $selectCols . $joinTail . " ORDER BY $sort $dir ";
 if ($isTop) {
-  $rowsSql .= " LIMIT $n ";   // $n é inteiro validado do whitelist [10,15,20] — seguro interpolar
+  $rowsSql .= " LIMIT $n ";   // $n é inteiro validado do whitelist [10,15,20,100] — seguro interpolar
 } else {
   $rowsSql .= " LIMIT :per OFFSET :offset ";
   $params[':per'] = $per;
