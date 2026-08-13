@@ -444,6 +444,364 @@ em paralelo entre si mas **não** internamente:
   implementações do mesmo controle (`periodoControl` vs. o de `web/app-gestao.js:1480`).
   Adiado: é limpeza, não pedido.
 
+## 🆕 LOTE 208-210 — Tamanho 16 no infantil + etapa concluída à mão conta a ficha (2026-08-10)
+
+Escritos contra o commit `5426527` (já **depois** do PR #51, que devolveu o
+apontamento por tamanho ao QR). Origem: dois pedidos do operador —
+
+1. **Processos**: ao concluir uma etapa **na mão**, mostrar *quanto tinha que fazer*
+   × *quanto fez*, como a OP mostra; e "sem número + concluir = fez o que a ficha pede".
+2. **Ficha infantil**: acrescentar o **16** depois do 14 — na ficha, na OP e em processos.
+
+**O que a investigação achou (e que muda o formato da entrega)**
+
+- A página chamada "Processos" (`painel.php`) é **100% leitura** — não tem botão de
+  concluir, nem arrastar. Quem marca etapa à mão é a aba **Produção da Ficha
+  Técnica** (`app-ficha.js:821`, `toggleEtapa`), em **um clique, sem registrar peça
+  nenhuma**. Por isso todo relatório mostra **0 feito** numa etapa pronta.
+- O PR #51 (2026-08-10) já resolveu isso… **só no JavaScript da tela do QR**
+  (`web/op.php`, `presumido()`). O kanban de Processos, na **mesma ficha**, continua
+  dizendo `0 de 100`. **As duas telas discordam** — é o que o plano 210 conserta,
+  promovendo a regra a função do servidor (`conta_da_etapa()` em `inc/etapas.php`).
+- A lista de 7 tamanhos está **copiada em 4 arquivos** que não se importam uns com os
+  outros, e há duas travas que quebram com 8: `api/ficha.php:312` (`$c > 6` descarta o
+  8º tamanho devolvendo **`ok:true`** — erro invisível) e `api/op.php:233`
+  (`count($qtds) !== 7`, que **desde o PR #51 está no caminho principal do QR** e daria
+  **422 no chão de fábrica** numa ficha infantil).
+- **A ficha impressa é o ponto difícil**: não é HTML, é a imagem
+  `assets/ficha_walk_2026v3_plate.png` (2480×3508) com a grade **desenhada em tinta**,
+  e o JS só posiciona números por cima em pixel absoluto. A caixa medida na arte é
+  x 917→1906 (990 px) e y 2294→2649 (356 px) — bate **ao pixel** com o `GRID` do
+  código — e **logo à direita já começam os rótulos "total:"**: não cabe uma 8ª coluna.
+
+**Decisão do operador (2026-08-10)**, tomada com as opções na mesa:
+
+- **Papel**: gerar uma **segunda placa** só do infantil, com 8 colunas no mesmo espaço
+  (passo de coluna 141,43 → 123,75 px), por script PHP-GD; o adulto fica com a placa de
+  7 **intocada** e o código escolhe pelo modelo. *(Já validado no planejamento: a placa
+  de 8 foi gerada e conferida a olho — bordas, divisores e o "total:" intactos.)*
+- **Marcar pronto**: abre uma caixa curta com `meta N · já feito M` e o campo já
+  preenchido; confirmar sem mexer = concluiu o que a ficha pede.
+
+**Revisão a frio (obrigatória antes de executar) — os 3 planos foram reescritos**
+
+Cada plano foi entregue a um leitor sem contexto nenhum, instruído a abrir os
+arquivos citados e dizer onde travaria. Ele achou **11 defeitos BLOQUEANTES** — três
+deles teriam quebrado produção. Todos foram verificados à mão e corrigidos:
+
+| defeito encontrado | onde | consequência se tivesse ido assim |
+|---|---|---|
+| `GRID_MAXCOLS` declarado **antes** de `SIZE_SETS` | 209 | `ReferenceError` no load: `ficha.php` **e** `painel.php` morrem. `node --check` passa nesse erro |
+| `GRID.cw` órfão em `buildOverlay` | 209 | `left:NaN%` → as 24 células perdem posição, **sem erro no console** |
+| `applyModelo` sem `recalcTotals()` | 209 | trocar de modelo deixa o **total impresso** com a soma do modelo anterior |
+| o comentário que o plano mandava colar continha `$c > 6` | 208 | derrubava o próprio critério `grep` → o executor apagaria a explicação para o número bater |
+| `json_out(422)` **dentro** do laço que grava | 208 | a `ajustar` não abre transação → gravação parcial + erro |
+| "o índice já é validado no laço abaixo" | 208 | **falso**; `{"7":2}` gravaria tamanho 7 em ficha adulto, regra oposta à de `api/ficha.php` |
+| o teste precisava do token HMAC do QR | 208 | o plano não citava a palavra "token"; 6 casos dariam 403 |
+| a regra do servidor **não batia** com o `presumido()` do QR | 210 | `feitoTams()` ignora o balde `-1`; usar `SUM(qtd)` manteria as telas discordando — o defeito que o plano existe para fechar |
+| `apontado` montado sobre `array_keys($processo)` | 210 | o QR aponta sem marcar `done` → base 0 → **o total DOBRA** |
+| `grade_json` ambíguo no fallback sem json1 | 210 | meta errada em produção no SQLite do HostGator, **sem erro** |
+| papel `ficha` alcança a aba e não pode `ajustar` | 210 | STOP garantido no meio da execução |
+
+O verificador do `ReferenceError` foi ele mesmo **provado por mutação**: `node --check`
+sai `0` no código quebrado; o comando de LOAD do plano 209 falha. Está no plano.
+
+**Decisões de produto tomadas na revisão** (o operador pode reverter):
+
+- A caixa de conclusão só abre para quem tem `PODE_AJUSTAR` (`app-ficha.js:474` —
+  admin/analítico). O papel `ficha` continua com o clique único de hoje e é atendido
+  pela presunção do servidor. **Nenhuma permissão foi afrouxada.**
+- Reduzir quantidade pela caixa de conclusão **não** é suportado (o piso 0 por tamanho
+  clampa o balde `-1`). Para baixar, o "Ajustar quantidade" que já existe.
+- O plano 208 sozinho já liga o 8º campo na tela do QR do chão de fábrica; o resíduo
+  é cosmético (8 células num grid CSS de 7) e o 209 fecha. Está escrito no 208.
+
+**Ordem de execução & status**
+
+| Plano | Título | Prioridade | Esforço | Depende de | Status |
+|------|-------|----------|--------|------------|--------|
+| **211** | **A ficha para de imprimir em 2 páginas (a 1ª saía em branco)** | P1 | **S** | — | **DONE** — branch `worktree-agent-a2fa68469a3f350ee`, commit `b9fd198` (ver "Execução do 211") |
+| 208 | O infantil ganha o 16 no back-end; a lista de tamanhos passa a ter um dono só | P1 | M | — | **DONE** — branch `worktree-agent-aafb00703629b5325`, commit `67b1755` (ver "Execução do 208") |
+| 209 | A ficha infantil com 8 tamanhos na tela e no papel (placa de 8 colunas) | P1 | L | **208** | **DONE** — branch `worktree-agent-a59df2e2ca7cac5a7`, commit `aafa934` (contém o 208) |
+| 210 | Etapa concluída à mão conta a ficha em todo lugar + "meta × feito" na Produção | P1 | L | — | **DONE** — branch `worktree-agent-a92f9233bcec29453`, commit `eab9055` (contém 208+209) |
+
+### ✅ MERGEADO E NO AR (2026-08-11)
+
+Autorizado pelo operador. `main` foi de `5426527` para **`998cc2c`**, com dois
+merges `--no-ff`:
+
+| merge | traz |
+|---|---|
+| `8af3267` ← `worktree-agent-a92f9233bcec29453` | **208 + 209 + 210** |
+| `998cc2c` ← `worktree-agent-a2fa68469a3f350ee` | **211** |
+
+**Antes de subir**, conferi: nenhum comando só-do-macOS nos dois testes que entram no
+CI (o runner é ubuntu); o teste do 211 ficou **fora** do CI de propósito (exige
+Chrome); e `merge-tree` sem conflito. Depois do merge, **rodei a suíte inteira na
+árvore mergeada** — porque `merge-tree` limpo não é o mesmo que sem defeito:
+
+`ficha-uma-pagina` 3/3 · `conta-etapa` 13/13 · `tamanhos-16` 18/18 · `op-qr` 14/14 ·
+`processos-colunas` 10/10 · `etapas-da-ficha` 10/10 · `metas-config` ok ·
+`ficha-delete` ok · `op-por-tamanho` 18 casos · `LOAD OK` · `php -l` limpo nos 9.
+
+E o `web/ficha.php` mergeado carrega as **três** mudanças que disputavam o arquivo:
+8 `<th class="size-th">` (209), 10 ocorrências de `modal-concluir` (210) e
+`position:static` (211).
+
+**Prova final na árvore mergeada**: ficha infantil com os 8 tamanhos preenchidos →
+**1 página A4**, console com 0 erros.
+
+**CI e deploy**: `Testes do collector` ✅ e `Deploy do site para a HostGator` ✅, ambos
+no commit `998cc2c`. O deploy é automático em push para `main` que toque `web/**`, e
+passa por um gate de sintaxe antes do mirror.
+
+**Conferido em produção** (painelemaus.site, não no log do Actions):
+
+| o quê | resultado |
+|---|---|
+| `assets/ficha_walk_2026v3_plate_infantil.png` (não existia antes) | HTTP 200, 389.782 bytes, 2480×3508, **byte a byte igual ao repo** |
+| `app-ficha.js` | contém `'14','16'`; `GRID.cw` residual = **0** |
+| `ficha-sheet.css` · `ficha.php` | 200 · 302 (redireciona pro login = no ar) |
+
+**Comece pelo 211**: é o menor (2 linhas de CSS), o de menor risco, independente dos
+outros três, e resolve um desperdício diário de papel. Bom para destravar a esteira.
+
+### Execução do 211 — APROVADO na revisão (2026-08-10)
+
+Executado por um subagente em worktree isolado; **revisado por mim, sem confiar no
+relatório dele**. Branch `worktree-agent-a2fa68469a3f350ee`, commit `b9fd198`.
+**Não foi mergeado — isso é decisão do operador.**
+
+Diff: **2 arquivos, +118, −0** — exatamente os dois em escopo.
+`web/ficha.php` (+9, tudo dentro do `@media print`) e `deploy/test-ficha-uma-pagina.sh` (novo).
+
+O que eu **re-executei por conta própria**:
+
+| verificação | resultado |
+|---|---|
+| escopo (`git diff --stat` vs lista do plano) | 2 arquivos, nenhum fora |
+| `#print-root` continua `position:absolute` | sim (não virou `fixed`) |
+| a regra vazou para fora do `@media print`? | não |
+| `php -l web/ficha.php` | limpo |
+| `grep -cF 'position:static !important'` | `1` |
+| `deploy/test-ficha-uma-pagina.sh` | **3/3** |
+| `deploy/test-processos-colunas.sh` (regressão) | **10/10** |
+| **prova de mutação, reproduzida por mim** | montei uma árvore com o `web/` do baseline (`git archive 5426527`) + o teste dele → **`FALHOU: /Count got='2' esperado='1'`, exit 1** |
+| PDF do código corrigido | **1 página**, content stream **2.972 bytes** — idêntico ao que medi no planejamento |
+| conferência visual da página | a ficha sai **completa e alinhada** |
+
+A prova de mutação é o ponto: não bastava o teste passar verde: contra o código
+antigo ele **fica vermelho pelo motivo certo**. Reproduzi isso sem tocar no código
+do executor.
+
+### Passo 3 fechado no navegador de verdade (playwright-cli, 2026-08-10)
+
+O executor reportou o passo 3 como NÃO FEITO (sem navegador interativo). Fechei
+depois, com `playwright-cli` + Chrome real, e com a ficha **preenchida** — os testes
+anteriores imprimiam uma ficha vazia.
+
+Fluxo: cookie de sessão injetado (`cookie-set`), `ficha.php` aberta autenticada,
+campos preenchidos (cliente, nome, ref, modelagem, cor) e as **14 células da grade**
+(linha 1 = 5·10·15·20·25·30·35 = 140; linha 2 = 2·4·6·8·10·12·14 = 56). PDF gerado
+com `page.pdf({ preferCSSPageSize: true })` — que é o caminho de renderização que o
+Chrome usa no "Salvar como PDF", respeitando o `@page{size:A4}`.
+
+| verificação | resultado |
+|---|---|
+| console do navegador | **0 erros** (só o warning pré-existente do CDN do Tailwind) |
+| pré-visualização **na tela** | intacta: campos preenchidos, totais **140** e **56** corretos |
+| PDF do código **corrigido** | **1 página**, A4 (594,96 × 841,92 pt), conteúdo 7.373 bytes |
+| números dentro das células impressas | sim — conferido a olho na página renderizada |
+| **mesmo fluxo contra o código ANTIGO** | **2 páginas**: pág. 1 com **211 bytes (EM BRANCO)**, ficha na pág. 2 |
+
+Ou seja: mesmo papel, mesmos dados, mesmo navegador — a única diferença são as 2
+linhas de CSS, e ela decide entre 1 página e 2.
+
+⚠️ **Limite honesto do que foi feito**: não houve clique humano no diálogo nativo de
+impressão do sistema (o `page.pdf()` é o mesmo motor de renderização, mas não é o
+diálogo). Se o operador quiser a confirmação final, é abrir a ficha, clicar em
+"Exportar PDF" e ver "1 página" na prévia.
+
+### Execução do 208 — APROVADO na revisão (2026-08-10)
+
+Branch `worktree-agent-aafb00703629b5325`, commit `67b1755`. **Não mergeado.**
+Diff: **9 arquivos, +255/−29** — exatamente os em escopo.
+
+O que eu **re-executei por conta própria** (sem confiar no relatório do executor):
+
+| verificação | resultado |
+|---|---|
+| escopo | 9 arquivos, nenhum fora da lista |
+| `php -l` nos 5 PHP tocados | limpo |
+| `grep` OP_SIZE_SETS / OP_GRID_COLS / PROD_SIZE_SETS / teto literal antigo / `0..6` | **0** em todos |
+| CI: teste novo ligado / guarda `18` intacta | `1` / `1` |
+| fonte única | `2,4,6,8,10,12,14,16\|8\|7\|8` |
+| `deploy/test-tamanhos-16.sh` (18 checks) | verde |
+| regressões: op-qr / processos-colunas / etapas-da-ficha | **14/14**, **10/10**, **10/10** |
+| `test-ficha-delete.php` · `test-op-por-tamanho.mjs` | OK · 18 casos |
+
+**Prova de mutação, reproduzida por mim** — montei uma árvore descartável com o
+código dele e reverti UMA mudança por vez, rodando o teste DELE:
+
+| reversão | caiu |
+|---|---|
+| tira o bloco de validação de `api/ficha.php` | casos **4 e 11** (4 checks) |
+| volta `count($qtds) !== 7` | caso **7** (2 checks) |
+| volta o teto de 7 colunas em `op_meta()` | caso **5** |
+| remove a validação de chave (índice) | caso **10** |
+
+Nenhuma reversão deixou a suíte verde. Nota honesta: minha reversão 1 diferiu da do
+executor (removi só o bloco novo; ele também restaurou a linha antiga), então caíram
+os casos 4 e 11 em vez de 3 e 11 — mutação diferente, mesma conclusão.
+
+**Leitura do diff**: a validação em `api/ficha.php` ficou **antes** do `prepare`/INSERT
+(sem gravação parcial — era o furo que o próprio plano apontava); `api/op.php` usa o
+teto do **modelo** nos dois pontos e o INSERT converte a chave com `(int)$c`; o `'16'`
+entrou no **fim** do array, preservando os índices já gravados.
+
+Desvio documentado e aceito: o plano citava a linha 86 do `test-op-por-tamanho.mjs`
+para um comentário que estava na 84. O executor corrigiu o comentário certo (pelo
+conteúdo, não pelo número) e reportou. Erro meu no plano, não drift.
+
+### Execução do 210 — APROVADO na revisão (2026-08-10)
+
+Branch `worktree-agent-a92f9233bcec29453`, commit `eab9055` (contém 208+209).
+Diff do 210 sozinho: **8 arquivos, +349/−13** — exatamente os em escopo, e
+`web/op.php` recebeu **só 3 linhas de comentário** (conferido no diff).
+
+**A tabela-verdade:** `100,30,100,150,0,0`. O terceiro valor é **100, não 50** — é o
+que faz a regra do servidor concordar com o `presumido()` do QR.
+
+**Auditoria do `$acc`** (o risco de o kanban mentir em silêncio): o arquivo tem
+**dois** `$acc` diferentes. O das linhas 101-125 é o acumulador de *gargalos*
+(formato `['soma','n']`), consumido na 125; o da 174 é o novo. Conferi as 7
+ocorrências: nenhuma leitura crua do formato novo sobrou — todas passam pelo `$ap()`.
+
+**Prova de mutação, reproduzida por mim** com reversões mais finas que as do
+executor, para isolar um defeito por vez:
+
+| reversão | caiu |
+|---|---|
+| só a presunção (volta a ler o total cru) | casos **1 e 7** |
+| só o conserto do `'fim'` (lê pela coluna, não pela etapa real) | caso **5** |
+| a regra passa a somar o balde `-1` | caso **7**, com `got='50'` |
+| `action=list` volta a iterar sobre o `processo` | caso **11** (a chave some) |
+
+A terceira é a que mais importa: é exatamente a divergência com o QR que eu tinha
+apontado na leitura fria do plano, e o teste a pega.
+
+**Suíte completa na árvore COMBINADA (208+209+210)**: conta-etapa 13/13,
+tamanhos-16 18/18, op-qr 14/14, processos-colunas 10/10, etapas-da-ficha 10/10,
+metas-config todos, ficha-delete OK, op-por-tamanho 18 casos. `LOAD OK` continua
+valendo (o 210 não quebrou o portão do 209).
+
+**Verificação em navegador real** (o passo 9, que o executor reportou como NÃO FEITO):
+
+| item | resultado |
+|---|---|
+| card da Produção | **`0 de 100`** em cada uma das 5 etapas; rodapé `0/5 etapas · meta 100 peças` |
+| clicar em Corte | caixa abre: título `Corte — CER Ide · Camiseta Revisao`, hint **`meta 100 · já feito 0`**, campo já com **100** |
+| confirmar sem mexer | card vira **`100 de 100`**, rodapé `1/5 etapas` |
+| **o kanban concorda** | `api/producao.php` → `coluna=corte meta=100 **feito=100**` — antes diria `0`. **É o ponto central do plano.** |
+| **não dobra** (ficha que já tinha 30) | hint `meta 100 · já feito 30`; confirmar gravou delta **70**, não 100 → total **100**, não 130 |
+| desmarcar | **um clique, sem caixa**; as peças gravadas não somem (kanban segue 100) |
+| console | **0 erros** |
+
+Decisão do executor no passo 6.7 (o plano deixava a escolha): `toggleEtapa()` passou
+a chamar `loadProd()` no fim do caminho de sucesso, fechando a janela de `feito`
+desatualizado em vez de só documentá-la. Uma linha, e usa função que já existia.
+
+### Execução do 209 — APROVADO na revisão (2026-08-10)
+
+Branch `worktree-agent-a59df2e2ca7cac5a7`, commit `aafa934` (parte do 208 por
+fast-forward, então **contém os dois**). **Não mergeado.**
+Diff do 209 sozinho: **5 arquivos, +138/−18**. `web/painel.php` corretamente
+**não** foi tocado — o contêiner do preview já tinha `id="pk-sheet"`.
+
+O que eu **re-executei por conta própria**:
+
+| verificação | resultado |
+|---|---|
+| `node --check` + `php -l` (ficha/op/painel) | limpo |
+| **comando de LOAD** (executa o JS — pega o `ReferenceError` que o `--check` não pega) | **`LOAD OK`** |
+| `grep -cF 'GRID.cols'` · `grep -cF 'GRID.cw'` | **0** · **0** |
+| `'14','16'` · `<th class="size-th">` · `sm:grid-cols-8` · `2…14` residual | 1 · **8** · 1 · **0** |
+| placa do **adulto** modificada? | **não** — `git status --porcelain` vazio |
+| placa infantil | existe, **2480×3508**, conferida a olho: 8 colunas na mesma caixa, "total:" intacto |
+
+**Verificação em navegador real** (playwright-cli + Chrome — o passo 8 do plano, que
+o executor honestamente reportou como NÃO FEITO por não ter navegador):
+
+| item | resultado |
+|---|---|
+| carrega | **0 erros de console** (só o warning do CDN do Tailwind) |
+| clicar **Infantil** | 8 rótulos `2 4 6 8 10 12 14 16`, 0 escondidos, 16 `<td>` visíveis |
+| troca de placa | `ficha_walk_2026v3_plate_infantil.png` |
+| **geometria** | largura de célula **4,98992% = 123,75 px** e coluna 0 em **917 px** — bate ao pixel com a tinta da placa de 8 |
+| preencher as 8 | totais **36** e **8**, somando a coluna nova |
+| clicar **Adulto** | volta a 7 (`PP…XG2`), placa de 7, 8ª célula `display:none` |
+| **totais recalculam** | **28** e **7** — era o defeito nº 4 que a leitura fria pegou no plano; está corrigido |
+| reposicionamento | as 7 células voltam a **141,43 px** em **917 px** — batendo com as verticais que medi na placa de 7 |
+| **ficha infantil impressa** (com o 211 aplicado numa árvore de teste) | **1 página A4**, cabeçalho `2…16`, números **dentro** das células, totais **72** e **8** |
+
+⚠️ **Descoberta da combinação**: o branch do 209 **não** contém o 211, então imprimir
+a partir dele ainda dá 2 páginas (a 1ª em branco). Não é regressão do 209 — confirmei
+que `position:static` aparece 0 vez no 209 e 1 vez no 211. **Os dois branches
+precisam ser mergeados.** Foi imprimindo uma árvore com 208+209+211 juntos que
+consegui ver a ficha infantil sair correta em 1 página.
+
+## 211 — a impressão em 2 páginas (2026-08-10)
+
+O operador relatou "o pdf está saindo com 2 páginas" e sugeriu trocar o PDF por um
+JPEG. **Reproduzi com Chrome headless de verdade antes de planejar** — e o defeito é
+pior do que o relato: a **página 1 sai EM BRANCO** (content stream de 211 bytes) e a
+ficha inteira vai para a **página 2**. Toda impressão desperdiça uma folha.
+
+**Causa, medida no navegador:** `#print-root` é `position:absolute`, e absolute se
+ancora no ancestral **posicionado**, não na página. O card `.lg` que envolve a
+pré-visualização (`ficha.php:266`) é `position:relative` (`theme.css:37-38`), então a
+folha começava **6,61 mm** abaixo do topo. 297 mm começando a 6,61 mm não cabem na
+página 1, e o navegador empurra o bloco inteiro para a 2ª.
+
+**Cinco variantes impressas e contadas:** baseline **2 páginas**; `position:static`
+nos cards **1**; `#print-root{position:fixed}` **1** (PDF byte-idêntico); clamp de
+altura 1 (rejeitada — esconde o sintoma); B+296,9 mm 1 (os 0,1 mm são desnecessários).
+Escolhida a `position:static`, e conferido que a saída de 1 página **tem a ficha
+completa** (não é uma página em branco sozinha). Robusto até com "cabeçalhos e
+rodapés" ligado no diálogo.
+
+**Sobre o JPEG — não é necessário e o plano não o implementa.** A causa é o bloco de
+contenção; o conserto são 2 linhas de CSS provadas. Um exportador JPEG exigiria
+dependência externa (o repo não tem npm nem build) ou um segundo renderizador em
+canvas duplicando cada overlay, imprimiria texto rasterizado (pior que vetor), e
+deixaria o defeito de posicionamento vivo na pré-visualização. Se o operador quiser a
+imagem para **outra** finalidade — mandar a ficha por WhatsApp para o chão de fábrica,
+por exemplo — isso é funcionalidade nova e merece plano próprio.
+
+Valores de status: TODO | EM ANDAMENTO | DONE | BLOQUEADO (com o motivo em uma linha) |
+REJEITADO (com a razão em uma linha).
+
+**Dependências**
+
+- **209 exige 208.** Sem ele, a tela infantil manda 8 células para `api/op.php` e o
+  servidor responde **422** — o encarregado não consegue apontar.
+- **210 é independente** dos outros dois e pode rodar em paralelo. Ele não encosta em
+  tamanho nenhum.
+
+**Achados considerados e NÃO transformados em plano**
+
+- `web/ficha-preview.html` tem uma cópia da linha de `<th>` com 7 colunas e ficaria
+  desatualizada. **Não vale plano**: o arquivo é órfão — `grep -rn "ficha-preview" web/`
+  não devolve nada. Se um dia voltar a ser usado, ou aplica-se o 209 nele, ou apaga-se.
+- `web/api/op.php` é público, sem login e sem CSRF, autorizado só pelo HMAC do QR
+  (`op_token_ok`). É **por desenho** e está documentado no próprio arquivo — não é
+  achado deste lote. Fica registrado para não ser "descoberto" de novo a cada auditoria.
+- As horizontais da grade na arte não são igualmente espaçadas (120/108/127 px) enquanto
+  o código usa `rh = 356/3` uniforme. A divergência é de ~5 px, **já existe hoje** e
+  nunca incomodou. Consertar exigiria mexer na arte do adulto — não compensa.
+
+---
+
 ## 🆕 LOTE 203-207 — A aba Clientes: o filtro que travava e a lentidão (2026-08-07)
 
 Escritos contra o commit `461706b`. Origem: o operador relatou, com prints, que
