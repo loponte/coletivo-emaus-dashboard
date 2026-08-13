@@ -1438,6 +1438,36 @@ function bootFicha() {
   lucide.createIcons();
 
   BOOTED = true;
+
+  /* Plano 232: `ficha.php?id=<id>` abre DIRETO naquela ficha, na aba Produção e com o
+     acordeão dela expandido — pronta para editar as etapas.
+     É o destino do link "Abrir na Ficha Técnica para editar" do popup do kanban: antes
+     ele levava para a tela em branco, e o operador tinha de trocar de aba e procurar a
+     ficha na lista de 32. Clicar em "editar" e cair em "Nova ficha" é o oposto do que o
+     link promete.
+     Vem ANTES de offerRestore() de propósito: quem chegou por link pediu uma ficha
+     específica, e a caixa de "restaurar rascunho" por cima disso seria ruído. */
+  const idDaUrl = new URLSearchParams(location.search).get('id');
+  if (idDaUrl) {
+    clearDraft();                       // o link manda mais que o rascunho pendente
+    PROD_ABERTAS.add(idDaUrl);          // o acordeão daquela ficha já aberto
+    /* A ORDEM aqui é o detalhe: `loadFicha()` termina chamando setMode('ficha') para
+       mostrar o formulário que acabou de preencher. Chamar setMode('prod') ANTES dele
+       não adianta — o load desfaz. Então a ficha é carregada primeiro (fica pronta para
+       quem trocar de aba) e a Produção é escolhida DEPOIS, que é o que o link promete:
+       cair onde se editam as etapas. Pego em navegador: com a ordem invertida, o link
+       abria o formulário. */
+    loadFicha(idDaUrl)
+      .catch(() => {})
+      .then(() => { setMode('prod'); return loadProd(); })
+      .then(renderProdList)
+      .catch(() => {});
+    // tira o ?id= da barra: recarregar a página não deve reabrir a mesma ficha por cima
+    // do que a pessoa estiver fazendo.
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+
   offerRestore();
 }
 document.addEventListener('DOMContentLoaded', bootFicha);

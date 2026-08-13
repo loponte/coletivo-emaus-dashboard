@@ -269,10 +269,24 @@ if (($_GET['resumo'] ?? '') === '1') {
     foreach ($seqFicha as $e) { if (empty($p[$e]['done'])) { $proxima = $e; break; } }
     $coluna    = $proxima ?? $etapaReal;
 
+    /* Plano 232: o NÚMERO do card tem de ser o da etapa em que a ficha ESTÁ.
+       O plano 229 moveu a coluna para a próxima etapa mas deixou o `feito` saindo de
+       `$etapaReal` (a última CONCLUÍDA). O resultado ficava sem sentido na tela: a ficha
+       aparecia na coluna Estamparia mostrando "30 de 30" — que é o total do CORTE, já
+       terminado. O operador leu como "a estamparia já fez tudo", quando ela não tinha
+       começado. O certo é 0 de 30.
+       `$etapaExibida` acompanha a MESMA decisão da coluna, inclusive nas duas bordas
+       tratadas abaixo — se elas devolverem a ficha para a etapa anterior, o número volta
+       junto, senão a linha diria uma coisa e a coluna outra. */
+    $etapaExibida = $coluna;
+
     /* Plano 231: a etapa `estamparia` de uma ficha de DTF vai para a COLUNA 'dtf'.
        Traduzir aqui, e não em etapas_da_ficha(), é o que mantém a chave do DADO
        intacta — a etapa gravada continua `estamparia`, e nenhum apontamento antigo
        precisa ser reescrito. */
+    // A coluna vira 'dtf', mas a ETAPA do dado continua 'estamparia' — `$etapaExibida`
+    // NÃO acompanha aqui, senão conta_da_etapa procuraria uma etapa que não existe e o
+    // card mostraria 0 para sempre.
     if ($coluna === 'estamparia' && !empty($payload['checks']['dtf'])) $coluna = 'dtf';
 
     /* ⚠️ BORDA QUE NÃO PODE SER INGÊNUA: a coluna 'fim' É a lista de concluídas —
@@ -284,6 +298,9 @@ if (($_GET['resumo'] ?? '') === '1') {
        alguém desmarca e remarca) segue tratado pela mesma linha. */
     if ($coluna === 'estoque' || $coluna === 'envio') {
       $coluna = ($proxima !== null) ? $etapaReal : 'fim';
+      // Plano 232: nesta borda a ficha VOLTA para a coluna anterior, então o número volta
+      // com ela — senão o card apareceria no Arremate exibindo o progresso do Estoque.
+      $etapaExibida = $etapaReal;
     }
 
     // Plano 212: meta TOTAL por setor. Só etapa que EXISTE nesta ficha — sem o filtro,
@@ -320,7 +337,9 @@ if (($_GET['resumo'] ?? '') === '1') {
       'id' => $f['id'],
       'cliente' => $f['cliente'], 'nome' => $f['nome'], 'ref' => $f['ref'],
       'etapa' => $coluna, 'meta' => $metaTotal,
-      'feito' => conta_da_etapa($p, $etapaReal, $ap($f['id'], $etapaReal)['por_tam'], $ap($f['id'], $etapaReal)['total'], $metaTotal),
+      // Plano 232: `$etapaExibida`, não `$etapaReal` — o número é o da etapa em que a
+      // ficha ESTÁ. Ver a nota acima sobre o "30 de 30" que aparecia na Estamparia.
+      'feito' => conta_da_etapa($p, $etapaExibida, $ap($f['id'], $etapaExibida)['por_tam'], $ap($f['id'], $etapaExibida)['total'], $metaTotal),
       'entrega' => $entrega, 'atrasada' => $vencida,
       'prioridade' => (int)$f['prioridade'], 'updated_at' => $f['updated_at'],
     ];
