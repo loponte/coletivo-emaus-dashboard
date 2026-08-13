@@ -1,6 +1,12 @@
 /* app-admin.js — administração de usuários. Carrega após app-shared.js (usa $, applyTheme, currentTheme, bindShellControls). */
 
 let OWNER = '', ME = '';
+/* Decisão do operador (2026-08-13): só o DONO inclui, altera ou remove usuários.
+   Admin continua vendo a lista e o diagnóstico de sessão, em modo leitura.
+   Isto aqui é APRESENTAÇÃO. Quem barra de verdade é api/users.php (`exige_dono`),
+   que devolve 403 nas mutações — esconder o botão não é controle de acesso, é
+   cortesia com quem não pode usá-lo. Os dois lados existem de propósito. */
+let SOU_DONO = false;
 
 async function api(method, body) {
   const opt = { method, headers: { 'Content-Type': 'application/json' } };
@@ -22,6 +28,9 @@ async function loadUsers() {
   const { ok, data } = await api('GET');
   if (!ok) return;
   OWNER = data.owner; ME = data.me;
+  // `owner` e `me` já vinham no payload do list — nenhuma chamada nova para saber isto.
+  SOU_DONO = !!OWNER && String(ME || '').toLowerCase() === String(OWNER).toLowerCase();
+  aplicaPermissaoDono();
   const tb = $('user-rows'); tb.innerHTML = '';
   data.users.forEach((u) => {
     const isOwner = u.email.toLowerCase() === OWNER;
@@ -37,11 +46,15 @@ async function loadUsers() {
       <td class="px-4 py-3">${Number(u.active) ? '<span class="text-brand-green text-xs font-medium">● ativo</span>' : '<span class="text-slate-500 text-xs">○ inativo</span>'}</td>
       <td class="px-4 py-3 text-slate-400 text-xs hidden sm:table-cell">${fmtDate(u.last_login)}</td>
       <td class="px-4 py-3 text-right whitespace-nowrap">
+        ${SOU_DONO ? `
         <button class="edit glass rounded-lg p-1.5 text-slate-300 hover:text-white" title="Editar"><i data-lucide="pencil" class="w-4 h-4"></i></button>
         <button class="del glass rounded-lg p-1.5 text-slate-300 hover:text-brand-red ${isOwner ? 'opacity-30 pointer-events-none' : ''}" title="${isOwner ? 'O dono não pode ser removido' : 'Excluir'}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        ` : '<span class="text-[11px] text-slate-500">somente leitura</span>'}
       </td>`;
-    tr.querySelector('.edit').addEventListener('click', () => openModal(u, isOwner));
-    tr.querySelector('.del').addEventListener('click', () => delUser(u));
+    // os listeners só existem quando os botões existem — `?.` evita o TypeError que
+    // derrubaria o resto do laço e deixaria a tabela pela metade para o admin.
+    tr.querySelector('.edit')?.addEventListener('click', () => openModal(u, isOwner));
+    tr.querySelector('.del')?.addEventListener('click', () => delUser(u));
     tb.appendChild(tr);
   });
   lucide.createIcons();
@@ -81,6 +94,16 @@ async function delUser(u) {
   if (!confirm(`Excluir ${u.email}? A pessoa perde o acesso ao painel.`)) return;
   const { ok, data } = await api('POST', { action: 'delete', id: u.id });
   if (ok) loadUsers(); else alert(data.message || 'Não foi possível excluir.');
+}
+
+/* Some com o "Adicionar" e diz POR QUE, para quem não é dono. Sem a frase, a tela
+   parece quebrada: o admin lembra do botão que existia ali e conclui que sumiu por
+   defeito. Roda depois do list, quando SOU_DONO já está resolvido. */
+function aplicaPermissaoDono() {
+  const add = $('btn-add');
+  if (add) add.classList.toggle('hidden', !SOU_DONO);
+  const aviso = $('so-dono-aviso');
+  if (aviso) aviso.classList.toggle('hidden', SOU_DONO);
 }
 
 function boot() {

@@ -62,7 +62,11 @@ $me   = require_role('admin');
             <p class="text-xs text-slate-400">Cadastro de usuários e permissões</p>
           </div>
           <div class="ml-auto flex items-center gap-2">
-            <button id="btn-add" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i><span class="hidden sm:inline">Adicionar</span></button>
+            <?php /* Nasce ESCONDIDO e só aparece se app-admin.js confirmar que quem está
+                     logado é o dono. O contrário (nascer visível e sumir depois) faz o
+                     botão piscar na tela de todo admin a cada carregamento — e um botão
+                     que aparece e some convida a clicar rápido nele. */ ?>
+            <button id="btn-add" class="hidden rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i><span class="hidden sm:inline">Adicionar</span></button>
             <?= user_chip($me) ?>
             <a href="api/logout.php" class="glass inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">Sair</span></a>
           </div>
@@ -70,6 +74,15 @@ $me   = require_role('admin');
       </header>
 
       <div class="px-4 sm:px-8 py-6 max-w-[1000px] mx-auto space-y-5">
+        <?php /* Explica ao admin por que ele não tem os botões — sem isto a tela parece
+                 quebrada para quem lembra deles ali. Nasce escondido e app-admin.js o
+                 revela só para quem NÃO é o dono. */ ?>
+        <div id="so-dono-aviso" class="hidden card rounded-2xl p-4 flex items-start gap-3">
+          <i data-lucide="lock" class="w-4 h-4 mt-0.5 shrink-0 text-brand-amber"></i>
+          <p class="text-sm text-slate-300">Esta lista está em <b>somente leitura</b> para você.
+            Incluir, alterar e remover usuários é do dono do painel — fale com ele se
+            alguém precisar de acesso. Todo o resto da Administração continua disponível.</p>
+        </div>
         <div class="card rounded-2xl overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
