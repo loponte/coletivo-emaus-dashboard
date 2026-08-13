@@ -461,6 +461,10 @@ function mkChart(id, type, data, opts = {}) {
 const ETAPA_ICONE = {
   corte: 'scissors', estamparia: 'stamp', costura: 'pen-tool',
   arremate: 'sparkles', estoque: 'package',
+  // Plano 231: 'dtf' é COLUNA do kanban, não etapa — mas o mapa de ícones é consultado
+  // por chave de coluna também, e sem esta linha a coluna nova nasceria sem ícone.
+  // Mesmo ícone da estamparia: é a mesma família de trabalho, em outro momento.
+  dtf: 'stamp',
   finalizado: 'package-check', envio: 'truck',
 };
 

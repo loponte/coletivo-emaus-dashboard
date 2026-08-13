@@ -19,17 +19,43 @@ function ficha_e_walk(array $payload): bool {
 }
 
 /** Etapas da ficha, NA ORDEM, como ['chave' => 'Rótulo'].
-    Emaús: corte, estamparia, costura, arremate, estoque.
-    Walk:  corte, estamparia, costura, arremate, finalizado, envio. */
+    A ORDEM depende do DTF (plano 231) — a chave `estamparia` muda de LUGAR, não de nome:
+
+      Emaús, fotolito:  corte, estamparia, costura, arremate, estoque
+      Emaús, DTF:       corte, costura, arremate, estamparia(DTF), estoque
+      Walk,  fotolito:  corte, estamparia, costura, arremate, finalizado, envio
+      Walk,  DTF:       corte, costura, arremate, estamparia(DTF), finalizado, envio */
 function etapas_da_ficha(array $payload): array {
-  $e = [
-    'corte'      => 'Corte',
-    // DTF marcado troca só o nome. Os dois checkboxes são independentes
-    // (ficha.php:233-234): com AMBOS marcados, DTF vence.
-    'estamparia' => !empty($payload['checks']['dtf']) ? 'DTF' : 'Estamparia',
-    'costura'    => 'Costura',
-    'arremate'   => 'Arremate',
-  ];
+  /* ===== Plano 231: DTF e FOTOLITO ocupam LUGARES DIFERENTES na esteira =====
+     Decisão do operador (13/08/2026), que é como a fábrica trabalha:
+       · FOTOLITO (silk) estampa a peça CORTADA  → vem logo depois do Corte.
+       · DTF estampa a peça PRONTA               → só dá para fazer depois de Costura
+                                                    e Arremate.
+     Até aqui o DTF só trocava o RÓTULO e ficava na posição do fotolito — a ficha de DTF
+     mostrava o setor antes de costura, quando na prática ele é o último trabalho antes
+     do estoque.
+
+     ⚠️ A CHAVE continua sendo `estamparia` nos dois casos, de propósito. Ela é o valor
+     gravado em `producao_apontamentos.etapa` e nas chaves de `fichas.processo`: criar
+     uma chave `dtf` exigiria reescrever apontamento de produção JÁ FEITA, e uma ficha
+     antiga passaria a mostrar zero peças no setor. O que muda aqui é só a ORDEM em que
+     a chave aparece — arrays PHP preservam a ordem de inserção, e é dela que saem a
+     sequência do QR, o avanço automático de etapa e as colunas do kanban.
+     Resultado: ficha antiga de DTF aparece no lugar certo sem nada ser reescrito. */
+  $ehDtf = !empty($payload['checks']['dtf']);
+  $e = $ehDtf
+    ? [
+        'corte'      => 'Corte',
+        'costura'    => 'Costura',
+        'arremate'   => 'Arremate',
+        'estamparia' => 'DTF',        // depois do arremate: a peça já está pronta
+      ]
+    : [
+        'corte'      => 'Corte',
+        'estamparia' => 'Estamparia', // fotolito/silk: na peça cortada
+        'costura'    => 'Costura',
+        'arremate'   => 'Arremate',
+      ];
   if (ficha_e_walk($payload)) {
     $e['finalizado'] = 'Pedido finalizado';
     $e['envio']      = 'Envio';
