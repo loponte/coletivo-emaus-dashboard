@@ -47,8 +47,9 @@ const LI_BASE = 'https://app.lojaintegrada.com.br/painel';
    app-loja.js tem cópia própria dos dois helpers — remover aqui não o afeta. */
 
 // Plano 220: tipoTag/diasTxt saíram de dentro de drawClientesTable() pro escopo do
-// módulo — o ranking "quem mais gastou" (fetchTop20) reusa a MESMA cópia, pra
-// etiqueta de atacado nunca divergir entre as duas tabelas.
+// módulo, pra etiqueta de atacado nunca divergir entre tabelas. (O consumidor original
+// era o ranking "quem mais gastou"; ele saiu no plano 228, mas o escopo de módulo
+// continua certo — Sugestões de WhatsApp e Leads usam os mesmos dois helpers.)
 const diasTxt = (c) => c.dias_sem_comprar == null ? 'nunca comprou' : `${nf(c.dias_sem_comprar)} dias`;
 /* Plano 184: atacado = 10+ peças num pedido só (decisão do operador, 2026-08-06).
    PJ virou etiqueta separada — deixou de ser critério, mas continua sendo
@@ -114,9 +115,9 @@ function fichaClienteHtml(c) {
       ${wa
         ? `<a href="${wa}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>`
         : `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed" title="sem telefone cadastrado"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp indisponível</span>`}
-      ${c.email
-        ? `<a href="mailto:${esc(c.email)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="mail" class="w-4 h-4"></i> E-mail</a>`
-        : ''}
+      ${/* Plano 228: o botão "E-mail" (mailto:) saiu a pedido do operador — ninguém
+            atende cliente por e-mail aqui, o canal é WhatsApp. O endereço continua
+            LEGÍVEL no campo "E-mail" logo acima, então nada de informação se perdeu. */ ''}
       ${c.telefone
         ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
         : ''}
@@ -358,7 +359,6 @@ const CORRELACAO_NOTA = 'Sugestão por correlação de compra: quem levou esta p
    operador pediu "top 20 de varejo" e "inativos de varejo, não de atacado" —
    varejo deixou de ser "o que sobra" e virou recorte de primeira classe. */
 let CLI_PUBLICO = 'todos';        // 'todos' | 'varejo' | 'atacado'
-let CLI_TOP_PUBLICO = 'varejo';   // público da seção Top 100 — nasce em VAREJO (ver passo 5)
 let CLI_TOTAIS = null;            // agregados do recorte, vindos do endpoint (plano 160)
 let CLI_INATIVO = false;          // filtro independente — compõe com qualquer recorte
 let CLI_BUSCA = '';               // nome, e-mail OU número de pedido (reunião 2026-07-08)
@@ -496,7 +496,7 @@ async function fetchSugestoesDeCliente(cid) {
   return j;
 }
 
-// Shell da aba: calendário EM DESTAQUE + recortes (Top 100/Atacado, sem "Todos")
+// Shell da aba: calendário EM DESTAQUE + recortes (Varejo/Atacado)
 // + Inativos (filtro independente) + busca única (nome/e-mail/nº pedido) +
 // export. Monta uma vez; toda interação chama fetchClientes() (nunca filtra
 // localmente).
@@ -545,18 +545,15 @@ function renderClientes() {
       <div id="cli-local-chip" class="mb-2"></div>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
       <div id="cli-pager" class="flex flex-wrap items-center gap-1 mt-3"></div>
-    </div>
-    <div class="card rounded-2xl p-4 mt-3">
-      <div class="flex items-center gap-2 mb-3 flex-wrap">
-        <i data-lucide="trophy" class="w-4 h-4 text-brand-amber"></i>
-        <h3 id="cli-top20-titulo" class="font-display font-semibold text-white text-sm"></h3>
-        <span class="text-[12px] text-slate-500">· sempre no histórico completo, independente dos filtros acima</span>
-        <span class="ml-auto flex gap-1">
-          ${['varejo', 'atacado', 'todos'].map((p) => `<button data-top20p="${p}" class="top20p-btn cursor-pointer px-3 py-1 text-sm rounded-lg text-slate-400 capitalize">${p}</button>`).join('')}
-        </span>
-      </div>
-      <div id="cli-top20"></div>
     </div>`;
+  /* Plano 228: a seção "Top 100 — quem mais gastou" foi REMOVIDA a pedido do operador.
+     A lista acima já responde a mesma pergunta e melhor: filtra por varejo/atacado e
+     ordena por total gasto clicando no cabeçalho. Manter as duas era manter dois
+     números para a mesma coisa — o Top ignorava os filtros de propósito e precisava de
+     um aviso amarelo justamente para explicar por que discordava da lista logo acima.
+     Saíram junto: fetchTop20(), pintaTop20Btns(), CLI_TOP_PUBLICO e os 4 pontos que
+     chamavam o fetch. O recorte `recorte=top` do backend continua existindo e servido
+     por api/clientes.php — nada mais no front o consome. */
 
   /* Atacado e "Sem comprar há tempo" COMPÕEM (o backend já trata `inativo` como
      filtro independente). "Todos" desliga os dois. Antes eram dois idiomas
@@ -572,7 +569,6 @@ function renderClientes() {
     }
     else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
     CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
-    fetchTop20();   // Plano 206: CLI_PUBLICO/CLI_INATIVO mudaram — o aviso do Top 100 depende disso
   }));
   pintaCliFiltros();
 
@@ -597,14 +593,8 @@ function renderClientes() {
 
   $('cli-export').addEventListener('click', exportClientesCSV);
 
-  document.querySelectorAll('.top20p-btn').forEach((b) => b.addEventListener('click', () => {
-    CLI_TOP_PUBLICO = b.dataset.top20p; pintaTop20Btns(); fetchTop20();
-  }));
-  pintaTop20Btns();
-
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
-  fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
   /* Plano 221: a busca de locais SAIU do boot. Ela é a mais lenta desta aba e rodava
      sempre, mesmo com ninguém olhando a seção — que agora nasce fechada. Passa a rodar
      no `toggle` do <details>, na primeira abertura. A guarda LOC_SEQ do plano 207
@@ -612,12 +602,6 @@ function renderClientes() {
   { const det = $('cli-locais-det'); if (det) det.addEventListener('toggle', carregaLocaisSeAberto); }
 }
 
-function pintaTop20Btns() {
-  document.querySelectorAll('.top20p-btn').forEach((x) => {
-    const on = x.dataset.top20p === CLI_TOP_PUBLICO;
-    x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on);
-  });
-}
 
 /* Pinta os chips e ESCREVE a legenda a partir do estado (plano 160).
    A legenda é derivada, nunca texto fixo: filtro ligado sem explicação na tela era
@@ -660,13 +644,22 @@ function drawCliTotais() {
      R$ 15 mil de diferença é o que confundia quem comparava com a página Metas. */
   const dif = (t.receita || 0) - (t.receita_paga || 0);
   const notaPago = dif > 0.005 ? `${brl(t.receita_paga)} já pagos · ${brl(dif)} aguardando pagamento` : 'tudo pago';
+  /* Plano 228 — `pedidos` agora vem sem filtro nenhum (conta cancelado e reembolsado).
+     Quando há diferença, o card diz quantos desses viraram venda, senão o número
+     grande sozinho responderia "quantos pedidos" e "quantas vendas" ao mesmo tempo. */
+  const cancel = (t.pedidos || 0) - (t.pedidos_validos || 0);
+  const notaPed = cancel > 0
+    ? `${nf(t.pedidos_validos)} não cancelados · ${nf(cancel)} cancelados ou devolvidos`
+    : '';
   box.innerHTML = kpi('Clientes no filtro', nf(t.clientes))
-    + kpi('Pedidos', nf(t.pedidos))
+    + kpi('Pedidos', nf(t.pedidos), notaPed)
     + kpi('Receita', brl(t.receita), notaPago)
     + kpi('Ticket médio', brl(t.ticket));
   const crit = $('cli-criterio');
-  if (crit) crit.innerHTML = 'Receita aqui conta todo pedido não cancelado, inclusive o que ainda aguarda pagamento. '
-    + 'A página <b>Metas</b> conta só o que já foi pago — é por isso que os dois números diferem.';
+  if (crit) crit.innerHTML = '<b>Pedidos</b> conta tudo que entrou, inclusive cancelado e devolvido. '
+    + '<b>Receita</b> e <b>ticket médio</b> não: contam todo pedido não cancelado, inclusive o que ainda aguarda pagamento — '
+    + 'por isso o ticket não é a receita dividida pelo número de pedidos acima. '
+    + 'A página <b>Metas</b> é mais estrita ainda, conta só o que já foi pago.';
 }
 
 /* Seletor de período (plano 155). Esta tela é a única com `limpavel`: as outras
@@ -688,7 +681,6 @@ function desenhaCliPeriodo() {
     else if (v === 'custom') { if (!r.de || !r.ate) { desenhaCliPeriodo(); return; } CLI_DE = r.de; CLI_ATE = r.ate; }
     else                     { const [d1, d2] = ultimosNDias(parseInt(v, 10)); CLI_DE = d1; CLI_ATE = d2; }
     CLI_PAGE = 1; desenhaCliPeriodo(); fetchClientes();
-    fetchTop20();   // Plano 206: CLI_DE/CLI_ATE mudaram — o aviso do Top 100 depende disso
     /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
        Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
        os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
@@ -705,54 +697,6 @@ function desenhaCliPeriodo() {
   if (window.lucide) lucide.createIcons();
 }
 
-// Seção "quem mais gastou" (Plano 066, ampliada pra 100 no 220): read-only, sem
-// drilldown, imune ao filtro corrente da lista. Busca própria em recorte=top, por
-// total_gasto desc, pedindo o teto novo do whitelist (ver clientes.php).
-// HISTÓRICO de propósito — decisão do operador em 2026-08-12: o ranking é da base
-// inteira, não da janela. Por isso o aviso de "filtros ativos" logo abaixo.
-// Os ids `cli-top20`/`cli-top20-titulo` e a classe `.top20p-btn` NÃO foram renomeados
-// (plano 220): aparecem em vários pontos do arquivo e renomear tudo é diff grande,
-// sem ganho — só o texto visível ao usuário mudou.
-async function fetchTop20() {
-  const el = $('cli-top20'); if (!el) return;
-  const rotulo = { varejo: 'de varejo', atacado: 'de atacado', todos: '' }[CLI_TOP_PUBLICO] || '';
-  const tt = $('cli-top20-titulo');
-  if (tt) tt.textContent = `Top 100 ${rotulo} — quem mais gastou`.replace('  ', ' ');
-  const j = await fetch(`api/clientes.php?recorte=top&n=100&publico=${CLI_TOP_PUBLICO}&sort=total_gasto&dir=desc`, { cache: 'no-store' })
-    .then((r) => r.json()).catch(() => null);
-  if (!el.isConnected) return;
-  if (!j || j.ok === false) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Não consegui carregar o Top 100 agora.</p>'; return; }
-  const rows = j.rows || [];
-  if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados suficientes.</p>'; return; }
-  // Plano 220: espelho da tabela de Clientes — mesmas 8 colunas, mesmos helpers
-  // (tipoTag/diasTxt, agora de escopo de módulo). Local usa local_cidade/local_estado
-  // (a ENTREGA mais recente), não cidade/estado (o cadastro) — ver plano 204.
-  const body = rows.map((c, i) => `<tr class="border-t border-line">
-    <td class="py-2 pr-3 text-slate-500 tnum text-right">${i + 1}</td>
-    <td class="py-2 pr-4 text-white min-w-0"><div class="min-w-0">${esc(c.nome || '—')}${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}</div></td>
-    <td class="py-2 pr-4">${tipoTag(c)}</td>
-    <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
-    <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
-    <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`).join('');
-  /* Avisar é mais barato — e mais honesto — do que fazer o Top 100 seguir o filtro:
-     ele é um ranking HISTÓRICO por decisão do plano 066, e mudá-lo mudaria o que a
-     seção significa. O defeito real era ignorar o filtro EM SILÊNCIO. */
-  const comFiltro = CLI_DE || CLI_ATE || CLI_PUBLICO !== 'todos' || CLI_INATIVO;
-  const aviso = comFiltro
-    ? '<p class="text-[12px] text-brand-amber mb-2">Você tem filtros ativos na lista acima — este ranking não os usa.</p>' : '';
-  el.innerHTML = aviso + `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
-    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-2 pr-3 font-medium text-right">#</th>
-      <th class="pb-2 pr-4 font-medium">Cliente</th>
-      <th class="pb-2 pr-4 font-medium">Tipo</th>
-      <th class="pb-2 pr-4 font-medium">Local</th>
-      <th class="pb-2 pr-4 font-medium">Sem comprar</th>
-      <th class="pb-2 pr-4 font-medium">Última compra</th>
-      <th class="pb-2 pr-4 font-medium">Pedidos</th>
-      <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${body}</tbody></table></div>`;
-}
 
 /* Plano 186. Duas chamadas rasas em vez de uma árvore inteira: a base tem 2.602
    cidades e mandar todas de uma vez seria payload maior que a página. O PERÍODO entra
@@ -887,8 +831,14 @@ function drawClientesTable(estado) {
      ficha AQUI — os dados (telefone, endereço) já estão no nosso banco, e sair do
      painel para ver um telefone era o pedido do operador em 2026-08-12.
      A regra de papel é a mesma de antes (admin/loja) e o backend também a checa. */
+  /* Plano 228 — o e-mail saiu de baixo do nome e deu lugar a este atalho. Motivos:
+     o e-mail é PII exposta em toda linha da listagem e não era clicável para nada;
+     o crachá sozinho era um alvo de 14px sem rótulo, que ninguém adivinhava. Agora
+     ícone e texto são UM alvo só, e o e-mail continua disponível dentro da ficha.
+     Para quem não pode ver ficha (nem admin nem loja) não sobra nada — é o certo:
+     esse papel nunca deveria estar lendo PII na listagem. */
   const fichaDe = (c) => podeVerFicha
-    ? ` <button type="button" class="cli-ficha p-0.5 align-middle cursor-pointer" data-cid="${c.cliente_id}" aria-label="Ver ficha de ${esc(c.nome || 'cliente')}" title="Ver ficha do cliente"><i data-lucide="id-card" class="w-3.5 h-3.5 inline text-slate-600 hover:text-brand-cyan"></i></button>`
+    ? `<button type="button" class="cli-ficha inline-flex items-center gap-1 py-0.5 text-[11px] text-slate-500 hover:text-brand-cyan cursor-pointer" data-cid="${c.cliente_id}" aria-label="Ver informações de ${esc(c.nome || 'cliente')}" title="Ver informações do cliente"><i data-lucide="id-card" class="w-3.5 h-3.5 shrink-0"></i> informações do cliente</button>`
     : '';
   // desktop: tabela (hidden md:table) — 1 linha por cliente, drilldown em <tr> extra
   /* Plano 204: LOCAL vem da ENTREGA mais recente da janela (local_cidade/local_estado),
@@ -900,7 +850,7 @@ function drawClientesTable(estado) {
     const aberto = CLI_EXPANDED === c.cliente_id;
     const li = fichaDe(c);
     const main = `<tr class="cli-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
-      <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li}<br><span class="text-[11px] text-slate-500">${esc(c.email || '')}</span></div></td>
+      <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li ? `<br>${li}` : ''}</div></td>
       <td class="py-2 pr-4">${tipoTag(c)}</td>
       <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
@@ -919,8 +869,8 @@ function drawClientesTable(estado) {
       <div class="flex items-start gap-2">
         <i data-lucide="chevron-right" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
         <div class="min-w-0 flex-1">
-          <div class="text-white break-words">${esc(c.nome || '—')}${li}</div>
-          ${c.email ? `<div class="text-[11px] text-slate-500 break-words">${esc(c.email)}</div>` : ''}
+          <div class="text-white break-words">${esc(c.nome || '—')}</div>
+          ${li}
           <div class="mt-1">${tipoTag(c)}</div>
         </div>
       </div>

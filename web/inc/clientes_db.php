@@ -332,6 +332,13 @@ function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_sku   ON produtos(sku)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_ativo ON produtos(ativo, removido)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_pai   ON produtos(pai_id)");
+  /* Plano 228 — api/correlacao.php passou a exigir que o produto sugerido esteja ATIVO,
+     e o casamento é por NOME (produto_id segue NULL em 100% de pedido_itens).
+     Sem este índice a única alternativa do planejador é idx_produtos_ativo, de
+     cardinalidade 2×2 — o mesmo índice de 2 valores que já fez uma query desta base
+     não terminar (>5 min numa request, plano 205). Aqui o lookup é por nome exato,
+     então o índice por nome é o que torna o EXISTS uma busca e não uma varredura. */
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_nome  ON produtos(nome)");
 
   /* WHERE no DO UPDATE = o dedup. `excluded.data_modificacao > produtos.data_modificacao`
      em texto ISO-8601 compara certo (mesma precisão, mesmo fuso vindo da LI). O

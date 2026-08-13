@@ -294,6 +294,57 @@ CODE=$(get "produto=$INJ")
 check "injecao sql: 200 (sem erro de SQL)"    "$CODE" "200"
 check "injecao sql: sugestoes vazias"         "$(jq_ "d['sugestoes']")" "[]"
 
+# ================= Plano 228: só sugere produto ATIVO =================
+# A ordem destes 3 estados é o teste: o MESMO alvo, mudando só o catálogo.
+# Até aqui a tabela `produtos` NÃO existe nesta fixture — e todos os checks acima
+# passaram com PRODUTO B sendo sugerido. Isso já é o 1º estado (degradação segura).
+PROD_A="$(python3 -c "import urllib.parse;print(urllib.parse.quote('PRODUTO A'))")"
+
+# --- estado 1: catálogo VAZIO -> filtro DESLIGADO, B continua aparecendo ---
+# Sem isto, um painel cujo webhook de produto ainda não semeou ficaria sem sugestão
+# nenhuma e pareceria defeito da correlação, não catálogo faltando.
+sqlite3 "$W/clientes.sqlite" "CREATE TABLE IF NOT EXISTS produtos(
+  id INTEGER PRIMARY KEY, pai_id INTEGER, nome TEXT, sku TEXT, ativo INTEGER,
+  removido INTEGER NOT NULL DEFAULT 0, disponivel INTEGER, preco_cheio REAL,
+  preco_promocional REAL, preco_venda REAL, estoque_quantidade INTEGER,
+  canonical_path TEXT, data_modificacao TEXT, origem TEXT NOT NULL DEFAULT 'webhook', updated_at TEXT);
+  CREATE INDEX IF NOT EXISTS idx_produtos_nome ON produtos(nome);"
+CODE=$(get "produto=$PROD_A")
+check "catalogo vazio: 200"                           "$CODE" "200"
+check "catalogo vazio: B ainda aparece (filtro desligado, degradacao segura)" \
+  "$(jq_ "'PRODUTO B' in [s['produto'] for s in d['sugestoes']]")" "True"
+
+# --- estado 2: B existe e está INATIVO -> B some, e some SÓ ele ---
+sqlite3 "$W/clientes.sqlite" "INSERT INTO produtos (id,nome,sku,ativo,removido) VALUES (9001,'PRODUTO B','SKU-B',0,0);"
+CODE=$(get "produto=$PROD_A")
+check "B inativo: 200"                                "$CODE" "200"
+check "B inativo: B SAI das sugestoes"                "$(jq_ "'PRODUTO B' in [s['produto'] for s in d['sugestoes']]")" "False"
+check "B inativo: C tambem sai (orfao — nome fora do catalogo nao e vendavel)" \
+  "$(jq_ "'PRODUTO C' in [s['produto'] for s in d['sugestoes']]")" "False"
+
+# --- estado 3: B volta a ATIVO -> B reaparece ---
+# O par 2/3 é o que prova que o corte é do ATIVO e não de "existir na tabela": muda
+# só a coluna `ativo`, nada mais, e a sugestão vai e volta.
+sqlite3 "$W/clientes.sqlite" "UPDATE produtos SET ativo=1 WHERE nome='PRODUTO B';"
+CODE=$(get "produto=$PROD_A")
+check "B ativo de novo: B VOLTA para as sugestoes"    "$(jq_ "'PRODUTO B' in [s['produto'] for s in d['sugestoes']]")" "True"
+check "B ativo de novo: continua sendo a 1a sugestao (ordem por lift intacta)" \
+  "$(jq_ "d['sugestoes'][0]['produto']")" "PRODUTO B"
+
+# --- estado 4: removido=1 vale tanto quanto ativo=0 ---
+sqlite3 "$W/clientes.sqlite" "UPDATE produtos SET ativo=1, removido=1 WHERE nome='PRODUTO B';"
+CODE=$(get "produto=$PROD_A")
+check "B removido=1 (mesmo com ativo=1): B SAI"       "$(jq_ "'PRODUTO B' in [s['produto'] for s in d['sugestoes']]")" "False"
+
+# --- estado 5: o modo ?cliente= respeita o mesmo corte, e `ja_tem` NAO ---
+sqlite3 "$W/clientes.sqlite" "UPDATE produtos SET removido=0 WHERE nome='PRODUTO B';
+  INSERT INTO produtos (id,nome,sku,ativo,removido) VALUES (9002,'PRODUTO A','SKU-A',0,0);"
+CODE=$(get 'cliente=900')
+check "cliente=900: 200 (com catalogo)"               "$CODE" "200"
+check "cliente=900: sugere B (ativo)"                 "$(jq_ "'PRODUTO B' in [s['produto'] for s in d['sugestoes']]")" "True"
+check "cliente=900: ja_tem CONTINUA com A mesmo A estando INATIVO (historico e fato)" \
+  "$(jq_ "'PRODUTO A' in d['ja_tem']")" "True"
+
 if [ "$falhas" = 0 ]; then echo "test-correlacao: TODOS OS CHECKS PASSARAM"; else echo "test-correlacao: $falhas CHECK(S) FALHARAM"; exit 1; fi
 
 # PROVA POR MUTAÇÃO (rode à mão, fora do CI — troque em web/api/correlacao.php,
@@ -327,4 +378,21 @@ if [ "$falhas" = 0 ]; then echo "test-correlacao: TODOS OS CHECKS PASSARAM"; els
 #     esperado='False'", 1 CHECK FALHOU. Restaurado o código, rodado de novo: TODOS OS
 #     CHECKS PASSARAM, 0 falhas.
 #
-# Os quatro precisam falhar. Se algum ficar verde, o teste não cobre aquela decisão.
+#  5) [Plano 228] Em api/correlacao.php, apague o `$soAtivos` do WHERE de
+#     correlacao_sugestoes() (ou force `$soAtivos = ""`):
+#     os checks "B inativo: B SAI das sugestoes" e "B removido=1 ...: B SAI" TÊM de
+#     falhar, e "B ativo de novo: B VOLTA" continua verde — é o par que separa
+#     "sumiu porque o filtro agiu" de "sumiu por outro motivo qualquer".
+#
+#  6) [Plano 228, ACHOU UM DEFEITO DE VERDADE nesta sessão] Em correlacao_tem_catalogo(),
+#     troque `SELECT COUNT(*) FROM produtos` de volta por
+#     `SELECT COUNT(*) FROM produtos WHERE ativo = 1 AND removido = 0`:
+#     os 3 checks do estado 2 e do estado 4 TÊM de falhar. Foi assim que a versão
+#     original desta função caiu: contando só os ATIVOS, um catálogo em que B é o
+#     único produto e está INATIVO tem "0 ativos", a guarda concluía "não há catálogo"
+#     e DESLIGAVA o filtro — religando exatamente o defeito que o plano conserta.
+#     Resultado observado antes do conserto: "FALHA  B inativo: B SAI das sugestoes:
+#     got='True' esperado='False'" e mais 2, 3 CHECKS FALHARAM. Corrigido para contar
+#     a tabela inteira: TODOS OS CHECKS PASSARAM.
+#
+# Os seis precisam falhar. Se algum ficar verde, o teste não cobre aquela decisão.
