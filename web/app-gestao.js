@@ -387,6 +387,14 @@ let LOC_ROWS = [];          // linhas do nível corrente (estados ou cidades)
 let LOC_UF_ABERTA = null;   // UF expandida — só uma por vez, idioma de CLI_EXPANDED
 let LOC_CIDADES = [];       // cidades da UF aberta
 let LOC_SEQ = 0;            // Plano 207: descarta resposta desatualizada — mesmo idioma de CLI_FETCH_SEQ (linha 246)
+/* Plano 221: a seção "Filtros por localização" nasce FECHADA e só busca quando abre.
+   `LOC_CARREGADO` evita refazer a consulta a cada abre/fecha; a troca de período o
+   invalida, para não mostrar número velho sob rótulo novo.
+   `LOC_ABERTO` guarda o estado do <details> porque `open` é estado do DOM e
+   renderClientes() reescreve o innerHTML — sem isso a seção fecharia sozinha ao
+   redesenhar (foi exatamente o defeito que o plano 217 pegou na aba Tráfego). */
+let LOC_CARREGADO = false;
+let LOC_ABERTO = false;
 let CLI_UF = null;          // filtro geográfico aplicado À LISTA
 let CLI_CIDADE = null;
 
@@ -497,14 +505,18 @@ function renderClientes() {
     </div>
     <div id="cli-totais" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
     <p id="cli-criterio" class="text-[12px] text-slate-500 -mt-1 mb-3"></p>
-    <div class="card rounded-2xl p-4 mb-3">
-      <div class="flex items-center gap-2 mb-3">
-        <i data-lucide="map-pin" class="w-4 h-4 text-brand-blue"></i>
-        <h3 class="font-display font-semibold text-white text-sm">Por localização</h3>
-        <span class="text-[12px] text-slate-500">· clique num estado para ver as cidades, e numa cidade para filtrar os clientes abaixo</span>
-      </div>
-      <div id="cli-locais"></div>
-    </div>
+    <!-- Plano 221: nasce ENCOLHIDA. Ocupava a tela inteira entre os totais e a tabela
+         de Clientes & Vendas, que é a que o operador usa. E a consulta que a alimenta é
+         a mais lenta desta aba (ver a nota do plano 207 no onChange do período): fechada,
+         ela só roda quando alguém abre — uma requisição pesada a menos no carregamento
+         e a cada troca de filtro. -->
+    <details id="cli-locais-det" ${LOC_ABERTO ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
+      <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+        <i data-lucide="map-pin" class="w-4 h-4 text-brand-blue"></i>Filtros por localização
+        <span class="text-[11px] text-slate-500 font-normal ml-1">clique num estado para ver as cidades, e numa cidade para filtrar os clientes abaixo</span>
+      </summary>
+      <div id="cli-locais" class="mt-3"></div>
+    </details>
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
@@ -586,11 +598,11 @@ function renderClientes() {
   lucide.createIcons();
   fetchClientes();   // 1ª busca: período completo (CLI_DE/CLI_ATE ainda null)
   fetchTop20();      // seção fixa "quem mais gastou" — imune ao filtro/página da lista acima
-  /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
-     Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
-     os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
-     e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
-  { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; drawLocais(); } }); }
+  /* Plano 221: a busca de locais SAIU do boot. Ela é a mais lenta desta aba e rodava
+     sempre, mesmo com ninguém olhando a seção — que agora nasce fechada. Passa a rodar
+     no `toggle` do <details>, na primeira abertura. A guarda LOC_SEQ do plano 207
+     continua valendo dentro de carregaLocaisSeAberto(). */
+  { const det = $('cli-locais-det'); if (det) det.addEventListener('toggle', carregaLocaisSeAberto); }
 }
 
 function pintaTop20Btns() {
@@ -673,8 +685,15 @@ function desenhaCliPeriodo() {
     /* Plano 207: trocar o período dispara um fetchLocais novo antes do anterior voltar.
        Sem guarda, a resposta antiga podia chegar por último e deixar a tabela mostrando
        os números de 7 dias enquanto o cartão de período, a lista e os totais mostram 30 —
-       e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta. */
-    { const s = ++LOC_SEQ; fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; LOC_UF_ABERTA = null; drawLocais(); } }); }
+       e sem erro nenhum na tela. A janela é larga justamente porque esta query é lenta.
+       Plano 221: com a seção FECHADA nem busca — marca como suja e a próxima abertura
+       busca já com o período novo. Zerar LOC_ROWS e LOC_UF_ABERTA é o que impede a
+       seção de reabrir mostrando os estados do período anterior com a cidade antiga
+       ainda expandida. */
+    LOC_CARREGADO = false; LOC_ROWS = []; LOC_CIDADES = []; LOC_UF_ABERTA = null;
+    { const det = $('cli-locais-det');
+      if (det && det.open) { const s = ++LOC_SEQ;
+        fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_CARREGADO = true; LOC_ROWS = r; drawLocais(); } }); } }
   } });
   if (window.lucide) lucide.createIcons();
 }
@@ -744,6 +763,23 @@ async function fetchLocais(uf) {
   const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   return (j && j.ok) ? j.linhas : [];
+}
+
+/* Plano 221: busca os locais na PRIMEIRA abertura da seção, e só nela. Chamada pelo
+   evento `toggle` do <details>, que dispara ao abrir E ao fechar — daí a guarda do
+   `.open`. `LOC_ABERTO` sobrevive ao redesenho; `LOC_CARREGADO` evita rebuscar a cada
+   abre/fecha. A guarda LOC_SEQ (plano 207) fica: sem ela a resposta antiga pode chegar
+   depois da nova e deixar números de 7 dias sob o rótulo de 30, sem erro na tela. */
+function carregaLocaisSeAberto() {
+  const det = $('cli-locais-det');
+  if (!det) return;
+  LOC_ABERTO = det.open;
+  if (!det.open || LOC_CARREGADO) return;
+  LOC_CARREGADO = true;
+  const el = $('cli-locais');
+  if (el && !LOC_ROWS.length) el.innerHTML = '<p class="text-sm text-slate-500 py-2">Carregando…</p>';
+  const s = ++LOC_SEQ;
+  fetchLocais().then((r) => { if (s === LOC_SEQ) { LOC_ROWS = r; drawLocais(); } });
 }
 
 /* Tabela "Por localização": nível 1 são os ESTADOS (LOC_ROWS); clicar expande as

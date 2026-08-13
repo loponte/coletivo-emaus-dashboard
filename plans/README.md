@@ -21,7 +21,7 @@ Metas, Processos e performance.
 |---|---|---|---|---|---|
 | 217 | Tráfego: categorias encolhem, tabela de produtos abre e ordena | P1 | M | — | FEITO (código; navegador não verificado — sem acesso) |
 | 218 | Relatórios ordenam clicando no cabeçalho (5 abas de uma vez) | P1 | S | — | FEITO (código; navegador não verificado — sem acesso) |
-| 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | TODO |
+| 221 | "Filtros por localização" encolhe e só carrega quando abre | P1 | S | — | FEITO (lazy-load + estado do acordeão; navegador não verificado) |
 | 220 | Top 20 vira Top 100 e espelha Clientes & Vendas | P1 | M | — | FEITO (whitelist testado c/ injeção; 100 linhas = 0,126s, sem custo; navegador não verificado) |
 | 219 | Metas perde o "Top clientes" (duplicado da Gestão) | P2 | S | 220 (ordem) | FEITO (código; `test-metas-config.sh` verde; navegador não verificado) |
 | 222 | O quadradinho da LI vira a ficha do cliente (WhatsApp/e-mail) | P1 | M | — | FEITO (16/16 no teste novo, 403 do servidor provado; navegador não verificado) |
