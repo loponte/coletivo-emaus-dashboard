@@ -5,10 +5,12 @@
    api/op.php dizia isso em voz alta). Agora as etapas dependem da ficha:
      - a MARCA decide o fim da esteira: Emaús termina no Estoque; Walk tem
        "Pedido finalizado" e termina no Envio (decisão do operador, 2026-08-06);
-     - o DTF decide só o RÓTULO da estamparia — a chave continua 'estamparia',
-       porque é ela que está gravada em producao_apontamentos.etapa e no
-       JSON da coluna `processo` de toda ficha já existente. Renomear a CHAVE
-       apagaria o histórico; renomear o RÓTULO não custa nada. */
+     - o DTF decide o RÓTULO **e a POSIÇÃO** da estamparia (plano 231): fotolito
+       estampa a peça cortada e vem depois do Corte; DTF estampa a peça pronta e vem
+       depois do Arremate. A chave continua 'estamparia' nos dois casos, porque é ela
+       que está gravada em producao_apontamentos.etapa e no JSON da coluna `processo`
+       de toda ficha já existente. Renomear a CHAVE apagaria o histórico; mudar o
+       RÓTULO e a ORDEM não custa nada. */
 
 declare(strict_types=1);
 

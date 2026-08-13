@@ -457,7 +457,8 @@ function mkChart(id, type, data, opts = {}) {
 // ---- Plano 199: etapas de uma ficha (espelho de inc/etapas.php). ----
 // Mudou lá, muda aqui — os dois lados precisam bater. A CHAVE nunca muda com o
 // DTF (é ela que está gravada em producao_apontamentos.etapa e no JSON de
-// `processo`); o DTF troca só o RÓTULO.
+// `processo`); o DTF troca o RÓTULO e, desde o plano 231, também a POSIÇÃO na
+// esteira — fotolito depois do Corte, DTF depois do Arremate.
 const ETAPA_ICONE = {
   corte: 'scissors', estamparia: 'stamp', costura: 'pen-tool',
   arremate: 'sparkles', estoque: 'package',
