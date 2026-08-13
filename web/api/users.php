@@ -1,42 +1,31 @@
 <?php
-/* api/users.php — CRUD de usuários.
-   GET  ?action=list                                  → lista usuários (qualquer admin)
-   POST {action:'save', csrf, id?, email, name, role, active}   → SÓ O DONO
-   POST {action:'delete', csrf, id}                             → SÓ O DONO
+/* api/users.php — CRUD de usuários. TUDO aqui é do DONO do painel.
+   GET  ?action=list                                            → só o dono
+   POST {action:'save', csrf, id?, email, name, role, active}   → só o dono
+   POST {action:'delete', csrf, id}                             → só o dono
 
-   Decisão do operador (2026-08-13): quem entra no painel é decisão do DONO, não de
-   qualquer admin. Admin continua VENDO a lista e o diagnóstico de sessão — o que ele
-   perdeu foi o poder de mexer em quem tem acesso.
+   Decisão do operador (2026-08-13): a Administração INTEIRA é dele. Para os demais
+   admins a página some do menu e nem abre (inc/guard.php → pode_recurso), e este
+   endpoint, que é a fonte de dados dela, fecha junto — senão a tela sumiria mas os
+   dados continuariam a uma requisição de distância.
 
-   Por que as TRÊS ações, e não só `criar` como pedido primeiro: um admin que pode
-   EDITAR troca o papel de um membro qualquer para `admin`, ou troca o e-mail de uma
-   conta existente pelo dele — nos dois casos ele fabrica um admin novo sem nunca tocar
-   no botão "Adicionar usuário". Restringir só a criação seria uma tranca na porta com a
-   janela aberta. O operador confirmou o escopo completo. */
+   `pode_recurso($me,'admin')` cobre papel E identidade de uma vez: é a MESMA função que
+   guarda a página, então os dois não podem divergir com o tempo. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
 $me = current_user();
-if (!$me)                         json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
+if (!$me)                            json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
 if (!role_can($me['role'], 'admin')) json_out(['ok' => false, 'message' => 'Apenas administradores.'], 403);
+if (!pode_recurso($me, 'admin'))     json_out(['ok' => false, 'message' => 'Área restrita ao dono do painel.'], 403);
 
-$owner = norm_email($GLOBALS['CFG']['OWNER_EMAIL'] ?? '');
+$owner = owner_email();
 
-/* O e-mail do DONO sai do painel-config.php (OWNER_EMAIL), nunca do banco nem da
-   sessão: é o mesmo valor que inc/db.php:179 usa para semear e blindar a conta dele.
-   Comparação por norm_email dos dois lados — sem isso, "Loponte@Gmail.com " na sessão
-   não casaria com o config e o próprio dono levaria 403.
-
-   ⚠️ `$owner` VAZIO nega tudo, de propósito. Um painel-config.php sem OWNER_EMAIL faria
-   `'' === ''` virar verdadeiro para qualquer sessão sem e-mail e liberaria a gestão
-   inteira — a falha tem de ser fechada, não aberta. */
-function eh_dono(array $me, string $owner): bool {
-  return $owner !== '' && norm_email($me['email'] ?? '') === $owner;
-}
-/* Chamada no início de CADA mutação, nunca uma vez só no topo: `list` continua liberada
-   para admin, e uma guarda única lá em cima ou barraria a listagem junto, ou teria de
-   ser lembrada em toda ação nova. */
-function exige_dono(array $me, string $owner): void {
-  if (eh_dono($me, $owner)) return;
+/* Redundante com a guarda de topo — de propósito. Se um dia o operador quiser devolver a
+   LISTAGEM aos admins (para verem quem tem acesso, sem poder mexer), basta afrouxar lá
+   em cima e as mutações continuam trancadas aqui. Sem estas duas linhas, aquele
+   afrouxamento de uma linha devolveria criar/editar/excluir junto, sem ninguém notar. */
+function exige_dono(array $me): void {
+  if (usuario_eh_dono($me)) return;
   json_out(['ok' => false,
             'message' => 'Só o dono do painel pode incluir, alterar ou remover usuários.'], 403);
 }
@@ -54,7 +43,7 @@ if (!csrf_check($b['csrf'] ?? '')) json_out(['ok' => false, 'message' => 'Token 
 $action = $b['action'] ?? '';
 
 if ($action === 'save') {
-  exige_dono($me, $owner);          // criar E editar — ver a nota do cabeçalho
+  exige_dono($me);          // criar E editar — ver a nota do cabeçalho
   $id     = isset($b['id']) ? (int)$b['id'] : 0;
   $email  = norm_email($b['email'] ?? '');
   $name   = trim((string)($b['name'] ?? ''));
@@ -88,7 +77,7 @@ if ($action === 'save') {
 }
 
 if ($action === 'delete') {
-  exige_dono($me, $owner);
+  exige_dono($me);
   $id  = (int)($b['id'] ?? 0);
   $cur = db()->prepare('SELECT email FROM users WHERE id=?'); $cur->execute([$id]); $cur = $cur->fetch();
   if (!$cur) json_out(['ok' => false, 'message' => 'Usuário não encontrado.'], 404);

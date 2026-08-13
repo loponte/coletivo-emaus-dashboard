@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Teste do api/users.php — quem pode mexer em USUÁRIOS (decisão do operador, 2026-08-13).
 #
-# A regra: só o DONO (OWNER_EMAIL do painel-config.php) inclui, altera ou remove
-# usuários. Um admin comum continua VENDO a lista — o que ele perdeu foi o poder.
+# A regra: a ADMINISTRAÇÃO INTEIRA é do DONO (OWNER_EMAIL do painel-config.php). Para os
+# demais admins a página some do menu, não abre nem digitando a URL, e a API que a
+# alimenta recusa junto — senão a tela sumiria mas os dados continuariam a uma
+# requisição de distância.
 #
 # Por que as TRÊS ações e não só `criar`, que foi o pedido original: um admin que pode
 # EDITAR troca o papel de um membro para `admin`, ou troca o e-mail de uma conta pelo
@@ -75,17 +77,40 @@ URL="http://127.0.0.1:$PORT/api/users.php"
 
 check "fixture: o dono foi semeado como admin" "$(papel "$DONO")" "admin"
 
-# ---- caso 1: LISTAR continua liberado para admin comum ----
-J="$W/list_adm2.json"
-CODE="$(curl -s -o "$J" -w '%{http_code}' -b "$CK_ADM2" "$URL?action=list")"
-check "caso 1: admin comum LISTA (200)"            "$CODE" "200"
+# ---- caso 1: LISTAR é do dono; admin comum nem lê ----
+J="$W/list_dono.json"
+CODE="$(curl -s -o "$J" -w '%{http_code}' -b "$CK_DONO" "$URL?action=list")"
+check "caso 1: o DONO lista (200)"                 "$CODE" "200"
 check "caso 1: a lista veio mesmo"                 "$(g "$J" "d['ok']")" "True"
 check "caso 1: o payload diz quem e o dono"        "$(g "$J" "d['owner']")" "$DONO"
-check "caso 1: e diz quem esta logado"             "$(g "$J" "d['me']")" "admin2@teste.test"
+
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$CK_ADM2" "$URL?action=list")"
+check "caso 1: admin comum NAO lista (403)"        "$CODE" "403"
 
 # ---- caso 2: papel sem 'admin' nem lista ----
 CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$CK_LOJA" "$URL?action=list")"
 check "caso 2: papel loja nao lista (403)"         "$CODE" "403"
+
+# ---- caso 2b: a PÁGINA admin.php, não só a API ----
+# Esconder do menu é apresentação; o que vale é a página recusar quem digita a URL.
+CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$CK_DONO" "http://127.0.0.1:$PORT/admin.php")"
+check "caso 2b: o DONO abre admin.php (200)"       "$CODE" "200"
+PG="$W/admin_adm2.html"
+CODE="$(curl -s -o "$PG" -w '%{http_code}' -b "$CK_ADM2" "http://127.0.0.1:$PORT/admin.php")"
+check "caso 2b: admin comum NAO abre admin.php (403)" "$CODE" "403"
+check "caso 2b: e a pagina nao vaza a tabela de usuarios" \
+  "$(grep -c 'user-rows' "$PG" || true)" "0"
+
+# ---- caso 2c: o item some do MENU de quem não é dono ----
+# O menu é montado por nav_script() no PHP; basta ler o window.__NAV de qualquer página
+# que o usuário PODE abrir.
+NAV_DONO="$W/nav_dono.html"; NAV_ADM2="$W/nav_adm2.html"
+curl -s -b "$CK_DONO" "http://127.0.0.1:$PORT/index.php" -o "$NAV_DONO"
+curl -s -b "$CK_ADM2" "http://127.0.0.1:$PORT/index.php" -o "$NAV_ADM2"
+check "caso 2c: o menu do DONO tem Administracao"  "$(grep -c '"key":"admin"' "$NAV_DONO" || true)" "1"
+check "caso 2c: o menu do admin comum NAO tem"     "$(grep -c '"key":"admin"' "$NAV_ADM2" || true)" "0"
+check "caso 2c: o admin comum continua com as outras paginas" \
+  "$(grep -c '"key":"gestao"' "$NAV_ADM2" || true)" "1"
 
 # ---- caso 3: CRIAR — o pedido original ----
 BODY='{"action":"save","csrf":"'"$CSRF"'","email":"novo@teste.test","name":"Novo","role":"membro","active":1}'
@@ -148,16 +173,32 @@ check "caso 10: sem sessao -> 401"                 "$CODE" "401"
 
 if [ "$falhas" = 0 ]; then echo "test-users-so-dono: TODOS OS CHECKS PASSARAM"; else echo "test-users-so-dono: $falhas CHECK(S) FALHARAM"; exit 1; fi
 
-# PROVA POR MUTAÇÃO (rode à mão) — em web/api/users.php:
+# PROVA POR MUTAÇÃO (rode à mão)
 #
-#  1) Comente o `exige_dono($me, $owner);` do bloco `save`:
-#     os casos 3, 4, 6 e 7 TÊM de falhar (o admin comum passa a criar, editar, promover
-#     e reapontar e-mail). É a prova de que a guarda do save é o que segura a porta.
+# ⚠️ ORDEM IMPORTA nas mutações 1 e 2. Hoje a guarda de topo de api/users.php
+# (`pode_recurso($me,'admin')`) já barra o admin comum ANTES de qualquer ação, então
+# comentar só o `exige_dono` de dentro do save/delete NÃO derruba check nenhum — o topo
+# mascara. Para provar as guardas internas é preciso primeiro afrouxar o topo, simulando
+# o cenário para o qual elas existem: o dia em que a LISTAGEM voltar a ser de admin.
 #
-#  2) Comente o `exige_dono($me, $owner);` do bloco `delete`:
-#     o caso 5 TEM de falhar — admin comum volta a excluir.
+#  1) Em api/users.php, comente a linha `if (!pode_recurso($me,'admin'))` do topo E o
+#     `exige_dono($me);` do bloco `save`:
+#     os casos 3, 4, 6 e 7 TÊM de falhar (admin comum passa a criar, editar, promover e
+#     reapontar e-mail). Recolocando só o `exige_dono` — com o topo ainda afrouxado — eles
+#     voltam a passar: é isso que prova que a guarda interna sozinha segura a porta, e
+#     que ela não é decoração redundante.
 #
-#  3) Em `eh_dono()`, troque `$owner !== '' &&` por nada (aceitando owner vazio) e
+#  2) Mesma receita para o `delete`: com o topo afrouxado e o `exige_dono($me);` do bloco
+#     delete comentado, o caso 5 TEM de falhar — admin comum volta a excluir.
+#
+#  3) [FEITA nesta sessão] Em web/inc/guard.php, troque `pode_recurso($u, $resource)`
+#     de volta por `role_can($u['role'], $resource)` em require_role():
+#     os 2 checks do caso 2b TÊM de falhar — admin comum volta a abrir admin.php (200) e
+#     a página passa a servir a tabela de usuários. Resultado observado: "got='200'
+#     esperado='403'" e "got='1' esperado='0'". É a prova de que quem tranca a PÁGINA é
+#     a identidade, não o papel: `admin` continua em ACCESS['admin'] de propósito.
+#
+#  4) Em `usuario_eh_dono()` (inc/roles.php), troque `$owner !== '' &&` por nada e
 #     apague o OWNER_EMAIL do painel-config do teste: TODOS os checks de 403 viram 200,
 #     porque `'' === ''` daria verdadeiro para qualquer sessão. É por isso que a função
 #     nega quando não há dono configurado, em vez de liberar.

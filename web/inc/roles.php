@@ -144,6 +144,42 @@ function role_can(string $role, string $resource): bool {
   return in_array($role, ACCESS[$resource] ?? [], true);
 }
 
+/* ============ Recursos de DONO (decisão do operador, 2026-08-13) ============
+   A Administração inteira é do dono do painel. Para os demais admins ela some do
+   menu e não abre nem digitando a URL.
+
+   Por que não deu para resolver só no ACCESS acima: aquele mapa é papel → recurso, e
+   "dono" não é um papel — é uma IDENTIDADE (o OWNER_EMAIL do painel-config.php). Criar
+   um papel `dono` seria pior: todo papel novo se espalha por ACCESS, GESTAO_SUB,
+   ROLE_LABEL e pela tela de usuários, e ainda daria para atribuí-lo a outra pessoa pela
+   própria Administração — exatamente o que esta regra existe para impedir.
+
+   Então `admin` continua listado em ACCESS (o papel segue sendo pré-requisito) e ganha
+   este segundo portão por identidade. Quem decide de verdade é pode_recurso(), abaixo. */
+const RECURSOS_SO_DONO = ['admin'];
+
+/** O e-mail do DONO, do painel-config.php. Vazio = não configurado. */
+function owner_email(): string {
+  return norm_email((string)($GLOBALS['CFG']['OWNER_EMAIL'] ?? ''));
+}
+
+function usuario_eh_dono(array $me): bool {
+  $owner = owner_email();
+  /* ⚠️ Sem dono configurado, NINGUÉM é dono. O contrário (`'' === ''`) daria verdadeiro
+     para qualquer sessão sem e-mail e abriria a Administração para todos — uma falha de
+     configuração tem de FECHAR a porta, não escancará-la. */
+  return $owner !== '' && norm_email((string)($me['email'] ?? '')) === $owner;
+}
+
+/** A pergunta completa: este USUÁRIO (papel + identidade) pode este recurso?
+    Use esta, não role_can(), sempre que houver um $me em mãos — role_can sozinha
+    não enxerga identidade e liberaria a Administração para todo admin. */
+function pode_recurso(array $me, string $resource): bool {
+  if (!role_can((string)($me['role'] ?? ''), $resource)) return false;
+  if (in_array($resource, RECURSOS_SO_DONO, true)) return usuario_eh_dono($me);
+  return true;
+}
+
 /** páginas (recursos) que o papel enxerga, na ordem do menu */
 function pages_for_role(string $role): array {
   $out = [];

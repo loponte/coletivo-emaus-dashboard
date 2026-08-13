@@ -14,7 +14,11 @@ function require_login(): array {
 
 function require_role(string $resource): array {
   $u = require_login();
-  if (!role_can($u['role'], $resource)) { render_403($u); exit; }
+  /* pode_recurso() e não role_can(): além do papel, ela checa IDENTIDADE nos recursos de
+     dono (RECURSOS_SO_DONO, inc/roles.php). É isto que faz admin.php devolver 403 para um
+     admin que não é o dono, mesmo ele digitando a URL na mão — esconder do menu é
+     apresentação, esta linha é o controle. */
+  if (!pode_recurso($u, $resource)) { render_403($u); exit; }
   return $u;
 }
 
@@ -26,8 +30,12 @@ function require_role(string $resource): array {
 function nav_script(array $me): void {
   $role = $me['role'];
 
-  $noPagina = function (string $res) use ($role): ?array {
-    if (!isset(PAGE_META[$res]) || !role_can($role, $res)) return null;
+  /* `$me` inteiro, não só `$role`: pode_recurso() precisa da identidade para os recursos
+     de dono. Com role_can() aqui, "Administração" continuaria no menu de todo admin e
+     só daria 403 ao clicar — item de menu que existe para dar erro é pior que item
+     ausente. Um grupo que fica sem filhos permitidos já é omitido pelo laço abaixo. */
+  $noPagina = function (string $res) use ($me): ?array {
+    if (!isset(PAGE_META[$res]) || !pode_recurso($me, $res)) return null;
     [$file, $label, $ico] = PAGE_META[$res];
     return ['href' => $file, 'label' => $label, 'ico' => $ico, 'key' => $res];
   };
