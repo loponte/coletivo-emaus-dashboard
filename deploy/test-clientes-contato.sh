@@ -161,4 +161,55 @@ check "leads NAO devolve telefone (PII fica na ficha)" "$(grep -c '"telefone"' "
 if [ "$falhas" -gt 0 ]; then
   echo "test-clientes-contato: $falhas FALHA(S)"; exit 1
 fi
+nomes_of() { python3 -c "
+import json;d=json.load(open('$1'))
+print([r['nome'] for r in d['rows']])"; }
+
+# ============ Plano 228: cabeçalho clicável (sort/dir) nas duas telas ============
+# O `sort` entra no ORDER BY, então é o parâmetro mais perigoso deste endpoint —
+# os checks de whitelist abaixo valem mais que os de ordem propriamente dita.
+
+# --- a ordem inverte de verdade ---
+JS1="$W/leads_nome_asc.json";  get "recorte=leads&grupo=todos&sort=nome&dir=asc"  "$JS1"
+JS2="$W/leads_nome_desc.json"; get "recorte=leads&grupo=todos&sort=nome&dir=desc" "$JS2"
+check "leads sort=nome asc  -> [So Cadastro, So Cancelado]" "$(nomes_of "$JS1")" "['So Cadastro', 'So Cancelado']"
+check "leads sort=nome desc -> a ordem INVERTE"             "$(nomes_of "$JS2")" "['So Cancelado', 'So Cadastro']"
+check "inverter a ordem NAO muda quem aparece"              "$(ids_of "$JS2")" "[52, 53]"
+
+# --- whitelist: coluna fora da lista cai no padrão, nunca em 500 ---
+JS3="$W/leads_sort_invalido.json"
+CODE="$(curl -s -o "$JS3" -w '%{http_code}' -b "PAINELSID=t223a" \
+  "http://127.0.0.1:$PORT/api/clientes.php?recorte=leads&grupo=todos&sort=email")"
+check "leads sort=email (fora da whitelist) -> HTTP 200"    "$CODE" "200"
+check "leads sort=email cai na ordem padrao"                "$(ids_of "$JS3")" "[52, 53]"
+
+# --- a whitelist é POR RECORTE: coluna de sugestões não vale em leads ---
+# `total_gasto` não existe no CTE de leads; sem a separação, o SQLite daria erro.
+JS4="$W/leads_sort_de_sugestoes.json"
+CODE="$(curl -s -o "$JS4" -w '%{http_code}' -b "PAINELSID=t223a" \
+  "http://127.0.0.1:$PORT/api/clientes.php?recorte=leads&grupo=todos&sort=total_gasto")"
+check "leads sort=total_gasto (coluna de OUTRA tela) -> HTTP 200, nao 500" "$CODE" "200"
+check "leads sort=total_gasto devolve a lista normal"       "$(ids_of "$JS4")" "[52, 53]"
+
+# --- injeção SQL pelo sort ---
+JS5="$W/leads_sort_injecao.json"
+INJ="$(python3 -c "import urllib.parse;print(urllib.parse.quote('nome; DROP TABLE clientes --'))")"
+CODE="$(curl -s -o "$JS5" -w '%{http_code}' -b "PAINELSID=t223a" \
+  "http://127.0.0.1:$PORT/api/clientes.php?recorte=leads&grupo=todos&sort=$INJ")"
+check "leads sort com injecao SQL -> HTTP 200"              "$CODE" "200"
+check "leads sort com injecao devolve a lista normal"       "$(ids_of "$JS5")" "[52, 53]"
+check "leads: a tabela clientes CONTINUA existindo (5 da fixture)" \
+  "$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM clientes")" "5"
+
+# --- sugestões aceita a whitelist dela ---
+JS6="$W/sug_sort.json"; get "recorte=sugestoes&faixa=todas&sort=total_gasto&dir=asc" "$JS6"
+check "sugestoes sort=total_gasto asc -> HTTP ok e lista intacta" "$(ids_of "$JS6")" "[50]"
+
+# --- NULLS LAST: quem nunca tentou não pode encabeçar "última tentativa" crescente ---
+# O cliente 52 (só cadastro) tem ultima_tentativa NULL; o 53 tem data.
+JS7="$W/leads_tentativa_asc.json"; get "recorte=leads&grupo=todos&sort=ultima_tentativa&dir=asc" "$JS7"
+check "leads ordenado por ultima_tentativa asc: o NULL vai para o FIM" \
+  "$(nomes_of "$JS7")" "['So Cancelado', 'So Cadastro']"
+
+if [ "$falhas" = 0 ]; then :; else echo "test-clientes-contato: $falhas CHECK(S) FALHARAM"; exit 1; fi
 echo "test-clientes-contato: TODOS OS CHECKS PASSARAM"

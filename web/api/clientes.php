@@ -200,6 +200,22 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
   $page = max(1, (int)($_GET['page'] ?? 1));
   $off  = ($page - 1) * $per;
 
+  /* Plano 228 — ORDER BY vindo do cabeçalho clicável, no MESMO idioma do $SORT_COLS da
+     listagem principal (linhas 58-63): coluna só entra se estiver na whitelist, e a
+     direção é reduzida a ASC/DESC no PHP. Nada de request chega concatenado ao SQL —
+     `sort` inválido cai no padrão em silêncio, como o `n=` do recorte=top já faz.
+     A whitelist é POR RECORTE porque as colunas diferem: sugestões tem `total_gasto`,
+     leads tem `ultima_tentativa`. Uma lista só deixaria ordenar por coluna inexistente
+     na outra tela, e o SQLite responderia com erro 500 em vez de ignorar. */
+  $contatoSort = (string)($_GET['sort'] ?? '');
+  $contatoDir  = (($_GET['dir'] ?? '') === 'asc') ? 'ASC' : 'DESC';
+  $contato_ordem = function (array $cols, string $padrao) use ($contatoSort, $contatoDir) {
+    if (!in_array($contatoSort, $cols, true)) return $padrao;
+    // NULLS LAST manual: sem isto, ordenar Leads por "última tentativa" crescente
+    // encheria a primeira página de travessão — quem nunca tentou vem antes de todo mundo.
+    return " ORDER BY ({$contatoSort} IS NULL), {$contatoSort} {$contatoDir} ";
+  };
+
   if ($recorteContato === 'sugestoes') {
     /* Plano 223. O corte de 90 dias sozinho pega 97% da base (34.465 de 35.486,
        medido em 2026-08-12) — uma lista de 34 mil pessoas não é acionável. Por isso
@@ -243,7 +259,10 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
       )
       SELECT * FROM base WHERE dias_sem_comprar >= :d1 AND dias_sem_comprar < :d2 ";
     $bind = [':d1' => $faixa[0], ':d2' => $faixa[1]];
-    $ordem = ' ORDER BY total_gasto DESC ';
+    /* Plano 228 — cabeçalho clicável. A ordem padrão continua sendo total_gasto DESC:
+       o topo tem de ser o mais quente para quem abre a tela sem clicar em nada. */
+    $ordem = $contato_ordem(['nome', 'dias_sem_comprar', 'ultima_compra', 'total_pedidos', 'total_gasto'],
+                           ' ORDER BY total_gasto DESC ');
   } else {
     /* Plano 224. Duas origens, e a regra que as define:
          · cancelados → tem pedido, TODOS cancelados  (5.223 em 2026-08-12)
@@ -276,7 +295,9 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
     $bind = [];
     if ($grupo !== 'todos') { $cte .= " WHERE grupo = :g "; $bind[':g'] = $grupo; }
     // cancelados: o mais recente primeiro (mais fácil de converter). cadastro: idem por cadastro.
-    $ordem = ' ORDER BY COALESCE(ultima_tentativa, data_criacao) DESC ';
+    // Plano 228 — cabeçalho clicável, com a mesma whitelist do bloco de sugestões.
+    $ordem = $contato_ordem(['nome', 'grupo', 'data_criacao', 'pedidos_cancelados', 'ultima_tentativa'],
+                           ' ORDER BY COALESCE(ultima_tentativa, data_criacao) DESC ');
   }
 
   $cSt = $pdo->prepare("SELECT COUNT(*) FROM (" . $cte . ")");

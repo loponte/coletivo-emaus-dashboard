@@ -961,7 +961,12 @@ function sitColor(situacao, cancelado) {
 
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
 // `fetchPedidosDeCliente` já populou (ou está populando) o cache no clique.
-function pedidosDoClienteHtml(cid) {
+/* Plano 228 — `pedExpandido` entra como PARÂMETRO (padrão: o estado de Clientes &
+   Vendas, para as chamadas antigas seguirem idênticas). Sugestões de WhatsApp e Leads
+   passam o estado delas: as três telas vivem no mesmo arquivo e, lendo CLI_PED_EXPANDED
+   direto, abrir um pedido em Leads abriria o de mesmo número na linha de Clientes. */
+function pedidosDoClienteHtml(cid, pedExpandido) {
+  const pedAberto = (pedExpandido === undefined) ? CLI_PED_EXPANDED : pedExpandido;
   // Plano 207: erro tem texto próprio. Sem isto, o cliente que falhou ficaria em
   // "Carregando pedidos…" para sempre, já que a chave nunca entra no cache.
   if (CLI_PEDIDOS_ERRO.has(cid)) return '<p class="text-xs text-brand-red py-2">Não consegui carregar os pedidos deste cliente agora. Feche e abra a linha para tentar de novo.</p>';
@@ -978,7 +983,7 @@ function pedidosDoClienteHtml(cid) {
      · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}
      · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}</p>`;
   const rows = pedidos.map((p) => {
-    const aberto = CLI_PED_EXPANDED === p.numero;
+    const aberto = String(pedAberto) === String(p.numero);
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
       <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i> ${esc(p.numero)}</td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
@@ -1456,6 +1461,16 @@ let CONT_PAGE = 1;
 const CONT_PER = 50;      // decisão do operador (2026-08-12): 50 por página, sem teto
 let CONT_FILTRO = null;   // faixa (sugestões) ou grupo (leads)
 let CONT_LOADING = false;
+/* Plano 228 — estas telas passaram a espelhar a tabela de Clientes & Vendas: seta que
+   expande os pedidos, atalho "informações do cliente" e cabeçalho clicável.
+   O estado é PRÓPRIO (CONT_*), não reaproveitado do CLI_*: os dois módulos ficam vivos
+   ao mesmo tempo no mesmo arquivo e só suportam um cliente aberto por vez cada um —
+   compartilhar a variável faria abrir alguém em Leads fechar a linha aberta em Clientes.
+   O que É compartilhado são as FUNÇÕES (fetchPedidosDeCliente, pedidosDoClienteHtml,
+   abreFichaCliente): o backend continua um só, este plano não duplicou endpoint nenhum. */
+let CONT_EXPANDED = null;      // cliente_id da linha aberta
+let CONT_PED_EXPANDED = null;  // número do pedido aberto dentro dela
+let CONT_SORT = { key: null, dir: -1 };   // null = a ordem padrão que o backend já aplica
 let CONT_SEQ = 0;         // descarta resposta velha — mesmo idioma de CLI_FETCH_SEQ
 
 /* Os recortes de cada tela. `todas`/`todos` primeiro no objeto mas NÃO é o padrão:
@@ -1471,6 +1486,10 @@ const CONT_CHIPS = {
 async function fetchContato() {
   const qs = new URLSearchParams({ recorte: CONT_TAB, page: String(CONT_PAGE), per: String(CONT_PER) });
   if (CONT_FILTRO) qs.set(CONT_TAB === 'sugestoes' ? 'faixa' : 'grupo', CONT_FILTRO);
+  /* Plano 228 — ordenação no SERVIDOR, como em Clientes & Vendas: a lista é paginada,
+     então ordenar só as 50 linhas da página daria um "ranking" do pedaço visível.
+     Sem `sort` o backend aplica a ordem padrão dele (mais gasto / mais recente). */
+  if (CONT_SORT.key) { qs.set('sort', CONT_SORT.key); qs.set('dir', CONT_SORT.dir === 1 ? 'asc' : 'desc'); }
   CONT_LOADING = true;
   const s = ++CONT_SEQ;
   const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
@@ -1488,42 +1507,94 @@ function drawContato() {
   if (!CONT_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-3">Ninguém neste recorte.</p>'; if ($('cont-pager')) $('cont-pager').innerHTML = ''; return; }
 
   const ehSug = CONT_TAB === 'sugestoes';
-  /* O nome abre a FICHA (plano 222) — nunca a Loja Integrada. É de lá que sai o
-     telefone: a listagem não o traz, por PII. */
-  const nomeCel = (c) => `<button type="button" class="cont-ficha text-left text-white hover:text-brand-cyan cursor-pointer" data-cid="${c.cliente_id}">${esc(c.nome || '—')}</button>${c.email ? `<br><span class="text-[11px] text-slate-500">${esc(c.email)}</span>` : ''}`;
   const local = (c) => esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—');
+  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja');
+  const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
 
-  const body = CONT_ROWS.map((c) => ehSug
-    ? `<tr class="border-t border-line">
-        <td class="py-2 pr-4 min-w-0">${nomeCel(c)}</td>
-        <td class="py-2 pr-4">${tipoTag(c)}</td>
-        <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
-        <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
-        <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
-        <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
-        <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`
-    : `<tr class="border-t border-line">
-        <td class="py-2 pr-4 min-w-0">${nomeCel(c)}</td>
-        <td class="py-2 pr-4">${c.grupo === 'cancelados' ? gesTag('Cancelado', C.amber) : gesTag('Só cadastro', C.slate)}</td>
-        <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
-        <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.data_criacao)}</td>
-        <td class="py-2 pr-4 text-slate-300 tnum">${c.grupo === 'cancelados' ? nf(c.pedidos_cancelados) : '—'}</td>
-        <td class="py-2 text-slate-400 whitespace-nowrap">${c.ultima_tentativa ? dmy(c.ultima_tentativa) : '—'}</td></tr>`
-  ).join('');
+  /* Plano 228 — MESMO atalho de Clientes & Vendas, no lugar do e-mail: ícone de crachá
+     e o texto "informações do cliente" como um alvo só. Antes o nome era o botão da
+     ficha e o e-mail ficava embaixo, exposto em toda linha sem servir para nada. */
+  const fichaDe = (c) => podeVerFicha
+    ? `<button type="button" class="cont-ficha inline-flex items-center gap-1 py-0.5 text-[11px] text-slate-500 hover:text-brand-cyan cursor-pointer" data-cid="${c.cliente_id}" aria-label="Ver informações de ${esc(c.nome || 'cliente')}" title="Ver informações do cliente"><i data-lucide="id-card" class="w-3.5 h-3.5 shrink-0"></i> informações do cliente</button>`
+    : '';
+  const nomeCel = (c, aberto) => `<div class="min-w-0">${chevron(aberto)} <span class="text-white">${esc(c.nome || '—')}</span>${fichaDe(c) ? `<br>${fichaDe(c)}` : ''}</div>`;
+
+  const colspan = ehSug ? 7 : 6;
+  const body = CONT_ROWS.map((c) => {
+    const aberto = CONT_EXPANDED === Number(c.cliente_id);
+    const main = ehSug
+      ? `<tr class="cont-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
+          <td class="py-2 pr-4 min-w-0">${nomeCel(c, aberto)}</td>
+          <td class="py-2 pr-4">${tipoTag(c)}</td>
+          <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
+          <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
+          <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
+          <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
+          <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(c.total_gasto)}</td></tr>`
+      : `<tr class="cont-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
+          <td class="py-2 pr-4 min-w-0">${nomeCel(c, aberto)}</td>
+          <td class="py-2 pr-4">${c.grupo === 'cancelados' ? gesTag('Cancelado', C.amber) : gesTag('Só cadastro', C.slate)}</td>
+          <td class="py-2 pr-4 text-slate-400">${local(c)}</td>
+          <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.data_criacao)}</td>
+          <td class="py-2 pr-4 text-slate-300 tnum">${c.grupo === 'cancelados' ? nf(c.pedidos_cancelados) : '—'}</td>
+          <td class="py-2 text-slate-400 whitespace-nowrap">${c.ultima_tentativa ? dmy(c.ultima_tentativa) : '—'}</td></tr>`;
+    if (!aberto) return main;
+    /* pedidosDoClienteHtml() é a MESMA de Clientes & Vendas e já mostra pedido
+       cancelado com a etiqueta certa — é justamente o que Leads precisa mostrar.
+       Sem sugestão de produto aqui: em Sugestões o assunto é a pessoa que sumiu, e
+       em Leads não há histórico de compra do qual correlacionar coisa alguma. */
+    return main + `<tr class="bg-ink-700/20"><td colspan="${colspan}" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id, CONT_PED_EXPANDED)}</td></tr>`;
+  }).join('');
 
   // Cabeçalho no padrão de Clientes & Vendas — font-medium é obrigatório: sem ele o
   // <th> herda o bold do navegador (era o "está em bold" do plano 217).
+  // Plano 228: as colunas de dado viraram sortableTh (clicáveis). "Local" fica de fora
+  // porque o backend ordena por cidade e estado em colunas separadas — um clique só
+  // não expressa isso, e um sort por cidade ignorando o estado agruparia "Campinas/SP"
+  // com "Campinas/RJ".
   const th = (t) => `<th class="pb-2 pr-4 font-medium">${t}</th>`;
   const cabec = ehSug
-    ? th('Cliente') + th('Tipo') + th('Local') + th('Sem comprar') + th('Última compra') + th('Pedidos') + th('Total gasto')
-    : th('Cliente') + th('Grupo') + th('Local') + th('Cadastrado em') + th('Tentativas') + th('Última tentativa');
+    ? sortableTh('Cliente', 'nome', CONT_SORT) + th('Tipo') + th('Local')
+      + sortableTh('Sem comprar', 'dias_sem_comprar', CONT_SORT)
+      + sortableTh('Última compra', 'ultima_compra', CONT_SORT)
+      + sortableTh('Pedidos', 'total_pedidos', CONT_SORT)
+      + sortableTh('Total gasto', 'total_gasto', CONT_SORT)
+    : sortableTh('Cliente', 'nome', CONT_SORT)
+      + sortableTh('Grupo', 'grupo', CONT_SORT) + th('Local')
+      + sortableTh('Cadastrado em', 'data_criacao', CONT_SORT)
+      + sortableTh('Tentativas', 'pedidos_cancelados', CONT_SORT)
+      + sortableTh('Última tentativa', 'ultima_tentativa', CONT_SORT);
 
-  el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
+  el.innerHTML = `<div class="overflow-x-auto"><table id="cont-table" class="w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
     <tbody>${body}</tbody></table></div>`;
 
-  el.querySelectorAll('.cont-ficha').forEach((b) =>
-    b.addEventListener('click', () => abreFichaCliente(b.dataset.cid)));
+  // stopPropagation: sem ele, clicar no atalho da ficha ALTERNARIA a linha atrás do modal.
+  el.querySelectorAll('.cont-ficha').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    abreFichaCliente(b.dataset.cid);
+  }));
+  el.querySelectorAll('tr.cont-row').forEach((tr) => tr.addEventListener('click', (e) => {
+    if (e.target.closest('a') || e.target.closest('.cont-ficha')) return;
+    /* Number(), não a string do dataset: CLI_PEDIDOS_CACHE é um Map chaveado pelo
+       cliente_id NUMÉRICO que fetchPedidosDeCliente() grava. Com a string, `has()`
+       nunca dava hit e a linha ficava em "Carregando pedidos…" para sempre — mesmo
+       com a resposta já no cache. Foi assim no primeiro teste em navegador. */
+    const cid = Number(tr.dataset.cid);
+    const abrindo = CONT_EXPANDED !== cid;
+    CONT_EXPANDED = abrindo ? cid : null;
+    CONT_PED_EXPANDED = null;          // trocar de cliente fecha o pedido que estava aberto
+    drawContato();
+    if (abrindo) fetchPedidosDeCliente(cid).then(() => drawContato());
+  }));
+  el.querySelectorAll('tr.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const num = tr.dataset.num;
+    CONT_PED_EXPANDED = (String(CONT_PED_EXPANDED) === String(num)) ? null : num;
+    drawContato();
+  }));
+  bindSort($('cont-table'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
+  if (window.lucide) lucide.createIcons();
   drawContPager();
 }
 
