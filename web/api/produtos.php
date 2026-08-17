@@ -19,6 +19,12 @@
                       então esconder inativo seria regressão).
    GET ?estoque=1  -> {estoque:{zerado:[],baixo:[],parado:null}} p/ os painéis da Loja.
                       NÃO devolve a lista de produtos (a página não usa).
+   GET ?estoque_totais=1&ids=1,2,3  -> {totais:{"<id>": n}} (Plano 235). Soma
+                      `estoque_quantidade` das VARIAÇÕES (pai_id=id, removido=0);
+                      produto sem variação usa o próprio registro. Id ausente no
+                      espelho, ou sem nenhuma linha viva, fica FORA do mapa — o
+                      front mantém o "…" que já mostrava. Até 100 ids por chamada
+                      (protege a query IN(); a tela pede só os ids visíveis).
    GET (sem modo)  -> só {resumo}, barato.
 
    `removido=1` fica fora de todos os modos: produto removido na LI não existe mais pro
@@ -131,6 +137,48 @@ if (!empty($_GET['estoque'])) {
     'baixo'  => $recorta($pdo->query("$sel AND estoque_quantidade > 0 AND estoque_quantidade <= $BAIXO ORDER BY estoque_quantidade, nome LIMIT 20")->fetchAll()),
     'parado' => null,
   ];
+}
+
+/* ---- modo estoque_totais: total por produto pra linha fechada (Plano 235) ----
+   Dois lookups, não um JOIN: a maioria dos produtos TEM variação (o normal do
+   catálogo), então a soma por pai_id cobre quase tudo; o segundo lookup só
+   completa quem não tem nenhuma variação viva (usa o próprio registro). */
+if (!empty($_GET['estoque_totais'])) {
+  $ids = array_values(array_unique(array_filter(array_map(
+    static fn($v): int => (int) trim((string) $v),
+    explode(',', (string) ($_GET['ids'] ?? ''))
+  ))));
+  if (count($ids) > 100) {
+    http_response_code(400);
+    exit('{"ok":false,"error":"no máximo 100 ids por chamada"}');
+  }
+  $totais = [];
+  if ($ids) {
+    $ph = implode(',', array_fill(0, count($ids), '?'));
+
+    // variações vivas de cada id pedido
+    $stVar = $pdo->prepare("
+      SELECT pai_id AS id, SUM(estoque_quantidade) AS soma
+      FROM produtos
+      WHERE pai_id IN ($ph) AND removido = 0 AND estoque_quantidade IS NOT NULL
+      GROUP BY pai_id
+    ");
+    $stVar->execute($ids);
+    foreach ($stVar as $r) $totais[(string) $r['id']] = (int) $r['soma'];
+
+    // ids SEM nenhuma variação viva (não entraram no laço acima): usa o próprio registro
+    $semVariacao = array_values(array_diff($ids, array_map('intval', array_keys($totais))));
+    if ($semVariacao) {
+      $ph2 = implode(',', array_fill(0, count($semVariacao), '?'));
+      $stProprio = $pdo->prepare("
+        SELECT id, estoque_quantidade FROM produtos
+        WHERE id IN ($ph2) AND $VIVO AND estoque_quantidade IS NOT NULL
+      ");
+      $stProprio->execute($semVariacao);
+      foreach ($stProprio as $r) $totais[(string) $r['id']] = (int) $r['estoque_quantidade'];
+    }
+  }
+  $out['totais'] = (object) $totais;
 }
 
 echo json_encode($out, JSON_UNESCAPED_UNICODE);
