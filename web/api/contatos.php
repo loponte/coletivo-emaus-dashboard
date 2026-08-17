@@ -1,0 +1,144 @@
+<?php
+/* api/contatos.php — Plano 233: quem já chamou um cliente no WhatsApp fica marcado.
+   Dois vendedores (Lari e Allan) trabalham as MESMAS listas (Clientes & Vendas,
+   Sugestões de WhatsApp, Leads); sem isto, os dois chamam a mesma pessoa sem saber.
+
+   POST {action:'registrar', cliente_id, cliente_nome?, telefone?, tela, csrf}
+     → grava 1 linha com o vendedor da SESSÃO (current_user()), nunca do body.
+   GET  ?status=1&ids=a,b,c
+     → {ok, status:{<cliente_id>:[{vendedor_nome,primeiro_em}, ...]}} agregado por
+       vendedor, com a data do PRIMEIRO contato — para as listas pintarem chips.
+   GET  ?lista=1[&vendedor=<nome>][&tela=clientes|sugestoes|leads]
+     → clientes já chamados, DEDUPE por cliente (contato mais recente primeiro) +
+       totais:{total, por_vendedor:{<nome>: n}} — para a visão "Já chamados".
+
+   Tabela: contatos_whatsapp no app.sqlite (db()), schema em inc/db.php (db_migrate).
+   NUNCA escreve no clientes.sqlite — aquele é espelho da Loja Integrada (webhook).
+
+   Papel: mesma combinação das 3 telas que usam este endpoint (roles.php:
+   GESTAO_SUB['clientes'|'sugestoes'|'leads'] = admin, analitico, loja, vendedor).
+   Checa via role_can()+gestao_sub_can() — fonte única de verdade — e não uma lista
+   solta aqui, para nunca divergir de quem realmente enxerga as 3 abas. */
+require_once __DIR__ . '/../inc/bootstrap.php';
+
+const CONTATOS_TELAS = ['clientes', 'sugestoes', 'leads'];
+
+function contatos_pode(array $u): bool {
+  if (!role_can($u['role'], 'gestao')) return false;
+  foreach (CONTATOS_TELAS as $t) if (gestao_sub_can($u['role'], $t)) return true;
+  return false;
+}
+
+/** só dígitos — mesmo padrão de normalização de telefone usado no resto do painel */
+function contatos_norm_tel($v): ?string {
+  $d = preg_replace('/\D+/', '', (string) $v);
+  return $d !== '' ? $d : null;
+}
+
+$u = current_user();
+if (!$u) json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
+if (!contatos_pode($u)) json_out(['ok' => false, 'message' => 'Sem acesso.'], 403);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $b = body_json();
+  if (!csrf_check($b['csrf'] ?? '')) json_out(['ok' => false, 'message' => 'Token inválido. Recarregue a página.'], 403);
+  $action = $b['action'] ?? '';
+
+  if ($action !== 'registrar') json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
+
+  $clienteId = trim((string) ($b['cliente_id'] ?? ''));
+  if ($clienteId === '') json_out(['ok' => false, 'message' => 'cliente_id é obrigatório.'], 400);
+
+  $tela = (string) ($b['tela'] ?? '');
+  if (!in_array($tela, CONTATOS_TELAS, true)) json_out(['ok' => false, 'message' => 'tela inválida.'], 400);
+
+  $clienteNome = trim((string) ($b['cliente_nome'] ?? '')) ?: null;
+  $telefone    = contatos_norm_tel($b['telefone'] ?? '');
+
+  // vendedor SEMPRE da sessão — nunca aceitar uid/nome vindo do body (spoof trivial)
+  db()->prepare('INSERT INTO contatos_whatsapp
+      (cliente_id, cliente_nome, telefone, tela, vendedor_uid, vendedor_nome, criado_em)
+      VALUES (?,?,?,?,?,?,?)')
+    ->execute([$clienteId, $clienteNome, $telefone, $tela, (string) $u['id'], $u['name'] ?: $u['email'], gmdate('c')]);
+
+  json_out(['ok' => true]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') json_out(['ok' => false], 405);
+
+session_write_close();   // só leitura daqui pra baixo (mesmo padrão de api/clientes.php)
+
+// ---- GET ?status=1&ids=a,b,c ----
+if (!empty($_GET['status'])) {
+  $ids = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($_GET['ids'] ?? ''))), 'strlen')));
+  if (!$ids) json_out(['ok' => true, 'status' => (object) []]);
+
+  $ph = implode(',', array_fill(0, count($ids), '?'));
+  $st = db()->prepare("
+    SELECT cliente_id, vendedor_nome, MIN(criado_em) AS primeiro_em
+    FROM contatos_whatsapp
+    WHERE cliente_id IN ($ph)
+    GROUP BY cliente_id, vendedor_nome
+    ORDER BY primeiro_em ASC
+  ");
+  $st->execute($ids);
+
+  $status = [];
+  foreach ($st as $r) {
+    $status[$r['cliente_id']][] = ['vendedor_nome' => $r['vendedor_nome'], 'primeiro_em' => $r['primeiro_em']];
+  }
+  json_out(['ok' => true, 'status' => (object) $status]);
+}
+
+// ---- GET ?lista=1[&vendedor=][&tela=] ----
+if (!empty($_GET['lista'])) {
+  $vendedor = trim((string) ($_GET['vendedor'] ?? ''));
+  $tela     = trim((string) ($_GET['tela'] ?? ''));
+
+  $where = [];
+  $args  = [];
+  if ($vendedor !== '') { $where[] = 'vendedor_nome = ?'; $args[] = $vendedor; }
+  if ($tela !== '') {
+    if (!in_array($tela, CONTATOS_TELAS, true)) json_out(['ok' => false, 'message' => 'tela inválida.'], 400);
+    $where[] = 'tela = ?'; $args[] = $tela;
+  }
+  $sqlWhere = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+  /* Dedupe por cliente = a linha mais recente de cada um (independente de quem
+     chamou), contato mais recente primeiro. Sem ROW_NUMBER() de propósito: nenhum
+     código do painel usa window function hoje e a versão do SQLite do PHP da
+     HostGator não está sob nosso controle — MAX(id) (autoincrement = ordem de
+     inserção) dá o mesmo resultado, determinístico, em qualquer SQLite. */
+  $st = db()->prepare("
+    SELECT c.cliente_id, c.cliente_nome, c.telefone, c.tela, c.vendedor_nome, c.criado_em
+    FROM contatos_whatsapp c
+    JOIN (
+      SELECT MAX(id) AS max_id FROM contatos_whatsapp $sqlWhere GROUP BY cliente_id
+    ) x ON x.max_id = c.id
+    ORDER BY c.criado_em DESC
+  ");
+  $st->execute($args);
+  $clientes = $st->fetchAll();
+
+  // totais: total de clientes distintos já chamados + quantos cada vendedor chamou
+  // (contagem de CLIENTES, não de cliques — um vendedor que chamou 2x a mesma
+  // pessoa conta 1). Os filtros de &vendedor/&tela acima JÁ recortam a base.
+  $totRow = db()->prepare("SELECT COUNT(*) FROM (
+    SELECT cliente_id FROM contatos_whatsapp $sqlWhere GROUP BY cliente_id
+  )");
+  $totRow->execute($args);
+  $total = (int) $totRow->fetchColumn();
+
+  $porVend = [];
+  $pv = db()->prepare("
+    SELECT vendedor_nome, COUNT(*) AS n FROM (
+      SELECT DISTINCT cliente_id, vendedor_nome FROM contatos_whatsapp $sqlWhere
+    ) GROUP BY vendedor_nome ORDER BY vendedor_nome
+  ");
+  $pv->execute($args);
+  foreach ($pv as $r) $porVend[$r['vendedor_nome']] = (int) $r['n'];
+
+  json_out(['ok' => true, 'clientes' => $clientes, 'totais' => ['total' => $total, 'por_vendedor' => (object) $porVend]]);
+}
+
+json_out(['ok' => false, 'message' => 'Modo desconhecido.'], 400);

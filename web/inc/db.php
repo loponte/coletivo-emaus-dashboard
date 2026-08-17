@@ -175,6 +175,28 @@ function db_migrate(PDO $pdo, array $cfg): void {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )");
 
+  /* Plano 233 — quem já chamou um cliente no WhatsApp fica marcado, para o outro
+     vendedor (Lari/Allan) não repetir a abordagem. APPEND-ONLY: cada clique no botão
+     de WhatsApp é uma linha nova (histórico), nunca sobrescrita — o "status" de um
+     cliente é derivado (conjunto de vendedores distintos + data do primeiro clique
+     de cada um), calculado em api/contatos.php.
+
+     Mora no app.sqlite (db()), NUNCA no clientes.sqlite: aquele é espelho da Loja
+     Integrada (escrita só por webhook, ver inc/clientes_db.php) — este registro
+     seria apagado numa republicação. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS contatos_whatsapp (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    cliente_id    TEXT NOT NULL,     -- id do cliente no clientes.sqlite
+    cliente_nome  TEXT,
+    telefone      TEXT,              -- normalizado, só dígitos
+    tela          TEXT NOT NULL,     -- 'clientes' | 'sugestoes' | 'leads'
+    vendedor_uid  TEXT NOT NULL,     -- uid da sessão (current_user())
+    vendedor_nome TEXT NOT NULL,     -- name da sessão, pra exibição
+    criado_em     TEXT NOT NULL      -- ISO-8601 UTC
+  )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_contatos_wa_cliente  ON contatos_whatsapp(cliente_id)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_contatos_wa_vendedor ON contatos_whatsapp(vendedor_nome)");
+
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');
   if ($owner !== '') {
