@@ -1946,7 +1946,12 @@ let PROC_WIN  = '30';                 // 'hoje' | '7' | '30' | 'custom'
 let PROC_DE = null, PROC_ATE = null;  // usados só quando PROC_WIN === 'custom'
 const PROC_ABERTAS = new Set();       // ids de OP expandidas
 
-const PROC_LABEL = { corte: 'Corte', estamparia: 'Estamparia', costura: 'Costura', arremate: 'Arremate', estoque: 'Estoque' };
+// Plano 234: a chave 'estamparia' aqui é a ETAPA de dado (etapa_atual vem de
+// etapas_da_ficha() no servidor — inc/etapas.php), não a coluna do kanban — nunca chega
+// 'dtf' nela. Sem o `brand`/`checks.dtf` da ficha por OP nesta resposta (fora de
+// escopo trazer), o rótulo fica neutro para as duas técnicas em vez de mentir "Estamparia"
+// numa ficha DTF.
+const PROC_LABEL = { corte: 'Corte', estamparia: 'Estamparia / DTF', costura: 'Costura', arremate: 'Arremate', estoque: 'Estoque' };
 const PROC_COR   = { corte: C.violet, estamparia: C.blue, costura: C.green, arremate: C.amber, estoque: C.pink };
 
 /** janela ativa → {de, ate} em YYYY-MM-DD (America/Sao_Paulo, igual ao backend) */

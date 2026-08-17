@@ -498,6 +498,10 @@ header('Cache-Control: no-store, max-age=0');
       OPDATA = d.op;
       // Plano 200: a esteira depende da ficha (Walk tem "Pedido finalizado" + "Envio").
       // Fallback só para o caso de um servidor antigo não mandar `esteira`.
+      // Plano 234: este fallback NÃO tem como saber se a ficha é DTF — essa informação
+      // só chega embutida na própria `esteira` que faltou (api/op.php:108-125, espelho de
+      // etapas_da_ficha() em inc/etapas.php). Por isso ele fica fixo na ordem fotolito
+      // (a única que existia antes do plano 231): corte → estamparia → costura → arremate.
       ESTEIRA = d.op.esteira || [
         { k: 'corte', label: 'Corte' }, { k: 'estamparia', label: 'Estamparia' },
         { k: 'costura', label: 'Costura' }, { k: 'arremate', label: 'Arremate' },

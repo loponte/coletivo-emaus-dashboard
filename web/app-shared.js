@@ -471,17 +471,28 @@ const ETAPA_ICONE = {
 
 /** `f` é a ficha da listagem (api/ficha.php?action=list) ou o payload da ficha.
     Aceita as duas formas: {brand, dtf} (listagem) e {brand, checks:{dtf}} (payload).
-    Devolve [[chave, rótulo, ícone], ...] na ordem da esteira. */
+    Devolve [[chave, rótulo, ícone], ...] na ordem da esteira.
+    Plano 234: espelha etapas_da_ficha() de inc/etapas.php — fonte de verdade da ORDEM.
+    DTF muda o LUGAR da estamparia (depois do arremate), fotolito fica onde sempre esteve
+    (depois do corte). A CHAVE nunca muda: é ela que está gravada em
+    producao_apontamentos.etapa e no JSON de `processo`. */
 function etapasDaFicha(f) {
   f = f || {};
   const walk = (f.brand || 'emaus') === 'walk';
   const dtf  = f.dtf !== undefined ? !!f.dtf : !!(f.checks && f.checks.dtf);
-  const base = [
-    ['corte', 'Corte'],
-    ['estamparia', dtf ? 'DTF' : 'Estamparia'],
-    ['costura', 'Costura'],
-    ['arremate', 'Arremate'],
-  ];
+  const base = dtf
+    ? [
+        ['corte', 'Corte'],
+        ['costura', 'Costura'],
+        ['arremate', 'Arremate'],
+        ['estamparia', 'DTF'],
+      ]
+    : [
+        ['corte', 'Corte'],
+        ['estamparia', 'Estamparia'],
+        ['costura', 'Costura'],
+        ['arremate', 'Arremate'],
+      ];
   const fim = walk
     ? [['finalizado', 'Pedido finalizado'], ['envio', 'Envio']]
     : [['estoque', 'Estoque']];
