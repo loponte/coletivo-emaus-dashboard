@@ -92,6 +92,12 @@ sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('ven
 UID_VEND="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='vend@t.t'")"
 printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$UID_VEND" "$(date +%s)" "$(date +%s)" > "$W/sessions/sess_t222v"
 
+# Um SOCIAL: papel que NÃO está na lista da ficha (admin/loja/vendedor) — é quem
+# mantém honesto o gate do servidor depois que o vendedor passou a entrar (plano 232).
+sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('social@t.t','Social','social',1)"
+UID_SOC="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='social@t.t'")"
+printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$UID_SOC" "$(date +%s)" "$(date +%s)" > "$W/sessions/sess_t222s"
+
 http_code() { curl -s -o "$2" -w '%{http_code}' -b "PAINELSID=$3" "$1"; }
 
 # --- caso 1: ficha de cliente existente, como admin ---
@@ -105,12 +111,22 @@ check "ficha=40 -> telefone preenchido (a LISTAGEM nao traz esse campo)" \
 check "ficha=40 -> endereco preenchido" \
   "$(python3 -c "import json;print(json.load(open('$J1'))['cliente']['endereco'])")" "Rua Um, 100"
 
-# --- caso 2: vendedor leva 403 DO SERVIDOR ---
+# --- caso 2: vendedor passou a VER a ficha (plano 232) ---
+# Decisão do operador (17/08/2026): é o vendedor quem clica no botão de WhatsApp da
+# ficha pra chamar quem comprou na loja física — 403 aqui inviabilizaria o plano 233
+# inteiro. O gate continua existindo pros papéis fora de admin/loja/vendedor (caso 2b).
 J2="$W/ficha40_vend.json"
 C2="$(http_code "http://127.0.0.1:$PORT/api/clientes.php?ficha=40" "$J2" t222v)"
-check "ficha=40 (vendedor) -> HTTP 403" "$C2" "403"
+check "ficha=40 (vendedor) -> HTTP 200 (plano 232)" "$C2" "200"
+check "ficha=40 (vendedor) -> telefone vem (ele precisa pro WhatsApp)" \
+  "$(python3 -c "import json;print(json.load(open('$J2'))['cliente']['telefone'])")" "11900000000"
+
+# --- caso 2b: social continua levando 403 DO SERVIDOR ---
+J2B="$W/ficha40_social.json"
+C2B="$(http_code "http://127.0.0.1:$PORT/api/clientes.php?ficha=40" "$J2B" t222s)"
+check "ficha=40 (social) -> HTTP 403" "$C2B" "403"
 check "403 nao vaza telefone no corpo" \
-  "$(grep -c '11900000000' "$J2" || true)" "0"
+  "$(grep -c '11900000000' "$J2B" || true)" "0"
 
 # --- caso 3: id que nao existe -> 404 ---
 J3="$W/ficha_inexistente.json"
