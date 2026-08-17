@@ -23,8 +23,13 @@
  * pergunta ("quanto vendemos?") e duas páginas do painel dando números diferentes destrói a
  * confiança nas duas. Estava copiado literalmente em metas.php:36 e cupons.php:22 — e já
  * havia divergido: api/clientes.php usa só `cancelado = 0` (ver a nota lá).
- * Quem for somar/contar venda: use esta constante. NÃO reescreva o predicado no chamador. */
-const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'";
+ * Quem for somar/contar venda: use esta constante. NÃO reescreva o predicado no chamador.
+ *
+ * "Em aberto" é a situação do Bling para venda de loja física ainda não concluída (plano 237,
+ * 17/08/2026) — espelho da exclusão de "Aguardando pagamento" da Loja Integrada. `IS NOT` e
+ * não `!=`: `situacao` pode ser NULL, e `NULL != 'Em aberto'` é NULL — o pedido NULL sumiria
+ * das vendas; `IS NOT` preserva o comportamento atual para NULL. */
+const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%' AND situacao IS NOT 'Em aberto'";
 
 /* Quantas peças, NUM ÚNICO PEDIDO, fazem de alguém cliente de atacado.
  *

@@ -91,6 +91,7 @@ function scaffold() {
       <div class="flex items-center gap-2"><i data-lucide="flame" class="w-5 h-5 text-brand-amber"></i>
         <h2 class="font-display text-lg font-semibold text-white">1 · O que mais sai</h2></div>
       <p id="loja-range-label" class="text-[12px] text-brand-amber"></p>
+      <p id="loja-off-label" class="text-[12px] text-slate-400 hidden"></p>
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="loja-kpis"></div>
       <div class="card rounded-2xl p-5">
         <div class="flex items-center justify-between mb-4">
@@ -299,6 +300,19 @@ async function renderWindow() {
 
 function renderKPIs(win) {
   const o = win.overview || {};
+  // Recorte OFF (Plano 237): a venda de loja física (Bling) já está somada nos cards acima —
+  // esta linha só SINALIZA quanto dela está lá dentro. Escondida quando 0 (telas antigas sem
+  // Bling, ou janela sem venda física, ficam idênticas a antes).
+  const offLbl = $('loja-off-label');
+  if (offLbl) {
+    if (o.off_pedidos > 0) {
+      offLbl.textContent = `· Vendas OFF: ${brl(o.off_receita)} (${nf(o.off_pedidos)} pedidos)`;
+      offLbl.classList.remove('hidden');
+    } else {
+      offLbl.textContent = '';
+      offLbl.classList.add('hidden');
+    }
+  }
   const cards = [
     ['Pedidos', nf(o.pedidos), 'shopping-cart', C.blue],
     ['Receita', brl(o.receita), 'banknote', C.green],

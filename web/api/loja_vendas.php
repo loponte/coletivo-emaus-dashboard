@@ -140,11 +140,17 @@ foreach ($janelas as $chave => $dias) {
     : "date(p.data_criacao) >= date('now', '-3 hours', '-$dias day')";
 
   $ov = $pdo->query("
-    SELECT COUNT(*) AS pedidos, COALESCE(SUM(p.valor_total), 0) AS receita
+    SELECT COUNT(*) AS pedidos, COALESCE(SUM(p.valor_total), 0) AS receita,
+           SUM(CASE WHEN p.origem = 'bling' THEN 1 ELSE 0 END) AS off_pedidos,
+           COALESCE(SUM(CASE WHEN p.origem = 'bling' THEN p.valor_total ELSE 0 END), 0) AS off_receita
     FROM pedidos p WHERE $PAGO AND $corte
   ")->fetch();
   $pedidos = (int) $ov['pedidos'];
   $receita = (float) $ov['receita'];
+  // Recorte OFF (Plano 237): quanto da venda paga da janela veio da loja física (Bling),
+  // dentro do MESMO total acima — não é uma segunda esteira, só um filtro a mais na soma.
+  $offPedidos = (int) $ov['off_pedidos'];
+  $offReceita = (float) $ov['off_receita'];
 
   // itens vendidos = soma de quantidade dos pedidos da janela (não das linhas do catálogo)
   $itens = (int) $pdo->query("
@@ -204,6 +210,8 @@ foreach ($janelas as $chave => $dias) {
       'ticket_medio' => $pedidos ? round($receita / $pedidos, 2) : 0.0,
       'recompra_pct' => $recompra,
       'itens_vendidos' => $itens,
+      'off_pedidos' => $offPedidos,
+      'off_receita' => round($offReceita, 2),
     ],
     'mais_vendidos' => array_map($limpa, array_slice($porQty, 0, TOP_N)),
     'ranking_receita' => array_map($limpa, array_slice($porRec, 0, TOP_N)),
