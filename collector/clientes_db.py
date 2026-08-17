@@ -50,7 +50,17 @@ CREATE INDEX IF NOT EXISTS idx_clientes_email ON clientes(email);
 CREATE INDEX IF NOT EXISTS idx_clientes_tipo  ON clientes(tipo);
 
 CREATE TABLE IF NOT EXISTS pedidos (
-  numero          INTEGER PRIMARY KEY,
+  -- TEXT, não INTEGER (Plano 232): pedido de loja física (Bling) grava numero =
+  -- 'B' || numero_bling, porque a numeração do Bling COLIDE com a da Loja Integrada
+  -- (o mesmo 64635 pode existir nos dois). 'INTEGER PRIMARY KEY' é alias de rowid no
+  -- SQLite e RECUSA texto (datatype mismatch) — testado. TEXT PRIMARY KEY não é mais
+  -- alias de rowid, mas segue único/indexado, e toda comparação existente
+  -- (`numero = 64635` com int) continua funcionando: SQLite aplica afinidade TEXT ao
+  -- literal antes de comparar contra coluna TEXT. Banco de produção pré-existente
+  -- (numero ainda INTEGER) é migrado em runtime por migrar_numero_texto() abaixo —
+  -- este CREATE só vale para banco NOVO. Espelho em web/inc/clientes_db.php
+  -- (_pedidos_numero_e_texto()); mudou aqui, mude lá.
+  numero          TEXT PRIMARY KEY,
   cliente_id      INTEGER,
   data_criacao    TEXT NOT NULL,         -- ISO 'YYYY-MM-DDTHH:MM:SS' (ordenável como string)
   situacao        TEXT,                  -- situação do PEDIDO (ex.: 'Pedido Entregue')
@@ -73,7 +83,10 @@ CREATE TABLE IF NOT EXISTS pedidos (
   -- manda nenhum campo de versão no payload de pedido, só `situacao_alterada` (booleano). Sem
   -- carimbo do remetente não dá pra bloquear entrega fora de ordem; isto só ajuda a investigar
   -- se uma regressão registrada em audit() virar caso concreto pra levar à Loja Integrada.
-  webhook_em      TEXT
+  webhook_em      TEXT,
+  -- Nome do vendedor (como está no Bling) — só preenchido em origem='bling'
+  -- (Plano 232). `origem` já distingue o canal; não precisa de coluna 'canal' extra.
+  vendedor        TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente   ON pedidos(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_pedidos_data      ON pedidos(data_criacao);
@@ -148,6 +161,7 @@ _COLUNAS_NOVAS = [
     ("pedido_itens", "preco_subtotal", "REAL"),   # Plano 153
     ("pedido_itens", "produto_id", "INTEGER"),    # Plano 153
     ("pedidos", "webhook_em", "TEXT"),            # Plano 194
+    ("pedidos", "vendedor", "TEXT"),               # Plano 232
 ]
 
 
@@ -164,6 +178,98 @@ def migrar_colunas(conn: sqlite3.Connection) -> list[str]:
     if feitos:
         conn.commit()
     return feitos
+
+
+# Colunas de `pedidos` na ORDEM em que migrar_numero_texto() copia — precisa bater
+# com o CREATE TABLE novo logo abaixo. Fora de _COLUNAS_NOVAS de propósito: aquela
+# lista é só ALTER TABLE ADD COLUMN; esta reconstrói a tabela inteira.
+_PEDIDOS_COLUNAS_ORDEM = [
+    "numero", "cliente_id", "data_criacao", "situacao", "cancelado",
+    "forma_pagamento", "forma_envio", "valor_subtotal", "valor_envio",
+    "valor_desconto", "valor_total", "cep", "cidade", "estado", "cupom",
+    "utm_campaign", "rastreamento", "origem", "updated_at", "webhook_em", "vendedor",
+]
+
+
+def migrar_numero_texto(conn: sqlite3.Connection) -> bool:
+    """Recria `pedidos` com `numero TEXT PRIMARY KEY` (Plano 232). Espelho exato de
+    `_pedidos_numero_e_texto()` em web/inc/clientes_db.php — mudou lá, mude aqui.
+
+    `numero` nasceu INTEGER PRIMARY KEY (alias de rowid) porque só existiam pedidos
+    da Loja Integrada, sempre número puro. O Bling colide numeração com a LI (o
+    mesmo 64635 pode existir nos dois), então pedido do Bling grava numero =
+    'B' + id — e um rowid-alias RECUSA texto com "datatype mismatch" (testado
+    diretamente: INSERT de string numa coluna INTEGER PRIMARY KEY levanta erro,
+    mesmo que uma coluna comum do mesmo tipo aceite texto sem reclamar).
+
+    TEXT PRIMARY KEY resolve sem quebrar leitura existente: não é mais alias de
+    rowid, mas segue único/indexado, e `numero = 64635` (int) CONTINUA achando a
+    linha — SQLite aplica afinidade TEXT ao literal antes de comparar contra coluna
+    TEXT (testado: INSERT com int vira '64635' guardado, WHERE numero=64635 acha a
+    mesma linha). Grep confirmado (2026-08-17): nenhum ponto do painel ordena, soma
+    ou faz CAST de `numero` como número — só igualdade e exibição — então a troca é
+    transparente para toda leitura existente.
+
+    Idempotente pelo ESTADO REAL da coluna (não por PRAGMA user_version, que já é
+    usado por normaliza_fuso_pedidos para outra coisa): se `numero` já é TEXT,
+    no-op — o que cobre tanto um banco já migrado quanto um banco NOVO (que já
+    nasce assim via SCHEMA). Só executa a reconstrução pesada (RENAME + CREATE +
+    COPY, ~70 mil linhas em produção) UMA vez por banco, na primeira escrita depois
+    do deploy. Transação própria com ROLLBACK em qualquer falha — nunca deixa a
+    tabela pela metade nem perde uma linha (testado: rollback restaura a tabela
+    INTEGER original intacta)."""
+    cols = {r[1]: (r[2] or "").upper() for r in conn.execute("PRAGMA table_info(pedidos)")}
+    if "numero" not in cols:
+        return False   # tabela ainda não existe (banco vazio antes do 1º CREATE)
+    if cols["numero"] == "TEXT":
+        return True    # já migrado, ou banco novo que já nasceu TEXT via SCHEMA
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute("ALTER TABLE pedidos RENAME TO pedidos_migr_numero_texto")
+        conn.execute("""
+            CREATE TABLE pedidos (
+              numero          TEXT PRIMARY KEY,
+              cliente_id      INTEGER,
+              data_criacao    TEXT NOT NULL,
+              situacao        TEXT,
+              cancelado       INTEGER NOT NULL DEFAULT 0,
+              forma_pagamento TEXT,
+              forma_envio     TEXT,
+              valor_subtotal  REAL,
+              valor_envio     REAL,
+              valor_desconto  REAL,
+              valor_total     REAL,
+              cep             TEXT,
+              cidade          TEXT,
+              estado          TEXT,
+              cupom           TEXT,
+              utm_campaign    TEXT,
+              rastreamento    TEXT,
+              origem          TEXT NOT NULL DEFAULT 'seed',
+              updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+              webhook_em      TEXT,
+              vendedor        TEXT
+            )
+        """)
+        # Só copia as colunas que a tabela VELHA de fato tem — um banco de produção
+        # ainda sem `vendedor` (esta mesma entrega) simplesmente não a traz, e o
+        # ALTER TABLE ADD COLUMN de migrar_colunas() (chamado ANTES desta função em
+        # connect()) já teria acrescentado; esta interseção é só rede de segurança.
+        colsvelhas = {r[1] for r in conn.execute("PRAGMA table_info(pedidos_migr_numero_texto)")}
+        usar = [c for c in _PEDIDOS_COLUNAS_ORDEM if c in colsvelhas]
+        lista = ", ".join(usar)
+        conn.execute(f"INSERT INTO pedidos ({lista}) SELECT {lista} FROM pedidos_migr_numero_texto")
+        conn.execute("DROP TABLE pedidos_migr_numero_texto")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_cliente   ON pedidos(cliente_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_data      ON pedidos(data_criacao)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_cancelado ON pedidos(cancelado)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id)")
+        conn.execute("COMMIT")
+        return True
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def normaliza_fuso_pedidos(conn: sqlite3.Connection) -> int:
@@ -197,6 +303,7 @@ def connect(path: Path = DB_PATH) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
     migrar_colunas(conn)
+    migrar_numero_texto(conn)   # Plano 232 — precisa rodar DEPOIS de migrar_colunas (vendedor)
     normaliza_fuso_pedidos(conn)
     return conn
 
@@ -419,6 +526,157 @@ def upsert_from_raw(conn: sqlite3.Connection, raw: dict) -> int:
         n += 1
     conn.commit()
     return n
+
+
+# ---- Bling (vendas de loja física, Plano 232) ---------------------------------
+#
+# Espelho de `clientes_db_upsert_bling_lote()` em web/inc/clientes_db.php — mudou
+# aqui, mude lá. Usado só pelo `bling_backfill.py --local` (grava direto no sqlite
+# local, sem passar pelo endpoint PHP) — o caminho de PRODUÇÃO é sempre o HTTP
+# (web/api/bling_import.php / webhook_bling.php).
+#
+# Namespace de cliente novo: NÃO usa o formato 'bling-<id>' que o plano descreveu.
+# `clientes.id` é INTEGER PRIMARY KEY (alias de rowid, mesma restrição de
+# `pedidos.numero` antes da migração acima) e MUITOS pontos fora do escopo deste
+# executor (web/app-gestao.js, o `?ficha=<id>` de api/clientes.php já valida com
+# `preg_match('/^[1-9]\d*$/', ...)`) assumem id numérico puro. Trocar `clientes.id`
+# para TEXT exigiria a MESMA cirurgia de tabela feita acima em `pedidos`, mas com um
+# raio de impacto maior (id é referenciado por muito mais lugares, inclusive fora do
+# escopo exclusivo deste plano) — e quebraria a ficha do vendedor (o próprio caso de
+# uso deste plano) para clientes só-Bling. Um deslocamento numérico grande resolve a
+# colisão sem tocar em nenhum desses lugares: `id = BLING_ID_CLIENTE_OFFSET +
+# contato.id`. Reportado como desvio no relato final do plano 232.
+BLING_ID_CLIENTE_OFFSET = 900_000_000
+
+
+def _only_digits(s) -> str:
+    return "".join(ch for ch in str(s or "") if ch.isdigit())
+
+
+def _bling_pedido_e_da_loja(p: dict) -> bool:
+    """Regra central do operador (17/08/2026): numeroLoja preenchido = compra do
+    site (a LI empurra pro Bling) — não conta como venda física. loja.id checado
+    também, redundante de propósito (ver plano 232, decisão de negócio)."""
+    numero_loja = p.get("numeroLoja")
+    if numero_loja not in (None, "", 0, "0"):
+        return True
+    loja = p.get("loja") or {}
+    loja_id = loja.get("id") if isinstance(loja, dict) else None
+    return bool(loja_id) and loja_id not in (0, "0")
+
+
+def _bling_situacao_cancelada(situacao) -> bool:
+    """id 12 é o padrão Bling p/ 'Cancelado' (confirmado 17/08/2026), mas mapeia
+    também por `valor` textual — mais robusto se a conta tiver situação customizada."""
+    if isinstance(situacao, dict):
+        if situacao.get("id") == 12:
+            return True
+        valor = situacao.get("valor") or situacao.get("nome") or ""
+        return "ancelad" in str(valor).lower()
+    return "ancelad" in str(situacao or "").lower()
+
+
+def _achar_cliente_bling(conn: sqlite3.Connection, contato: dict) -> int | None:
+    """Casa por CPF/CNPJ primeiro, depois por e-mail (Plano 232, decisão 1) — NUNCA
+    duplica pessoa que já existe na base. Dígitos-only nos dois lados: o cpf/cnpj do
+    seed da LI pode vir formatado ('123.456.789-00'), o do Bling também não é
+    garantido vir limpo."""
+    doc = _only_digits(contato.get("numeroDocumento"))
+    if doc:
+        row = conn.execute("""
+            SELECT id FROM clientes
+            WHERE REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(cpf,''),'.',''),'-',''),'/',''),' ','') = ?
+               OR REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(cnpj,''),'.',''),'-',''),'/',''),' ','') = ?
+            LIMIT 1
+        """, (doc, doc)).fetchone()
+        if row:
+            return int(row[0])
+    email = (contato.get("email") or "").strip()
+    if email:
+        row = conn.execute("SELECT id FROM clientes WHERE email = ? LIMIT 1", (email,)).fetchone()
+        if row:
+            return int(row[0])
+    return None
+
+
+def upsert_bling_pedidos(conn: sqlite3.Connection, pedidos: list[dict]) -> dict:
+    """Upsert de um LOTE de pedidos de venda do Bling (shape ~ GET
+    /pedidos/vendas/{id}: numero, numeroLoja, loja{id}, contato{id,nome,
+    numeroDocumento,email}, itens[], situacao{id,valor}, vendedor{id}, total; mais
+    a chave `vendedorNome` — NÃO nativa do Bling, acrescentada pelo chamador depois
+    de resolver id->nome via GET /vendedores, porque o detalhe do pedido só traz o
+    id do vendedor). Idempotente (ON CONFLICT DO UPDATE); um item ruim no meio do
+    lote não derruba os outros. Só o mínimo garantido pela doc é gravado sem
+    tolerância a ausência (numero, contato); o resto é lido de forma defensiva
+    (nomes de campo alternativos) porque não foi confirmado célula a célula contra
+    um payload real — ver a nota em bling_api.py::CAMPOS_MINIMOS_DETALHE."""
+    migrar_numero_texto(conn)   # garante numero TEXT antes de gravar 'B...' (idempotente)
+
+    upsert = ignorados_loja = ignorados_invalido = clientes_novos = 0
+    for p in pedidos:
+        if not isinstance(p, dict) or not p.get("numero"):
+            ignorados_invalido += 1
+            continue
+        if _bling_pedido_e_da_loja(p):
+            ignorados_loja += 1
+            continue
+
+        numero = f"B{int(p['numero'])}"
+        contato = p.get("contato") or {}
+        cliente_id = _achar_cliente_bling(conn, contato)
+        if cliente_id is None and contato.get("id"):
+            cliente_id = BLING_ID_CLIENTE_OFFSET + int(contato["id"])
+            conn.execute("""
+                INSERT INTO clientes (id, nome, email, cpf, origem, updated_at)
+                VALUES (?,?,?,?, 'bling', datetime('now'))
+                ON CONFLICT(id) DO UPDATE SET
+                    nome=COALESCE(excluded.nome, nome), email=COALESCE(excluded.email, email),
+                    cpf=COALESCE(excluded.cpf, cpf), updated_at=datetime('now')
+            """, (cliente_id, contato.get("nome"), contato.get("email"),
+                  contato.get("numeroDocumento")))
+            clientes_novos += 1
+        elif cliente_id is not None:
+            conn.execute("""
+                UPDATE clientes SET nome=COALESCE(?, nome), email=COALESCE(?, email),
+                    updated_at=datetime('now') WHERE id=?
+            """, (contato.get("nome"), contato.get("email"), cliente_id))
+
+        situacao = p.get("situacao")
+        situ_texto = (situacao.get("valor") or situacao.get("nome")) if isinstance(situacao, dict) else situacao
+        cancelado = 1 if _bling_situacao_cancelada(situacao) else 0
+        vendedor_nome = p.get("vendedorNome") or (p.get("vendedor") or {}).get("nome")
+        # `pedidos.data_criacao` é NOT NULL — sem fallback, um pedido raro sem nenhuma
+        # das três variantes de data derrubaria o LOTE inteiro com IntegrityError.
+        data_criacao = (p.get("data") or p.get("dataSaida") or p.get("dataCriacao")
+                        or datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S"))
+
+        conn.execute("""
+            INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
+                valor_total, vendedor, origem, updated_at)
+            VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'))
+            ON CONFLICT(numero) DO UPDATE SET
+                cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
+                situacao=excluded.situacao, cancelado=excluded.cancelado,
+                valor_total=excluded.valor_total, vendedor=excluded.vendedor,
+                origem='bling', updated_at=datetime('now')
+        """, (numero, cliente_id, data_criacao, situ_texto, cancelado,
+              p.get("total"), vendedor_nome))
+
+        itens = p.get("itens")
+        if isinstance(itens, list):
+            conn.execute("DELETE FROM pedido_itens WHERE pedido_numero=?", (numero,))
+            for it in itens:
+                nome_it = it.get("descricao") or it.get("nome")
+                sku_it = it.get("codigo") or it.get("sku")
+                qtd_it = it.get("quantidade") or 0
+                conn.execute(
+                    "INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)",
+                    (numero, sku_it, nome_it, float(qtd_it or 0)),
+                )
+        upsert += 1
+    conn.commit()
+    return {"upsert": upsert, "ignorados_loja": ignorados_loja,
+            "ignorados_invalido": ignorados_invalido, "clientes_novos": clientes_novos}
 
 
 def main() -> int:

@@ -3,10 +3,12 @@
    Arquivo PRÓPRIO, separado de app.sqlite. O schema nasce no coletor Python
    (collector/clientes_db.py).
 
-   ESCRITA: só as duas funções de webhook daqui (`_upsert_webhook_pedido` e
-   `_upsert_webhook_produto`) — são a borda de tempo real da Loja Integrada. Qualquer
-   OUTRA query neste arquivo, e todo o api/clientes.php, é SOMENTE LEITURA. Não abra uma
-   terceira porta de escrita sem ser um webhook. */
+   ESCRITA: só as funções de webhook/import daqui (`clientes_db_upsert_webhook_pedido`,
+   `clientes_db_upsert_webhook_produto` e — desde o Plano 232 — `clientes_db_upsert_bling_lote`,
+   chamada por web/api/webhook_bling.php e web/api/bling_import.php) — são a borda de
+   tempo real/lote da Loja Integrada e do Bling. Qualquer OUTRA query neste arquivo, e
+   todo o api/clientes.php, é SOMENTE LEITURA. Não abra uma quarta porta de escrita sem
+   ser um webhook/import de fonte externa. */
 
 /* Predicado de "pedido PAGO" — a definição de venda que vale para TODO o painel.
  *
@@ -174,9 +176,12 @@ function _migrar_banco(PDO $pdo): array {
   $comPreco = _pedido_itens_tem_preco($pdo);
   $comWebhookEm = _pedidos_tem_webhook_em($pdo);
   $comIndiceGeo = _pedidos_tem_indice_geo($pdo);   // Plano 203
+  $comVendedor = _pedidos_tem_vendedor($pdo);      // Plano 232
+  $numeroTexto = _pedidos_numero_e_texto($pdo);    // Plano 232 — precisa vir DEPOIS de _pedidos_tem_vendedor
   _normaliza_fuso_pedidos($pdo);
   return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm,
-          'pedidos_indice_geo' => $comIndiceGeo];
+          'pedidos_indice_geo' => $comIndiceGeo, 'pedidos_vendedor' => $comVendedor,
+          'pedidos_numero_texto' => $numeroTexto];
 }
 
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
@@ -284,6 +289,125 @@ function _pedidos_tem_indice_geo(PDO $pdo): bool {
 
     return $cache[$k] = true;
   } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Garante a coluna `vendedor` em `pedidos` e diz se está disponível (Plano 232).
+ * Mesmo padrão de `_pedidos_tem_webhook_em()`: cache por conexão, `CREATE TABLE IF NOT
+ * EXISTS` não acrescenta coluna em tabela que já existe, falha de ALTER não derruba o
+ * upsert. Espelho em `collector/clientes_db.py::_COLUNAS_NOVAS`. Chamada ANTES de
+ * `_pedidos_numero_e_texto()` porque a reconstrução de tabela ali copia coluna por
+ * coluna e precisa que `vendedor` já exista na tabela velha para não perdê-la. */
+function _pedidos_tem_vendedor(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
+    if (!$cols) return $cache[$k] = false;
+    if (!in_array('vendedor', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN vendedor TEXT");
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Recria `pedidos` com `numero TEXT PRIMARY KEY` (Plano 232). Espelho EXATO de
+ * `migrar_numero_texto()` em collector/clientes_db.py — mudou lá, mude aqui.
+ *
+ * `numero` nasceu INTEGER PRIMARY KEY (alias de rowid no SQLite) porque só existiam
+ * pedidos da Loja Integrada, sempre número puro. Pedido de loja física (Bling) grava
+ * numero = 'B' || numero_bling — a numeração do Bling COLIDE com a da LI (o mesmo
+ * 64635 pode existir nos dois) — e um rowid-alias RECUSA texto com "datatype
+ * mismatch" (testado diretamente via PDO: INSERT de string numa coluna INTEGER
+ * PRIMARY KEY levanta exceção, mesmo que uma coluna comum do mesmo tipo aceite texto
+ * sem reclamar).
+ *
+ * TEXT PRIMARY KEY resolve sem quebrar NENHUMA leitura existente: não é mais alias de
+ * rowid, mas segue único/indexado, e `numero = 64635` (int) CONTINUA achando a linha —
+ * SQLite aplica afinidade TEXT ao literal antes de comparar contra coluna TEXT
+ * (testado: INSERT com int PHP vira '64635' guardado, WHERE numero=? com bind int
+ * acha a mesma linha). Grep confirmado (2026-08-17) em todo o repo: nenhum ponto do
+ * painel ordena, soma ou faz CAST de `numero` como número — só igualdade e exibição
+ * (o front já trata como string: `String(pedAberto) === String(p.numero)`) — a troca
+ * é transparente.
+ *
+ * Idempotente pelo ESTADO REAL da coluna (via PRAGMA table_info), não por uma flag:
+ * se `numero` já é TEXT, no-op — cobre banco já migrado E banco novo (que a partir
+ * desta entrega já nasce TEXT, ver o CREATE em collector/clientes_db.py). Só executa
+ * a reconstrução pesada (RENAME + CREATE + COPY, ~70 mil linhas em produção) UMA vez
+ * por banco, na primeira escrita depois do deploy — chamadas seguintes leem a coluna
+ * já TEXT e voltam no PRAGMA, sem tocar em nada.
+ *
+ * Transação PRÓPRIA (beginTransaction/commit/rollBack), com rollback testado
+ * restaurando a tabela INTEGER original intacta em qualquer falha no meio do
+ * caminho — nunca perde uma linha nem deixa a tabela pela metade. Chamada de dentro
+ * de `_migrar_banco()`, que roda SEMPRE fora de qualquer transação do chamador (mesma
+ * regra das outras migrações deste arquivo) — ela abre e fecha a SUA PRÓPRIA. */
+function _pedidos_numero_e_texto(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $tipo = null;
+    foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) {
+      if ($c['name'] === 'numero') { $tipo = strtoupper((string)$c['type']); break; }
+    }
+    if ($tipo === null) return $cache[$k] = false;      // tabela ainda não existe
+    if ($tipo === 'TEXT') return $cache[$k] = true;      // já migrado, ou banco novo
+
+    $colsNovas = ['numero', 'cliente_id', 'data_criacao', 'situacao', 'cancelado',
+      'forma_pagamento', 'forma_envio', 'valor_subtotal', 'valor_envio', 'valor_desconto',
+      'valor_total', 'cep', 'cidade', 'estado', 'cupom', 'utm_campaign', 'rastreamento',
+      'origem', 'updated_at', 'webhook_em', 'vendedor'];
+
+    $pdo->beginTransaction();
+    $pdo->exec("ALTER TABLE pedidos RENAME TO pedidos_migr_numero_texto");
+    $pdo->exec("CREATE TABLE pedidos (
+      numero          TEXT PRIMARY KEY,
+      cliente_id      INTEGER,
+      data_criacao    TEXT NOT NULL,
+      situacao        TEXT,
+      cancelado       INTEGER NOT NULL DEFAULT 0,
+      forma_pagamento TEXT,
+      forma_envio     TEXT,
+      valor_subtotal  REAL,
+      valor_envio     REAL,
+      valor_desconto  REAL,
+      valor_total     REAL,
+      cep             TEXT,
+      cidade          TEXT,
+      estado          TEXT,
+      cupom           TEXT,
+      utm_campaign    TEXT,
+      rastreamento    TEXT,
+      origem          TEXT NOT NULL DEFAULT 'seed',
+      updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
+      webhook_em      TEXT,
+      vendedor        TEXT
+    )");
+    $colsVelhas = [];
+    foreach ($pdo->query("PRAGMA table_info(pedidos_migr_numero_texto)") as $c) $colsVelhas[] = $c['name'];
+    $usar = array_values(array_intersect($colsNovas, $colsVelhas));
+    $listaCols = implode(', ', $usar);
+    $pdo->exec("INSERT INTO pedidos ($listaCols) SELECT $listaCols FROM pedidos_migr_numero_texto");
+    $pdo->exec("DROP TABLE pedidos_migr_numero_texto");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_cliente   ON pedidos(cliente_id)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_data      ON pedidos(data_criacao)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_cancelado ON pedidos(cancelado)");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id)");
+    $pdo->commit();
+    if (function_exists('audit')) {
+      audit('migracao_pedidos_numero_texto', null, 'numero: INTEGER PK -> TEXT PK (plano 232)');
+    }
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    if ($pdo->inTransaction()) { try { $pdo->rollBack(); } catch (Throwable $e2) {} }
+    if (function_exists('audit')) {
+      audit('migracao_pedidos_numero_texto_falhou', null, substr($e->getMessage(), 0, 200));
+    }
     return $cache[$k] = false;
   }
 }
@@ -561,4 +685,166 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
     $pdo->rollBack();
     throw $e;   // a borda (web/api/webhook_loja_pedido.php) já loga e responde 500
   }
+}
+
+/* ============================================================================
+ * Bling — vendas de loja física (Plano 232). Espelho de
+ * `upsert_bling_pedidos()` em collector/clientes_db.py — mudou lá, mude aqui.
+ * ========================================================================== */
+
+/* Namespace de cliente novo: NÃO usa o formato 'bling-<id>' que o plano original
+ * descreveu. `clientes.id` é INTEGER PRIMARY KEY (alias de rowid, a MESMA restrição
+ * de `pedidos.numero` antes da migração acima) e pontos FORA do escopo deste
+ * executor assumem id numérico puro — em particular o próprio `?ficha=<id>` deste
+ * arquivo, que valida com `preg_match('/^[1-9]\d*$/', ...)` (linha ~135), e
+ * web/app-gestao.js. Trocar `clientes.id` para TEXT exigiria a MESMA cirurgia de
+ * tabela feita em `pedidos` acima, com raio de impacto MAIOR (id é referenciado por
+ * muito mais lugares) — e quebraria a ficha do vendedor (o próprio caso de uso deste
+ * plano) para cliente só-Bling. Um deslocamento numérico grande resolve a colisão
+ * sem tocar em nenhum desses lugares. Reportado como desvio no relato final do
+ * plano 232. */
+const BLING_ID_CLIENTE_OFFSET = 900000000;
+
+/* Regra central do operador (17/08/2026): numeroLoja preenchido = compra do site (a
+ * LI empurra pro Bling) — não conta como venda física. `loja.id` checado também,
+ * redundante de propósito. */
+function _bling_pedido_e_da_loja(array $p): bool {
+  $numeroLoja = $p['numeroLoja'] ?? null;
+  if ($numeroLoja !== null && $numeroLoja !== '' && $numeroLoja !== 0 && $numeroLoja !== '0') return true;
+  $loja = $p['loja'] ?? [];
+  $lojaId = is_array($loja) ? ($loja['id'] ?? null) : null;
+  return $lojaId && $lojaId !== '0';
+}
+
+/* id 12 é o padrão Bling p/ "Cancelado" (confirmado 17/08/2026), mas mapeia também
+ * por `valor`/`nome` textual — mais robusto se a conta tiver situação customizada. */
+function _bling_situacao_cancelada($situacao): bool {
+  if (is_array($situacao)) {
+    if (($situacao['id'] ?? null) == 12) return true;
+    $valor = $situacao['valor'] ?? $situacao['nome'] ?? '';
+    return stripos((string)$valor, 'ancelad') !== false;
+  }
+  return stripos((string)$situacao, 'ancelad') !== false;
+}
+
+/* Casa por CPF/CNPJ primeiro, depois por e-mail (Plano 232, decisão 1) — NUNCA
+ * duplica pessoa que já existe na base. Dígitos-only nos dois lados: o cpf/cnpj do
+ * seed da LI pode vir formatado ('123.456.789-00'), o do Bling também não é
+ * garantido vir limpo. */
+function _achar_cliente_bling(PDO $pdo, array $contato): ?int {
+  $doc = preg_replace('/\D/', '', (string)($contato['numeroDocumento'] ?? ''));
+  if ($doc !== '') {
+    $st = $pdo->prepare("
+      SELECT id FROM clientes
+      WHERE REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(cpf,''),'.',''),'-',''),'/',''),' ','') = :doc
+         OR REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(cnpj,''),'.',''),'-',''),'/',''),' ','') = :doc
+      LIMIT 1
+    ");
+    $st->execute([':doc' => $doc]);
+    $id = $st->fetchColumn();
+    if ($id !== false) return (int)$id;
+  }
+  $email = trim((string)($contato['email'] ?? ''));
+  if ($email !== '') {
+    $st = $pdo->prepare("SELECT id FROM clientes WHERE email = ? LIMIT 1");
+    $st->execute([$email]);
+    $id = $st->fetchColumn();
+    if ($id !== false) return (int)$id;
+  }
+  return null;
+}
+
+/* Upsert de um LOTE de pedidos de venda do Bling (shape ~ GET /pedidos/vendas/{id}:
+ * numero, numeroLoja, loja{id}, contato{id,nome,numeroDocumento,email}, itens[],
+ * situacao{id,valor}, vendedor{id}, total; mais a chave `vendedorNome` — NÃO nativa
+ * do Bling, acrescentada pelo CHAMADOR depois de resolver id->nome via
+ * $CFG['BLING_VENDEDORES'] ou GET /vendedores, porque o detalhe do pedido só traz o
+ * id do vendedor). Usada pelos DOIS caminhos de escrita do Bling —
+ * web/api/webhook_bling.php (lote de 1) e web/api/bling_import.php (lote do
+ * backfill, até 100) — e por bling_backfill.py --local É a versão Python
+ * (upsert_bling_pedidos) que grava direto no sqlite, sem passar por aqui.
+ *
+ * Chama `_migrar_banco()` ANTES de abrir a transação (mesma regra das outras duas
+ * funções de escrita deste arquivo — ALTER/CREATE dentro de uma transação que
+ * depois sofre rollback por outro motivo deixaria o cache `static` mentindo). Um
+ * item ruim no meio do lote NÃO derruba os outros (mesmo idioma do webhook de
+ * produto): erro de VALIDAÇÃO conta como ignorado; erro de BANCO sobe e a borda
+ * responde 500 (o Bling/backfill re-tenta o lote). */
+function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
+  _migrar_banco($pdo);
+
+  $upsert = $ignoradosLoja = $ignoradosInvalido = $clientesNovos = 0;
+  $pdo->beginTransaction();
+  try {
+    foreach ($pedidos as $p) {
+      if (!is_array($p) || empty($p['numero'])) { $ignoradosInvalido++; continue; }
+      if (_bling_pedido_e_da_loja($p)) { $ignoradosLoja++; continue; }
+
+      $numero = 'B' . (int)$p['numero'];
+      $contato = $p['contato'] ?? [];
+      $clienteId = is_array($contato) ? _achar_cliente_bling($pdo, $contato) : null;
+
+      if ($clienteId === null && is_array($contato) && !empty($contato['id'])) {
+        $clienteId = BLING_ID_CLIENTE_OFFSET + (int)$contato['id'];
+        $pdo->prepare("
+          INSERT INTO clientes (id, nome, email, cpf, origem, updated_at)
+          VALUES (?,?,?,?, 'bling', datetime('now'))
+          ON CONFLICT(id) DO UPDATE SET
+            nome=COALESCE(excluded.nome, nome), email=COALESCE(excluded.email, email),
+            cpf=COALESCE(excluded.cpf, cpf), updated_at=datetime('now')
+        ")->execute([$clienteId, $contato['nome'] ?? null, $contato['email'] ?? null,
+                     $contato['numeroDocumento'] ?? null]);
+        $clientesNovos++;
+      } elseif ($clienteId !== null) {
+        $pdo->prepare("
+          UPDATE clientes SET nome=COALESCE(?, nome), email=COALESCE(?, email),
+            updated_at=datetime('now') WHERE id=?
+        ")->execute([$contato['nome'] ?? null, $contato['email'] ?? null, $clienteId]);
+      }
+
+      $situacao = $p['situacao'] ?? null;
+      $situTexto = is_array($situacao) ? ($situacao['valor'] ?? $situacao['nome'] ?? null) : $situacao;
+      $cancelado = _bling_situacao_cancelada($situacao) ? 1 : 0;
+      $vendedor = $p['vendedor'] ?? [];
+      $vendedorNome = $p['vendedorNome'] ?? (is_array($vendedor) ? ($vendedor['nome'] ?? null) : null);
+      // `pedidos.data_criacao` é NOT NULL — sem fallback, um pedido raro sem nenhuma
+      // das três variantes de data derrubaria o LOTE inteiro com erro de banco (e o
+      // webhook responderia 500, que é o que faz o Bling desativar o cadastro).
+      $dataCriacao = $p['data'] ?? $p['dataSaida'] ?? $p['dataCriacao'] ?? gmdate('Y-m-d\TH:i:s');
+
+      $pdo->prepare("
+        INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
+          valor_total, vendedor, origem, updated_at)
+        VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'))
+        ON CONFLICT(numero) DO UPDATE SET
+          cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
+          situacao=excluded.situacao, cancelado=excluded.cancelado,
+          valor_total=excluded.valor_total, vendedor=excluded.vendedor,
+          origem='bling', updated_at=datetime('now')
+      ")->execute([$numero, $clienteId, $dataCriacao, $situTexto, $cancelado,
+                   $p['total'] ?? null, $vendedorNome]);
+
+      $itens = $p['itens'] ?? null;
+      if (is_array($itens)) {
+        $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$numero]);
+        $insIt = $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
+        foreach ($itens as $it) {
+          if (!is_array($it)) continue;
+          $insIt->execute([
+            $numero,
+            $it['codigo'] ?? $it['sku'] ?? null,
+            $it['descricao'] ?? $it['nome'] ?? null,
+            (float)($it['quantidade'] ?? 0),
+          ]);
+        }
+      }
+      $upsert++;
+    }
+    $pdo->commit();
+  } catch (Throwable $e) {
+    $pdo->rollBack();
+    throw $e;   // a borda (webhook_bling.php / bling_import.php) loga e responde 500
+  }
+  return ['upsert' => $upsert, 'ignorados_loja' => $ignoradosLoja,
+          'ignorados_invalido' => $ignoradosInvalido, 'clientes_novos' => $clientesNovos];
 }
