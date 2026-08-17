@@ -223,11 +223,47 @@ def get_pedido_venda_detalhe(pedido_id: int) -> dict:
 CAMPOS_MINIMOS_DETALHE = ("numero", "itens", "contato", "situacao")
 
 
+def trocar_authorization_code(code: str) -> dict:
+    """Troca um authorization code (colado do redirect do portal Bling) por um par
+    novo de tokens e salva em bling_token.json. Necessário quando o refresh_token
+    venceu/rotacionou fora daqui e o refresh devolve invalid_grant (aconteceu em
+    17/08/2026 — o token do arquivo era de semanas antes). Uso:
+        uv run bling_api.py --auth <code>
+    O code expira em ~1 minuto: gere e cole na sequência."""
+    if not CLIENT_ID or not CLIENT_SECRET:
+        raise BlingError("BLING_CLIENT_ID/BLING_CLIENT_SECRET ausentes em collector/.env")
+    basic = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
+    resp = requests.post(
+        _TOKEN_URL,
+        headers={"Authorization": f"Basic {basic}",
+                 "Content-Type": "application/x-www-form-urlencoded",
+                 "Accept": "application/json"},
+        data={"grant_type": "authorization_code", "code": code},
+        timeout=_TIMEOUT,
+    )
+    if resp.status_code != 200:
+        raise BlingError(f"troca do authorization code falhou: HTTP {resp.status_code} — {resp.text[:300]}")
+    novo = resp.json()
+    if "access_token" not in novo or "refresh_token" not in novo:
+        raise BlingError(f"resposta sem access_token/refresh_token: {novo!r}")
+    _save_token(novo)
+    return novo
+
+
 if __name__ == "__main__":
     print("== Probe Bling v3 ==")
     print(f"   BLING_CLIENT_ID: {'definida' if CLIENT_ID else 'AUSENTE'} · "
           f"BLING_CLIENT_SECRET: {'definida' if CLIENT_SECRET else 'AUSENTE'} · "
           f"token: {'existe' if TOKEN_PATH.is_file() else 'AUSENTE'}")
+    if len(sys.argv) >= 2 and sys.argv[1] == "--auth":
+        if len(sys.argv) < 3:
+            print("   Uso: uv run bling_api.py --auth <authorization_code>")
+            print("   Gere o code autorizando o app no navegador (logado no Bling):")
+            print(f"     https://www.bling.com.br/Api/v3/oauth/authorize?response_type=code&client_id={CLIENT_ID or '<BLING_CLIENT_ID>'}&state=emaus232")
+            print("   O code aparece na URL de redirect (parâmetro ?code=...) e expira em ~1 min.")
+            raise SystemExit(1)
+        trocar_authorization_code(sys.argv[2])
+        print(f"   Token novo salvo em {TOKEN_PATH}.")
     try:
         vs = get_vendedores()
         print(f"   /vendedores: {len(vs)} vendedor(es)")
