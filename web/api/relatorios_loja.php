@@ -80,7 +80,11 @@ if ($tipo === 'vendas_por_data') {
            SUM(CASE WHEN NOT ($PAGO) THEN valor_total ELSE 0 END)          AS total_nfin,
            /* quantos pedidos do dia não têm valor de frete registrado. Vai no payload
               para a tela poder pôr '—' em vez de somar zero como se fosse um número. */
-           SUM(CASE WHEN valor_envio IS NULL THEN 1 ELSE 0 END)            AS sem_envio
+           SUM(CASE WHEN valor_envio IS NULL THEN 1 ELSE 0 END)            AS sem_envio,
+           /* Recorte OFF (Plano 237): quanto do finalizado do dia veio da loja física
+              (Bling) — subconjunto do total acima, não uma soma à parte. */
+           SUM(CASE WHEN $PAGO AND origem = 'bling' THEN 1 ELSE 0 END)          AS off_pedidos,
+           SUM(CASE WHEN $PAGO AND origem = 'bling' THEN valor_total ELSE 0 END) AS off_receita
       FROM pedidos
      WHERE substr(data_criacao,1,10) >= :de AND substr(data_criacao,1,10) <= :ate
      GROUP BY dia ORDER BY dia");
@@ -101,7 +105,11 @@ if ($tipo === 'resumo') {
            SUM(CASE WHEN NOT ($PAGO) THEN 1 ELSE 0 END)                 AS nao_fin,
            SUM(CASE WHEN NOT ($PAGO) THEN valor_total ELSE 0 END)       AS total_nfin,
            COUNT(DISTINCT CASE WHEN $PAGO THEN cliente_id END)          AS clientes,
-           SUM(CASE WHEN valor_envio IS NULL THEN 1 ELSE 0 END)         AS sem_envio
+           SUM(CASE WHEN valor_envio IS NULL THEN 1 ELSE 0 END)         AS sem_envio,
+           /* Recorte OFF (Plano 237): quanto do finalizado do período veio da loja
+              física (Bling) — subconjunto do total acima, não uma soma à parte. */
+           SUM(CASE WHEN $PAGO AND origem = 'bling' THEN 1 ELSE 0 END)          AS off_pedidos,
+           SUM(CASE WHEN $PAGO AND origem = 'bling' THEN valor_total ELSE 0 END) AS off_receita
       FROM pedidos
      WHERE substr(data_criacao,1,10) >= :de AND substr(data_criacao,1,10) <= :ate");
   $bind($st); $st->execute();
