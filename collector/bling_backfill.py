@@ -24,6 +24,7 @@ import json
 import os
 import sys
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import bling_api
@@ -75,6 +76,21 @@ def _valida_formato_primeiro(pedido: dict) -> None:
             f"Chaves recebidas: {sorted(pedido.keys())}")
 
 
+def _janelas(de: str | None, ate: str | None):
+    """Fatia [de, ate] em janelas de <=360 dias: a API recusa filtro de data maior
+    que 366 dias ("Período do filtro é maior que o permitido", medido 17/08/2026 no
+    1º backfill real). Sem --de assume 2014-01-01 (a loja não é mais velha que
+    isso); sem --ate, hoje. Janelas contíguas, sem sobreposição (o upsert é
+    idempotente de qualquer forma, mas duplicar janela é gastar rate limit)."""
+    ini = date.fromisoformat(de) if de else date(2014, 1, 1)
+    fim = date.fromisoformat(ate) if ate else date.today()
+    passo = timedelta(days=360)
+    while ini <= fim:
+        corte = min(ini + passo, fim)
+        yield ini.isoformat(), corte.isoformat()
+        ini = corte + timedelta(days=1)
+
+
 def _coletar_pedidos(*, de: str | None, ate: str | None, nomes_vendedores: list[str],
                       log=print) -> list[dict]:
     """Busca TODOS os pedidos de venda dos vendedores informados, no período, com
@@ -87,25 +103,30 @@ def _coletar_pedidos(*, de: str | None, ate: str | None, nomes_vendedores: list[
     log(f"  bling: vendedores resolvidos: {ids}")
 
     out: list[dict] = []
+    vistos: set[int] = set()   # dedupe entre janelas — nunca buscar o mesmo detalhe 2x
     validado = False
     for nome, vid in ids.items():
-        resumos = list(bling_api.paginar_pedidos_vendas(id_vendedor=vid, data_inicial=de, data_final=ate))
-        log(f"  bling: {nome}: {len(resumos)} pedido(s) no resumo (antes do filtro numeroLoja)")
-        for resumo in resumos:
-            pid = resumo.get("id") or resumo.get("numero")
-            if not pid:
+        for jan_de, jan_ate in _janelas(de, ate):
+            resumos = list(bling_api.paginar_pedidos_vendas(id_vendedor=vid, data_inicial=jan_de, data_final=jan_ate))
+            if not resumos:
                 continue
-            detalhe = bling_api.get_pedido_venda_detalhe(int(pid))
-            if not validado:
-                _valida_formato_primeiro(detalhe)
-                validado = True
-            if clientes_db._bling_pedido_e_da_loja(detalhe):
-                continue   # numeroLoja preenchido -> é da Loja Integrada, não conta
-            detalhe["vendedorNome"] = nome
-            v = detalhe.setdefault("vendedor", {})
-            if isinstance(v, dict):
-                v.setdefault("id", vid)
-            out.append(detalhe)
+            log(f"  bling: {nome} · {jan_de}..{jan_ate}: {len(resumos)} pedido(s) no resumo (antes do filtro numeroLoja)")
+            for resumo in resumos:
+                pid = resumo.get("id") or resumo.get("numero")
+                if not pid or int(pid) in vistos:
+                    continue
+                vistos.add(int(pid))
+                detalhe = bling_api.get_pedido_venda_detalhe(int(pid))
+                if not validado:
+                    _valida_formato_primeiro(detalhe)
+                    validado = True
+                if clientes_db._bling_pedido_e_da_loja(detalhe):
+                    continue   # numeroLoja preenchido -> é da Loja Integrada, não conta
+                detalhe["vendedorNome"] = nome
+                v = detalhe.setdefault("vendedor", {})
+                if isinstance(v, dict):
+                    v.setdefault("id", vid)
+                out.append(detalhe)
     return out
 
 
