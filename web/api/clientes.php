@@ -36,7 +36,8 @@ $pedidosDe = (int) ($_GET['pedidos_de'] ?? 0);
 if ($pedidosDe > 0) {
   $st = $pdo->prepare("
     SELECT numero, data_criacao, situacao, cancelado, forma_pagamento, forma_envio,
-           valor_total, cidade, estado, cupom, utm_campaign, rastreamento
+           valor_total, cidade, estado, cupom, utm_campaign, rastreamento,
+           vendedor, origem
     FROM pedidos WHERE cliente_id = :cid ORDER BY data_criacao DESC
   ");
   $st->bindValue(':cid', $pedidosDe, PDO::PARAM_INT);
@@ -122,16 +123,17 @@ if (!empty($_GET['locais'])) {
    viajariam para 50 clientes por página, em toda tela, mesmo sem ninguém abrir
    ficha nenhuma. Dado pessoal se busca quando se vai usar.
 
-   Papel: só admin/loja podem ver — mesma regra que já valia para o ícone que
-   abria o cliente na Loja Integrada (era `podeLinkLI`, app-gestao.js:733).
-   Checar aqui é obrigatório: o front já esconde o botão, mas controle só no
-   front não é controle.
+   Papel: admin/loja (mesma regra que já valia para o ícone que abria o cliente na
+   Loja Integrada, era `podeLinkLI`, app-gestao.js:733) e — desde o Plano 232 —
+   `vendedor`: é ele quem usa o botão de WhatsApp da ficha para chamar quem comprou
+   na loja física. Checar aqui é obrigatório: o front já esconde o botão, mas
+   controle só no front não é controle.
 
    Sem :de/:ate de propósito — a ficha é o histórico COMPLETO do cliente, mesmo
    idioma do modo `pedidos_de` acima (linha 33): é o mesmo "história inteira,
    não a janela filtrada" que aquele bloco já documenta. */
 if (isset($_GET['ficha'])) {
-  if (!in_array($u['role'], ['admin', 'loja'], true)) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+  if (!in_array($u['role'], ['admin', 'loja', 'vendedor'], true)) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
   if (!preg_match('/^[1-9]\d*$/', (string)$_GET['ficha'])) { http_response_code(400); exit('{"ok":false,"error":"id invalido"}'); }
   $fichaId = (int) $_GET['ficha'];
   $minPecasFicha = ATACADO_MIN_PECAS_PEDIDO;   // constante -> variável: só variável interpola em string com aspas duplas
@@ -342,7 +344,25 @@ $n = ($recorte === 'top20') ? 20
 $PUBLICOS = ['todos', 'varejo', 'atacado'];
 $publico = in_array($_GET['publico'] ?? '', $PUBLICOS, true) ? $_GET['publico'] : 'todos';
 
+/* Plano 232 — "Vendas OFF": canal é dimensão INDEPENDENTE, mesmo idioma de `publico`
+   acima. `origem='bling'` é como o banco distingue venda de loja física (vendedor
+   lança no Bling) de venda do site (LI) — ver web/inc/clientes_db.php, upsert Bling.
+   Whitelist -> seguro interpolar direto no SQL (mesmo padrão de $minPecas/$n),
+   sem precisar de bind repetido nas 4 CTEs abaixo. */
+$CANAIS = ['todos', 'site', 'off'];
+$canal = in_array($_GET['canal'] ?? '', $CANAIS, true) ? $_GET['canal'] : 'todos';
+$canalSql = $canal === 'off' ? " AND p.origem = 'bling' "
+          : ($canal === 'site' ? " AND p.origem != 'bling' " : "");
+
+/* `vendedor` filtra por QUEM vendeu (só populada em pedidos origem='bling' — ver
+   upsert). Texto livre (nome como está no Bling), então sempre por bind, nunca
+   interpolado — mesmo tratamento de `:cidade`/`:busca` no resto do arquivo. */
+$vendedorParam = trim((string)($_GET['vendedor'] ?? ''));
+$vendedorParam = $vendedorParam !== '' ? $vendedorParam : null;
+$vendedorSql = $vendedorParam !== null ? " AND p.vendedor = :vendedor " : "";
+
 $params = [':de' => $de, ':ate' => $ate];
+if ($vendedorParam !== null) $params[':vendedor'] = $vendedorParam;
 
 /* Constante -> variável porque o SQL abaixo mora em strings com aspas duplas, e o PHP
    interpola VARIÁVEL mas não CONSTANTE. Com `$minPecas` o predicado sai legível em
@@ -379,6 +399,7 @@ WITH agg AS (
   WHERE p.cancelado = 0
     AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
     AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+    $canalSql $vendedorSql
   GROUP BY p.cliente_id
 ),
 /* Plano 184 — o maior PEDIDO de cada cliente, em peças.
@@ -394,6 +415,7 @@ pecas AS (
     WHERE p.cancelado = 0
       AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
       AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+      $canalSql $vendedorSql
     GROUP BY p.numero
   ) AS por_pedido
   GROUP BY por_pedido.cliente_id
@@ -410,6 +432,7 @@ pagos AS (
   WHERE " . str_replace(['cancelado', 'situacao'], ['p.cancelado', 'p.situacao'], PEDIDO_PAGO_SQL) . "
     AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
     AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+    $canalSql $vendedorSql
   GROUP BY p.cliente_id
 ),
 /* Plano 228 — DECISÃO DO OPERADOR (2026-08-13): o card PEDIDOS passa a contar TUDO,
@@ -430,6 +453,7 @@ brutos AS (
   FROM pedidos p
   WHERE (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
     AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+    $canalSql $vendedorSql
   GROUP BY p.cliente_id
 )
 ";
@@ -501,6 +525,35 @@ if ($ufLista !== null || $cidadeLista !== null) {
  *    period-filtered, então a combinação sempre foi incoerente, não é regressão. */
 $filtraLista = ($de !== null || $ate !== null) && $busca === '' && !$inativoOnly;
 if ($filtraLista) $whereExtra .= " AND agg.cid IS NOT NULL ";
+
+/* Plano 232 — canal/vendedor SEMPRE restringem quem aparece na lista, diferente do
+   período acima: período é uma janela solta que busca/inativo têm motivo pra
+   ignorar (ver o comentário do Plano 160 acima); canal é a escolha explícita do
+   filtro "Vendas OFF" — filtrar por nome DENTRO da loja física continua sendo
+   "só quem comprou na loja física", nunca vira "todo mundo". `agg` já carrega
+   $canalSql/$vendedorSql na própria WHERE (acima), então isto só decide quem
+   aparece quando o cliente não tem NENHUM pedido que bata com o canal/vendedor. */
+if ($canal !== 'todos' || $vendedorParam !== null) $whereExtra .= " AND agg.cid IS NOT NULL ";
+
+/* Plano 232 — letra=A..Z filtra pelo primeiro caractere do nome, dobrando acento
+   (À/Á/Â/Ã->A etc.) porque o operador pensa em "os clientes com A", não em
+   variação diacrítica. Mapa fixo -> só bind de char único, nunca concatenado. */
+$LETRA_ACENTOS = [
+  'A' => ['A', 'a', 'À', 'à', 'Á', 'á', 'Â', 'â', 'Ã', 'ã'],
+  'E' => ['E', 'e', 'É', 'é', 'Ê', 'ê'],
+  'I' => ['I', 'i', 'Í', 'í'],
+  'O' => ['O', 'o', 'Ó', 'ó', 'Ô', 'ô', 'Õ', 'õ'],
+  'U' => ['U', 'u', 'Ú', 'ú'],
+  'C' => ['C', 'c', 'Ç', 'ç'],
+];
+$letraParam = strtoupper((string)($_GET['letra'] ?? ''));
+$letraParam = preg_match('/^[A-Z]$/', $letraParam) ? $letraParam : null;
+if ($letraParam !== null) {
+  $alts = $LETRA_ACENTOS[$letraParam] ?? [$letraParam, strtolower($letraParam)];
+  $ph = [];
+  foreach ($alts as $i => $ch) { $k = ":letra{$i}"; $ph[] = $k; $params[$k] = $ch; }
+  $whereExtra .= " AND SUBSTR(c.nome, 1, 1) IN (" . implode(',', $ph) . ") ";
+}
 
 /* `brutos` é 1 linha por cliente (GROUP BY cliente_id), então o LEFT JOIN não
    duplica linha nenhuma — o COUNT(*) da linha 475 e a paginação seguem intactos. */
