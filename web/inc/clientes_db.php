@@ -368,7 +368,11 @@ function _pedidos_numero_e_texto(PDO $pdo): bool {
     $pdo->exec("CREATE TABLE pedidos (
       numero          TEXT PRIMARY KEY,
       cliente_id      INTEGER,
-      data_criacao    TEXT NOT NULL,
+      data_criacao    TEXT,           -- SEM NOT NULL de propósito: o webhook da LI sempre
+                                      -- pôde gravar NULL aqui (payload sem data_criacao,
+                                      -- linha ~601) e uma produção com linha NULL herdada
+                                      -- derrubaria a própria migração no INSERT..SELECT.
+                                      -- Pego por deploy/test-webhook-ordem.php em 17/08.
       situacao        TEXT,
       cancelado       INTEGER NOT NULL DEFAULT 0,
       forma_pagamento TEXT,

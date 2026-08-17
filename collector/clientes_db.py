@@ -231,7 +231,9 @@ def migrar_numero_texto(conn: sqlite3.Connection) -> bool:
             CREATE TABLE pedidos (
               numero          TEXT PRIMARY KEY,
               cliente_id      INTEGER,
-              data_criacao    TEXT NOT NULL,
+              data_criacao    TEXT,  -- sem NOT NULL: espelho da migração PHP — o webhook
+                                     -- da LI sempre pôde gravar NULL e uma linha NULL
+                                     -- herdada derrubaria o INSERT..SELECT da migração
               situacao        TEXT,
               cancelado       INTEGER NOT NULL DEFAULT 0,
               forma_pagamento TEXT,
