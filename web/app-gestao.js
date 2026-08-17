@@ -83,6 +83,65 @@ function waLink(tel) {
   return 'https://wa.me/55' + d;
 }
 
+/* ---------- Plano 236: rastreio de "quem já chamou" (api/contatos.php) ----------
+   As mesmas 3 telas (Clientes & Vendas, Sugestões de WhatsApp, Leads) usam estes
+   helpers — telas próprias, backend único. */
+const CONTATOS_TELAS = ['clientes', 'sugestoes', 'leads'];
+
+/* Grava o contato ANTES do link abrir, sem bloquear a navegação: keepalive:true
+   faz o POST sobreviver mesmo que o clique já tenha saído da página pro wa.me, e
+   nunca há preventDefault no <a> — o link continua abrindo normal mesmo se este
+   fetch falhar (é telemetria de coordenação entre vendedores, não o contato em si). */
+function registrarContatoWhatsapp({ cliente_id, cliente_nome, telefone, tela }) {
+  fetch('api/contatos.php', {
+    method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      action: 'registrar', cliente_id: String(cliente_id),
+      cliente_nome: cliente_nome || null, telefone: telefone || null,
+      tela: CONTATOS_TELAS.includes(tela) ? tela : 'clientes', csrf: window.__CSRF,
+    }),
+  }).catch(() => {});
+}
+
+/* Busca em LOTE quem já chamou os ids pedidos — usada pelos chips de linha (1
+   chamada por página desenhada, nunca 1 por linha) e pela ficha modal (1 id só). */
+async function carregarStatusContato(ids) {
+  const uniq = [...new Set((ids || []).map((v) => String(v)).filter(Boolean))];
+  if (!uniq.length) return {};
+  const j = await fetch('api/contatos.php?status=1&ids=' + uniq.join(','), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  return (j && j.ok) ? j.status : {};
+}
+
+// Rótulo curto pros chips/filtros — nomes reais do Bling (plano 236).
+const VENDEDOR_CURTO = { 'Alan Vinicius Pereira Silva': 'Alan', 'Larissa Cardozo': 'Larissa' };
+function vendCurto(nome) { return VENDEDOR_CURTO[nome] || String(nome || '').split(' ')[0] || (nome || '—'); }
+
+// Chip por linha nas 3 listas: "Alan ✓"/"Larissa ✓" por vendedor que já chamou este cliente.
+function chipsContatoHtml(status, clienteId) {
+  const arr = (status && status[String(clienteId)]) || [];
+  if (!arr.length) return '';
+  return arr.map((s) => gesTag(vendCurto(s.vendedor_nome) + ' ✓', C.green)).join(' ');
+}
+
+/* Aviso da ficha modal: "✅ Você já chamou" quando o LOGADO está na lista; destaque
+   "⚠️ Já chamado por <Nome>" quando é OUTRO vendedor — é o aviso que evita os dois
+   chamarem a mesma pessoa. `window.__USER.name` já é injetado por nav_script()
+   (inc/guard.php) em toda página de Gestão — não precisou de variável nova. */
+function contatoStatusHtml(arr) {
+  if (!arr || !arr.length) return '';
+  const meuNome = (window.__USER && window.__USER.name) || '';
+  const minha = arr.find((s) => s.vendedor_nome === meuNome);
+  const outros = arr.filter((s) => s.vendedor_nome !== meuNome);
+  const partes = [];
+  if (minha) partes.push(`<p class="text-[12px] text-emerald-400 mt-2">✅ Você já chamou (${dmy(minha.primeiro_em)})</p>`);
+  if (outros.length) {
+    const nomes = outros.map((s) => `${esc(vendCurto(s.vendedor_nome))} em ${dmy(s.primeiro_em)}`).join(', ');
+    partes.push(`<p class="text-[12px] text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 mt-2">⚠️ Já chamado por ${nomes}</p>`);
+  }
+  return partes.join('');
+}
+
 let CLI_FICHA_ESC_HANDLER = null;   // listener de Esc do modal aberto — precisa ser removido ao fechar
 function fechaFichaCliente() {
   const el = $('cli-ficha-modal');
@@ -120,7 +179,7 @@ function fichaClienteHtml(c) {
     </div>
     <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-line">
       ${wa
-        ? `<a href="${wa}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>`
+        ? `<a href="${wa}" id="cli-ficha-wa" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>`
         : `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed" title="sem telefone cadastrado"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp indisponível</span>`}
       ${/* Plano 228: o botão "E-mail" (mailto:) saiu a pedido do operador — ninguém
             atende cliente por e-mail aqui, o canal é WhatsApp. O endereço continua
@@ -128,15 +187,17 @@ function fichaClienteHtml(c) {
       ${c.telefone
         ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
         : ''}
-    </div>`;
+    </div>
+    <div id="cli-ficha-contato-status"></div>`;
 }
 
 /* Abre a ficha do cliente `id` num modal (fecha com ✕, clique no fundo ou Esc —
    nunca alert()/confirm()). Chamada pelo ícone da tabela (Passo 4) e, nos
    próximos planos, pelas abas de Sugestões/Leads. */
-async function abreFichaCliente(id) {
+async function abreFichaCliente(id, tela) {
   const cid = Number(id);
   if (!cid) return;
+  tela = CONTATOS_TELAS.includes(tela) ? tela : 'clientes';   // qual tela pediu a ficha (Plano 236, registro do clique de WhatsApp)
   fechaFichaCliente();   // não empilha modal se já tinha um aberto
   const shell = document.createElement('div');
   shell.id = 'cli-ficha-modal';
@@ -170,6 +231,17 @@ async function abreFichaCliente(id) {
   const copiar = $('cli-ficha-copiar');
   if (copiar) copiar.addEventListener('click', () => {
     (navigator.clipboard?.writeText(copiar.dataset.tel) || Promise.reject()).then(() => flash(copiar, true)).catch(() => {});
+  });
+  // Plano 236: grava o contato ao clicar no WhatsApp da ficha — sem preventDefault, o link abre normal.
+  const waBtn = $('cli-ficha-wa');
+  if (waBtn) waBtn.addEventListener('click', () => {
+    registrarContatoWhatsapp({ cliente_id: cid, cliente_nome: c.nome, telefone: c.telefone, tela });
+  });
+  // Estado de quem já chamou — busca à parte, não atrasa a ficha em si.
+  carregarStatusContato([cid]).then((status) => {
+    const st = $('cli-ficha-contato-status');
+    if (!st) return;   // modal fechado (ou trocado) enquanto a busca corria
+    st.innerHTML = contatoStatusHtml(status[String(cid)] || []);
   });
 }
 
@@ -412,6 +484,16 @@ let LOC_ABERTO = false;
 let CLI_UF = null;          // filtro geográfico aplicado À LISTA
 let CLI_CIDADE = null;
 
+/* Plano 236 — "Vendas OFF" (loja física, Bling): canal é dimensão INDEPENDENTE de
+   Público/Inativo, mesmo idioma do backend (api/clientes.php). Com canal='off',
+   `CLI_VENDEDOR` filtra por quem vendeu — nomes fixos porque o endpoint de lista
+   não devolve um catálogo de vendedores (só os dois hoje: Alan e Larissa). */
+let CLI_CANAL = 'todos';    // 'todos' | 'site' | 'off'
+let CLI_VENDEDOR = null;    // nome exato do Bling — só tem efeito com canal='off'
+const VENDEDORES_OFF = ['Larissa Cardozo', 'Alan Vinicius Pereira Silva'];
+let CLI_LETRA = null;       // 'A'..'Z' — faixa alfabética acima da tabela
+let CLI_STATUS = {};        // cliente_id (string) -> [{vendedor_nome,primeiro_em}], batch por página (Plano 236)
+
 async function fetchClientes() {
   const seq = ++CLI_FETCH_SEQ;
   CLI_LOADING = true;
@@ -431,6 +513,9 @@ async function fetchClientes() {
   if (CLI_ATE) qs.set('ate', CLI_ATE);
   if (CLI_UF) qs.set('uf', CLI_UF);
   if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
+  if (CLI_CANAL !== 'todos') qs.set('canal', CLI_CANAL);          // Plano 236
+  if (CLI_CANAL === 'off' && CLI_VENDEDOR) qs.set('vendedor', CLI_VENDEDOR);
+  if (CLI_LETRA) qs.set('letra', CLI_LETRA);
   let j = null;
   try {
     const r = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' });
@@ -473,6 +558,8 @@ async function fetchClientes() {
     fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
   }
   drawClientesTable();
+  // Plano 236: 1 chamada batch de "quem já chamou" pra página inteira — nunca 1 por linha.
+  carregarStatusContato(CLI_ROWS.map((c) => c.cliente_id)).then((status) => { CLI_STATUS = status; drawClientesTable(); });
 }
 
 // Busca (e cacheia) os pedidos+itens de UM cliente — só quando o vendedor abre a linha.
@@ -508,6 +595,11 @@ async function fetchSugestoesDeCliente(cid) {
 // export. Monta uma vez; toda interação chama fetchClientes() (nunca filtra
 // localmente).
 function renderClientes() {
+  // Plano 236: filtros novos somem/resetam ao trocar de aba — mesmo idioma do
+  // CONT_FILTRO em renderContato(). Trocar de aba e voltar não deve carregar
+  // "Vendas OFF" ligado escondido atrás de um filtro que ninguém está vendo.
+  CLI_CANAL = 'todos'; CLI_VENDEDOR = null; CLI_LETRA = null;
+  chamReset('clientes');
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 mb-3">
       <div class="flex items-center gap-2 mb-2.5">
@@ -531,6 +623,7 @@ function renderClientes() {
       </summary>
       <div id="cli-locais" class="mt-3"></div>
     </details>
+    ${chamadosBlocoHtml('clientes')}
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-3">
         <i data-lucide="users" class="w-4 h-4 text-brand-blue"></i>
@@ -551,9 +644,18 @@ function renderClientes() {
           <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Atacado</button>
           <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Sem comprar há tempo</button>
         </div>
+        ${/* Plano 236 — canal é dimensão INDEPENDENTE do grupo Público acima, mesmo
+              padrão visual (glass + chips), mesmo idioma do backend (?canal=). */ ''}
+        <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Canal">
+          <button type="button" data-canal="todos" class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Todos</button>
+          <button type="button" data-canal="site"  class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Site</button>
+          <button type="button" data-canal="off"   class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Vendas OFF</button>
+        </div>
         <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[240px] min-h-11 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white outline-none focus:border-brand-blue">
         <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
       </div>
+      <div id="cli-vendedor-row" class="flex flex-wrap gap-1.5 mb-2 hidden"></div>
+      <div id="cli-letras" class="flex flex-wrap gap-1 mb-2"></div>
       <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
       <div id="cli-local-chip" class="mb-2"></div>
@@ -586,6 +688,18 @@ function renderClientes() {
   }));
   pintaCliFiltros();
 
+  // Plano 236 — canal (Todos/Site/Vendas OFF), mesmo idioma de reclicar-desliga do
+  // grupo Público acima. Trocar de canal para fora de "off" limpa o sub-filtro de vendedor.
+  document.querySelectorAll('.cli-canal').forEach((b) => b.addEventListener('click', () => {
+    const f = b.dataset.canal;
+    CLI_CANAL = (f === 'todos') ? 'todos' : ((CLI_CANAL === f) ? 'todos' : f);
+    if (CLI_CANAL !== 'off') CLI_VENDEDOR = null;
+    CLI_PAGE = 1; pintaCliCanal(); drawCliVendedor(); fetchClientes();
+  }));
+  pintaCliCanal();
+  drawCliVendedor();
+  drawCliLetras();
+
   const busca = $('cli-busca');
   busca.addEventListener('input', () => {
     clearTimeout(_cliBuscaTimer);
@@ -614,6 +728,7 @@ function renderClientes() {
      no `toggle` do <details>, na primeira abertura. A guarda LOC_SEQ do plano 207
      continua valendo dentro de carregaLocaisSeAberto(). */
   { const det = $('cli-locais-det'); if (det) det.addEventListener('toggle', carregaLocaisSeAberto); }
+  bindChamadosToggle('clientes');   // Plano 236
 }
 
 
@@ -637,9 +752,48 @@ function pintaCliFiltros() {
   if (CLI_PUBLICO === 'atacado') partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
   if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
+  if (CLI_CANAL === 'off')  partes.push('<b>Vendas OFF</b> = comprou na loja física (Bling)' + (CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : ''));
+  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = comprou pelo site (Loja Integrada)');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
+}
+
+// Plano 236 — chip do canal (mesmo idioma visual/pintura de pintaCliFiltros).
+function pintaCliCanal() {
+  document.querySelectorAll('.cli-canal').forEach((b) => {
+    const on = b.dataset.canal === CLI_CANAL;
+    b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
+    b.classList.toggle('font-medium', on);   b.classList.toggle('text-slate-400', !on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  pintaCliFiltros();   // a legenda depende de CLI_CANAL/CLI_VENDEDOR também
+}
+
+// Segundo nível de "Vendas OFF": Todos | <vendedor> | <vendedor> — só aparece com canal='off'.
+function drawCliVendedor() {
+  const wrap = $('cli-vendedor-row'); if (!wrap) return;
+  wrap.classList.toggle('hidden', CLI_CANAL !== 'off');
+  if (CLI_CANAL !== 'off') { wrap.innerHTML = ''; return; }
+  const chip = (v, rot, on) => `<button type="button" data-vend="${esc(v)}" class="cli-vend min-h-9 px-3 text-[13px] rounded-lg cursor-pointer ${on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 border border-line'}">${esc(rot)}</button>`;
+  wrap.innerHTML = chip('', 'Todos', !CLI_VENDEDOR)
+    + VENDEDORES_OFF.map((v) => chip(v, vendCurto(v), CLI_VENDEDOR === v)).join('');
+  wrap.querySelectorAll('.cli-vend').forEach((b) => b.addEventListener('click', () => {
+    CLI_VENDEDOR = b.dataset.vend || null;
+    CLI_PAGE = 1; drawCliVendedor(); pintaCliFiltros(); fetchClientes();
+  }));
+}
+
+// Faixa alfabética A–Z + "Todas", acima da tabela — combina com qualquer outro filtro/busca.
+const LETRAS_AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+function drawCliLetras() {
+  const el = $('cli-letras'); if (!el) return;
+  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cli-letra min-h-8 px-2.5 text-[12px] rounded-md cursor-pointer ${CLI_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
+  el.innerHTML = chip('', 'Todas') + LETRAS_AZ.map((l) => chip(l, l)).join('');
+  el.querySelectorAll('.cli-letra').forEach((b) => b.addEventListener('click', () => {
+    CLI_LETRA = b.dataset.letra || null;
+    CLI_PAGE = 1; drawCliLetras(); fetchClientes();
+  }));
 }
 
 /* Faixa de totais do recorte (plano 160). A aba se chama "Clientes & Vendas" e o
@@ -837,7 +991,7 @@ function drawClientesTable(estado) {
   if (CLI_LOADING && !CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
   if (!CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Nenhum cliente no filtro.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
 
-  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja');   // mesma regra que já valia para o link da LI
+  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja' || window.__ROLE === 'vendedor');   // Plano 236: vendedor precisa da ficha p/ chamar no WhatsApp — backend (api/clientes.php?ficha=) já libera esse papel
   // tipoTag/diasTxt agora são módulo (Plano 220) — mesma cópia usada pelo ranking "quem mais gastou".
   // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
@@ -863,8 +1017,9 @@ function drawClientesTable(estado) {
   const body = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
     const li = fichaDe(c);
+    const chip = chipsContatoHtml(CLI_STATUS, c.cliente_id);   // Plano 236: quem já chamou
     const main = `<tr class="cli-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-cid="${c.cliente_id}">
-      <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${li ? `<br>${li}` : ''}</div></td>
+      <td class="py-2 pr-4 text-white"><div class="min-w-0">${chevron(aberto)} ${esc(c.nome || '—')}${chip ? ` ${chip}` : ''}${li ? `<br>${li}` : ''}</div></td>
       <td class="py-2 pr-4">${tipoTag(c)}</td>
       <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
@@ -879,11 +1034,12 @@ function drawClientesTable(estado) {
   const cards = CLI_ROWS.map((c) => {
     const aberto = CLI_EXPANDED === c.cliente_id;
     const li = fichaDe(c);
+    const chip = chipsContatoHtml(CLI_STATUS, c.cliente_id);   // Plano 236: quem já chamou
     const card = `<div class="cli-row cursor-pointer rounded-xl border p-3 ${aberto ? 'border-brand-blue/40 bg-ink-700/20 rounded-b-none' : 'border-line'}" data-cid="${c.cliente_id}">
       <div class="flex items-start gap-2">
         <i data-lucide="chevron-right" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
         <div class="min-w-0 flex-1">
-          <div class="text-white break-words">${esc(c.nome || '—')}</div>
+          <div class="text-white break-words">${esc(c.nome || '—')}${chip ? ` ${chip}` : ''}</div>
           ${li}
           <div class="mt-1">${tipoTag(c)}</div>
         </div>
@@ -1001,7 +1157,7 @@ function pedidosDoClienteHtml(cid, pedExpandido) {
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
       <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i> ${esc(p.numero)}</td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
-      <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}</td>
+      <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}${p.origem === 'bling' ? ' ' + gesTag('OFF · ' + vendCurto(p.vendedor || '—'), C.violet) : ''}</td>
       <td class="py-1.5 text-slate-300 tnum whitespace-nowrap">${brl(p.valor_total)}</td></tr>`;
     if (!aberto) return main;
     return main + `<tr class="bg-ink-800/40"><td colspan="4" class="px-3 pb-2 pt-1">${itensDoPedidoHtml(p)}</td></tr>`;
@@ -1136,6 +1292,102 @@ async function exportClientesCSV() {
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
   btn.textContent = label; btn.disabled = false;
+}
+
+/* ============ "JÁ CHAMADOS" (Plano 236) ============
+   Sub-visão das 3 telas (Clientes & Vendas, Sugestões de WhatsApp, Leads): quem já
+   foi chamado no WhatsApp, com filtro por vendedor — Total/Alan/Larissa, DINÂMICO a
+   partir de `totais.por_vendedor` da resposta (nunca hardcode a lista de nomes).
+   Mesma fonte nas 3 telas (api/contatos.php?lista=1&tela=), só troca `tela`.
+   Estado por TELA num Map (`CHAM_STATE`) — mesmo motivo de CLI_* e CONT_* serem
+   estados separados (ver o comentário no topo do bloco de Sugestões/Leads): abrir
+   "Já chamados" em Clientes não pode vazar pra Leads nem o contrário. Nasce
+   FECHADA e só busca na primeira abertura — mesmo idioma de carregaLocaisSeAberto(). */
+const CHAM_STATE = new Map();   // tela -> { aberto, carregado, filtro, dados, seq }
+function chamGet(tela) {
+  let s = CHAM_STATE.get(tela);
+  if (!s) { s = { aberto: false, carregado: false, filtro: 'total', dados: null, seq: 0 }; CHAM_STATE.set(tela, s); }
+  return s;
+}
+function chamReset(tela) { CHAM_STATE.set(tela, { aberto: false, carregado: false, filtro: 'total', dados: null, seq: 0 }); }
+
+async function fetchChamados(tela, vendedor) {
+  const qs = new URLSearchParams({ lista: '1', tela });
+  if (vendedor && vendedor !== 'total') qs.set('vendedor', vendedor);
+  const j = await fetch('api/contatos.php?' + qs.toString(), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  return (j && j.ok) ? j : { clientes: [], totais: { total: 0, por_vendedor: {} } };
+}
+
+function carregaChamados(tela) {
+  const st = chamGet(tela);
+  const seq = ++st.seq;
+  fetchChamados(tela, st.filtro).then((dados) => {
+    if (seq !== st.seq) return;   // filtro mudou de novo antes desta resposta voltar
+    st.carregado = true; st.dados = dados;
+    drawChamados(tela);
+  });
+}
+
+// abre/fecha a seção — busca só na PRIMEIRA abertura (LOC_ABERTO/LOC_CARREGADO já fazem isso pra locais)
+function toggleChamados(tela) {
+  const st = chamGet(tela);
+  st.aberto = !st.aberto;
+  drawChamados(tela);
+  if (st.aberto && !st.carregado) carregaChamados(tela);
+}
+
+function drawChamados(tela) {
+  const btn = $('cham-btn-' + tela), box = $('cham-body-' + tela), rot = $('cham-rot-' + tela);
+  if (!btn || !box) return;
+  const st = chamGet(tela);
+  box.classList.toggle('hidden', !st.aberto);
+  btn.querySelector('.cham-chevron')?.classList.toggle('rotate-90', st.aberto);
+  if (rot) rot.textContent = st.dados ? `Já chamados (${nf(st.dados.totais.total)})` : 'Já chamados';
+  if (!st.aberto) return;
+  if (!st.dados) { box.innerHTML = '<p class="text-sm text-slate-500 py-2">Carregando…</p>'; return; }
+
+  const porVend = st.dados.totais.por_vendedor || {};
+  const chipsVend = [['total', `Total (${nf(st.dados.totais.total)})`]]
+    .concat(Object.keys(porVend).sort().map((nome) => [nome, `${esc(vendCurto(nome))} (${nf(porVend[nome])})`]));
+  const chipsHtml = chipsVend.map(([k, rotc]) => `<button type="button" data-cham-f="${esc(k)}"
+      class="cham-fil min-h-9 px-3 text-[13px] rounded-lg cursor-pointer ${st.filtro === k ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 border border-line'}">${rotc}</button>`).join('');
+
+  const clientes = st.dados.clientes || [];
+  const linhas = clientes.map((c) => `
+    <tr class="cham-row border-t border-line/60 cursor-pointer hover:bg-ink-700/30" data-cid="${esc(c.cliente_id)}">
+      <td class="py-2 pr-4 text-white">${esc(c.cliente_nome || c.cliente_id)}</td>
+      <td class="py-2 pr-4 text-slate-300">${esc(vendCurto(c.vendedor_nome))}</td>
+      <td class="py-2 text-slate-400 whitespace-nowrap">${dmy(c.criado_em)}</td></tr>`).join('');
+  const tabela = clientes.length
+    ? `<div class="overflow-x-auto"><table class="w-full text-sm mt-2"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Chamado por</th>
+        <th class="pb-2 font-medium">Quando</th></tr></thead><tbody>${linhas}</tbody></table></div>`
+    : '<p class="text-sm text-slate-500 py-2">Ninguém chamado ainda neste recorte.</p>';
+
+  box.innerHTML = `<div class="flex flex-wrap gap-1.5 mb-1">${chipsHtml}</div>${tabela}`;
+  box.querySelectorAll('.cham-fil').forEach((b) => b.addEventListener('click', () => {
+    st.filtro = b.dataset.chamF; drawChamados(tela); carregaChamados(tela);
+  }));
+  box.querySelectorAll('.cham-row').forEach((tr) => tr.addEventListener('click', () => abreFichaCliente(tr.dataset.cid, tela)));
+  lucide.createIcons();
+}
+
+// Botão + painel colapsável (evita depender do <details>/toggle nativo, que não
+// dispara de forma confiável quando o `open` é setado via script).
+function chamadosBlocoHtml(tela) {
+  return `<div class="card rounded-2xl p-4 mb-3">
+    <button type="button" id="cham-btn-${tela}" class="cursor-pointer inline-flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
+      <i data-lucide="check-check" class="w-4 h-4 text-brand-blue"></i>
+      <span id="cham-rot-${tela}">Já chamados</span>
+      <i data-lucide="chevron-right" class="cham-chevron w-4 h-4 text-slate-500 transition-transform"></i>
+    </button>
+    <div id="cham-body-${tela}" class="mt-3 hidden"></div>
+  </div>`;
+}
+function bindChamadosToggle(tela) {
+  const btn = $('cham-btn-' + tela);
+  if (btn) btn.addEventListener('click', () => toggleChamados(tela));
 }
 
 /* ============ TRÁFEGO × VENDAS (GA4 × Loja — Plano 040) ============
@@ -1517,6 +1769,7 @@ let CONT_EXPANDED = null;      // cliente_id da linha aberta
 let CONT_PED_EXPANDED = null;  // número do pedido aberto dentro dela
 let CONT_SORT = { key: null, dir: -1 };   // null = a ordem padrão que o backend já aplica
 let CONT_SEQ = 0;         // descarta resposta velha — mesmo idioma de CLI_FETCH_SEQ
+let CONT_STATUS = {};     // cliente_id (string) -> [{vendedor_nome,primeiro_em}] — Plano 236, batch por página
 
 /* Os recortes de cada tela. `todas`/`todos` primeiro no objeto mas NÃO é o padrão:
    Sugestões nasce em 'todas' (o ranking por valor já resolve a ordem) e Leads nasce
@@ -1544,6 +1797,8 @@ async function fetchContato() {
   CONT_ROWS = (j && j.ok) ? (j.rows || []) : [];
   CONT_TOTAL = (j && j.ok) ? (j.total || 0) : 0;
   drawContato();
+  // Plano 236: 1 chamada batch de "quem já chamou" pra página inteira — nunca 1 por linha.
+  carregarStatusContato(CONT_ROWS.map((c) => c.cliente_id)).then((status) => { CONT_STATUS = status; drawContato(); });
 }
 
 function drawContato() {
@@ -1553,7 +1808,7 @@ function drawContato() {
 
   const ehSug = CONT_TAB === 'sugestoes';
   const local = (c) => esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—');
-  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja');
+  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja' || window.__ROLE === 'vendedor');   // Plano 236: mesma regra de drawClientesTable
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
 
   /* Plano 228 — MESMO atalho de Clientes & Vendas, no lugar do e-mail: ícone de crachá
@@ -1562,7 +1817,10 @@ function drawContato() {
   const fichaDe = (c) => podeVerFicha
     ? `<button type="button" class="cont-ficha inline-flex items-center gap-1 py-0.5 text-[11px] text-slate-500 hover:text-brand-cyan cursor-pointer" data-cid="${c.cliente_id}" aria-label="Ver informações de ${esc(c.nome || 'cliente')}" title="Ver informações do cliente"><i data-lucide="id-card" class="w-3.5 h-3.5 shrink-0"></i> informações do cliente</button>`
     : '';
-  const nomeCel = (c, aberto) => `<div class="min-w-0">${chevron(aberto)} <span class="text-white">${esc(c.nome || '—')}</span>${fichaDe(c) ? `<br>${fichaDe(c)}` : ''}</div>`;
+  const nomeCel = (c, aberto) => {
+    const chip = chipsContatoHtml(CONT_STATUS, c.cliente_id);   // Plano 236: quem já chamou
+    return `<div class="min-w-0">${chevron(aberto)} <span class="text-white">${esc(c.nome || '—')}</span>${chip ? ` ${chip}` : ''}${fichaDe(c) ? `<br>${fichaDe(c)}` : ''}</div>`;
+  };
 
   const colspan = ehSug ? 7 : 6;
   const body = CONT_ROWS.map((c) => {
@@ -1617,7 +1875,7 @@ function drawContato() {
   // stopPropagation: sem ele, clicar no atalho da ficha ALTERNARIA a linha atrás do modal.
   el.querySelectorAll('.cont-ficha').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
-    abreFichaCliente(b.dataset.cid);
+    abreFichaCliente(b.dataset.cid, CONT_TAB);
   }));
   el.querySelectorAll('tr.cont-row').forEach((tr) => tr.addEventListener('click', (e) => {
     if (e.target.closest('a') || e.target.closest('.cont-ficha')) return;
@@ -1655,8 +1913,9 @@ function drawContPager() {
 
 function renderContato(tab) {
   CONT_TAB = tab;
-  CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1;
+  CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1; CONT_STATUS = {};
   CONT_FILTRO = tab === 'leads' ? 'cancelados' : 'todas';   // Leads nasce em Cancelados (prioridade do operador)
+  chamReset(tab);   // Plano 236: some/reseta ao trocar de aba, como os filtros acima
   const ehSug = tab === 'sugestoes';
   const titulo = ehSug ? 'Sugestões de WhatsApp' : 'Leads';
   /* A tela se explica sozinha: sem esta linha, ninguém sabe por que um cliente que
@@ -1666,6 +1925,7 @@ function renderContato(tab) {
     : 'Leads são pessoas que nunca compraram. Quem teve pedido cancelado mas comprou em outra ocasião aparece em Clientes & Vendas.';
 
   $('ges-body').innerHTML = `
+    ${chamadosBlocoHtml(tab)}
     <div class="card rounded-2xl p-4">
       <div class="flex items-center gap-2 mb-1">
         <i data-lucide="${ehSug ? 'message-circle' : 'user-plus'}" class="w-4 h-4 text-brand-blue"></i>
@@ -1684,6 +1944,7 @@ function renderContato(tab) {
     CONT_FILTRO = b.dataset.contF; CONT_PAGE = 1; pintaContChips(); fetchContato();
   }));
   pintaContChips();
+  bindChamadosToggle(tab);   // Plano 236
   lucide.createIcons();
   fetchContato();
 }
@@ -1843,7 +2104,7 @@ function drawProdutos(rows) {
     }));
   }
   list.innerHTML = rows.map((p, i) => `
-    <div class="prod-parent border-b border-line" data-sku="${esc(p.sku)}" data-i="${i}">
+    <div class="prod-parent border-b border-line" data-sku="${esc(p.sku)}" data-id="${esc(p.produto_id)}" data-i="${i}">
       <div class="flex items-center gap-3 py-3 px-2">
         <button class="prod-exp flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer hover:opacity-80">
           <i data-lucide="chevron-right" class="prod-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
@@ -1861,6 +2122,31 @@ function drawProdutos(rows) {
     node.querySelector('.prod-exp').addEventListener('click', () => toggleProdutoParent(node, row));
   });
   lucide.createIcons();
+  atualizarEstoqueTotaisVisiveis(rows);   // Plano 236: total de frente, 1 chamada batch pra página desenhada
+}
+
+/* Plano 236 — estoque total na linha FECHADA: 1 chamada batch pros ids VISÍVEIS
+   desta página (nunca 1 por linha). Id fora do mapa (sem variação viva/sem dado)
+   mantém o "…" que a linha já mostrava. A expansão (toggleProdutoParent, acima)
+   continua ao vivo e SOBRESCREVE o valor — por isso ela marca `data-expandido` e
+   esta função nunca pisa numa linha que já foi expandida. */
+async function atualizarEstoqueTotaisVisiveis(rows) {
+  const ids = rows.map((p) => p.produto_id).filter((id) => /^\d+$/.test(String(id)));
+  if (!ids.length) return;
+  const j = await fetch('api/produtos.php?estoque_totais=1&ids=' + ids.join(','), { cache: 'no-store' })
+    .then((r) => r.json()).catch(() => null);
+  if (!j || !j.ok) return;
+  const totais = j.totais || {};
+  const list = $('prod-list'); if (!list) return;   // saiu da tela enquanto buscava
+  list.querySelectorAll('.prod-parent').forEach((node) => {
+    if (node.dataset.expandido) return;   // já tem número ao vivo — não sobrescreve
+    const totEl = node.querySelector('.es-tot'); if (!totEl) return;
+    const id = node.dataset.id;
+    if (!(id in totais)) return;          // fora do mapa: mantém "…"
+    const n = totais[id];
+    totEl.textContent = n <= 0 ? 'esgotado' : nf(n) + ' un';
+    totEl.className = 'es-tot text-[11px] tnum w-20 text-right shrink-0 ' + (n <= 0 ? 'text-brand-red' : 'text-slate-400');
+  });
 }
 
 // expand = variações (ou o próprio produto, se não tiver) somente leitura, com estoque ao vivo.
@@ -1882,6 +2168,7 @@ async function toggleProdutoParent(node, row) {
   const totEl = node.querySelector('.es-tot');
   totEl.textContent = tot <= 0 ? 'esgotado' : nf(tot) + ' un';
   totEl.className = 'es-tot text-[11px] tnum w-20 text-right shrink-0 ' + (tot <= 0 ? 'text-brand-red' : 'text-slate-400');
+  node.dataset.expandido = '1';   // Plano 236: número ao vivo — o batch de linha fechada não pisa mais aqui
   carregarCorrelacaoProduto(row.nome, det.querySelector('.prod-correl'));   // Plano 189, 4a
 }
 
