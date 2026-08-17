@@ -38,8 +38,15 @@ if (!is_array($payload)) {
 
 // Dedup recomendado pela doc: só processa quando a situação de fato mudou
 // (default true se o campo faltar — não queremos silenciosamente descartar dado).
+// AUDITADO desde 17/08/2026: investigando "LI 70.855 × painel 70.854", este era o
+// único caminho que descartava uma entrega SEM deixar rastro nenhum — se um pedido
+// nascer fora do checkout padrão (ex.: criado no admin da LI) e a 1ª entrega vier
+// com situacao_alterada=false, ele nunca entraria no banco e ninguém saberia onde
+// procurar. O audit não muda o comportamento; só deixa o rastro.
 $alterou = $payload['situacao']['situacao_alterada'] ?? true;
 if (!$alterou) {
+  audit('webhook_pedido_pulado', null,
+        'situacao_alterada=false · numero=' . ($payload['numero'] ?? '?'));
   echo json_encode(['ok' => true, 'skip' => 'sem mudança de situação']);
   exit;
 }
