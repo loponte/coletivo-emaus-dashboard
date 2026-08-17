@@ -80,12 +80,17 @@ check('re-entrega nao duplica itens',
 check('preco preservado na re-entrega',
       (float) $pdo->query("SELECT preco_venda FROM pedido_itens WHERE pedido_numero=4242")->fetchColumn(), 98.0);
 
-// ---- 5. PEDIDO_PAGO_SQL: a constante é a mesma regra de antes ------------------------
+// ---- 5. PEDIDO_PAGO_SQL: a constante é a regra combinada -----------------------------
+// Tripwire de propósito: mudar a definição de venda tem que quebrar ESTE check até
+// alguém atualizar a linha abaixo CITANDO o plano que autorizou. Última mudança:
+// plano 237 (17/08/2026) — 'Em aberto' do Bling (venda de balcão não concluída)
+// deixa de contar, espelhando o "Aguardando pagamento" da LI; IS NOT preserva NULL.
 check('PEDIDO_PAGO_SQL nao mudou de semantica', PEDIDO_PAGO_SQL,
-      "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%'");
+      "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%' AND situacao IS NOT 'Em aberto'");
 $pdo->exec("INSERT INTO pedidos (numero, situacao, cancelado, valor_total) VALUES
             (100,'Pedido Pago',0,10), (101,'Pedido Cancelado',1,10),
-            (102,'Aguardando pagamento',0,10), (103,'Pedido Entregue',0,10)");
+            (102,'Aguardando pagamento',0,10), (103,'Pedido Entregue',0,10),
+            (104,'Em aberto',0,10)");
 // Faixa FECHADA (100..199): o pedido 4242 gravado pelo webhook acima também é "Pedido Pago"
 // e entraria no group_concat, fazendo este check falhar por culpa da fixture, não da regra.
 $pagos = $pdo->query("SELECT group_concat(numero) FROM pedidos WHERE " . PEDIDO_PAGO_SQL . " AND numero BETWEEN 100 AND 199")->fetchColumn();
