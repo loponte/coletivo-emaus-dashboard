@@ -710,14 +710,14 @@ function clientes_db_upsert_webhook_pedido(PDO $pdo, array $payload): ?int {
 const BLING_ID_CLIENTE_OFFSET = 900000000;
 
 /* Regra central do operador (17/08/2026): numeroLoja preenchido = compra do site (a
- * LI empurra pro Bling) — não conta como venda física. `loja.id` checado também,
- * redundante de propósito. */
+ * LI empurra pro Bling) — não conta como venda física. SÓ o numeroLoja decide:
+ * medido contra um pedido REAL de balcão do Alan (17/08, numero 64639), o Bling
+ * devolve `loja.id` PREENCHIDO (203136992, a unidade de negócio) mesmo em venda
+ * física — o check "redundante" de loja.id da 1ª versão descartaria TODA venda
+ * de loja. Não recoloque. */
 function _bling_pedido_e_da_loja(array $p): bool {
   $numeroLoja = $p['numeroLoja'] ?? null;
-  if ($numeroLoja !== null && $numeroLoja !== '' && $numeroLoja !== 0 && $numeroLoja !== '0') return true;
-  $loja = $p['loja'] ?? [];
-  $lojaId = is_array($loja) ? ($loja['id'] ?? null) : null;
-  return $lojaId && $lojaId !== '0';
+  return $numeroLoja !== null && $numeroLoja !== '' && $numeroLoja !== 0 && $numeroLoja !== '0';
 }
 
 /* id 12 é o padrão Bling p/ "Cancelado" (confirmado 17/08/2026), mas mapeia também
@@ -729,6 +729,20 @@ function _bling_situacao_cancelada($situacao): bool {
     return stripos((string)$valor, 'ancelad') !== false;
   }
   return stripos((string)$situacao, 'ancelad') !== false;
+}
+
+/* Nome legível da situação: no pedido REAL o `situacao.valor` é NUMÉRICO (ex.
+ * {'id': 9, 'valor': 1}), não um texto — gravar isso encheria a coluna `situacao`
+ * de "1". Mapa dos ids padrão do Bling; id customizado cai em "Bling #<id>". */
+function _bling_situacao_nome($situacao): ?string {
+  $MAPA = [6 => 'Em aberto', 9 => 'Atendido', 12 => 'Cancelado', 15 => 'Em andamento',
+           18 => 'Venda agenciada', 21 => 'Pendente', 24 => 'Checkout parcial'];
+  if (!is_array($situacao)) return $situacao !== null && $situacao !== '' ? (string)$situacao : null;
+  $id = $situacao['id'] ?? null;
+  $valor = $situacao['valor'] ?? $situacao['nome'] ?? null;
+  if (is_string($valor) && $valor !== '' && !ctype_digit($valor)) return $valor;  // texto de verdade
+  if ($id !== null) return $MAPA[(int)$id] ?? ('Bling #' . (int)$id);
+  return null;
 }
 
 /* Casa por CPF/CNPJ primeiro, depois por e-mail (Plano 232, decisão 1) — NUNCA
@@ -775,7 +789,8 @@ function _achar_cliente_bling(PDO $pdo, array $contato): ?int {
  * produto): erro de VALIDAÇÃO conta como ignorado; erro de BANCO sobe e a borda
  * responde 500 (o Bling/backfill re-tenta o lote). */
 function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
-  _migrar_banco($pdo);
+  $mig = _migrar_banco($pdo);
+  $comPreco = $mig['itens_preco'];
 
   $upsert = $ignoradosLoja = $ignoradosInvalido = $clientesNovos = 0;
   $pdo->beginTransaction();
@@ -807,7 +822,7 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
       }
 
       $situacao = $p['situacao'] ?? null;
-      $situTexto = is_array($situacao) ? ($situacao['valor'] ?? $situacao['nome'] ?? null) : $situacao;
+      $situTexto = _bling_situacao_nome($situacao);
       $cancelado = _bling_situacao_cancelada($situacao) ? 1 : 0;
       $vendedor = $p['vendedor'] ?? [];
       $vendedorNome = $p['vendedorNome'] ?? (is_array($vendedor) ? ($vendedor['nome'] ?? null) : null);
@@ -831,15 +846,28 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
       $itens = $p['itens'] ?? null;
       if (is_array($itens)) {
         $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$numero]);
-        $insIt = $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
+        /* Preço do momento da venda, igual ao caminho da LI (Plano 153): no pedido REAL
+           do Bling cada item traz `valor` (unitário cobrado) e `produto.id` — sem gravar,
+           a receita por produto das vendas físicas ficaria de fora dos relatórios. */
+        $insIt = $comPreco
+          ? $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade,
+                             preco_venda, preco_subtotal) VALUES (?,?,?,?,?,?)')
+          : $pdo->prepare('INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)');
         foreach ($itens as $it) {
           if (!is_array($it)) continue;
-          $insIt->execute([
+          $qtd = (float)($it['quantidade'] ?? 0);
+          $base = [
             $numero,
             $it['codigo'] ?? $it['sku'] ?? null,
             $it['descricao'] ?? $it['nome'] ?? null,
-            (float)($it['quantidade'] ?? 0),
-          ]);
+            $qtd,
+          ];
+          if ($comPreco) {
+            $unit = isset($it['valor']) ? (float)$it['valor'] : null;
+            $base[] = $unit;
+            $base[] = $unit !== null ? $unit * $qtd : null;
+          }
+          $insIt->execute($base);
         }
       }
       $upsert++;

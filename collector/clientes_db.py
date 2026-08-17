@@ -557,14 +557,31 @@ def _only_digits(s) -> str:
 
 def _bling_pedido_e_da_loja(p: dict) -> bool:
     """Regra central do operador (17/08/2026): numeroLoja preenchido = compra do
-    site (a LI empurra pro Bling) — não conta como venda física. loja.id checado
-    também, redundante de propósito (ver plano 232, decisão de negócio)."""
+    site (a LI empurra pro Bling) — não conta como venda física. SÓ o numeroLoja
+    decide: medido contra um pedido REAL de balcão do Alan (17/08, numero 64639),
+    o Bling devolve loja.id PREENCHIDO (a unidade de negócio) mesmo em venda
+    física — um check de loja.id descartaria TODA venda de loja. Não recoloque."""
     numero_loja = p.get("numeroLoja")
-    if numero_loja not in (None, "", 0, "0"):
-        return True
-    loja = p.get("loja") or {}
-    loja_id = loja.get("id") if isinstance(loja, dict) else None
-    return bool(loja_id) and loja_id not in (0, "0")
+    return numero_loja not in (None, "", 0, "0")
+
+
+# Nome legível da situação: no pedido REAL o situacao.valor é NUMÉRICO ({'id': 9,
+# 'valor': 1}) — gravar isso encheria a coluna de "1". Ids padrão do Bling;
+# customizado cai em "Bling #<id>". Espelho de _bling_situacao_nome() no PHP.
+_BLING_SITUACOES = {6: "Em aberto", 9: "Atendido", 12: "Cancelado", 15: "Em andamento",
+                    18: "Venda agenciada", 21: "Pendente", 24: "Checkout parcial"}
+
+
+def _bling_situacao_nome(situacao) -> str | None:
+    if not isinstance(situacao, dict):
+        return str(situacao) if situacao not in (None, "") else None
+    valor = situacao.get("valor") or situacao.get("nome")
+    if isinstance(valor, str) and valor and not valor.isdigit():
+        return valor
+    sid = situacao.get("id")
+    if sid is not None:
+        return _BLING_SITUACOES.get(int(sid), f"Bling #{int(sid)}")
+    return None
 
 
 def _bling_situacao_cancelada(situacao) -> bool:
@@ -644,7 +661,7 @@ def upsert_bling_pedidos(conn: sqlite3.Connection, pedidos: list[dict]) -> dict:
             """, (contato.get("nome"), contato.get("email"), cliente_id))
 
         situacao = p.get("situacao")
-        situ_texto = (situacao.get("valor") or situacao.get("nome")) if isinstance(situacao, dict) else situacao
+        situ_texto = _bling_situacao_nome(situacao)
         cancelado = 1 if _bling_situacao_cancelada(situacao) else 0
         vendedor_nome = p.get("vendedorNome") or (p.get("vendedor") or {}).get("nome")
         # `pedidos.data_criacao` é NOT NULL — sem fallback, um pedido raro sem nenhuma
@@ -670,10 +687,16 @@ def upsert_bling_pedidos(conn: sqlite3.Connection, pedidos: list[dict]) -> dict:
             for it in itens:
                 nome_it = it.get("descricao") or it.get("nome")
                 sku_it = it.get("codigo") or it.get("sku")
-                qtd_it = it.get("quantidade") or 0
+                qtd_it = float(it.get("quantidade") or 0)
+                # preço do momento da venda (plano 153, igual ao caminho da LI): o item
+                # real do Bling traz `valor` = unitário cobrado — espelho do PHP.
+                unit = it.get("valor")
+                unit = float(unit) if unit is not None else None
                 conn.execute(
-                    "INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade) VALUES (?,?,?,?)",
-                    (numero, sku_it, nome_it, float(qtd_it or 0)),
+                    "INSERT INTO pedido_itens (pedido_numero, sku, nome_produto, quantidade,"
+                    " preco_venda, preco_subtotal) VALUES (?,?,?,?,?,?)",
+                    (numero, sku_it, nome_it, qtd_it,
+                     unit, unit * qtd_it if unit is not None else None),
                 )
         upsert += 1
     conn.commit()
