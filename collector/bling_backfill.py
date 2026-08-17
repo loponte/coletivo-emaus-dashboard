@@ -145,8 +145,11 @@ def enviar_producao(url: str, token: str, pedidos: list[dict], *, log=print) -> 
     total = {"upsert": 0, "ignorados_loja": 0, "ignorados_invalido": 0, "clientes_novos": 0}
     for i in range(0, len(pedidos), LOTE_MAX):
         lote = pedidos[i:i + LOTE_MAX]
+        # User-Agent próprio: o Mod_Security da HostGator devolve 406 pro UA padrão
+        # "python-requests" (medido 17/08/2026 — até payload vazio era bloqueado).
         r = requests.post(url, json={"pedidos": lote},
-                           headers={"Authorization": f"Bearer {token}"}, timeout=60)
+                           headers={"Authorization": f"Bearer {token}",
+                                    "User-Agent": "emaus-bling-backfill/232"}, timeout=60)
         if r.status_code != 200:
             raise BackfillError(f"lote {i // LOTE_MAX + 1}: HTTP {r.status_code} — {r.text[:300]}")
         d = r.json()
