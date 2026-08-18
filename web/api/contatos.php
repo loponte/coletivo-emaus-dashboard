@@ -44,24 +44,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_check($b['csrf'] ?? '')) json_out(['ok' => false, 'message' => 'Token inválido. Recarregue a página.'], 403);
   $action = $b['action'] ?? '';
 
-  if ($action !== 'registrar') json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
+  if ($action === 'registrar') {
+    $clienteId = trim((string) ($b['cliente_id'] ?? ''));
+    if ($clienteId === '') json_out(['ok' => false, 'message' => 'cliente_id é obrigatório.'], 400);
 
-  $clienteId = trim((string) ($b['cliente_id'] ?? ''));
-  if ($clienteId === '') json_out(['ok' => false, 'message' => 'cliente_id é obrigatório.'], 400);
+    $tela = (string) ($b['tela'] ?? '');
+    if (!in_array($tela, CONTATOS_TELAS, true)) json_out(['ok' => false, 'message' => 'tela inválida.'], 400);
 
-  $tela = (string) ($b['tela'] ?? '');
-  if (!in_array($tela, CONTATOS_TELAS, true)) json_out(['ok' => false, 'message' => 'tela inválida.'], 400);
+    $clienteNome = trim((string) ($b['cliente_nome'] ?? '')) ?: null;
+    $telefone    = contatos_norm_tel($b['telefone'] ?? '');
 
-  $clienteNome = trim((string) ($b['cliente_nome'] ?? '')) ?: null;
-  $telefone    = contatos_norm_tel($b['telefone'] ?? '');
+    // vendedor SEMPRE da sessão — nunca aceitar uid/nome vindo do body (spoof trivial)
+    db()->prepare('INSERT INTO contatos_whatsapp
+        (cliente_id, cliente_nome, telefone, tela, vendedor_uid, vendedor_nome, criado_em)
+        VALUES (?,?,?,?,?,?,?)')
+      ->execute([$clienteId, $clienteNome, $telefone, $tela, (string) $u['id'], $u['name'] ?: $u['email'], gmdate('c')]);
 
-  // vendedor SEMPRE da sessão — nunca aceitar uid/nome vindo do body (spoof trivial)
-  db()->prepare('INSERT INTO contatos_whatsapp
-      (cliente_id, cliente_nome, telefone, tela, vendedor_uid, vendedor_nome, criado_em)
-      VALUES (?,?,?,?,?,?,?)')
-    ->execute([$clienteId, $clienteNome, $telefone, $tela, (string) $u['id'], $u['name'] ?: $u['email'], gmdate('c')]);
+    json_out(['ok' => true]);
+  }
 
-  json_out(['ok' => true]);
+  // Plano 238 — "cliquei no WhatsApp errado": desfazer o "já chamou". Cada um remove
+  // só o que ELE mesmo registrou (vendedor_uid da sessão); admin pode indicar
+  // outro vendedor via `vendedor_uid` (não-admin que mandar o campo é ignorado —
+  // spoof trivial, mesma lógica do vendedor em 'registrar' acima).
+  // Apaga TODAS as linhas daquele par (cliente_id, vendedor_uid) — sem soft-delete,
+  // é log de coordenação, não contábil (decisão do plano).
+  if ($action === 'remover') {
+    $clienteId = trim((string) ($b['cliente_id'] ?? ''));
+    if ($clienteId === '') json_out(['ok' => false, 'message' => 'cliente_id é obrigatório.'], 400);
+
+    $vendedorUid = (string) $u['id'];
+    if ($u['role'] === 'admin') {
+      $vendedorUidReq = trim((string) ($b['vendedor_uid'] ?? ''));
+      if ($vendedorUidReq !== '') $vendedorUid = $vendedorUidReq;
+    }
+
+    $del = db()->prepare('DELETE FROM contatos_whatsapp WHERE cliente_id = ? AND vendedor_uid = ?');
+    $del->execute([$clienteId, $vendedorUid]);
+    $removidos = $del->rowCount();
+
+    if (function_exists('audit')) {
+      audit('contato_wa_removido', $u['email'] ?? null, "cliente_id={$clienteId} vendedor_uid={$vendedorUid} removidos={$removidos}");
+    }
+
+    json_out(['ok' => true, 'removidos' => $removidos]);
+  }
+
+  json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') json_out(['ok' => false], 405);
@@ -75,17 +104,17 @@ if (!empty($_GET['status'])) {
 
   $ph = implode(',', array_fill(0, count($ids), '?'));
   $st = db()->prepare("
-    SELECT cliente_id, vendedor_nome, MIN(criado_em) AS primeiro_em
+    SELECT cliente_id, vendedor_uid, vendedor_nome, MIN(criado_em) AS primeiro_em
     FROM contatos_whatsapp
     WHERE cliente_id IN ($ph)
-    GROUP BY cliente_id, vendedor_nome
+    GROUP BY cliente_id, vendedor_uid, vendedor_nome
     ORDER BY primeiro_em ASC
   ");
   $st->execute($ids);
 
   $status = [];
   foreach ($st as $r) {
-    $status[$r['cliente_id']][] = ['vendedor_nome' => $r['vendedor_nome'], 'primeiro_em' => $r['primeiro_em']];
+    $status[$r['cliente_id']][] = ['vendedor_nome' => $r['vendedor_nome'], 'vendedor_uid' => $r['vendedor_uid'], 'primeiro_em' => $r['primeiro_em']];
   }
   json_out(['ok' => true, 'status' => (object) $status]);
 }
@@ -110,7 +139,7 @@ if (!empty($_GET['lista'])) {
      HostGator não está sob nosso controle — MAX(id) (autoincrement = ordem de
      inserção) dá o mesmo resultado, determinístico, em qualquer SQLite. */
   $st = db()->prepare("
-    SELECT c.cliente_id, c.cliente_nome, c.telefone, c.tela, c.vendedor_nome, c.criado_em
+    SELECT c.cliente_id, c.cliente_nome, c.telefone, c.tela, c.vendedor_uid, c.vendedor_nome, c.criado_em
     FROM contatos_whatsapp c
     JOIN (
       SELECT MAX(id) AS max_id FROM contatos_whatsapp $sqlWhere GROUP BY cliente_id
