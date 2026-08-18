@@ -125,10 +125,12 @@ function metaSelo(realizado, esperado) {
    número principal (24px, negrito) e o realizado vem logo abaixo, em vermelho, com o
    rótulo explícito — sem o rótulo, dois valores em BRL empilhados viram adivinhação. */
 function metaCard(titulo, meta, realizado, esperado, contexto) {
-  return `<div class="card rounded-2xl p-4">
+  // Plano 240: min-w-0 + break-words nos dois valores (meta e realizado) — mesma classe
+  // de bug do card RECEITA da Gestão.
+  return `<div class="card rounded-2xl p-4 min-w-0">
     <div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">${esc(titulo)}</div>
-    <div class="text-2xl font-display font-bold text-white tnum">meta ${brl(meta)}</div>
-    <div class="text-lg font-display font-semibold text-brand-red tnum mt-0.5">${brl(realizado)} <span class="text-[12px] font-normal text-slate-500">feito${contexto ? ' · ' + esc(contexto) : ''}</span></div>
+    <div class="text-2xl font-display font-bold text-white tnum break-words">meta ${brl(meta)}</div>
+    <div class="text-lg font-display font-semibold text-brand-red tnum mt-0.5 break-words">${brl(realizado)} <span class="text-[12px] font-normal text-slate-500">feito${contexto ? ' · ' + esc(contexto) : ''}</span></div>
     <div class="mt-2">${metaSelo(realizado, esperado)}</div>
   </div>`;
 }
@@ -365,9 +367,11 @@ function desenhaResultadoPeriodo() {
   const seta = varPct == null ? '' : (varPct >= 0 ? 'arrow-up-right' : 'arrow-down-right');
   const cor  = varPct == null ? '' : (varPct >= 0 ? 'text-brand-green' : 'text-brand-red');
 
-  const kpi = (rot, val, sub) => `<div class="rounded-xl border border-line p-3">
+  // Plano 240: min-w-0 + break-words — este kpi() é o comparativo Faturamento/Pedidos/
+  // Ticket, mesma classe de bug do card RECEITA da Gestão.
+  const kpi = (rot, val, sub) => `<div class="rounded-xl border border-line p-3 min-w-0">
     <div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div>
-    <div class="text-xl font-display font-semibold text-white tnum mt-0.5">${val}</div>
+    <div class="text-xl font-display font-semibold text-white tnum mt-0.5 break-words">${val}</div>
     ${sub ? `<div class="text-[12px] text-slate-500 mt-0.5">${sub}</div>` : ''}</div>`;
 
   cx.innerHTML = `
@@ -445,9 +449,9 @@ function drawPerfil() {
 
   $('sec-perfil').innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Ticket médio geral</div><div class="text-2xl font-display font-semibold text-white tnum">${brl(g.ticket)}</div></div>
-      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Pedidos pagos</div><div class="text-2xl font-display font-semibold text-white tnum">${nf(g.pedidos)}</div></div>
-      <div class="card rounded-2xl p-4"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Faturamento total</div><div class="text-2xl font-display font-semibold text-white tnum">${brl(g.receita)}</div></div>
+      <div class="card rounded-2xl p-4 min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Ticket médio geral</div><div class="text-2xl font-display font-semibold text-white tnum break-words">${brl(g.ticket)}</div></div>
+      <div class="card rounded-2xl p-4 min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Pedidos pagos</div><div class="text-2xl font-display font-semibold text-white tnum break-words">${nf(g.pedidos)}</div></div>
+      <div class="card rounded-2xl p-4 min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Faturamento total</div><div class="text-2xl font-display font-semibold text-white tnum break-words">${brl(g.receita)}</div></div>
     </div>
     <p class="text-[12px] text-slate-500 mb-3">ticket médio = faturamento pago ÷ nº de pedidos pagos (exclui cancelado e pendente).</p>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
