@@ -124,20 +124,63 @@ function chipsContatoHtml(status, clienteId) {
   return arr.map((s) => gesTag(vendCurto(s.vendedor_nome) + ' ✓', C.green)).join(' ');
 }
 
+/* Plano 238 — "desfazer" um "já chamou" clicado errado. Confirmação por CLIQUE DUPLO
+   intencional (alert()/confirm() nativos são proibidos no projeto): 1º clique arma o
+   botão ("confirmar?"), 2º clique dispara o POST. Desarma sozinho depois de 4s (evita
+   um clique tardio, dias depois, disparar a remoção sem querer). `vendedorUid`: omitido
+   quando o alvo é o PRÓPRIO contato do logado (o backend usa a sessão nesse caso); só
+   é preciso quando ADMIN remove o contato de outro vendedor (api/contatos.php espera
+   {action:'remover', cliente_id, vendedor_uid?, csrf}). */
+function botaoDesfazerHtml(clienteId, vendedorUid) {
+  return ` <button type="button" class="contato-desfazer text-[11px] text-slate-400 hover:text-brand-red underline decoration-dotted cursor-pointer"
+    data-cid="${esc(clienteId)}" data-uid="${esc(vendedorUid || '')}" data-armado="0">desfazer</button>`;
+}
+function removerContato(clienteId, vendedorUid) {
+  const body = { action: 'remover', cliente_id: String(clienteId), csrf: window.__CSRF };
+  if (vendedorUid) body.vendedor_uid = vendedorUid;
+  return fetch('api/contatos.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    .then((r) => r.json()).catch(() => null);
+}
+// Liga o clique-duplo-intencional em todo `.contato-desfazer` dentro de `root`. `onDone`
+// roda só depois do POST confirmar sucesso — quem chama decide o que refetch/re-render.
+function bindDesfazerBotoes(root, onDone) {
+  root.querySelectorAll('.contato-desfazer').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();   // não deixa o clique "vazar" pro clique da linha/card por trás
+      if (btn.dataset.armado !== '1') {
+        btn.dataset.armado = '1'; btn.textContent = 'confirmar?';
+        clearTimeout(btn._desfazerTimer);
+        btn._desfazerTimer = setTimeout(() => { btn.dataset.armado = '0'; btn.textContent = 'desfazer'; }, 4000);
+        return;
+      }
+      clearTimeout(btn._desfazerTimer);
+      btn.disabled = true;
+      removerContato(btn.dataset.cid, btn.dataset.uid || null).then((j) => {
+        if (j && j.ok) { onDone(); return; }
+        btn.disabled = false; btn.dataset.armado = '0'; btn.textContent = 'desfazer'; flash(btn, false);
+      });
+    });
+  });
+}
+
 /* Aviso da ficha modal: "✅ Você já chamou" quando o LOGADO está na lista; destaque
    "⚠️ Já chamado por <Nome>" quando é OUTRO vendedor — é o aviso que evita os dois
    chamarem a mesma pessoa. `window.__USER.name` já é injetado por nav_script()
-   (inc/guard.php) em toda página de Gestão — não precisou de variável nova. */
-function contatoStatusHtml(arr) {
+   (inc/guard.php) em toda página de Gestão — não precisou de variável nova.
+   Plano 238: `clienteId` habilita o botão "desfazer" — sempre no contato do PRÓPRIO
+   logado; admin ganha um desfazer por vendedor também nos "outros" (pode desfazer
+   qualquer um). */
+function contatoStatusHtml(arr, clienteId) {
   if (!arr || !arr.length) return '';
   const meuNome = (window.__USER && window.__USER.name) || '';
+  const isAdmin = window.__ROLE === 'admin';
   const minha = arr.find((s) => s.vendedor_nome === meuNome);
   const outros = arr.filter((s) => s.vendedor_nome !== meuNome);
   const partes = [];
-  if (minha) partes.push(`<p class="text-[12px] text-emerald-400 mt-2">✅ Você já chamou (${dmy(minha.primeiro_em)})</p>`);
+  if (minha) partes.push(`<p class="text-[12px] text-emerald-400 mt-2 flex flex-wrap items-center gap-1">✅ Você já chamou (${dmy(minha.primeiro_em)})${botaoDesfazerHtml(clienteId, minha.vendedor_uid)}</p>`);
   if (outros.length) {
-    const nomes = outros.map((s) => `${esc(vendCurto(s.vendedor_nome))} em ${dmy(s.primeiro_em)}`).join(', ');
-    partes.push(`<p class="text-[12px] text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 mt-2">⚠️ Já chamado por ${nomes}</p>`);
+    const nomes = outros.map((s) => `${esc(vendCurto(s.vendedor_nome))} em ${dmy(s.primeiro_em)}${isAdmin ? botaoDesfazerHtml(clienteId, s.vendedor_uid) : ''}`).join(', ');
+    partes.push(`<p class="text-[12px] text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5 mt-2 flex flex-wrap items-center gap-1">⚠️ Já chamado por ${nomes}</p>`);
   }
   return partes.join('');
 }
@@ -238,10 +281,17 @@ async function abreFichaCliente(id, tela) {
     registrarContatoWhatsapp({ cliente_id: cid, cliente_nome: c.nome, telefone: c.telefone, tela });
   });
   // Estado de quem já chamou — busca à parte, não atrasa a ficha em si.
+  atualizaFichaContatoStatus(cid);
+}
+
+// Busca+desenha o aviso de contato da ficha modal, e religa os botões "desfazer" —
+// mesma função chamada na abertura da ficha e de novo depois de um desfazer com sucesso.
+function atualizaFichaContatoStatus(cid) {
   carregarStatusContato([cid]).then((status) => {
     const st = $('cli-ficha-contato-status');
     if (!st) return;   // modal fechado (ou trocado) enquanto a busca corria
-    st.innerHTML = contatoStatusHtml(status[String(cid)] || []);
+    st.innerHTML = contatoStatusHtml(status[String(cid)] || [], cid);
+    bindDesfazerBotoes(st, () => atualizaFichaContatoStatus(cid));
   });
 }
 
@@ -645,11 +695,12 @@ function renderClientes() {
           <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Sem comprar há tempo</button>
         </div>
         ${/* Plano 236 — canal é dimensão INDEPENDENTE do grupo Público acima, mesmo
-              padrão visual (glass + chips), mesmo idioma do backend (?canal=). */ ''}
+              padrão visual (glass + chips), mesmo idioma do backend (?canal=).
+              Plano 238b — virou um chip SÓ ("Vendas OFF" liga/desliga): "Todos" e "Site"
+              saíram da UI a pedido do operador. O backend continua aceitando canal=site
+              (api/clientes.php intocado) — só não tem mais botão que chegue lá. */ ''}
         <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Canal">
-          <button type="button" data-canal="todos" class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Todos</button>
-          <button type="button" data-canal="site"  class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Site</button>
-          <button type="button" data-canal="off"   class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Vendas OFF</button>
+          <button type="button" class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Vendas OFF</button>
         </div>
         <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[240px] min-h-11 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white outline-none focus:border-brand-blue">
         <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
@@ -688,12 +739,11 @@ function renderClientes() {
   }));
   pintaCliFiltros();
 
-  // Plano 236 — canal (Todos/Site/Vendas OFF), mesmo idioma de reclicar-desliga do
-  // grupo Público acima. Trocar de canal para fora de "off" limpa o sub-filtro de vendedor.
+  // Plano 238b — chip único "Vendas OFF": clica liga (canal=off), clica de novo desliga
+  // (canal=todos). Desligar sempre limpa o sub-filtro de vendedor (só faz sentido com OFF ligado).
   document.querySelectorAll('.cli-canal').forEach((b) => b.addEventListener('click', () => {
-    const f = b.dataset.canal;
-    CLI_CANAL = (f === 'todos') ? 'todos' : ((CLI_CANAL === f) ? 'todos' : f);
-    if (CLI_CANAL !== 'off') CLI_VENDEDOR = null;
+    CLI_CANAL = (CLI_CANAL === 'off') ? 'todos' : 'off';
+    CLI_VENDEDOR = null;
     CLI_PAGE = 1; pintaCliCanal(); drawCliVendedor(); fetchClientes();
   }));
   pintaCliCanal();
@@ -762,7 +812,7 @@ function pintaCliFiltros() {
 // Plano 236 — chip do canal (mesmo idioma visual/pintura de pintaCliFiltros).
 function pintaCliCanal() {
   document.querySelectorAll('.cli-canal').forEach((b) => {
-    const on = b.dataset.canal === CLI_CANAL;
+    const on = CLI_CANAL === 'off';   // Plano 238b: chip único, só existe ligado/desligado
     b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
     b.classList.toggle('font-medium', on);   b.classList.toggle('text-slate-400', !on);
     b.setAttribute('aria-pressed', String(on));
@@ -1353,16 +1403,23 @@ function drawChamados(tela) {
   const chipsHtml = chipsVend.map(([k, rotc]) => `<button type="button" data-cham-f="${esc(k)}"
       class="cham-fil min-h-9 px-3 text-[13px] rounded-lg cursor-pointer ${st.filtro === k ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 border border-line'}">${rotc}</button>`).join('');
 
+  // Plano 238: "desfazer" por linha — o LOGADO desfaz o próprio; admin desfaz qualquer um.
+  const meuNome = (window.__USER && window.__USER.name) || '';
+  const isAdmin = window.__ROLE === 'admin';
   const clientes = st.dados.clientes || [];
-  const linhas = clientes.map((c) => `
+  const linhas = clientes.map((c) => {
+    const podeDesfazer = isAdmin || c.vendedor_nome === meuNome;
+    return `
     <tr class="cham-row border-t border-line/60 cursor-pointer hover:bg-ink-700/30" data-cid="${esc(c.cliente_id)}">
       <td class="py-2 pr-4 text-white">${esc(c.cliente_nome || c.cliente_id)}</td>
       <td class="py-2 pr-4 text-slate-300">${esc(vendCurto(c.vendedor_nome))}</td>
-      <td class="py-2 text-slate-400 whitespace-nowrap">${dmy(c.criado_em)}</td></tr>`).join('');
+      <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.criado_em)}</td>
+      <td class="py-2">${podeDesfazer ? botaoDesfazerHtml(c.cliente_id, isAdmin ? c.vendedor_uid : null) : ''}</td></tr>`;
+  }).join('');
   const tabela = clientes.length
     ? `<div class="overflow-x-auto"><table class="w-full text-sm mt-2"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Chamado por</th>
-        <th class="pb-2 font-medium">Quando</th></tr></thead><tbody>${linhas}</tbody></table></div>`
+        <th class="pb-2 pr-4 font-medium">Quando</th><th class="pb-2 font-medium"></th></tr></thead><tbody>${linhas}</tbody></table></div>`
     : '<p class="text-sm text-slate-500 py-2">Ninguém chamado ainda neste recorte.</p>';
 
   box.innerHTML = `<div class="flex flex-wrap gap-1.5 mb-1">${chipsHtml}</div>${tabela}`;
@@ -1370,6 +1427,7 @@ function drawChamados(tela) {
     st.filtro = b.dataset.chamF; drawChamados(tela); carregaChamados(tela);
   }));
   box.querySelectorAll('.cham-row').forEach((tr) => tr.addEventListener('click', () => abreFichaCliente(tr.dataset.cid, tela)));
+  bindDesfazerBotoes(box, () => carregaChamados(tela));   // Plano 238: refetch + re-render da lista
   lucide.createIcons();
 }
 
@@ -1770,6 +1828,11 @@ let CONT_PED_EXPANDED = null;  // número do pedido aberto dentro dela
 let CONT_SORT = { key: null, dir: -1 };   // null = a ordem padrão que o backend já aplica
 let CONT_SEQ = 0;         // descarta resposta velha — mesmo idioma de CLI_FETCH_SEQ
 let CONT_STATUS = {};     // cliente_id (string) -> [{vendedor_nome,primeiro_em}] — Plano 236, batch por página
+// Plano 239 — mesmo idioma de CLI_LETRA/CLI_CANAL/CLI_VENDEDOR (Clientes & Vendas), mas
+// com estado PRÓPRIO: cada aba reseta ao trocar (ver renderContato), sem vazar pra outra.
+let CONT_LETRA = null;      // 'A'..'Z' — faixa alfabética acima da tabela
+let CONT_CANAL = 'todos';   // 'todos' | 'off' — chip único, mesmo padrão do toggle do 238b
+let CONT_VENDEDOR = null;   // nome exato do Bling — só tem efeito com CONT_CANAL='off'
 
 /* Os recortes de cada tela. `todas`/`todos` primeiro no objeto mas NÃO é o padrão:
    Sugestões nasce em 'todas' (o ranking por valor já resolve a ordem) e Leads nasce
@@ -1788,6 +1851,9 @@ async function fetchContato() {
      então ordenar só as 50 linhas da página daria um "ranking" do pedaço visível.
      Sem `sort` o backend aplica a ordem padrão dele (mais gasto / mais recente). */
   if (CONT_SORT.key) { qs.set('sort', CONT_SORT.key); qs.set('dir', CONT_SORT.dir === 1 ? 'asc' : 'desc'); }
+  if (CONT_LETRA) qs.set('letra', CONT_LETRA);                          // Plano 239
+  if (CONT_CANAL === 'off') qs.set('canal', 'off');                     // Plano 239
+  if (CONT_CANAL === 'off' && CONT_VENDEDOR) qs.set('vendedor', CONT_VENDEDOR);
   CONT_LOADING = true;
   const s = ++CONT_SEQ;
   const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
@@ -1914,6 +1980,7 @@ function drawContPager() {
 function renderContato(tab) {
   CONT_TAB = tab;
   CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1; CONT_STATUS = {};
+  CONT_LETRA = null; CONT_CANAL = 'todos'; CONT_VENDEDOR = null;   // Plano 239: reseta ao trocar de aba
   CONT_FILTRO = tab === 'leads' ? 'cancelados' : 'todas';   // Leads nasce em Cancelados (prioridade do operador)
   chamReset(tab);   // Plano 236: some/reseta ao trocar de aba, como os filtros acima
   const ehSug = tab === 'sugestoes';
@@ -1933,9 +2000,15 @@ function renderContato(tab) {
         <span id="cont-count" class="text-[12px] text-slate-500"></span>
       </div>
       <p class="text-[12px] text-slate-500 mb-3">${nota}</p>
-      <div class="flex flex-wrap gap-1.5 mb-3">
+      <div class="flex flex-wrap gap-1.5 mb-2 items-center">
         ${CONT_CHIPS[tab].map(([k, rot]) => `<button type="button" data-cont-f="${k}" class="cont-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">${rot}</button>`).join('')}
+        ${/* Plano 239 — mesmo chip único "Vendas OFF" do plano 238b, mesmo idioma visual. */ ''}
+        <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Canal">
+          <button type="button" class="cont-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Vendas OFF</button>
+        </div>
       </div>
+      <div id="cont-vendedor-row" class="flex flex-wrap gap-1.5 mb-2 hidden"></div>
+      <div id="cont-letras" class="flex flex-wrap gap-1 mb-3"></div>
       <div id="cont-body"></div>
       <div id="cont-pager" class="flex flex-wrap gap-1 mt-3"></div>
     </div>`;
@@ -1944,9 +2017,55 @@ function renderContato(tab) {
     CONT_FILTRO = b.dataset.contF; CONT_PAGE = 1; pintaContChips(); fetchContato();
   }));
   pintaContChips();
+  // Plano 239 — toggle único, mesmo padrão do 238b: clica liga (canal=off), clica de
+  // novo desliga; desligar limpa o sub-filtro de vendedor.
+  document.querySelectorAll('.cont-canal').forEach((b) => b.addEventListener('click', () => {
+    CONT_CANAL = (CONT_CANAL === 'off') ? 'todos' : 'off';
+    CONT_VENDEDOR = null;
+    CONT_PAGE = 1; pintaContCanal(); drawContVendedor(); fetchContato();
+  }));
+  pintaContCanal();
+  drawContVendedor();
+  drawContLetras();
   bindChamadosToggle(tab);   // Plano 236
   lucide.createIcons();
   fetchContato();
+}
+
+// Plano 239 — mesmo idioma visual de pintaCliCanal/drawCliVendedor/drawCliLetras
+// (Clientes & Vendas), com classes/estado PRÓPRIOS (cont-*/CONT_*): as duas telas não
+// renderizam ao mesmo tempo, mas usar seletores compartilhados seria um acidente à espera
+// de acontecer se isso mudar. Sem extrair um helper genérico — a versão de Clientes já
+// está testada e mexer nela por uma reutilização não pedida não vale o risco (plano diz
+// "extrair só se sair de graça"; aqui não sai).
+function pintaContCanal() {
+  document.querySelectorAll('.cont-canal').forEach((b) => {
+    const on = CONT_CANAL === 'off';
+    b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on);
+    b.classList.toggle('font-medium', on);   b.classList.toggle('text-slate-400', !on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+function drawContVendedor() {
+  const wrap = $('cont-vendedor-row'); if (!wrap) return;
+  wrap.classList.toggle('hidden', CONT_CANAL !== 'off');
+  if (CONT_CANAL !== 'off') { wrap.innerHTML = ''; return; }
+  const chip = (v, rot, on) => `<button type="button" data-vend="${esc(v)}" class="cont-vend min-h-9 px-3 text-[13px] rounded-lg cursor-pointer ${on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 border border-line'}">${esc(rot)}</button>`;
+  wrap.innerHTML = chip('', 'Todos', !CONT_VENDEDOR)
+    + VENDEDORES_OFF.map((v) => chip(v, vendCurto(v), CONT_VENDEDOR === v)).join('');
+  wrap.querySelectorAll('.cont-vend').forEach((b) => b.addEventListener('click', () => {
+    CONT_VENDEDOR = b.dataset.vend || null;
+    CONT_PAGE = 1; drawContVendedor(); fetchContato();
+  }));
+}
+function drawContLetras() {
+  const el = $('cont-letras'); if (!el) return;
+  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cont-letra min-h-8 px-2.5 text-[12px] rounded-md cursor-pointer ${CONT_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
+  el.innerHTML = chip('', 'Todas') + LETRAS_AZ.map((l) => chip(l, l)).join('');
+  el.querySelectorAll('.cont-letra').forEach((b) => b.addEventListener('click', () => {
+    CONT_LETRA = b.dataset.letra || null;
+    CONT_PAGE = 1; drawContLetras(); fetchContato();
+  }));
 }
 
 function pintaContChips() {
