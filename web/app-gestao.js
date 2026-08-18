@@ -2303,11 +2303,21 @@ async function toggleProdutoParent(node, row) {
   if (!det.classList.contains('hidden')) { det.classList.add('hidden'); chev.style.transform = ''; return; }
   chev.style.transform = 'rotate(90deg)'; det.classList.remove('hidden');
   det.innerHTML = '<p class="text-xs text-slate-500 py-2">Carregando variações ao vivo…</p>';
-  const pai = await produtoPorSku(row.sku);
-  let vars = pai && pai.filhos && pai.filhos.length ? await fetchVariacoes(pai) : [];
-  if (!vars.length && pai) {
-    const e = await lojaProxy('produto_estoque/' + pai.id).then((j) => (j && j.data) || null).catch(() => null);
-    vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
+  /* Plano 241 — corta uma ONDA de latência inteira. `carregarProdutos` já guardou os
+     `filhos` de cada linha (~2179), e `fetchVariacoes` só precisa das URIs deles: o id de
+     cada filho sai da própria URI, nunca da resposta do pai (é o que o Plano 225 já
+     documenta). Buscar o pai de novo era um round-trip BLOQUEANTE antes das variações
+     poderem começar — duas ondas onde uma basta.
+     Produto SEM variação continua precisando do fetch: ali o fallback usa `pai.id`, que a
+     linha da listagem não carrega (ela tem `produto_id`). */
+  let vars = (row.filhos && row.filhos.length) ? await fetchVariacoes(row) : [];
+  if (!vars.length) {
+    const pai = await produtoPorSku(row.sku);
+    if (pai && pai.filhos && pai.filhos.length) vars = await fetchVariacoes(pai);
+    if (!vars.length && pai) {
+      const e = await lojaProxy('produto_estoque/' + pai.id).then((j) => (j && j.data) || null).catch(() => null);
+      vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
+    }
   }
   if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado ao vivo.</p>'; return; }
   det.innerHTML = varTableRO(vars) + '<div class="prod-correl"></div>';
