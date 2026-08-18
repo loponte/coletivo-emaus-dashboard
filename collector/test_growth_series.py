@@ -3,6 +3,10 @@
 Roda com: uv run test_growth_series.py
 """
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from unittest import mock
+import tempfile
+
 import collect
 
 
@@ -104,16 +108,25 @@ def teste_payload_tem_uma_janela_por_analyze_windows():
     analyze.WINDOWS. O teste acima refazia o laço dentro do próprio teste, então uma lista
     escrita à mão no collect.py passava despercebida — que é exatamente o bug pelo qual
     14d e 60d sumiram do painel sem ninguém notar.
-    Sem rede: troca ig_api.follower_count_series por uma fixture e devolve no finally."""
+    Sem rede: troca ig_api.follower_count_series por uma fixture e devolve no finally.
+
+    Plano 241 — HISTORY também vai para um tmpdir. Desde que build_growth_series passou a
+    PERSISTIR a série (_persistir_gains), este teste gravava sua fixture — 'gain' 160 fixo,
+    datas de 2026 — dentro do data/history/follows_gain.jsonl DE VERDADE. `data/history/`
+    é o único dado do repo que não dá para recoletar (a API do Instagram não devolve
+    retroativo), então contaminá-lo é permanente. Mesmo isolamento que
+    test_snapshot_degradado.py já aplica."""
     import analyze
     real = collect.ig_api.follower_count_series
     collect.ig_api.follower_count_series = lambda dias=90: [
         {"date": d, "gain": 160} for d in _dias("2026-05-20", "2026-08-03")
     ]
-    try:
-        g = collect.build_growth_series(270781)
-    finally:
-        collect.ig_api.follower_count_series = real
+    with tempfile.TemporaryDirectory() as tmp, \
+         mock.patch.object(collect, "HISTORY", Path(tmp)):
+        try:
+            g = collect.build_growth_series(270781)
+        finally:
+            collect.ig_api.follower_count_series = real
 
     assert set(g["liquido_por_janela"]) == set(analyze.WINDOWS), sorted(g["liquido_por_janela"])
     assert set(g["novos_brutos_por_janela"]) == set(analyze.WINDOWS), sorted(g["novos_brutos_por_janela"])
