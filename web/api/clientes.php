@@ -194,6 +194,21 @@ if (isset($_GET['ficha'])) {
    consulta do filtro por cidade não terminar em 5 minutos em 2026-08-07. Por isso
    ambas agregam UMA vez num CTE e filtram por FORA — medido: 50 ms cada.
    NÃO reescreva como NOT EXISTS. */
+
+/* Plano 232 — mapa de acento por letra (À/Á/Â/Ã->A etc.), usado tanto pelo `letra=`
+   da listagem principal (mais abaixo) quanto pelo `letra=` dos recortes de contato
+   (Plano 239, logo em seguida). Declarado aqui — ANTES dos dois usos — porque o
+   bloco `$recorteContato` responde e sai (`json_out`) antes de chegar na declaração
+   original, mais abaixo no arquivo; nunca duplicar esta lista. */
+$LETRA_ACENTOS = [
+  'A' => ['A', 'a', 'À', 'à', 'Á', 'á', 'Â', 'â', 'Ã', 'ã'],
+  'E' => ['E', 'e', 'É', 'é', 'Ê', 'ê'],
+  'I' => ['I', 'i', 'Í', 'í'],
+  'O' => ['O', 'o', 'Ó', 'ó', 'Ô', 'ô', 'Õ', 'õ'],
+  'U' => ['U', 'u', 'Ú', 'ú'],
+  'C' => ['C', 'c', 'Ç', 'ç'],
+];
+
 if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], true) ? $_GET['recorte'] : null)) {
   // Mesma constante da listagem e da ficha — a etiqueta de atacado não pode divergir
   // entre telas (é `int` vindo do código, nunca de request: interpolar é seguro).
@@ -217,6 +232,20 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
     // encheria a primeira página de travessão — quem nunca tentou vem antes de todo mundo.
     return " ORDER BY ({$contatoSort} IS NULL), {$contatoSort} {$contatoDir} ";
   };
+
+  /* Plano 239 — mesmo idioma do filtro alfabético/canal/vendedor da listagem
+     principal (Plano 232), mas aplicado aqui SOBRE a `base` de cada recorte, sem
+     tocar a regra de recência (sugestões) nem de grupo (leads). Diferente da
+     listagem, nenhum destes três é dimensão sempre-composta: só entram no SQL
+     quando pedidos de verdade, e a resposta sem eles fica byte-idêntica à atual.
+     `vendedor` só faz sentido dentro do EXISTS de `canal=off` (é o vínculo do
+     PEDIDO com o vendedor que filtra — mandar `vendedor` sem `canal=off` não
+     tem efeito, mesmo padrão "sub-filtro só aparece com o OFF ligado" da UI). */
+  $letraContato = strtoupper((string)($_GET['letra'] ?? ''));
+  $letraContato = preg_match('/^[A-Z]$/', $letraContato) ? $letraContato : null;
+  $canalContato = (($_GET['canal'] ?? '') === 'off') ? 'off' : 'todos';
+  $vendedorContato = trim((string)($_GET['vendedor'] ?? ''));
+  $vendedorContato = $vendedorContato !== '' ? $vendedorContato : null;
 
   if ($recorteContato === 'sugestoes') {
     /* Plano 223. O corte de 90 dias sozinho pega 97% da base (34.465 de 35.486,
@@ -259,8 +288,25 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
         JOIN agg ON agg.cid = c.id
         LEFT JOIN pecas ON pecas.cid = c.id
       )
-      SELECT * FROM base WHERE dias_sem_comprar >= :d1 AND dias_sem_comprar < :d2 ";
+      SELECT * FROM base ";
     $bind = [':d1' => $faixa[0], ':d2' => $faixa[1]];
+    $whereContato = ['dias_sem_comprar >= :d1', 'dias_sem_comprar < :d2'];
+    if ($letraContato !== null) {
+      $alts = $LETRA_ACENTOS[$letraContato] ?? [$letraContato, strtolower($letraContato)];
+      $ph = [];
+      foreach ($alts as $i => $ch) { $k = ":letraC{$i}"; $ph[] = $k; $bind[$k] = $ch; }
+      $whereContato[] = 'SUBSTR(base.nome, 1, 1) IN (' . implode(',', $ph) . ')';
+    }
+    if ($canalContato === 'off') {
+      // "não-cancelado" por definição aqui: sugestões só existe para quem já
+      // comprou de verdade (agg acima já é cancelado=0) — o vínculo com o
+      // vendedor tem de ser o mesmo tipo de pedido válido.
+      $exists = 'EXISTS (SELECT 1 FROM pedidos pc WHERE pc.cliente_id = base.cliente_id AND pc.origem = \'bling\' AND pc.cancelado = 0';
+      if ($vendedorContato !== null) { $exists .= ' AND pc.vendedor = :vendedorC'; $bind[':vendedorC'] = $vendedorContato; }
+      $exists .= ')';
+      $whereContato[] = $exists;
+    }
+    $cte .= ' WHERE ' . implode(' AND ', $whereContato) . ' ';
     /* Plano 228 — cabeçalho clicável. A ordem padrão continua sendo total_gasto DESC:
        o topo tem de ser o mais quente para quem abre a tela sem clicar em nada. */
     $ordem = $contato_ordem(['nome', 'dias_sem_comprar', 'ultima_compra', 'total_pedidos', 'total_gasto'],
@@ -295,7 +341,27 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
       )
       SELECT * FROM base ";
     $bind = [];
-    if ($grupo !== 'todos') { $cte .= " WHERE grupo = :g "; $bind[':g'] = $grupo; }
+    $whereContato = [];
+    if ($grupo !== 'todos') { $whereContato[] = 'grupo = :g'; $bind[':g'] = $grupo; }
+    if ($letraContato !== null) {
+      $alts = $LETRA_ACENTOS[$letraContato] ?? [$letraContato, strtolower($letraContato)];
+      $ph = [];
+      foreach ($alts as $i => $ch) { $k = ":letraC{$i}"; $ph[] = $k; $bind[$k] = $ch; }
+      $whereContato[] = 'SUBSTR(base.nome, 1, 1) IN (' . implode(',', $ph) . ')';
+    }
+    if ($canalContato === 'off') {
+      /* Leads não tem pedido válido por definição: "apenas cadastro" (0 pedidos)
+         não bate NUNCA neste EXISTS -> com OFF ligado a lista de cadastro-puro
+         fica vazia. É o comportamento correto (Plano 239), não regressão. Já
+         "cancelados" só tem pedido cancelado — por isso, ao contrário do ramo
+         sugestões, aqui NÃO exigimos `pc.cancelado = 0`: é o vínculo do pedido
+         (mesmo cancelado) com o vendedor que interessa, não se foi pago. */
+      $exists = 'EXISTS (SELECT 1 FROM pedidos pc WHERE pc.cliente_id = base.cliente_id AND pc.origem = \'bling\'';
+      if ($vendedorContato !== null) { $exists .= ' AND pc.vendedor = :vendedorC'; $bind[':vendedorC'] = $vendedorContato; }
+      $exists .= ')';
+      $whereContato[] = $exists;
+    }
+    if ($whereContato) $cte .= ' WHERE ' . implode(' AND ', $whereContato) . ' ';
     // cancelados: o mais recente primeiro (mais fácil de converter). cadastro: idem por cadastro.
     // Plano 228 — cabeçalho clicável, com a mesma whitelist do bloco de sugestões.
     $ordem = $contato_ordem(['nome', 'grupo', 'data_criacao', 'pedidos_cancelados', 'ultima_tentativa'],
@@ -537,15 +603,9 @@ if ($canal !== 'todos' || $vendedorParam !== null) $whereExtra .= " AND agg.cid 
 
 /* Plano 232 — letra=A..Z filtra pelo primeiro caractere do nome, dobrando acento
    (À/Á/Â/Ã->A etc.) porque o operador pensa em "os clientes com A", não em
-   variação diacrítica. Mapa fixo -> só bind de char único, nunca concatenado. */
-$LETRA_ACENTOS = [
-  'A' => ['A', 'a', 'À', 'à', 'Á', 'á', 'Â', 'â', 'Ã', 'ã'],
-  'E' => ['E', 'e', 'É', 'é', 'Ê', 'ê'],
-  'I' => ['I', 'i', 'Í', 'í'],
-  'O' => ['O', 'o', 'Ó', 'ó', 'Ô', 'ô', 'Õ', 'õ'],
-  'U' => ['U', 'u', 'Ú', 'ú'],
-  'C' => ['C', 'c', 'Ç', 'ç'],
-];
+   variação diacrítica. Mapa fixo -> só bind de char único, nunca concatenado.
+   $LETRA_ACENTOS já foi declarado mais acima (antes do bloco $recorteContato,
+   plano 239) — reusado aqui, nunca duplicado. */
 $letraParam = strtoupper((string)($_GET['letra'] ?? ''));
 $letraParam = preg_match('/^[A-Z]$/', $letraParam) ? $letraParam : null;
 if ($letraParam !== null) {
