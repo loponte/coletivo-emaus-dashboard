@@ -321,11 +321,13 @@ function renderKPIs(win) {
   ];
   const wrap = $('loja-kpis'); wrap.innerHTML = '';
   cards.forEach(([t, v, ico, col]) => {
-    const c = el('div', 'card rounded-2xl p-5');
+    // Plano 240: min-w-0 no card (filho do grid grid-cols-2) + break-words no valor —
+    // "Receita" com valor de 6+ dígitos vazava/cortava no celular.
+    const c = el('div', 'card rounded-2xl p-5 min-w-0');
     c.innerHTML = `<div class="flex items-center justify-between">
         <p class="text-sm text-slate-400">${t}</p>
-        <div class="grid place-items-center w-9 h-9 rounded-xl" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
-      <p class="font-display text-2xl sm:text-3xl font-bold text-white tnum mt-3">${v}</p>`;
+        <div class="grid place-items-center w-9 h-9 rounded-xl shrink-0" style="background:${col}0f"><i data-lucide="${ico}" class="w-4.5 h-4.5" style="color:${col}"></i></div></div>
+      <p class="font-display text-2xl sm:text-3xl font-bold text-white tnum mt-3 break-words">${v}</p>`;
     wrap.appendChild(c);
   });
 }
@@ -463,12 +465,13 @@ function renderCustomers() {
     <td class="py-2 pr-4 text-slate-400">${dmy(c.ultima_compra)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
     <td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td></tr>`).join('');
-  $('customers').innerHTML = `<table class="w-full text-sm min-w-[680px]">
+  // Plano 240: overflow-x-auto — min-w-[680px] sem wrapper vazava a página inteira no celular.
+  $('customers').innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[680px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
       <th class="pb-2 pr-4 font-medium">Situação</th><th class="pb-2 pr-4 font-medium">Sem comprar</th>
       <th class="pb-2 pr-4 font-medium">Última compra</th><th class="pb-2 pr-4 font-medium">Pedidos</th>
-      <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${rows}</tbody></table>`;
+      <th class="pb-2 font-medium">Total gasto</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   renderCustomersPager(pages);
 }
 
@@ -589,13 +592,14 @@ function renderPedidos() {
       <td class="py-2 pr-4 text-white tnum whitespace-nowrap">${brl(p.total)}</td>
       <td class="py-2 text-[11px] text-slate-500 max-w-[260px] truncate" title="${itens}">${itens}</td></tr>`;
   }).join('');
-  $('pedidos').innerHTML = `<table class="w-full text-sm min-w-[920px]">
+  // Plano 240: overflow-x-auto — min-w-[920px] sem wrapper vazava a página inteira no celular.
+  $('pedidos').innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[920px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Nº</th><th class="pb-2 pr-4 font-medium">Data</th>
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Situação</th>
       <th class="pb-2 pr-4 font-medium">Envio</th><th class="pb-2 pr-4 font-medium">Pagamento</th>
       <th class="pb-2 pr-4 font-medium">Total</th><th class="pb-2 font-medium">Itens</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
+    <tbody>${rows}</tbody></table></div>`;
   renderPedidosPager(pages);
 }
 

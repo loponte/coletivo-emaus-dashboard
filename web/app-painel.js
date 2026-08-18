@@ -225,7 +225,9 @@ function drawAbertos() {
 
   const corpo = !fonte.length
     ? '<p class="text-sm text-slate-500">Nenhuma ficha nesta aba.</p>'
-    : `<div class="max-h-[60vh] overflow-y-auto pr-1"><table class="w-full min-w-[560px] text-sm">
+    // Plano 240: overflow-x-auto — só tinha rolagem vertical; min-w-[560px] vazava a
+    // página inteira no celular.
+    : `<div class="max-h-[60vh] overflow-y-auto overflow-x-auto pr-1"><table class="w-full min-w-[560px] text-sm">
         <thead class="sticky top-0" style="background:var(--card,#fff)"><tr class="text-[11px] uppercase tracking-wide text-slate-500 text-left">
           <th class="pb-2 font-medium">Cliente</th><th class="pb-2 font-medium">Fase</th>
           <th class="pb-2 font-medium text-right">Peças</th>
@@ -451,8 +453,10 @@ function abrirArquivo() {
   const lista = PAN.resumo?.mapa?.fim || [];
   $('modal-arquivo-sub').textContent = lista.length === 1
     ? '1 ficha concluída' : `${nf(lista.length)} fichas concluídas`;
+  // Plano 240: overflow-x-auto no wrapper — "toda tabela" (item 2 do plano), mesmo esta
+  // já cabendo hoje em 360px (colunas curtas).
   $('modal-arquivo-lista').innerHTML = lista.length
-    ? `<table class="w-full text-sm">
+    ? `<div class="overflow-x-auto"><table class="w-full text-sm">
         <thead><tr class="text-[11px] uppercase tracking-wide text-slate-500 text-left">
           <th class="pb-2 font-medium">Cliente</th>
           <th class="pb-2 font-medium text-right">Peças</th>
@@ -464,7 +468,7 @@ function abrirArquivo() {
             </td>
             <td class="py-2 pr-3 text-right tabular-nums text-slate-300">${nf(o.feito)}</td>
             <td class="py-2 text-slate-400">${o.concluida_em ? esc(dmy(o.concluida_em)) : '—'}</td>
-          </tr>`).join('')}</tbody></table>`
+          </tr>`).join('')}</tbody></table></div>`
     : '<p class="text-sm text-slate-500 py-2">Nenhuma ficha concluída ainda.</p>';
   $('modal-arquivo').classList.remove('hidden');
   bindPeek();          // os nomes aqui também abrem o preview da folha

@@ -852,9 +852,11 @@ function drawCliTotais() {
   const box = $('cli-totais'); if (!box) return;
   const t = CLI_TOTAIS;
   if (!t) { box.innerHTML = ''; return; }
-  const kpi = (rot, val, extra) => `<div class="card rounded-2xl p-4">
+  // Plano 240: min-w-0 no card (filho do grid grid-cols-2) + break-words no valor —
+  // sem isso "R$ 12.052.612,00" vazava/cortava no celular (card RECEITA).
+  const kpi = (rot, val, extra) => `<div class="card rounded-2xl p-4 min-w-0">
     <div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div>
-    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5">${val}</div>
+    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5 break-words">${val}</div>
     ${extra ? `<div class="text-[12px] text-slate-500 mt-0.5">${extra}</div>` : ''}
   </div>`;
   /* A diferença entre os dois critérios só aparece quando EXISTE. Mostrar
@@ -1212,11 +1214,14 @@ function pedidosDoClienteHtml(cid, pedExpandido) {
     if (!aberto) return main;
     return main + `<tr class="bg-ink-800/40"><td colspan="4" class="px-3 pb-2 pt-1">${itensDoPedidoHtml(p)}</td></tr>`;
   }).join('');
-  return cabecalho + `<table class="w-full text-sm">
+  // Plano 240: esta tabela também é usada no card mobile de Clientes & Vendas (fora de
+  // qualquer table hidden-md), então precisa do próprio wrapper — não pode contar com o
+  // scroll de um ancestral que só existe na versão desktop.
+  return cabecalho + `<div class="overflow-x-auto"><table class="w-full text-sm">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-1.5 pr-4 font-medium">Pedido</th><th class="pb-1.5 pr-4 font-medium">Data</th>
       <th class="pb-1.5 pr-4 font-medium">Situação</th><th class="pb-1.5 font-medium">Total</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
+    <tbody>${rows}</tbody></table></div>`;
   // Bind do clique em .ped-row acontece em drawClientesTable via delegação —
   // ver nota logo abaixo desta função sobre por que isso não pode ser feito
   // aqui dentro (o HTML ainda não está no DOM neste ponto).
@@ -1763,7 +1768,7 @@ async function toggleTrafVariacoes(btn) {
     TRAF_VARS[btn.dataset.pid] = vars || [];
   }
   det.innerHTML = (vars && vars.length)
-    ? `<div class="overflow-x-auto">${varTableRO(vars)}</div><p class="text-[11px] text-slate-600 mt-1">estoque ao vivo da Loja Integrada · somente leitura</p>`
+    ? `${varTableRO(vars)}<p class="text-[11px] text-slate-600 mt-1">estoque ao vivo da Loja Integrada · somente leitura</p>`
     : '<p class="text-xs text-slate-500 py-2">Não achei as variações desse produto ao vivo.</p>';
   det.dataset.loaded = '1';
   lucide.createIcons();
@@ -2321,17 +2326,20 @@ function correlacaoProdutoHtml(j) {
       <td class="py-1.5 pr-3 text-brand-cyan tnum text-right">${s.lift.toFixed(1)}×</td>
       <td class="py-1.5 text-slate-400 tnum text-right">${nf(s.base)}</td></tr>`).join('');
   return titulo + `<p class="text-[13px] font-semibold text-white mb-1.5">Quem comprou este também levou</p>
-    <table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-1.5 pr-3 font-medium">Produto</th><th class="pb-1.5 pr-3 font-medium text-right">Clientes em comum</th>
       <th class="pb-1.5 pr-3 font-medium text-right">Afinidade</th><th class="pb-1.5 font-medium text-right">Total de compradores</th>
-    </tr></thead><tbody>${rows}</tbody></table>
+    </tr></thead><tbody>${rows}</tbody></table></div>
     <p class="text-[11px] text-slate-500 mt-2">${CORRELACAO_NOTA}</p>`;
 }
 
 // Tabela de variações SOMENTE LEITURA (Planos 051/050): tamanho · SKU · estoque · status.
+// Plano 240: overflow-x-auto embutido — um dos dois chamadores (toggleTrafDetail) tinha
+// o wrapper por fora, o outro (toggleProdutoParent) não tinha nenhum. Fix uma vez aqui,
+// pros dois lados.
 function varTableRO(vars) {
   const tot = vars.reduce((s, o) => s + (o._qtd || 0), 0);
-  return `<table class="w-full text-sm min-w-[420px]"><tbody>
+  return `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[420px]"><tbody>
     ${vars.map((o) => `<tr class="border-t border-line/60">
       <td class="py-2 pr-3 w-16">${gesTag(sizeLabel(o), C.slate)}</td>
       <td class="py-2 pr-3 text-slate-400 text-[11px]">${esc(o.sku || '')}</td>
@@ -2340,7 +2348,7 @@ function varTableRO(vars) {
     </tr>`).join('')}
     <tr class="border-t border-line"><td class="py-2 pr-3 text-[11px] text-slate-500" colspan="2">total</td>
       <td class="py-2 pr-3 text-right tnum font-semibold ${tot <= 0 ? 'text-brand-red' : 'text-white'}">${nf(tot)} un</td><td></td></tr>
-  </tbody></table>`;
+  </tbody></table></div>`;
 }
 
 /* ====================== PROCESSOS (Plano 111) — relatórios de produção.

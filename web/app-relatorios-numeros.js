@@ -194,9 +194,10 @@ function desenha() {
 }
 
 function desenhaResumo(r) {
-  const kpi = (rot, val, sub) => `<div class="card rounded-2xl p-4">
+  // Plano 240: min-w-0 + break-words — mesma classe de bug do card RECEITA da Gestão.
+  const kpi = (rot, val, sub) => `<div class="card rounded-2xl p-4 min-w-0">
     <div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div>
-    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5">${val}</div>
+    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5 break-words">${val}</div>
     ${sub ? `<div class="text-[12px] text-slate-500 mt-0.5">${esc(sub)}</div>` : ''}</div>`;
   $('rel-corpo').innerHTML = `
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
