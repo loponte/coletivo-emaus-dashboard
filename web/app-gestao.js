@@ -2006,7 +2006,11 @@ function renderContato(tab) {
       </div>
       <p class="text-[12px] text-slate-500 mb-3">${nota}</p>
       <div class="flex flex-wrap gap-1.5 mb-2 items-center">
-        ${CONT_CHIPS[tab].map(([k, rot]) => `<button type="button" data-cont-f="${k}" class="cont-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">${rot}</button>`).join('')}
+        ${/* Ajuste do operador (18/08): os chips ficam num grupo glass ÚNICO, sem borda
+             individual — mesmo visual dos filtros de Clientes & Vendas (linha ~691). */ ''}
+        <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
+          ${CONT_CHIPS[tab].map(([k, rot]) => `<button type="button" data-cont-f="${k}" class="cont-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">${rot}</button>`).join('')}
+        </div>
         ${/* Plano 239 — mesmo chip único "Vendas OFF" do plano 238b, mesmo idioma visual. */ ''}
         <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Canal">
           <button type="button" class="cont-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Vendas OFF</button>
@@ -2074,11 +2078,13 @@ function drawContLetras() {
 }
 
 function pintaContChips() {
+  // Mesmas classes de pintaCliFiltros (C&V): sem borda individual — o contorno é do
+  // grupo glass. Ajuste do operador, 18/08/2026.
   document.querySelectorAll('.cont-fil').forEach((x) => {
     const on = x.dataset.contF === CONT_FILTRO;
     x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on);
-    x.classList.toggle('text-slate-400', !on); x.classList.toggle('border', !on);
-    x.classList.toggle('border-line', !on);
+    x.classList.toggle('font-medium', on);   x.classList.toggle('text-slate-400', !on);
+    x.setAttribute('aria-pressed', String(on));
   });
 }
 
