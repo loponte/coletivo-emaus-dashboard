@@ -569,7 +569,11 @@ def _bling_pedido_e_da_loja(p: dict) -> bool:
 # 'valor': 1}) — gravar isso encheria a coluna de "1". Ids padrão do Bling;
 # customizado cai em "Bling #<id>". Espelho de _bling_situacao_nome() no PHP.
 _BLING_SITUACOES = {6: "Em aberto", 9: "Atendido", 12: "Cancelado", 15: "Em andamento",
-                    18: "Venda agenciada", 21: "Pendente", 24: "Checkout parcial"}
+                    18: "Venda agenciada", 21: "Pendente", 24: "Checkout parcial",
+                    # 779387 é situação CUSTOMIZADA da conta Emaús = "Pago" — confirmado
+                    # em 18/08/2026 cruzando os badges dos prints do operador (pedidos
+                    # 64552/64553/64524 "Pago" no Bling) com as linhas gravadas.
+                    779387: "Pago"}
 
 
 def _bling_situacao_nome(situacao) -> str | None:

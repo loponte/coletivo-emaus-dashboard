@@ -741,7 +741,12 @@ function _bling_situacao_cancelada($situacao): bool {
  * de "1". Mapa dos ids padrão do Bling; id customizado cai em "Bling #<id>". */
 function _bling_situacao_nome($situacao): ?string {
   $MAPA = [6 => 'Em aberto', 9 => 'Atendido', 12 => 'Cancelado', 15 => 'Em andamento',
-           18 => 'Venda agenciada', 21 => 'Pendente', 24 => 'Checkout parcial'];
+           18 => 'Venda agenciada', 21 => 'Pendente', 24 => 'Checkout parcial',
+           // 779387 é situação CUSTOMIZADA da conta Emaús = "Pago" — confirmado em
+           // 18/08/2026 cruzando os badges dos prints do operador (64552/64553/64524
+           // "Pago" no Bling) com as linhas gravadas. Espelho do mapa em
+           // collector/clientes_db.py — mudou lá, mude aqui.
+           779387 => 'Pago'];
   if (!is_array($situacao)) return $situacao !== null && $situacao !== '' ? (string)$situacao : null;
   $id = $situacao['id'] ?? null;
   $valor = $situacao['valor'] ?? $situacao['nome'] ?? null;
