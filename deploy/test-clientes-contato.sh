@@ -51,30 +51,40 @@ CREATE TABLE clientes(id INTEGER PRIMARY KEY, email TEXT, nome TEXT, tipo TEXT, 
 CREATE TABLE pedidos(numero INTEGER PRIMARY KEY, cliente_id INTEGER, data_criacao TEXT,
   situacao TEXT, cancelado INTEGER, forma_pagamento TEXT, forma_envio TEXT, valor_subtotal REAL,
   valor_envio REAL, valor_desconto REAL, valor_total REAL, cep TEXT, cidade TEXT, estado TEXT,
-  cupom TEXT, utm_campaign TEXT, rastreamento TEXT, origem TEXT, updated_at TEXT);
+  cupom TEXT, utm_campaign TEXT, rastreamento TEXT, origem TEXT, vendedor TEXT, updated_at TEXT);
 CREATE TABLE pedido_itens(id INTEGER PRIMARY KEY AUTOINCREMENT, pedido_numero INTEGER,
   sku TEXT, nome_produto TEXT, quantidade REAL);
 
+-- 56 'Zeta Sumido Site' — Plano 239: fixture do canal=off/letra dos recortes de
+-- contato. Sumiu igual o 50, mas o pedido é DA LOJA (sem origem bling/vendedor) —
+-- é quem canal=off tem de EXCLUIR, provando que o filtro olha a origem do pedido,
+-- não só o vendedor.
 INSERT INTO clientes (id,nome,email,tipo,telefone,cidade,estado,data_criacao) VALUES
  (50,'Sumido Duzentos','c50@exemplo.test','PF','11900000050','Sao Paulo','SP','2023-01-01T09:00:00'),
  (51,'Comprou Hoje','c51@exemplo.test','PF','11900000051','Sao Paulo','SP','2023-02-01T09:00:00'),
  (52,'So Cadastro','c52@exemplo.test','PF','11900000052','Curitiba','PR','2024-03-01T09:00:00'),
  (53,'So Cancelado','c53@exemplo.test','PF','11900000053','Recife','PE','2024-04-01T09:00:00'),
- (55,'Cancelou Mas Comprou','c55@exemplo.test','PF','11900000055','Belem','PA','2024-05-01T09:00:00');
+ (55,'Cancelou Mas Comprou','c55@exemplo.test','PF','11900000055','Belem','PA','2024-05-01T09:00:00'),
+ (56,'Zeta Sumido Site','c56@exemplo.test','PF','11900000056','Sao Paulo','SP','2023-06-01T09:00:00');
 
-INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,updated_at) VALUES
- (501, 50, date('now','-200 days')||'T10:00:00', 'Pedido Entregue',  0, 800, datetime('now')),
- (511, 51, date('now')||'T10:00:00',             'Pedido Entregue',  0, 100, datetime('now')),
- (531, 53, date('now','-40 days')||'T10:00:00',  'Pedido Cancelado', 1, 300, datetime('now')),
- (551, 55, date('now','-60 days')||'T10:00:00',  'Pedido Cancelado', 1, 400, datetime('now')),
- (552, 55, date('now','-30 days')||'T10:00:00',  'Pedido Entregue',  0, 250, datetime('now'));
+-- Plano 239: 501 (cliente 50) e 531 (cliente 53) ganham origem='bling'/vendedor
+-- Alan — SEM criar linha nova, então a população de sugestoes/leads (quem
+-- aparece sem filtro) fica intacta; só o METADADO usado pelo canal=off muda.
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,origem,vendedor,updated_at) VALUES
+ (501, 50, date('now','-200 days')||'T10:00:00', 'Pedido Entregue',  0, 800, 'bling', 'Alan Vinicius Pereira Silva', datetime('now')),
+ (511, 51, date('now')||'T10:00:00',             'Pedido Entregue',  0, 100, NULL,    NULL,                          datetime('now')),
+ (531, 53, date('now','-40 days')||'T10:00:00',  'Pedido Cancelado', 1, 300, 'bling', 'Alan Vinicius Pereira Silva', datetime('now')),
+ (551, 55, date('now','-60 days')||'T10:00:00',  'Pedido Cancelado', 1, 400, NULL,    NULL,                          datetime('now')),
+ (552, 55, date('now','-30 days')||'T10:00:00',  'Pedido Entregue',  0, 250, NULL,    NULL,                          datetime('now')),
+ (561, 56, date('now','-400 days')||'T10:00:00', 'Pedido Entregue',  0, 500, 'site',  NULL,                          datetime('now'));
 
 INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES
  (501, 'SKU-A', 'Camiseta A', 3),
  (511, 'SKU-A', 'Camiseta A', 1),
  (531, 'SKU-A', 'Camiseta A', 2),
  (551, 'SKU-A', 'Camiseta A', 2),
- (552, 'SKU-A', 'Camiseta A', 1);
+ (552, 'SKU-A', 'Camiseta A', 1),
+ (561, 'SKU-A', 'Camiseta A', 1);
 SQL
 
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
@@ -96,8 +106,10 @@ import json;d=json.load(open('$1'))
 print(sorted(r['cliente_id'] for r in d['rows']))"; }
 
 # ---------- SUGESTOES (223) ----------
+# 56 (Zeta) entrou na fixture do Plano 239 (canal=off) — também "comprou e sumiu",
+# por isso passa a aparecer aqui junto do 50 mesmo sem nenhum parâmetro novo.
 J1="$W/sug.json"; get "recorte=sugestoes&faixa=todas" "$J1"
-check "sugestoes: so quem comprou e sumiu -> [50]" "$(ids_of "$J1")" "[50]"
+check "sugestoes: quem comprou e sumiu -> [50, 56]" "$(ids_of "$J1")" "[50, 56]"
 check "sugestoes NAO traz quem comprou hoje (51)" "$(grep -c '"cliente_id":51' "$J1" || true)" "0"
 check "sugestoes NAO traz lead nenhum (52/53)" \
   "$(python3 -c "
@@ -112,7 +124,27 @@ check "sugestoes faixa=90_180 nao pega o de 200 dias" "$(ids_of "$J2")" "[]"
 J3="$W/sug_faixa_invalida.json"
 CODE="$(curl -s -o "$J3" -w '%{http_code}' -b "PAINELSID=t223a" "http://127.0.0.1:$PORT/api/clientes.php?recorte=sugestoes&faixa=xxx")"
 check "sugestoes faixa invalida -> HTTP 200 (cai em todas, nunca 500)" "$CODE" "200"
-check "sugestoes faixa invalida devolve o mesmo de todas" "$(ids_of "$J3")" "[50]"
+check "sugestoes faixa invalida devolve o mesmo de todas" "$(ids_of "$J3")" "[50, 56]"
+
+# ---------- SUGESTOES: letra/canal/vendedor (Plano 239) ----------
+# 50 (bling/Alan) e 56 (site, sem vendedor) — ambos "sumidos"; canal=off tem que
+# separar pela ORIGEM do pedido, não só filtrar por nome.
+J1B="$W/sug_off.json"; get "recorte=sugestoes&faixa=todas&canal=off" "$J1B"
+check "sugestoes canal=off -> só quem tem pedido bling [50]" "$(ids_of "$J1B")" "[50]"
+
+J1C="$W/sug_off_vend_errado.json"
+get "recorte=sugestoes&faixa=todas&canal=off&vendedor=Larissa+Cardozo" "$J1C"
+check "sugestoes canal=off & vendedor errado -> vazio" "$(ids_of "$J1C")" "[]"
+
+J1D="$W/sug_off_vend_certo.json"
+get "recorte=sugestoes&faixa=todas&canal=off&vendedor=Alan+Vinicius+Pereira+Silva" "$J1D"
+check "sugestoes canal=off & vendedor certo -> [50]" "$(ids_of "$J1D")" "[50]"
+
+J1E="$W/sug_letra_z.json"; get "recorte=sugestoes&faixa=todas&letra=Z" "$J1E"
+check "sugestoes letra=Z -> só o Zeta [56]" "$(ids_of "$J1E")" "[56]"
+
+J1F="$W/sug_letra_s.json"; get "recorte=sugestoes&faixa=todas&letra=S" "$J1F"
+check "sugestoes letra=S -> só o Sumido [50]" "$(ids_of "$J1F")" "[50]"
 
 # ---------- LEADS (224) ----------
 J4="$W/leads_todos.json"; get "recorte=leads&grupo=todos" "$J4"
@@ -132,6 +164,34 @@ J7="$W/leads_grupo_invalido.json"
 CODE7="$(curl -s -o "$J7" -w '%{http_code}' -b "PAINELSID=t223a" "http://127.0.0.1:$PORT/api/clientes.php?recorte=leads&grupo=xxx")"
 check "leads grupo invalido -> HTTP 200 (cai em todos)" "$CODE7" "200"
 check "leads grupo invalido devolve os 2" "$(ids_of "$J7")" "[52, 53]"
+
+# ---------- LEADS: letra/canal/vendedor (Plano 239) ----------
+# 531 (o único pedido do 53, "So Cancelado") ganhou origem='bling'/vendedor Alan
+# na fixture — SEM criar linha nova, então [52,53]/[53]/[52] acima continuam
+# valendo intactos. canal=off tem de achar o 53 mesmo o pedido dele sendo
+# CANCELADO (é o vínculo com o vendedor que interessa, não o pagamento).
+J4B="$W/leads_off_todos.json"; get "recorte=leads&grupo=todos&canal=off" "$J4B"
+check "leads canal=off (todos) -> só quem tem pedido bling [53]" "$(ids_of "$J4B")" "[53]"
+
+J4C="$W/leads_off_cancelados.json"; get "recorte=leads&grupo=cancelados&canal=off" "$J4C"
+check "leads canal=off (cancelados) considera pedido bling CANCELADO -> [53]" "$(ids_of "$J4C")" "[53]"
+
+J4D="$W/leads_off_cadastro.json"; get "recorte=leads&grupo=cadastro&canal=off" "$J4D"
+check "leads canal=off (cadastro) -> vazio, documentado: cadastro-puro nunca tem pedido" "$(ids_of "$J4D")" "[]"
+
+J4E="$W/leads_off_vend_errado.json"
+get "recorte=leads&grupo=cancelados&canal=off&vendedor=Larissa+Cardozo" "$J4E"
+check "leads canal=off & vendedor errado -> vazio" "$(ids_of "$J4E")" "[]"
+
+J4F="$W/leads_off_vend_certo.json"
+get "recorte=leads&grupo=cancelados&canal=off&vendedor=Alan+Vinicius+Pereira+Silva" "$J4F"
+check "leads canal=off & vendedor certo -> [53]" "$(ids_of "$J4F")" "[53]"
+
+J4G="$W/leads_letra_z.json"; get "recorte=leads&grupo=todos&letra=Z" "$J4G"
+check "leads letra=Z -> vazio (nenhum lead comeca com Z)" "$(ids_of "$J4G")" "[]"
+
+J4H="$W/leads_letra_s.json"; get "recorte=leads&grupo=todos&letra=S" "$J4H"
+check "leads letra=S -> os dois (ambos 'So ...')" "$(ids_of "$J4H")" "[52, 53]"
 
 # ---------- paginacao ----------
 J8="$W/leads_p1.json"; get "recorte=leads&grupo=todos&per=1&page=1" "$J8"
@@ -198,12 +258,12 @@ CODE="$(curl -s -o "$JS5" -w '%{http_code}' -b "PAINELSID=t223a" \
   "http://127.0.0.1:$PORT/api/clientes.php?recorte=leads&grupo=todos&sort=$INJ")"
 check "leads sort com injecao SQL -> HTTP 200"              "$CODE" "200"
 check "leads sort com injecao devolve a lista normal"       "$(ids_of "$JS5")" "[52, 53]"
-check "leads: a tabela clientes CONTINUA existindo (5 da fixture)" \
-  "$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM clientes")" "5"
+check "leads: a tabela clientes CONTINUA existindo (6 da fixture)" \
+  "$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM clientes")" "6"
 
 # --- sugestões aceita a whitelist dela ---
 JS6="$W/sug_sort.json"; get "recorte=sugestoes&faixa=todas&sort=total_gasto&dir=asc" "$JS6"
-check "sugestoes sort=total_gasto asc -> HTTP ok e lista intacta" "$(ids_of "$JS6")" "[50]"
+check "sugestoes sort=total_gasto asc -> HTTP ok e lista intacta" "$(ids_of "$JS6")" "[50, 56]"
 
 # --- NULLS LAST: quem nunca tentou não pode encabeçar "última tentativa" crescente ---
 # O cliente 52 (só cadastro) tem ultima_tentativa NULL; o 53 tem data.
