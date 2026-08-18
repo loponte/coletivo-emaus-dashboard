@@ -501,6 +501,26 @@ pagos AS (
     $canalSql $vendedorSql
   GROUP BY p.cliente_id
 ),
+/* Plano 241 — a QUEBRA do que fica entre `agg` (cancelado=0) e `pagos` (PEDIDO_PAGO_SQL).
+   Por que existe: a tela chamava essa diferença inteira de \"aguardando pagamento\", e
+   medido no banco em 2026-08-18 ela é 94% dinheiro que JÁ VOLTOU pro cliente
+   (R\$ 93.553 de estorno/devolução em 437 pedidos, contra R\$ 6.379 realmente
+   aguardando em 9). O rótulo antigo fazia dinheiro devolvido parecer dinheiro a
+   receber. Só o texto muda — `receita` e `receita_paga` seguem intocadas.
+
+   O predicado é o COMPLEMENTO de PEDIDO_PAGO_SQL dentro de cancelado=0, e por isso
+   não é reescrito à mão: 'devolvido' é o recorte nomeado, e o que sobra
+   (receita − receita_paga − receita_devolvida) é o aguardando de verdade. */
+devolvidos AS (
+  SELECT p.cliente_id AS cid, SUM(p.valor_total) AS receita_devolvida
+  FROM pedidos p
+  WHERE p.cancelado = 0
+    AND (p.situacao LIKE '%devolvid%' OR p.situacao LIKE '%chargeback%')
+    AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
+    AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+    $canalSql $vendedorSql
+  GROUP BY p.cliente_id
+),
 /* Plano 228 — DECISÃO DO OPERADOR (2026-08-13): o card PEDIDOS passa a contar TUDO,
    inclusive cancelado e reembolsado. Ele responde \"quantos pedidos entraram\", não
    \"quanto dinheiro entrou\".
@@ -617,7 +637,13 @@ if ($letraParam !== null) {
 
 /* `brutos` é 1 linha por cliente (GROUP BY cliente_id), então o LEFT JOIN não
    duplica linha nenhuma — o COUNT(*) da linha 475 e a paginação seguem intactos. */
-$joinTail = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id LEFT JOIN brutos ON brutos.cid = c.id " . $whereExtra;
+$joinBase = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id LEFT JOIN brutos ON brutos.cid = c.id ";
+$joinTail = $joinBase . $whereExtra;
+/* Plano 241: `devolvidos` entra SÓ na query de totais (um card, uma vez por request) e
+   NÃO no $joinTail, que a query PAGINADA de linhas também usa. Pendurar um LEFT JOIN
+   que as linhas não leem custaria em toda página — e esta tela já teve incidente de
+   plano de query (ver a nota do ANALYZE em inc/clientes_db.php). */
+$joinTotais = $joinBase . " LEFT JOIN devolvidos ON devolvidos.cid = c.id " . $whereExtra;
 
 /* Plano 206 — no modo Top N o front lê SÓ `rows` (app-gestao.js:513-517). O count e os
    totais custavam 0,33 s medidos — duas materializações completas dos CTEs `agg`,
@@ -649,12 +675,13 @@ $totSt = $pdo->prepare($cte . "SELECT
     COALESCE(SUM(agg.total_pedidos), 0)         AS pedidos,
     COALESCE(SUM(brutos.pedidos_brutos), 0)     AS pedidos_brutos,
     COALESCE(SUM(agg.total_gasto), 0.0)         AS receita,
-    COALESCE(SUM(pagos.receita_paga), 0.0)      AS receita_paga " . $joinTail);
+    COALESCE(SUM(pagos.receita_paga), 0.0)      AS receita_paga,
+    COALESCE(SUM(devolvidos.receita_devolvida), 0.0) AS receita_devolvida " . $joinTotais);
 foreach ($params as $k => $v) {
   $totSt->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
 }
 $totSt->execute();
-$t = $totSt->fetch() ?: ['clientes' => 0, 'pedidos' => 0, 'pedidos_brutos' => 0, 'receita' => 0, 'receita_paga' => 0];
+$t = $totSt->fetch() ?: ['clientes' => 0, 'pedidos' => 0, 'pedidos_brutos' => 0, 'receita' => 0, 'receita_paga' => 0, 'receita_devolvida' => 0];
 $totais = [
   'clientes'     => (int) $t['clientes'],
   /* `pedidos` = tudo (plano 228), é o que o card mostra.
@@ -664,6 +691,9 @@ $totais = [
   'pedidos_validos' => (int) $t['pedidos'],
   'receita'      => (float) $t['receita'],
   'receita_paga' => (float) $t['receita_paga'],
+  /* Plano 241 — quebra do que NÃO está em receita_paga, para a tela parar de chamar
+     estorno de "aguardando pagamento". Ver o CTE `devolvidos`. */
+  'receita_devolvida' => (float) $t['receita_devolvida'],
   'ticket'       => ((int) $t['pedidos']) > 0 ? round(((float) $t['receita']) / ((int) $t['pedidos']), 2) : 0.0,
   'lista_filtrada_por_periodo' => $filtraLista,
   'publico'      => $publico,

@@ -143,8 +143,20 @@ function renderGrowth(win) {
      null/undefined, então ele reintroduziria o problema inteiro. Sem número emprestado
      de outra janela, o rótulo também não precisa mais recuar para "30d": é sempre `win`. */
   const temBruto = Object.prototype.hasOwnProperty.call(nbj, win) && nbj[win] !== null;
-  const bruto = temBruto ? nbj[win] : null;
-  const brutoJanela = win;
+  let bruto = temBruto ? nbj[win] : null;
+  let brutoJanela = win;
+  /* Plano 241 — o card vivia em "—" no padrão da tela (30d): a Meta só retém ~30 dias de
+     `follower_count` diário e a série começa UM DIA depois do corte de 30d, então
+     collect.py devolve null de propósito (não inventa número para janela incompleta).
+     Em vez de mostrar vazio, cai para a MAIOR janela mais curta que tenha dado e move o
+     RÓTULO junto. Isso não reintroduz o defeito do Plano 193: o proibido era mostrar o
+     número de uma janela sob o rótulo de outra — aqui número e rótulo andam juntos. */
+  if (bruto == null) {
+    const ORDEM = ['7d', '14d', '30d', '60d', '90d'];
+    for (let i = ORDEM.indexOf(win) - 1; i >= 0; i--) {
+      if (nbj[ORDEM[i]] != null) { bruto = nbj[ORDEM[i]]; brutoJanela = ORDEM[i]; break; }
+    }
+  }
 
   // KPIs de crescimento (líquido medido, separado do bruto — plano 163)
   const k = $('growth-kpis');

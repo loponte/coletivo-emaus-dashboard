@@ -267,3 +267,49 @@ jobs:
       # flag que ignora a guarda.
       - name: Publicar dados (deploy/deploy-data.sh)
         run: ./deploy/deploy-data.sh
+
+      # Plano 241 — repopula a tabela `produtos` do servidor (o espelho que
+      # api/produtos.php serve).
+      #
+      # POR QUE ISTO EXISTE, já que há um webhook de produto cadastrado: porque ele nunca
+      # entregou. Medido em 18/08/2026 no `audit` do app.sqlite de PRODUÇÃO, na mesma
+      # janela e no mesmo servidor: 2.262 `webhook_pedido_ok` contra ZERO
+      # `webhook_produto_ok` da Loja Integrada — os únicos que existem são o seed manual
+      # de 27-28/07. E não é falta de evento: o operador confirma que o vendedor ajusta
+      # estoque na LI várias vezes por semana. Sem este step, `api/produtos.php` serve um
+      # retrato de julho para sempre, e o painel mostra "…" no lugar do estoque.
+      #
+      # E se o webhook voltar? Isto CONTINUA necessário. O webhook da LI é DELTA: só manda
+      # o produto que mudou, então produto que ninguém toca nunca chega (é a razão de o
+      # seed ter existido — o que faltava era repeti-lo).
+      #
+      # Custo ~zero: nome/sku/preço/ativo saem do loja_cache.json que o step de coleta
+      # acabou de atualizar; a única chamada nova à LI é o fetch_stock(), o mesmo que a
+      # coleta já faz todo run.
+      #
+      # `continue-on-error`: publicar os dados do painel é o objetivo deste job. O espelho
+      # de produtos é complementar e não pode deixar a coleta do dia vermelha.
+      - name: Repopular espelho de produtos (semeia_produtos.py)
+        continue-on-error: true
+        working-directory: collector
+        env:
+          LOJA_API_KEY: ${{ secrets.LOJA_API_KEY }}
+          LOJA_APP_KEY: ${{ secrets.LOJA_APP_KEY }}
+          LOJA_WEBHOOK_TOKEN: ${{ secrets.LOJA_WEBHOOK_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A sentinela TEM de crescer a cada execução. O dedup do endpoint é
+          # `excluded.data_modificacao > COALESCE(produtos.data_modificacao,'')`, então
+          # repetir o mesmo valor faz TODA linha ser ignorada e o seed vira um no-op
+          # silencioso — o modo de falha mais caro possível, porque o log diz "ok".
+          # Cresce 1 segundo por dia DENTRO do ano 0000: em 2126 ainda está em
+          # 0000-01-01T10:08, ou seja, segue muito abaixo de qualquer data real (2026-…)
+          # e um hook de verdade continua vencendo a semente, como o Plano 152 exige.
+          SENT="$(python3 -c "
+          from datetime import date
+          n = (date.today() - date(2026, 1, 1)).days
+          print(f'0000-01-01T{n//3600:02d}:{n%3600//60:02d}:{n%60:02d}')")"
+          echo "sentinela de hoje: $SENT"
+          uv run semeia_produtos.py \
+            --url https://painelemaus.site/api/webhook_loja_produto.php \
+            --sentinela "$SENT" --aplicar

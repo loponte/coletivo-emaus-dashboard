@@ -144,6 +144,43 @@ def _upsert_daily(path: Path, record: dict) -> None:
     os.replace(tmp, path)
 
 
+def _persistir_gains(api_gains: list[dict]) -> list[dict]:
+    """Acumula os ganhos diários da API num jsonl e devolve a série UNIDA.
+
+    Plano 241. A Meta retém `follower_count` diário por só ~30 dias
+    (ig_api.follower_count_series pára no primeiro bloco vazio), mas o painel pede 90.
+    Como a série NÃO era gravada em lugar nenhum, toda coleta começava do zero: o
+    gráfico "Evolução de seguidores" só tinha barra no último mês, e o KPI "Novos
+    follows (30d)" caía em `null` porque a série começava UM DIA depois do corte de
+    30 dias — o card vivia em "—" no período padrão da tela.
+
+    Este arquivo é o mesmo remédio que `followers.jsonl` já aplica à curva de
+    seguidores, e pelo mesmo motivo: é dado que a API não devolve retroativo, então
+    o que ela entrega hoje precisa ficar gravado. A janela cresce sozinha a cada
+    coleta, sem backfill possível — em ~30 dias o KPI de 30d passa a existir por
+    dado real, e não por número emprestado de outra janela.
+
+    Merge por data com a API vencendo: o dia corrente ainda está sendo contado e o
+    valor de hoje é revisado pela própria Meta até virar a noite. Dias passados são
+    idênticos, então reescrevê-los é inofensivo. Escrita atômica pelo mesmo motivo
+    de `_upsert_daily`: histórico pela metade não se recupera.
+    """
+    path = HISTORY / "follows_gain.jsonl"
+    por_data = {r["date"]: r for r in _read_jsonl(path) if r.get("date")}
+    for g in api_gains:
+        por_data[g["date"]] = {"date": g["date"], "gain": g["gain"]}
+    linhas = sorted(por_data.values(), key=lambda r: r["date"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        for r in linhas:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    return [r for r in linhas if r.get("gain") is not None]
+
+
 # ---- etapas ------------------------------------------------------------------
 
 def snapshot_profile() -> dict:
@@ -438,7 +475,9 @@ def build_growth_series(current_followers: int) -> dict:
                  for r in _read_jsonl(HISTORY / "followers.jsonl") if r.get("followers")}
 
     # 2) ganhos diários reais via API (paginado em janelas de 30d)
-    api_gains = ig_api.follower_count_series(90)
+    # Plano 241: a API só alcança ~30 dias — grava e relê a UNIÃO acumulada, senão
+    # cada coleta recomeça do mês corrente e o histórico nunca passa de 30 dias.
+    api_gains = _persistir_gains(ig_api.follower_count_series(90))
     gains = {g["date"]: g["gain"] for g in api_gains}
 
     # 3) A curva, em três trechos — nunca misturando níveis.

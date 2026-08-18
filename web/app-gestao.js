@@ -862,8 +862,20 @@ function drawCliTotais() {
   /* A diferença entre os dois critérios só aparece quando EXISTE. Mostrar
      "R$ 0,00 aguardando" em todo carregamento seria ruído; mostrar nada quando há
      R$ 15 mil de diferença é o que confundia quem comparava com a página Metas. */
-  const dif = (t.receita || 0) - (t.receita_paga || 0);
-  const notaPago = dif > 0.005 ? `${brl(t.receita_paga)} já pagos · ${brl(dif)} aguardando pagamento` : 'tudo pago';
+  /* Plano 241 — a diferença era rotulada INTEIRA como "aguardando pagamento", e medida no
+     banco em 2026-08-18 ela é 94% dinheiro DEVOLVIDO ao cliente (R$ 93.553 de estorno em
+     437 pedidos) contra R$ 6.379 realmente aguardando em 9. Dinheiro que voltou não é
+     dinheiro a receber — quebrar as duas partes é o conserto do TEXTO; os números
+     `receita`/`receita_paga` seguem exatamente os mesmos. */
+  const dif  = (t.receita || 0) - (t.receita_paga || 0);
+  const dev  = t.receita_devolvida || 0;
+  const esp  = dif - dev;                       // o que sobra é o aguardando de verdade
+  const parte = [];
+  if (dev > 0.005) parte.push(`${brl(dev)} devolvido/estornado`);
+  if (esp > 0.005) parte.push(`${brl(esp)} aguardando`);
+  const notaPago = dif > 0.005
+    ? [`${brl(t.receita_paga)} pagos`].concat(parte).join(' · ')
+    : 'tudo pago';
   /* Plano 228 — `pedidos` agora vem sem filtro nenhum (conta cancelado e reembolsado).
      Quando há diferença, o card diz quantos desses viraram venda, senão o número
      grande sozinho responderia "quantos pedidos" e "quantas vendas" ao mesmo tempo. */
@@ -1147,8 +1159,13 @@ function drawClientesTable(estado) {
   }));
   tbl.querySelectorAll('.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();   // não fecha o cliente pai (a linha do pedido está DENTRO da linha do cliente)
-    const num = Number(tr.dataset.num);
-    CLI_PED_EXPANDED = (CLI_PED_EXPANDED === num) ? null : num;
+    /* String, NÃO Number: pedido do Bling tem número TEXTO com prefixo "B" ("B60592",
+       ver collector/clientes_db.py:53-63 — a numeração do Bling colide com a da LI).
+       Number("B60592") é NaN, e a comparação de `pedidosDoClienteHtml` (String(pedAberto)
+       === String(p.numero)) nunca batia: os itens de TODA venda OFF nunca abriam. A aba
+       Sugestões/Leads sempre funcionou porque não faz este cast (ver ~linha 1966). */
+    const num = tr.dataset.num;
+    CLI_PED_EXPANDED = (String(CLI_PED_EXPANDED) === String(num)) ? null : num;
     drawClientesTable();
   }));
   // bindSort chama onChange a cada clique — redireciona pra buscar no SERVIDOR
@@ -2286,11 +2303,21 @@ async function toggleProdutoParent(node, row) {
   if (!det.classList.contains('hidden')) { det.classList.add('hidden'); chev.style.transform = ''; return; }
   chev.style.transform = 'rotate(90deg)'; det.classList.remove('hidden');
   det.innerHTML = '<p class="text-xs text-slate-500 py-2">Carregando variações ao vivo…</p>';
-  const pai = await produtoPorSku(row.sku);
-  let vars = pai && pai.filhos && pai.filhos.length ? await fetchVariacoes(pai) : [];
-  if (!vars.length && pai) {
-    const e = await lojaProxy('produto_estoque/' + pai.id).then((j) => (j && j.data) || null).catch(() => null);
-    vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
+  /* Plano 241 — corta uma ONDA de latência inteira. `carregarProdutos` já guardou os
+     `filhos` de cada linha (~2179), e `fetchVariacoes` só precisa das URIs deles: o id de
+     cada filho sai da própria URI, nunca da resposta do pai (é o que o Plano 225 já
+     documenta). Buscar o pai de novo era um round-trip BLOQUEANTE antes das variações
+     poderem começar — duas ondas onde uma basta.
+     Produto SEM variação continua precisando do fetch: ali o fallback usa `pai.id`, que a
+     linha da listagem não carrega (ela tem `produto_id`). */
+  let vars = (row.filhos && row.filhos.length) ? await fetchVariacoes(row) : [];
+  if (!vars.length) {
+    const pai = await produtoPorSku(row.sku);
+    if (pai && pai.filhos && pai.filhos.length) vars = await fetchVariacoes(pai);
+    if (!vars.length && pai) {
+      const e = await lojaProxy('produto_estoque/' + pai.id).then((j) => (j && j.data) || null).catch(() => null);
+      vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
+    }
   }
   if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado ao vivo.</p>'; return; }
   det.innerHTML = varTableRO(vars) + '<div class="prod-correl"></div>';
