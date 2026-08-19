@@ -637,13 +637,24 @@ if ($letraParam !== null) {
 
 /* `brutos` é 1 linha por cliente (GROUP BY cliente_id), então o LEFT JOIN não
    duplica linha nenhuma — o COUNT(*) da linha 475 e a paginação seguem intactos. */
-$joinBase = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id LEFT JOIN pagos ON pagos.cid = c.id LEFT JOIN brutos ON brutos.cid = c.id ";
+/* `agg` e `pecas` ficam na BASE porque as três queries dependem deles: o $whereExtra
+   filtra por `pecas.max_pecas_pedido` (atacado/varejo) e por `agg.ultima_compra`/`agg.cid`
+   (inativo, período, canal), e o $selectCols lê os dois. Tirar qualquer um daqui MUDA
+   quem entra na lista. */
+$joinBase = " FROM clientes c LEFT JOIN agg ON agg.cid = c.id LEFT JOIN pecas ON pecas.cid = c.id ";
 $joinTail = $joinBase . $whereExtra;
-/* Plano 241: `devolvidos` entra SÓ na query de totais (um card, uma vez por request) e
-   NÃO no $joinTail, que a query PAGINADA de linhas também usa. Pendurar um LEFT JOIN
-   que as linhas não leem custaria em toda página — e esta tela já teve incidente de
-   plano de query (ver a nota do ANALYZE em inc/clientes_db.php). */
-$joinTotais = $joinBase . " LEFT JOIN devolvidos ON devolvidos.cid = c.id " . $whereExtra;
+/* Plano 241/242: `pagos`, `brutos` e `devolvidos` entram SÓ na query de totais (um card,
+   uma vez por request) e NÃO no $joinTail, que o COUNT e a query PAGINADA de linhas também
+   usam. O 241 já tinha feito isso com `devolvidos`; `pagos` e `brutos` ficaram para trás na
+   base e eram JOIN morto nas outras duas — nenhuma delas lê `receita_paga` nem
+   `pedidos_brutos`, e o WHERE não filtra por eles (conferido linha a linha).
+   Medido em 2026-08-18 no banco de 72k pedidos: COUNT com os dois JOINs mortos = 228-230 ms
+   quente, sem eles = 153-154 ms (−33%), e o mesmo desperdício se repetia na query de linhas.
+   Coluna que ninguém lê não pode mudar número na tela — por isso o risco é zero. */
+$joinTotais = $joinBase
+  . " LEFT JOIN pagos ON pagos.cid = c.id "
+  . " LEFT JOIN brutos ON brutos.cid = c.id "
+  . " LEFT JOIN devolvidos ON devolvidos.cid = c.id " . $whereExtra;
 
 /* Plano 206 — no modo Top N o front lê SÓ `rows` (app-gestao.js:513-517). O count e os
    totais custavam 0,33 s medidos — duas materializações completas dos CTEs `agg`,

@@ -9,6 +9,20 @@ $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
 if (!role_can($u['role'], 'loja')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
+/* Plano 242 — libera o lock da sessão ANTES da ida à rede. Mesmo remédio do Plano 206 em
+   api/clientes.php, e aqui o efeito é maior: o handler de arquivo do PHP segura lock
+   EXCLUSIVO no arquivo de sessão até o script acabar, então as 1+2N chamadas que a
+   expansão de um produto dispara (15 para 7 tamanhos, ver a nota da whitelist abaixo)
+   NÃO rodavam em paralelo — cada uma esperava a anterior soltar o lock, e cada uma
+   carrega uma ida à API da Loja Integrada dentro da espera. Em clientes.php o mesmo
+   defeito custava ~1,1 s em três chamadas de SQLite LOCAL; aqui são dez e são de REDE.
+
+   Seguro AQUI pelo mesmo motivo de lá: este endpoint é somente leitura e a última
+   escrita em $_SESSION é o `seen_at` de current_user() (inc/auth.php), que já ocorreu
+   na linha acima.
+   ⚠️ NÃO copie para endpoint que escreve ou valida CSRF depois. */
+session_write_close();
+
 /* whitelist de recursos legíveis (prefixo do path).
 
    `pedido` SAIU (plano 174): este proxy devolve o JSON CRU da Loja Integrada, sem

@@ -599,10 +599,17 @@ async function fetchClientes() {
   // "buscar o número do pedido, o nome da pessoa, porque aí vai juntar".
   if (/^\d+$/.test(CLI_BUSCA) && CLI_ROWS.length === 1) {
     const cid = CLI_ROWS[0].cliente_id;
-    const numeroAlvo = Number(CLI_BUSCA);
+    /* Plano 242 — STRING, não Number. Irmão do bug do Plano 241, noutro caminho: aqui
+       `numeroAlvo` virava número e `p.numero` chega do JSON como texto (a coluna é
+       `TEXT PRIMARY KEY`), então o `===` comparava tipos diferentes e era SEMPRE falso —
+       `CLI_PED_EXPANDED` nunca era setado e o pedido buscado nunca vinha destacado.
+       Falhava para TODO pedido, não só os "B..." do Bling: o guard `^\d+$` da linha acima
+       já barra os do Bling antes de chegar aqui, e mesmo os números puros da Loja
+       Integrada não batiam. A feature é da reunião de 08/07 e nunca funcionou. */
+    const numeroAlvo = CLI_BUSCA;
     CLI_EXPANDED = cid;
     fetchPedidosDeCliente(cid).then((pedidos) => {
-      if (pedidos.some((p) => p.numero === numeroAlvo)) CLI_PED_EXPANDED = numeroAlvo;
+      if (pedidos.some((p) => String(p.numero) === String(numeroAlvo))) CLI_PED_EXPANDED = numeroAlvo;
       drawClientesTable();
     });
     fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
