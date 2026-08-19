@@ -283,9 +283,17 @@ jobs:
       # o produto que mudou, então produto que ninguém toca nunca chega (é a razão de o
       # seed ter existido — o que faltava era repeti-lo).
       #
-      # Custo ~zero: nome/sku/preço/ativo saem do loja_cache.json que o step de coleta
-      # acabou de atualizar; a única chamada nova à LI é o fetch_stock(), o mesmo que a
-      # coleta já faz todo run.
+      # Custo (medido em 2026-08-18, corrigindo o "~zero" que este comentário dizia antes):
+      # nome/sku/preço/ativo saem de graça do loja_cache.json que o step de coleta acabou
+      # de atualizar, MAS o fetch_stock() daqui é uma SEGUNDA varredura de estoque — o
+      # loja_api.collect_all() do step anterior já fez a dele, e o resultado não fica em
+      # disco (o loja_cache.json guarda catalog/categorias/items, não stock). São ~308
+      # requisições paginadas (15.385 produtos ÷ 50), na ordem de 15-40 s.
+      # Por que fica assim mesmo assim: `--sem-estoque` existe e pouparia essas chamadas,
+      # mas deixaria o espelho SEM estoque — e o webhook de produto, que em tese cobriria
+      # o delta, não entrega nada (2.262 webhooks de PEDIDO contra 0 de produto no audit).
+      # Reaproveitar o estoque do step anterior exigiria persistí-lo; ~30 s num job noturno
+      # de 17 min não paga o risco hoje. Decisão consciente, não descuido.
       #
       # `continue-on-error`: publicar os dados do painel é o objetivo deste job. O espelho
       # de produtos é complementar e não pode deixar a coleta do dia vermelha.
