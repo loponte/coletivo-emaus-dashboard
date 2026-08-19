@@ -43,7 +43,7 @@ jobs:
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Rodar os 19 testes (uv run, um a um, sem parar no primeiro erro)
+      - name: Rodar os 20 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
         run: |
           set -euo pipefail
@@ -58,8 +58,9 @@ jobs:
           # 18 -> 19 no Plano 241 (test_follows_gain.py, histórico de novos
           # follows/dia). A trava funcionou como projetado: o merge do plano
           # passou vermelho aqui até este número ser conferido à mão.
-          if [ "$count" -ne 19 ]; then
-            echo "::error::esperava exatamente 19 arquivos de teste (test_*.py), achou $count"
+          # 19 -> 20 no Plano 243 (test_ads_cache_por_run.py, cache de processo do ads_api).
+          if [ "$count" -ne 20 ]; then
+            echo "::error::esperava exatamente 20 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 
@@ -124,6 +125,27 @@ jobs:
           # aceita a contagem do modelo, o índice é validado nas duas APIs, e o
           # ajuste manual no 8º tamanho grava em vez de sumir em silêncio.
           bash deploy/test-tamanhos-16.sh
+
+          # ------------------------------------------------------------------
+          # Plano 243 — DEZ testes shell que existiam no repo e NUNCA rodavam no CI.
+          # É o mesmo defeito que o Plano 194 corrigiu do lado dos testes PHP (ver a nota
+          # do próximo step), e que voltou porque esta lista é MANUAL: quem cria um teste
+          # shell precisa lembrar de acrescentá-lo aqui, e a suíte .py tem trava de
+          # contagem para isso mas a shell não tem.
+          # Dois deles são de planos recentes e a falta era minha: test-receita-quebra.sh
+          # (Plano 241) guarda os números de RECEITA — o teste mais crítico do lote —
+          # e nunca protegeu nada no CI. Os dez foram executados antes de entrar aqui:
+          # todos passam.
+          bash deploy/test-receita-quebra.sh
+          bash deploy/test-count-janela.sh
+          bash deploy/test-loja-proxy-cache.sh
+          bash deploy/test-clientes-ficha.sh
+          bash deploy/test-clientes-contato.sh
+          bash deploy/test-contatos-remover.sh
+          bash deploy/test-avanco-automatico.sh
+          bash deploy/test-ficha-uma-pagina.sh
+          bash deploy/test-sem-roteiros.sh
+          bash deploy/test-users-so-dono.sh
 
       # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
       # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php

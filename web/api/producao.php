@@ -35,6 +35,17 @@ $podePainel    = role_can($u['role'], 'painel');
 $podeProcessos = role_can($u['role'], 'gestao') && gestao_sub_can($u['role'], 'processos');
 if (!$podePainel && !$podeProcessos) { http_response_code(403); exit('{"ok":false,"error":"role"}'); }
 
+/* Plano 243 — libera o lock da sessão. Mesmo remédio do Plano 206 (clientes.php) e do
+   242 (loja_proxy.php): o handler de arquivo do PHP segura lock EXCLUSIVO no arquivo de
+   sessão até o script acabar, então requisições simultâneas do mesmo operador rodam em
+   FILA. O Painel Geral e a aba Processos consultam este endpoint junto com outros, e
+   nesse caso é uma delas segurando as vizinhas sem motivo.
+   Seguro AQUI: o arquivo é somente leitura (o próprio cabeçalho diz, e não há $_SESSION,
+   CSRF, POST nem INSERT/UPDATE/DELETE em lugar nenhum dele — conferido). A última escrita
+   em $_SESSION é o `seen_at` de current_user(), que já ocorreu acima.
+   ⚠️ NÃO copie para endpoint que escreve ou valida CSRF depois. */
+session_write_close();
+
 /** ts ISO-8601 (gravado em UTC por gmdate('c')) → 'YYYY-MM-DD' no fuso da fábrica.
     Sem isso, comparar o ts direto com date('Y-m-d') erra o dia entre 21h e meia-noite
     — era o bug do contador "finalizadas hoje". */
