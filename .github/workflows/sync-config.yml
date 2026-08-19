@@ -10,9 +10,22 @@ name: Sincronizar config do servidor (segredos PHP)
 on:
   workflow_dispatch:
 
+# Plano 243 — grupo COMPARTILHADO com update-session-config.yml, de propósito: os dois
+# fazem get → patch → put no MESMO painel-config.php do servidor. Sem isto, disparar os
+# dois juntos faz o segundo `put` sobrescrever o primeiro em silêncio — ele baixou o
+# arquivo ANTES da outra edição existir, então o patch é aplicado sobre uma cópia velha.
+# Nunca aconteceu (o uso é raro e manual), mas o desenho permitia e a perda seria muda.
+# `cancel-in-progress: false`: cancelar um put pela metade deixaria o config corrompido —
+# melhor enfileirar, mesmo motivo já documentado no deploy.yml.
+concurrency:
+  group: painel-config-remoto
+  cancel-in-progress: false
+
 jobs:
   sync-config:
     runs-on: ubuntu-latest
+    # Sem isto o job cai no default de 360 min — mesma classe de ajuste do plano 176.
+    timeout-minutes: 10
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
     steps:

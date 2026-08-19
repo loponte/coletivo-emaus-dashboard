@@ -663,14 +663,35 @@ $joinTotais = $joinBase
    honesto para uma lista de tamanho fixo. */
 $total = 0;
 $totais = null;
+
+/* Plano 243 — o COUNT deixa de ser uma varredura própria.
+   Ele recomputava os CTEs `agg` e `pecas` inteiros só para devolver um número que a
+   query de linhas, logo abaixo, já vai varrer de novo com exatamente o mesmo WHERE.
+   Medido: ~150 ms por página, num endpoint que gasta ~575 ms.
+   `COUNT(*) OVER()` traz o total da janela filtrada junto de cada linha — mesmo
+   resultado matemático, uma varredura a menos.
+
+   Duas guardas, porque o barato aqui sairia caro:
+   1. VERSÃO. Window function exige SQLite >= 3.25 (2018). O servidor da HostGator não
+      é inspecionável daqui (não há shell, só SFTP), então em vez de apostar a tela
+      inteira numa suposição, o código detecta e cai no COUNT separado se for antigo.
+   2. PÁGINA VAZIA. Sem linha nenhuma não há de onde ler o total — e "0 linhas" tem dois
+      significados diferentes: filtro sem resultado (total 0, correto) ou página além do
+      fim (total > 0, e responder 0 apagaria o paginador). Só nesse caso raro paga-se o
+      COUNT, preservando o número certo. */
+$contaComJanela = !$isTop
+  && version_compare((string) $pdo->getAttribute(PDO::ATTR_SERVER_VERSION), '3.25.0', '>=');
+
 if (!$isTop) {
-// total (sem paginação) — statement independente
-$countSt = $pdo->prepare($cte . "SELECT COUNT(*) " . $joinTail);
-foreach ($params as $k => $v) {
-  $countSt->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
+if (!$contaComJanela) {
+  // SQLite antigo: caminho de sempre, statement independente.
+  $countSt = $pdo->prepare($cte . "SELECT COUNT(*) " . $joinTail);
+  foreach ($params as $k => $v) {
+    $countSt->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
+  }
+  $countSt->execute();
+  $total = (int) $countSt->fetchColumn();
 }
-$countSt->execute();
-$total = (int) $countSt->fetchColumn();
 
 /* Totais do recorte (plano 160). A aba se chama "Clientes & Vendas" e até aqui só
    mostrava a CONTAGEM de clientes — nenhum número de venda.
@@ -728,7 +749,11 @@ $selectCols = "
   CASE WHEN agg.ultima_compra IS NULL THEN NULL
        ELSE CAST(julianday('now') - julianday(agg.ultima_compra) AS INTEGER) END AS dias_sem_comprar
 ";
-$rowsSql = $cte . "SELECT " . $selectCols . $joinTail . " ORDER BY $sort $dir ";
+/* Plano 243 — a contagem viaja junto das linhas (ver a nota do $contaComJanela).
+   A coluna é removida de cada linha antes de responder: é mecanismo interno, não dado
+   que o front deva conhecer. */
+$colTotal = $contaComJanela ? ", COUNT(*) OVER() AS _total_filtro" : "";
+$rowsSql = $cte . "SELECT " . $selectCols . $colTotal . $joinTail . " ORDER BY $sort $dir ";
 if ($isTop) {
   $rowsSql .= " LIMIT $n ";   // $n é inteiro validado do whitelist [10,15,20,100] — seguro interpolar
 } else {
@@ -744,6 +769,25 @@ foreach ($params as $k => $v) {
 $rowsSt->execute();
 $rows = $rowsSt->fetchAll();
 if ($isTop) $total = count($rows);
+elseif ($contaComJanela) {
+  if ($rows) {
+    $total = (int) $rows[0]['_total_filtro'];
+    foreach ($rows as &$__r) { unset($__r['_total_filtro']); }
+    unset($__r);   // solta a referência do foreach — sem isto a última linha vira alias
+  } else {
+    /* Página sem linhas. Distinguir "filtro não achou ninguém" (total 0) de "pediram
+       página além do fim" (total > 0) exige a contagem — e só aqui ela é paga.
+       Responder 0 no segundo caso apagaria o paginador e prenderia o operador na
+       página vazia, sem caminho de volta. */
+    $countSt = $pdo->prepare($cte . "SELECT COUNT(*) " . $joinTail);
+    foreach ($params as $k => $v) {
+      if ($k === ':per' || $k === ':offset') continue;   // não existem nesta query
+      $countSt->bindValue($k, $v, is_null($v) ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    }
+    $countSt->execute();
+    $total = (int) $countSt->fetchColumn();
+  }
+}
 
 /* Plano 206 — as duas varriam 70.688 linhas em TODA request (a segunda faz SCAN: não
    há índice em `pedidos.origem`), inclusive nas 200 do export CSV. E o front só usa

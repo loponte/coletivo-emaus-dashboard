@@ -138,6 +138,38 @@ def _insights(extra: dict) -> list[dict]:
     return out
 
 
+# Plano 243 — cache de PROCESSO para o que NÃO varia por janela de tempo.
+# collect.py chama collect_all() 5× no mesmo run (7/14/30/60/90d), mas duas destas
+# leituras não recebem `periodo` nenhum: o status das campanhas e o mapa de thumbnails
+# dos criativos são idênticos nas cinco. O de criativos ainda pagina até 20 páginas,
+# então era a repetição mais cara.
+# Guarda SÓ sucesso: resultado vazio (falha da API, ou conta sem anúncios) não entra no
+# cache e a janela seguinte tenta de novo — é exatamente o comportamento de hoje.
+# Cachear uma falha transformaria um erro momentâneo em cinco janelas sem dado.
+_POR_RUN: dict = {}
+
+
+def _status_campanhas() -> dict:
+    """id da campanha -> effective_status. Uma vez por processo (ver _POR_RUN)."""
+    if _POR_RUN.get("status_campanhas"):
+        return _POR_RUN["status_campanhas"]
+    st = _get(f"act_{_ACCT}/campaigns", {"fields": "id,name,effective_status", "limit": 200})
+    out = {c["id"]: c.get("effective_status") for c in st.get("data", [])}
+    if out:
+        _POR_RUN["status_campanhas"] = out
+    return out
+
+
+def _creatives_por_run() -> dict:
+    """_creatives() uma vez por processo (ver _POR_RUN)."""
+    if _POR_RUN.get("creatives"):
+        return _POR_RUN["creatives"]
+    out = _creatives()
+    if out:
+        _POR_RUN["creatives"] = out
+    return out
+
+
 def _creatives() -> dict:
     """Mapa ad_id -> thumbnail (chamada de OBJETO, não-insights). Tolerante:
     se falhar, devolve {} e os criativos aparecem com placeholder no front."""
@@ -191,8 +223,8 @@ def collect_all(date_preset: str = "last_30d") -> dict:
                                "fields": _INSIGHT_FIELDS + ",campaign_id,campaign_name"})
         trend = _insights({**periodo, "level": "account",
                            "time_increment": "1", "fields": "spend,ctr"})
-        st = _get(f"act_{_ACCT}/campaigns", {"fields": "id,name,effective_status", "limit": 200})
-        status_by_id = {c["id"]: c.get("effective_status") for c in st.get("data", [])}
+        # Plano 243: não depende de `periodo` — uma vez por processo, não uma por janela.
+        status_by_id = _status_campanhas()
     except RuntimeError as exc:
         return {"status": "error", "reason": str(exc)}
 
@@ -213,7 +245,8 @@ def collect_all(date_preset: str = "last_30d") -> dict:
     ads_rows = _safe({**periodo, "level": "ad",
                       "fields": _AD_FIELDS, "limit": 200})
     # Thumbnails dos criativos (chamada de objeto separada, tolerante).
-    thumbs = _creatives()
+    # Plano 243: idem — mesmo mapa nas 5 janelas, e esta é a que pagina até 20 páginas.
+    thumbs = _creatives_por_run()
 
     ov = overview[0] if overview else {}
     ds, de = ov.get("date_start"), ov.get("date_stop")

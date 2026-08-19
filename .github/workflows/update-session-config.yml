@@ -6,9 +6,17 @@ name: Atualizar sessão do painel (24h)
 on:
   workflow_dispatch:
 
+# Plano 243 — MESMO grupo do sync-config.yml, de propósito: os dois fazem
+# get → patch → put no mesmo painel-config.php do servidor, e rodando juntos o segundo
+# `put` sobrescreveria a edição do primeiro sem aviso nenhum. Ver a nota completa lá.
+concurrency:
+  group: painel-config-remoto
+  cancel-in-progress: false
+
 jobs:
   update-session:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
     steps:

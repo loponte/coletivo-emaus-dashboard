@@ -12,6 +12,9 @@ on:
 jobs:
   diag:
     runs-on: ubuntu-latest
+    # Plano 243: sem isto cai no default de 360 min — servidor fora do ar consumiria
+    # 6 h de runner só para diagnosticar. Mesma classe de ajuste do plano 176.
+    timeout-minutes: 10
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
     steps:
@@ -54,9 +57,32 @@ jobs:
             cls -la painel-data/sessions/;
             echo '===== 6) HOME (config + backups) =====';
             cls -la painel-config.php painel-config.php.prebak painel-config.php.inc-removed;
-            echo '===== 7) public_html/inc/ (fantasma NAO pode existir) =====';
-            cls -la public_html/inc/painel-config.php;
-            echo '===== 8) painel-data/painel-config.php (duplicata solta — candidata a faxina) =====';
-            cls -la painel-data/painel-config.php;
             bye"
+
+          # Plano 243 — as seções 7 e 8 SAÍRAM do bloco acima, e o motivo é que o sinal
+          # delas estava INVERTIDO: elas checam arquivos que NÃO PODEM existir, mas um
+          # `cls` em caminho inexistente faz o lftp sair com código != 0, e o `set -e`
+          # da linha 27 derrubava o job inteiro. Ou seja: o diagnóstico ficava VERMELHO
+          # exatamente quando o servidor estava CERTO, e só ficaria verde se um arquivo
+          # indevido reaparecesse. Medido na run 30930436024 (04/08): os dois "Access
+          # failed: No such file" são o estado saudável, e mesmo assim exit code 1.
+          #
+          # (`set cmd:fail-exit no` no $CP evita abortar no MEIO do bloco, mas não muda o
+          # código de saída final do lftp — por isso não bastava.)
+          #
+          # Agora cada fantasma é checado isolado, e a ausência é sucesso explícito.
+          # Presença vira ::warning:: (visível no resumo do run) sem derrubar o job: é
+          # diagnóstico, não gate — quem decide faxinar é o operador.
+          echo '===== 7-8) arquivos que NAO podem existir ====='
+          fantasmas=0
+          for alvo in public_html/inc/painel-config.php painel-data/painel-config.php; do
+            saida="$(lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "$CP cls -1 $alvo; bye" 2>/dev/null || true)"
+            if [ -n "$(printf '%s' "$saida" | tr -d '[:space:]')" ]; then
+              echo "::warning::PRESENTE (deveria ter sido removido): $alvo"
+              fantasmas=$((fantasmas + 1))
+            else
+              echo "  ok — ausente, como esperado: $alvo"
+            fi
+          done
+          echo "fantasmas encontrados: $fantasmas (0 = servidor limpo)"
           echo 'DIAG OK'
