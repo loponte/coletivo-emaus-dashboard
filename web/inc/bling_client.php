@@ -1,0 +1,150 @@
+<?php
+/* inc/bling_client.php — cliente mínimo da API Bling v3 rodando NO SERVIDOR (Plano 244).
+
+   Existe porque o payload do webhook de Pedido de venda do Bling é MAGRO por contrato —
+   doc oficial (developer.bling.com.br/webhooks, lida em 20/08/2026), versão 1:
+     created/updated: {id, data, numero, numeroLoja, total, contato{id}, vendedor{id},
+                       loja{id}, situacao{id, valor}}
+     deleted:         {id}
+   Sem contato.nome, sem numeroDocumento, sem itens. Gravar só isso é o que produziu o
+   cliente "—" sem nome e o pedido "Sem itens registrados" na tela (B64709, 20/08/2026):
+   o detalhe completo só vem por GET /pedidos/vendas/{id}, e quem tinha token era só o
+   backfill no Mac — que ninguém roda sozinho.
+
+   Token OAuth: arquivo JSON em $CFG['BLING_TOKEN_PATH'] (default PRIV_DIR/bling_token.json,
+   FORA do docroot), mesmo formato do collector/bling_token.json do Mac:
+   {access_token, refresh_token, expires_in, obtido_em, ...}. O refresh_token é ROTACIONADO
+   a cada refresh (doc oficial) — quem refresca por último é o dono da cadeia. Depois que
+   este arquivo existe no servidor, o Mac deixa de ser dono: o backfill local precisa de
+   nova autorização (bling_api.py --auth) se for usado de novo, e isso mata o do servidor.
+   Um dono só, de propósito.
+
+   Orçamento: o Bling exige resposta do webhook em 5 s. Um GET aqui custa ~0,5 s; refresh
+   (raro, a cada 6 h) mais ~0,5 s. Timeouts curtos e QUALQUER falha devolve null — o
+   chamador segue com o payload magro e a autocura completa depois. Nunca lança. */
+declare(strict_types=1);
+
+const BLING_TOKEN_MARGEM_S = 300;   // refresca 5 min antes de vencer, igual ao bling_api.py
+
+function bling_api_base(): string {
+  // Sobrescrevível só para o teste apontar num Bling FALSO local (deploy/test-webhook-bling.php).
+  return rtrim((string)($GLOBALS['CFG']['BLING_API_BASE'] ?? 'https://api.bling.com.br/Api/v3'), '/');
+}
+
+function bling_token_path(): string {
+  $p = (string)($GLOBALS['CFG']['BLING_TOKEN_PATH'] ?? '');
+  if ($p !== '') return $p;
+  $priv = (string)($GLOBALS['CFG']['PRIV_DIR'] ?? '');
+  return $priv !== '' ? rtrim($priv, '/') . '/bling_token.json' : '';
+}
+
+/* Access token válido, refrescando se preciso. flock no arquivo serializa dois webhooks
+   simultâneos na hora do refresh: sem isso o segundo usaria o refresh_token que o primeiro
+   acabou de rotacionar, falharia, e — pior — a cadeia toda ficaria órfã até re-autorizar. */
+function _bling_access_token(): ?string {
+  $path = bling_token_path();
+  if ($path === '' || !is_file($path)) return null;
+  $fh = @fopen($path, 'c+');
+  if (!$fh) return null;
+  try {
+    if (!flock($fh, LOCK_EX)) return null;
+    $tok = json_decode((string)stream_get_contents($fh), true);
+    if (!is_array($tok) || empty($tok['access_token'])) return null;
+    $obtido = (int)($tok['obtido_em'] ?? 0);
+    $dura = (int)($tok['expires_in'] ?? 0);
+    if ($obtido > 0 && $dura > 0 && time() < $obtido + $dura - BLING_TOKEN_MARGEM_S) {
+      return (string)$tok['access_token'];
+    }
+    $novo = _bling_refresh((string)($tok['refresh_token'] ?? ''));
+    if ($novo === null) return null;
+    $novo['obtido_em'] = time();
+    ftruncate($fh, 0);
+    rewind($fh);
+    fwrite($fh, json_encode($novo, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    fflush($fh);
+    return (string)$novo['access_token'];
+  } finally {
+    flock($fh, LOCK_UN);
+    fclose($fh);
+  }
+}
+
+/* POST /oauth/token, grant_type=refresh_token, Basic base64(client_id:client_secret) —
+   espelho de bling_api._refresh() (confirmado na doc oficial 17/08/2026). */
+function _bling_refresh(string $refresh): ?array {
+  $id = (string)($GLOBALS['CFG']['BLING_CLIENT_ID'] ?? '');
+  $secret = (string)($GLOBALS['CFG']['BLING_CLIENT_SECRET'] ?? '');
+  if ($refresh === '' || $id === '' || $secret === '') return null;
+  $ch = curl_init(bling_api_base() . '/oauth/token');
+  curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+    CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 4,
+    CURLOPT_HTTPHEADER => ['Authorization: Basic ' . base64_encode("$id:$secret"),
+                           'Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
+    CURLOPT_POSTFIELDS => http_build_query(['grant_type' => 'refresh_token', 'refresh_token' => $refresh]),
+  ]);
+  $raw = curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);   // sem curl_close: no-op desde o PHP 8.0, deprecado no 8.5
+  $j = json_decode((string)$raw, true);
+  if ($st !== 200 || !is_array($j) || empty($j['access_token']) || empty($j['refresh_token'])) {
+    if (function_exists('audit')) audit('bling_refresh_falhou', null, "HTTP $st " . substr((string)$raw, 0, 120));
+    return null;
+  }
+  return $j;
+}
+
+/* Status HTTP da última chamada real (0 = nem chegou a chamar: sem token, rede). A autocura
+   distingue "404, o pedido sumiu do Bling" (tira da fila) de "não respondeu" (tenta depois). */
+function bling_ultimo_status(): int { return (int)($GLOBALS['__bling_ultimo_status'] ?? 0); }
+
+/* GET tolerante: devolve o `data` da resposta ou null. $GLOBALS['BLING_GET_STUB'] troca a
+   rede por uma função nos testes — sem ela não há como provar o caminho "detalhe falhou". */
+function bling_get(string $path, array $params = []): ?array {
+  $GLOBALS['__bling_ultimo_status'] = 0;
+  if (isset($GLOBALS['BLING_GET_STUB'])) {
+    $r = ($GLOBALS['BLING_GET_STUB'])($path, $params);
+    return is_array($r) ? $r : null;
+  }
+  $tok = _bling_access_token();
+  if ($tok === null) return null;
+  $url = bling_api_base() . '/' . ltrim($path, '/') . ($params ? '?' . http_build_query($params) : '');
+  $ch = curl_init($url);
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 3,
+    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Accept: application/json']]);
+  $raw = curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);   // sem curl_close: no-op desde o PHP 8.0, deprecado no 8.5
+  $GLOBALS['__bling_ultimo_status'] = $st;
+  $j = json_decode((string)$raw, true);
+  if ($st !== 200 || !is_array($j) || !isset($j['data'])) {
+    if (function_exists('audit')) audit('bling_get_falhou', null, "$path HTTP $st");
+    return null;
+  }
+  return is_array($j['data']) ? $j['data'] : null;
+}
+
+/* Detalhe completo (itens, contato com nome/CPF, situacao, vendedor{id}) — shape de
+   GET /pedidos/vendas/{id}, o MESMO que o backfill grava. */
+function bling_pedido_detalhe(int $blingId): ?array {
+  if ($blingId <= 0) return null;
+  $d = bling_get("pedidos/vendas/$blingId");
+  return (is_array($d) && !empty($d['numero'])) ? $d : null;
+}
+
+/* Pelo NÚMERO (o que a tela mostra sem o 'B'): 2 chamadas — a lista filtrada por numero
+   devolve o id, o detalhe vem pelo id. Para as linhas magras gravadas ANTES desta entrega,
+   que não têm bling_id. */
+function bling_pedido_por_numero(int $numero): ?array {
+  if ($numero <= 0) return null;
+  $lista = bling_get('pedidos/vendas', ['numero' => $numero]);
+  $id = (int)($lista[0]['id'] ?? 0);
+  return $id > 0 ? bling_pedido_detalhe($id) : null;
+}
+
+/* Nome do vendedor pelo mapa $CFG['BLING_VENDEDORES'] (id => nome): o detalhe do pedido
+   só traz vendedor{id}, e o webhook pode trazer idVendedor solto. Normaliza os dois para o
+   shape que clientes_db_upsert_bling_lote() espera. */
+function bling_resolver_vendedor(array $p): array {
+  if (!isset($p['vendedor']) && isset($p['idVendedor'])) $p['vendedor'] = ['id' => $p['idVendedor']];
+  $vid = (string)($p['vendedor']['id'] ?? '');
+  $mapa = (array)($GLOBALS['CFG']['BLING_VENDEDORES'] ?? []);
+  if (!isset($p['vendedorNome']) && $vid !== '' && isset($mapa[$vid])) $p['vendedorNome'] = $mapa[$vid];
+  return $p;
+}

@@ -86,8 +86,14 @@ CREATE TABLE IF NOT EXISTS pedidos (
   webhook_em      TEXT,
   -- Nome do vendedor (como está no Bling) — só preenchido em origem='bling'
   -- (Plano 232). `origem` já distingue o canal; não precisa de coluna 'canal' extra.
-  vendedor        TEXT
+  vendedor        TEXT,
+  -- Plano 244 (só origem='bling'): id interno do Bling (≠ numero; é o que o webhook
+  -- `deleted` manda e o que GET /pedidos/vendas/{id} pede) e se a linha veio do detalhe
+  -- completo (0 = esqueleto do webhook magro, que o PHP cura depois).
+  bling_id        INTEGER,
+  detalhe_ok      INTEGER NOT NULL DEFAULT 1
 );
+CREATE INDEX IF NOT EXISTS idx_pedidos_bling_id  ON pedidos(bling_id);
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente   ON pedidos(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_pedidos_data      ON pedidos(data_criacao);
 CREATE INDEX IF NOT EXISTS idx_pedidos_cancelado ON pedidos(cancelado);
@@ -162,6 +168,11 @@ _COLUNAS_NOVAS = [
     ("pedido_itens", "produto_id", "INTEGER"),    # Plano 153
     ("pedidos", "webhook_em", "TEXT"),            # Plano 194
     ("pedidos", "vendedor", "TEXT"),               # Plano 232
+    # Plano 244: id interno do Bling (chave do webhook `deleted` e do GET de detalhe) e
+    # flag "linha veio do detalhe completo" (0 = esqueleto do webhook magro, fila da
+    # autocura no PHP). Aqui o caminho é sempre o detalhe, então grava 1.
+    ("pedidos", "bling_id", "INTEGER"),            # Plano 244
+    ("pedidos", "detalhe_ok", "INTEGER NOT NULL DEFAULT 1"),   # Plano 244
 ]
 
 
@@ -188,6 +199,7 @@ _PEDIDOS_COLUNAS_ORDEM = [
     "forma_pagamento", "forma_envio", "valor_subtotal", "valor_envio",
     "valor_desconto", "valor_total", "cep", "cidade", "estado", "cupom",
     "utm_campaign", "rastreamento", "origem", "updated_at", "webhook_em", "vendedor",
+    "bling_id", "detalhe_ok",
 ]
 
 
@@ -251,7 +263,9 @@ def migrar_numero_texto(conn: sqlite3.Connection) -> bool:
               origem          TEXT NOT NULL DEFAULT 'seed',
               updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
               webhook_em      TEXT,
-              vendedor        TEXT
+              vendedor        TEXT,
+              bling_id        INTEGER,
+              detalhe_ok      INTEGER NOT NULL DEFAULT 1
             )
         """)
         # Só copia as colunas que a tabela VELHA de fato tem — um banco de produção
@@ -267,6 +281,7 @@ def migrar_numero_texto(conn: sqlite3.Connection) -> bool:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_data      ON pedidos(data_criacao)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_cancelado ON pedidos(cancelado)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_geo ON pedidos(estado, cidade, cliente_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_pedidos_bling_id ON pedidos(bling_id)")
         conn.execute("COMMIT")
         return True
     except Exception:
@@ -673,17 +688,20 @@ def upsert_bling_pedidos(conn: sqlite3.Connection, pedidos: list[dict]) -> dict:
         data_criacao = (p.get("data") or p.get("dataSaida") or p.get("dataCriacao")
                         or datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S"))
 
+        # bling_id/detalhe_ok (Plano 244): este caminho é SEMPRE o detalhe completo, então
+        # detalhe_ok=1. Espelho do ramo `$comBling` do PHP — mudou lá, mude aqui.
         conn.execute("""
             INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
-                valor_total, vendedor, origem, updated_at)
-            VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'))
+                valor_total, vendedor, origem, updated_at, bling_id, detalhe_ok)
+            VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'), ?, 1)
             ON CONFLICT(numero) DO UPDATE SET
                 cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
                 situacao=excluded.situacao, cancelado=excluded.cancelado,
                 valor_total=excluded.valor_total, vendedor=excluded.vendedor,
-                origem='bling', updated_at=datetime('now')
+                origem='bling', updated_at=datetime('now'),
+                bling_id=COALESCE(excluded.bling_id, bling_id), detalhe_ok=1
         """, (numero, cliente_id, data_criacao, situ_texto, cancelado,
-              p.get("total"), vendedor_nome))
+              p.get("total"), vendedor_nome, int(p["id"]) if p.get("id") else None))
 
         itens = p.get("itens")
         if isinstance(itens, list):

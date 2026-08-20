@@ -5,10 +5,11 @@
 
    ESCRITA: só as funções de webhook/import daqui (`clientes_db_upsert_webhook_pedido`,
    `clientes_db_upsert_webhook_produto` e — desde o Plano 232 — `clientes_db_upsert_bling_lote`,
-   chamada por web/api/webhook_bling.php e web/api/bling_import.php) — são a borda de
-   tempo real/lote da Loja Integrada e do Bling. Qualquer OUTRA query neste arquivo, e
-   todo o api/clientes.php, é SOMENTE LEITURA. Não abra uma quarta porta de escrita sem
-   ser um webhook/import de fonte externa. */
+   chamada por web/api/webhook_bling.php e web/api/bling_import.php, mais as duas irmãs do
+   Plano 244 que o mesmo webhook usa: `clientes_db_bling_excluido` e
+   `clientes_db_bling_curar_pendentes`) — são a borda de tempo real/lote da Loja Integrada
+   e do Bling. Qualquer OUTRA query neste arquivo, e todo o api/clientes.php, é SOMENTE
+   LEITURA. Não abra outra porta de escrita sem ser um webhook/import de fonte externa. */
 
 /* Predicado de "pedido PAGO" — a definição de venda que vale para TODO o painel.
  *
@@ -183,10 +184,11 @@ function _migrar_banco(PDO $pdo): array {
   $comIndiceGeo = _pedidos_tem_indice_geo($pdo);   // Plano 203
   $comVendedor = _pedidos_tem_vendedor($pdo);      // Plano 232
   $numeroTexto = _pedidos_numero_e_texto($pdo);    // Plano 232 — precisa vir DEPOIS de _pedidos_tem_vendedor
+  $comBling = _pedidos_tem_bling_cols($pdo);       // Plano 244 — precisa vir DEPOIS de _pedidos_numero_e_texto
   _normaliza_fuso_pedidos($pdo);
   return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm,
           'pedidos_indice_geo' => $comIndiceGeo, 'pedidos_vendedor' => $comVendedor,
-          'pedidos_numero_texto' => $numeroTexto];
+          'pedidos_numero_texto' => $numeroTexto, 'pedidos_bling_cols' => $comBling];
 }
 
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
@@ -313,6 +315,41 @@ function _pedidos_tem_vendedor(PDO $pdo): bool {
     foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
     if (!$cols) return $cache[$k] = false;
     if (!in_array('vendedor', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN vendedor TEXT");
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Garante `bling_id` e `detalhe_ok` em `pedidos` (Plano 244).
+ *   bling_id   — id interno do Bling (≠ numero). É a ÚNICA chave que o webhook `deleted`
+ *                manda ({id}), e a que GET /pedidos/vendas/{id} pede.
+ *   detalhe_ok — 1 quando a linha veio do detalhe completo (itens, nome, CPF); 0 quando só
+ *                do payload magro do webhook. É a fila da autocura
+ *                (clientes_db_bling_curar_pendentes).
+ * Na criação da coluna, as linhas Bling já existentes SEM item viram pendentes — são os
+ * esqueletos que o webhook gravou entre 17/08 e este deploy; as do backfill (com itens)
+ * ficam como completas. Vem DEPOIS de _pedidos_numero_e_texto() de propósito: a
+ * reconstrução ali copia uma lista fixa de colunas e estas não estão nela. Espelho em
+ * collector/clientes_db.py::_COLUNAS_NOVAS. Mesmo padrão de cache/falha das irmãs acima. */
+function _pedidos_tem_bling_cols(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
+    if (!$cols) return $cache[$k] = false;
+    if (!in_array('bling_id', $cols, true)) {
+      $pdo->exec("ALTER TABLE pedidos ADD COLUMN bling_id INTEGER");
+      $pdo->exec("CREATE INDEX IF NOT EXISTS idx_pedidos_bling_id ON pedidos(bling_id)");
+    }
+    if (!in_array('detalhe_ok', $cols, true)) {
+      $pdo->exec("ALTER TABLE pedidos ADD COLUMN detalhe_ok INTEGER NOT NULL DEFAULT 1");
+      $n = $pdo->exec("UPDATE pedidos SET detalhe_ok = 0 WHERE origem = 'bling'
+                         AND NOT EXISTS (SELECT 1 FROM pedido_itens i WHERE i.pedido_numero = pedidos.numero)");
+      if ($n && function_exists('audit')) audit('bling_pendentes_marcados', null, "linhas=$n (esqueletos do webhook magro)");
+    }
     return $cache[$k] = true;
   } catch (Throwable $e) {
     return $cache[$k] = false;
@@ -801,6 +838,7 @@ function _achar_cliente_bling(PDO $pdo, array $contato): ?int {
 function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
   $mig = _migrar_banco($pdo);
   $comPreco = $mig['itens_preco'];
+  $comBling = $mig['pedidos_bling_cols'];
 
   $upsert = $ignoradosLoja = $ignoradosInvalido = $clientesNovos = 0;
   $pdo->beginTransaction();
@@ -810,10 +848,27 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
       if (_bling_pedido_e_da_loja($p)) { $ignoradosLoja++; continue; }
 
       $numero = 'B' . (int)$p['numero'];
-      $contato = $p['contato'] ?? [];
-      $clienteId = is_array($contato) ? _achar_cliente_bling($pdo, $contato) : null;
+      $contato = is_array($p['contato'] ?? null) ? $p['contato'] : [];
+      $itens = $p['itens'] ?? null;
+      /* Payload MAGRO = o do webhook (doc v1, 20/08/2026: contato só com id, sem itens).
+         COMPLETO = detalhe GET /pedidos/vendas/{id} (webhook enriquecido, backfill,
+         autocura). A distinção decide duas coisas abaixo: se a linha entra como pendente
+         (detalhe_ok) e se ela pode RE-VINCULAR o pedido a outro cliente. */
+      $completo = is_array($itens);
 
-      if ($clienteId === null && is_array($contato) && !empty($contato['id'])) {
+      $st = $pdo->prepare('SELECT cliente_id FROM pedidos WHERE numero = ?');
+      $st->execute([$numero]);
+      $antes = $st->fetchColumn();
+      $clienteAntes = $antes === false || $antes === null ? null : (int)$antes;
+
+      $clienteId = _achar_cliente_bling($pdo, $contato);
+      /* Magro não acha ninguém por CPF/e-mail (não traz nenhum dos dois). Se o pedido já
+         existe, fica com o cliente que já tem: era aqui que um `updated` magro arrancava
+         o pedido do cliente certo (casado por CPF pelo backfill) e o pendurava num
+         duplicado sem nome — o "—" da tela. */
+      if ($clienteId === null && !$completo && $clienteAntes !== null) $clienteId = $clienteAntes;
+
+      if ($clienteId === null && !empty($contato['id'])) {
         $clienteId = BLING_ID_CLIENTE_OFFSET + (int)$contato['id'];
         $pdo->prepare("
           INSERT INTO clientes (id, nome, email, cpf, origem, updated_at)
@@ -841,19 +896,39 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
       // webhook responderia 500, que é o que faz o Bling desativar o cadastro).
       $dataCriacao = $p['data'] ?? $p['dataSaida'] ?? $p['dataCriacao'] ?? gmdate('Y-m-d\TH:i:s');
 
-      $pdo->prepare("
-        INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
-          valor_total, vendedor, origem, updated_at)
-        VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'))
-        ON CONFLICT(numero) DO UPDATE SET
-          cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
-          situacao=excluded.situacao, cancelado=excluded.cancelado,
-          valor_total=excluded.valor_total, vendedor=excluded.vendedor,
-          origem='bling', updated_at=datetime('now')
-      ")->execute([$numero, $clienteId, $dataCriacao, $situTexto, $cancelado,
-                   $p['total'] ?? null, $vendedorNome]);
+      $vals = [$numero, $clienteId, $dataCriacao, $situTexto, $cancelado, $p['total'] ?? null, $vendedorNome];
+      if ($comBling) {
+        /* bling_id: COALESCE — um `updated` sem id (não deveria, mas a doc não jura) não
+           apaga o que já se sabe. detalhe_ok: MAX — depois que a linha ficou completa, um
+           `updated` magro posterior NÃO a devolve para a fila (itens e nome estão intactos:
+           `itens` ausente não entra no DELETE abaixo, e nome é COALESCE no cliente). */
+        $vals[] = isset($p['id']) ? (int)$p['id'] : null;
+        $vals[] = $completo ? 1 : 0;
+        $pdo->prepare("
+          INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
+            valor_total, vendedor, origem, updated_at, bling_id, detalhe_ok)
+          VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'), ?, ?)
+          ON CONFLICT(numero) DO UPDATE SET
+            cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
+            situacao=excluded.situacao, cancelado=excluded.cancelado,
+            valor_total=excluded.valor_total, vendedor=excluded.vendedor,
+            origem='bling', updated_at=datetime('now'),
+            bling_id=COALESCE(excluded.bling_id, bling_id),
+            detalhe_ok=MAX(detalhe_ok, excluded.detalhe_ok)
+        ")->execute($vals);
+      } else {
+        $pdo->prepare("
+          INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
+            valor_total, vendedor, origem, updated_at)
+          VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'))
+          ON CONFLICT(numero) DO UPDATE SET
+            cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
+            situacao=excluded.situacao, cancelado=excluded.cancelado,
+            valor_total=excluded.valor_total, vendedor=excluded.vendedor,
+            origem='bling', updated_at=datetime('now')
+        ")->execute($vals);
+      }
 
-      $itens = $p['itens'] ?? null;
       if (is_array($itens)) {
         $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$numero]);
         /* Preço do momento da venda, igual ao caminho da LI (Plano 153): no pedido REAL
@@ -880,6 +955,12 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
           $insIt->execute($base);
         }
       }
+      /* Re-vinculou (o detalhe casou por CPF/e-mail um cliente que já existia)? Então o
+         cliente-esqueleto que o webhook magro tinha criado fica órfão — e órfão sem nome
+         aparece em Leads como "—" (api/clientes.php: lead = cadastro sem pedido). */
+      if ($clienteAntes !== null && $clienteId !== null && $clienteAntes !== (int)$clienteId) {
+        _apagar_cliente_bling_orfao($pdo, $clienteAntes);
+      }
       $upsert++;
     }
     $pdo->commit();
@@ -889,4 +970,65 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
   }
   return ['upsert' => $upsert, 'ignorados_loja' => $ignoradosLoja,
           'ignorados_invalido' => $ignoradosInvalido, 'clientes_novos' => $clientesNovos];
+}
+
+/* Só apaga o que o webhook magro criou: faixa de id do Bling, origem 'bling', SEM nome e
+ * sem nenhum pedido restante. Cliente real (com nome) nunca é tocado, mesmo sem pedido. */
+function _apagar_cliente_bling_orfao(PDO $pdo, int $id): void {
+  if ($id < BLING_ID_CLIENTE_OFFSET) return;
+  $pdo->prepare("DELETE FROM clientes WHERE id = ? AND origem = 'bling' AND (nome IS NULL OR nome = '')
+                   AND NOT EXISTS (SELECT 1 FROM pedidos WHERE pedidos.cliente_id = clientes.id)")
+      ->execute([$id]);
+}
+
+/* Webhook `deleted` do Bling manda só {id} — e id ≠ numero. Marca cancelado em vez de
+ * apagar: o histórico do cliente continua mostrando o pedido, em vermelho, como os
+ * cancelados da LI. Devolve quantas linhas achou: 0 = pedido que nunca entrou aqui (ou
+ * entrou magro antes de bling_id existir e ainda não foi curado) — o chamador audita. */
+function clientes_db_bling_excluido(PDO $pdo, int $blingId): int {
+  $mig = _migrar_banco($pdo);
+  if (!$mig['pedidos_bling_cols'] || $blingId <= 0) return 0;
+  $st = $pdo->prepare("UPDATE pedidos SET cancelado = 1, situacao = 'Excluído no Bling',
+                         updated_at = datetime('now') WHERE bling_id = ? AND origem = 'bling'");
+  $st->execute([$blingId]);
+  return $st->rowCount();
+}
+
+/* Autocura (Plano 244): completa até $max linhas pendentes (detalhe_ok = 0) buscando o
+ * detalhe no Bling. Chamada no FIM de cada webhook que conseguiu o próprio detalhe — sem
+ * cron, sem job no Mac: cada venda nova paga 1-2 GETs pelas anteriores que ficaram magras
+ * (Bling fora do ar, token vencido, ou gravadas antes desta entrega). Para no 1º detalhe
+ * que não vier: se o Bling não respondeu agora, insistir só gasta o orçamento de 5 s.
+ * 404 é diferente: o pedido sumiu do Bling — sai da fila como excluído, senão ele
+ * bloquearia a fila para sempre (ORDER BY updated_at DESC o traria sempre primeiro). */
+function clientes_db_bling_curar_pendentes(PDO $pdo, int $max = 2): array {
+  require_once __DIR__ . '/bling_client.php';
+  $mig = _migrar_banco($pdo);
+  if (!$mig['pedidos_bling_cols'] || $max <= 0) return ['curados' => 0, 'falhou' => 0];
+  $rows = $pdo->query("SELECT numero, bling_id FROM pedidos WHERE origem = 'bling' AND detalhe_ok = 0
+                       ORDER BY updated_at DESC LIMIT " . (int)$max)->fetchAll();
+  $curados = 0;
+  foreach ($rows as $r) {
+    $det = !empty($r['bling_id']) ? bling_pedido_detalhe((int)$r['bling_id'])
+                                  : bling_pedido_por_numero((int)ltrim((string)$r['numero'], 'B'));
+    if ($det === null) {
+      if (bling_ultimo_status() === 404) {
+        $pdo->prepare("UPDATE pedidos SET cancelado = 1, situacao = 'Excluído no Bling', detalhe_ok = 1,
+                         updated_at = datetime('now') WHERE numero = ?")->execute([$r['numero']]);
+        $curados++;
+        continue;
+      }
+      return ['curados' => $curados, 'falhou' => 1];
+    }
+    $res = clientes_db_upsert_bling_lote($pdo, [bling_resolver_vendedor($det)]);
+    if ($res['upsert'] === 0) {
+      // O detalhe diz que é da LI (numeroLoja preenchido) ou veio inválido: não é venda
+      // física, não devia estar aqui — sai, itens junto. Um magro com numeroLoja já seria
+      // barrado na entrada; isto é rede de segurança, não caminho normal.
+      $pdo->prepare('DELETE FROM pedido_itens WHERE pedido_numero = ?')->execute([$r['numero']]);
+      $pdo->prepare('DELETE FROM pedidos WHERE numero = ?')->execute([$r['numero']]);
+    }
+    $curados++;
+  }
+  return ['curados' => $curados, 'falhou' => 0];
 }
