@@ -193,7 +193,10 @@ try {
     $comprou[] = ['nome' => mb_substr($nome, 0, 80), 'tamanho' => in_array($suf, $GRADE, true) ? $suf : null];
     if (count($comprou) >= 3) break;
   }
-} catch (Throwable $e) { $comprou = []; }   // degrada: o bot segue só com nome e recência
+} catch (Throwable $e) {
+  $comprou = [];   // degrada: o bot segue só com nome e recência
+  audit('bot_cliente_falha_5b', null, substr(get_class($e) . ': ' . $e->getMessage(), 0, 120));
+}
 
 /* --- 5c. quem já chamou (plano 233 do painel) --------------------------------------------------
    Lido do app.sqlite, nunca escrito: a Manu NÃO registra contato. Casa por cliente_id OU pelo
@@ -216,7 +219,10 @@ try {
     $chamado = ['vendedor' => mb_substr($v, 0, 20), 'dias' => max(0, (int)floor((time() - $ts) / 86400))];
     break;
   }
-} catch (Throwable $e) { $chamado = null; }
+} catch (Throwable $e) {
+  $chamado = null;
+  audit('bot_cliente_falha_5c', null, substr(get_class($e) . ': ' . $e->getMessage(), 0, 120));
+}
 
 audit('bot_cliente_ok', null, 'dias=' . var_export($achado['dias_sem_comprar'], true)
   . ' comprou=' . count($comprou) . ' chamado=' . ($chamado ? 1 : 0));   // contagem, nunca nome

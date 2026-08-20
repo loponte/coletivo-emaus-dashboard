@@ -30,6 +30,7 @@ PHP
 #   60 Ana   — 4 pedidos: 3 entregues (5 itens: 1 repetido, 1 sem tamanho válido, 1 além do teto) + 1 CANCELADO
 #   61 Bruno — nunca comprou, mas a Lari já chamou
 #   62 Caio  — comprou 1 vez, ninguém chamou
+#   63 Dora  — nunca comprou; contato casa só pelo telefone (cliente_id divergente)
 sqlite3 "$W/clientes.sqlite" <<SQL
 CREATE TABLE clientes(id INTEGER PRIMARY KEY, email TEXT, nome TEXT, tipo TEXT, cpf TEXT, cnpj TEXT,
   razao_social TEXT, telefone TEXT, cidade TEXT, estado TEXT, cep TEXT, bairro TEXT, endereco TEXT,
@@ -41,7 +42,8 @@ CREATE TABLE pedidos(numero INTEGER PRIMARY KEY, cliente_id INTEGER, data_criaca
 CREATE TABLE pedido_itens(id INTEGER PRIMARY KEY AUTOINCREMENT, pedido_numero INTEGER, sku TEXT,
   nome_produto TEXT, quantidade REAL, preco_venda REAL, preco_subtotal REAL, produto_id INTEGER);
 INSERT INTO clientes(id,nome,telefone) VALUES
-  (60,'Ana Souza','(11) 90001-0060'),(61,'Bruno Lima','11 90001-0061'),(62,'Caio Reis','+55 11 90001-0062');
+  (60,'Ana Souza','(11) 90001-0060'),(61,'Bruno Lima','11 90001-0061'),(62,'Caio Reis','+55 11 90001-0062'),
+  (63,'Dora Nunes','(11) 90001-0063');
 INSERT INTO pedidos(numero,cliente_id,data_criacao,cancelado) VALUES
   (601,60,'2026-08-01',0),(602,60,'2026-07-01',0),(603,60,'2026-06-01',0),(604,60,'2026-08-10',1),
   (621,62,'2026-05-05',0);
@@ -61,7 +63,8 @@ get() { curl -s -H "Authorization: Bearer segredo-de-teste" "http://127.0.0.1:$P
 # 1ª chamada: cria o app.sqlite (db_migrate) — e aí o contato da Lari pode ser inserido
 get 5511900010062 >/dev/null
 sqlite3 "$W/app.sqlite" "INSERT INTO contatos_whatsapp(cliente_id,cliente_nome,telefone,tela,vendedor_uid,vendedor_nome,criado_em)
-  VALUES ('61','Bruno Lima','11900010061','sugestoes','u1','Larissa Cardozo','$(date -u -v-3d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)')"
+  VALUES ('61','Bruno Lima','11900010061','sugestoes','u1','Larissa Cardozo','$(date -u -v-3d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)'),
+         ('999','Dora Nunes','11900010063','sugestoes','u2','Allan Pereira','$(date -u -v-1d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)')"
 
 py() { python3 -c "import json,sys; d=json.loads(sys.argv[1]); $2" "$1"; }
 
@@ -82,6 +85,9 @@ check "61: a Lari chamou há 3 dias (primeiro nome, dias inteiro)" "$(py "$J61" 
 
 J62="$(get 5511900010062)"
 check "62: 1 compra, tamanho m, ninguém chamou" "$(py "$J62" 'print(len(d["comprou"]), d["comprou"][0]["tamanho"], d["chamado_por"])')" "1 m None"
+
+J63="$(get 5511900010063)"
+check "63: telefone casa sozinho com cliente_id divergente" "$(py "$J63" 'c=d["chamado_por"]; print(c["vendedor"], c["dias"])')" "Allan 1"
 
 J99="$(get 5511900019999)"
 check "não achou: forma uniforme, sem campo novo" "$(py "$J99" 'print(sorted(d.keys()))')" "['encontrado']"
