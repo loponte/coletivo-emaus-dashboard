@@ -1,6 +1,11 @@
 #!/bin/bash
-# run_sync_clientes.sh — sync rápido de clientes/pedidos (Plano 060), a cada
-# ~10min via launchd (com.emaus.clientes.sync.plist). Não mexe no job diário.
+# run_sync_clientes.sh — sync rápido de clientes/pedidos (Plano 060).
+#
+# APOSENTADO. O plist que o disparava (com.emaus.clientes.sync.plist, a cada
+# ~10min) está `.disabled` desde o plano 138 e não roda desde 17/07/2026. Em
+# produção quem mantém pedido fresco é o webhook da Loja Integrada; este caminho
+# só toca o sqlite local. Ver o docstring de collector/sync_pedidos_rapido.py
+# antes de reativar qualquer coisa aqui.
 set -uo pipefail
 export PATH="/Users/mac/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Library/Frameworks/Python.framework/Versions/3.9/bin"
 
