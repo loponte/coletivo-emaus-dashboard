@@ -1,6 +1,8 @@
 <?php
 /* api/bot_cliente.php — o bot de WhatsApp (a Manu) pergunta, por TELEFONE, o PRIMEIRO NOME do
-   cliente e há quantos dias ele comprou. Plano 165 do repo `whatsapp-bot`.
+   cliente, há quantos dias ele comprou, o que já levou e quem já chamou. Plano 165 do repo
+   `whatsapp-bot`; ampliado em 20/08/2026 (lote 197-202 do bot), por autorização escrita do
+   operador — ver plans/200 do repo do bot.
 
    PÚBLICO por desenho, no molde do api/op.php e do api/webhook_loja_produto.php: o bot roda numa
    máquina local, atrás de IP residencial dinâmico, e não tem sessão de painel. O gate é o token
@@ -12,7 +14,9 @@
    autorizada por escrito pelo operador em 31/07/2026 ("executar o plano 165"), junto com a
    revogação parcial da regra de PII dos planos 142/146 no CLAUDE.md do bot. Por isso o recorte é
    duro e mora na QUERY, não no chamador:
-     devolve  ->  primeiro nome + dias desde a última compra
+     devolve  ->  primeiro nome + dias desde a última compra;
+                  comprou (<=3 {nome,tamanho}, pedidos não cancelados);
+                  chamado_por ({vendedor,dias}|null, contatos_whatsapp)
      nunca    ->  nome completo, e-mail, cpf, cnpj, rg, nascimento, endereço, valor gasto,
                   número de pedidos, id do cliente
    Tudo isso está a um SELECT de distância na MESMA tabela. Precisar de mais um campo aqui é
@@ -129,11 +133,11 @@ if (!$pdo) { audit('bot_cliente_sem_banco'); _resp(['encontrado' => false]); }
    O `dias_sem_comprar` copia LITERALMENTE a expressão do api/clientes.php, pra o número que a
    Manu fala ser o mesmo que o painel mostra. */
 $sql = "
-SELECT nome, telefone,
+SELECT cliente_id, nome, telefone,
        CASE WHEN ultima IS NULL THEN NULL
             ELSE CAST(julianday('now') - julianday(ultima) AS INTEGER) END AS dias_sem_comprar
 FROM (
-  SELECT c.nome AS nome, c.telefone AS telefone,
+  SELECT c.id AS cliente_id, c.nome AS nome, c.telefone AS telefone,
          (SELECT MAX(p.data_criacao) FROM pedidos p
            WHERE p.cliente_id = c.id AND p.cancelado = 0) AS ultima
     FROM clientes c
@@ -165,9 +169,61 @@ $partes = preg_split('/\s+/', trim((string)$achado['nome']));
 $primeiro = $partes[0] ?? '';
 if ($primeiro === '') { audit('bot_cliente_sem_nome'); _resp(['encontrado' => false]); }
 
-audit('bot_cliente_ok', null, 'dias=' . var_export($achado['dias_sem_comprar'], true));
+/* --- 5b. o que ele já levou (lote 197-202 do bot; autorização do operador em 20/08/2026) ---
+   O recorte de PII é ESTA query e ESTE array: nome de PRODUTO (texto da loja, não do cliente) e o
+   tamanho do SKU. Sem número de pedido, data, valor, quantidade, cupom. Teto de 3 itens DISTINTOS,
+   mais recentes primeiro, só pedido não cancelado (mesmo recorte do dias_sem_comprar acima).
+   Precisar de um campo a mais aqui é decisão NOVA do operador — não é ajuste. */
+$GRADE = ['pp','p','m','g','gg','xg','xgg','2','4','6','8','10','12','14','16'];
+$comprou = [];
+try {
+  $it = $pdo->prepare("SELECT i.nome_produto, i.sku
+                         FROM pedido_itens i JOIN pedidos p ON p.numero = i.pedido_numero
+                        WHERE p.cliente_id = :cid AND p.cancelado = 0
+                        ORDER BY p.data_criacao DESC, i.id ASC LIMIT 60");
+  $it->execute([':cid' => (int)$achado['cliente_id']]);
+  $vistos = [];
+  foreach ($it->fetchAll() as $r) {
+    // "CAMISETA X Tamanho:G" / "CAMISETA INFANTIL Y tamanho 10" → o nome puro; o tamanho vem do SKU
+    $nome = trim(preg_replace('/\s*tamanho\s*:?\s*\S+\s*$/iu', '', (string)$r['nome_produto']));
+    $k = mb_strtolower($nome);
+    if ($nome === '' || isset($vistos[$k])) continue;
+    $vistos[$k] = true;
+    $suf = mb_strtolower((string)substr((string)strrchr((string)$r['sku'], '-'), 1));
+    $comprou[] = ['nome' => mb_substr($nome, 0, 80), 'tamanho' => in_array($suf, $GRADE, true) ? $suf : null];
+    if (count($comprou) >= 3) break;
+  }
+} catch (Throwable $e) { $comprou = []; }   // degrada: o bot segue só com nome e recência
+
+/* --- 5c. quem já chamou (plano 233 do painel) --------------------------------------------------
+   Lido do app.sqlite, nunca escrito: a Manu NÃO registra contato. Casa por cliente_id OU pelo
+   telefone na MESMA chave da rota (DDD + 8 finais) — o painel grava só dígitos, sem normalizar DDI.
+   Sai só o primeiro nome do vendedor e há quantos dias: nem uid, nem tela, nem data. */
+$chamado = null;
+try {
+  $st = db()->prepare("SELECT cliente_id, vendedor_nome, telefone, criado_em FROM contatos_whatsapp
+                        WHERE cliente_id = :cid OR telefone LIKE :suf
+                        ORDER BY criado_em DESC LIMIT 20");
+  $cid = (string)(int)$achado['cliente_id'];
+  $st->execute([':cid' => $cid, ':suf' => '%' . substr($chave, -8)]);
+  foreach ($st->fetchAll() as $r) {
+    // veio pelo cliente_id, ou o telefone bate na CHAVE (o LIKE é grosso; a chave decide)
+    $pelaChave = (string)$r['telefone'] !== '' && _chave_fone($r['telefone']) === $chave;
+    if ((string)$r['cliente_id'] !== $cid && !$pelaChave) continue;
+    $v = preg_split('/\s+/', trim((string)$r['vendedor_nome']))[0] ?? '';
+    $ts = strtotime((string)$r['criado_em']);
+    if ($v === '' || $ts === false) continue;
+    $chamado = ['vendedor' => mb_substr($v, 0, 20), 'dias' => max(0, (int)floor((time() - $ts) / 86400))];
+    break;
+  }
+} catch (Throwable $e) { $chamado = null; }
+
+audit('bot_cliente_ok', null, 'dias=' . var_export($achado['dias_sem_comprar'], true)
+  . ' comprou=' . count($comprou) . ' chamado=' . ($chamado ? 1 : 0));   // contagem, nunca nome
 _resp([
   'encontrado'       => true,
   'primeiro_nome'    => $primeiro,
   'dias_sem_comprar' => $achado['dias_sem_comprar'] === null ? null : (int)$achado['dias_sem_comprar'],
+  'comprou'          => $comprou,
+  'chamado_por'      => $chamado,
 ]);
