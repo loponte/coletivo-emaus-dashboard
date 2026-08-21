@@ -1005,6 +1005,13 @@ function clientes_db_bling_curar_pendentes(PDO $pdo, int $max = 2): array {
   require_once __DIR__ . '/bling_client.php';
   $mig = _migrar_banco($pdo);
   if (!$mig['pedidos_bling_cols'] || $max <= 0) return ['curados' => 0, 'falhou' => 0];
+  /* Varredura de órfãos: esqueleto (faixa Bling, sem nome) que ficou sem nenhum pedido —
+     sobra de re-vínculo feito ANTES da limpeza existir (medido em produção 21/08: 3) ou de
+     um DELETE da fila abaixo. Sem isto ele fica em Leads como "—" para sempre. `clientes`
+     tem ~20 mil linhas: custa milissegundos por webhook. */
+  $pdo->exec("DELETE FROM clientes WHERE origem = 'bling' AND id >= " . BLING_ID_CLIENTE_OFFSET . "
+                AND (nome IS NULL OR nome = '')
+                AND NOT EXISTS (SELECT 1 FROM pedidos WHERE pedidos.cliente_id = clientes.id)");
   $rows = $pdo->query("SELECT numero, bling_id FROM pedidos WHERE origem = 'bling' AND detalhe_ok = 0
                        ORDER BY updated_at DESC LIMIT " . (int)$max)->fetchAll();
   $curados = 0;

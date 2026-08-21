@@ -88,6 +88,13 @@ check('autocura: nome preenchido', $q($pdo, "SELECT nome FROM clientes WHERE id=
 check('autocura: 2 itens gravados', (int)$q($pdo, "SELECT COUNT(*) FROM pedido_itens WHERE pedido_numero='B64709'"), 2);
 check('autocura: detalhe_ok=1', (int)$q($pdo, "SELECT detalhe_ok FROM pedidos WHERE numero='B64709'"), 1);
 check('autocura: fila vazia -> 0 curados', clientes_db_bling_curar_pendentes($pdo, 2), ['curados' => 0, 'falhou' => 0]);
+// Órfão que sobrou de antes da limpeza existir (produção tinha 3 em 21/08): a autocura varre
+// mesmo com a fila vazia. Cliente com nome e sem pedido NÃO é tocado.
+$pdo->exec("INSERT INTO clientes(id,origem) VALUES (" . (BLING_ID_CLIENTE_OFFSET + 31) . ",'bling');
+            INSERT INTO clientes(id,nome,origem) VALUES (" . (BLING_ID_CLIENTE_OFFSET + 32) . ",'Com Nome','bling')");
+clientes_db_bling_curar_pendentes($pdo, 2);
+check('autocura: orfao antigo sem nome varrido', (int)$q($pdo, "SELECT COUNT(*) FROM clientes WHERE id=" . (BLING_ID_CLIENTE_OFFSET + 31)), 0);
+check('autocura: cliente com nome e sem pedido fica', (int)$q($pdo, "SELECT COUNT(*) FROM clientes WHERE id=" . (BLING_ID_CLIENTE_OFFSET + 32)), 1);
 
 // ---- 3. updated magro DEPOIS do completo: nada regride ----------------------------------
 clientes_db_upsert_bling_lote($pdo, [bling_resolver_vendedor(magro(64709, 17078015146, 26653706165, ['total' => 777.0]))]);
