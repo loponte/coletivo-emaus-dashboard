@@ -7,13 +7,20 @@
    Cadastro do webhook é MANUAL no portal Bling (sem API para isso) — ver o relato de
    ações do operador no plano 232.
 
-   Responde em até 5s (exigência da doc): nenhuma chamada externa aqui dentro — se o
-   payload vier magro (só id, sem os campos que a regra de negócio precisa), grava
-   audit() e responde 200 mesmo assim; o backfill reconcilia depois. Bling reforça
-   por 3 dias e desativa o webhook se falhar demais, então nunca responder 500 por
-   payload incompleto — só por erro de banco de verdade. */
+   O payload é MAGRO por contrato (doc v1, lida em 20/08/2026): created/updated trazem
+   {id, numero, numeroLoja, total, contato{id}, vendedor{id}, loja{id}, situacao}; deleted
+   traz só {id}. Sem nome, sem CPF, sem itens. Por isso (Plano 244) este endpoint busca o
+   DETALHE em GET /pedidos/vendas/{id} antes de gravar (inc/bling_client.php, token no
+   servidor) — é o que o backfill sempre gravou, e o que a tela precisa. Se o detalhe não
+   vier (Bling fora, token ausente), grava o magro como PENDENTE e a autocura completa no
+   próximo webhook que conseguir falar com o Bling.
+
+   Responde em até 5s (exigência da doc): 1 GET de ~0,5 s cabe; timeouts curtos no
+   cliente. Bling reforça por 3 dias e desativa o webhook se falhar demais, então nunca
+   responder 500 por payload incompleto — só por erro de banco de verdade. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
+require_once __DIR__ . '/../inc/bling_client.php';
 header('Content-Type: application/json; charset=utf-8');
 
 function _bling_signature_header(): string {
@@ -58,39 +65,13 @@ if (!is_array($payload)) {
 }
 
 // Shape do envelope confirmado na doc (17/08/2026): {eventId, date, version, event,
-// companyId, data}. `data` é o objeto do pedido de venda — mas a doc NÃO garante que
-// venha completo (pode vir só com `id`, principalmente em 'deleted').
+// companyId, data}. `data` é o pedido de venda MAGRO (ver cabeçalho).
 $evento = (string)($payload['event'] ?? '?');
 $data = $payload['data'] ?? null;
 if (!is_array($data)) {
   audit('webhook_bling_incompleto', null, "event=$evento sem 'data' no payload");
   echo json_encode(['ok' => true, 'skip' => "sem 'data'"]);
   exit;
-}
-
-// Campos mínimos que a regra de negócio precisa para decidir e gravar (Plano 232):
-// numero (chave do pedido), contato (pra achar/criar cliente) e pelo menos um dos
-// dois jeitos de identificar o vendedor. `itens`/`total`/`situacao`/`numeroLoja`/
-// `loja` são lidos de forma tolerante dentro de clientes_db_upsert_bling_lote() —
-// aqui só garantimos o mínimo para não gravar lixo.
-$temVendedor = isset($data['vendedor']) || isset($data['idVendedor']);
-if (empty($data['numero']) || !isset($data['contato']) || !$temVendedor) {
-  audit('webhook_bling_incompleto', null,
-        "event=$evento numero=" . ($data['numero'] ?? '?') . " (payload magro — backfill reconcilia)");
-  echo json_encode(['ok' => true, 'skip' => 'payload incompleto']);
-  exit;
-}
-
-// `idVendedor` solto (sem objeto `vendedor`) é normalizado pro mesmo shape que
-// clientes_db_upsert_bling_lote() espera, e o NOME vem do mapa configurado no
-// servidor (o payload do webhook não é garantido trazer o nome do vendedor).
-if (!isset($data['vendedor']) && isset($data['idVendedor'])) {
-  $data['vendedor'] = ['id' => $data['idVendedor']];
-}
-$vendedorId = (string)($data['vendedor']['id'] ?? '');
-$mapaVendedores = (array)($GLOBALS['CFG']['BLING_VENDEDORES'] ?? []);
-if ($vendedorId !== '' && isset($mapaVendedores[$vendedorId])) {
-  $data['vendedorNome'] = $mapaVendedores[$vendedorId];
 }
 
 $pdo = clientes_db();
@@ -101,10 +82,42 @@ if (!$pdo) {
 }
 
 try {
+  // `deleted` traz só {id}: id interno do Bling, que é a coluna pedidos.bling_id. Só a
+  // ação importa (o recurso é só "pedido de venda" neste cadastro).
+  if (substr($evento, -8) === '.deleted') {
+    $n = clientes_db_bling_excluido($pdo, (int)($data['id'] ?? 0));
+    audit('webhook_bling_excluido', null, "event=$evento id=" . ($data['id'] ?? '?') . " marcados=$n");
+    echo json_encode(['ok' => true, 'excluidos' => $n]);
+    exit;
+  }
+
+  // created/updated: o detalhe completo substitui o payload magro. Sem detalhe, segue
+  // com o magro — clientes_db_upsert_bling_lote() o grava como pendente (detalhe_ok=0).
+  $detalhe = !empty($data['id']) ? bling_pedido_detalhe((int)$data['id']) : null;
+  if ($detalhe !== null) {
+    $data = $detalhe;
+  } else {
+    audit('webhook_bling_sem_detalhe', null, "event=$evento numero=" . ($data['numero'] ?? '?') .
+          ' (grava magro como pendente; autocura completa depois)');
+  }
+
+  // Mínimo para não gravar lixo: numero (chave) e contato (cliente). Vendedor: o filtro
+  // "lançado por um dos dois vendedores" (plano 232) — sem ele não é venda de balcão.
+  $data = bling_resolver_vendedor($data);
+  if (empty($data['numero']) || !isset($data['contato']) || !isset($data['vendedor'])) {
+    audit('webhook_bling_incompleto', null, "event=$evento numero=" . ($data['numero'] ?? '?') .
+          ' (sem numero/contato/vendedor mesmo depois do detalhe)');
+    echo json_encode(['ok' => true, 'skip' => 'payload incompleto']);
+    exit;
+  }
+
   $r = clientes_db_upsert_bling_lote($pdo, [$data]);
-  audit('webhook_bling_ok', null, "event=$evento numero={$data['numero']} " .
-        "upsert={$r['upsert']} ignorados_loja={$r['ignorados_loja']}");
-  echo json_encode(['ok' => true] + $r);
+  // Autocura só quando ESTE detalhe veio: se o Bling não respondeu agora, não adianta
+  // gastar o orçamento de 5 s tentando pelos outros.
+  $cura = $detalhe !== null ? clientes_db_bling_curar_pendentes($pdo, 2) : ['curados' => 0, 'falhou' => 0];
+  audit('webhook_bling_ok', null, "event=$evento numero={$data['numero']} detalhe=" . ($detalhe !== null ? 1 : 0) .
+        " upsert={$r['upsert']} ignorados_loja={$r['ignorados_loja']} curados={$cura['curados']}");
+  echo json_encode(['ok' => true] + $r + ['detalhe' => $detalhe !== null, 'curados' => $cura['curados']]);
 } catch (Throwable $e) {
   audit('webhook_bling_erro', null, substr($e->getMessage(), 0, 200));
   http_response_code(500);

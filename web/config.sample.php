@@ -24,6 +24,18 @@ return [
                                // gerar com: openssl rand -hex 32 — mesmo valor cadastrado via
                                // collector/registrar_webhook.py (--token). NUNCA comitar o valor real.
 
+  // Bling — vendas de loja física (Planos 232 e 244). CLIENT_ID/SECRET = os do app no portal
+  // do Bling (mesmos do collector/.env); o SECRET também assina o webhook. IMPORT_TOKEN protege
+  // api/bling_import.php (openssl rand -hex 32; = BLING_IMPORT_TOKEN do collector/.env).
+  // VENDEDORES: id do vendedor no Bling => nome, como o painel deve mostrar.
+  // TOKEN_PATH: JSON do token OAuth (mesmo formato do collector/bling_token.json), FORA do
+  // docroot; o PHP refresca e regrava sozinho. Default: PRIV_DIR/bling_token.json.
+  'BLING_CLIENT_ID'     => '',
+  'BLING_CLIENT_SECRET' => '',
+  'BLING_IMPORT_TOKEN'  => '',
+  'BLING_VENDEDORES'    => [ /* '15596367496' => 'Alan Vinicius Pereira Silva', */ ],
+  'BLING_TOKEN_PATH'    => '/home3/anto0449/painel-data/bling_token.json',
+
   // Segredo do api/bot_cliente.php — o bot de WhatsApp (a Manu) consulta, por TELEFONE, o
   // PRIMEIRO NOME do cliente e há quantos dias ele comprou. Plano 165 do repo `whatsapp-bot`.
   // Gerar com: openssl rand -hex 32. Vazio = a rota devolve 401 pra todo mundo (feature desligada).
