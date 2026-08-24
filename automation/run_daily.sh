@@ -1,6 +1,12 @@
 #!/bin/bash
 # run_daily.sh — Coleta diária do dashboard de analytics do @coletivo_emaus.
-# Disparado pelo launchd (com.emaus.dashboard.daily.plist) ~06:30.
+#
+# APOSENTADO. O plist que o disparava (com.emaus.dashboard.daily.plist, 3x/dia)
+# está `.disabled` desde o plano 138 e não roda desde 17/07/2026. Quem faz a
+# coleta diária hoje é o GitHub Actions: .github/workflows/coleta-diaria.yml,
+# 09:13 UTC = 06:13 em São Paulo, publicando por deploy/deploy-data.sh. Pra
+# coletar à mão fora desse horário, use collector/coleta_manual.sh.
+#
 # 1) renova o token semanalmente (preventivo)  2) roda o collector.
 set -uo pipefail
 
