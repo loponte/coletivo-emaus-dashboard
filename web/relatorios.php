@@ -52,7 +52,7 @@ function relatorios_carrega(): array {
 }
 
 /** Faixa de abas do topo. Os rótulos separam o que as duas coisas SÃO: "Relatórios
- *  da loja" é número, consultado ao vivo; "Análises" é texto, escrito a pedido. */
+ *  gerais" é número, consultado ao vivo; "Análises" é texto, escrito a pedido. */
 function abas_relatorios(string $vista): string {
   $ab = function (string $href, string $rot, bool $on): string {
     return '<a href="' . h($href) . '" role="tab" aria-selected="' . ($on ? 'true' : 'false') . '"'
@@ -61,14 +61,14 @@ function abas_relatorios(string $vista): string {
          . h($rot) . '</a>';
   };
   return '<div class="glass inline-flex p-1 rounded-xl gap-1 mb-6" role="tablist">'
-       . $ab('relatorios.php', 'Relatórios da loja', $vista === 'loja')
+       . $ab('relatorios.php', 'Relatórios gerais', $vista === 'loja')
        . $ab('relatorios.php?v=analises', 'Análises', $vista === 'analises')
        . '</div>';
 }
 
 $lista = relatorios_carrega();
 /* Duas coisas diferentes no mesmo lugar, e a ORDEM importa (operador, 03/08/2026):
-   os RELATÓRIOS DA LOJA são consulta ao vivo, o uso do dia a dia — são o padrão.
+   os RELATÓRIOS GERAIS são consulta ao vivo, o uso do dia a dia — são o padrão.
    As ANÁLISES são textos escritos a pedido, para quando se precisa de um dado
    específico; ficam na segunda aba.
 
@@ -163,7 +163,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
         </div>
 
       <?php elseif ($vista === 'loja'): ?>
-        <!-- ===== RELATÓRIOS DA LOJA — vista PADRÃO (plano 161) ===== -->
+        <!-- ===== RELATÓRIOS GERAIS — vista PADRÃO (plano 161) ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[1200px] mx-auto">
           <?= abas_relatorios($vista) ?>
           <div id="rel-numeros"></div>
@@ -231,7 +231,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
       <?php endif; ?>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1000px] mx-auto">
-        <p class="max-w-3xl mx-auto leading-relaxed"><b>Relatórios da loja</b> são consultados ao vivo no banco, sempre no período que você escolher. <b>Análises</b> são textos escritos a pedido: não se atualizam sozinhas — cada uma é um retrato do período que declara.</p>
+        <p class="max-w-3xl mx-auto leading-relaxed"><b>Relatórios gerais</b> são consultados ao vivo no banco, sempre no período que você escolher. <b>Análises</b> são textos escritos a pedido: não se atualizam sozinhas — cada uma é um retrato do período que declara.</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>

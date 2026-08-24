@@ -34,7 +34,7 @@ Os NÚMEROS já vêm do `coleta-diaria.yml`, que roda sozinho às 06:13 (BRT) e 
 **O que esta skill NÃO precisa atualizar:** pedido, produto, preço e estoque chegam por
 webhook da Loja Integrada direto no sqlite do host e já estão ao vivo no painel. As telas
 que leem esse banco em tempo real — **Metas** (página própria desde o Plano 159),
-**Relatórios da loja** (Plano 161), **Clientes & Vendas**, **Cupons** e **Produtos** —
+**Relatórios gerais** (Plano 161), **Clientes & Vendas**, **Cupons** e **Produtos** —
 também não dependem desta skill. Ver o README do repo, seção "Deploy", tabela
 "quem atualiza o quê".
 
