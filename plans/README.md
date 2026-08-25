@@ -9,6 +9,22 @@ antes de começar, honre as STOP conditions e atualize sua linha de status ao fi
 > tocaram o código-fonte. A implementação é feita por outro agente/modelo (ou pelo
 > `improve execute <plano>`), em branch isolado.
 
+## 🆕 LOTE 241-242 — Cadastro de cliente na loja física + Financeiro do Bling (2026-08-25)
+
+Origem: operador perguntou o que a API do Bling que temos hoje é capaz de
+fazer (recon: só Vendas, leitura — nunca Contatos nem Finanças) e pediu duas
+frentes. Nenhuma toca `clientes.sqlite` (espelho da Loja Integrada).
+
+| Plano | Título | P | Esforço | Risco | Depende de | Status |
+|---|---|---|---|---|---|---|
+| 241 | Cadastro rápido de cliente na loja física (nome+WhatsApp, sem Bling, alimenta Leads) | P2 | M | LOW | — | TODO |
+| 242 | Contas a Pagar e Contas a Receber do Bling (só leitura) | P2 | M | LOW | Escopo Finanças habilitado + reautorizado no portal do Bling (manual, fora do código) | TODO |
+
+**242 tem pré-requisito manual fora do código**: o operador precisa marcar
+Contas a Pagar/Receber na aba Finanças do app no portal do Bling e reautorizar
+(gera token novo) antes do executor escrever qualquer linha — ver a seção
+"⚠️ Pré-requisito MANUAL" dentro do próprio plano 242.
+
 ## 🆕 LOTE 217-227 — Gestão, Tráfego×Vendas, Relatórios e Kanban (2026-08-12)
 
 Escritos contra o commit `37250c4`. Origem: o operador mandou 14 pedidos em
