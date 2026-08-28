@@ -142,6 +142,7 @@ jobs:
           bash deploy/test-clientes-ficha.sh
           bash deploy/test-clientes-contato.sh
           bash deploy/test-contatos-remover.sh
+          bash deploy/test-financeiro-acesso.sh
           bash deploy/test-avanco-automatico.sh
           bash deploy/test-ficha-uma-pagina.sh
           bash deploy/test-sem-roteiros.sh
@@ -161,6 +162,7 @@ jobs:
           # Plano 244: webhook do Bling vem magro por contrato (contato só com id, sem
           # itens) — o endpoint busca o detalhe, o magro vira pendente e se cura depois.
           php deploy/test-webhook-bling.php
+          php deploy/test-financeiro.php
           # Plano 197: delete de ficha em cascata (os apontamentos de produção somem
           # junto). Sobe `php -S` de verdade com sessão forjada, mesmo espírito dos acima.
           php deploy/test-ficha-delete.php

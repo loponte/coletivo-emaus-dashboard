@@ -98,7 +98,7 @@ function bling_ultimo_status(): int { return (int)($GLOBALS['__bling_ultimo_stat
 
 /* GET tolerante: devolve o `data` da resposta ou null. $GLOBALS['BLING_GET_STUB'] troca a
    rede por uma função nos testes — sem ela não há como provar o caminho "detalhe falhou". */
-function bling_get(string $path, array $params = []): ?array {
+function bling_get(string $path, array $params = [], int $timeout = 3): ?array {
   $GLOBALS['__bling_ultimo_status'] = 0;
   if (isset($GLOBALS['BLING_GET_STUB'])) {
     $r = ($GLOBALS['BLING_GET_STUB'])($path, $params);
@@ -108,7 +108,7 @@ function bling_get(string $path, array $params = []): ?array {
   if ($tok === null) return null;
   $url = bling_api_base() . '/' . ltrim($path, '/') . ($params ? '?' . http_build_query($params) : '');
   $ch = curl_init($url);
-  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 3,
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => $timeout,
     CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Accept: application/json']]);
   $raw = curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);   // sem curl_close: no-op desde o PHP 8.0, deprecado no 8.5
   $GLOBALS['__bling_ultimo_status'] = $st;
@@ -118,6 +118,24 @@ function bling_get(string $path, array $params = []): ?array {
     return null;
   }
   return is_array($j['data']) ? $j['data'] : null;
+}
+
+/* Plano 248 — contas são somente leitura e têm latência maior que pedidos. O smoke
+   test de 28/08/2026 mediu até 2,3 s só na lista de receber, então estas chamadas
+   ganham timeout próprio sem afrouxar os webhooks, que continuam no padrão de 3 s. */
+function bling_contas(string $tipo, array $params = []): ?array {
+  if (!in_array($tipo, ['pagar', 'receber'], true)) return null;
+  return bling_get("/contas/$tipo", $params, 10);
+}
+
+function bling_conta_detalhe(string $tipo, int $id): ?array {
+  if (!in_array($tipo, ['pagar', 'receber'], true) || $id <= 0) return null;
+  return bling_get("/contas/$tipo/$id", [], 10);
+}
+
+function bling_contato(int $id): ?array {
+  if ($id <= 0) return null;
+  return bling_get("/contatos/$id", [], 5);
 }
 
 /* Detalhe completo (itens, contato com nome/CPF, situacao, vendedor{id}) — shape de
