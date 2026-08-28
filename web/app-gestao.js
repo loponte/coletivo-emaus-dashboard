@@ -1373,15 +1373,15 @@ async function exportClientesCSV() {
   btn.textContent = label; btn.disabled = false;
 }
 
-/* ============ "JÁ CHAMADOS" (Plano 236) ============
+/* ============ "JÁ CHAMADOS" (Planos 236/246) ============
    Sub-visão das 3 telas (Clientes & Vendas, Sugestões de WhatsApp, Leads): quem já
    foi chamado no WhatsApp, com filtro por vendedor — Total/Alan/Larissa, DINÂMICO a
    partir de `totais.por_vendedor` da resposta (nunca hardcode a lista de nomes).
-   Mesma fonte nas 3 telas (api/contatos.php?lista=1&tela=), só troca `tela`.
-   Estado por TELA num Map (`CHAM_STATE`) — mesmo motivo de CLI_* e CONT_* serem
-   estados separados (ver o comentário no topo do bloco de Sugestões/Leads): abrir
-   "Já chamados" em Clientes não pode vazar pra Leads nem o contrário. Nasce
-   FECHADA e só busca na primeira abertura — mesmo idioma de carregaLocaisSeAberto(). */
+   Plano 246: por decisão do operador (2026-08-28), a lista é a MESMA nas 3 telas —
+   `api/contatos.php?lista=1` une todos os contatos, independente de onde ocorreram.
+   O Map (`CHAM_STATE`) continua por tela só por ser estado de UI: aberto/fechado e
+   filtro de vendedor não vazam entre abas, embora o dado seja global. Nasce FECHADA
+   e só busca na primeira abertura — mesmo idioma de carregaLocaisSeAberto(). */
 const CHAM_STATE = new Map();   // tela -> { aberto, carregado, filtro, dados, seq }
 function chamGet(tela) {
   let s = CHAM_STATE.get(tela);
@@ -1391,7 +1391,7 @@ function chamGet(tela) {
 function chamReset(tela) { CHAM_STATE.set(tela, { aberto: false, carregado: false, filtro: 'total', dados: null, seq: 0 }); }
 
 async function fetchChamados(tela, vendedor) {
-  const qs = new URLSearchParams({ lista: '1', tela });
+  const qs = new URLSearchParams({ lista: '1' });
   if (vendedor && vendedor !== 'total') qs.set('vendedor', vendedor);
   const j = await fetch('api/contatos.php?' + qs.toString(), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
@@ -1436,19 +1436,22 @@ function drawChamados(tela) {
   const meuNome = (window.__USER && window.__USER.name) || '';
   const isAdmin = window.__ROLE === 'admin';
   const clientes = st.dados.clientes || [];
+  const telaRotulo = { clientes: 'Clientes & Vendas', sugestoes: 'Sugestões', leads: 'Leads' };
   const linhas = clientes.map((c) => {
     const podeDesfazer = isAdmin || c.vendedor_nome === meuNome;
     return `
     <tr class="cham-row border-t border-line/60 cursor-pointer hover:bg-ink-700/30" data-cid="${esc(c.cliente_id)}">
       <td class="py-2 pr-4 text-white">${esc(c.cliente_nome || c.cliente_id)}</td>
       <td class="py-2 pr-4 text-slate-300">${esc(vendCurto(c.vendedor_nome))}</td>
+      <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${esc(telaRotulo[c.tela] || c.tela || '—')}</td>
       <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.criado_em)}</td>
       <td class="py-2">${podeDesfazer ? botaoDesfazerHtml(c.cliente_id, isAdmin ? c.vendedor_uid : null) : ''}</td></tr>`;
   }).join('');
   const tabela = clientes.length
     ? `<div class="overflow-x-auto"><table class="w-full text-sm mt-2"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Chamado por</th>
-        <th class="pb-2 pr-4 font-medium">Quando</th><th class="pb-2 font-medium"></th></tr></thead><tbody>${linhas}</tbody></table></div>`
+        <th class="pb-2 pr-4 font-medium">Onde</th><th class="pb-2 pr-4 font-medium">Quando</th>
+        <th class="pb-2 font-medium"></th></tr></thead><tbody>${linhas}</tbody></table></div>`
     : '<p class="text-sm text-slate-500 py-2">Ninguém chamado ainda neste recorte.</p>';
 
   box.innerHTML = `<div class="flex flex-wrap gap-1.5 mb-1">${chipsHtml}</div>${tabela}`;
