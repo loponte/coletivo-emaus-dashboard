@@ -3745,3 +3745,17 @@ E o padrão que apareceu **quatro vezes**: critério `grep ... → 0` que casa o
 próprios comentários que o plano manda colar. Três executores resistiram a apagar a
 explicação para o número fechar — um deles citando a regra do operador. Os critérios
 agora dizem explicitamente que comentário citando o valor antigo **deve ficar**.
+
+## Lote 2026-08-28 — planos 245-248 (pedido do operador, 28/08)
+
+| # | Plano | Toca | Substitui |
+|---|-------|------|-----------|
+| 245 | "Processos" entra em Relatórios como "Metas dos setores"; "Gestão" vira "Gestão/Vendas" | `roles.php`, `gestao.php`, `painel.php` | — |
+| 246 | "Já chamados" é UMA lista só nas 3 telas (+ coluna "Onde") | `app-gestao.js`, `contatos.php` (comentário), `test-contatos-remover.sh` | reverte a decisão de isolamento por tela do 236 |
+| 247 | Clientes & Vendas só com quem já comprou; donos (Antonio/Cibele) fora de Clientes/Leads/Sugestões | `clientes_db.php`, `clientes.php`, `app-gestao.js`, teste novo + `testes.yml` | — |
+| 248 | Financeiro: contas a pagar/receber do Bling, só leitura — escopo confirmado por smoke test em 28/08 | `bling_client.php`, `inc/financeiro.php` (novo), `api/financeiro.php` (novo), `db.php`, `roles.php`, `app-gestao.js`, 2 testes + `testes.yml` | **242** (PR #78) |
+
+Independentes entre si; 245 e 248 tocam `roles.php` em blocos diferentes, 246/247/248
+tocam `app-gestao.js` em blocos diferentes — revisar a COMBINAÇÃO antes do merge, não
+cada um sozinho. Decisão pendente do operador: os pedidos dos donos (R$ 101 mil do
+Antonio) continuam contando em receita/Metas — o 247 só os tira das listas de pessoas.
