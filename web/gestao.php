@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Emaús · Gestão</title>
+  <title>Emaús · Gestão/Vendas</title>
   <link rel="icon" type="image/png" href="assets/emaus-icon-white.png" />
   <link rel="apple-touch-icon" href="assets/emaus-icon-white.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,7 @@
         </div>
         <div>
           <p class="font-display font-bold text-white leading-tight">Emaús</p>
-          <p class="text-xs text-slate-400 leading-tight">Gestão</p>
+          <p class="text-xs text-slate-400 leading-tight">Gestão/Vendas</p>
         </div>
       </a>
       <div class="px-3 pt-4 pb-2">
@@ -50,11 +50,11 @@
               <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-7 h-7 object-contain shrink-0" />
               <div class="leading-tight min-w-0">
                 <p class="font-display font-bold text-white text-sm leading-tight truncate">Emaús</p>
-                <p class="text-[10px] text-slate-400 leading-tight">Gestão</p>
+                <p class="text-[10px] text-slate-400 leading-tight">Gestão/Vendas</p>
               </div>
             </a>
             <div class="min-w-0 hidden lg:block">
-              <h1 class="font-display text-2xl font-bold text-white">Gestão</h1>
+              <h1 class="font-display text-2xl font-bold text-white">Gestão/Vendas</h1>
               <p class="text-xs text-slate-400">Espelho ao vivo da Loja Integrada · leitura</p>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
@@ -75,7 +75,7 @@
       </div>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
-        <p class="mt-3">Gestão · Clientes & Vendas, Tráfego×Vendas · produtos em espelho (somente leitura)</p>
+        <p class="mt-3">Gestão/Vendas · Clientes & Vendas, Tráfego×Vendas · produtos em espelho (somente leitura)</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
@@ -92,7 +92,7 @@
         </div>
         <div class="leading-tight">
           <p class="font-display font-bold text-white">Emaús</p>
-          <p class="text-xs text-slate-400">Gestão</p>
+          <p class="text-xs text-slate-400">Gestão/Vendas</p>
         </div>
         </a>
         <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white" aria-label="Fechar menu">
