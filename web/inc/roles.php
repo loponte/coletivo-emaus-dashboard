@@ -51,6 +51,9 @@ const GESTAO_SUB = [
   // cliente vê quem chamar. `social` fica de fora: ele só tem a aba de tráfego.
   'sugestoes' => ['admin', 'analitico', 'loja', 'vendedor'],
   'leads'     => ['admin', 'analitico', 'loja', 'vendedor'],
+  // Plano 248 herda a decisão do 242: dado financeiro tem o mesmo público de
+  // Relatórios. Se o operador quiser abrir para `loja`, a mudança fica nesta linha.
+  'financeiro' => ['admin', 'analitico'],
   // Plano 111. INATIVO E OCULTO desde 2026-07-21 (decisão do operador): a visão de
   // produção virou a página "Processos" (recurso 'painel'). Lista vazia = some do menu
   // E bloqueia o acesso — mesmo idioma do ACCESS['studio']. Reativar: ['admin','analitico','loja']
@@ -75,6 +78,7 @@ const GESTAO_TABS = [
   // duas telas com o mesmo localStorage de meta anual, divergindo sem ninguém ver.
   ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'analitico', 'loja', 'social']],
   ['produtos',  'Produtos',          'boxes',       ['admin', 'analitico', 'loja', 'vendedor']],
+  ['financeiro', 'Financeiro',       'wallet',      ['admin', 'analitico']],
   // INATIVO E OCULTO (2026-07-21) — virou a página "Processos". Papéis vazios = não
   // aparece na sidebar. Ver a nota em GESTAO_SUB['processos'] para reativar.
   ['processos', 'Processos',         'factory',     []],

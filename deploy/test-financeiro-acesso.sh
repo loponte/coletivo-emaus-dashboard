@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Teste HTTP do gate e da validação do Financeiro (Plano 248). Monta config, banco
+# e sessões sintéticos; não cria token do Bling, então o caminho válido deve chegar
+# ao cliente somente leitura e falhar de forma controlada com 502, nunca 500.
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WEB="$(cd "$DIR/.." && pwd)/web"
+W="$(mktemp -d)"; PORT=8248
+trap 'kill "${SRV_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+mkdir -p "$W/sessions" "$W/data"
+
+falhas=0
+check() { # nome, got, esperado
+  if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi
+}
+json_val() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(eval(sys.argv[2]))' "$1" "$2"; }
+
+cat > "$W/painel-config.php" <<PHP
+<?php return [
+  'APP_NAME'=>'t','OWNER_EMAIL'=>'admin@teste.local','OWNER_NAME'=>'Admin Teste',
+  'DB_PATH'=>'$W/app.sqlite','DATA_DIR'=>'$W/data','PRIV_DIR'=>'$W','FICHA_DIR'=>'$W',
+  'CLIENTES_DB_PATH'=>'$W/clientes.sqlite','LOJA_WEBHOOK_TOKEN'=>'t',
+  'OP_TOKEN_SECRET'=>'t','OP_BASE_URL'=>'http://127.0.0.1:$PORT/op.php',
+  'SESSION_NAME'=>'PAINELSID','SESSION_IDLE'=>86400,'SESSION_ABSOLUTE'=>86400,
+  'SESSION_PATH'=>'$W/sessions','OTP_PEPPER'=>'p','OTP_TTL'=>600,'OTP_MAX_ATTEMPTS'=>5,
+  'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'','LOJA_APP_KEY'=>'',
+  'GOOGLE_CLIENT_ID'=>'x',
+  'MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
+];
+PHP
+
+PAINEL_CONFIG="$W/painel-config.php" php -r 'require $argv[1]; db();' "$WEB/inc/bootstrap.php"
+sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('vendedor@teste.local','Vendedor Teste','vendedor',1)"
+sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('loja@teste.local','Loja Teste','loja',1)"
+UID_ADMIN="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='admin' LIMIT 1")"
+UID_VENDEDOR="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='vendedor' LIMIT 1")"
+UID_LOJA="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='loja' LIMIT 1")"
+
+mk_session() { # arquivo, uid
+  local now; now="$(date +%s)"
+  printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$2" "$now" "$now" > "$1"
+}
+mk_session "$W/sessions/sess_admin248" "$UID_ADMIN"
+mk_session "$W/sessions/sess_vendedor248" "$UID_VENDEDOR"
+mk_session "$W/sessions/sess_loja248" "$UID_LOJA"
+
+PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
+SRV_PID=$!
+for _ in $(seq 1 30); do
+  if curl -s -o /dev/null "http://127.0.0.1:$PORT/api/financeiro.php?tipo=pagar"; then break; fi
+  sleep 0.1
+done
+
+BASE="http://127.0.0.1:$PORT/api/financeiro.php"
+J="$W/out.json"
+get_code() { # url, cookie opcional
+  if [ -n "${2:-}" ]; then curl -s -o "$J" -w '%{http_code}' -b "$2" "$1"; else curl -s -o "$J" -w '%{http_code}' "$1"; fi
+}
+
+check "sem sessão -> HTTP 401" "$(get_code "$BASE?tipo=pagar")" "401"
+check "papel vendedor -> HTTP 403" "$(get_code "$BASE?tipo=pagar" 'PAINELSID=vendedor248')" "403"
+check "papel loja -> HTTP 403" "$(get_code "$BASE?tipo=pagar" 'PAINELSID=loja248')" "403"
+check "admin com tipo inválido -> HTTP 400" "$(get_code "$BASE?tipo=x" 'PAINELSID=admin248')" "400"
+check "admin com data impossível -> HTTP 400" "$(get_code "$BASE?tipo=pagar&de=2026-13-99" 'PAINELSID=admin248')" "400"
+check "admin válido sem token -> HTTP 502" "$(get_code "$BASE?tipo=pagar&de=2026-08-01&ate=2026-08-31" 'PAINELSID=admin248')" "502"
+check "falha do Bling devolve ok:false" "$(json_val "$J" "d['ok']")" "False"
+
+if [ "$falhas" -gt 0 ]; then
+  echo "test-financeiro-acesso: $falhas FALHA(S)"; echo "--- servidor ---"; tail -80 "$W/srv.log"; exit 1
+fi
+echo "test-financeiro-acesso: TODOS OS CHECKS PASSARAM"

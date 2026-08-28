@@ -197,6 +197,15 @@ function db_migrate(PDO $pdo, array $cfg): void {
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_contatos_wa_cliente  ON contatos_whatsapp(cliente_id)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_contatos_wa_vendedor ON contatos_whatsapp(vendedor_nome)");
 
+  /* Plano 248 — contas continuam ao vivo, sem espelho local. Só o nome do contato
+     do pagar entra em cache porque a lista do Bling traz apenas o id do fornecedor;
+     sem isto a tela exigiria uma chamada por linha a cada abertura. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS bling_contatos (
+    id           INTEGER PRIMARY KEY,
+    nome         TEXT,
+    atualizado_em TEXT NOT NULL
+  )");
+
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');
   if ($owner !== '') {
