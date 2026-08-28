@@ -687,6 +687,7 @@ function renderClientes() {
         <h3 class="font-display font-semibold text-white text-sm">Clientes & Vendas</h3>
         <span id="cli-count" class="text-[12px] text-slate-500"></span>
       </div>
+      <p class="text-[12px] text-slate-500 mb-3">Quem já comprou ao menos uma vez. Quem nunca comprou está em Leads.</p>
       <div class="flex flex-wrap gap-2 items-center mb-2">
         ${/* Plano 228 — mesma correção da régua de período: `max-w-full overflow-x-auto`
               no grupo e `shrink-0 whitespace-nowrap` nos botões. Medido em 350px de

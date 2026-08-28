@@ -89,16 +89,18 @@ import json;print(len(json.load(open('$W/r.json'))['rows']))"
 # sem pedido aparece com zeros. (Descoberto ao rodar este teste pela primeira vez: a
 # expectativa de 7 estava errada, o código estava certo.)
 # per=3 -> páginas 1,2,3 (3+3+2) e a 4 é além do fim.
-check "pagina 1: total = 8"                 "$(pega '?per=3&page=1' total)" "8"
+# Plano 247: as quatro linhas acima preservam a regra antiga. Agora a listagem exige
+# compra válida; o cliente 8 fica em Leads. São 7: páginas 1,2,3 (3+3+1).
+check "pagina 1: total = 7 (Plano 247)"       "$(pega '?per=3&page=1' total)" "7"
 check "pagina 1 traz 3 linhas"              "$(nrows '?per=3&page=1')"      "3"
-check "pagina 2: MESMO total (nao 3)"       "$(pega '?per=3&page=2' total)" "8"
-check "pagina 3: MESMO total (nao 2)"       "$(pega '?per=3&page=3' total)" "8"
-check "pagina 3 traz 2 linhas"              "$(nrows '?per=3&page=3')"      "2"
+check "pagina 2: MESMO total (nao 3)"       "$(pega '?per=3&page=2' total)" "7"
+check "pagina 3: MESMO total (nao 1)"       "$(pega '?per=3&page=3' total)" "7"
+check "pagina 3 traz 1 linha"               "$(nrows '?per=3&page=3')"      "1"
 
 # O CASO CRÍTICO: página além do fim. Sem linha não há de onde ler COUNT(*) OVER(),
 # e responder 0 apagaria o paginador — é o fallback que salva.
 check "pagina 4 (alem do fim) traz 0 linhas" "$(nrows '?per=3&page=4')"     "0"
-check "pagina 4 devolve total 8, NAO 0"      "$(pega '?per=3&page=4' total)" "8"
+check "pagina 4 devolve total 7, NAO 0"      "$(pega '?per=3&page=4' total)" "7"
 
 # O outro sentido de "0 linhas": filtro que realmente não acha ninguém.
 check "busca sem resultado: total 0"         "$(pega '?busca=ZZZINEXISTENTE' total)" "0"

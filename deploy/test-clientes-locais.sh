@@ -195,11 +195,14 @@ check "local_cidade/local_estado do cliente 14 vem da entrega (Jardim/MS), nao d
 # ?uf=1 (formato invalido: a regex exige 2 LETRAS — "XX" seria 2 letras validas e
 # filtraria de verdade, só que para um estado inexistente, o que é OUTRO
 # comportamento, não este) -> ignorado, 200, lista completa
+# Plano 247: "lista completa" agora significa a lista completa de compradores.
 check "?uf=1 invalido (formato) -> HTTP 200" \
   "$(curl -s -b "PAINELSID=t186" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/clientes.php?uf=1&per=50")" "200"
 J7="$W/lista_uf_invalido.json"
 curl -s -b "PAINELSID=t186" "http://127.0.0.1:$PORT/api/clientes.php?uf=1&per=50" -o "$J7"
-check "?uf=1 invalido cai em lista completa (5 clientes, Plano 204 somou o 14)" "$(ids_of "$J7")" "[10, 11, 12, 13, 14]"
+# Plano 247: o 13 tem somente pedido cancelado e fica em Leads; "completa" aqui
+# significa todos os quatro clientes que já compraram.
+check "?uf=1 invalido cai na lista completa de compradores (Planos 204/247)" "$(ids_of "$J7")" "[10, 11, 12, 14]"
 
 # ?estado=' OR 1=1 --' no modo locais -> a regex de 2 letras barra o payload, entao
 # cai no ramo SEM filtro (nivel=estado) — nunca em cidade com WHERE forjado. 200,

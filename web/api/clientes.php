@@ -306,6 +306,7 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
       $exists .= ')';
       $whereContato[] = $exists;
     }
+    $whereContato[] = clientes_nao_internos_sql('base');
     $cte .= ' WHERE ' . implode(' AND ', $whereContato) . ' ';
     /* Plano 228 — cabeçalho clicável. A ordem padrão continua sendo total_gasto DESC:
        o topo tem de ser o mais quente para quem abre a tela sem clicar em nada. */
@@ -361,6 +362,7 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
       $exists .= ')';
       $whereContato[] = $exists;
     }
+    $whereContato[] = clientes_nao_internos_sql('base');
     if ($whereContato) $cte .= ' WHERE ' . implode(' AND ', $whereContato) . ' ';
     // cancelados: o mais recente primeiro (mais fácil de converter). cadastro: idem por cadastro.
     // Plano 228 — cabeçalho clicável, com a mesma whitelist do bloco de sugestões.
@@ -545,6 +547,12 @@ brutos AS (
 ";
 
 $whereExtra = " WHERE 1=1 ";
+/* Plano 247 (operador, 2026-08-28): Clientes & Vendas é quem JÁ COMPROU. Quem só
+   tem cadastro ou só pedido cancelado vive em Leads — é o complemento exato da
+   regra de lá (`agg.cid IS NULL OR validos = 0`). Medido no banco real: 0,15 s,
+   plano usa idx_pedidos_cliente. Também tira os donos (ver clientes_db.php). */
+$whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pv WHERE pv.cliente_id = c.id AND pv.cancelado = 0) ";
+$whereExtra .= " AND " . clientes_nao_internos_sql('c') . " ";
 if ($busca !== '') {
   if (ctype_digit($busca)) {
     // reunião 2026-07-08: busca única casa nome/email OU número de pedido exato
@@ -605,6 +613,8 @@ if ($ufLista !== null || $cidadeLista !== null) {
  *  - BUSCA: procurar por nome tem de achar qualquer pessoa, sempre. Com o período
  *    restringindo, buscar alguém que não comprou naquela janela devolveria vazio —
  *    e a tela é usada justamente para achar cliente pelo nome/e-mail/nº de pedido.
+ *    Desde o Plano 247, "qualquer pessoa" significa entre quem já comprou; quem
+ *    nunca comprou fica em Leads, por decisão do operador.
  *
  *  - SÓ INATIVOS: "inativo" É a ausência de compra. Cruzar com "quem comprou no
  *    período" é contradição por construção — e note que `agg.ultima_compra` já é
