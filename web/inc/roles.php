@@ -99,10 +99,11 @@ const PAGE_META = [
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
   // 'loja' => ['loja.php', 'Loja Integrada', 'shopping-bag'], — APOSENTADA (Plano 028): unificada na Gestão. ACCESS['loja'] fica (proxy de dados); apagar loja.php só depois dos Planos 029/030.
-  'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
+  'gestao'   => ['gestao.php',   'Gestão/Vendas',  'boxes'],
   // era "Painel Geral" (Plano 116); renomeado para Processos em 2026-07-21 — o arquivo
   // continua painel.php (links/favoritos existentes não quebram).
-  'painel'   => ['painel.php',   'Processos',      'factory'],
+  // 2026-08-28 (operador): rótulo "Metas dos setores", agora dentro de Relatórios — arquivo continua painel.php.
+  'painel'   => ['painel.php',   'Metas dos setores', 'factory'],
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
   'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],
@@ -126,12 +127,12 @@ const NAV_TREE = [
   // comportamento certo. O rótulo da PÁGINA relatorios.php virou "Publicados" para
   // o menu não ler "Relatórios › Relatórios".
   // Plano 228 (operador, 2026-08-13): "Metas" passa a vir ANTES de "Da loja".
+  // Plano 245 (operador, 2026-08-28): "Metas dos setores" (painel.php) entra entre Metas e Da loja.
   // ⚠️ Trocar a ordem AQUI é seguro; trocar em PAGE_META NÃO seria. É de lá que
   // default_page_for() tira a página inicial (a primeira permitida ao papel), e
   // as duas estão no fim daquela lista de propósito para ninguém cair num
   // relatório ao logar. Ver o comentário nas linhas 109-114.
-  ['group', 'Relatórios', 'file-text', ['metas', 'relatorios']],
-  ['page',  'painel'],   // Processos — logo acima da Ficha Técnica (operador, 2026-07-21)
+  ['group', 'Relatórios', 'file-text', ['metas', 'painel', 'relatorios']],
   ['page',  'ficha'],
   ['page',  'studio'],
   ['page',  'admin'],
