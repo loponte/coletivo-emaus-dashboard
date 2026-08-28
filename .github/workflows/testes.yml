@@ -141,6 +141,7 @@ jobs:
           bash deploy/test-loja-proxy-cache.sh
           bash deploy/test-clientes-ficha.sh
           bash deploy/test-clientes-contato.sh
+          bash deploy/test-clientes-compradores.sh
           bash deploy/test-contatos-remover.sh
           bash deploy/test-avanco-automatico.sh
           bash deploy/test-ficha-uma-pagina.sh

@@ -45,6 +45,8 @@ PHP
 #   104  PF  1 pedido, 9 pecas                           -> Varejo (fronteira do limiar)
 #   105  PJ  1 pedido, 1 peca                            -> Varejo, mas pessoa_juridica=1
 #   106  PF  1 pedido CANCELADO, 20 pecas                -> Varejo (cancelado nao conta)
+# Plano 247: a classificação acima é história da regra de atacado; agora o 106 fica
+# fora da listagem principal por nunca ter comprado de verdade.
 sqlite3 "$W/clientes.sqlite" <<SQL
 CREATE TABLE clientes(id INTEGER PRIMARY KEY, email TEXT, nome TEXT, tipo TEXT, cpf TEXT,
   cnpj TEXT, razao_social TEXT, telefone TEXT, cidade TEXT, estado TEXT, cep TEXT, bairro TEXT,
@@ -116,15 +118,17 @@ except (TypeError, ValueError):
 }
 
 # recorte=lista (sem filtro) -> os 6 fixtures completos, pra checar os campos por cliente.
+# Plano 247: a linha acima registra a expectativa antiga. Agora vêm os 5 que já
+# compraram; o 106, com apenas pedido cancelado, fica em Leads.
 J="$W/lista.json"
 curl -s -b "PAINELSID=t184" "http://127.0.0.1:$PORT/api/clientes.php?recorte=lista&per=50" -o "$J"
 
 check "sem sessao -> 401"      "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/clientes.php")" "401"
 check "endpoint respondeu ok"  "$(python3 -c "import json;print(json.load(open('$J'))['ok'])")" "True"
-check "sem recorte: retorna os 6 clientes (total)" "$(python3 -c "import json;print(json.load(open('$J'))['total'])")" "6"
+check "sem recorte: retorna os 5 compradores (total, Plano 247)" "$(python3 -c "import json;print(json.load(open('$J'))['total'])")" "5"
 check "sem recorte: ids batem" "$(python3 -c "
 import json;d=json.load(open('$J'))
-print(sorted(r['cliente_id'] for r in d['rows']))")" "[101, 102, 103, 104, 105, 106]"
+print(sorted(r['cliente_id'] for r in d['rows']))")" "[101, 102, 103, 104, 105]"
 
 check "101: 1 pedido de 10 pecas = Atacado"                    "$(row "$J" 101 atacado)" "1"
 check "101: max_pecas_pedido = 10"                              "$(row "$J" 101 max_pecas_pedido)" "10"
@@ -135,8 +139,8 @@ check "103: nao soma entre pedidos (max_pecas_pedido = 2)"       "$(row "$J" 103
 check "104: 9 pecas num pedido so = Varejo (fronteira do 10)"    "$(row "$J" 104 atacado)" "0"
 check "105: PJ com 1 peca = Varejo"                              "$(row "$J" 105 atacado)" "0"
 check "105: PJ com 1 peca = pessoa_juridica=1 (etiqueta, nao mais criterio)" "$(row "$J" 105 pessoa_juridica)" "1"
-check "106: pedido cancelado de 20 pecas nao conta = Varejo"     "$(row "$J" 106 atacado)" "0"
-check "101/102/103/104/106: nao sao PJ (pessoa_juridica=0)"      "$(row "$J" 104 pessoa_juridica)" "0"
+check "106: so cancelado fica fora da lista (Plano 247)"         "$(grep -c '"cliente_id":106' "$J" || true)" "0"
+check "101/102/103/104: nao sao PJ (pessoa_juridica=0)"          "$(row "$J" 104 pessoa_juridica)" "0"
 
 # publico=atacado -> só quem bate o critério novo. Compara a LISTA de cliente_id, não a
 # contagem (uma contagem que batesse por acaso não provaria que são OS clientes certos).
@@ -163,13 +167,15 @@ check "publico=atacado NAO inclui 106 (cancelado, 20 pecas)"    "$(in_atacado "$
 
 # ============ Plano 228: o card PEDIDOS conta TUDO; receita e ticket, não ============
 # A fixture tem 11 pedidos: 10 não cancelados + o nº 40 (cliente 106, R$ 900, cancelado).
+# Plano 247: a linha acima preserva o cenário histórico. Agora os totais acompanham
+# as pessoas da lista; o 106 fica em Leads e o pedido nº 40 não entra neste card.
 # Receita não cancelada = 500+600+(6×100)+300+50 = 2050.
 # float() normaliza: o JSON do PHP serializa 2050.0 como `2050`, e comparar texto
 # ("2050" vs "2050.0") faria o check falhar por formatação, não por número errado.
 tot()  { python3 -c "import json;print(json.load(open('$1'))['totais'][$2])"; }
 totf() { python3 -c "import json;print(float(json.load(open('$1'))['totais'][$2]))"; }
 
-check "totais.pedidos == 11 (conta o cancelado — o card mostra este)"  "$(tot "$J" "'pedidos'")"         "11"
+check "totais.pedidos == 10 (cancelado do lead 106 fica fora, Plano 247)" "$(tot "$J" "'pedidos'")"       "10"
 check "totais.pedidos_validos == 10 (só os nao cancelados)"            "$(tot "$J" "'pedidos_validos'")" "10"
 check "totais.receita == 2050 (INALTERADA: o cancelado de 900 fica de fora)" \
   "$(totf "$J" "'receita'")" "2050.0"
@@ -177,7 +183,7 @@ check "totais.receita == 2050 (INALTERADA: o cancelado de 900 fica de fora)" \
 # daria 186.36 — este check é o que separa os dois, e é o motivo de o `pedidos_validos`
 # existir em vez de o ticket reusar o `pedidos` novo.
 check "totais.ticket == 205.0 (receita / pedidos VALIDOS, nao / 11)"   "$(totf "$J" "'ticket'")"        "205.0"
-check "totais.clientes == 6 (quem entra na lista nao mudou)"           "$(tot "$J" "'clientes'")"       "6"
+check "totais.clientes == 5 (somente quem ja comprou, Plano 247)"       "$(tot "$J" "'clientes'")"       "5"
 
 if [ "$falhas" = 0 ]; then echo "test-clientes-atacado: TODOS OS CHECKS PASSARAM"; else echo "test-clientes-atacado: $falhas CHECK(S) FALHARAM"; exit 1; fi
 

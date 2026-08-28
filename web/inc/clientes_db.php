@@ -32,6 +32,19 @@
  * das vendas; `IS NOT` preserva o comportamento atual para NULL. */
 const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%' AND situacao IS NOT 'Em aberto'";
 
+/* Plano 247 — pessoas INTERNAS (donos) que aparecem como "cliente" porque lançam
+   no Bling as peças que levam para eventos. Não são clientes: ficam fora de
+   Clientes & Vendas, Sugestões de WhatsApp e Leads (decisão do operador,
+   2026-08-28). Por NOME normalizado, não por id: o Bling cria um contato novo a
+   cada cadastro repetido (o Antonio já tem dois ids). Os pedidos deles NÃO são
+   tocados aqui — receita/metas continuam contando (decisão pendente, ver o plano). */
+const CLIENTES_INTERNOS_NOMES = ['ANTONIO MORAIS MACHADO DIAS', 'CIBELE SANTIAGO DE AQUINO DIAS'];
+/** predicado SQL "não é interno" para a tabela/alias dado (coluna `nome`) */
+function clientes_nao_internos_sql(string $alias): string {
+  $lista = implode(',', array_map(fn($n) => "'" . str_replace("'", "''", $n) . "'", CLIENTES_INTERNOS_NOMES));
+  return "UPPER(TRIM($alias.nome)) NOT IN ($lista)";
+}
+
 /* Quantas peças, NUM ÚNICO PEDIDO, fazem de alguém cliente de atacado.
  *
  * Decisão do operador na reunião de 2026-08-06: "10, 15 peças e um pedido só".
