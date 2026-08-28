@@ -69,8 +69,8 @@ CK_ALAN="PAINELSID=alan238"
 CK_LARI="PAINELSID=lari238"
 J="$W/out.json"
 
-registrar() { # cookie, csrf, cliente_id
-  posta "$BASE" "{\"action\":\"registrar\",\"cliente_id\":\"$3\",\"tela\":\"clientes\",\"csrf\":\"$2\"}" "$1"
+registrar() { # cookie, csrf, cliente_id, tela (opcional; clientes por padrão)
+  posta "$BASE" "{\"action\":\"registrar\",\"cliente_id\":\"$3\",\"tela\":\"${4:-clientes}\",\"csrf\":\"$2\"}" "$1"
 }
 lista_vendedores() { # cliente_id -> vendedor_nome de quem AINDA tem contato com ele
   # ?status=1 agrega por vendedor (?lista=1 dedupa por CLIENTE — só mostraria 1
@@ -140,6 +140,20 @@ CSRF_SOC="csrf-soc-p238"
 mk_session "$W/sessions/sess_soc238" "$UID_SOC" "$CSRF_SOC"
 CODE="$(posta_body "$BASE" "{\"action\":\"remover\",\"cliente_id\":\"c2\",\"csrf\":\"$CSRF_SOC\"}" "PAINELSID=soc238" "$J")"
 check "remover (papel social, sem acesso as 3 telas) -> HTTP 403" "$CODE" "403"
+
+# ---------- Plano 246: a visão padrão une as telas; &tela= segue compatível ----------
+# O cenário anterior deixa c2 registrado para provar CSRF. Remove pela própria API
+# para este recorte medir só os dois clientes sintéticos abaixo.
+posta "$BASE" "{\"action\":\"remover\",\"cliente_id\":\"c2\",\"csrf\":\"$CSRF_ALAN\"}" "$CK_ALAN" >/dev/null
+registrar "$CK_ADM" "$CSRF_ADMIN" X clientes >/dev/null
+registrar "$CK_ADM" "$CSRF_ADMIN" Y leads >/dev/null
+
+curl -s -b "$CK_ADM" "$BASE?lista=1" -o "$J"
+check "lista global -> totais.total=2" "$(g "$J" "d['totais']['total']")" "2"
+check "lista global -> ids X e Y presentes" "$(g "$J" "sorted(r['cliente_id'] for r in d['clientes'])")" "['X', 'Y']"
+
+curl -s -b "$CK_ADM" "$BASE?lista=1&tela=leads" -o "$J"
+check "lista com &tela=leads -> totais.total=1" "$(g "$J" "d['totais']['total']")" "1"
 
 if [ "$falhas" -gt 0 ]; then
   echo "test-contatos-remover: $falhas FALHA(S)"; exit 1

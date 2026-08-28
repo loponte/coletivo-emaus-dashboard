@@ -11,6 +11,8 @@
    GET  ?lista=1[&vendedor=<nome>][&tela=clientes|sugestoes|leads]
      → clientes já chamados, DEDUPE por cliente (contato mais recente primeiro) +
        totais:{total, por_vendedor:{<nome>: n}} — para a visão "Já chamados".
+     → sem `tela` é a visão padrão das 3 telas desde o Plano 246; `&tela=` continua
+       aceito por compatibilidade/telemetria.
 
    Tabela: contatos_whatsapp no app.sqlite (db()), schema em inc/db.php (db_migrate).
    NUNCA escreve no clientes.sqlite — aquele é espelho da Loja Integrada (webhook).
