@@ -117,6 +117,7 @@ if ($temPreco) {
 }
 
 $PAGO = PEDIDO_PAGO_SQL;          // fonte única: inc/clientes_db.php
+$NAO_INTERNO = pedido_nao_interno_sql('p');   // Plano 249: donos fora do recorte OFF (mesma fonte única)
 $out = [];
 $estimadas = 0;
 $totalLinhas = 0;
@@ -141,14 +142,17 @@ foreach ($janelas as $chave => $dias) {
 
   $ov = $pdo->query("
     SELECT COUNT(*) AS pedidos, COALESCE(SUM(p.valor_total), 0) AS receita,
-           SUM(CASE WHEN p.origem = 'bling' THEN 1 ELSE 0 END) AS off_pedidos,
-           COALESCE(SUM(CASE WHEN p.origem = 'bling' THEN p.valor_total ELSE 0 END), 0) AS off_receita
+           SUM(CASE WHEN p.origem = 'bling' AND $NAO_INTERNO THEN 1 ELSE 0 END) AS off_pedidos,
+           COALESCE(SUM(CASE WHEN p.origem = 'bling' AND $NAO_INTERNO THEN p.valor_total ELSE 0 END), 0) AS off_receita
     FROM pedidos p WHERE $PAGO AND $corte
   ")->fetch();
   $pedidos = (int) $ov['pedidos'];
   $receita = (float) $ov['receita'];
   // Recorte OFF (Plano 237): quanto da venda paga da janela veio da loja física (Bling),
   // dentro do MESMO total acima — não é uma segunda esteira, só um filtro a mais na soma.
+  // Plano 249: os pedidos dos donos (peça de evento lançada no Bling) ficam FORA do
+  // recorte OFF, mas DENTRO do total — decisão do operador (2026-08-28). Por isso
+  // site + off pode ficar abaixo do total pelo valor deles; não é furo de soma.
   $offPedidos = (int) $ov['off_pedidos'];
   $offReceita = (float) $ov['off_receita'];
 

@@ -33,16 +33,25 @@
 const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND situacao NOT LIKE '%agamento%' AND situacao IS NOT 'Em aberto'";
 
 /* Plano 247 — pessoas INTERNAS (donos) que aparecem como "cliente" porque lançam
-   no Bling as peças que levam para eventos. Não são clientes: ficam fora de
-   Clientes & Vendas, Sugestões de WhatsApp e Leads (decisão do operador,
-   2026-08-28). Por NOME normalizado, não por id: o Bling cria um contato novo a
-   cada cadastro repetido (o Antonio já tem dois ids). Os pedidos deles NÃO são
-   tocados aqui — receita/metas continuam contando (decisão pendente, ver o plano). */
+   no Bling as peças que levam para eventos. Por NOME normalizado, não por id: o
+   Bling cria um contato novo a cada cadastro repetido (o Antonio já tem dois ids).
+   Plano 249 (operador, 2026-08-28, mais tarde no mesmo dia): eles FICAM na lista
+   geral de Clientes & Vendas; o que sai são os PEDIDOS deles das Vendas OFF
+   (canal=off em api/clientes.php e off_* em api/loja_vendas.php) — a loja física é
+   o canal dos vendedores, e peça de evento dos donos não é venda de vendedor.
+   Continuam fora de Sugestões de WhatsApp e Leads (ninguém vai chamá-los). A
+   receita GERAL e as Metas continuam contando esses pedidos. */
 const CLIENTES_INTERNOS_NOMES = ['ANTONIO MORAIS MACHADO DIAS', 'CIBELE SANTIAGO DE AQUINO DIAS'];
+function _clientes_internos_lista_sql(): string {
+  return implode(',', array_map(fn($n) => "'" . str_replace("'", "''", $n) . "'", CLIENTES_INTERNOS_NOMES));
+}
 /** predicado SQL "não é interno" para a tabela/alias dado (coluna `nome`) */
 function clientes_nao_internos_sql(string $alias): string {
-  $lista = implode(',', array_map(fn($n) => "'" . str_replace("'", "''", $n) . "'", CLIENTES_INTERNOS_NOMES));
-  return "UPPER(TRIM($alias.nome)) NOT IN ($lista)";
+  return "UPPER(TRIM($alias.nome)) NOT IN (" . _clientes_internos_lista_sql() . ")";
+}
+/** predicado SQL "pedido não é de interno" para o alias de `pedidos` (coluna `cliente_id`) — Plano 249 */
+function pedido_nao_interno_sql(string $alias): string {
+  return "$alias.cliente_id NOT IN (SELECT id FROM clientes WHERE UPPER(TRIM(nome)) IN (" . _clientes_internos_lista_sql() . "))";
 }
 
 /* Quantas peças, NUM ÚNICO PEDIDO, fazem de alguém cliente de atacado.

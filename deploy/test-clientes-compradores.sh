@@ -77,10 +77,18 @@ ids_of() { python3 -c "import json; d=json.load(open('$1')); print(sorted(r['cli
 total_of() { python3 -c "import json; print(json.load(open('$1'))['total'])"; }
 
 J_MAIN="$W/principal.json"; get 'recorte=lista&per=200' "$J_MAIN"
-check 'principal: só quem comprou e não é interno -> [103]' "$(ids_of "$J_MAIN")" '[103]'
-check 'principal: total sem filtro = 1' "$(total_of "$J_MAIN")" '1'
+# Plano 249: o 247 tirava os internos 104/106 daqui; o operador reverteu no mesmo dia —
+# eles ficam na lista geral (compraram) e saem só com o filtro Vendas OFF ligado.
+check 'principal: só quem comprou -> [103, 104, 106] (internos ficam, Plano 249)' "$(ids_of "$J_MAIN")" '[103, 104, 106]'
+check 'principal: total sem filtro = 3' "$(total_of "$J_MAIN")" '3'
 check 'principal: 101 e 102 ficam fora' "$(python3 -c "import json; ids=[r['cliente_id'] for r in json.load(open('$J_MAIN'))['rows']]; print(1 if 101 not in ids and 102 not in ids else 0)")" '1'
-check 'principal: internos 104/105/106 ficam fora' "$(python3 -c "import json; ids=[r['cliente_id'] for r in json.load(open('$J_MAIN'))['rows']]; print(1 if all(i not in ids for i in (104,105,106)) else 0)")" '1'
+check 'principal: 105 (interna sem compra) fica fora' "$(grep -c '"cliente_id":105' "$J_MAIN" || true)" '0'
+
+# Plano 249: com Vendas OFF ligado, os pedidos dos internos não contam — e por isso eles
+# somem da lista OFF (só 104 e 106 têm pedido bling; o 103 é do site).
+J_OFF="$W/principal_off.json"; get 'recorte=lista&canal=off&per=200' "$J_OFF"
+check 'principal canal=off: internos 104/106 ficam fora (Plano 249)' "$(ids_of "$J_OFF")" '[]'
+check 'principal canal=off: totais.receita = 0 (os R$ 300 e R$ 400 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_OFF'))['totais']['receita']))")" '0.0'
 
 J_BUSCA="$W/busca.json"; get 'recorte=lista&busca=Cadastro&per=200' "$J_BUSCA"
 check 'busca principal por nunca-comprador devolve total 0' "$(total_of "$J_BUSCA")" '0'
