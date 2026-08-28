@@ -3759,3 +3759,4 @@ Independentes entre si; 245 e 248 tocam `roles.php` em blocos diferentes, 246/24
 tocam `app-gestao.js` em blocos diferentes — revisar a COMBINAÇÃO antes do merge, não
 cada um sozinho. Decisão pendente do operador: os pedidos dos donos (R$ 101 mil do
 Antonio) continuam contando em receita/Metas — o 247 só os tira das listas de pessoas.
+| 249 | Donos ficam na lista geral e saem só das Vendas OFF (reverte metade do 247, pedido do operador depois do merge) | `clientes_db.php`, `clientes.php`, `loja_vendas.php`, 2 testes | parte do 247 |

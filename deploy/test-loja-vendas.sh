@@ -77,7 +77,12 @@ INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_tot
  (7, 20, date('now','-3 hours','-40 day')||'T14:00:00', 'Atendido',      0, 200, 'bling', datetime('now')),
  (8, 21, date('now','-3 hours','-40 day')||'T15:00:00', 'Em aberto',     0, 500, 'bling', datetime('now')),
  (9, 22, date('now','-3 hours','-40 day')||'T16:00:00', NULL,            0, 150, 'bling', datetime('now')),
- (10,23, date('now','-3 hours','-40 day')||'T17:00:00', 'Pedido Pago',   0, 400, NULL,    datetime('now'));
+ (10,23, date('now','-3 hours','-40 day')||'T17:00:00', 'Pedido Pago',   0, 400, NULL,    datetime('now')),
+ -- Plano 249: pedido de DONO (cliente 24, nome em CLIENTES_INTERNOS_NOMES) lançado no
+ -- Bling: CONTA no total (R$ 1000) mas fica FORA de off_* — peça de evento não é venda
+ -- de vendedor. Se voltar a entrar em off_*, off_receita vira 1200.
+ (11,24, date('now','-3 hours','-40 day')||'T18:00:00', 'Atendido',      0, 1000, 'bling', datetime('now'));
+INSERT INTO clientes (id,nome) VALUES (24,'ANTONIO MORAIS MACHADO DIAS');
 INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES
  (1,'SKU-A','Camiseta A',2), (2,'SKU-A','Camiseta A',1), (2,'SKU-B','Moletom B',1),
  (3,'SKU-A','Camiseta A',9),      -- do pedido AGUARDANDO: não pode contar
@@ -132,11 +137,12 @@ check "30d nao muda com as linhas de -40d: 4 pedidos"      "$(g "d['janelas']['3
 # --- Plano 237: Furo 1 (predicado desconhecia "Em aberto") e Furo 2 (recorte off_*) ---
 # 90d = 30d (4 pedidos, R$550) + pedido 7 (Atendido/bling, R$200) + pedido 10 (Pedido
 # Pago/LI, R$400). Os pedidos 8 (Em aberto/bling) e 9 (situação NULL/bling) NÃO entram —
-# se entrassem, pedidos seria 8 e receita 2150.
-check "90d: pedidos = 6 (Furo 1 exclui Em aberto e NULL)"  "$(g "d['janelas']['90d']['overview']['pedidos']")" "6"
-check "90d: receita 550+200+400 = 1150"                    "$(g "float(d['janelas']['90d']['overview']['receita'])")" "1150.0"
-check "90d: off_pedidos = 1 (so o Atendido/bling)"         "$(g "d['janelas']['90d']['overview']['off_pedidos']")" "1"
-check "90d: off_receita = 200 (recorte DENTRO do total, nao esteira separada)" "$(g "float(d['janelas']['90d']['overview']['off_receita'])")" "200.0"
+# se entrassem, pedidos seria 8 e receita 2150 (antes do Plano 249; com o pedido 11 do
+# dono, R$1000, o total passa a 7 pedidos / R$2150 e o "se entrassem" seria 9 / 2800).
+check "90d: pedidos = 7 (Furo 1 exclui Em aberto e NULL; dono CONTA no total, Plano 249)" "$(g "d['janelas']['90d']['overview']['pedidos']")" "7"
+check "90d: receita 550+200+400+1000 = 2150"               "$(g "float(d['janelas']['90d']['overview']['receita'])")" "2150.0"
+check "90d: off_pedidos = 1 (so o Atendido/bling; o do dono fica fora, Plano 249)" "$(g "d['janelas']['90d']['overview']['off_pedidos']")" "1"
+check "90d: off_receita = 200 (recorte DENTRO do total; sem os R\$1000 do dono)" "$(g "float(d['janelas']['90d']['overview']['off_receita'])")" "200.0"
 check "overview 90d: chaves antigas intactas + off_pedidos/off_receita novas" \
   "$(g "sorted(d['janelas']['90d']['overview'].keys()) == sorted(['pedidos','receita','ticket_medio','recompra_pct','itens_vendidos','off_pedidos','off_receita'])")" \
   "True"

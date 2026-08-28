@@ -419,7 +419,11 @@ $publico = in_array($_GET['publico'] ?? '', $PUBLICOS, true) ? $_GET['publico'] 
    sem precisar de bind repetido nas 4 CTEs abaixo. */
 $CANAIS = ['todos', 'site', 'off'];
 $canal = in_array($_GET['canal'] ?? '', $CANAIS, true) ? $_GET['canal'] : 'todos';
-$canalSql = $canal === 'off' ? " AND p.origem = 'bling' "
+/* Plano 249 — nas Vendas OFF os pedidos dos donos (CLIENTES_INTERNOS_NOMES) não
+   entram: peça de evento lançada no Bling não é venda de vendedor. Vale para as
+   CTEs (agg/pecas/pagos/brutos) e, via `agg.cid IS NOT NULL` mais abaixo, para
+   quem aparece na lista com o OFF ligado. Em "Todos"/"Site" eles contam normal. */
+$canalSql = $canal === 'off' ? " AND p.origem = 'bling' AND " . pedido_nao_interno_sql('p') . " "
           : ($canal === 'site' ? " AND p.origem != 'bling' " : "");
 
 /* `vendedor` filtra por QUEM vendeu (só populada em pedidos origem='bling' — ver
@@ -550,9 +554,10 @@ $whereExtra = " WHERE 1=1 ";
 /* Plano 247 (operador, 2026-08-28): Clientes & Vendas é quem JÁ COMPROU. Quem só
    tem cadastro ou só pedido cancelado vive em Leads — é o complemento exato da
    regra de lá (`agg.cid IS NULL OR validos = 0`). Medido no banco real: 0,15 s,
-   plano usa idx_pedidos_cliente. Também tira os donos (ver clientes_db.php). */
+   plano usa idx_pedidos_cliente.
+   Plano 249: o 247 também tirava os donos daqui; o operador reverteu — eles ficam
+   na lista geral e saem só das Vendas OFF (ver $canalSql acima e clientes_db.php). */
 $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pv WHERE pv.cliente_id = c.id AND pv.cancelado = 0) ";
-$whereExtra .= " AND " . clientes_nao_internos_sql('c') . " ";
 if ($busca !== '') {
   if (ctype_digit($busca)) {
     // reunião 2026-07-08: busca única casa nome/email OU número de pedido exato
