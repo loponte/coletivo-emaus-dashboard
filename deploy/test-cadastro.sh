@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# Teste HTTP completo do cadastro + Bling falso (Plano 250).
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WEB="$(cd "$DIR/.." && pwd)/web"
+W="$(mktemp -d)"; PORT=8250; BLING_PORT=8251
+trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+mkdir -p "$W/sessions" "$W/data" "$W/bling"
+
+falhas=0
+check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
+jv() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(eval(sys.argv[2]))' "$1" "$2"; }
+
+cat > "$W/painel-config.php" <<PHP
+<?php return [
+ 'APP_NAME'=>'t','OWNER_EMAIL'=>'admin@teste.local','OWNER_NAME'=>'Admin Teste',
+ 'DB_PATH'=>'$W/app.sqlite','DATA_DIR'=>'$W/data','PRIV_DIR'=>'$W','FICHA_DIR'=>'$W',
+ 'CLIENTES_DB_PATH'=>'$W/clientes.sqlite','LOJA_WEBHOOK_TOKEN'=>'t','OP_TOKEN_SECRET'=>'t',
+ 'OP_BASE_URL'=>'http://127.0.0.1:$PORT/op.php','SESSION_NAME'=>'PAINELSID','SESSION_IDLE'=>86400,
+ 'SESSION_ABSOLUTE'=>86400,'SESSION_PATH'=>'$W/sessions','OTP_PEPPER'=>'p','OTP_TTL'=>600,
+ 'OTP_MAX_ATTEMPTS'=>5,'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'','LOJA_APP_KEY'=>'',
+ 'GOOGLE_CLIENT_ID'=>'x','MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
+ 'BLING_CLIENT_ID'=>'cid','BLING_CLIENT_SECRET'=>'secret','BLING_API_BASE'=>'http://127.0.0.1:$BLING_PORT',
+ 'BLING_TOKEN_PATH'=>'$W/bling_token.json','BLING_LOJA_ID'=>203136992,
+ 'BLING_VENDEDORES'=>['15596476923'=>'Larissa Cardozo']
+];
+PHP
+printf '%s' '{"access_token":"tok","refresh_token":"ref","expires_in":21600,"obtido_em":9999999999}' > "$W/bling_token.json"
+
+sqlite3 "$W/clientes.sqlite" <<'SQL'
+CREATE TABLE clientes(id INTEGER PRIMARY KEY,email TEXT,nome TEXT,tipo TEXT,cpf TEXT,cnpj TEXT,
+ razao_social TEXT,telefone TEXT,cidade TEXT,estado TEXT,cep TEXT,bairro TEXT,endereco TEXT,
+ data_nascimento TEXT,data_criacao TEXT,ativo INTEGER,situacao TEXT,origem TEXT,updated_at TEXT);
+CREATE TABLE pedidos(numero TEXT PRIMARY KEY,cliente_id INTEGER,data_criacao TEXT,situacao TEXT,
+ cancelado INTEGER NOT NULL DEFAULT 0,forma_pagamento TEXT,forma_envio TEXT,valor_subtotal REAL,
+ valor_envio REAL,valor_desconto REAL,valor_total REAL,cep TEXT,cidade TEXT,estado TEXT,cupom TEXT,
+ utm_campaign TEXT,rastreamento TEXT,origem TEXT NOT NULL DEFAULT 'seed',updated_at TEXT,webhook_em TEXT,vendedor TEXT);
+CREATE TABLE pedido_itens(id INTEGER PRIMARY KEY AUTOINCREMENT,pedido_numero TEXT,sku TEXT,
+ nome_produto TEXT,quantidade REAL,preco_venda REAL,preco_subtotal REAL,produto_id INTEGER);
+CREATE TABLE produtos(id INTEGER PRIMARY KEY,pai_id INTEGER,nome TEXT,sku TEXT,ativo INTEGER,
+ removido INTEGER,disponivel INTEGER,preco_cheio REAL,preco_promocional REAL,preco_venda REAL,
+ estoque_quantidade INTEGER,canonical_path TEXT,data_modificacao TEXT,origem TEXT,updated_at TEXT);
+INSERT INTO produtos VALUES
+ (1,100,'Camiseta M','ABC-m',1,0,1,59.9,NULL,49.9,4,NULL,NULL,'seed',datetime('now')),
+ (2,100,'Camiseta G','ABC-g',1,0,1,69.9,NULL,59.9,2,NULL,NULL,'seed',datetime('now')),
+ (3,100,'Camiseta removida','ABC-x',1,1,1,39.9,NULL,39.9,9,NULL,NULL,'seed',datetime('now'));
+SQL
+PAINEL_CONFIG="$W/painel-config.php" php -r 'require $argv[1]; db(); require $argv[2]; _migrar_banco(clientes_db());' "$WEB/inc/bootstrap.php" "$WEB/inc/clientes_db.php"
+
+sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES('vend@teste.local','Larissa Vendedora','vendedor',1),('membro@teste.local','Membro','membro',1)"
+UID_ADMIN="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='admin'")"
+UID_VEND="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='vendedor'")"
+UID_MEM="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='membro'")"
+mk_session(){ local now; now="$(date +%s)"; printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;csrf|s:7:"csrf250";' "$2" "$now" "$now" > "$1"; }
+mk_session "$W/sessions/sess_admin250" "$UID_ADMIN"
+mk_session "$W/sessions/sess_vend250" "$UID_VEND"
+mk_session "$W/sessions/sess_membro250" "$UID_MEM"
+
+cat > "$W/bling/router.php" <<'PHP'
+<?php
+header('Content-Type: application/json');
+if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer tok') { http_response_code(401); exit('{}'); }
+$w=getenv('CAD_W'); $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH); $method=$_SERVER['REQUEST_METHOD'];
+function out($d,$s=200){http_response_code($s);exit(json_encode($d));}
+function save_post($kind,$w,$raw){$cf="$w/bling/count-$kind";$n=is_file($cf)?(int)file_get_contents($cf)+1:1;file_put_contents($cf,$n);file_put_contents("$w/bling/post-$kind-$n.json",$raw);}
+if($method==='GET'&&$path==='/vendedores')out(['data'=>[['id'=>15596476923,'nome'=>'Larissa Cardozo'],['id'=>15596367496,'nome'=>'Alan Silva']]]);
+if($method==='GET'&&$path==='/formas-pagamentos')out(['data'=>[['id'=>1568021,'descricao'=>'Dinheiro Loja Física'],['id'=>4094303,'descricao'=>'PIX']]]);
+if($method==='GET'&&$path==='/situacoes/modulos')out(['data'=>[['id'=>98310,'nome'=>'Vendas']]]);
+if($method==='GET'&&$path==='/situacoes/modulos/98310')out(['data'=>[['id'=>6,'nome'=>'Em aberto'],['id'=>779387,'nome'=>'Pago']]]);
+if($method==='GET'&&$path==='/contatos'){
+  $tel=(string)($_GET['telefone']??'');
+  out(['data'=>$tel==='11988887777'?[['id'=>501,'nome'=>'Já Existe']]:[]]);
+}
+if($method==='POST'&&$path==='/contatos'){$raw=file_get_contents('php://input');$j=json_decode($raw,true);save_post('contatos',$w,$raw);
+  if(empty($j['nome'])||!in_array($j['tipo']??'', ['F','J'],true)||($j['situacao']??'')!=='A')out(['error'=>['description'=>'contato obrigatório ausente']],422);
+  out(['data'=>['id'=>777]],201);}
+if($method==='GET'&&$path==='/produtos'){
+  file_put_contents("$w/bling/query-produtos.txt",$_SERVER['QUERY_STRING']??'');
+  $cs=(array)($_GET['codigos']??[]);out(['data'=>in_array('ABC-m',$cs,true)?[['id'=>9001,'codigo'=>'ABC-m','preco'=>49.9]]:[]]);
+}
+if($method==='POST'&&$path==='/pedidos/vendas'){
+  $raw=file_get_contents('php://input');$j=json_decode($raw,true);save_post('pedidos',$w,$raw);
+  if(empty($j['contato']['id'])||empty($j['itens'])||empty($j['parcelas']))out(['error'=>['description'=>'pedido obrigatório ausente']],422);
+  foreach($j['itens']as $it)if(empty($it['descricao'])||!isset($it['quantidade'],$it['valor']))out(['error'=>['description'=>'item obrigatório ausente']],422);
+  foreach($j['parcelas']as $p)if(empty($p['dataVencimento'])||!isset($p['valor'])||empty($p['formaPagamento']['id']))out(['error'=>['description'=>'parcela obrigatória ausente']],422);
+  foreach(($j['itens']??[])as $it)if(($it['codigo']??'')==='FALHA')out(['error'=>['description'=>'item inválido']],400);
+  out(['data'=>['id'=>8001,'numero'=>64999]],201);
+}
+if($method==='GET'&&$path==='/pedidos/vendas/8001')out(['data'=>[
+ 'id'=>8001,'numero'=>64999,'data'=>'2026-08-28','contato'=>['id'=>777,'nome'=>'Maria Venda'],
+ 'itens'=>[['codigo'=>'ABC-m','descricao'=>'Camiseta M','quantidade'=>2,'valor'=>49.9,'desconto'=>10],['codigo'=>'XYZ','descricao'=>'Avulso','quantidade'=>1,'valor'=>10,'desconto'=>0]],
+ 'situacao'=>['id'=>779387],'vendedor'=>['id'=>15596476923],'total'=>94.82
+]]);
+out(['error'=>'not found'],404);
+PHP
+
+CAD_W="$W" php -S "127.0.0.1:$BLING_PORT" -t "$W/bling" "$W/bling/router.php" >>"$W/srv.log" 2>&1 & BLING_PID=$!
+PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" >>"$W/srv.log" 2>&1 & SRV_PID=$!
+for pt in "$PORT" "$BLING_PORT"; do for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$pt) 2>/dev/null; then break; fi; sleep .1; done; done
+
+# Plano 250: permite a bancada de navegador reutilizar exatamente os mesmos fixtures.
+if [ "${CADASTRO_KEEP_ALIVE:-0}" = 1 ]; then
+  echo "BANCADA_CADASTRO=$W"
+  while :; do sleep 30; done
+fi
+
+BASE="http://127.0.0.1:$PORT/api/cadastro.php"; J="$W/out.json"
+get(){ local url="$1" cookie="${2:-}"; if [ -n "$cookie" ];then curl -s -o "$J" -w '%{http_code}' -b "$cookie" "$url";else curl -s -o "$J" -w '%{http_code}' "$url";fi; }
+post(){ local file="$1" cookie="${2:-PAINELSID=vend250}"; curl -s -o "$J" -w '%{http_code}' -b "$cookie" -H 'Content-Type: application/json' --data-binary "@$file" "$BASE"; }
+
+check 'ref sem sessão -> 401' "$(get "$BASE?ref=1")" 401
+check 'ref membro -> 403' "$(get "$BASE?ref=1" 'PAINELSID=membro250')" 403
+check 'ref vendedor -> 200' "$(get "$BASE?ref=1" 'PAINELSID=vend250')" 200
+check 'ref tem 2 vendedores' "$(jv "$J" "len(d['vendedores'])")" 2
+check 'ref tem situação Pago' "$(jv "$J" "779387 in [x['id'] for x in d['situacoes']]")" True
+check 'sugere Larissa da sessão' "$(jv "$J" "d['sugestao_vendedor_id']")" 15596476923
+
+check 'catálogo -> 200' "$(get "$BASE?produtos=ab" 'PAINELSID=vend250')" 200
+check 'catálogo exclui removida' "$(jv "$J" "len(d['produtos'])")" 2
+check 'catálogo primeiro preço' "$(jv "$J" "d['produtos'][0]['preco']")" 49.9
+
+printf '%s' '{"chave":"sem-csrf-00000001","modo":"simples","cliente":{"nome":"Maria","whatsapp":"11999990000"}}' > "$W/body.json"
+check 'POST sem csrf -> 403' "$(post "$W/body.json")" 403
+printf '%s' '{"csrf":"csrf250","chave":"sem-nome-00000001","modo":"simples","cliente":{"nome":"","whatsapp":"11999990000"}}' > "$W/body.json"
+check 'POST sem nome -> 400' "$(post "$W/body.json")" 400
+check 'campo do nome' "$(jv "$J" "d['campo']")" cliente.nome
+printf '%s' '{"csrf":"csrf250","chave":"tel-ruim-00000001","modo":"simples","cliente":{"nome":"Maria","whatsapp":"123"}}' > "$W/body.json"
+check 'WhatsApp curto -> 400' "$(post "$W/body.json")" 400
+
+cat > "$W/simples.json" <<'JSON'
+{"csrf":"csrf250","chave":"simples-0000000001","modo":"simples","cliente":{"nome":"Maria Teste","whatsapp":"(11) 99999-0000","tipo":"F"},"venda":null}
+JSON
+check 'cadastro simples -> 200' "$(post "$W/simples.json")" 200
+check 'contato criado 777' "$(jv "$J" "d['contato']['id']")" 777
+check 'contato não reutilizado' "$(jv "$J" "d['contato']['reutilizado']")" False
+check 'sem pedido' "$(jv "$J" "d['pedido']")" None
+check 'POST contato nome' "$(jv "$W/bling/post-contatos-1.json" "d['nome']")" 'Maria Teste'
+check 'POST contato celular' "$(jv "$W/bling/post-contatos-1.json" "d['celular']")" 11999990000
+check 'POST contato mínimos Bling' "$(jv "$W/bling/post-contatos-1.json" "[d['tipo'],d['situacao']]")" "['F', 'A']"
+check 'cadastros contato_ok' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM cadastros WHERE chave='simples-0000000001'")" contato_ok
+check 'espelho guarda telefone' "$(sqlite3 "$W/clientes.sqlite" 'SELECT telefone FROM clientes WHERE id=900000777')" 11999990000
+
+check 'mesma chave -> 200' "$(post "$W/simples.json")" 200
+check 'mesma chave repetido' "$(jv "$J" "d['repetido']")" True
+check 'idempotência sem segundo contato' "$(test -e "$W/bling/post-contatos-2.json"; echo $?)" 1
+
+cat > "$W/existe.json" <<'JSON'
+{"csrf":"csrf250","chave":"existe-00000000001","modo":"simples","cliente":{"nome":"Já Existe","whatsapp":"11988887777","tipo":"F"},"venda":null}
+JSON
+check 'contato existente -> 200' "$(post "$W/existe.json")" 200
+check 'contato existente id' "$(jv "$J" "d['contato']['id']")" 501
+check 'contato reutilizado' "$(jv "$J" "d['contato']['reutilizado']")" True
+check 'existente não cria POST' "$(test -e "$W/bling/post-contatos-2.json"; echo $?)" 1
+check 'existente devolve o nome do Bling' "$(jv "$J" "d['contato']['nome']")" 'Já Existe'
+
+# Anti-spoof: `bling_contato_id` solto no body (chave nova, sem etapa de contato gravada) é
+# IGNORADO — o servidor procura/cria o contato normalmente (777), nunca pendura no 999.
+cat > "$W/spoof.json" <<'JSON'
+{"csrf":"csrf250","chave":"spoof-000000000001","modo":"simples","cliente":{"nome":"Maria Spoof","whatsapp":"11999990000","tipo":"F","bling_contato_id":999},"venda":null}
+JSON
+check 'spoof -> 200' "$(post "$W/spoof.json")" 200
+check 'spoof ignora id do body' "$(jv "$J" "d['contato']['id']")" 777
+
+# 2*4990*0,9=8982; +1000; -500 = 9482 centavos.
+cat > "$W/venda.json" <<'JSON'
+{"csrf":"csrf250","chave":"venda-000000000001","modo":"simples","cliente":{"nome":"Maria Venda","whatsapp":"11999990000","tipo":"F","bling_contato_id":777},"venda":{"data":"2026-08-28","vendedor_id":15596476923,"situacao_id":779387,"forma_id":1568021,"itens":[{"codigo":"ABC-m","descricao":"Camiseta M","quantidade":2,"valor":49.90,"desconto_pct":10},{"codigo":"XYZ","descricao":"Avulso","quantidade":1,"valor":10,"desconto_pct":0}],"desconto":5,"outras_despesas":0,"parcelas":[{"vencimento":"2026-08-28","valor":47.41},{"vencimento":"2026-09-28","valor":47.41}],"observacoes":"Balcão"}}
+JSON
+check 'venda -> 200' "$(post "$W/venda.json")" 200
+check 'pedido número 64999' "$(jv "$J" "d['pedido']['numero']")" 64999
+P="$W/bling/post-pedidos-1.json"
+check 'pedido contato/vendedor/loja' "$(jv "$P" "[d['contato']['id'],d['vendedor']['id'],d['loja']['id']]")" '[777, 15596476923, 203136992]'
+check 'pedido sem numeroLoja' "$(jv "$P" "'numeroLoja' in d")" False
+check 'produto conhecido resolvido' "$(jv "$P" "d['itens'][0]['produto']['id']")" 9001
+check 'produto desconhecido sem produto' "$(jv "$P" "'produto' in d['itens'][1]")" False
+check 'descontos enviados' "$(jv "$P" "[d['itens'][0]['desconto'],d['desconto']['valor']]")" '[10, 5]'
+check 'forma na parcela' "$(jv "$P" "d['parcelas'][1]['formaPagamento']['id']")" 1568021
+check 'parcelas somam 94.82' "$(jv "$P" "round(sum(x['valor'] for x in d['parcelas']),2)")" 94.82
+check 'query usou codigos indexados' "$(grep -c 'codigos%5B0%5D=ABC-m' "$W/bling/query-produtos.txt")" 1
+check 'espelho pedido Bling' "$(sqlite3 "$W/clientes.sqlite" "SELECT numero||'|'||origem||'|'||vendedor FROM pedidos WHERE numero='B64999'")" 'B64999|bling|Larissa Cardozo'
+check 'cadastro pedido_ok' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM cadastros WHERE chave='venda-000000000001'")" pedido_ok
+
+python3 - "$W/venda.json" "$W/parcelas-ruins.json" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]));d['chave']='parcelas-ruins-0001';d['venda']['parcelas'][1]['valor']=42.59
+json.dump(d,open(sys.argv[2],'w'))
+PY
+check 'parcelas erradas -> 400' "$(post "$W/parcelas-ruins.json")" 400
+check 'mensagem cita parcelas' "$(jv "$J" "'parcelas' in d['message'].lower()")" True
+
+cat > "$W/falha.json" <<'JSON'
+{"csrf":"csrf250","chave":"retry-pedido-000001","modo":"simples","cliente":{"nome":"Maria Retry","whatsapp":"11999990000","tipo":"F","bling_contato_id":777},"venda":{"data":"2026-08-28","vendedor_id":15596476923,"situacao_id":779387,"forma_id":1568021,"itens":[{"codigo":"FALHA","descricao":"Item ruim","quantidade":1,"valor":10,"desconto_pct":0}],"desconto":0,"outras_despesas":0,"parcelas":[{"vencimento":"2026-08-28","valor":10}],"observacoes":""}}
+JSON
+check 'pedido falho -> 502' "$(post "$W/falha.json")" 502
+check 'falha na etapa pedido' "$(jv "$J" "d['etapa']")" pedido
+check 'falha devolve contato 777' "$(jv "$J" "d['contato_id']")" 777
+check 'status pedido_erro' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM cadastros WHERE chave='retry-pedido-000001'")" pedido_erro
+ANTES="$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')"
+python3 - "$W/falha.json" "$W/retry.json" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]));d['cliente']['bling_contato_id']=777;d['venda']['itens'][0].update(codigo='ABC-m',descricao='Camiseta M',valor=49.9);d['venda']['parcelas'][0]['valor']=49.9
+json.dump(d,open(sys.argv[2],'w'))
+PY
+check 'retry mesma chave -> 200' "$(post "$W/retry.json")" 200
+DEPOIS="$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')"
+check 'retry não cria contato' "$DEPOIS" "$ANTES"
+
+check 'lista -> 200' "$(get "$BASE?lista=1" 'PAINELSID=vend250')" 200
+check 'lista mais recente tem pedido' "$(jv "$J" "d['cadastros'][0]['bling_numero']")" 64999
+
+if [ "$falhas" -gt 0 ]; then echo "test-cadastro: $falhas FALHA(S)"; tail -100 "$W/srv.log"; exit 1; fi
+echo 'test-cadastro: TODOS OS CHECKS PASSARAM'

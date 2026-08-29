@@ -99,6 +99,9 @@ jobs:
       - name: Testes shell (endpoint de vendas + merge de clientes + atacado + etapas da ficha)
         run: |
           set -euo pipefail
+          # Plano 250: cálculos em centavos e fluxo HTTP completo de cadastro/venda.
+          node deploy/test-cadastro-totais.mjs
+          bash deploy/test-cadastro.sh
           bash deploy/test-loja-vendas.sh
           bash deploy/test-merge-clientes.sh
           bash deploy/test-data-recorte.sh

@@ -1,0 +1,166 @@
+/* app-cadastro.js — formulário de cliente e venda física (Plano 250). */
+'use strict';
+const MODO = new URLSearchParams(location.search).get('modo') === 'completo';
+let CHAVE = crypto.randomUUID(), REF = { vendedores: [], formas: [], situacoes: [] }, PROD_CACHE = {};
+let buscaTimer = null;
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const F = {
+  chave: CHAVE, modo: MODO ? 'completo' : 'simples',
+  cliente: { nome:'', whatsapp:'', cpf:'', email:'', nascimento:'', tipo:'F', endereco:{ cep:'',uf:'',cidade:'',bairro:'',logradouro:'',numero:'',complemento:'' } },
+  venda: { vendedor_id:'', data:hoje(), situacao_id:'', forma_id:'', itens:[], descontoC:0, outrasC:0,
+    parcelas:[{vencimento:hoje(),valorC:0}], observacoes:'' },
+};
+
+const opt = (rows, key) => rows.map((r) => `<option value="${r.id}">${esc(r[key])}</option>`).join('');
+const lab = (id, texto, html, erro=true) => `<div><label for="${id}" class="block text-xs font-medium text-slate-400 mb-1.5">${texto}</label>${html}${erro?`<p id="err-${id}" class="mt-1 text-xs text-brand-red" role="alert"></p>`:''}</div>`;
+const inp = (id, value, attrs='') => `<input id="${id}" class="inp min-h-11 focus:ring-2 focus:ring-brand-blue/20" value="${esc(value)}" ${attrs}>`;
+
+function itemHtml(it, i) {
+  return `<div class="item card rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-12 gap-3 items-end" data-i="${i}">
+    <div class="col-span-2 sm:col-span-4">${lab(`item-prod-${i}`,'Produto',inp(`item-prod-${i}`,it.produto||'',`list="dl-produtos" data-item="produto" data-i="${i}" autocomplete="off"`),false)}</div>
+    <div class="col-span-2 sm:col-span-2">${lab(`item-codigo-${i}`,'Código',inp(`item-codigo-${i}`,it.codigo,`data-item="codigo" data-i="${i}" maxlength="60"`))}</div>
+    <div>${lab(`item-qtd-${i}`,'Qtd',inp(`item-qtd-${i}`,it.qtd,`data-item="qtd" data-i="${i}" type="number" inputmode="decimal" min="0.001" max="999" step="0.001"`))}</div>
+    <div class="sm:col-span-2">${lab(`item-valor-${i}`,'Preço un.',inp(`item-valor-${i}`,(it.valorC/100).toFixed(2),`data-item="valor" data-i="${i}" inputmode="decimal"`))}</div>
+    <div>${lab(`item-desc-${i}`,'Desc. %',inp(`item-desc-${i}`,it.desc,`data-item="desc" data-i="${i}" type="number" inputmode="decimal" min="0" max="100" step="0.01"`))}</div>
+    <div class="col-span-1 sm:col-span-1"><span class="block text-xs text-slate-400 mb-1.5">Total</span><strong id="item-total-${i}" class="min-h-11 flex items-center text-sm text-slate-700">${CadVenda.fmtBRL(CadVenda.totalItem(it))}</strong></div>
+    <button type="button" data-del="${i}" class="min-h-11 min-w-11 rounded-xl text-brand-red hover:bg-brand-red/10 focus:outline-none focus:ring-2 focus:ring-brand-red/30" aria-label="Remover item"><i data-lucide="trash-2" class="w-4 h-4 mx-auto"></i></button>
+  </div>`;
+}
+
+function parcelasHtml() {
+  return F.venda.parcelas.map((p,i)=>`<div class="grid grid-cols-2 gap-3 items-end">
+    ${lab(`par-venc-${i}`,'Vencimento',inp(`par-venc-${i}`,p.vencimento,`type="date" data-par="vencimento" data-i="${i}"`),false)}
+    ${lab(`par-valor-${i}`,'Valor',inp(`par-valor-${i}`,(p.valorC/100).toFixed(2),`inputmode="decimal" data-par="valor" data-i="${i}"`),false)}
+  </div>`).join('');
+}
+
+function completoHtml() {
+  if (!MODO) return '';
+  const e=F.cliente.endereco;
+  return `<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-line">
+    ${lab('cliente-cpf','CPF',inp('cliente-cpf',F.cliente.cpf,'inputmode="numeric" autocomplete="off"'))}
+    ${lab('cliente-email','E-mail',inp('cliente-email',F.cliente.email,'type="email" autocomplete="email"'))}
+    ${lab('cliente-nascimento','Nascimento',inp('cliente-nascimento',F.cliente.nascimento,'type="date"'))}
+    ${lab('cliente-tipo','Tipo',`<select id="cliente-tipo" class="inp min-h-11"><option value="F" ${F.cliente.tipo==='F'?'selected':''}>Pessoa física</option><option value="J" ${F.cliente.tipo==='J'?'selected':''}>Pessoa jurídica</option></select>`)}
+    ${lab('end-cep','CEP',inp('end-cep',e.cep,'inputmode="numeric" autocomplete="postal-code"'),false)}
+    ${lab('end-uf','UF',inp('end-uf',e.uf,'maxlength="2" autocomplete="address-level1"'),false)}
+    ${lab('end-cidade','Cidade',inp('end-cidade',e.cidade,'autocomplete="address-level2"'),false)}
+    ${lab('end-bairro','Bairro',inp('end-bairro',e.bairro,'autocomplete="address-level3"'),false)}
+    <div class="sm:col-span-2">${lab('end-logradouro','Logradouro',inp('end-logradouro',e.logradouro,'autocomplete="street-address"'),false)}</div>
+    ${lab('end-numero','Número',inp('end-numero',e.numero,'autocomplete="off"'),false)}
+    ${lab('end-complemento','Complemento',inp('end-complemento',e.complemento,'autocomplete="off"'),false)}
+  </div>`;
+}
+
+function renderForm() {
+  const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC);
+  $('content').innerHTML = `<form id="cad-form" class="space-y-6" novalidate>
+    <section class="lg-strong rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-display text-lg font-bold text-white">Cliente</h2><p class="text-sm text-slate-400">Nome e WhatsApp bastam para começar.</p></div>
+      <a class="text-sm font-medium text-brand-blue min-h-11 inline-flex items-center" href="cadastro.php${MODO?'':'?modo=completo'}">${MODO?'← Cadastro simples':'Cadastro completo'}</a></div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        ${lab('cliente-nome','Nome *',inp('cliente-nome',F.cliente.nome,'required maxlength="120" autocomplete="name"'))}
+        ${lab('cliente-whatsapp','WhatsApp *',inp('cliente-whatsapp',F.cliente.whatsapp,'required type="tel" inputmode="tel" autocomplete="tel"'))}
+      </div>${completoHtml()}
+    </section>
+
+    <section class="lg-strong rounded-2xl p-5 sm:p-6 space-y-5">
+      <div><h2 class="font-display text-lg font-bold text-white">Venda <span class="text-sm font-normal text-slate-400">(opcional)</span></h2><p class="text-sm text-slate-400">Sem itens, somente o cliente será cadastrado.</p></div>
+      <div class="grid sm:grid-cols-3 gap-4">
+        ${lab('venda-vendedor','Vendedor',`<select id="venda-vendedor" class="inp min-h-11"><option value="">Escolha</option>${opt(REF.vendedores,'nome')}</select>`)}
+        ${lab('venda-data','Data',inp('venda-data',F.venda.data,'type="date"'))}
+        ${lab('venda-situacao','Situação',`<select id="venda-situacao" class="inp min-h-11">${opt(REF.situacoes,'nome')}</select>`)}
+      </div>
+      <div class="space-y-3"><div class="flex items-center justify-between"><h3 class="font-semibold text-slate-700">Itens</h3><span class="text-xs text-slate-400">Preço e desconto são editáveis</span></div>
+        <datalist id="dl-produtos"></datalist><div id="itens" class="space-y-3">${F.venda.itens.map(itemHtml).join('')}</div>
+        <p id="err-venda-itens" class="text-xs text-brand-red" role="alert"></p>
+        <button type="button" id="add-item" class="min-h-11 inline-flex items-center gap-2 rounded-xl glass px-4 text-sm font-medium text-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/30"><i data-lucide="plus" class="w-4 h-4"></i>Adicionar item</button>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-7 gap-3 rounded-2xl bg-ink-800/40 p-4 text-sm">
+        <div><span class="text-xs text-slate-400">Nº itens</span><strong id="tot-n" class="block">${t.nItens}</strong></div>
+        <div><span class="text-xs text-slate-400">Soma qtd.</span><strong id="tot-q" class="block">${t.somaQtd}</strong></div>
+        <div><span class="text-xs text-slate-400">Desc. itens</span><strong id="tot-di" class="block">${CadVenda.fmtBRL(t.descItensC)}</strong></div>
+        <div><span class="text-xs text-slate-400">Total itens</span><strong id="tot-i" class="block">${CadVenda.fmtBRL(t.totalItensC)}</strong></div>
+        ${lab('venda-desconto','Desc. venda',inp('venda-desconto',(F.venda.descontoC/100).toFixed(2),'inputmode="decimal"'),false)}
+        ${lab('venda-outras','Outras despesas',inp('venda-outras',(F.venda.outrasC/100).toFixed(2),'inputmode="decimal"'),false)}
+        <div><span class="text-xs text-slate-400">TOTAL</span><strong id="tot-total" class="block text-xl font-display">${CadVenda.fmtBRL(t.totalC)}</strong></div>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-5 border-t border-line pt-5">
+        <div class="space-y-4"><h3 class="font-semibold text-slate-700">Pagamento</h3>
+          ${lab('venda-forma','Forma',`<select id="venda-forma" class="inp min-h-11">${opt(REF.formas,'descricao')}</select>`)}
+          <div class="grid grid-cols-2 gap-3">${lab('n-parcelas','Parcelas',inp('n-parcelas',F.venda.parcelas.length,'type="number" min="1" max="12" inputmode="numeric"'),false)}
+          <button type="button" id="gerar-parcelas" class="min-h-11 self-end rounded-xl glass px-4 text-sm font-medium text-brand-blue">Gerar parcelas</button></div>
+          <p id="err-venda-parcelas" class="text-xs text-brand-red" role="alert"></p>
+        </div><div id="parcelas" class="space-y-3">${parcelasHtml()}</div>
+      </div>
+      ${lab('venda-observacoes','Observações',`<textarea id="venda-observacoes" class="inp min-h-24" maxlength="1000">${esc(F.venda.observacoes)}</textarea>`,false)}
+    </section>
+    <div class="sticky bottom-0 z-20 lg-strong rounded-2xl p-3 flex items-center gap-3">
+      <button type="button" id="limpar" class="min-h-11 rounded-xl glass px-4 text-sm">Limpar</button>
+      <p id="save-error" class="ml-auto text-sm text-brand-red" role="alert"></p>
+      <button type="submit" id="salvar" class="min-h-11 rounded-xl bg-brand-blue px-5 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><i data-lucide="check" class="w-4 h-4"></i>Salvar</button>
+    </div></form><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"><p class="text-sm text-slate-400">Carregando últimos cadastros…</p></section>`;
+  $('venda-vendedor').value=String(F.venda.vendedor_id||''); $('venda-situacao').value=String(F.venda.situacao_id||''); $('venda-forma').value=String(F.venda.forma_id||'');
+  bindForm(); recalcular(); loadLista(); lucide.createIcons();
+}
+
+function syncBase() {
+  F.cliente.nome=$('cliente-nome').value.trim(); F.cliente.whatsapp=$('cliente-whatsapp').value;
+  if(MODO){ F.cliente.cpf=$('cliente-cpf').value; F.cliente.email=$('cliente-email').value; F.cliente.nascimento=$('cliente-nascimento').value; F.cliente.tipo=$('cliente-tipo').value;
+    [['cep','cep'],['uf','uf'],['cidade','cidade'],['bairro','bairro'],['logradouro','logradouro'],['numero','numero'],['complemento','complemento']].forEach(([id,k])=>F.cliente.endereco[k]=$(`end-${id}`).value); }
+  F.venda.vendedor_id=$('venda-vendedor').value; F.venda.data=$('venda-data').value; F.venda.situacao_id=$('venda-situacao').value;
+  F.venda.forma_id=$('venda-forma').value; F.venda.descontoC=CadVenda.centavos($('venda-desconto').value); F.venda.outrasC=CadVenda.centavos($('venda-outras').value); F.venda.observacoes=$('venda-observacoes').value;
+}
+
+function bindForm() {
+  $('cad-form').addEventListener('submit', salvar); $('limpar').onclick=()=>location.reload();
+  $('add-item').onclick=()=>{ syncBase(); F.venda.itens.push({produto:'',codigo:'',descricao:'',qtd:1,valorC:0,desc:0}); renderForm(); };
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{syncBase();F.venda.itens.splice(Number(b.dataset.del),1);renderForm();});
+  document.querySelectorAll('[data-item]').forEach(x=>x.addEventListener('input', itemChange));
+  ['venda-desconto','venda-outras'].forEach(id=>$(id).addEventListener('input',()=>{syncBase();recalcular();}));
+  document.querySelectorAll('[data-par]').forEach(x=>x.addEventListener('input',parChange));
+  $('gerar-parcelas').onclick=()=>{syncBase();const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC);F.venda.parcelas=CadVenda.gerarParcelas(t.totalC,$('n-parcelas').value,F.venda.data);renderForm();};
+}
+
+function itemChange(e) {
+  const i=Number(e.target.dataset.i), k=e.target.dataset.item, it=F.venda.itens[i];
+  if(k==='qtd')it.qtd=Number(e.target.value); else if(k==='valor')it.valorC=CadVenda.centavos(e.target.value); else if(k==='desc')it.desc=Number(e.target.value); else if(k==='codigo')it.codigo=e.target.value;
+  else { it.produto=e.target.value; it.descricao=e.target.value.trim(); const p=PROD_CACHE[e.target.value]; if(p){it.codigo=p.sku;it.descricao=p.nome;it.valorC=Math.round(Number(p.preco||0)*100);$(`item-codigo-${i}`).value=it.codigo;$(`item-valor-${i}`).value=(it.valorC/100).toFixed(2);} pesquisarProduto(e.target.value); }
+  recalcular();
+}
+function parChange(e){const p=F.venda.parcelas[Number(e.target.dataset.i)];if(e.target.dataset.par==='valor')p.valorC=CadVenda.centavos(e.target.value);else p.vencimento=e.target.value;recalcular();}
+function recalcular(){const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC); if(!$('tot-total'))return;
+  $('tot-n').textContent=t.nItens;$('tot-q').textContent=t.somaQtd;$('tot-di').textContent=CadVenda.fmtBRL(t.descItensC);$('tot-i').textContent=CadVenda.fmtBRL(t.totalItensC);$('tot-total').textContent=CadVenda.fmtBRL(t.totalC);
+  F.venda.itens.forEach((it,i)=>{const x=$(`item-total-${i}`);if(x)x.textContent=CadVenda.fmtBRL(CadVenda.totalItem(it));});
+  // Parcela única (o caso comum do balcão) acompanha o total sozinha — sem exigir "Gerar parcelas".
+  if(F.venda.parcelas.length===1){F.venda.parcelas[0].valorC=t.totalC;const pv=$('par-valor-0');if(pv&&document.activeElement!==pv)pv.value=(t.totalC/100).toFixed(2);}
+  const soma=F.venda.parcelas.reduce((a,p)=>a+p.valorC,0);$('err-venda-parcelas').textContent=F.venda.itens.length&&soma!==t.totalC?`Parcelas: ${CadVenda.fmtBRL(soma)} · total: ${CadVenda.fmtBRL(t.totalC)}`:'';}
+
+function pesquisarProduto(q){clearTimeout(buscaTimer);if(q.trim().length<2)return;buscaTimer=setTimeout(async()=>{const r=await fetch(`api/cadastro.php?produtos=${encodeURIComponent(q.trim())}`);if(r.status===401)return location.href='login.php';const d=await r.json();const dl=$('dl-produtos');if(!dl)return;dl.innerHTML='';(d.produtos||[]).forEach(p=>{const value=`${p.nome} — ${p.sku}`;PROD_CACHE[value]=p;PROD_CACHE[p.sku]=p;const o=document.createElement('option');o.value=value;o.label=`${p.preco==null?'sem preço':CadVenda.fmtBRL(Math.round(p.preco*100))} · est. ${p.estoque??'—'}`;dl.appendChild(o);});},250);}
+
+function validarFront(){document.querySelectorAll('[id^="err-"]').forEach(x=>x.textContent='');let first=null;const err=(id,msg)=>{const e=$(`err-${id}`);if(e)e.textContent=msg;if(!first)first=$(id);};
+  if(F.cliente.nome.length<2)err('cliente-nome','Informe o nome.');const dig=F.cliente.whatsapp.replace(/\D/g,'');if(dig.length<10||dig.length>13)err('cliente-whatsapp','Informe 10 a 13 dígitos.');
+  F.venda.itens.forEach((it,i)=>{if(!it.codigo.trim()&&!it.descricao.trim())err(`item-codigo-${i}`,'Informe código ou produto.');if(!(it.qtd>0))err(`item-qtd-${i}`,'Quantidade inválida.');});
+  const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC),s=F.venda.parcelas.reduce((a,p)=>a+p.valorC,0);if(F.venda.itens.length&&s!==t.totalC)err('venda-parcelas','A soma das parcelas não bate com o total.');if(first)first.focus();return !first;}
+function campoId(c){const m=String(c||'').match(/^venda\.itens\.(\d+)\.(codigo|descricao|quantidade|valor|desconto_pct)$/);if(m)return `item-${({codigo:'codigo',descricao:'prod',quantidade:'qtd',valor:'valor',desconto_pct:'desc'})[m[2]]}-${m[1]}`;return ({'cliente.nome':'cliente-nome','cliente.whatsapp':'cliente-whatsapp','cliente.cpf':'cliente-cpf','cliente.email':'cliente-email','cliente.nascimento':'cliente-nascimento','venda.parcelas':'venda-parcelas','venda.vendedor_id':'venda-vendedor','venda.forma_id':'venda-forma','venda.situacao_id':'venda-situacao','venda.data':'venda-data'})[c]||'';}
+
+async function salvar(e){e.preventDefault();syncBase();if(!validarFront())return;const btn=$('salvar');btn.disabled=true;$('save-error').textContent='';try{localStorage.setItem('cad.forma',F.venda.forma_id);localStorage.setItem('cad.vendedor',F.venda.vendedor_id);}catch(_){}
+  try{const body=CadVenda.montarBody(F);body.csrf=window.__CSRF;const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json();}catch(_){}if(r.status===401)return location.href='login.php';
+    if(r.ok)return renderResultado(d);if(r.status===502&&d.contato_id){F.cliente.bling_contato_id=d.contato_id;$('save-error').textContent=`Cliente salvo; a venda falhou: ${d.message||'erro no Bling'}. Corrija e tente de novo.`;}
+    else{$('save-error').textContent=d.message||'Não foi possível salvar.';const id=campoId(d.campo),x=$(id);if(x){const er=$(`err-${id}`);if(er)er.textContent=d.message||'';x.focus();}}
+  }catch(_){$('save-error').textContent='Falha de conexão. Tente novamente.';}finally{if($('salvar'))$('salvar').disabled=false;}}
+
+function waLink(t){let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;return `https://wa.me/${d}`;}
+function renderResultado(d){const p=d.pedido,c=d.contato,v=REF.vendedores.find(x=>String(x.id)===String(F.venda.vendedor_id));$('content').innerHTML=`<section class="lg-strong rounded-2xl p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
+  <div class="w-12 h-12 rounded-2xl bg-brand-green/10 text-brand-green grid place-items-center"><i data-lucide="check" class="w-6 h-6"></i></div><div><h2 class="font-display text-2xl font-bold text-white">Cadastro concluído</h2><p class="text-slate-400">Os dados já estão no Bling.</p></div>
+  <div class="space-y-3 text-sm"><p class="flex gap-2"><i data-lucide="check-circle" class="w-5 h-5 text-brand-green"></i>Cliente no Bling (#${c.id}${c.reutilizado?` · já existia como “${esc(c.nome||'')}”`:''})</p>${p?`<p class="flex gap-2"><i data-lucide="check-circle" class="w-5 h-5 text-brand-green"></i>Pedido B${p.numero} · ${CadVenda.fmtBRL(Math.round(p.total*100))} · ${esc(v?.nome||'')}</p>`:''}</div>
+  <div class="flex flex-wrap gap-3"><a href="${waLink(F.cliente.whatsapp)}" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center gap-2 rounded-xl glass px-4 text-sm font-medium"><i data-lucide="message-circle" class="w-4 h-4"></i>Abrir WhatsApp</a><button id="novo" class="min-h-11 rounded-xl bg-brand-blue px-4 text-sm font-semibold text-white">Novo cadastro</button></div></section><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"></section>`;$('novo').onclick=()=>location.reload();loadLista();lucide.createIcons();}
+
+async function loadLista(){const box=$('ultimos');if(!box)return;try{const r=await fetch('api/cadastro.php?lista=1');if(r.status===401)return location.href='login.php';const d=await r.json();const rows=d.cadastros||[];box.innerHTML=`<h2 class="font-display text-lg font-bold text-white mb-4">Últimos cadastros</h2>${rows.length?`<div class="space-y-2">${rows.map(x=>`<div class="grid sm:grid-cols-[7rem_1fr_9rem_7rem_10rem] gap-1 sm:gap-3 py-3 border-b border-line text-sm"><span class="text-slate-400">${new Date(x.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><strong>${esc(x.nome)}</strong><a class="text-brand-blue" target="_blank" rel="noopener" href="${waLink(x.telefone)}">${esc(x.telefone)}</a><span>${x.bling_numero?'B'+x.bling_numero:'—'}</span><span>${x.total==null?'—':CadVenda.fmtBRL(Math.round(x.total*100))} · ${esc(x.criado_por_nome)}</span></div>`).join('')}</div>`:'<p class="text-sm text-slate-400">Nenhum cadastro ainda.</p>'}`;}catch(_){box.innerHTML='<p class="text-sm text-brand-red">Não foi possível carregar os últimos cadastros.</p>';}}
+
+async function boot(){buildTopNav('cadastro');bindShellControls();applyTheme(currentTheme(),false);$('content').innerHTML='<div class="card rounded-2xl p-8 text-sm text-slate-400">Carregando referências do Bling…</div>';try{const r=await fetch('api/cadastro.php?ref=1');if(r.status===401)return location.href='login.php';const d=await r.json();REF=d;
+  const pago=REF.situacoes.find(x=>/pago/i.test(x.nome))||REF.situacoes.find(x=>/atendido/i.test(x.nome))||REF.situacoes[0];F.venda.situacao_id=pago?.id||'';
+  let formaSalva=null, vendSalvo=null; try{formaSalva=localStorage.getItem('cad.forma');vendSalvo=localStorage.getItem('cad.vendedor');}catch(_){}
+  F.venda.forma_id=REF.formas.find(x=>String(x.id)===formaSalva)?.id||REF.formas.find(x=>/dinheiro/i.test(x.descricao))?.id||REF.formas[0]?.id||'';
+  F.venda.vendedor_id=REF.vendedores.find(x=>String(x.id)===String(d.sugestao_vendedor_id))?.id||REF.vendedores.find(x=>String(x.id)===vendSalvo)?.id||'';renderForm();}catch(_){$('content').innerHTML='<div class="card rounded-2xl p-8 text-brand-red" role="alert">Não foi possível carregar as referências do Bling.</div>';}}
+document.addEventListener('DOMContentLoaded',boot);
