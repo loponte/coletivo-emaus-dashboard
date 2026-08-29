@@ -7,12 +7,18 @@ function cadastro_normalizar_tel($v): ?string {
   return strlen($d) >= 10 && strlen($d) <= 13 ? $d : null;
 }
 
+/* Arredondamento IDÊNTICO ao CadVenda.centavos/totalItem do JS: floor(x + 0.5) nos dois lados.
+   round() do PHP <= 8.3 pré-arredonda a 15 dígitos e diverge do Math.round em casos como
+   0,036 × 8,75 (PHP 32, JS 31) — e a soma das parcelas de uma venda válida viraria 400. */
+function _cad_arred(float $x): int { return (int)floor($x + 0.5); }
+
 function _cad_centavos($v): int {
   if (is_int($v)) return $v * 100;
-  if (is_float($v)) return (int)round($v * 100);
-  $s = trim((string)$v);
+  if (is_float($v)) return _cad_arred($v * 100);
+  $s = preg_replace('/\s+/', '', (string)$v);
   if (str_contains($s, ',')) $s = str_replace(',', '.', str_replace('.', '', $s));
-  return is_numeric($s) ? (int)round((float)$s * 100) : 0;
+  elseif (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $s)) $s = str_replace('.', '', $s);   // "1.234" = mil e 234, como no JS
+  return is_numeric($s) ? _cad_arred((float)$s * 100) : 0;
 }
 
 function _cad_data($v): bool {
@@ -27,8 +33,8 @@ function cadastro_totais(array $venda): array {
     $valor = (int)($it['valor_c'] ?? _cad_centavos($it['valor'] ?? 0));
     $desc = (float)($it['desconto_pct'] ?? 0);
     $somaQtd += $qtd;
-    $bruto += (int)round($qtd * $valor);
-    $totalItens += (int)round($qtd * $valor * (100 - $desc) / 100);
+    $bruto += _cad_arred($qtd * $valor);
+    $totalItens += _cad_arred($qtd * $valor * (100 - $desc) / 100);
   }
   $desconto = (int)($venda['desconto_c'] ?? _cad_centavos($venda['desconto'] ?? 0));
   $outras = (int)($venda['outras_c'] ?? _cad_centavos($venda['outras_despesas'] ?? 0));
@@ -68,6 +74,7 @@ function cadastro_validar(array $b): array {
   $norm = [];
   foreach ($itens as $i => $it) {
     $cod = trim((string)($it['codigo'] ?? '')); $desc = trim((string)($it['descricao'] ?? ''));
+    if ($desc === '' && $cod !== '') $desc = $cod;   // o front aceita "código OU produto"; a descrição é obrigatória no Bling
     $qtd = round((float)($it['quantidade'] ?? 0), 3); $valorC = _cad_centavos($it['valor'] ?? 0);
     $pct = (float)($it['desconto_pct'] ?? 0);
     if (mb_strlen($cod) > 60) return _cad_erro("venda.itens.$i.codigo", 'O código deve ter no máximo 60 caracteres.');
@@ -148,8 +155,11 @@ function _cad_status(int $id, string $status, array $campos = []): void {
   $vals[] = $id; db()->prepare('UPDATE cadastros SET '.implode(',', $set).' WHERE id=?')->execute($vals);
 }
 
+/* Borda de idempotência e de concorrência; a regra de negócio fica em _cadastro_processar().
+   Estados: iniciado → processando → contato_ok | pedido_ok (finais, repetem o resultado)
+                                   | contato_erro | pedido_erro | pedido_incerto | erro_interno (permitem retry). */
 function cadastro_salvar(array $u, array $b): array {
-  $pdo = db(); $row = false;
+  $pdo = db();
   /* Plano 250 — etapa 1: este SELECT é a guarda de idempotência coberta por mutação. */
   $st = $pdo->prepare('SELECT * FROM cadastros WHERE chave=?'); $st->execute([$b['chave']]); $row = $st->fetch();
   if ($row && in_array($row['status'], ['contato_ok','pedido_ok'], true) && $row['resultado']) {
@@ -159,17 +169,30 @@ function cadastro_salvar(array $u, array $b): array {
     $ins = $pdo->prepare("INSERT OR IGNORE INTO cadastros(chave,criado_em,criado_por_uid,criado_por_nome,modo,nome,telefone,status)
       VALUES(?,?,?,?,?,?,?,'iniciado')");
     $ins->execute([$b['chave'],gmdate('c'),(string)$u['id'],(string)$u['name'],$b['modo'],$b['cliente']['nome'],$b['cliente']['whatsapp']]);
-    /* Corrida: dois POSTs com a MESMA chave (duplo clique antes do disabled pegar, duas abas).
-       O SELECT acima não viu linha para nenhum dos dois; o UNIQUE de `chave` faz o segundo
-       INSERT ser ignorado — e esse segundo NÃO pode seguir para o Bling, senão são dois
-       pedidos. Responde 409 e deixa o primeiro terminar (o front mostra a mensagem). */
+    /* Corrida: dois POSTs com a MESMA chave (duplo clique, duas abas). O SELECT acima não viu
+       linha para nenhum dos dois; o UNIQUE de `chave` faz o segundo INSERT ser ignorado. */
     if (!$ins->rowCount()) return [409, ['ok'=>false,'message'=>'Este cadastro já está sendo salvo. Aguarde um instante.']];
     $id = (int)$pdo->lastInsertId();
-    $row = ['id'=>$id,'bling_contato_id'=>null,'contato_reutilizado'=>0];
-  } else { $id = (int)$row['id']; _cad_status($id, 'iniciado', ['erro'=>null]); }
-  /* `bling_contato_id` do body só vale se for o MESMO que esta chave já gravou na etapa de
-     contato (é o retry da decisão 6). Um id solto no body seria um vendedor pendurando
-     pedido em qualquer contato do Bling — quem manda é a linha, nunca o cliente HTTP. */
+    $row = ['id'=>$id,'bling_contato_id'=>null,'contato_reutilizado'=>0,'status'=>'iniciado','erro'=>null];
+  } else { $id = (int)$row['id']; }
+  /* Claim atômico: o primeiro request pode ainda estar esperando o Bling quando o segundo
+     chega (rede oscilou, o front reabilitou o botão, o vendedor clicou de novo). Só quem
+     vira a linha para 'processando' segue; o outro recebe 409 e não cria nada no Bling. */
+  $claim = $pdo->prepare("UPDATE cadastros SET status='processando' WHERE id=? AND status<>'processando'");
+  $claim->execute([$id]);
+  if (!$claim->rowCount()) return [409, ['ok'=>false,'message'=>'Este cadastro já está sendo salvo. Aguarde um instante.']];
+  try {
+    return _cadastro_processar($u, $b, $id, $row);
+  } catch (Throwable $e) {
+    _cad_status($id, 'erro_interno', ['erro'=>substr($e->getMessage(), 0, 300)]);   // libera o retry
+    throw $e;
+  }
+}
+
+function _cadastro_processar(array $u, array $b, int $id, array $row): array {
+  /* `bling_contato_id` do body NÃO vale nada: o retry (decisão 6) usa o que ESTA chave gravou
+     na etapa de contato. Um id solto no body seria um vendedor pendurando pedido em qualquer
+     contato do Bling — quem manda é a linha, nunca o cliente HTTP. */
   $c = $b['cliente']; $contatoId = (int)($row['bling_contato_id'] ?? 0);
   $reutilizado = (bool)($row['contato_reutilizado'] ?? false); $contato = null;
   if ($contatoId) { $contato = ['id'=>$contatoId]; }
@@ -178,10 +201,12 @@ function cadastro_salvar(array $u, array $b): array {
     $achados = bling_get('/contatos', $filtro, 10) ?? [];
     if (!empty($achados[0]['id'])) { $contato=$achados[0]; $contatoId=(int)$contato['id']; $reutilizado=true; }
     else {
-      $payload = ['nome'=>$c['nome'],'tipo'=>$c['tipo'],'situacao'=>'A','celular'=>$c['whatsapp']];
+      // telefone E celular com o mesmo número: o filtro `?telefone=` do Bling casa pelo campo telefone;
+      // só gravar em celular deixaria o cliente recorrente do modo simples sem dedupe.
+      $payload = ['nome'=>$c['nome'],'tipo'=>$c['tipo'],'situacao'=>'A','celular'=>$c['whatsapp'],'telefone'=>$c['whatsapp']];
       if ($c['cpf'] !== '') $payload['numeroDocumento']=$c['cpf']; if ($c['email'] !== '') $payload['email']=$c['email'];
       if ($c['nascimento'] !== '') $payload['dadosAdicionais']=['dataNascimento'=>$c['nascimento']];
-      $end = array_filter((array)($c['endereco'] ?? []), fn($v) => trim((string)$v) !== '');
+      $end = array_filter((array)($c['endereco'] ?? []), fn($v) => is_scalar($v) && trim((string)$v) !== '');
       if ($end) $payload['endereco']=['geral'=>['cep'=>$end['cep']??null,'uf'=>$end['uf']??null,'municipio'=>$end['cidade']??null,
         'bairro'=>$end['bairro']??null,'endereco'=>$end['logradouro']??null,'numero'=>$end['numero']??null,'complemento'=>$end['complemento']??null]];
       if (!empty($b['venda']['vendedor_id'])) $payload['vendedor']=['id'=>$b['venda']['vendedor_id']];
@@ -190,27 +215,46 @@ function cadastro_salvar(array $u, array $b): array {
     }
   }
   $contato = array_merge(['id'=>$contatoId,'nome'=>$c['nome'],'numeroDocumento'=>$c['cpf']?:null,'email'=>$c['email']?:null], (array)$contato);
-  _cad_status($id,'iniciado',['bling_contato_id'=>$contatoId,'contato_reutilizado'=>$reutilizado?1:0]);
+  _cad_status($id,'processando',['bling_contato_id'=>$contatoId,'contato_reutilizado'=>$reutilizado?1:0]);
   try { $cp=clientes_db(); if ($cp) clientes_db_registrar_contato_bling($cp,$contato,$c['whatsapp']); }
   catch (Throwable $e) { audit('cadastro_espelho_falhou',$u['email'],substr($e->getMessage(),0,160)); }
+  $resContato = ['id'=>$contatoId,'reutilizado'=>$reutilizado,'nome'=>(string)($contato['nome'] ?? $c['nome'])];
   if ($b['venda'] === null) {
-    $res=['ok'=>true,'cadastro_id'=>$id,'contato'=>['id'=>$contatoId,'reutilizado'=>$reutilizado,'nome'=>(string)($contato['nome'] ?? $c['nome'])],'pedido'=>null];
+    $res=['ok'=>true,'cadastro_id'=>$id,'contato'=>$resContato,'pedido'=>null];
     _cad_status($id,'contato_ok',['resultado'=>json_encode($res,JSON_UNESCAPED_UNICODE)]);
     audit('cadastro_salvo',$u['email'],"contato=$contatoId pedido=- total=0"); return [200,$res];
   }
-  $v=$b['venda']; $prod=bling_produtos_por_codigos(array_column($v['itens'],'codigo')); $itens=[];
-  foreach ($v['itens'] as $it) { $pi=['codigo'=>$it['codigo'],'descricao'=>$it['descricao'],'unidade'=>'UN','quantidade'=>$it['quantidade'],
-    'valor'=>$it['valor_c']/100,'desconto'=>$it['desconto_pct']]; $p=$prod[strtoupper($it['codigo'])]??null; if (!empty($p['id'])) $pi['produto']=['id'=>$p['id']]; $itens[]=$pi; }
-  $pedido=['contato'=>['id'=>$contatoId],'data'=>$v['data'],'dataSaida'=>$v['data'],'vendedor'=>['id'=>$v['vendedor_id']],
-    'situacao'=>['id'=>$v['situacao_id']],'itens'=>$itens,'desconto'=>['valor'=>$v['desconto_c']/100,'unidade'=>'REAL'],
-    'outrasDespesas'=>$v['outras_c']/100,'parcelas'=>array_map(fn($p)=>['dataVencimento'=>$p['vencimento'],'valor'=>$p['valor_c']/100,
-      'formaPagamento'=>['id'=>$v['forma_id']]],$v['parcelas']),'observacoes'=>(string)($v['observacoes']??'')];
-  $loja=(int)($GLOBALS['CFG']['BLING_LOJA_ID']??0); if ($loja>0) $pedido['loja']=['id'=>$loja];
-  $rp=bling_post('/pedidos/vendas',$pedido); if (!$rp['data']) { _cad_status($id,'pedido_erro',['erro'=>$rp['erro']]);
-    return [502,['ok'=>false,'etapa'=>'pedido','message'=>$rp['erro'],'contato_id'=>$contatoId]]; }
-  $pid=(int)($rp['data']['id']??0); $numero=(int)($rp['data']['numero']??0); $tot=cadastro_totais($v); $total=$tot['totalC']/100;
-  $res=['ok'=>true,'cadastro_id'=>$id,'contato'=>['id'=>$contatoId,'reutilizado'=>$reutilizado,'nome'=>(string)($contato['nome'] ?? $c['nome'])],
-    'pedido'=>['id'=>$pid,'numero'=>$numero,'total'=>$total]];
+  $v=$b['venda']; $tot=cadastro_totais($v); $total=$tot['totalC']/100;
+  /* Retry depois de 'pedido_incerto' (o POST anterior não respondeu — rede/timeout — e o Bling
+     PODE ter criado o pedido): antes de POSTar de novo, procura pedido desse contato nessa
+     data com o mesmo total e ADOTA. Sem isto, timeout + "tentar de novo" = venda em dobro. */
+  $rp = null;
+  if (($row['status'] ?? '') === 'pedido_incerto') {
+    $lista = bling_get('/pedidos/vendas', ['idContato'=>$contatoId,'dataInicial'=>$v['data'],'dataFinal'=>$v['data']], 10) ?? [];
+    foreach ($lista as $pe) {
+      if (abs((float)($pe['total'] ?? -1) - $total) < 0.005 && !empty($pe['id'])) { $rp = ['status'=>200,'data'=>$pe,'erro'=>null]; break; }
+    }
+  }
+  if ($rp === null) {
+    $prod=bling_produtos_por_codigos(array_column($v['itens'],'codigo')); $itens=[];
+    foreach ($v['itens'] as $it) { $pi=['codigo'=>$it['codigo'],'descricao'=>$it['descricao'],'unidade'=>'UN','quantidade'=>$it['quantidade'],
+      'valor'=>$it['valor_c']/100,'desconto'=>$it['desconto_pct']]; $p=$prod[strtoupper($it['codigo'])]??null; if (!empty($p['id'])) $pi['produto']=['id'=>$p['id']]; $itens[]=$pi; }
+    $pedido=['contato'=>['id'=>$contatoId],'data'=>$v['data'],'dataSaida'=>$v['data'],'vendedor'=>['id'=>$v['vendedor_id']],
+      'situacao'=>['id'=>$v['situacao_id']],'itens'=>$itens,'desconto'=>['valor'=>$v['desconto_c']/100,'unidade'=>'REAL'],
+      'outrasDespesas'=>$v['outras_c']/100,'parcelas'=>array_map(fn($p)=>['dataVencimento'=>$p['vencimento'],'valor'=>$p['valor_c']/100,
+        'formaPagamento'=>['id'=>$v['forma_id']]],$v['parcelas']),'observacoes'=>mb_substr((string)($v['observacoes']??''),0,1000)];
+    $loja=(int)($GLOBALS['CFG']['BLING_LOJA_ID']??0); if ($loja>0) $pedido['loja']=['id'=>$loja];
+    $rp=bling_post('/pedidos/vendas',$pedido);
+    if (!$rp['data']) {
+      // status 0 = não houve resposta: o Bling pode ter criado. 4xx/5xx = não criou.
+      $status = (int)$rp['status'] === 0 ? 'pedido_incerto' : 'pedido_erro';
+      $msg = $status === 'pedido_incerto' ? 'O Bling não respondeu a tempo. Tente de novo: se a venda já tiver entrado, ela será reaproveitada.' : $rp['erro'];
+      _cad_status($id,$status,['erro'=>$rp['erro']]);
+      return [502,['ok'=>false,'etapa'=>'pedido','message'=>$msg,'contato_id'=>$contatoId]];
+    }
+  }
+  $pid=(int)($rp['data']['id']??0); $numero=(int)($rp['data']['numero']??0);
+  $res=['ok'=>true,'cadastro_id'=>$id,'contato'=>$resContato,'pedido'=>['id'=>$pid,'numero'=>$numero,'total'=>$total]];
   _cad_status($id,'pedido_ok',['bling_pedido_id'=>$pid,'bling_numero'=>$numero,'total'=>$total,'vendedor_id'=>$v['vendedor_id'],
     'erro'=>null,'resultado'=>json_encode($res,JSON_UNESCAPED_UNICODE)]);
   try { $det=bling_pedido_detalhe($pid); $cp=clientes_db(); if ($det&&$cp) clientes_db_upsert_bling_lote($cp,[bling_resolver_vendedor($det)]); }

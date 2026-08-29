@@ -20,5 +20,8 @@ assert.deepEqual(p.map((x) => x.vencimento), ['2026-08-28', '2026-09-28', '2026-
 assert.equal(CadVenda.gerarParcelas(10000, 1, '2026-01-31')[0].vencimento, '2026-01-31');
 assert.equal(CadVenda.gerarParcelas(10000, 2, '2026-01-31')[1].vencimento, '2026-02-28');
 assert.equal(CadVenda.calcTotais([{ qtd: 1, valorC: 1001, desc: 50 }], 0, 0).totalItensC, 501);
+// Mesmas fixtures que o test-cadastro.sh confere no PHP: os dois lados usam floor(x + 0.5).
+assert.equal(CadVenda.calcTotais([{ qtd: 0.036, valorC: 875, desc: 0 }], 0, 0).totalItensC, 31);
+assert.equal(CadVenda.centavos('1.234'), 123400);
 
 console.log('test-cadastro-totais: TODOS OS CHECKS PASSARAM');

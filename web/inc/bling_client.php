@@ -155,7 +155,8 @@ function bling_post(string $path, array $body, int $timeout = 10): array {
   return ['status' => $st, 'data' => null, 'erro' => $erro];
 }
 
-/* Plano 250 — http_build_query gera codigos[0]=..., formato aceito pelo Bling falso. */
+/* Plano 250 — http_build_query gera `codigos[0]=…&codigos[1]=…`; conferido contra o Bling REAL em
+   28/08/2026 (GET /produtos?codigos%5B0%5D=F8NR86J5P-gg → 200 com o produto). */
 function bling_produtos_por_codigos(array $codigos): array {
   $codigos = array_values(array_unique(array_filter(array_map('strval', $codigos))));
   if (!$codigos) return [];

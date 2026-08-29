@@ -2,13 +2,17 @@
 (function (root) {
   'use strict';
 
+  // floor(x + 0.5) e não Math.round: é a MESMA operação IEEE que o PHP faz em _cad_arred(),
+  // então os dois lados chegam ao mesmo centavo por construção (round() do PHP <= 8.3 não).
+  function arred(x) { return Math.floor(x + 0.5); }
+
   function centavos(v) {
     if (v === null || v === undefined || v === '') return 0;
     let s = String(v).trim().replace(/\s/g, '');
     if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
     else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
     const n = Number(s);
-    return Number.isFinite(n) ? Math.round(n * 100) : 0;
+    return Number.isFinite(n) ? arred(n * 100) : 0;
   }
 
   function fmtBRL(c) {
@@ -17,9 +21,9 @@
 
   function totalItem(it) {
     const qtd = Math.round((Number(it.qtd) || 0) * 1000) / 1000;
-    const valorC = Math.round(Number(it.valorC) || 0);
+    const valorC = arred(Number(it.valorC) || 0);
     const desc = Math.max(0, Math.min(100, Number(it.desc) || 0));
-    return Math.round(qtd * valorC * (100 - desc) / 100);
+    return arred(qtd * valorC * (100 - desc) / 100);
   }
 
   function calcTotais(itens, descontoC, outrasC) {
@@ -27,7 +31,7 @@
     (itens || []).forEach((it) => {
       const qtd = Math.round((Number(it.qtd) || 0) * 1000) / 1000;
       somaQtd += qtd;
-      brutoC += Math.round(qtd * (Number(it.valorC) || 0));
+      brutoC += arred(qtd * (Number(it.valorC) || 0));
       totalItensC += totalItem(it);
     });
     return {

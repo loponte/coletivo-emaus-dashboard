@@ -842,7 +842,8 @@ function _achar_cliente_bling(PDO $pdo, array $contato): ?int {
 }
 
 /* Plano 250 — cadastro da loja entra no espelho já com telefone. Casa por CPF/e-mail
- * primeiro e só preenche telefone vazio, sem sobrescrever o valor vindo da LI. */
+ * primeiro e só PREENCHE o que está vazio (nome, e-mail, CPF, telefone) — nunca troca o
+ * que veio da LI pelo que o vendedor digitou no balcão. */
 function clientes_db_registrar_contato_bling(PDO $pdo, array $contato, ?string $telefone): int {
   _migrar_banco($pdo);
   $id = _achar_cliente_bling($pdo, $contato);
@@ -853,8 +854,8 @@ function clientes_db_registrar_contato_bling(PDO $pdo, array $contato, ?string $
   $pdo->prepare("INSERT INTO clientes (id, nome, email, cpf, telefone, origem, updated_at)
     VALUES (?,?,?,?,?, 'bling', datetime('now'))
     ON CONFLICT(id) DO UPDATE SET
-      nome=COALESCE(excluded.nome,nome), email=COALESCE(excluded.email,email),
-      cpf=COALESCE(excluded.cpf,cpf), telefone=COALESCE(NULLIF(telefone,''),excluded.telefone),
+      nome=COALESCE(NULLIF(nome,''),excluded.nome), email=COALESCE(NULLIF(email,''),excluded.email),
+      cpf=COALESCE(NULLIF(cpf,''),excluded.cpf), telefone=COALESCE(NULLIF(telefone,''),excluded.telefone),
       updated_at=datetime('now')")
     ->execute([$id, $contato['nome'] ?? null, $contato['email'] ?? null,
                $contato['numeroDocumento'] ?? null, $telefone]);

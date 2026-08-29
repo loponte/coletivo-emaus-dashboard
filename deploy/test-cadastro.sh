@@ -3,7 +3,11 @@
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
-W="$(mktemp -d)"; PORT=8250; BLING_PORT=8251
+W="$(mktemp -d)"; PORT="${CADASTRO_PORT:-8250}"; BLING_PORT="${CADASTRO_BLING_PORT:-8251}"
+# Porta ocupada (bancada keep-alive de outra sessão) faria o teste falar com um servidor alheio.
+for pt in "$PORT" "$BLING_PORT"; do
+  if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use CADASTRO_PORT/CADASTRO_BLING_PORT"; exit 1; fi
+done
 trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling"
 
@@ -84,7 +88,13 @@ if($method==='POST'&&$path==='/pedidos/vendas'){
   foreach($j['itens']as $it)if(empty($it['descricao'])||!isset($it['quantidade'],$it['valor']))out(['error'=>['description'=>'item obrigatório ausente']],422);
   foreach($j['parcelas']as $p)if(empty($p['dataVencimento'])||!isset($p['valor'])||empty($p['formaPagamento']['id']))out(['error'=>['description'=>'parcela obrigatória ausente']],422);
   foreach(($j['itens']??[])as $it)if(($it['codigo']??'')==='FALHA')out(['error'=>['description'=>'item inválido']],400);
+  // TIMEOUT: o Bling CRIA o pedido mas a resposta só sai depois do timeout do cliente (10 s).
+  foreach(($j['itens']??[])as $it)if(($it['codigo']??'')==='TIMEOUT'){file_put_contents("$w/bling/pedido-8002-criado",'1');sleep(12);out(['data'=>['id'=>8002,'numero'=>65000]],201);}
   out(['data'=>['id'=>8001,'numero'=>64999]],201);
+}
+if($method==='GET'&&$path==='/pedidos/vendas'){
+  $ok=is_file("$w/bling/pedido-8002-criado")&&(string)($_GET['idContato']??'')==='777';
+  out(['data'=>$ok?[['id'=>8002,'numero'=>65000,'total'=>10,'contato'=>['id'=>777]]]:[]]);
 }
 if($method==='GET'&&$path==='/pedidos/vendas/8001')out(['data'=>[
  'id'=>8001,'numero'=>64999,'data'=>'2026-08-28','contato'=>['id'=>777,'nome'=>'Maria Venda'],
@@ -204,8 +214,36 @@ check 'retry mesma chave -> 200' "$(post "$W/retry.json")" 200
 DEPOIS="$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')"
 check 'retry não cria contato' "$DEPOIS" "$ANTES"
 
+# Totais do PHP com as MESMAS fixtures do test-cadastro-totais.mjs (floor(x+0.5) nos dois lados).
+check 'PHP totais fixture 13473/1497/13000' "$(php -r 'require $argv[1]; $t=cadastro_totais(["itens"=>[["quantidade"=>3,"valor_c"=>4990,"desconto_pct"=>10]],"desconto_c"=>473,"outras_c"=>0]); echo $t["totalItensC"],"/",$t["descItensC"],"/",$t["totalC"];' "$WEB/inc/cadastro.php")" '13473/1497/13000'
+check 'PHP arredonda 500,5 para 501' "$(php -r 'require $argv[1]; echo cadastro_totais(["itens"=>[["quantidade"=>1,"valor_c"=>1001,"desconto_pct"=>50]]])["totalItensC"];' "$WEB/inc/cadastro.php")" 501
+check 'PHP 0,036 x 8,75 = 31 (igual ao JS)' "$(php -r 'require $argv[1]; echo cadastro_totais(["itens"=>[["quantidade"=>0.036,"valor_c"=>875,"desconto_pct"=>0]]])["totalItensC"];' "$WEB/inc/cadastro.php")" 31
+check 'PHP centavos("1.234") = 123400' "$(php -r 'require $argv[1]; echo _cad_centavos("1.234");' "$WEB/inc/cadastro.php")" 123400
+
+# Timeout no POST do pedido: o Bling criou (8002) mas não respondeu → pedido_incerto; o retry
+# com a mesma chave ADOTA o pedido existente em vez de criar outro.
+cat > "$W/timeout.json" <<'JSON'
+{"csrf":"csrf250","chave":"timeout-000000000001","modo":"simples","cliente":{"nome":"Maria Timeout","whatsapp":"11999990000","tipo":"F"},"venda":{"data":"2026-08-28","vendedor_id":15596476923,"situacao_id":779387,"forma_id":1568021,"itens":[{"codigo":"TIMEOUT","descricao":"Demorado","quantidade":1,"valor":10,"desconto_pct":0}],"desconto":0,"outras_despesas":0,"parcelas":[{"vencimento":"2026-08-28","valor":10}],"observacoes":""}}
+JSON
+check 'timeout do Bling -> 502' "$(post "$W/timeout.json")" 502
+check 'status pedido_incerto' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM cadastros WHERE chave='timeout-000000000001'")" pedido_incerto
+sleep 3   # o php -S do Bling falso ainda está no sleep(12) — espera ele liberar
+PED_ANTES="$(find "$W/bling" -name 'post-pedidos-*.json' | wc -l | tr -d ' ')"
+check 'retry adota o pedido -> 200' "$(post "$W/timeout.json")" 200
+check 'retry devolve o pedido já criado' "$(jv "$J" "d['pedido']['numero']")" 65000
+PED_DEPOIS="$(find "$W/bling" -name 'post-pedidos-*.json' | wc -l | tr -d ' ')"
+check 'retry não POSTa pedido de novo' "$PED_DEPOIS" "$PED_ANTES"
+check 'status pedido_ok' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM cadastros WHERE chave='timeout-000000000001'")" pedido_ok
+
+# Chave com request ainda em andamento ('processando') → 409, nada vai pro Bling.
+sqlite3 "$W/app.sqlite" "INSERT INTO cadastros(chave,criado_em,criado_por_uid,criado_por_nome,modo,nome,telefone,status) VALUES('processando-00000001','2026-08-28T00:00:00Z','1','x','simples','Em Andamento','11999990000','processando')"
+printf '%s' '{"csrf":"csrf250","chave":"processando-00000001","modo":"simples","cliente":{"nome":"Em Andamento","whatsapp":"11999990000"},"venda":null}' > "$W/proc.json"
+CONT_ANTES="$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')"
+check 'chave em processamento -> 409' "$(post "$W/proc.json")" 409
+check '409 não cria contato' "$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')" "$CONT_ANTES"
+
 check 'lista -> 200' "$(get "$BASE?lista=1" 'PAINELSID=vend250')" 200
-check 'lista mais recente tem pedido' "$(jv "$J" "d['cadastros'][0]['bling_numero']")" 64999
+check 'lista mais recente tem pedido (o adotado no retry)' "$(jv "$J" "d['cadastros'][0]['bling_numero']")" 65000
 
 if [ "$falhas" -gt 0 ]; then echo "test-cadastro: $falhas FALHA(S)"; tail -100 "$W/srv.log"; exit 1; fi
 echo 'test-cadastro: TODOS OS CHECKS PASSARAM'

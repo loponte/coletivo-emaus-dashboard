@@ -146,7 +146,7 @@ function campoId(c){const m=String(c||'').match(/^venda\.itens\.(\d+)\.(codigo|d
 
 async function salvar(e){e.preventDefault();syncBase();if(!validarFront())return;const btn=$('salvar');btn.disabled=true;$('save-error').textContent='';try{localStorage.setItem('cad.forma',F.venda.forma_id);localStorage.setItem('cad.vendedor',F.venda.vendedor_id);}catch(_){}
   try{const body=CadVenda.montarBody(F);body.csrf=window.__CSRF;const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json();}catch(_){}if(r.status===401)return location.href='login.php';
-    if(r.ok)return renderResultado(d);if(r.status===502&&d.contato_id){F.cliente.bling_contato_id=d.contato_id;$('save-error').textContent=`Cliente salvo; a venda falhou: ${d.message||'erro no Bling'}. Corrija e tente de novo.`;}
+    if(r.ok)return renderResultado(d);if(r.status===502&&d.contato_id){$('save-error').textContent=`Cliente salvo; a venda falhou: ${d.message||'erro no Bling'}. Corrija e tente de novo.`;}
     else{$('save-error').textContent=d.message||'Não foi possível salvar.';const id=campoId(d.campo),x=$(id);if(x){const er=$(`err-${id}`);if(er)er.textContent=d.message||'';x.focus();}}
   }catch(_){$('save-error').textContent='Falha de conexão. Tente novamente.';}finally{if($('salvar'))$('salvar').disabled=false;}}
 
