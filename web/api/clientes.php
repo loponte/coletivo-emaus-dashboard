@@ -30,15 +30,33 @@ session_write_close();
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }
 
+/* Plano 232 — "Vendas OFF": canal é dimensão INDEPENDENTE de `publico`. `origem='bling'` é
+   como o banco distingue venda de loja física (vendedor lança no Bling) de venda do site
+   (LI) — ver web/inc/clientes_db.php, upsert Bling. Whitelist -> seguro interpolar direto no
+   SQL (mesmo padrão de $minPecas/$n), sem bind repetido nas CTEs.
+   Plano 249 — em `off` os pedidos dos donos (CLIENTES_INTERNOS_NOMES) não entram: peça de
+   evento lançada no Bling não é venda de vendedor.
+   Plano 253 — lido AQUI, antes de `pedidos_de` e `locais`, porque os três modos honram o
+   canal: na aba, site e loja física são EXCLUSIVOS (o chip "Vendas OFF" não tem mais
+   "todos"). `todos` continua sendo o default sem parâmetro — Sugestões/Leads e chamadas
+   antigas dependem disso. `pedidos.origem` nunca é NULL (medido em 31/08: api/bling/seed/
+   webhook), então `!= 'bling'` não perde linha. */
+$CANAIS = ['todos', 'site', 'off'];
+$canal = in_array($_GET['canal'] ?? '', $CANAIS, true) ? $_GET['canal'] : 'todos';
+$canalSql = $canal === 'off' ? " AND p.origem = 'bling' AND " . pedido_nao_interno_sql('p') . " "
+          : ($canal === 'site' ? " AND p.origem != 'bling' " : "");
+
 // Modo drilldown (Plano 062, reunião 2026-07-08): pedidos+itens de UM cliente,
 // mais recente primeiro. Mutuamente exclusivo com o modo lista/recorte abaixo.
+// Plano 253: com `canal`, só os pedidos daquele canal — a linha da tabela e o drilldown
+// passam a falar do mesmo recorte. Sem `canal`, histórico completo (compatível).
 $pedidosDe = (int) ($_GET['pedidos_de'] ?? 0);
 if ($pedidosDe > 0) {
   $st = $pdo->prepare("
     SELECT numero, data_criacao, situacao, cancelado, forma_pagamento, forma_envio,
            valor_total, cidade, estado, cupom, utm_campaign, rastreamento,
            vendedor, origem
-    FROM pedidos WHERE cliente_id = :cid ORDER BY data_criacao DESC
+    FROM pedidos p WHERE p.cliente_id = :cid $canalSql ORDER BY p.data_criacao DESC
   ");
   $st->bindValue(':cid', $pedidosDe, PDO::PARAM_INT);
   $st->execute();
@@ -84,8 +102,13 @@ $ate = trim((string)($_GET['ate'] ?? '')); $ate = preg_match('/^\d{4}-\d{2}-\d{2
 if (!empty($_GET['locais'])) {
   $ufFiltro = preg_match('/^[A-Za-z]{2}$/', (string)($_GET['estado'] ?? '')) ? strtoupper($_GET['estado']) : null;
   $p = [':de' => $de, ':ate' => $ate];
+  /* Plano 253 — o mapa honra o canal (mesma dimensão da lista logo abaixo dele) e não conta
+     os donos: com "Vendas OFF" ligado, o estado mostra quem comprou na loja física; sem ele,
+     quem comprou no site. Antes o mapa somava os dois canais debaixo de uma lista que só
+     mostrava um — dois números para a mesma tela. */
   $janela = " AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
-              AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate) ";
+              AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
+              $canalSql AND " . pedido_nao_interno_sql('p') . " ";
 
   if ($ufFiltro === null) {
     $sql = "SELECT p.estado AS chave, NULL AS estado,
@@ -412,19 +435,8 @@ $n = ($recorte === 'top20') ? 20
 $PUBLICOS = ['todos', 'varejo', 'atacado'];
 $publico = in_array($_GET['publico'] ?? '', $PUBLICOS, true) ? $_GET['publico'] : 'todos';
 
-/* Plano 232 — "Vendas OFF": canal é dimensão INDEPENDENTE, mesmo idioma de `publico`
-   acima. `origem='bling'` é como o banco distingue venda de loja física (vendedor
-   lança no Bling) de venda do site (LI) — ver web/inc/clientes_db.php, upsert Bling.
-   Whitelist -> seguro interpolar direto no SQL (mesmo padrão de $minPecas/$n),
-   sem precisar de bind repetido nas 4 CTEs abaixo. */
-$CANAIS = ['todos', 'site', 'off'];
-$canal = in_array($_GET['canal'] ?? '', $CANAIS, true) ? $_GET['canal'] : 'todos';
-/* Plano 249 — nas Vendas OFF os pedidos dos donos (CLIENTES_INTERNOS_NOMES) não
-   entram: peça de evento lançada no Bling não é venda de vendedor. Vale para as
-   CTEs (agg/pecas/pagos/brutos) e, via `agg.cid IS NOT NULL` mais abaixo, para
-   quem aparece na lista com o OFF ligado. Em "Todos"/"Site" eles contam normal. */
-$canalSql = $canal === 'off' ? " AND p.origem = 'bling' AND " . pedido_nao_interno_sql('p') . " "
-          : ($canal === 'site' ? " AND p.origem != 'bling' " : "");
+/* `$canal`/`$canalSql` (Planos 232/249/253) são lidos no topo do arquivo, antes dos modos
+   `pedidos_de` e `locais` — os três honram o canal. Aqui só entram nas CTEs. */
 
 /* `vendedor` filtra por QUEM vendeu (só populada em pedidos origem='bling' — ver
    upsert). Texto livre (nome como está no Bling), então sempre por bind, nunca
@@ -478,7 +490,14 @@ WITH agg AS (
    Dois níveis de propósito: o SUM interno junta as linhas de item DE UM pedido
    (um pedido com 3 SKUs são 3 linhas), e o MAX externo devolve o maior pedido do
    cliente. Somar direto por cliente, como era antes, transformava 6 compras de 1
-   peça em 'atacado' — foi exatamente o defeito que o operador viu na tela. */
+   peça em 'atacado' — foi exatamente o defeito que o operador viu na tela.
+   Plano 253 — SEM o filtro de vendedor de propósito (esta string PHP é de aspas duplas:
+   nada de aspas duplas aqui dentro): o TIPO (Varejo/Atacado) é do cliente no canal e
+   período, não de quem vendeu. Com o filtro por vendedor aqui, o cliente Consumidor Final
+   (max 17 peças num pedido do Alan, max 4 num da Larissa — banco real, 31/08/2026) era
+   Atacado com Alan e Varejo com Larissa, e sumia de Atacado + Larissa. As outras CTEs
+   (agg/pagos/devolvidos/brutos) continuam por vendedor: elas dizem o que ESTE vendedor
+   vendeu; esta diz quem é o cliente. */
 pecas AS (
   SELECT por_pedido.cliente_id AS cid, MAX(por_pedido.pecas_no_pedido) AS max_pecas_pedido
   FROM (
@@ -487,7 +506,7 @@ pecas AS (
     WHERE p.cancelado = 0
       AND (:de IS NULL OR substr(p.data_criacao,1,10) >= :de)
       AND (:ate IS NULL OR substr(p.data_criacao,1,10) <= :ate)
-      $canalSql $vendedorSql
+      $canalSql
     GROUP BY p.numero
   ) AS por_pedido
   GROUP BY por_pedido.cliente_id
@@ -555,9 +574,13 @@ $whereExtra = " WHERE 1=1 ";
    tem cadastro ou só pedido cancelado vive em Leads — é o complemento exato da
    regra de lá (`agg.cid IS NULL OR validos = 0`). Medido no banco real: 0,15 s,
    plano usa idx_pedidos_cliente.
-   Plano 249: o 247 também tirava os donos daqui; o operador reverteu — eles ficam
-   na lista geral e saem só das Vendas OFF (ver $canalSql acima e clientes_db.php). */
+   Plano 249: o 247 também tirava os donos daqui; o operador reverteu — ficavam na lista
+   geral e saíam só das Vendas OFF.
+   Plano 253 (operador, 31/08, com prints): saem de TODA a aba, em qualquer canal — lista,
+   busca, letra, totais e export passam por este $whereExtra. `locais` e `pedidos_de` não
+   têm `c.nome` e usam pedido_nao_interno_sql('p') no próprio SQL. */
 $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pv WHERE pv.cliente_id = c.id AND pv.cancelado = 0) ";
+$whereExtra .= " AND " . clientes_nao_internos_sql('c') . " ";
 if ($busca !== '') {
   if (ctype_digit($busca)) {
     // reunião 2026-07-08: busca única casa nome/email OU número de pedido exato

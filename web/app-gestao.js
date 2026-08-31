@@ -544,8 +544,11 @@ let CLI_CIDADE = null;
 /* Plano 236 — "Vendas OFF" (loja física, Bling): canal é dimensão INDEPENDENTE de
    Público/Inativo, mesmo idioma do backend (api/clientes.php). Com canal='off',
    `CLI_VENDEDOR` filtra por quem vendeu — nomes fixos porque o endpoint de lista
-   não devolve um catálogo de vendedores (só os dois hoje: Alan e Larissa). */
-let CLI_CANAL = 'todos';    // 'todos' | 'site' | 'off'
+   não devolve um catálogo de vendedores (só os dois hoje: Alan e Larissa).
+   Plano 253 — 'todos' SAIU desta aba: site e loja física são exclusivos. Chip desligado
+   = só o site; ligado = só a loja física. O backend continua aceitando 'todos' (Sugestões/
+   Leads usam). */
+let CLI_CANAL = 'site';     // 'site' | 'off' — nunca 'todos' aqui (Plano 253)
 let CLI_VENDEDOR = null;    // nome exato do Bling — só tem efeito com canal='off'
 const VENDEDORES_OFF = ['Larissa Cardozo', 'Alan Vinicius Pereira Silva'];
 let CLI_LETRA = null;       // 'A'..'Z' — faixa alfabética acima da tabela
@@ -570,7 +573,7 @@ async function fetchClientes() {
   if (CLI_ATE) qs.set('ate', CLI_ATE);
   if (CLI_UF) qs.set('uf', CLI_UF);
   if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
-  if (CLI_CANAL !== 'todos') qs.set('canal', CLI_CANAL);          // Plano 236
+  qs.set('canal', CLI_CANAL);                                      // Plano 236/253: sempre site ou off
   if (CLI_CANAL === 'off' && CLI_VENDEDOR) qs.set('vendedor', CLI_VENDEDOR);
   if (CLI_LETRA) qs.set('letra', CLI_LETRA);
   let j = null;
@@ -615,7 +618,7 @@ async function fetchClientes() {
        Integrada não batiam. A feature é da reunião de 08/07 e nunca funcionou. */
     const numeroAlvo = CLI_BUSCA;
     CLI_EXPANDED = cid;
-    fetchPedidosDeCliente(cid).then((pedidos) => {
+    fetchPedidosDeCliente(cid, CLI_CANAL).then((pedidos) => {
       if (pedidos.some((p) => String(p.numero) === String(numeroAlvo))) CLI_PED_EXPANDED = numeroAlvo;
       drawClientesTable();
     });
@@ -627,10 +630,14 @@ async function fetchClientes() {
 }
 
 // Busca (e cacheia) os pedidos+itens de UM cliente — só quando o vendedor abre a linha.
-async function fetchPedidosDeCliente(cid) {
+// Plano 253: `canal` ('site'|'off') restringe ao canal da aba Clientes & Vendas, para o
+// drilldown falar do mesmo recorte que a linha; Sugestões/Leads não passam (histórico
+// completo). O cache é por cid e é ESVAZIADO ao trocar de canal ou de aba (ver os
+// `CLI_PEDIDOS_CACHE.clear()`), senão o site mostraria a lista cacheada da loja física.
+async function fetchPedidosDeCliente(cid, canal = null) {
   if (CLI_PEDIDOS_CACHE.has(cid)) return CLI_PEDIDOS_CACHE.get(cid);
   CLI_PEDIDOS_ERRO.delete(cid);   // tentativa nova começa limpa
-  const j = await fetch('api/clientes.php?pedidos_de=' + encodeURIComponent(cid), { cache: 'no-store' })
+  const j = await fetch('api/clientes.php?pedidos_de=' + encodeURIComponent(cid) + (canal ? '&canal=' + encodeURIComponent(canal) : ''), { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   /* Plano 207: só cacheia RESPOSTA BOA. Antes, uma falha de rede gravava [] num cache
      que nunca expira, e pedidosDoClienteHtml() (linha ~756) lê `!pedidos.length` como
@@ -662,7 +669,8 @@ function renderClientes() {
   // Plano 236: filtros novos somem/resetam ao trocar de aba — mesmo idioma do
   // CONT_FILTRO em renderContato(). Trocar de aba e voltar não deve carregar
   // "Vendas OFF" ligado escondido atrás de um filtro que ninguém está vendo.
-  CLI_CANAL = 'todos'; CLI_VENDEDOR = null; CLI_LETRA = null;
+  // Plano 253: volta para 'site' (o padrão desligado); o cache do drilldown é por canal.
+  CLI_CANAL = 'site'; CLI_VENDEDOR = null; CLI_LETRA = null; CLI_PEDIDOS_CACHE.clear();
   chamReset('clientes');
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 mb-3">
@@ -754,11 +762,13 @@ function renderClientes() {
   }));
   pintaCliFiltros();
 
-  // Plano 238b — chip único "Vendas OFF": clica liga (canal=off), clica de novo desliga
-  // (canal=todos). Desligar sempre limpa o sub-filtro de vendedor (só faz sentido com OFF ligado).
+  // Plano 238b — chip único "Vendas OFF": clica liga (canal=off), clica de novo desliga.
+  // Plano 253: desligado = 'site' (não mais 'todos') — os dois canais são exclusivos.
+  // Desligar sempre limpa o sub-filtro de vendedor (só faz sentido com OFF ligado); o
+  // cache do drilldown esvazia porque a lista de pedidos de cada cliente muda com o canal.
   document.querySelectorAll('.cli-canal').forEach((b) => b.addEventListener('click', () => {
-    CLI_CANAL = (CLI_CANAL === 'off') ? 'todos' : 'off';
-    CLI_VENDEDOR = null;
+    CLI_CANAL = (CLI_CANAL === 'off') ? 'site' : 'off';
+    CLI_VENDEDOR = null; CLI_PEDIDOS_CACHE.clear();
     CLI_PAGE = 1; pintaCliCanal(); drawCliVendedor(); fetchClientes();
   }));
   pintaCliCanal();
@@ -817,8 +827,9 @@ function pintaCliFiltros() {
   if (CLI_PUBLICO === 'atacado') partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
   if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
-  if (CLI_CANAL === 'off')  partes.push('<b>Vendas OFF</b> = comprou na loja física (Bling)' + (CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : ''));
-  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = comprou pelo site (Loja Integrada)');
+  // Plano 253: a legenda diz sempre em qual canal a lista está — são exclusivos.
+  if (CLI_CANAL === 'off')  partes.push('<b>Vendas OFF</b> = só quem comprou na loja física (Bling)' + (CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : ''));
+  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = só quem comprou pelo site (Loja Integrada) · ligue <b>Vendas OFF</b> para ver só a loja física');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
@@ -1106,7 +1117,7 @@ function drawClientesTable(estado) {
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
       <td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td></tr>`;
     if (!aberto) return main;
-    return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</td></tr>`;
+    return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id, undefined, CLI_CANAL)}${sugestoesClienteHtml(c.cliente_id)}</td></tr>`;
   }).join('');
   // mobile: cards (md:hidden) — mesma fonte (CLI_ROWS), pares rótulo→valor em grid 2 col.
   const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
@@ -1131,7 +1142,7 @@ function drawClientesTable(estado) {
         ${par('Total gasto', brl(c.total_gasto))}
       </div>
     </div>`;
-    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</div>` : '';
+    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id, undefined, CLI_CANAL)}${sugestoesClienteHtml(c.cliente_id)}</div>` : '';
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
   /* Plano 207: enquanto carrega, as linhas na tela são as do filtro ANTERIOR, mas o
@@ -1168,7 +1179,7 @@ function drawClientesTable(estado) {
     CLI_PED_EXPANDED = null;   // fecha qualquer pedido aberto do cliente anterior
     drawClientesTable();
     if (abrindo) {
-      fetchPedidosDeCliente(cid).then(() => drawClientesTable());
+      fetchPedidosDeCliente(cid, CLI_CANAL).then(() => drawClientesTable());   // Plano 253: só o canal da aba
       fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
     }
   }));
@@ -1219,7 +1230,7 @@ function sitColor(situacao, cancelado) {
    Vendas, para as chamadas antigas seguirem idênticas). Sugestões de WhatsApp e Leads
    passam o estado delas: as três telas vivem no mesmo arquivo e, lendo CLI_PED_EXPANDED
    direto, abrir um pedido em Leads abriria o de mesmo número na linha de Clientes. */
-function pedidosDoClienteHtml(cid, pedExpandido) {
+function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
   const pedAberto = (pedExpandido === undefined) ? CLI_PED_EXPANDED : pedExpandido;
   // Plano 207: erro tem texto próprio. Sem isto, o cliente que falhou ficaria em
   // "Carregando pedidos…" para sempre, já que a chave nunca entra no cache.
@@ -1230,9 +1241,15 @@ function pedidosDoClienteHtml(cid, pedExpandido) {
   /* Plano 160: o endpoint `?pedidos_de=` NÃO recebe de/ate, então esta lista é o
      histórico COMPLETO do cliente — enquanto a linha da tabela mostra o período
      filtrado. Dois números diferentes sem explicação é mais um motivo de confusão,
-     então a frase diz qual é qual. */
+     então a frase diz qual é qual.
+     Plano 253: em Clientes & Vendas a lista é do CANAL da aba (site ou loja física) —
+     ainda sem período — e a frase diz isso; Sugestões/Leads não passam `canal` e
+     continuam com o histórico completo. */
   const naoCancelados = pedidos.filter((p) => !p.cancelado);
-  const cabecalho = `<p class="text-[12px] text-slate-400 mb-1.5">Histórico completo deste cliente:
+  const rotulo = canal === 'off' ? 'Pedidos deste cliente na loja física (OFF), sem período:'
+               : canal === 'site' ? 'Pedidos deste cliente no site, sem período:'
+               : 'Histórico completo deste cliente:';
+  const cabecalho = `<p class="text-[12px] text-slate-400 mb-1.5">${rotulo}
      ${nf(pedidos.length)} pedido${pedidos.length === 1 ? '' : 's'}
      · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}
      · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}</p>`;
@@ -1351,6 +1368,9 @@ async function exportClientesCSV() {
     if (CLI_ATE) qs.set('ate', CLI_ATE);
     if (CLI_UF) qs.set('uf', CLI_UF);
     if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
+    qs.set('canal', CLI_CANAL);                                    // Plano 253: o CSV é a lista que está na tela
+    if (CLI_CANAL === 'off' && CLI_VENDEDOR) qs.set('vendedor', CLI_VENDEDOR);
+    if (CLI_LETRA) qs.set('letra', CLI_LETRA);
     const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
     if (!j || !j.ok || !j.rows.length) break;
     rows.push(...j.rows);
@@ -2021,6 +2041,7 @@ function renderContato(tab) {
   CONT_TAB = tab;
   CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1; CONT_STATUS = {};
   CONT_LETRA = null; CONT_CANAL = 'todos'; CONT_VENDEDOR = null;   // Plano 239: reseta ao trocar de aba
+  CLI_PEDIDOS_CACHE.clear();   // Plano 253: o cache pode ter vindo filtrado pelo canal de Clientes & Vendas
   CONT_FILTRO = tab === 'leads' ? 'cancelados' : 'todas';   // Leads nasce em Cancelados (prioridade do operador)
   chamReset(tab);   // Plano 236: some/reseta ao trocar de aba, como os filtros acima
   const ehSug = tab === 'sugestoes';

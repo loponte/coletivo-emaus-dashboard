@@ -35,13 +35,16 @@ const PEDIDO_PAGO_SQL = "cancelado = 0 AND situacao NOT LIKE '%ancelad%' AND sit
 /* Plano 247 — pessoas INTERNAS (donos) que aparecem como "cliente" porque lançam
    no Bling as peças que levam para eventos. Por NOME normalizado, não por id: o
    Bling cria um contato novo a cada cadastro repetido (o Antonio já tem dois ids).
-   Plano 249 (operador, 2026-08-28, mais tarde no mesmo dia): eles FICAM na lista
-   geral de Clientes & Vendas; o que sai são os PEDIDOS deles das Vendas OFF
-   (canal=off em api/clientes.php e off_* em api/loja_vendas.php) — a loja física é
-   o canal dos vendedores, e peça de evento dos donos não é venda de vendedor.
-   Continuam fora de Sugestões de WhatsApp e Leads (ninguém vai chamá-los). A
-   receita GERAL e as Metas continuam contando esses pedidos. */
-const CLIENTES_INTERNOS_NOMES = ['ANTONIO MORAIS MACHADO DIAS', 'CIBELE SANTIAGO DE AQUINO DIAS'];
+   Plano 249 (operador, 2026-08-28): os PEDIDOS deles saem das Vendas OFF (canal=off em
+   api/clientes.php e off_* em api/loja_vendas.php) — a loja física é o canal dos
+   vendedores, e peça de evento dos donos não é venda de vendedor.
+   Plano 253 (operador, 2026-08-31, com prints): eles saem de TODA a aba Clientes &
+   Vendas — lista, busca, letra, locais, totais e export, em qualquer canal — e a Maria
+   Auxiliadora entra na lista (1 pedido Bling de R$ 30 mil em 28/08 que não é venda).
+   Continuam fora de Sugestões de WhatsApp e Leads (ninguém vai chamá-los). A receita
+   GERAL, as Metas e a página Loja continuam contando esses pedidos (decisão do 249 que
+   o 253 NÃO reverteu — o pedido foi só a aba). */
+const CLIENTES_INTERNOS_NOMES = ['ANTONIO MORAIS MACHADO DIAS', 'CIBELE SANTIAGO DE AQUINO DIAS', 'MARIA AUXILIADORA FELZEMBURG CASTELAR'];
 function _clientes_internos_lista_sql(): string {
   return implode(',', array_map(fn($n) => "'" . str_replace("'", "''", $n) . "'", CLIENTES_INTERNOS_NOMES));
 }
