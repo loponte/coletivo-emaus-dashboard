@@ -77,6 +77,10 @@ check('período padrão respeita fevereiro não bissexto', financeiro_periodo_pa
 // Plano 251 — janela do espelho e dinheiro arredondado em centavos.
 check('janela padrão cobre mês anterior e seguinte', financeiro_janela_padrao('2026-08-31'),
   ['2026-07-01', '2026-09-30']);
+// Revisão 31/08: forma DESCONHECIDA (falha de rede) não vira taxa zero — vira null e não entra nos totais.
+check('forma desconhecida -> taxa/líquido null', financeiro_taxa(105.65, null), [null, null]);
+check('detalhe não obtido -> null', financeiro_taxa(105.65, ['taxas'=>null]), [null, null]);
+check('forma sem taxa -> zero e valor', financeiro_taxa(105.65, ['taxas'=>[]]), [0.0, 105.65]);
 check('taxa Pagali Pix da Manuela', financeiro_taxa(105.65, ['taxas'=>['aliquota'=>1,'valor'=>0]]),
   [1.06, 104.59]);
 check('taxa percentual 6,32%', financeiro_taxa(184.95, ['taxas'=>['aliquota'=>6.32,'valor'=>0]]),

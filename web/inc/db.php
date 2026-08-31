@@ -235,8 +235,21 @@ function db_migrate(PDO $pdo, array $cfg): void {
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bling_contas_nome ON bling_contas(tipo,contato_nome)");
   $pdo->exec("CREATE TABLE IF NOT EXISTS financeiro_sync (
     tipo TEXT PRIMARY KEY, de TEXT, ate TEXT, pagina INTEGER NOT NULL DEFAULT 0,
-    iniciado_em TEXT, concluido_em TEXT, lock_ate INTEGER NOT NULL DEFAULT 0, erro TEXT
+    iniciado_em TEXT, concluido_em TEXT, lock_ate INTEGER NOT NULL DEFAULT 0, lock_token TEXT, erro TEXT
   )");
+  /* Plano 251 — idempotência DURÁVEL do "Incluir conta": nunca expira. O id do Bling é gravado
+     no instante em que o POST responde; um retry depois de exceção/timeout nunca POSTa de novo. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS financeiro_inclusoes (
+    chave         TEXT PRIMARY KEY,
+    status        TEXT NOT NULL,              -- processando | incerto | erro | ok
+    lock_ate      INTEGER NOT NULL DEFAULT 0, -- epoch; processando com lock vencido pode ser retomado
+    bling_id      INTEGER,
+    baixada       INTEGER NOT NULL DEFAULT 0,
+    resultado     TEXT,                       -- JSON devolvido (repetido na mesma chave)
+    erro          TEXT,
+    criado_em     TEXT NOT NULL, criado_por TEXT, atualizado_em TEXT NOT NULL
+  )");
+
 
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');

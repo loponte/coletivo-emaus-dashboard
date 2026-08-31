@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; WEB="$(cd "$DIR/.." && pwd)/web"
 W="$(mktemp -d)"; PORT="${FIN_PORT:-8252}"; BLING_PORT="${FIN_BLING_PORT:-8253}"
 for pt in "$PORT" "$BLING_PORT"; do if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use FIN_PORT/FIN_BLING_PORT"; exit 1; fi; done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'for pid in "${SRV_PID:-}" "${BLING_PID:-}"; do [ -n "$pid" ] && kill "$pid" 2>/dev/null; done; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling"; : > "$W/bling/hits.txt"
 falhas=0
 check(){ if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
@@ -42,6 +42,8 @@ if($method==='GET'&&$path==='/contas/receber'){$p=(int)($_GET['pagina']??1);$row
  for($i=0;$i<$n;$i++){$k=$ini+$i;$rows[]=['id'=>1000+$k,'situacao'=>$k===0?1:($k%4===0?2:1),'vencimento'=>$k===0?'2026-08-01':'2026-09-20','valor'=>$k===0?105.65:10,
   'dataEmissao'=>'2026-07-01','contato'=>['id'=>2000+$k,'nome'=>$k===0?'Manuela Manzioli':"Cliente $k",'numeroDocumento'=>"DOC-$k"],
   'formaPagamento'=>['id'=>4139559],'contaContabil'=>['id'=>71,'descricao'=>'Bradesco'],'origem'=>['numero'=>"NF-$k",'url'=>"https://example.test/$k",'tipoOrigem'=>'Venda']];}out(['data'=>$rows]);}
+if($method==='GET'&&$path==='/contas/pagar'&&isset($_GET['idContato'])){
+ out(['data'=>is_file("$w/bling/pagar-902-criada")&&(string)$_GET['idContato']==='777'?[['id'=>902,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>33.3,'contato'=>['id'=>777]]]:[]]);}
 if($method==='GET'&&$path==='/contas/pagar'){$rows=[
  ['id'=>501,'situacao'=>1,'vencimento'=>'2026-08-10','valor'=>50,'contato'=>['id'=>601],'formaPagamento'=>['id'=>4139559]],
  ['id'=>502,'situacao'=>2,'vencimento'=>'2026-09-10','valor'=>75,'contato'=>['id'=>602],'formaPagamento'=>['id'=>4139559]]];if(is_file("$w/bling/remover.flag"))$rows=array_slice($rows,0,1);out(['data'=>$rows]);}
@@ -49,7 +51,10 @@ if($method==='GET'&&preg_match('#^/contas/pagar/(501|502)$#',$path,$m))out(['dat
 if($method==='GET'&&$path==='/contas/pagar/901')out(['data'=>['id'=>901,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>99.9,'contato'=>['id'=>777],'formaPagamento'=>['id'=>4139559],'historico'=>'Conta criada no teste','numeroDocumento'=>'NOVO-1','dataEmissao'=>'2026-08-31','competencia'=>'2026-08-31','saldo'=>99.9,'portador'=>['id'=>71],'categoria'=>['id'=>81]]]);
 if($method==='GET'&&preg_match('#^/contatos/(601|602)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'nome'=>$m[1]==='601'?'Fornecedor Um':'Fornecedor Dois']]);
 if($method==='GET'&&$path==='/contatos')out(['data'=>[['id'=>777,'nome'=>'Luciana Fornecedora','numeroDocumento'=>'123']]]);
-if($method==='POST'&&$path==='/contas/pagar'){$raw=file_get_contents('php://input');savep('contas-pagar',$w,$raw);out(['data'=>['id'=>901]]);}
+if($method==='POST'&&$path==='/contas/pagar'){$raw=file_get_contents('php://input');savep('contas-pagar',$w,$raw);$j=json_decode($raw,true);
+ if(($j['historico']??'')==='TIMEOUT'){file_put_contents("$w/bling/pagar-902-criada",'1');sleep(12);out(['data'=>['id'=>902]]);}   // criou, mas o cliente já desistiu (10 s)
+ out(['data'=>['id'=>901]]);}
+if($method==='GET'&&$path==='/contas/pagar/902')out(['data'=>['id'=>902,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>33.3,'contato'=>['id'=>777],'historico'=>'TIMEOUT','dataEmissao'=>'2026-08-31','competencia'=>'2026-08-31']]);
 if($method==='POST'&&$path==='/contas/pagar/901/baixar'){$raw=file_get_contents('php://input');savep('baixar',$w,$raw);out(['data'=>[]]);}
 out(['error'=>['description'=>'not found']],404);
 PHP
@@ -78,10 +83,12 @@ check 'pesquisa Manuela' "$(get "$BASE?tipo=receber&de=$DE&ate=$ATE&q=Manuela" >
 check 'filtro atrasada' "$(get "$BASE?tipo=receber&de=$DE&ate=$ATE&situacao=atrasada" >/dev/null;jv "$J" "d['totais']['n']")" 1
 check 'filtro forma' "$(get "$BASE?tipo=receber&de=$DE&ate=$ATE&forma=4139559&per=200" >/dev/null;jv "$J" "d['totais']['n']")" 103
 
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_contas(tipo,id,vencimento,valor,situacao,visto_em,atualizado_em) VALUES('pagar',999,'2026-12-31',1,1,'2000-01-01T00:00:00+00:00','2000-01-01T00:00:00+00:00')"
 SYNC_P='{"action":"sync","tipo":"pagar","de":"2026-07-01","ate":"2026-09-30","csrf":"csrf251"}'
 check 'sync pagar -> 200' "$(post "$SYNC_P")" 200;check 'pagar com histórico e nome' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND historico IS NOT NULL AND contato_nome IS NOT NULL")" 2;check 'cache de contatos tem 2' "$(sqlite3 "$W/app.sqlite" 'SELECT COUNT(*) FROM bling_contatos WHERE id IN (601,602)')" 2
 DET="$(grep -Ec '^GET /contas/pagar/(501|502)$' "$W/bling/hits.txt")";check 'segundo sync pagar -> 200' "$(post "$SYNC_P")" 200;check 'detalhes não foram rebuscados' "$(grep -Ec '^GET /contas/pagar/(501|502)$' "$W/bling/hits.txt")" "$DET"
 sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=$(($(date +%s)+60)) WHERE tipo='pagar'";H="$(hits)";check 'lock -> 200' "$(post "$SYNC_P")" 200;check 'lock em andamento' "$(jv "$J" "d['em_andamento']")" True;check 'lock sem hits' "$(hits)" "$H";sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=0 WHERE tipo='pagar'"
+check 'conta FORA da janela sobrevive ao sync' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND id=999")" 1
 touch "$W/bling/remover.flag";check 'sync remoção -> 200' "$(post "$SYNC_P")" 200;check 'conta sumida foi removida' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND id IN(501,502)")" 1
 
 check 'incluir sem csrf -> 403' "$(post '{"action":"incluir","tipo":"pagar","chave":"sem-csrf-00000001","conta":{}}')" 403
@@ -94,6 +101,31 @@ check 'mesma chave -> 200' "$(post "$INC_A")" 200;check 'mesma chave repetida' "
 INC_B='{"action":"incluir","tipo":"pagar","csrf":"csrf251","chave":"inclui-B-000000001","conta":{"contato_id":777,"contato_nome":"Luciana Fornecedora","valor":20,"emissao":"2026-08-31","competencia":"2026-08-31","vencimento":"2026-09-15","historico":"Baixar agora","forma_id":4139559,"portador_id":71,"categoria_id":81,"dar_baixa":true}}'
 check 'incluir e baixar -> 200' "$(post "$INC_B")" 200;check 'baixada true' "$(jv "$J" "d['baixada']")" True;B="$W/bling/post-baixar-1.json";check 'payload da baixa' "$(jv "$B" "[bool(d['data']),d['usarDataVencimento'],d['portador']['id'],d['categoria']['id'],d['historico']]")" "[True, False, 71, 81, 'Baixar agora']"
 check 'buscar contatos -> 200' "$(get "$BASE?contatos=Luc" >/dev/null;echo 200)" 200;check 'contato remoto retornou' "$(jv "$J" "d['contatos'][0]['nome']")" 'Luciana Fornecedora';check 'contato remoto gravado' "$(sqlite3 "$W/app.sqlite" 'SELECT nome FROM bling_contatos WHERE id=777')" 'Luciana Fornecedora'
+
+# Timeout no POST /contas/pagar: o Bling CRIA (902) mas não responde em 10 s → 'incerto'; o retry
+# com a mesma chave procura por contato+emissão e ADOTA a 902 — sem 2º POST, sem conta em dobro.
+INC_T='{"action":"incluir","tipo":"pagar","csrf":"csrf251","chave":"inclui-T-000000001","conta":{"contato_id":777,"contato_nome":"Luciana Fornecedora","valor":33.3,"emissao":"2026-08-31","competencia":"2026-08-31","vencimento":"2026-09-15","historico":"TIMEOUT"}}'
+check 'incluir com timeout -> 502' "$(post "$INC_T")" 502
+check 'status incerto' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM financeiro_inclusoes WHERE chave='inclui-T-000000001'")" incerto
+sleep 3   # o php -S do Bling falso ainda dorme os 12 s
+POSTS_ANTES="$(find "$W/bling" -name 'post-contas-pagar-*.json' | wc -l | tr -d ' ')"
+check 'retry adota a conta criada -> 200' "$(post "$INC_T")" 200
+check 'retry devolve id 902' "$(jv "$J" "d['id']")" 902
+check 'retry não POSTa de novo' "$(find "$W/bling" -name 'post-contas-pagar-*.json' | wc -l | tr -d ' ')" "$POSTS_ANTES"
+check 'status ok durável' "$(sqlite3 "$W/app.sqlite" "SELECT status||'|'||bling_id FROM financeiro_inclusoes WHERE chave='inclui-T-000000001'")" 'ok|902'
+check '902 entrou no espelho' "$(sqlite3 "$W/app.sqlite" "SELECT historico FROM bling_contas WHERE tipo='pagar' AND id=902")" TIMEOUT
+# processo morto DEPOIS do POST (id gravado, lease vencida): o retry termina sem POSTar
+sqlite3 "$W/app.sqlite" "INSERT INTO financeiro_inclusoes(chave,status,lock_ate,bling_id,criado_em,atualizado_em) VALUES('inclui-M-000000001','processando',0,901,'2026-08-31T00:00:00Z','2026-08-31T00:00:00Z')"
+INC_M='{"action":"incluir","tipo":"pagar","csrf":"csrf251","chave":"inclui-M-000000001","conta":{"contato_id":777,"contato_nome":"Luciana Fornecedora","valor":"99,90","emissao":"2026-08-31","competencia":"2026-08-31","vencimento":"2026-09-15","historico":"Retomada"}}'
+POSTS_ANTES="$(find "$W/bling" -name 'post-contas-pagar-*.json' | wc -l | tr -d ' ')"
+check 'retomada de processo morto -> 200' "$(post "$INC_M")" 200
+check 'retomada reaproveita o id' "$(jv "$J" "d['id']")" 901
+check 'retomada não POSTa' "$(find "$W/bling" -name 'post-contas-pagar-*.json' | wc -l | tr -d ' ')" "$POSTS_ANTES"
+# lock com dono: lock alheio válido → em_andamento; e um sync que termina não zera lock alheio
+sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=$(($(date +%s)+60)),lock_token='alheio' WHERE tipo='receber'"
+check 'lock alheio -> em andamento' "$(post "$SYNC_R" >/dev/null;jv "$J" "d.get('em_andamento')")" True
+check 'lock alheio continua de pé' "$(sqlite3 "$W/app.sqlite" "SELECT lock_token FROM financeiro_sync WHERE tipo='receber'")" alheio
+sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=0,lock_token=NULL WHERE tipo='receber'"
 
 echo "TIME_TOTAL_103=$TEMPO"
 if [ "$falhas" -gt 0 ];then echo "test-financeiro-espelho: $falhas FALHA(S)";tail -100 "$W/srv.log";exit 1;fi

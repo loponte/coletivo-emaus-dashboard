@@ -98,6 +98,16 @@ function bling_ultimo_status(): int { return (int)($GLOBALS['__bling_ultimo_stat
 
 /* GET tolerante: devolve o `data` da resposta ou null. $GLOBALS['BLING_GET_STUB'] troca a
    rede por uma função nos testes — sem ela não há como provar o caminho "detalhe falhou". */
+/* Teto do Bling: 3 req/s (developer.bling.com.br/limites). Espaçamento mínimo entre chamadas
+   REAIS deste processo — os laços do sync não precisam de usleep próprio. O stub dos testes
+   não passa por aqui. */
+function _bling_throttle(): void {
+  static $ultimo = 0.0;
+  $d = microtime(true) - $ultimo;
+  if ($d < 0.34) usleep((int)((0.34 - $d) * 1000000));
+  $ultimo = microtime(true);
+}
+
 function bling_get(string $path, array $params = [], int $timeout = 3): ?array {
   $GLOBALS['__bling_ultimo_status'] = 0;
   if (isset($GLOBALS['BLING_GET_STUB'])) {
@@ -106,6 +116,7 @@ function bling_get(string $path, array $params = [], int $timeout = 3): ?array {
   }
   $tok = _bling_access_token();
   if ($tok === null) return null;
+  _bling_throttle();
   $url = bling_api_base() . '/' . ltrim($path, '/') . ($params ? '?' . http_build_query($params) : '');
   $ch = curl_init($url);
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => $timeout,
@@ -128,6 +139,7 @@ function bling_post(string $path, array $body, int $timeout = 10): array {
   }
   $tok = _bling_access_token();
   if ($tok === null) return ['status' => 0, 'data' => null, 'erro' => 'Token do Bling indisponível.'];
+  _bling_throttle();
   $ch = curl_init(bling_api_base() . '/' . ltrim($path, '/'));
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
     CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,

@@ -30,7 +30,7 @@ if($metodo==='GET'){
     if($linha&&!empty($linha['detalhe_em']))json_out(['ok'=>true,'detalhe'=>financeiro_detalhe_json($linha)]);
     $d=bling_conta_detalhe($tipo,$id);if($d===null)json_out(['ok'=>false,'message'=>'Bling não respondeu (HTTP '.bling_ultimo_status().')'],502);
     if($linha){$linha=financeiro_aplicar_detalhe($linha,$d);financeiro_espelho_upsert($pdo,$linha,$linha['visto_em']);}
-    else{$formas=[];foreach(financeiro_refs_cache($pdo)['formas'] as $f)$formas[(int)$f['id']]=$f;$linha=financeiro_aplicar_detalhe(financeiro_linha($tipo,$d,$formas,$d['contato']['nome']??null),$d);financeiro_espelho_upsert($pdo,$linha);}
+    else{$linha=null;}   // conta que o espelho não conhece: responde o detalhe, mas não a inventa no espelho (quem grava é o sync)
     json_out(['ok'=>true,'detalhe'=>financeiro_detalhe_json($linha?:$d)]);
   }
   [$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($_GET['de']??$pd);$ate=(string)($_GET['ate']??$pa);
