@@ -145,6 +145,9 @@ jobs:
           bash deploy/test-clientes-ficha.sh
           bash deploy/test-clientes-contato.sh
           bash deploy/test-clientes-compradores.sh
+          # Plano 253: canal site/off exclusivo, Atacado por cliente (não por vendedor),
+          # pedidos_de e locais por canal.
+          bash deploy/test-clientes-canal.sh
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh

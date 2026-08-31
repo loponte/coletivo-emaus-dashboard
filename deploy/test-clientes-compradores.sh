@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Plano 247 — Clientes & Vendas mostra só quem já comprou; pessoas internas ficam
 # fora da listagem principal, de Sugestões de WhatsApp e de Leads.
+# Plano 253 — os internos (agora 3 nomes) saem de TODA a aba: lista em qualquer canal,
+# busca, letra, `locais`; e o canal `site` passa a existir de fato na lista.
 # Sem framework: config, banco e sessão são sintéticos; nenhuma PII de cliente real.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,19 +50,24 @@ INSERT INTO clientes (id,nome,email,tipo,cidade,estado,data_criacao,origem) VALU
  (103,'Comprou Uma Vez','c103@exemplo.test','PF','Cidade Teste','TT','2026-01-03T09:00:00','seed'),
  (104,'ANTONIO MORAIS MACHADO DIAS','interno104@exemplo.test','PF','Cidade Teste','TT','2026-01-04T09:00:00','bling'),
  (105,'Cibele Santiago de Aquino Dias','interno105@exemplo.test','PF','Cidade Teste','TT','2026-01-05T09:00:00','seed'),
- (106,'cibele santiago de aquino dias','interno106@exemplo.test','PF','Cidade Teste','TT','2026-01-06T09:00:00','bling');
+ (106,'cibele santiago de aquino dias','interno106@exemplo.test','PF','Cidade Teste','TT','2026-01-06T09:00:00','bling'),
+ (107,'Maria Auxiliadora Felzemburg Castelar','interno107@exemplo.test','PF','Cidade Teste','TT','2026-01-07T09:00:00','bling');
 
-INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,origem,updated_at) VALUES
- ('P102',102,date('now','-200 days')||'T10:00:00','Pedido Cancelado',1,100,'site',datetime('now')),
- ('P103',103,date('now','-200 days')||'T10:00:00','Pedido Entregue',0,200,'site',datetime('now')),
- ('P104',104,date('now','-200 days')||'T10:00:00','Atendido',0,300,'bling',datetime('now')),
- ('P106',106,date('now','-200 days')||'T10:00:00','Atendido',0,400,'bling',datetime('now'));
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,origem,cidade,estado,updated_at) VALUES
+ ('P102',102,date('now','-200 days')||'T10:00:00','Pedido Cancelado',1,100,'site','Cidade Teste','TT',datetime('now')),
+ ('P103',103,date('now','-200 days')||'T10:00:00','Pedido Entregue',0,200,'site','Cidade Teste','TT',datetime('now')),
+ ('P104',104,date('now','-200 days')||'T10:00:00','Atendido',0,300,'bling','Cidade Teste','TT',datetime('now')),
+ ('P106',106,date('now','-200 days')||'T10:00:00','Atendido',0,400,'bling','Cidade Teste','TT',datetime('now')),
+ ('P107',107,date('now','-200 days')||'T10:00:00','Atendido',0,500,'bling','Cidade Teste','TT',datetime('now')),
+ ('P107s',107,date('now','-100 days')||'T10:00:00','Pedido Entregue',0,50,'site','Cidade Teste','TT',datetime('now'));
 
 INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES
  ('P102','SKU-102','Produto Sintético',1),
  ('P103','SKU-103','Produto Sintético',1),
  ('P104','SKU-104','Produto Sintético',1),
- ('P106','SKU-106','Produto Sintético',1);
+ ('P106','SKU-106','Produto Sintético',1),
+ ('P107','SKU-107','Produto Sintético',1),
+ ('P107s','SKU-107','Produto Sintético',1);
 SQL
 
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
@@ -77,21 +84,37 @@ ids_of() { python3 -c "import json; d=json.load(open('$1')); print(sorted(r['cli
 total_of() { python3 -c "import json; print(json.load(open('$1'))['total'])"; }
 
 J_MAIN="$W/principal.json"; get 'recorte=lista&per=200' "$J_MAIN"
-# Plano 249: o 247 tirava os internos 104/106 daqui; o operador reverteu no mesmo dia —
-# eles ficam na lista geral (compraram) e saem só com o filtro Vendas OFF ligado.
-check 'principal: só quem comprou -> [103, 104, 106] (internos ficam, Plano 249)' "$(ids_of "$J_MAIN")" '[103, 104, 106]'
-check 'principal: total sem filtro = 3' "$(total_of "$J_MAIN")" '3'
+# Plano 249 deixava os internos 104/106 na lista geral; o Plano 253 (operador, 31/08, com
+# prints) tirou os três nomes de TODA a aba — inclusive a 107, que tem pedido do site.
+check 'principal: só quem comprou e não é interno -> [103] (Plano 253)' "$(ids_of "$J_MAIN")" '[103]'
+check 'principal: total sem filtro = 1' "$(total_of "$J_MAIN")" '1'
 check 'principal: 101 e 102 ficam fora' "$(python3 -c "import json; ids=[r['cliente_id'] for r in json.load(open('$J_MAIN'))['rows']]; print(1 if 101 not in ids and 102 not in ids else 0)")" '1'
 check 'principal: 105 (interna sem compra) fica fora' "$(grep -c '"cliente_id":105' "$J_MAIN" || true)" '0'
+check 'principal: totais.receita = 200 (só o 103; os R$ 300/400/500/50 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_MAIN'))['totais']['receita']))")" '200.0'
 
-# Plano 249: com Vendas OFF ligado, os pedidos dos internos não contam — e por isso eles
-# somem da lista OFF (só 104 e 106 têm pedido bling; o 103 é do site).
+# Plano 249: com Vendas OFF ligado, os pedidos dos internos não contam (só 104/106/107 têm
+# pedido bling; o 103 é do site). Plano 253: `canal=site` mostra só o site — e a 107, que
+# comprou no site, continua fora por ser interna.
 J_OFF="$W/principal_off.json"; get 'recorte=lista&canal=off&per=200' "$J_OFF"
-check 'principal canal=off: internos 104/106 ficam fora (Plano 249)' "$(ids_of "$J_OFF")" '[]'
-check 'principal canal=off: totais.receita = 0 (os R$ 300 e R$ 400 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_OFF'))['totais']['receita']))")" '0.0'
+check 'principal canal=off: internos 104/106/107 ficam fora (Planos 249/253)' "$(ids_of "$J_OFF")" '[]'
+check 'principal canal=off: totais.receita = 0 (os R$ 300/400/500 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_OFF'))['totais']['receita']))")" '0.0'
+J_SITE="$W/principal_site.json"; get 'recorte=lista&canal=site&per=200' "$J_SITE"
+check 'principal canal=site: só o 103 (a 107 comprou no site, mas é interna — Plano 253)' "$(ids_of "$J_SITE")" '[103]'
 
 J_BUSCA="$W/busca.json"; get 'recorte=lista&busca=Cadastro&per=200' "$J_BUSCA"
 check 'busca principal por nunca-comprador devolve total 0' "$(total_of "$J_BUSCA")" '0'
+# Plano 253: buscar pelo nome do dono não o traz de volta (a busca isenta o período, não a regra).
+J_BUSCA_INT="$W/busca_interno.json"; get 'recorte=lista&busca=antonio&per=200' "$J_BUSCA_INT"
+check 'busca principal por "antonio" (interno) devolve total 0 (Plano 253)' "$(total_of "$J_BUSCA_INT")" '0'
+J_BUSCA_MA="$W/busca_maria.json"; get 'recorte=lista&busca=Auxiliadora&per=200' "$J_BUSCA_MA"
+check 'busca principal por "Auxiliadora" (interna) devolve total 0 (Plano 253)' "$(total_of "$J_BUSCA_MA")" '0'
+J_LETRA="$W/letra_m.json"; get 'recorte=lista&letra=M&per=200' "$J_LETRA"
+check 'letra M: a Maria Auxiliadora não aparece (Plano 253)' "$(ids_of "$J_LETRA")" '[]'
+
+# Plano 253: o mapa (`locais`) também não conta os donos — 4 clientes têm pedido válido em
+# 'Cidade Teste'/TT (103, 104, 106, 107) e só o 103 sobra.
+J_LOC="$W/locais.json"; get 'locais=1' "$J_LOC"
+check 'locais: TT conta 1 cliente (os 3 internos ficam fora — Plano 253)' "$(python3 -c "import json; d=json.load(open('$J_LOC')); print([l['clientes'] for l in d['linhas'] if l['chave']=='TT'])")" '[1]'
 
 J_LEADS="$W/leads.json"; get 'recorte=leads&grupo=todos&per=200' "$J_LEADS"
 check 'leads: cadastro e cancelado -> [101, 102]' "$(ids_of "$J_LEADS")" '[101, 102]'
