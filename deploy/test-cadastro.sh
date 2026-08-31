@@ -67,7 +67,12 @@ if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer tok') { http_response_cod
 $w=getenv('CAD_W'); $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH); $method=$_SERVER['REQUEST_METHOD'];
 function out($d,$s=200){http_response_code($s);exit(json_encode($d));}
 function save_post($kind,$w,$raw){$cf="$w/bling/count-$kind";$n=is_file($cf)?(int)file_get_contents($cf)+1:1;file_put_contents($cf,$n);file_put_contents("$w/bling/post-$kind-$n.json",$raw);}
-if($method==='GET'&&$path==='/vendedores')out(['data'=>[['id'=>15596476923,'nome'=>'Larissa Cardozo'],['id'=>15596367496,'nome'=>'Alan Silva']]]);
+/* Shape REAL do Bling (31/08/2026): o nome vem em contato.nome, a raiz NÃO tem `nome`.
+   A 3ª entrada (sem nome) tem de ser descartada — era a opção em branco no select. */
+if($method==='GET'&&$path==='/vendedores')out(['data'=>[
+ ['id'=>15596476923,'contato'=>['id'=>1,'nome'=>'Larissa Cardozo','situacao'=>'A']],
+ ['id'=>15596367496,'contato'=>['id'=>2,'nome'=>'Alan Silva','situacao'=>'A']],
+ ['id'=>15596999999,'contato'=>['id'=>3,'situacao'=>'A']]]]);
 if($method==='GET'&&$path==='/formas-pagamentos')out(['data'=>[['id'=>1568021,'descricao'=>'Dinheiro Loja Física'],['id'=>4094303,'descricao'=>'PIX']]]);
 if($method==='GET'&&$path==='/situacoes/modulos')out(['data'=>[['id'=>98310,'nome'=>'Vendas']]]);
 if($method==='GET'&&$path==='/situacoes/modulos/98310')out(['data'=>[['id'=>6,'nome'=>'Em aberto'],['id'=>779387,'nome'=>'Pago']]]);
@@ -121,7 +126,8 @@ post(){ local file="$1" cookie="${2:-PAINELSID=vend250}"; curl -s -o "$J" -w '%{
 check 'ref sem sessão -> 401' "$(get "$BASE?ref=1")" 401
 check 'ref membro -> 403' "$(get "$BASE?ref=1" 'PAINELSID=membro250')" 403
 check 'ref vendedor -> 200' "$(get "$BASE?ref=1" 'PAINELSID=vend250')" 200
-check 'ref tem 2 vendedores' "$(jv "$J" "len(d['vendedores'])")" 2
+check 'ref tem 2 vendedores (o 3º, sem nome, é descartado)' "$(jv "$J" "len(d['vendedores'])")" 2
+check 'nomes dos vendedores preenchidos (contato.nome, nunca em branco)' "$(jv "$J" "sorted(v['nome'] for v in d['vendedores'])")" "['Alan Silva', 'Larissa Cardozo']"
 check 'ref tem situação Pago' "$(jv "$J" "779387 in [x['id'] for x in d['situacoes']]")" True
 check 'sugere Larissa da sessão' "$(jv "$J" "d['sugestao_vendedor_id']")" 15596476923
 
