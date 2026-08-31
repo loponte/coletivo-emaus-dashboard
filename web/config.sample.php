@@ -35,6 +35,8 @@ return [
   'BLING_IMPORT_TOKEN'  => '',
   'BLING_VENDEDORES'    => [ /* '15596367496' => 'Alan Vinicius Pereira Silva', */ ],
   'BLING_TOKEN_PATH'    => '/home3/anto0449/painel-data/bling_token.json',
+  // Plano 250: id da unidade em pedidos de balcão (203136992 na Emaús); vazio = não manda `loja`.
+  'BLING_LOJA_ID'       => '',
 
   // Segredo do api/bot_cliente.php — o bot de WhatsApp (a Manu) consulta, por TELEFONE, o
   // PRIMEIRO NOME do cliente e há quantos dias ele comprou. Plano 165 do repo `whatsapp-bot`.

@@ -21,6 +21,8 @@ const charts = {};
 // Nó de página: {href,label,ico,key}. Nó de grupo: {label,ico,children:[...]}.
 // Fallback estático. Em produção, cada página injeta window.__NAV (já filtrado por papel via PHP).
 const PAGES = [
+  // Plano 252: fallback quando o servidor não injeta window.__NAV.
+  { href: 'vendas.php', label: 'Vendas', ico: 'shopping-cart', key: 'vendas' },
   { label: 'Tráfego', ico: 'trending-up', children: [
     { href: 'index.php',    label: 'Orgânico', ico: 'gauge',     key: 'organico' },
     { href: 'anuncios.php', label: 'Anúncios', ico: 'megaphone', key: 'anuncios' },

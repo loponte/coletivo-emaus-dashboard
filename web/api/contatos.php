@@ -19,14 +19,14 @@
 
    Papel: mesma combinação das 3 telas que usam este endpoint (roles.php:
    GESTAO_SUB['clientes'|'sugestoes'|'leads'] = admin, analitico, loja, vendedor).
-   Checa via role_can()+gestao_sub_can() — fonte única de verdade — e não uma lista
+   Plano 252: checa via pode_gestao_ou_vendas()+gestao_sub_can() — fonte única — e não uma lista
    solta aqui, para nunca divergir de quem realmente enxerga as 3 abas. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
 const CONTATOS_TELAS = ['clientes', 'sugestoes', 'leads'];
 
 function contatos_pode(array $u): bool {
-  if (!role_can($u['role'], 'gestao')) return false;
+  if (!pode_gestao_ou_vendas($u['role'])) return false;
   foreach (CONTATOS_TELAS as $t) if (gestao_sub_can($u['role'], $t)) return true;
   return false;
 }

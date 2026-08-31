@@ -45,10 +45,14 @@ function nav_script(array $me): void {
     if ($item[0] === 'page') {
       $no = $noPagina($item[1]);
       if ($no === null) continue;
-      if ($item[1] === 'gestao') {
-        foreach (gestao_tabs_for_role($role) as [$k, $label, $ico]) {
-          $no['children'][] = ['href' => 'gestao.php?tab=' . rawurlencode($k),
-                               'label' => $label, 'ico' => $ico, 'key' => 'gestao:' . $k];
+      // Plano 252: Gestão e Vendas usam as mesmas abas/render/API; cada página só
+      // oferece o seu recorte e conserva o próprio arquivo/chave nos links.
+      if (isset(PAGINA_TABS[$item[1]])) {
+        $res = $item[1];
+        $file = PAGE_META[$res][0];
+        foreach (tabs_for_page_role($res, $role) as [$k, $label, $ico]) {
+          $no['children'][] = ['href' => $file . '?tab=' . rawurlencode($k),
+                               'label' => $label, 'ico' => $ico, 'key' => $res . ':' . $k];
         }
       }
       $nav[] = $no;

@@ -13,7 +13,7 @@
    `produto_id` seria melhor, mas está NULL em 100% das linhas hoje (coluna do plano 153,
    só preenchida por webhook novo). Ver as notas do plano 189.
 
-   Papel: `gestao` + sub `clientes` — MESMA regra do api/clientes.php, porque o modo
+   Plano 252: `gestao` OU `vendas` + sub `clientes` — MESMA regra do api/clientes.php, porque o modo
    ?cliente= devolve o histórico de compra de uma pessoa identificada. Não afrouxe. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
@@ -22,7 +22,7 @@ header('Cache-Control: no-store');
 
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
-if (!role_can($u['role'], 'gestao')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+if (!pode_gestao_ou_vendas($u['role'])) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 if (!gestao_sub_can($u['role'], 'clientes')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
 session_write_close();   // Plano 206: só leitura daqui pra baixo — ver a nota em api/clientes.php

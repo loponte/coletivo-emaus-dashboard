@@ -3760,4 +3760,10 @@ tocam `app-gestao.js` em blocos diferentes — revisar a COMBINAÇÃO antes do m
 cada um sozinho. Decisão pendente do operador: os pedidos dos donos (R$ 101 mil do
 Antonio) continuam contando em receita/Metas — o 247 só os tira das listas de pessoas.
 | 249 | Donos ficam na lista geral e saem só das Vendas OFF (reverte metade do 247, pedido do operador depois do merge) | `clientes_db.php`, `clientes.php`, `loja_vendas.php`, 2 testes | parte do 247 |
+
+## Lote 2026-08-28 (noite) — plano 250 (pedido do operador)
+
+| # | Plano | Toca | Substitui |
+|---|-------|------|-----------|
+| 250 | Página **Cadastro** (1º item do menu): cliente + venda da loja física, espelho do Bling só com nome + WhatsApp obrigatórios; contato e pedido vão pro Bling (`POST /contatos`, `POST /pedidos/vendas` — a 1ª escrita no Bling do repo), cadastro sem compra vira Lead com telefone | `roles.php`, `cadastro.php` (novo), `app-cadastro.js` + `cadastro-venda.js` (novos), `api/cadastro.php` + `inc/cadastro.php` (novos), `bling_client.php` (`bling_post`), `clientes_db.php`, `db.php`, `theme.css`, `config.sample.php`, 2 testes + `testes.yml` | **241** (nunca executado) |
 | 251 | **Financeiro espelho do Bling**: contas a pagar/receber no `app.sqlite` (sync em segundo plano com orçamento + lock; sem webhook de contas no Bling), pesquisa por nome/histórico/nº doc, filtros, Taxa/Líquido pela forma de pagamento, card Informações, **Incluir conta** a pagar (POST + baixa) — tela deixa de esperar o Bling (< 300 ms) | `inc/financeiro.php`, `api/financeiro.php`, `app-financeiro.js` (novo; o bloco FIN sai do `app-gestao.js`), `gestao.php`, `db.php`, `bling_client.php` (`bling_cache_lembrar`, `bling_conta_baixar`), `inc/cadastro.php`, 3 testes + `testes.yml` | evolui o **248** |
