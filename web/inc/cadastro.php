@@ -114,7 +114,15 @@ function cadastro_validar(array $b): array {
 
 function cadastro_ref(bool $forcar = false): array {
   $ttl = $forcar ? 0 : 21600;
-  $vendedores = bling_cache_lembrar('vendedores', $ttl, fn() => array_map(fn($r) => ['id'=>(int)$r['id'],'nome'=>(string)($r['nome'] ?? '')], bling_get('/vendedores', ['situacaoContato'=>'A'], 10) ?? []));   // nome do parâmetro conferido na spec OpenAPI (28/08/2026)
+  /* O nome do vendedor vem em `contato.nome`, NÃO na raiz (spec + resposta real conferidas em
+     31/08/2026: os 5 vendedores voltavam com nome vazio e o select do Cadastro mostrava opções
+     em branco). Entrada sem id ou sem nome é descartada — opção em branco não é escolha.
+     Chave de cache 'vendedores2' de propósito: a 'vendedores' de produção ficou envenenada
+     com os nomes vazios e não há como apagá-la de fora (só SFTP, sem shell). */
+  $vendedores = bling_cache_lembrar('vendedores2', $ttl, fn() => array_values(array_filter(
+    array_map(fn($r) => ['id'=>(int)($r['id'] ?? 0), 'nome'=>trim((string)($r['contato']['nome'] ?? $r['nome'] ?? ''))],
+              bling_get('/vendedores', ['situacaoContato'=>'A'], 10) ?? []),
+    fn($v) => $v['id'] > 0 && $v['nome'] !== '')));   // situacaoContato conferido na spec OpenAPI (28/08/2026)
   $formas = bling_cache_lembrar('formas', $ttl, fn() => array_map(fn($r) => ['id'=>(int)$r['id'],'descricao'=>(string)($r['descricao'] ?? '')], bling_get('/formas-pagamentos', ['situacao'=>1], 10) ?? []));
   $situacoes = bling_cache_lembrar('situacoes', $ttl, function () {
     $mods = bling_get('/situacoes/modulos', [], 10) ?? [];
