@@ -32,6 +32,7 @@ function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int
     $nova=$sync['de']!==$de||$sync['ate']!==$ate||!$sync['iniciado_em']||((int)$sync['pagina']===0&&!empty($sync['concluido_em']));
     if($nova){$iniciado=_fin_sync_agora();$pagina=1;$pdo->prepare('UPDATE financeiro_sync SET de=?,ate=?,pagina=1,iniciado_em=?,concluido_em=NULL,erro=NULL WHERE tipo=?')->execute([$de,$ate,$iniciado,$tipo]);}
     else{$iniciado=(string)$sync['iniciado_em'];$pagina=(int)$sync['pagina'];}
+    financeiro_refs();   // formas/categorias/contas financeiras (só LISTAS, cache 24 h): o GET da tela lê apenas o cache
     $formas=[];   // receber: taxas por forma, resolvidas sob demanda (1 detalhe por forma NOVA, cache 24 h)
     while($pagina>0){$rows=bling_contas($tipo,financeiro_params($tipo,$de,$ate,null,$pagina));if($rows===null){$msg='Bling não respondeu (HTTP '.bling_ultimo_status().')';$pdo->prepare('UPDATE financeiro_sync SET erro=? WHERE tipo=?')->execute([$msg,$tipo]);return['ok'=>false,'erro'=>$msg];}
       if($tipo==='receber')foreach($rows as $r){$fid=(int)($r['formaPagamento']['id']??0);if($fid>0&&!isset($formas[$fid])){$formas[$fid]=['id'=>$fid,'taxas'=>financeiro_forma_taxas($fid)];usleep(350000);}}

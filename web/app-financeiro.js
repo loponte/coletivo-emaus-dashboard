@@ -103,8 +103,16 @@
     FIN.loading = false;
     if (!j || !j.ok) { FIN.erro = (j && j.message) || 'Não consegui carregar o espelho.'; FIN.rows = []; FIN.totais = null; render(); return; }
     FIN.rows = j.rows || []; FIN.totais = j.totais || {}; FIN.sync = j.sync || {}; FIN.erro = FIN.sync.erro || '';
-    if (j.refs) FIN.refs = j.refs; atualizarTela();
+    if (j.refs) { FIN.refs = j.refs; preencherRefs(); } atualizarTela();
     if (deveSincronizar && precisaSync()) sincronizar(false);
+  }
+
+  // Os selects nascem antes das referências chegarem (o GET só as traz na 1ª página sem pesquisa);
+  // repovoar aqui é o que faz Categoria/Forma deixarem de ficar só com "Todas".
+  function preencherRefs() {
+    const cat = $('fin-cat'), forma = $('fin-forma'); if (!cat || !forma) return;
+    cat.innerHTML = '<option value="">Todas</option>' + opcoes(FIN.refs.categorias || [], FIN.categoria);
+    forma.innerHTML = '<option value="">Todas</option>' + opcoes(FIN.refs.formas || [], FIN.forma);
   }
 
   function precisaSync() {
@@ -149,7 +157,7 @@
   function reset() { FIN.pagina = 1; FIN.expandido = null; carregar(); }
   function ligarEventos() {
     $('fin-sync').addEventListener('click', () => sincronizar(true));
-    document.querySelectorAll('.fin-tipo').forEach((b) => b.addEventListener('click', () => { if (FIN.tipo === b.dataset.tipo) return; FIN.tipo = b.dataset.tipo; FIN.pagina = 1; FIN.situacao = ''; FIN.expandido = null; FIN.rows = []; FIN.totais = null; render(); }));
+    document.querySelectorAll('.fin-tipo').forEach((b) => b.addEventListener('click', () => { if (FIN.tipo === b.dataset.tipo) return; FIN.tipo = b.dataset.tipo; FIN.pagina = 1; FIN.situacao = ''; FIN.q = ''; FIN.expandido = null; FIN.rows = []; FIN.totais = null; render(); }));
     $('fin-q').addEventListener('input', (e) => { FIN.q = e.target.value; clearTimeout(buscaTimer); buscaTimer = setTimeout(reset, 250); });
     [['fin-de', 'de'], ['fin-ate', 'ate'], ['fin-sit', 'situacao'], ['fin-cat', 'categoria'], ['fin-forma', 'forma']].forEach(([id, k]) => { const e = $(id); e.value = FIN[k]; e.addEventListener('change', (x) => { FIN[k] = x.target.value; reset(); }); });
     if ($('fin-incluir')) $('fin-incluir').addEventListener('click', abrirDrawer); if (FIN.drawer) ligarDrawer();
