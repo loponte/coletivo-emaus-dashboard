@@ -5,12 +5,17 @@ Se este teste ficar vermelho, voltou a ser possível publicar receita R$ 0 com
 status ok por causa de um hiccup de rede."""
 from __future__ import annotations
 import json
+from datetime import datetime, timedelta
 from unittest import mock
 
 import requests
 
 import loja_api
 import ads_api
+
+# Data RELATIVA: com "2026-08-01" fixo, em 31/08/2026 o corte de 30 dias caiu em cima do
+# fixture, recent_orders parou antes da 2ª página e o teste ficou vermelho sem regressão.
+RECENTE = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def test_request_todas_tentativas_falham_levanta_nomeado():
@@ -46,7 +51,7 @@ def test_recent_orders_2a_pagina_falha_levanta_nao_devolve_parcial():
     def fake(path, params=None, **kw):
         chamada["n"] += 1
         if chamada["n"] == 1:
-            return {"objects": [{"numero": i, "data_criacao": "2026-08-01T00:00:00",
+            return {"objects": [{"numero": i, "data_criacao": RECENTE,
                                   "situacao": {}} for i in range(50)]}
         return None   # 2ª página falha
 
