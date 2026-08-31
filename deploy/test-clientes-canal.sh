@@ -10,6 +10,8 @@
 #   · canal=site só traz quem comprou no site, com os números do site; canal=off idem para
 #     a loja física — um cliente que comprou nos dois aparece nos dois, com números distintos.
 #   · `pedidos_de` e `locais` honram o canal.
+#   · Plano 253b: Sugestões/Leads têm o MESMO site↔off (em Leads, site = nenhum pedido
+#     bling — o lead de cadastro-puro mora no site).
 # Sem framework: config, banco e sessão sintéticos (mesmo esqueleto de test-clientes-compradores.sh).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,7 +61,11 @@ INSERT INTO clientes (id,nome,email,tipo,cidade,estado,data_criacao,origem) VALU
  (201,'Consumidor Final','c201@exemplo.test','PF','Cidade Teste','TT','2026-01-01T09:00:00','bling'),
  (202,'Só Site','c202@exemplo.test','PF','Cidade Teste','TT','2026-01-02T09:00:00','seed'),
  (203,'Os Dois','c203@exemplo.test','PF','Cidade Teste','TT','2026-01-03T09:00:00','seed'),
- (204,'Cancelado OFF','c204@exemplo.test','PF','Cidade Teste','TT','2026-01-04T09:00:00','bling');
+ (204,'Cancelado OFF','c204@exemplo.test','PF','Cidade Teste','TT','2026-01-04T09:00:00','bling'),
+ (205,'Sumido Site','c205@exemplo.test','PF','Cidade Teste','TT','2026-01-05T09:00:00','seed'),
+ (206,'Sumido Loja','c206@exemplo.test','PF','Cidade Teste','TT','2026-01-06T09:00:00','bling'),
+ (207,'Cadastro Puro','c207@exemplo.test','PF','Cidade Teste','TT','2026-01-07T09:00:00','seed'),
+ (208,'Cancelado Site','c208@exemplo.test','PF','Cidade Teste','TT','2026-01-08T09:00:00','seed');
 
 INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,origem,vendedor,cidade,estado,updated_at) VALUES
  ('B1',201,date('now','-10 days')||'T10:00:00','Atendido',0,1000,'bling','$ALAN','Cidade Teste','TT',datetime('now')),
@@ -67,7 +73,10 @@ INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_tot
  ('S202',202,date('now','-8 days')||'T10:00:00','Pedido Entregue',0,300,'api',NULL,'Cidade Teste','TT',datetime('now')),
  ('S203',203,date('now','-7 days')||'T10:00:00','Pedido Entregue',0,50,'api',NULL,'Cidade Teste','TT',datetime('now')),
  ('B3',203,date('now','-6 days')||'T10:00:00','Atendido',0,80,'bling','$LARI','Cidade Teste','TT',datetime('now')),
- ('B4',204,date('now','-5 days')||'T10:00:00','Cancelado',1,999,'bling','$ALAN','Cidade Teste','TT',datetime('now'));
+ ('B4',204,date('now','-5 days')||'T10:00:00','Cancelado',1,999,'bling','$ALAN','Cidade Teste','TT',datetime('now')),
+ ('S205',205,date('now','-200 days')||'T10:00:00','Pedido Entregue',0,120,'api',NULL,'Cidade Teste','TT',datetime('now')),
+ ('B206',206,date('now','-200 days')||'T10:00:00','Atendido',0,90,'bling',NULL,'Cidade Teste','TT',datetime('now')),
+ ('S208',208,date('now','-150 days')||'T10:00:00','Pedido Cancelado',1,60,'api',NULL,'Cidade Teste','TT',datetime('now'));
 
 INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES
  ('B1','SKU-A','Produto Sintético',17),
@@ -75,7 +84,10 @@ INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES
  ('S202','SKU-C','Produto Sintético',12),
  ('S203','SKU-D','Produto Sintético',1),
  ('B3','SKU-E','Produto Sintético',2),
- ('B4','SKU-F','Produto Sintético',30);
+ ('B4','SKU-F','Produto Sintético',30),
+ ('S205','SKU-G','Produto Sintético',1),
+ ('B206','SKU-H','Produto Sintético',1),
+ ('S208','SKU-I','Produto Sintético',1);
 SQL
 
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
@@ -97,13 +109,13 @@ LARI_Q='Larissa%20Cardozo'; ALAN_Q='Alan%20Vinicius%20Pereira%20Silva'
 
 # --- canal exclusivo -------------------------------------------------------------------
 J="$W/site.json"; get 'recorte=lista&canal=site&per=200' "$J"
-check 'canal=site -> [202, 203]' "$(ids_of "$J")" '[202, 203]'
+check 'canal=site -> [202, 203, 205]' "$(ids_of "$J")" '[202, 203, 205]'
 check 'canal=site: 203 conta só o pedido do site (1 pedido, R$ 50)' "$(row_of "$J" 203 total_pedidos)|$(row_of "$J" 203 total_gasto)" '1|50'
 check 'canal=site: 202 é atacado (12 peças num pedido)' "$(row_of "$J" 202 atacado)" '1'
-check 'canal=site: totais.receita = 350' "$(tot_of "$J" receita)" '350.0'
+check 'canal=site: totais.receita = 470' "$(tot_of "$J" receita)" '470.0'
 
 J="$W/off.json"; get 'recorte=lista&canal=off&per=200' "$J"
-check 'canal=off -> [201, 203]' "$(ids_of "$J")" '[201, 203]'
+check 'canal=off -> [201, 203, 206]' "$(ids_of "$J")" '[201, 203, 206]'
 check 'canal=off: 201 tem 2 pedidos, R$ 1200, atacado' "$(row_of "$J" 201 total_pedidos)|$(row_of "$J" 201 total_gasto)|$(row_of "$J" 201 atacado)" '2|1200|1'
 check 'canal=off: 203 conta só o pedido da loja (1 pedido, R$ 80)' "$(row_of "$J" 203 total_pedidos)|$(row_of "$J" 203 total_gasto)" '1|80'
 check 'canal=off: 204 (cancelado) fica fora' "$(grep -c '"cliente_id":204' "$J" || true)" '0'
@@ -132,9 +144,23 @@ check 'pedidos_de=203 sem canal -> histórico completo (Sugestões/Leads)' "$(n_
 
 # --- mapa por canal ---------------------------------------------------------------------
 cli_tt() { python3 -c "import json; d=json.load(open('$1')); print([l['clientes'] for l in d['linhas'] if l['chave']=='TT'])"; }
-J="$W/loc_off.json"; get 'locais=1&canal=off' "$J";   check 'locais canal=off: TT = 2 clientes (201, 203)' "$(cli_tt "$J")" '[2]'
-J="$W/loc_site.json"; get 'locais=1&canal=site' "$J"; check 'locais canal=site: TT = 2 clientes (202, 203)' "$(cli_tt "$J")" '[2]'
-J="$W/loc.json"; get 'locais=1' "$J";                  check 'locais sem canal: TT = 3 clientes' "$(cli_tt "$J")" '[3]'
+J="$W/loc_off.json"; get 'locais=1&canal=off' "$J";   check 'locais canal=off: TT = 3 clientes (201, 203, 206)' "$(cli_tt "$J")" '[3]'
+J="$W/loc_site.json"; get 'locais=1&canal=site' "$J"; check 'locais canal=site: TT = 3 clientes (202, 203, 205)' "$(cli_tt "$J")" '[3]'
+J="$W/loc.json"; get 'locais=1' "$J";                  check 'locais sem canal: TT = 5 clientes' "$(cli_tt "$J")" '[5]'
+
+# --- Plano 253b: Sugestões/Leads com o mesmo site↔off ----------------------------------
+J="$W/sug_site.json"; get 'recorte=sugestoes&faixa=todas&canal=site&per=200' "$J"
+check 'sugestões canal=site -> [205] (comprou no site e sumiu)' "$(ids_of "$J")" '[205]'
+J="$W/sug_off.json"; get 'recorte=sugestoes&faixa=todas&canal=off&per=200' "$J"
+check 'sugestões canal=off -> [206]' "$(ids_of "$J")" '[206]'
+J="$W/sug_todos.json"; get 'recorte=sugestoes&faixa=todas&per=200' "$J"
+check 'sugestões sem canal -> [205, 206] (compatibilidade)' "$(ids_of "$J")" '[205, 206]'
+J="$W/leads_site.json"; get 'recorte=leads&grupo=todos&canal=site&per=200' "$J"
+check 'leads canal=site -> [207, 208] (cadastro-puro mora no site)' "$(ids_of "$J")" '[207, 208]'
+J="$W/leads_off.json"; get 'recorte=leads&grupo=todos&canal=off&per=200' "$J"
+check 'leads canal=off -> [204] (só pedido bling cancelado)' "$(ids_of "$J")" '[204]'
+J="$W/leads_todos.json"; get 'recorte=leads&grupo=todos&per=200' "$J"
+check 'leads sem canal -> [204, 207, 208]' "$(ids_of "$J")" '[204, 207, 208]'
 
 if [ "$falhas" -gt 0 ]; then
   echo "test-clientes-canal: $falhas FALHA(S)"; exit 1

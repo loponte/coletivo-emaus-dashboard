@@ -266,7 +266,9 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
      tem efeito, mesmo padrão "sub-filtro só aparece com o OFF ligado" da UI). */
   $letraContato = strtoupper((string)($_GET['letra'] ?? ''));
   $letraContato = preg_match('/^[A-Z]$/', $letraContato) ? $letraContato : null;
-  $canalContato = (($_GET['canal'] ?? '') === 'off') ? 'off' : 'todos';
+  /* Plano 253b (operador, 31/08): Sugestões/Leads ganham o MESMO site↔off exclusivo da aba
+     Clientes & Vendas — o front manda sempre site ou off; `todos` fica para compatibilidade. */
+  $canalContato = in_array($_GET['canal'] ?? '', ['off', 'site'], true) ? $_GET['canal'] : 'todos';
   $vendedorContato = trim((string)($_GET['vendedor'] ?? ''));
   $vendedorContato = $vendedorContato !== '' ? $vendedorContato : null;
 
@@ -328,6 +330,10 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
       if ($vendedorContato !== null) { $exists .= ' AND pc.vendedor = :vendedorC'; $bind[':vendedorC'] = $vendedorContato; }
       $exists .= ')';
       $whereContato[] = $exists;
+    } elseif ($canalContato === 'site') {
+      /* Plano 253b — mesmo idioma de Clientes & Vendas: quem comprou nos DOIS canais
+         aparece nos dois (compra válida no site, independente de também ter OFF). */
+      $whereContato[] = "EXISTS (SELECT 1 FROM pedidos pc WHERE pc.cliente_id = base.cliente_id AND pc.origem != 'bling' AND pc.cancelado = 0)";
     }
     $whereContato[] = clientes_nao_internos_sql('base');
     $cte .= ' WHERE ' . implode(' AND ', $whereContato) . ' ';
@@ -384,6 +390,11 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
       if ($vendedorContato !== null) { $exists .= ' AND pc.vendedor = :vendedorC'; $bind[':vendedorC'] = $vendedorContato; }
       $exists .= ')';
       $whereContato[] = $exists;
+    } elseif ($canalContato === 'site') {
+      /* Plano 253b — em Leads o `site` é o COMPLEMENTO do off (nenhum pedido bling), e não
+         "tem pedido do site": o lead de cadastro-puro não tem pedido NENHUM e sumiria dos
+         dois lados. Site = ninguém da loja física encostou; é onde o cadastro-puro mora. */
+      $whereContato[] = "NOT EXISTS (SELECT 1 FROM pedidos pc WHERE pc.cliente_id = base.cliente_id AND pc.origem = 'bling')";
     }
     $whereContato[] = clientes_nao_internos_sql('base');
     if ($whereContato) $cte .= ' WHERE ' . implode(' AND ', $whereContato) . ' ';
