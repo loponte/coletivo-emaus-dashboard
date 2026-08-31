@@ -1,79 +1,196 @@
 <?php
-/* inc/financeiro.php — regras puras das contas do Bling (Plano 248).
-   Sem banco, sessão ou rede: os nomes diferentes dos filtros de pagar/receber ficam
-   concentrados aqui e protegidos por teste, em vez de espalhados pelo endpoint. */
+/* inc/financeiro.php — regras do espelho financeiro do Bling (Planos 248 e 251).
+   O GET da tela usa somente SQLite; rede fica no sync e nas ações explícitas. */
 declare(strict_types=1);
 
-const FINANCEIRO_SITUACOES = [
-  1 => 'Em aberto',
-  2 => 'Pago',
-  3 => 'Parcial',
-  4 => 'Devolvido',
-  5 => 'Cancelado',
-];
+const FINANCEIRO_SITUACOES = [1=>'Em aberto', 2=>'Pago', 3=>'Parcial', 4=>'Devolvido', 5=>'Cancelado'];
 
 function financeiro_params(string $tipo, string $de, string $ate, ?int $situacao, int $pagina): array {
   if ($tipo === 'receber') {
-    $params = [
-      'dataInicial' => $de,
-      'dataFinal' => $ate,
-      'pagina' => $pagina,
-      'limite' => 100,
-    ];
-    if ($situacao !== null) $params['situacoes[]'] = $situacao;
-    return $params;
+    // tipoFiltroData=V: sem ele o Bling filtra por EMISSÃO (default 'E' na spec, 31/08/2026) e o
+    // espelho — que remove por VENCIMENTO na janela — apagaria contas certas. Não remova.
+    $p=['dataInicial'=>$de,'dataFinal'=>$ate,'tipoFiltroData'=>'V','pagina'=>$pagina,'limite'=>100];
+    if ($situacao !== null) $p['situacoes[]']=$situacao;
+    return $p;
   }
-
-  $params = [
-    'dataVencimentoInicial' => $de,
-    'dataVencimentoFinal' => $ate,
-    'pagina' => $pagina,
-    'limite' => 100,
-  ];
-  if ($situacao !== null) $params['situacao'] = $situacao;
-  return $params;
+  $p=['dataVencimentoInicial'=>$de,'dataVencimentoFinal'=>$ate,'pagina'=>$pagina,'limite'=>100];
+  if ($situacao !== null) $p['situacao']=$situacao;
+  return $p;
 }
 
 function financeiro_normalizar(string $tipo, array $rows, callable $nomePorContato): array {
-  $situacoes = FINANCEIRO_SITUACOES;
-  if ($tipo === 'receber') $situacoes[2] = 'Recebido';
-
-  return array_map(static function (array $row) use ($tipo, $nomePorContato, $situacoes): array {
-    $contatoId = isset($row['contato']['id']) ? (int)$row['contato']['id'] : null;
-    $nome = trim((string)($row['contato']['nome'] ?? ''));
-    if ($nome === '' && $contatoId !== null && $contatoId > 0) {
-      $resolvido = $nomePorContato($contatoId);
-      $nome = $resolvido === null ? '' : trim((string)$resolvido);
-    }
-    $situacao = (int)($row['situacao'] ?? 0);
-
-    return [
-      'id' => (int)($row['id'] ?? 0),
-      'vencimento' => $row['vencimento'] ?? null,
-      'emissao' => $row['dataEmissao'] ?? null,
-      'valor' => (float)($row['valor'] ?? 0),
-      'situacao' => $situacao,
-      'situacao_rotulo' => $situacoes[$situacao] ?? 'Desconhecido',
-      'nome' => $nome !== '' ? $nome : null,
-      'documento' => $tipo === 'receber' ? ($row['origem']['numero'] ?? null) : null,
-      'contato_id' => $contatoId,
-      'url' => $tipo === 'receber' ? ($row['origem']['url'] ?? null) : null,
-    ];
-  }, $rows);
+  $sit=FINANCEIRO_SITUACOES; if ($tipo==='receber') $sit[2]='Recebido';
+  return array_map(static function(array $r) use($tipo,$nomePorContato,$sit): array {
+    $cid=isset($r['contato']['id'])?(int)$r['contato']['id']:null;
+    $nome=trim((string)($r['contato']['nome']??''));
+    if ($nome==='' && $cid) $nome=trim((string)($nomePorContato($cid)??''));
+    $s=(int)($r['situacao']??0);
+    return ['id'=>(int)($r['id']??0),'vencimento'=>$r['vencimento']??null,
+      'emissao'=>$r['dataEmissao']??null,'valor'=>(float)($r['valor']??0),'situacao'=>$s,
+      'situacao_rotulo'=>$sit[$s]??'Desconhecido','nome'=>$nome?:null,
+      'documento'=>$tipo==='receber'?($r['origem']['numero']??null):null,'contato_id'=>$cid,
+      'url'=>$tipo==='receber'?($r['origem']['url']??null):null];
+  },$rows);
 }
 
-function financeiro_totais(array $rowsNormalizadas): array {
-  $totais = ['em_aberto' => 0.0, 'pago' => 0.0, 'n' => count($rowsNormalizadas)];
-  foreach ($rowsNormalizadas as $row) {
-    if (($row['situacao'] ?? null) === 1) $totais['em_aberto'] += (float)($row['valor'] ?? 0);
-    if (($row['situacao'] ?? null) === 2) $totais['pago'] += (float)($row['valor'] ?? 0);
-  }
-  return $totais;
+function financeiro_totais(array $rows): array {
+  $t=['em_aberto'=>0.0,'pago'=>0.0,'n'=>count($rows)];
+  foreach($rows as $r){if(($r['situacao']??null)===1)$t['em_aberto']+=(float)($r['valor']??0);
+    if(($r['situacao']??null)===2)$t['pago']+=(float)($r['valor']??0);}
+  return $t;
 }
 
 function financeiro_periodo_padrao(string $hoje): array {
-  $data = DateTimeImmutable::createFromFormat('!Y-m-d', $hoje);
-  if (!$data) return ['', ''];
-  return [$data->modify('first day of this month')->format('Y-m-d'),
-          $data->modify('last day of this month')->format('Y-m-d')];
+  $d=DateTimeImmutable::createFromFormat('!Y-m-d',$hoje); if(!$d)return['',''];
+  return[$d->modify('first day of this month')->format('Y-m-d'),$d->modify('last day of this month')->format('Y-m-d')];
 }
+
+function financeiro_janela_padrao(string $hoje): array {
+  $d=DateTimeImmutable::createFromFormat('!Y-m-d',$hoje); if(!$d)return['',''];
+  return[$d->modify('first day of previous month')->format('Y-m-d'),$d->modify('last day of next month')->format('Y-m-d')];
+}
+
+function financeiro_taxa(float $valor, ?array $forma): array {
+  $taxas=is_array($forma['taxas']??null)?$forma['taxas']:[];
+  $aliquota=(float)($taxas['aliquota']??0); $fixa=(float)($taxas['valor']??0);
+  $taxa=floor(($valor*$aliquota/100+$fixa)*100+0.5)/100;
+  $liquido=floor(($valor-$taxa)*100+0.5)/100;
+  return[$taxa,$liquido];
+}
+
+/* Plano 251 — referências completas, aquecidas apenas por POST sync/incluir. */
+/* taxas{aliquota,valor,prazo} de UMA forma, cache de 24 h por id (bling_cache 'fin_forma:<id>').
+   Chamada só para as formas que aparecem nas contas da janela — poucas. */
+function financeiro_forma_taxas(int $id): array {
+  if ($id<=0) return [];
+  $r=bling_cache_lembrar("fin_forma:$id",86400,function() use($id):array{
+    $d=bling_get("/formas-pagamentos/$id",[],10);
+    if ($d===null) return [];                       // falha de rede: não grava (lembrar devolve o anterior)
+    return ['taxas'=>is_array($d['taxas']??null)?$d['taxas']:new stdClass()];   // objeto vazio = "sem taxa", e grava
+  });
+  $t=$r['taxas']??[]; return is_array($t)?$t:[];
+}
+
+function financeiro_refs(bool $forcar=false): array {
+  $ttl=$forcar?0:86400;
+  /* Só a LISTA (id, descrição). A taxa mora no DETALHE de cada forma e é buscada sob demanda
+     por financeiro_forma_taxas() — buscar as 45 de uma vez custava ~40 s no 1º sync. */
+  $formas=bling_cache_lembrar('fin_formas',$ttl,fn():array=>array_values(array_filter(array_map(
+    fn($r)=>['id'=>(int)($r['id']??0),'descricao'=>(string)($r['descricao']??'')],
+    bling_get('/formas-pagamentos',['situacao'=>1],10)??[]),fn($f)=>$f['id']>0)));
+  $categorias=bling_cache_lembrar('fin_categorias',$ttl,function():array{
+    $out=[];for($p=1;$p<=5;$p++){$rows=bling_get('/categorias/receitas-despesas',['tipo'=>0,'situacao'=>1,'pagina'=>$p,'limite'=>100],10)??[];
+      foreach($rows as $r)$out[]=['id'=>(int)($r['id']??0),'descricao'=>(string)($r['descricao']??$r['nome']??''),'tipo'=>(int)($r['tipo']??0)];
+      if(count($rows)<100)break;usleep(350000);}return$out;
+  });
+  $portadores=bling_cache_lembrar('fin_portadores',$ttl,fn():array=>array_map(
+    fn($r)=>['id'=>(int)($r['id']??0),'descricao'=>(string)($r['descricao']??$r['nome']??'')],
+    bling_get('/contas-contabeis',['situacoes[]'=>1],10)??[]));
+  return['formas'=>$formas,'categorias'=>$categorias,'portadores'=>$portadores];
+}
+
+/* Leitura local usada pelo GET: jamais tenta preencher cache pela rede. */
+function financeiro_refs_cache(PDO $pdo): array {
+  $out=['formas'=>[],'categorias'=>[],'portadores'=>[]];
+  $map=['fin_formas'=>'formas','fin_categorias'=>'categorias','fin_portadores'=>'portadores'];
+  $st=$pdo->prepare('SELECT json FROM bling_cache WHERE chave=?');
+  foreach($map as $ch=>$dest){$st->execute([$ch]);$v=json_decode((string)($st->fetchColumn()?:'[]'),true);if(is_array($v))$out[$dest]=$v;}
+  return$out;
+}
+
+function financeiro_linha(string $tipo,array $r,array $formasPorId,?string $nomeCache):array{
+  $cid=(int)($r['contato']['id']??0);$fid=(int)($r['formaPagamento']['id']??0);$valor=(float)($r['valor']??0);
+  $sit=$r['situacao']??0;if(is_array($sit))$sit=$sit['id']??0;
+  $nome=$tipo==='receber'?trim((string)($r['contato']['nome']??'')):trim((string)($nomeCache??$r['contato']['nome']??''));
+  [$taxa,$liq]=$tipo==='receber'?financeiro_taxa($valor,$formasPorId[$fid]??null):[null,null];
+  return['tipo'=>$tipo,'id'=>(int)($r['id']??0),'contato_id'=>$cid?:null,'contato_nome'=>$nome?:null,
+    'contato_documento'=>$r['contato']['numeroDocumento']??null,'historico'=>null,'numero_documento'=>null,
+    'vencimento'=>(string)($r['vencimento']??''),'emissao'=>$r['dataEmissao']??null,'competencia'=>null,
+    'valor'=>$valor,'saldo'=>null,'situacao'=>(int)$sit,'forma_pagamento_id'=>$fid?:null,
+    'portador_id'=>isset($r['portador']['id'])?(int)$r['portador']['id']:null,
+    'categoria_id'=>isset($r['categoria']['id'])?(int)$r['categoria']['id']:null,
+    'origem_numero'=>$r['origem']['numero']??null,'origem_url'=>$r['origem']['url']??null,
+    'taxa'=>$taxa,'liquido'=>$liq,'detalhe_em'=>null];
+}
+
+function financeiro_aplicar_detalhe(array $l,array $d):array{
+  $l['historico']=$d['historico']??$l['historico']??null;$l['numero_documento']=$d['numeroDocumento']??$l['numero_documento']??null;
+  $l['emissao']=$d['dataEmissao']??$l['emissao']??null;$l['competencia']=$d['competencia']??$l['competencia']??null;
+  $l['saldo']=isset($d['saldo'])?(float)$d['saldo']:($l['saldo']??null);
+  $l['portador_id']=isset($d['portador']['id'])?(int)$d['portador']['id']:($l['portador_id']??null);
+  $l['categoria_id']=isset($d['categoria']['id'])?(int)$d['categoria']['id']:($l['categoria_id']??null);
+  $l['detalhe_em']=date('c');return$l;
+}
+
+function financeiro_espelho_upsert(PDO $pdo,array $l,?string $visto=null):void{
+  $cols=['tipo','id','contato_id','contato_nome','contato_documento','historico','numero_documento','vencimento','emissao','competencia','valor','saldo','situacao','forma_pagamento_id','portador_id','categoria_id','origem_numero','origem_url','taxa','liquido','detalhe_em','visto_em','atualizado_em'];
+  $agora=date('c');$l['visto_em']=$visto??$agora;$l['atualizado_em']=$agora;$vals=[];foreach($cols as $c)$vals[]=$l[$c]??null;
+  $upd=implode(',',array_map(fn($c)=>"$c=excluded.$c",array_slice($cols,2)));
+  $pdo->prepare('INSERT INTO bling_contas('.implode(',',$cols).') VALUES('.implode(',',array_fill(0,count($cols),'?')).') ON CONFLICT(tipo,id) DO UPDATE SET '.$upd)->execute($vals);
+}
+
+function financeiro_listar(PDO $pdo,string $tipo,array $f):array{
+  $w=['tipo=?','vencimento BETWEEN ? AND ?'];$v=[$tipo,$f['de'],$f['ate']];
+  $q=trim((string)($f['q']??''));if($q!==''){$like='%'.strtr($q,['\\'=>'\\\\','%'=>'\\%','_'=>'\\_']).'%';
+    $w[]="(contato_nome LIKE ? ESCAPE '\\' OR historico LIKE ? ESCAPE '\\' OR numero_documento LIKE ? ESCAPE '\\' OR origem_numero LIKE ? ESCAPE '\\')";array_push($v,$like,$like,$like,$like);}
+  $sit=(string)($f['situacao']??'');if($sit==='atrasada'){$w[]='situacao=1 AND vencimento<?';$v[]=$f['hoje']??date('Y-m-d');}
+  elseif(in_array($sit,['1','2'],true)){$w[]='situacao=?';$v[]=(int)$sit;}
+  foreach(['categoria'=>'categoria_id','forma'=>'forma_pagamento_id'] as $k=>$c)if((int)($f[$k]??0)>0){$w[]="$c=?";$v[]=(int)$f[$k];}
+  $where=implode(' AND ',$w);$per=(int)$f['per'];$off=((int)$f['pagina']-1)*$per;
+  $st=$pdo->prepare("SELECT * FROM bling_contas WHERE $where ORDER BY vencimento,id LIMIT ? OFFSET ?");
+  $st->execute([...$v,$per,$off]);$rows=$st->fetchAll();$rot=FINANCEIRO_SITUACOES;if($tipo==='receber')$rot[2]='Recebido';
+  foreach($rows as &$r){foreach(['id','contato_id','situacao','forma_pagamento_id','portador_id','categoria_id'] as $c)$r[$c]=$r[$c]===null?null:(int)$r[$c];
+    foreach(['valor','saldo','taxa','liquido'] as $c)$r[$c]=$r[$c]===null?null:(float)$r[$c];$r['situacao_rotulo']=$rot[$r['situacao']]??'Desconhecido';$r['nome']=$r['contato_nome'];$r['documento']=$r['numero_documento']??$r['origem_numero'];$r['url']=$r['origem_url'];}
+  $tot=$pdo->prepare("SELECT COUNT(*) n,COALESCE(SUM(valor),0) valor,COALESCE(SUM(taxa),0) taxa,COALESCE(SUM(liquido),0) liquido,COALESCE(SUM(CASE WHEN situacao=1 THEN valor ELSE 0 END),0) em_aberto,COALESCE(SUM(CASE WHEN situacao=2 THEN valor ELSE 0 END),0) pago FROM bling_contas WHERE $where");
+  $tot->execute($v);$t=$tot->fetch();$t['n']=(int)$t['n'];foreach(['valor','taxa','liquido','em_aberto','pago'] as $c)$t[$c]=(float)$t[$c];
+  return['rows'=>$rows,'totais'=>$t];
+}
+
+function _fin_data($v):bool{$d=DateTime::createFromFormat('!Y-m-d',(string)$v);return$d!==false&&$d->format('Y-m-d')===(string)$v;}
+function _fin_centavos($v):int{$s=preg_replace('/\s+/','',(string)$v);if(str_contains($s,','))$s=str_replace(',','.',str_replace('.','',$s));elseif(preg_match('/^-?\d{1,3}(\.\d{3})+$/',$s))$s=str_replace('.','',$s);return is_numeric($s)?(int)floor((float)$s*100+0.5):0;}
+function _fin_erro(string $campo,string $msg):array{return[400,['ok'=>false,'campo'=>$campo,'message'=>$msg]];}
+
+function financeiro_incluir(PDO $pdo,array $u,array $b):array{
+  $ch=trim((string)($b['chave']??''));if(!preg_match('/^[A-Za-z0-9-]{16,80}$/',$ch))return _fin_erro('chave','Chave inválida.');
+  $cache='fin_incluir:'.$ch;$st=$pdo->prepare('SELECT json,atualizado_em FROM bling_cache WHERE chave=?');$st->execute([$cache]);$ant=$st->fetch();
+  if($ant&&(int)$ant['atualizado_em']>=time()-86400){$r=json_decode((string)$ant['json'],true)?:[];if(!empty($r['processando']))return[409,['ok'=>false,'message'=>'Esta conta já está sendo salva.']];$r['repetido']=true;return[200,$r];}
+  if($ant)$pdo->prepare('DELETE FROM bling_cache WHERE chave=?')->execute([$cache]);
+  $cid=(int)($b['contato_id']??0);$vc=_fin_centavos($b['valor']??0);if($cid<=0)return _fin_erro('contato_id','Escolha um fornecedor.');if($vc<=0)return _fin_erro('valor','Informe um valor maior que zero.');
+  foreach(['emissao','competencia','vencimento'] as $c)if(!_fin_data($b[$c]??''))return _fin_erro($c,'Informe uma data válida.');
+  $hist=trim((string)($b['historico']??''));$doc=trim((string)($b['numero_documento']??''));if(mb_strlen($hist)>2000)return _fin_erro('historico','Use no máximo 2000 caracteres.');if(mb_strlen($doc)>60)return _fin_erro('numero_documento','Use no máximo 60 caracteres.');
+  $refs=financeiro_refs();$ids=fn($a)=>array_map('intval',array_column($a,'id'));$fid=(int)($b['forma_id']??0);$pid=(int)($b['portador_id']??0);$cat=(int)($b['categoria_id']??0);
+  if($fid&&!in_array($fid,$ids($refs['formas']),true))return _fin_erro('forma_id','Escolha uma forma válida.');if($pid&&!in_array($pid,$ids($refs['portadores']),true))return _fin_erro('portador_id','Escolha uma conta financeira válida.');if($cat&&!in_array($cat,$ids($refs['categorias']),true))return _fin_erro('categoria_id','Escolha uma categoria válida.');
+  $baixa=!empty($b['dar_baixa']);if($baixa&&(!$pid||!$cat))return _fin_erro(!$pid?'portador_id':'categoria_id','Conta financeira e categoria são obrigatórias para dar baixa.');
+  /* `incerto` = o POST anterior desta chave não teve resposta (rede/timeout) e o Bling PODE ter
+     criado a conta. Antes de POSTar de novo, procura conta desse fornecedor emitida nesse dia com
+     o mesmo valor e vencimento e ADOTA — sem isto, timeout + "tentar de novo" = conta em dobro. */
+  $incerto=is_array($ant)&&!empty(json_decode((string)$ant['json'],true)['incerto']);
+  $claim=$pdo->prepare('INSERT OR IGNORE INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?)');$claim->execute([$cache,'{"processando":true}',time()]);
+  if(!$claim->rowCount())return[409,['ok'=>false,'message'=>'Esta conta já está sendo salva.']];
+  try{
+  $body=['situacao'=>1,'vencimento'=>$b['vencimento'],'vencimentoOriginal'=>$b['vencimento'],'valor'=>$vc/100,'contato'=>['id'=>$cid],'dataEmissao'=>$b['emissao'],'competencia'=>$b['competencia'],'historico'=>$hist];
+  if($doc!=='')$body['numeroDocumento']=$doc;if($fid)$body['formaPagamento']=['id'=>$fid];if($pid)$body['portador']=['id'=>$pid];if($cat)$body['categoria']=['id'=>$cat];
+  $id=0;
+  if($incerto){foreach(bling_get('/contas/pagar',['idContato'=>$cid,'dataEmissaoInicial'=>$b['emissao'],'dataEmissaoFinal'=>$b['emissao'],'limite'=>100],10)??[] as $c){
+    if(abs((float)($c['valor']??-1)-$vc/100)<0.005&&(string)($c['vencimento']??'')===(string)$b['vencimento']){$id=(int)($c['id']??0);break;}}}
+  if(!$id){$rp=bling_post('/contas/pagar',$body);$id=(int)($rp['data']['id']??0);
+    if(!$id){$semResposta=(int)($rp['status']??0)===0;
+      if($semResposta)$pdo->prepare('UPDATE bling_cache SET json=?,atualizado_em=? WHERE chave=?')->execute(['{"incerto":true}',time(),$cache]);
+      else $pdo->prepare('DELETE FROM bling_cache WHERE chave=?')->execute([$cache]);
+      return[502,['ok'=>false,'message'=>$semResposta?'O Bling não respondeu a tempo. Tente de novo: se a conta já tiver entrado, ela será reaproveitada.':($rp['erro']??'Não foi possível incluir a conta.')]];}}
+  $baixada=false;$aviso=null;if($baixa){$rb=bling_conta_baixar('pagar',$id,['data'=>date('Y-m-d'),'usarDataVencimento'=>false,'portador'=>['id'=>$pid],'categoria'=>['id'=>$cat],'historico'=>$hist]);$baixada=in_array((int)$rb['status'],[200,201],true);if(!$baixada)$aviso='Conta criada, mas a baixa falhou: '.($rb['erro']??'Bling não respondeu.');}
+  $det=bling_conta_detalhe('pagar',$id)??($body+['id'=>$id]);$det['id']=$id;$det['valor']=$det['valor']??$vc/100;$det['vencimento']=$det['vencimento']??$b['vencimento'];$det['situacao']=$det['situacao']??($baixada?2:1);$det['contato']=$det['contato']??['id'=>$cid];
+  $linha=financeiro_aplicar_detalhe(financeiro_linha('pagar',$det,[],trim((string)($b['contato_nome']??''))?:null),$det);financeiro_espelho_upsert($pdo,$linha);
+  $nome=trim((string)($b['contato_nome']??''));if($nome!=='')$pdo->prepare('INSERT INTO bling_contatos(id,nome,atualizado_em) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET nome=excluded.nome,atualizado_em=excluded.atualizado_em')->execute([$cid,$nome,date('c')]);
+  $res=['ok'=>true,'id'=>$id,'baixada'=>$baixada];if($aviso)$res['aviso']=$aviso;$pdo->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?) ON CONFLICT(chave) DO UPDATE SET json=excluded.json,atualizado_em=excluded.atualizado_em')->execute([$cache,json_encode($res,JSON_UNESCAPED_UNICODE),time()]);
+  audit('financeiro_incluiu',$u['email']??null,"pagar id=$id valor=".($vc/100).' baixa='.($baixada?'sim':'nao'));return[200,$res];
+  }catch(Throwable $e){$pdo->prepare('DELETE FROM bling_cache WHERE chave=?')->execute([$cache]);throw $e;}   // libera o claim para o retry
+}
+
+function financeiro_buscar_contatos(PDO $pdo,string $q):array{
+  $q=trim($q);if($q==='')return[];$like='%'.strtr($q,['\\'=>'\\\\','%'=>'\\%','_'=>'\\_']).'%';$st=$pdo->prepare("SELECT id,nome FROM bling_contatos WHERE nome LIKE ? ESCAPE '\\' ORDER BY nome LIMIT 10");$st->execute([$like]);$out=[];foreach($st as $r)$out[(string)$r['id']]=['id'=>(int)$r['id'],'nome'=>$r['nome']];
+  if(mb_strlen($q)>=3){$rows=bling_get('/contatos',['pesquisa'=>$q,'limite'=>10],5)??[];$up=$pdo->prepare('INSERT INTO bling_contatos(id,nome,atualizado_em) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET nome=excluded.nome,atualizado_em=excluded.atualizado_em');foreach($rows as $r){$id=(int)($r['id']??0);$nome=trim((string)($r['nome']??''));if(!$id||$nome==='')continue;$out[(string)$id]=['id'=>$id,'nome'=>$nome,'numeroDocumento'=>$r['numeroDocumento']??null];$up->execute([$id,$nome,date('c')]);}}
+  return array_slice(array_values($out),0,10);
+}
+
+require_once __DIR__.'/financeiro_sync.php';

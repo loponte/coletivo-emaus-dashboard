@@ -112,28 +112,16 @@ function cadastro_validar(array $b): array {
   return $out;
 }
 
-function _cad_cache(string $chave, callable $carregar, bool $forcar): array {
-  $pdo = db(); $st = $pdo->prepare('SELECT json,atualizado_em FROM bling_cache WHERE chave=?');
-  $st->execute([$chave]); $row = $st->fetch();
-  $anterior = $row ? json_decode((string)$row['json'], true) : [];
-  if (!$forcar && $row && (int)$row['atualizado_em'] >= time() - 21600 && is_array($anterior)) return $anterior;
-  $v = $carregar(); if (!is_array($v)) $v = [];
-  // Falha transitória não envenena o cache por seis horas; usa o último valor conhecido.
-  if (!$v) return is_array($anterior) ? $anterior : [];
-  $pdo->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?) ON CONFLICT(chave) DO UPDATE SET json=excluded.json,atualizado_em=excluded.atualizado_em')
-      ->execute([$chave, json_encode($v, JSON_UNESCAPED_UNICODE), time()]);
-  return $v;
-}
-
 function cadastro_ref(bool $forcar = false): array {
-  $vendedores = _cad_cache('vendedores', fn() => array_map(fn($r) => ['id'=>(int)$r['id'],'nome'=>(string)($r['nome'] ?? '')], bling_get('/vendedores', ['situacaoContato'=>'A'], 10) ?? []), $forcar);   // nome do parâmetro conferido na spec OpenAPI (28/08/2026)
-  $formas = _cad_cache('formas', fn() => array_map(fn($r) => ['id'=>(int)$r['id'],'descricao'=>(string)($r['descricao'] ?? '')], bling_get('/formas-pagamentos', ['situacao'=>1], 10) ?? []), $forcar);
-  $situacoes = _cad_cache('situacoes', function () {
+  $ttl = $forcar ? 0 : 21600;
+  $vendedores = bling_cache_lembrar('vendedores', $ttl, fn() => array_map(fn($r) => ['id'=>(int)$r['id'],'nome'=>(string)($r['nome'] ?? '')], bling_get('/vendedores', ['situacaoContato'=>'A'], 10) ?? []));   // nome do parâmetro conferido na spec OpenAPI (28/08/2026)
+  $formas = bling_cache_lembrar('formas', $ttl, fn() => array_map(fn($r) => ['id'=>(int)$r['id'],'descricao'=>(string)($r['descricao'] ?? '')], bling_get('/formas-pagamentos', ['situacao'=>1], 10) ?? []));
+  $situacoes = bling_cache_lembrar('situacoes', $ttl, function () {
     $mods = bling_get('/situacoes/modulos', [], 10) ?? [];
     $mid = 0; foreach ($mods as $m) if (strcasecmp((string)($m['nome'] ?? $m['descricao'] ?? ''), 'Vendas') === 0) { $mid = (int)$m['id']; break; }
     if (!$mid) return [];
     return array_map(fn($r) => ['id'=>(int)$r['id'],'nome'=>(string)($r['nome'] ?? $r['descricao'] ?? '')], bling_get("/situacoes/modulos/$mid", [], 10) ?? []);
-  }, $forcar);
+  });
   return ['vendedores'=>$vendedores, 'formas'=>$formas, 'situacoes'=>$situacoes,
           'loja_id'=>(int)($GLOBALS['CFG']['BLING_LOJA_ID'] ?? 0)];
 }

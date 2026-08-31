@@ -155,6 +155,22 @@ function bling_post(string $path, array $body, int $timeout = 10): array {
   return ['status' => $st, 'data' => null, 'erro' => $erro];
 }
 
+/* Planos 250 e 251 — cache genérico das referências do Bling. Falha transitória
+   devolve o último valor conhecido e nunca substitui conteúdo útil por vazio. */
+function bling_cache_lembrar(string $chave, int $ttl, callable $carregar): array {
+  $pdo = db();
+  $st = $pdo->prepare('SELECT json,atualizado_em FROM bling_cache WHERE chave=?');
+  $st->execute([$chave]); $row = $st->fetch();
+  $anterior = $row ? json_decode((string)$row['json'], true) : [];
+  if ($ttl > 0 && $row && (int)$row['atualizado_em'] >= time() - $ttl && is_array($anterior)) return $anterior;
+  $valor = $carregar();
+  if (!is_array($valor) || !$valor) return is_array($anterior) ? $anterior : [];
+  $pdo->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?)
+    ON CONFLICT(chave) DO UPDATE SET json=excluded.json,atualizado_em=excluded.atualizado_em')
+    ->execute([$chave, json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), time()]);
+  return $valor;
+}
+
 /* Plano 250 — http_build_query gera `codigos[0]=…&codigos[1]=…`; conferido contra o Bling REAL em
    28/08/2026 (GET /produtos?codigos%5B0%5D=F8NR86J5P-gg → 200 com o produto). */
 function bling_produtos_por_codigos(array $codigos): array {
@@ -180,6 +196,14 @@ function bling_contas(string $tipo, array $params = []): ?array {
 function bling_conta_detalhe(string $tipo, int $id): ?array {
   if (!in_array($tipo, ['pagar', 'receber'], true) || $id <= 0) return null;
   return bling_get("/contas/$tipo/$id", [], 10);
+}
+
+/* Plano 251 — baixa usa o POST já protegido e testado no Plano 250. */
+function bling_conta_baixar(string $tipo, int $id, array $body): array {
+  if (!in_array($tipo, ['pagar', 'receber'], true) || $id <= 0) {
+    return ['status'=>0, 'data'=>null, 'erro'=>'Conta inválida.'];
+  }
+  return bling_post("/contas/$tipo/$id/baixar", $body);
 }
 
 function bling_contato(int $id): ?array {

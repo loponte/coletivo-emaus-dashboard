@@ -146,6 +146,8 @@ jobs:
           bash deploy/test-clientes-contato.sh
           bash deploy/test-clientes-compradores.sh
           bash deploy/test-contatos-remover.sh
+          # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
+          bash deploy/test-financeiro-espelho.sh
           bash deploy/test-financeiro-acesso.sh
           bash deploy/test-avanco-automatico.sh
           bash deploy/test-ficha-uma-pagina.sh
