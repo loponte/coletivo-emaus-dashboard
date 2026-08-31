@@ -98,6 +98,16 @@ function bling_ultimo_status(): int { return (int)($GLOBALS['__bling_ultimo_stat
 
 /* GET tolerante: devolve o `data` da resposta ou null. $GLOBALS['BLING_GET_STUB'] troca a
    rede por uma função nos testes — sem ela não há como provar o caminho "detalhe falhou". */
+/* Teto do Bling: 3 req/s (developer.bling.com.br/limites). Espaçamento mínimo entre chamadas
+   REAIS deste processo — os laços do sync não precisam de usleep próprio. O stub dos testes
+   não passa por aqui. */
+function _bling_throttle(): void {
+  static $ultimo = 0.0;
+  $d = microtime(true) - $ultimo;
+  if ($d < 0.34) usleep((int)((0.34 - $d) * 1000000));
+  $ultimo = microtime(true);
+}
+
 function bling_get(string $path, array $params = [], int $timeout = 3): ?array {
   $GLOBALS['__bling_ultimo_status'] = 0;
   if (isset($GLOBALS['BLING_GET_STUB'])) {
@@ -106,6 +116,7 @@ function bling_get(string $path, array $params = [], int $timeout = 3): ?array {
   }
   $tok = _bling_access_token();
   if ($tok === null) return null;
+  _bling_throttle();
   $url = bling_api_base() . '/' . ltrim($path, '/') . ($params ? '?' . http_build_query($params) : '');
   $ch = curl_init($url);
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => $timeout,
@@ -128,6 +139,7 @@ function bling_post(string $path, array $body, int $timeout = 10): array {
   }
   $tok = _bling_access_token();
   if ($tok === null) return ['status' => 0, 'data' => null, 'erro' => 'Token do Bling indisponível.'];
+  _bling_throttle();
   $ch = curl_init(bling_api_base() . '/' . ltrim($path, '/'));
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
     CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
@@ -155,6 +167,22 @@ function bling_post(string $path, array $body, int $timeout = 10): array {
   return ['status' => $st, 'data' => null, 'erro' => $erro];
 }
 
+/* Planos 250 e 251 — cache genérico das referências do Bling. Falha transitória
+   devolve o último valor conhecido e nunca substitui conteúdo útil por vazio. */
+function bling_cache_lembrar(string $chave, int $ttl, callable $carregar): array {
+  $pdo = db();
+  $st = $pdo->prepare('SELECT json,atualizado_em FROM bling_cache WHERE chave=?');
+  $st->execute([$chave]); $row = $st->fetch();
+  $anterior = $row ? json_decode((string)$row['json'], true) : [];
+  if ($ttl > 0 && $row && (int)$row['atualizado_em'] >= time() - $ttl && is_array($anterior)) return $anterior;
+  $valor = $carregar();
+  if (!is_array($valor) || !$valor) return is_array($anterior) ? $anterior : [];
+  $pdo->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?)
+    ON CONFLICT(chave) DO UPDATE SET json=excluded.json,atualizado_em=excluded.atualizado_em')
+    ->execute([$chave, json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), time()]);
+  return $valor;
+}
+
 /* Plano 250 — http_build_query gera `codigos[0]=…&codigos[1]=…`; conferido contra o Bling REAL em
    28/08/2026 (GET /produtos?codigos%5B0%5D=F8NR86J5P-gg → 200 com o produto). */
 function bling_produtos_por_codigos(array $codigos): array {
@@ -180,6 +208,14 @@ function bling_contas(string $tipo, array $params = []): ?array {
 function bling_conta_detalhe(string $tipo, int $id): ?array {
   if (!in_array($tipo, ['pagar', 'receber'], true) || $id <= 0) return null;
   return bling_get("/contas/$tipo/$id", [], 10);
+}
+
+/* Plano 251 — baixa usa o POST já protegido e testado no Plano 250. */
+function bling_conta_baixar(string $tipo, int $id, array $body): array {
+  if (!in_array($tipo, ['pagar', 'receber'], true) || $id <= 0) {
+    return ['status'=>0, 'data'=>null, 'erro'=>'Conta inválida.'];
+  }
+  return bling_post("/contas/$tipo/$id/baixar", $body);
 }
 
 function bling_contato(int $id): ?array {

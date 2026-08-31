@@ -108,6 +108,7 @@
 
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
+  <script src="app-financeiro.js"></script>
   <script src="app-gestao.js"></script>
 </body>
 </html>

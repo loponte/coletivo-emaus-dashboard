@@ -220,6 +220,37 @@ function db_migrate(PDO $pdo, array $cfg): void {
     chave TEXT PRIMARY KEY, json TEXT NOT NULL, atualizado_em INTEGER NOT NULL
   )");
 
+  /* Plano 251 — espelho local de contas do Bling. A tela consulta somente estas
+     tabelas; chamadas lentas ao Bling ficam restritas ao POST de sincronização. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS bling_contas (
+    tipo TEXT NOT NULL, id INTEGER NOT NULL, contato_id INTEGER, contato_nome TEXT,
+    contato_documento TEXT, historico TEXT, numero_documento TEXT,
+    vencimento TEXT NOT NULL, emissao TEXT, competencia TEXT, valor REAL NOT NULL,
+    saldo REAL, situacao INTEGER NOT NULL, forma_pagamento_id INTEGER,
+    portador_id INTEGER, categoria_id INTEGER, origem_numero TEXT, origem_url TEXT,
+    taxa REAL, liquido REAL, detalhe_em TEXT, visto_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL, PRIMARY KEY (tipo,id)
+  )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bling_contas_venc ON bling_contas(tipo,vencimento)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bling_contas_nome ON bling_contas(tipo,contato_nome)");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS financeiro_sync (
+    tipo TEXT PRIMARY KEY, de TEXT, ate TEXT, pagina INTEGER NOT NULL DEFAULT 0,
+    iniciado_em TEXT, concluido_em TEXT, lock_ate INTEGER NOT NULL DEFAULT 0, lock_token TEXT, erro TEXT
+  )");
+  /* Plano 251 — idempotência DURÁVEL do "Incluir conta": nunca expira. O id do Bling é gravado
+     no instante em que o POST responde; um retry depois de exceção/timeout nunca POSTa de novo. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS financeiro_inclusoes (
+    chave         TEXT PRIMARY KEY,
+    status        TEXT NOT NULL,              -- processando | incerto | erro | ok
+    lock_ate      INTEGER NOT NULL DEFAULT 0, -- epoch; processando com lock vencido pode ser retomado
+    bling_id      INTEGER,
+    baixada       INTEGER NOT NULL DEFAULT 0,
+    resultado     TEXT,                       -- JSON devolvido (repetido na mesma chave)
+    erro          TEXT,
+    criado_em     TEXT NOT NULL, criado_por TEXT, atualizado_em TEXT NOT NULL
+  )");
+
+
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');
   if ($owner !== '') {
