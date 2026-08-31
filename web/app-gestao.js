@@ -1,4 +1,4 @@
-/* app-gestao.js — página Gestão (abas: Clientes · Vendas · Tráfego×Vendas · Produtos).
+/* app-gestao.js — páginas Gestão e Vendas (abas compartilhadas conforme a página).
    Modelo Loja Integrada: produto-PAI (tipo "atributo") tem filhos = variações (tipo
    "atributo_opcao"), cada uma com sku/estoque/ativo/preço próprios. A aba Produtos mostra o
    produto principal e expande as variações no mesmo lugar — tudo SOMENTE LEITURA (Plano 051:
@@ -9,11 +9,17 @@
 const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || window.__ROLE === 'vendedor'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja — vendedor NUNCA entra nessa lista, ver Plano 064/Current state)
 // Plano 117: as abas saíram do topo e viraram itens da sidebar (montados pelo
 // servidor em nav_script → window.__NAV). O front só precisa saber QUAL aba abrir:
-// vem de ?tab= na URL. A lista e o filtro por papel agora vivem em inc/roles.php (GESTAO_TABS).
+// vem de ?tab= na URL. Plano 252: este mapa espelha PAGINA_TABS de roles.php —
+// mudou lá, mude aqui.
 // 'processos' saiu em 2026-07-21: virou a página "Processos" (painel.php). Fora desta
 // lista, ?tab=processos cai na aba padrão — o renderProcessos continua no arquivo,
 // só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
-const GES_TABS_VALIDAS = ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos', 'financeiro'];
+const GES_PAGINA = window.__PAGE || 'gestao';
+const PAGINA_TABS = {
+  'gestao': ['clientes', 'trafego', 'produtos', 'financeiro'],
+  'vendas': ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos'],
+};
+const GES_TABS_VALIDAS = PAGINA_TABS[GES_PAGINA];
 const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
                      : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
 let GES_TAB = (() => {
@@ -434,7 +440,7 @@ async function fetchVariacoes(parentObj) {
 }
 
 async function boot() {
-  buildTopNav('gestao:' + GES_TAB);
+  buildTopNav(GES_PAGINA + ':' + GES_TAB);
   bindShellControls();
   applyTheme(currentTheme(), false);
   loadIdentity();

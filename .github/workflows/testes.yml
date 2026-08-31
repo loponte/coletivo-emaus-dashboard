@@ -149,6 +149,8 @@ jobs:
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh
           bash deploy/test-financeiro-acesso.sh
+          # Plano 252: páginas Gestão/Vendas, abas espelhadas e portões compartilhados.
+          bash deploy/test-vendas-gestao.sh
           bash deploy/test-avanco-automatico.sh
           bash deploy/test-ficha-uma-pagina.sh
           bash deploy/test-sem-roteiros.sh
