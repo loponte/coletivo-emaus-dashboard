@@ -17,11 +17,12 @@ const ROLE_LABEL = [
 // recurso => papéis que podem acessar
 const ACCESS = [
   'cadastro' => ['admin', 'loja', 'vendedor'],    // Plano 250: cliente + venda física no Bling
+  'vendas'   => ['admin', 'analitico', 'loja', 'vendedor'],  // Plano 252: operação comercial e espelhos compartilhados
   'painel'   => ['admin', 'analitico', 'loja'],   // Plano 116: produção — quem gerencia a fábrica
   'organico' => ['admin', 'analitico', 'social', 'membro'],
   'anuncios' => ['admin', 'analitico', 'social'],
   'loja'     => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // leitura (proxy) — social usa no drill-down; vendedor usa no mirror de estoque (Produtos)
-  'gestao'   => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // social vê só Tráfego×Vendas; vendedor vê só Clientes&Vendas+Produtos (filtro no front, Plano 064)
+  'gestao'   => ['admin', 'analitico', 'loja', 'social'],  // Plano 252: vendedor opera em Vendas; social vê só Tráfego×Vendas
   'ficha'    => ['admin', 'analitico', 'ficha'],
   // Relatórios escritos (faturamento, conversão, desempenho de peça). Restrito ao
   // ANALÍTICO por decisão do operador em 03/08/2026 — nasceu com 'loja' junto e ele
@@ -38,11 +39,13 @@ const ACCESS = [
   'metas'      => ['admin', 'analitico', 'loja'],
   'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
   'admin'    => ['admin'],
-  // 'membro' vê só o Orgânico (Plano 047); 'vendedor' vê só Clientes&Vendas+Produtos dentro da Gestão (Plano 064); 'ficha' vê só a Ficha Técnica (Plano 072)
+  // 'membro' vê só o Orgânico (Plano 047); no Plano 252, 'vendedor' opera Clientes,
+  // Sugestões, Leads e Produtos em Vendas; 'ficha' vê só a Ficha Técnica (Plano 072).
 ];
 
-// Sub-recursos da Gestão: o recorte que o front aplica (ROLE_GES_TABS,
-// app-gestao.js) TAMBÉM vale aqui. social = só tráfego; vendedor = clientes+produtos.
+// Plano 252: sub-recursos compartilhados por Gestão e Vendas. O recorte que o front
+// aplica (app-gestao.js) TAMBÉM vale aqui. social = só tráfego; vendedor =
+// clientes+sugestões+leads+produtos, todos pela página Vendas.
 const GESTAO_SUB = [
   'clientes' => ['admin', 'analitico', 'loja', 'vendedor'],
   // 'metas' e 'cupons' saíram no plano 159 — viraram ACCESS['metas'], porque
@@ -66,7 +69,8 @@ function gestao_sub_can(string $role, string $sub): bool {
   return in_array($role, GESTAO_SUB[$sub] ?? [], true);
 }
 
-// Plano 117: abas da Gestão, agora itens da sidebar. [chave, rótulo, ícone, papéis].
+// Plano 117: abas da Gestão, agora itens da sidebar. Plano 252: a definição e os
+// papéis servem às duas páginas, Gestão e Vendas. [chave, rótulo, ícone, papéis].
 // A lista de papéis REPRODUZ exatamente a visibilidade que o front já aplicava
 // via ROLE_GES_TABS (app-gestao.js) — este plano NÃO muda permissão, só onde o menu aparece.
 const GESTAO_TABS = [
@@ -85,28 +89,43 @@ const GESTAO_TABS = [
   ['processos', 'Processos',         'factory',     []],
 ];
 
-/** abas da Gestão visíveis para o papel, na ordem do menu */
-function gestao_tabs_for_role(string $role): array {
+// Plano 252: quais abas cada página oferece. A ordem final continua sendo a de
+// GESTAO_TABS, fonte única dos rótulos, ícones e papéis.
+const PAGINA_TABS = [
+  'gestao' => ['clientes', 'trafego', 'produtos', 'financeiro'],
+  'vendas' => ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos'],
+];
+
+/** abas da página visíveis para o papel, na ordem de GESTAO_TABS */
+function tabs_for_page_role(string $pagina, string $role): array {
   $out = [];
   foreach (GESTAO_TABS as [$k, $label, $ico, $papeis]) {
-    if (in_array($role, $papeis, true)) $out[] = [$k, $label, $ico];
+    if (in_array($k, PAGINA_TABS[$pagina] ?? [], true)
+        && in_array($role, $papeis, true)) $out[] = [$k, $label, $ico];
   }
   return $out;
+}
+
+/** compatibilidade com os consumidores anteriores ao Plano 252 */
+function gestao_tabs_for_role(string $role): array {
+  return tabs_for_page_role('gestao', $role);
 }
 
 // recurso => [arquivo, rótulo, ícone lucide]
 // ⚠️ A ORDEM aqui define só a PÁGINA INICIAL (default_page_for pega a primeira
 // permitida ao papel). A ordem do MENU vive no NAV_TREE, abaixo.
 // 2026-07-21: 'organico' passou para o topo — o operador quer cair no Tráfego/Orgânico
-// ao entrar. Papel sem Orgânico continua caindo na próxima permitida (loja → Gestão,
-// vendedor → Gestão, ficha → Ficha Técnica).
+// ao entrar. Papel sem Orgânico continua caindo na próxima permitida (loja/vendedor →
+// Cadastro pelo Plano 250, ficha → Ficha Técnica).
 const PAGE_META = [
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
   // Plano 250: depois de Anúncios para vendedor cair aqui sem mudar o início do admin.
   'cadastro' => ['cadastro.php', 'Cadastro',       'user-plus'],
+  // Plano 252: depois de Cadastro preserva a página inicial decidida no Plano 250.
+  'vendas'   => ['vendas.php',   'Vendas',         'shopping-cart'],
   // 'loja' => ['loja.php', 'Loja Integrada', 'shopping-bag'], — APOSENTADA (Plano 028): unificada na Gestão. ACCESS['loja'] fica (proxy de dados); apagar loja.php só depois dos Planos 029/030.
-  'gestao'   => ['gestao.php',   'Gestão/Vendas',  'boxes'],
+  'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
   // era "Painel Geral" (Plano 116); renomeado para Processos em 2026-07-21 — o arquivo
   // continua painel.php (links/favoritos existentes não quebram).
   // 2026-08-28 (operador): rótulo "Metas dos setores", agora dentro de Relatórios — arquivo continua painel.php.
@@ -129,6 +148,7 @@ const PAGE_META = [
 const NAV_TREE = [
   ['page',  'cadastro'], // Plano 250: primeira ação do vendedor no menu.
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios']],
+  ['page',  'vendas'],   // Plano 252: imediatamente antes de Gestão.
   ['page',  'gestao'],
   // Plano 159: grupo de APRESENTAÇÃO. Um grupo só aparece se ao menos um filho for
   // permitido — para o papel `loja`, ele aparece com só "Metas" dentro, que é o
@@ -156,6 +176,11 @@ const DATA_FILES = [
 
 function role_can(string $role, string $resource): bool {
   return in_array($role, ACCESS[$resource] ?? [], true);
+}
+
+/** Plano 252: portão comum das APIs consumidas pelas duas páginas. */
+function pode_gestao_ou_vendas(string $role): bool {
+  return role_can($role, 'gestao') || role_can($role, 'vendas');
 }
 
 /* ============ Recursos de DONO (decisão do operador, 2026-08-13) ============
