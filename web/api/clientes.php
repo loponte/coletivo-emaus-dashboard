@@ -6,7 +6,7 @@
        &dir=asc|desc&per=25&page=1
    `inativo=1` e `publico` são filtros INDEPENDENTES de `recorte` — compõem (AND)
    com qualquer forma de listagem, não são valores de `recorte` (Plano 185).
-   Papel: gestao (mesma regra de api/loja_proxy.php — leitura). Somente leitura. */
+   Plano 252: papel com Gestão OU Vendas, mais sub-recurso clientes. Somente leitura. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -14,7 +14,7 @@ header('Cache-Control: no-store');
 
 $u = current_user();
 if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
-if (!role_can($u['role'], 'gestao')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+if (!pode_gestao_ou_vendas($u['role'])) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 if (!gestao_sub_can($u['role'], 'clientes')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
 /* Plano 206 — libera o lock da sessão. O handler de arquivo do PHP segura lock

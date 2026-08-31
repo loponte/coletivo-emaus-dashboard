@@ -1,0 +1,88 @@
+<?php
+/* inc/financeiro_sync.php — polling paginado do espelho do Plano 251. Sem HTTP.
+
+   Garantias (revisão de 31/08/2026):
+   - lock por tipo COM DONO (lock_token): quem não virou a linha não sincroniza, e o `finally`
+     só libera o lock que este processo tirou — um sync que estourou a lease não zera o do vizinho;
+   - orçamento de tempo checado ANTES de cada chamada ao Bling (lista, taxa, detalhe, nome) —
+     nunca começa uma chamada sem margem; o que sobrar fica para a chamada seguinte;
+   - espaçamento entre chamadas é do bling_client (_bling_throttle), não daqui;
+   - remoção só depois da lista da janela COMPLETAR, e só dentro da janela (vencimento BETWEEN). */
+declare(strict_types=1);
+
+function _fin_sync_agora():string{
+  $m=microtime(true);return date('Y-m-d\\TH:i:s',(int)$m).sprintf('.%06d',(int)(($m-floor($m))*1000000)).date('P');
+}
+
+/* Upsert de uma linha da LISTA. Quando situação ou valor mudam, só `detalhe_em` volta a NULL
+   (o histórico/competência/saldo antigos ficam na tela até o detalhe novo chegar). */
+function _fin_sync_upsert(PDO $pdo,array $l,string $visto):void{
+  $agora=date('c');$vals=[$l['tipo'],$l['id'],$l['contato_id'],$l['contato_nome'],$l['contato_documento'],$l['historico'],$l['numero_documento'],$l['vencimento'],$l['emissao'],$l['competencia'],$l['valor'],$l['saldo'],$l['situacao'],$l['forma_pagamento_id'],$l['portador_id'],$l['categoria_id'],$l['origem_numero'],$l['origem_url'],$l['taxa'],$l['liquido'],$l['detalhe_em'],$visto,$agora];
+  $pdo->prepare("INSERT INTO bling_contas(tipo,id,contato_id,contato_nome,contato_documento,historico,numero_documento,vencimento,emissao,competencia,valor,saldo,situacao,forma_pagamento_id,portador_id,categoria_id,origem_numero,origem_url,taxa,liquido,detalhe_em,visto_em,atualizado_em)
+    VALUES(".implode(',',array_fill(0,23,'?')).") ON CONFLICT(tipo,id) DO UPDATE SET
+    contato_id=excluded.contato_id,contato_nome=COALESCE(excluded.contato_nome,bling_contas.contato_nome),contato_documento=COALESCE(excluded.contato_documento,bling_contas.contato_documento),
+    vencimento=excluded.vencimento,emissao=COALESCE(excluded.emissao,bling_contas.emissao),
+    valor=excluded.valor,situacao=excluded.situacao,
+    forma_pagamento_id=excluded.forma_pagamento_id,portador_id=COALESCE(excluded.portador_id,bling_contas.portador_id),categoria_id=COALESCE(excluded.categoria_id,bling_contas.categoria_id),
+    origem_numero=excluded.origem_numero,origem_url=excluded.origem_url,
+    taxa=COALESCE(excluded.taxa,bling_contas.taxa),liquido=COALESCE(excluded.liquido,bling_contas.liquido),
+    detalhe_em=CASE WHEN bling_contas.situacao<>excluded.situacao OR bling_contas.valor<>excluded.valor THEN NULL ELSE bling_contas.detalhe_em END,
+    visto_em=excluded.visto_em,atualizado_em=excluded.atualizado_em")->execute($vals);
+}
+
+function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int $orcamentoSeg=20):array{
+  $pdo->prepare('INSERT OR IGNORE INTO financeiro_sync(tipo) VALUES(?)')->execute([$tipo]);
+  $agora=time();$token=bin2hex(random_bytes(8));
+  $lock=$pdo->prepare('UPDATE financeiro_sync SET lock_ate=?,lock_token=? WHERE tipo=? AND lock_ate < ?');
+  $lock->execute([$agora+$orcamentoSeg+40,$token,$tipo,$agora]);   // lease > orçamento: o dono termina antes de perder o lock
+  if(!$lock->rowCount())return['em_andamento'=>true];
+  $inicio=microtime(true);$paginas=0;$linhas=0;
+  $sobra=fn():float=>$orcamentoSeg-(microtime(true)-$inicio);
+  $parcial=function(int $pend=0) use(&$paginas,&$linhas):array{return['ok'=>true,'parcial'=>true,'paginas'=>$paginas,'linhas'=>$linhas,'pendentes'=>$pend,'concluido_em'=>null];};
+  try{
+    $st=$pdo->prepare('SELECT * FROM financeiro_sync WHERE tipo=?');$st->execute([$tipo]);$sync=$st->fetch();
+    /* pagina=0 também representa uma lista terminada com enriquecimento pendente. Nesse
+       caso continuamos os detalhes; uma janela concluída inicia uma varredura nova. */
+    $nova=$sync['de']!==$de||$sync['ate']!==$ate||!$sync['iniciado_em']||((int)$sync['pagina']===0&&!empty($sync['concluido_em']));
+    if($nova){$iniciado=_fin_sync_agora();$pagina=1;$pdo->prepare('UPDATE financeiro_sync SET de=?,ate=?,pagina=1,iniciado_em=?,concluido_em=NULL,erro=NULL WHERE tipo=?')->execute([$de,$ate,$iniciado,$tipo]);}
+    else{$iniciado=(string)$sync['iniciado_em'];$pagina=(int)$sync['pagina'];}
+    if($sobra()<4)return $parcial();
+    financeiro_refs();   // formas/categorias/contas financeiras (só LISTAS, cache 24 h): o GET da tela lê apenas o cache
+    $formas=[];          // receber: taxas por forma, sob demanda (1 detalhe por forma NOVA, cache 24 h); null = desconhecida
+    while($pagina>0){
+      if($sobra()<3)return $parcial();
+      $rows=bling_contas($tipo,financeiro_params($tipo,$de,$ate,null,$pagina));
+      if($rows===null){$msg='Bling não respondeu (HTTP '.bling_ultimo_status().')';$pdo->prepare('UPDATE financeiro_sync SET erro=? WHERE tipo=?')->execute([$msg,$tipo]);return['ok'=>false,'erro'=>$msg];}
+      if($tipo==='receber'){
+        $novas=[];foreach($rows as $r){$fid=(int)($r['formaPagamento']['id']??0);if($fid>0&&!array_key_exists($fid,$formas))$novas[$fid]=true;}
+        // sem margem para as taxas desta página: devolve parcial ANTES de gravar (a página é rebuscada na próxima chamada)
+        if($novas&&$sobra()<2+0.6*count($novas))return $parcial();
+        foreach(array_keys($novas) as $fid)$formas[$fid]=['id'=>$fid,'taxas'=>financeiro_forma_taxas($fid)];
+      }
+      foreach($rows as $r)_fin_sync_upsert($pdo,financeiro_linha($tipo,$r,$formas,null),$iniciado);
+      $linhas+=count($rows);$paginas++;$pagina++;
+      if(count($rows)<100){$pagina=0;$pdo->prepare('UPDATE financeiro_sync SET pagina=0,erro=NULL WHERE tipo=?')->execute([$tipo]);break;}
+      $pdo->prepare('UPDATE financeiro_sync SET pagina=?,erro=NULL WHERE tipo=?')->execute([$pagina,$tipo]);
+    }
+    $pdo->prepare('DELETE FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ? AND visto_em < ?')->execute([$tipo,$de,$ate,$iniciado]);
+    if($tipo==='pagar'){
+      while($sobra()>1.5){$q=$pdo->prepare("SELECT * FROM bling_contas WHERE tipo='pagar' AND vencimento BETWEEN ? AND ? AND detalhe_em IS NULL ORDER BY vencimento DESC,id DESC LIMIT 1");$q->execute([$de,$ate]);$l=$q->fetch();if(!$l)break;
+        $det=bling_conta_detalhe('pagar',(int)$l['id']);
+        if($det){financeiro_espelho_upsert($pdo,financeiro_aplicar_detalhe($l,$det),$l['visto_em']);}
+        elseif(bling_ultimo_status()===404){$pdo->prepare("UPDATE bling_contas SET detalhe_em=? WHERE tipo='pagar' AND id=?")->execute([date('c'),(int)$l['id']]);}   // sumiu do Bling: não tenta para sempre
+        else break;}   // rede/5xx: fica para a próxima rodada
+      while($sobra()>1.5){$q=$pdo->prepare("SELECT contato_id FROM bling_contas WHERE tipo='pagar' AND vencimento BETWEEN ? AND ? AND contato_id IS NOT NULL AND contato_nome IS NULL LIMIT 1");$q->execute([$de,$ate]);$cid=(int)$q->fetchColumn();if(!$cid)break;
+        $c=$pdo->prepare('SELECT nome FROM bling_contatos WHERE id=?');$c->execute([$cid]);$nome=trim((string)($c->fetchColumn()?:''));
+        if($nome===''){$rem=bling_contato($cid);$nome=trim((string)($rem['nome']??''));
+          if($rem===null&&bling_ultimo_status()!==404)break;   // rede/5xx: fica para a próxima rodada
+          if($nome!=='')$pdo->prepare('INSERT INTO bling_contatos(id,nome,atualizado_em) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET nome=excluded.nome,atualizado_em=excluded.atualizado_em')->execute([$cid,$nome,date('c')]);}
+        // nome vazio ou contato apagado (404): grava '' para não ficar pendente para sempre — a tela mostra "—"
+        $pdo->prepare("UPDATE bling_contas SET contato_nome=?,atualizado_em=? WHERE tipo='pagar' AND contato_id=? AND contato_nome IS NULL")->execute([$nome,date('c'),$cid]);}
+    }
+    $pq=$pdo->prepare("SELECT COUNT(*) FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ?".($tipo==='pagar'?" AND (detalhe_em IS NULL OR (contato_id IS NOT NULL AND contato_nome IS NULL))":" AND taxa IS NULL AND forma_pagamento_id IS NOT NULL"));
+    $pq->execute([$tipo,$de,$ate]);$pend=(int)$pq->fetchColumn();
+    if($pend>0)return $parcial($pend);
+    $fim=date('c');$pdo->prepare('UPDATE financeiro_sync SET concluido_em=?,erro=NULL WHERE tipo=?')->execute([$fim,$tipo]);
+    return['ok'=>true,'parcial'=>false,'paginas'=>$paginas,'linhas'=>$linhas,'pendentes'=>0,'concluido_em'=>$fim];
+  }finally{$pdo->prepare('UPDATE financeiro_sync SET lock_ate=0 WHERE tipo=? AND lock_token=?')->execute([$tipo,$token]);}
+}

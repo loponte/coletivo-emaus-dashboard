@@ -99,6 +99,9 @@ jobs:
       - name: Testes shell (endpoint de vendas + merge de clientes + atacado + etapas da ficha)
         run: |
           set -euo pipefail
+          # Plano 250: cálculos em centavos e fluxo HTTP completo de cadastro/venda.
+          node deploy/test-cadastro-totais.mjs
+          bash deploy/test-cadastro.sh
           bash deploy/test-loja-vendas.sh
           bash deploy/test-merge-clientes.sh
           bash deploy/test-data-recorte.sh
@@ -143,7 +146,11 @@ jobs:
           bash deploy/test-clientes-contato.sh
           bash deploy/test-clientes-compradores.sh
           bash deploy/test-contatos-remover.sh
+          # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
+          bash deploy/test-financeiro-espelho.sh
           bash deploy/test-financeiro-acesso.sh
+          # Plano 252: páginas Gestão/Vendas, abas espelhadas e portões compartilhados.
+          bash deploy/test-vendas-gestao.sh
           bash deploy/test-avanco-automatico.sh
           bash deploy/test-ficha-uma-pagina.sh
           bash deploy/test-sem-roteiros.sh

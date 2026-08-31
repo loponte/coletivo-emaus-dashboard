@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Teste HTTP do gate e da validação do Financeiro (Plano 248). Monta config, banco
-# e sessões sintéticos; não cria token do Bling, então o caminho válido deve chegar
-# ao cliente somente leitura e falhar de forma controlada com 502, nunca 500.
+# e sessões sintéticos. Plano 251: GET lê o espelho sem token; só o POST sync falha 502.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
@@ -38,7 +37,7 @@ UID_LOJA="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='loja' LIMI
 
 mk_session() { # arquivo, uid
   local now; now="$(date +%s)"
-  printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$2" "$now" "$now" > "$1"
+  printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;csrf|s:7:"csrf251";' "$2" "$now" "$now" > "$1"
 }
 mk_session "$W/sessions/sess_admin248" "$UID_ADMIN"
 mk_session "$W/sessions/sess_vendedor248" "$UID_VENDEDOR"
@@ -62,8 +61,10 @@ check "papel vendedor -> HTTP 403" "$(get_code "$BASE?tipo=pagar" 'PAINELSID=ven
 check "papel loja -> HTTP 403" "$(get_code "$BASE?tipo=pagar" 'PAINELSID=loja248')" "403"
 check "admin com tipo inválido -> HTTP 400" "$(get_code "$BASE?tipo=x" 'PAINELSID=admin248')" "400"
 check "admin com data impossível -> HTTP 400" "$(get_code "$BASE?tipo=pagar&de=2026-13-99" 'PAINELSID=admin248')" "400"
-check "admin válido sem token -> HTTP 502" "$(get_code "$BASE?tipo=pagar&de=2026-08-01&ate=2026-08-31" 'PAINELSID=admin248')" "502"
-check "falha do Bling devolve ok:false" "$(json_val "$J" "d['ok']")" "False"
+check "GET válido sem token -> HTTP 200" "$(get_code "$BASE?tipo=pagar&de=2026-08-01&ate=2026-08-31" 'PAINELSID=admin248')" "200"
+check "GET vazio e nunca sincronizado" "$(json_val "$J" "[len(d['rows']),d['sync']['erro']]")" "[0, None]"
+check "POST sync sem token -> HTTP 502" "$(curl -s -o "$J" -w '%{http_code}' -b 'PAINELSID=admin248' -H 'Content-Type: application/json' --data '{"action":"sync","tipo":"pagar","de":"2026-08-01","ate":"2026-08-31","csrf":"csrf251"}' "$BASE")" "502"
+check "sync sem token devolve ok:false" "$(json_val "$J" "d['ok']")" "False"
 
 if [ "$falhas" -gt 0 ]; then
   echo "test-financeiro-acesso: $falhas FALHA(S)"; echo "--- servidor ---"; tail -80 "$W/srv.log"; exit 1

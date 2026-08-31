@@ -1,120 +1,62 @@
 <?php
-/* api/financeiro.php — contas a pagar/receber do Bling, somente leitura (Plano 248).
-   As contas nunca são copiadas para o painel. O banco guarda apenas nomes de contato
-   porque a LISTA de pagar traz contato{id}, sem nome, e o Bling limita chamadas. */
+/* api/financeiro.php — borda HTTP do espelho financeiro (Plano 251). */
 declare(strict_types=1);
+require_once __DIR__.'/../inc/bootstrap.php';
+require_once __DIR__.'/../inc/bling_client.php';
+require_once __DIR__.'/../inc/financeiro.php';
+header('Cache-Control: no-store');
 
-require_once __DIR__ . '/../inc/bootstrap.php';
-require_once __DIR__ . '/../inc/bling_client.php';
-require_once __DIR__ . '/../inc/financeiro.php';
+function financeiro_data_valida(string $v):bool{
+  if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$v))return false;[$a,$m,$d]=array_map('intval',explode('-',$v));return checkdate($m,$d,$a);
+}
+function financeiro_detalhe_json(array $r):array{return[
+  'historico'=>$r['historico']??null,'saldo'=>isset($r['saldo'])?(float)$r['saldo']:null,
+  'emissao'=>$r['emissao']??$r['dataEmissao']??null,'vencimento_original'=>$r['vencimentoOriginal']??null,
+  'competencia'=>$r['competencia']??null,'categoria_id'=>isset($r['categoria_id'])?(int)$r['categoria_id']:(isset($r['categoria']['id'])?(int)$r['categoria']['id']:null),
+  'portador_id'=>isset($r['portador_id'])?(int)$r['portador_id']:(isset($r['portador']['id'])?(int)$r['portador']['id']:null),
+  'documento'=>$r['numero_documento']??$r['numeroDocumento']??null];}
 
-function financeiro_data_valida(string $valor): bool {
-  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $valor)) return false;
-  [$ano, $mes, $dia] = array_map('intval', explode('-', $valor));
-  return checkdate($mes, $dia, $ano);
+$u=current_user();if(!$u)json_out(['ok'=>false,'message'=>'Sessão expirada.'],401);
+if(!role_can((string)$u['role'],'gestao')||!gestao_sub_can((string)$u['role'],'financeiro'))json_out(['ok'=>false,'message'=>'Sem acesso.'],403);
+$metodo=$_SERVER['REQUEST_METHOD']??'GET';$pdo=db();
+
+if($metodo==='GET'){
+  session_write_close();
+  if(array_key_exists('contatos',$_GET))json_out(['ok'=>true,'contatos'=>financeiro_buscar_contatos($pdo,(string)$_GET['contatos'])]);
+  $tipo=(string)($_GET['tipo']??'');if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);
+  if(array_key_exists('detalhe',$_GET)){
+    $raw=(string)$_GET['detalhe'];if(!preg_match('/^[1-9]\d*$/',$raw))json_out(['ok'=>false,'message'=>'detalhe inválido.'],400);$id=(int)$raw;
+    $st=$pdo->prepare('SELECT * FROM bling_contas WHERE tipo=? AND id=?');$st->execute([$tipo,$id]);$linha=$st->fetch();
+    if($linha&&!empty($linha['detalhe_em']))json_out(['ok'=>true,'detalhe'=>financeiro_detalhe_json($linha)]);
+    $d=bling_conta_detalhe($tipo,$id);if($d===null)json_out(['ok'=>false,'message'=>'Bling não respondeu (HTTP '.bling_ultimo_status().')'],502);
+    if($linha){$linha=financeiro_aplicar_detalhe($linha,$d);financeiro_espelho_upsert($pdo,$linha,$linha['visto_em']);}
+    else{$linha=null;}   // conta que o espelho não conhece: responde o detalhe, mas não a inventa no espelho (quem grava é o sync)
+    json_out(['ok'=>true,'detalhe'=>financeiro_detalhe_json($linha?:$d)]);
+  }
+  [$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($_GET['de']??$pd);$ate=(string)($_GET['ate']??$pa);
+  if(!financeiro_data_valida($de)||!financeiro_data_valida($ate)||$de>$ate)json_out(['ok'=>false,'message'=>'Período inválido.'],400);
+  $sit=(string)($_GET['situacao']??'');if(!in_array($sit,['','1','2','atrasada'],true))json_out(['ok'=>false,'message'=>'situação inválida.'],400);
+  $pag=(string)($_GET['pagina']??'1');if(!preg_match('/^[1-9]\d*$/',$pag)||(int)$pag>500)json_out(['ok'=>false,'message'=>'página inválida.'],400);
+  $per=(int)($_GET['per']??50);if($per<20||$per>200)json_out(['ok'=>false,'message'=>'itens por página inválido.'],400);
+  foreach(['categoria','forma'] as $k)if(isset($_GET[$k])&&$_GET[$k]!==''&&!preg_match('/^[1-9]\d*$/',(string)$_GET[$k]))json_out(['ok'=>false,'message'=>"$k inválida."],400);
+  $f=['de'=>$de,'ate'=>$ate,'q'=>(string)($_GET['q']??''),'situacao'=>$sit,'categoria'=>(int)($_GET['categoria']??0),'forma'=>(int)($_GET['forma']??0),'pagina'=>(int)$pag,'per'=>$per,'hoje'=>date('Y-m-d')];
+  $lista=financeiro_listar($pdo,$tipo,$f);$st=$pdo->prepare('SELECT * FROM financeiro_sync WHERE tipo=?');$st->execute([$tipo]);$s=$st->fetch()?:[];
+  $sync=['concluido_em'=>$s['concluido_em']??null,'pagina'=>(int)($s['pagina']??0),'em_andamento'=>(int)($s['lock_ate']??0)>time(),'erro'=>$s['erro']??null,'de'=>$s['de']??null,'ate'=>$s['ate']??null];
+  $refs=((int)$pag===1&&trim($f['q'])==='')||($_GET['refs']??'')==='1'?financeiro_refs_cache($pdo):null;
+  json_out(['ok'=>true,'tipo'=>$tipo,'de'=>$de,'ate'=>$ate,'pagina'=>(int)$pag,'per'=>$per]+$lista+['sync'=>$sync,'refs'=>$refs]);
 }
 
-function financeiro_falha_bling(): void {
-  json_out(['ok' => false, 'message' => 'Bling não respondeu (HTTP ' . bling_ultimo_status() . ')'], 502);
+if($metodo!=='POST')json_out(['ok'=>false,'message'=>'Método não permitido.'],405);
+$body=body_json();if(!csrf_check($body['csrf']??null))json_out(['ok'=>false,'message'=>'csrf'],403);session_write_close();
+$acao=(string)($body['action']??'');$tipo=(string)($body['tipo']??'');
+if($acao==='sync'){
+  if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);[$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($body['de']??$pd);$ate=(string)($body['ate']??$pa);
+  if(!financeiro_data_valida($de)||!financeiro_data_valida($ate)||$de>$ate)json_out(['ok'=>false,'message'=>'Período inválido.'],400);set_time_limit(60);
+  try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}catch(Throwable $e){audit('financeiro_sync_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Falha ao sincronizar o espelho.'],500);}
+  if(!empty($r['em_andamento']))json_out(['ok'=>true,'em_andamento'=>true]);if(empty($r['ok']))json_out(['ok'=>false,'message'=>$r['erro']??'Bling não respondeu.'],502);json_out($r);
 }
-
-$u = current_user();
-if (!$u) json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
-if (!role_can($u['role'], 'gestao') || !gestao_sub_can($u['role'], 'financeiro')) {
-  json_out(['ok' => false, 'message' => 'Sem acesso.'], 403);
+if($acao==='incluir'){
+  if($tipo!=='pagar')json_out(['ok'=>false,'message'=>'Só é possível incluir conta a pagar.'],400);$conta=is_array($body['conta']??null)?$body['conta']:[];$conta['chave']=$body['chave']??'';
+  try{[$status,$json]=financeiro_incluir($pdo,$u,$conta);json_out($json,$status);}catch(Throwable $e){audit('financeiro_incluir_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Não foi possível incluir a conta.'],500);}
 }
-session_write_close();
-
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') json_out(['ok' => false, 'message' => 'Método não permitido.'], 405);
-
-$tipo = (string)($_GET['tipo'] ?? '');
-if (!in_array($tipo, ['pagar', 'receber'], true)) json_out(['ok' => false, 'message' => 'tipo inválido.'], 400);
-
-if (array_key_exists('detalhe', $_GET)) {
-  $detalheRaw = (string)$_GET['detalhe'];
-  if (!preg_match('/^[1-9]\d*$/', $detalheRaw)) json_out(['ok' => false, 'message' => 'detalhe inválido.'], 400);
-  $conta = bling_conta_detalhe($tipo, (int)$detalheRaw);
-  if ($conta === null) financeiro_falha_bling();
-  json_out(['ok' => true, 'detalhe' => [
-    'historico' => $conta['historico'] ?? null,
-    'saldo' => isset($conta['saldo']) ? (float)$conta['saldo'] : null,
-    'emissao' => $conta['dataEmissao'] ?? null,
-    'vencimento_original' => $conta['vencimentoOriginal'] ?? null,
-    'competencia' => $conta['competencia'] ?? null,
-    'categoria_id' => isset($conta['categoria']['id']) ? (int)$conta['categoria']['id'] : null,
-    'documento' => $conta['numeroDocumento'] ?? null,
-  ]]);
-}
-
-[$dePadrao, $atePadrao] = financeiro_periodo_padrao(date('Y-m-d'));
-$de = (string)($_GET['de'] ?? $dePadrao);
-$ate = (string)($_GET['ate'] ?? $atePadrao);
-if (!financeiro_data_valida($de) || !financeiro_data_valida($ate)) {
-  json_out(['ok' => false, 'message' => 'Período inválido.'], 400);
-}
-
-$situacaoRaw = (string)($_GET['situacao'] ?? '');
-if (!in_array($situacaoRaw, ['', '1', '2'], true)) json_out(['ok' => false, 'message' => 'situação inválida.'], 400);
-$situacao = $situacaoRaw === '' ? null : (int)$situacaoRaw;
-
-$paginaRaw = (string)($_GET['pagina'] ?? '1');
-if (!preg_match('/^\d+$/', $paginaRaw) || (int)$paginaRaw < 1 || (int)$paginaRaw > 500) {
-  json_out(['ok' => false, 'message' => 'página inválida.'], 400);
-}
-$pagina = (int)$paginaRaw;
-
-$lista = bling_contas($tipo, financeiro_params($tipo, $de, $ate, $situacao, $pagina));
-if ($lista === null) financeiro_falha_bling();
-
-$ids = [];
-$nomesGratis = [];
-foreach ($lista as $row) {
-  $id = (int)($row['contato']['id'] ?? 0);
-  if ($id <= 0) continue;
-  $ids[$id] = $id;
-  $nome = trim((string)($row['contato']['nome'] ?? ''));
-  if ($nome !== '') $nomesGratis[$id] = $nome;
-}
-
-$pdo = db();
-$agora = date('c');
-if ($nomesGratis) {
-  $up = $pdo->prepare('INSERT INTO bling_contatos (id,nome,atualizado_em) VALUES (?,?,?)
-    ON CONFLICT(id) DO UPDATE SET nome=excluded.nome, atualizado_em=excluded.atualizado_em');
-  foreach ($nomesGratis as $id => $nome) $up->execute([$id, $nome, $agora]);
-}
-
-$nomes = [];
-if ($ids) {
-  $ph = implode(',', array_fill(0, count($ids), '?'));
-  $st = $pdo->prepare("SELECT id,nome FROM bling_contatos WHERE id IN ($ph)");
-  $st->execute(array_values($ids));
-  foreach ($st as $row) $nomes[(int)$row['id']] = $row['nome'];
-}
-
-$faltantes = array_values(array_diff_key($ids, $nomes));
-$up = $pdo->prepare('INSERT INTO bling_contatos (id,nome,atualizado_em) VALUES (?,?,?)
-  ON CONFLICT(id) DO UPDATE SET nome=excluded.nome, atualizado_em=excluded.atualizado_em');
-foreach (array_slice($faltantes, 0, 8) as $id) {
-  // Plano 248 — inclui a chamada da lista no teto de 3 req/s do Bling. O pequeno
-  // intervalo evita que oito fornecedores novos virem uma rajada e recebam 429.
-  usleep(350000);
-  $contato = bling_contato((int)$id);
-  $nome = trim((string)($contato['nome'] ?? ''));
-  if ($nome === '') continue;
-  $nomes[(int)$id] = $nome;
-  $up->execute([(int)$id, $nome, $agora]);
-}
-
-$rows = financeiro_normalizar($tipo, $lista, static fn(int $id): ?string => $nomes[$id] ?? null);
-json_out([
-  'ok' => true,
-  'tipo' => $tipo,
-  'de' => $de,
-  'ate' => $ate,
-  'situacao' => $situacao,
-  'pagina' => $pagina,
-  'rows' => $rows,
-  'totais' => financeiro_totais($rows),
-  'tem_mais' => count($rows) === 100,
-]);
+json_out(['ok'=>false,'message'=>'Ação inválida.'],400);
