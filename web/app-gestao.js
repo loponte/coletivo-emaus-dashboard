@@ -1891,7 +1891,7 @@ let CONT_STATUS = {};     // cliente_id (string) -> [{vendedor_nome,primeiro_em}
 // Plano 239 — mesmo idioma de CLI_LETRA/CLI_CANAL/CLI_VENDEDOR (Clientes & Vendas), mas
 // com estado PRÓPRIO: cada aba reseta ao trocar (ver renderContato), sem vazar pra outra.
 let CONT_LETRA = null;      // 'A'..'Z' — faixa alfabética acima da tabela
-let CONT_CANAL = 'todos';   // 'todos' | 'off' — chip único, mesmo padrão do toggle do 238b
+let CONT_CANAL = 'site';    // 'site' | 'off' — Plano 253b: mesmo site↔off exclusivo de Clientes & Vendas
 let CONT_VENDEDOR = null;   // nome exato do Bling — só tem efeito com CONT_CANAL='off'
 
 /* Os recortes de cada tela. `todas`/`todos` primeiro no objeto mas NÃO é o padrão:
@@ -1912,7 +1912,7 @@ async function fetchContato() {
      Sem `sort` o backend aplica a ordem padrão dele (mais gasto / mais recente). */
   if (CONT_SORT.key) { qs.set('sort', CONT_SORT.key); qs.set('dir', CONT_SORT.dir === 1 ? 'asc' : 'desc'); }
   if (CONT_LETRA) qs.set('letra', CONT_LETRA);                          // Plano 239
-  if (CONT_CANAL === 'off') qs.set('canal', 'off');                     // Plano 239
+  qs.set('canal', CONT_CANAL);                                          // Plano 239/253b: sempre site ou off
   if (CONT_CANAL === 'off' && CONT_VENDEDOR) qs.set('vendedor', CONT_VENDEDOR);
   CONT_LOADING = true;
   const s = ++CONT_SEQ;
@@ -2040,7 +2040,7 @@ function drawContPager() {
 function renderContato(tab) {
   CONT_TAB = tab;
   CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1; CONT_STATUS = {};
-  CONT_LETRA = null; CONT_CANAL = 'todos'; CONT_VENDEDOR = null;   // Plano 239: reseta ao trocar de aba
+  CONT_LETRA = null; CONT_CANAL = 'site'; CONT_VENDEDOR = null;   // Plano 239/253b: reseta ao trocar de aba
   CLI_PEDIDOS_CACHE.clear();   // Plano 253: o cache pode ter vindo filtrado pelo canal de Clientes & Vendas
   CONT_FILTRO = tab === 'leads' ? 'cancelados' : 'todas';   // Leads nasce em Cancelados (prioridade do operador)
   chamReset(tab);   // Plano 236: some/reseta ao trocar de aba, como os filtros acima
@@ -2084,8 +2084,10 @@ function renderContato(tab) {
   pintaContChips();
   // Plano 239 — toggle único, mesmo padrão do 238b: clica liga (canal=off), clica de
   // novo desliga; desligar limpa o sub-filtro de vendedor.
+  // Plano 253b: desligado = 'site' (não mais 'todos') — mesmo exclusivo de Clientes & Vendas.
+  // Em Leads, site = quem NUNCA teve pedido da loja física (o cadastro-puro mora aqui).
   document.querySelectorAll('.cont-canal').forEach((b) => b.addEventListener('click', () => {
-    CONT_CANAL = (CONT_CANAL === 'off') ? 'todos' : 'off';
+    CONT_CANAL = (CONT_CANAL === 'off') ? 'site' : 'off';
     CONT_VENDEDOR = null;
     CONT_PAGE = 1; pintaContCanal(); drawContVendedor(); fetchContato();
   }));
