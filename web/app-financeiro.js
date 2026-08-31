@@ -116,9 +116,11 @@
     forma.innerHTML = '<option value="">Todas</option>' + opcoes(FIN.refs.formas || [], FIN.forma);
   }
 
+  // Plano 254: o cron do Actions (financeiro-sync.yml) sincroniza a cada 15 min; a tela só
+  // puxa sozinha se o espelho estiver parado há mais de 30 min (cron caído) ou noutra janela.
   function precisaSync() {
     if (!FIN.sync.concluido_em || FIN.sync.de !== FIN.de || FIN.sync.ate !== FIN.ate) return true;
-    return Date.now() - new Date(FIN.sync.concluido_em).getTime() > 600000;
+    return Date.now() - new Date(FIN.sync.concluido_em).getTime() > 1800000;
   }
 
   async function sincronizar(forcar) {

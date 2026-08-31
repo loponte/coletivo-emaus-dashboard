@@ -16,9 +16,23 @@ function financeiro_detalhe_json(array $r):array{return[
   'portador_id'=>isset($r['portador_id'])?(int)$r['portador_id']:(isset($r['portador']['id'])?(int)$r['portador']['id']:null),
   'documento'=>$r['numero_documento']??$r['numeroDocumento']??null];}
 
-$u=current_user();if(!$u)json_out(['ok'=>false,'message'=>'Sessão expirada.'],401);
-if(!role_can((string)$u['role'],'gestao')||!gestao_sub_can((string)$u['role'],'financeiro'))json_out(['ok'=>false,'message'=>'Sem acesso.'],403);
-$metodo=$_SERVER['REQUEST_METHOD']??'GET';$pdo=db();
+/* Plano 254 — caminho do CRON (GitHub Actions, .github/workflows/financeiro-sync.yml): o header
+   X-Sync-Token igual a $CFG['FINANCEIRO_SYNC_TOKEN'] libera SÓ o POST action=sync, sem sessão e
+   sem CSRF. Token vazio na config = caminho desligado. Header presente e errado = 401 (não cai na
+   sessão). Existe porque o Bling não tem webhook de contas: sem isto o espelho só atualizava
+   quando alguém abria a aba. */
+function financeiro_token_cron_ok():bool{
+  $cfg=(string)($GLOBALS['CFG']['FINANCEIRO_SYNC_TOKEN']??'');$h=(string)($_SERVER['HTTP_X_SYNC_TOKEN']??'');
+  return $cfg!==''&&$h!==''&&hash_equals($cfg,$h);
+}
+$metodo=$_SERVER['REQUEST_METHOD']??'GET';
+$cron=$metodo==='POST'&&isset($_SERVER['HTTP_X_SYNC_TOKEN']);
+if($cron){if(!financeiro_token_cron_ok())json_out(['ok'=>false,'message'=>'Sessão expirada.'],401);$u=['email'=>'cron','role'=>'admin'];}
+else{
+  $u=current_user();if(!$u)json_out(['ok'=>false,'message'=>'Sessão expirada.'],401);
+  if(!role_can((string)$u['role'],'gestao')||!gestao_sub_can((string)$u['role'],'financeiro'))json_out(['ok'=>false,'message'=>'Sem acesso.'],403);
+}
+$pdo=db();
 
 if($metodo==='GET'){
   session_write_close();
@@ -47,11 +61,13 @@ if($metodo==='GET'){
 }
 
 if($metodo!=='POST')json_out(['ok'=>false,'message'=>'Método não permitido.'],405);
-$body=body_json();if(!csrf_check($body['csrf']??null))json_out(['ok'=>false,'message'=>'csrf'],403);session_write_close();
-$acao=(string)($body['action']??'');$tipo=(string)($body['tipo']??'');
+$body=body_json();$acao=(string)($body['action']??'');$tipo=(string)($body['tipo']??'');
+if($cron){if($acao!=='sync')json_out(['ok'=>false,'message'=>'Sem acesso.'],403);}   // Plano 254: o token só sincroniza
+else{if(!csrf_check($body['csrf']??null))json_out(['ok'=>false,'message'=>'csrf'],403);session_write_close();}
 if($acao==='sync'){
   if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);[$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($body['de']??$pd);$ate=(string)($body['ate']??$pa);
   if(!financeiro_data_valida($de)||!financeiro_data_valida($ate)||$de>$ate)json_out(['ok'=>false,'message'=>'Período inválido.'],400);set_time_limit(60);
+  if($cron)audit('financeiro_sync_cron',null,"$tipo $de..$ate");
   try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}catch(Throwable $e){audit('financeiro_sync_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Falha ao sincronizar o espelho.'],500);}
   if(!empty($r['em_andamento']))json_out(['ok'=>true,'em_andamento'=>true]);if(empty($r['ok']))json_out(['ok'=>false,'message'=>$r['erro']??'Bling não respondeu.'],502);json_out($r);
 }

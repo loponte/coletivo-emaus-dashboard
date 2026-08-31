@@ -24,6 +24,7 @@ cat > "$W/painel-config.php" <<PHP
   'SESSION_PATH'=>'$W/sessions','OTP_PEPPER'=>'p','OTP_TTL'=>600,'OTP_MAX_ATTEMPTS'=>5,
   'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'','LOJA_APP_KEY'=>'',
   'GOOGLE_CLIENT_ID'=>'x',
+  'FINANCEIRO_SYNC_TOKEN'=>'tok-cron',
   'MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
 ];
 PHP
@@ -65,6 +66,25 @@ check "GET válido sem token -> HTTP 200" "$(get_code "$BASE?tipo=pagar&de=2026-
 check "GET vazio e nunca sincronizado" "$(json_val "$J" "[len(d['rows']),d['sync']['erro']]")" "[0, None]"
 check "POST sync sem token -> HTTP 502" "$(curl -s -o "$J" -w '%{http_code}' -b 'PAINELSID=admin248' -H 'Content-Type: application/json' --data '{"action":"sync","tipo":"pagar","de":"2026-08-01","ate":"2026-08-31","csrf":"csrf251"}' "$BASE")" "502"
 check "sync sem token devolve ok:false" "$(json_val "$J" "d['ok']")" "False"
+
+# Plano 254 — caminho do cron: X-Sync-Token libera SÓ o POST action=sync, sem sessão nem CSRF.
+post_tok() { curl -s -o "$J" -w '%{http_code}' -H "X-Sync-Token: $1" -H 'Content-Type: application/json' --data "$2" "$BASE"; }
+# 502 (e não 401/403) = passou do portão e parou no Bling, que não existe neste teste.
+check "cron: token certo, sem sessão -> passa do portão (502 do Bling ausente)" "$(post_tok tok-cron '{"action":"sync","tipo":"pagar","de":"2026-08-01","ate":"2026-08-31"}')" "502"
+check "cron: token errado -> 401" "$(post_tok errado '{"action":"sync","tipo":"pagar"}')" "401"
+check "cron: token certo mas action=incluir -> 403" "$(post_tok tok-cron '{"action":"incluir","tipo":"pagar","chave":"cron-nao-pode-1"}')" "403"
+check "cron: GET com token e sem sessão -> 401 (token não lê nada)" "$(curl -s -o "$J" -w '%{http_code}' -H 'X-Sync-Token: tok-cron' "$BASE?tipo=pagar")" "401"
+
+# Config SEM a chave = caminho desligado: até o token 'certo' leva 401.
+kill "$SRV_PID" 2>/dev/null || true; sleep 0.3
+sed -i.bak "/FINANCEIRO_SYNC_TOKEN/d" "$W/painel-config.php"
+PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" >> "$W/srv.log" 2>&1 &
+SRV_PID=$!
+for _ in $(seq 1 30); do
+  if curl -s -o /dev/null "http://127.0.0.1:$PORT/api/financeiro.php?tipo=pagar"; then break; fi
+  sleep 0.1
+done
+check "cron: config sem FINANCEIRO_SYNC_TOKEN -> 401 mesmo com header" "$(post_tok tok-cron '{"action":"sync","tipo":"pagar"}')" "401"
 
 if [ "$falhas" -gt 0 ]; then
   echo "test-financeiro-acesso: $falhas FALHA(S)"; echo "--- servidor ---"; tail -80 "$W/srv.log"; exit 1

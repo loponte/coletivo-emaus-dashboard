@@ -37,6 +37,13 @@ return [
   'BLING_TOKEN_PATH'    => '/home3/anto0449/painel-data/bling_token.json',
   // Plano 250: id da unidade em pedidos de balcão (203136992 na Emaús); vazio = não manda `loja`.
   'BLING_LOJA_ID'       => '',
+  // Plano 254: espaçamento mínimo entre chamadas ao Bling, entre PROCESSOS (arquivo com flock em
+  // PRIV_DIR). Teto do Bling = 3 req/s por app; 0,4 s = 2,5 req/s. Só mexa se voltar HTTP 429.
+  'BLING_THROTTLE_S'    => 0.4,
+  // Plano 254: token do sync automático do Financeiro. O workflow financeiro-sync.yml (GitHub
+  // Actions, a cada 15 min) manda no header X-Sync-Token; só libera POST action=sync, sem sessão.
+  // Gerar com: openssl rand -hex 32 — mesmo valor do secret PAINEL_SYNC_TOKEN. Vazio = cron desligado.
+  'FINANCEIRO_SYNC_TOKEN' => '',
 
   // Segredo do api/bot_cliente.php — o bot de WhatsApp (a Manu) consulta, por TELEFONE, o
   // PRIMEIRO NOME do cliente e há quantos dias ele comprou. Plano 165 do repo `whatsapp-bot`.
