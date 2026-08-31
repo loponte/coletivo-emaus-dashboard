@@ -13,7 +13,8 @@
   const opcoes = (rows, valor, rotulo = 'descricao') => rows.map((r) =>
     `<option value="${esc(String(r.id))}"${String(r.id) === String(valor) ? ' selected' : ''}>${esc(r[rotulo] || '—')}</option>`).join('');
   const fetchJson = async (url, opts) => {
-    const r = await fetch(url, opts); if (r.status === 401) { location.href = 'login.php'; return { status: 401, json: null }; }
+    let r; try { r = await fetch(url, opts); } catch (_) { return { status: 0, json: null }; }   // rede caiu: nunca deixa botão/sync travados
+    if (r.status === 401) { location.href = 'login.php'; return { status: 401, json: null }; }
     let j = null; try { j = await r.json(); } catch (_) { /* resposta inválida */ }
     return { status: r.status, json: j };
   };
@@ -44,7 +45,7 @@
     const d = e.detalhe || {}; const campo = (r, v) => `<div><p class="text-[10px] uppercase text-slate-500">${r}</p><p class="text-sm text-slate-200 break-words">${v}</p></div>`;
     return `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 p-3 bg-ink-700/30 rounded-xl">
       ${campo('Histórico', esc(d.historico || '—'))}${campo('Saldo', d.saldo == null ? '—' : brl(d.saldo))}
-      ${campo('Emissão', d.emissao ? dmy(d.emissao) : '—')}${campo('Competência', d.competencia ? dmy(d.competencia) : '—')}
+      ${campo('Emissão', d.emissao ? esc(dmy(d.emissao)) : '—')}${campo('Competência', d.competencia ? esc(dmy(d.competencia)) : '—')}
       ${campo('Documento', esc(d.documento || '—'))}${campo('Categoria', esc(nomeRef('categorias', d.categoria_id)))}
       ${campo('Conta financeira', esc(nomeRef('portadores', d.portador_id)))}</div>`;
   }
@@ -71,8 +72,8 @@
     const linhas = FIN.rows.map((r) => {
       const aberto = String(FIN.expandido) === String(r.id); const forma = nomeRef('formas', r.forma_pagamento_id);
       const cols = receber
-        ? `<td>${esc(r.contato_nome || '—')}</td><td>${esc(r.historico || r.origem_numero || '—')}</td><td>${esc(forma)}</td><td>${dmy(r.vencimento)}</td><td>${brl(r.taxa)}</td><td>${brl(r.valor)}</td><td>${brl(r.liquido)}</td><td>${situacao(r)}</td>`
-        : `<td>${esc(r.contato_nome || '—')}</td><td>${esc(r.historico || r.numero_documento || '—')}</td><td>${esc(forma)}</td><td>${dmy(r.vencimento)}</td><td>${brl(r.valor)}</td><td>${situacao(r)}</td>`;
+        ? `<td>${esc(r.contato_nome || '—')}</td><td>${esc(r.historico || r.origem_numero || '—')}</td><td>${esc(forma)}</td><td>${esc(dmy(r.vencimento))}</td><td>${brl(r.taxa)}</td><td>${brl(r.valor)}</td><td>${brl(r.liquido)}</td><td>${situacao(r)}</td>`
+        : `<td>${esc(r.contato_nome || '—')}</td><td>${esc(r.historico || r.numero_documento || '—')}</td><td>${esc(forma)}</td><td>${esc(dmy(r.vencimento))}</td><td>${brl(r.valor)}</td><td>${situacao(r)}</td>`;
       return `<tr class="fin-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-id="${esc(String(r.id))}">${cols}</tr>`
         + (aberto ? `<tr><td colspan="8">${detalheHtml(r)}</td></tr>` : '');
     }).join('');
@@ -123,13 +124,13 @@
   async function sincronizar(forcar) {
     if (sincronizando || (!forcar && !precisaSync())) return; sincronizando = true; atualizarTela();
     let chamadas = 0, polls = 0;
-    while (chamadas < 6) {
+    try { while (chamadas < 6) {
       const { json: j } = await post({ action: 'sync', tipo: FIN.tipo, de: FIN.de, ate: FIN.ate });
       if (!j || !j.ok) { FIN.erro = (j && j.message) || 'Não consegui sincronizar agora.'; break; }
       if (j.em_andamento) { if (++polls >= 20) { FIN.erro = 'A sincronização continua em andamento.'; break; } await new Promise((r) => setTimeout(r, 3000)); continue; }
       chamadas += 1; FIN.sync.pagina = j.pagina || j.paginas || 0; atualizarTela(); if (!j.parcial) break;
-    }
-    sincronizando = false; await carregar(false);
+    } } finally { sincronizando = false; }
+    await carregar(false);
   }
 
   function filtrosHtml() {
@@ -191,7 +192,7 @@
     const d = FIN.drawer; d.erro = ''; document.querySelectorAll('[id^="erro-"]').forEach((e) => { e.textContent = ''; });
     const conta = { contato_id: d.contatoId, contato_nome: $('fin-fornecedor').value.trim(), valor: $('fin-valor').value, emissao: $('fin-emissao').value, competencia: $('fin-competencia').value, vencimento: $('fin-vencimento').value, historico: $('fin-historico').value, forma_id: $('fin-forma-id').value, portador_id: $('fin-portador-id').value, categoria_id: $('fin-categoria-id').value, numero_documento: $('fin-numero-documento').value, dar_baixa: darBaixa };
     d.salvando = true; $('fin-salvar').disabled = true; $('fin-baixar').disabled = true;
-    const { json: j } = await post({ action: 'incluir', tipo: 'pagar', chave: d.chave, conta }); d.salvando = false;
+    let j = null; try { j = (await post({ action: 'incluir', tipo: 'pagar', chave: d.chave, conta })).json; } finally { d.salvando = false; }
     if (!j || !j.ok) { d.erro = (j && j.message) || 'Não consegui salvar a conta.'; const e = j && j.campo ? $(`erro-${j.campo}`) : null; if (e) e.textContent = d.erro; else $('fin-form-erro').textContent = d.erro; $('fin-salvar').disabled = false; return; }
     FIN.drawer = null; FIN.aviso = `Conta #${j.id} incluída${j.baixada ? ' e baixada' : ''}.${j.aviso ? ` ${j.aviso}` : ''}`; render(); carregar(false);
   }
