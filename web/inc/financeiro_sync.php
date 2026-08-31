@@ -30,6 +30,31 @@ function _fin_sync_upsert(PDO $pdo,array $l,string $visto):void{
     visto_em=excluded.visto_em,atualizado_em=excluded.atualizado_em")->execute($vals);
 }
 
+/* Plano 254 — nomes dos contatos em LOTE: 1 chamada GET /contatos?idsContatos[]=… resolve até
+   100 ids (provado contra o Bling real em 31/08/2026: pedir 3 ids devolveu os 2 vivos com nome;
+   o filtro é honrado e contato apagado só não volta). Antes disso, o cache local bling_contatos
+   resolve sem rede. Vale para pagar (a lista vem sem nome) e receber (só os NULL). Id que o
+   Bling não devolveu grava '' para não ficar pendente para sempre — a tela mostra "—". A guarda
+   $acertou protege do caso em que o Bling ignorasse o filtro (resposta sem NENHUM id pedido):
+   aí não gravamos '' em nada, e a rodada seguinte tenta de novo. */
+function _fin_sync_nomes(PDO $pdo,string $tipo,string $de,string $ate,callable $sobra):void{
+  $agora=date('c');
+  $pdo->prepare("UPDATE bling_contas SET contato_nome=(SELECT nome FROM bling_contatos b WHERE b.id=bling_contas.contato_id),atualizado_em=? WHERE tipo=? AND vencimento BETWEEN ? AND ? AND contato_nome IS NULL AND contato_id IN (SELECT id FROM bling_contatos WHERE TRIM(nome)<>'')")->execute([$agora,$tipo,$de,$ate]);
+  $up=$pdo->prepare('INSERT INTO bling_contatos(id,nome,atualizado_em) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET nome=excluded.nome,atualizado_em=excluded.atualizado_em');
+  $set=$pdo->prepare("UPDATE bling_contas SET contato_nome=?,atualizado_em=? WHERE tipo=? AND contato_id=? AND contato_nome IS NULL");
+  while($sobra()>2){
+    $q=$pdo->prepare("SELECT DISTINCT contato_id FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ? AND contato_id IS NOT NULL AND contato_nome IS NULL LIMIT 100");$q->execute([$tipo,$de,$ate]);
+    $ids=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));if(!$ids)return;
+    $rows=bling_get('/contatos',['idsContatos'=>$ids,'limite'=>100],10);
+    if($rows===null)return;   // rede/5xx/429 repetido: fica para a próxima rodada
+    $nomes=[];foreach($rows as $r){$id=(int)($r['id']??0);$nome=trim((string)($r['nome']??''));if($id>0&&$nome!=='')$nomes[$id]=$nome;}
+    $acertou=false;foreach($ids as $id)if(isset($nomes[$id])){$acertou=true;break;}
+    if(!$acertou)return;
+    foreach($nomes as $id=>$nome)$up->execute([$id,$nome,$agora]);
+    foreach($ids as $id)$set->execute([$nomes[$id]??'',$agora,$tipo,$id]);
+  }
+}
+
 function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int $orcamentoSeg=20):array{
   $pdo->prepare('INSERT OR IGNORE INTO financeiro_sync(tipo) VALUES(?)')->execute([$tipo]);
   $agora=time();$token=bin2hex(random_bytes(8));
@@ -65,21 +90,18 @@ function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int
       $pdo->prepare('UPDATE financeiro_sync SET pagina=?,erro=NULL WHERE tipo=?')->execute([$pagina,$tipo]);
     }
     $pdo->prepare('DELETE FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ? AND visto_em < ?')->execute([$tipo,$de,$ate,$iniciado]);
-    if($tipo==='pagar'){
-      while($sobra()>1.5){$q=$pdo->prepare("SELECT * FROM bling_contas WHERE tipo='pagar' AND vencimento BETWEEN ? AND ? AND detalhe_em IS NULL ORDER BY vencimento DESC,id DESC LIMIT 1");$q->execute([$de,$ate]);$l=$q->fetch();if(!$l)break;
-        $det=bling_conta_detalhe('pagar',(int)$l['id']);
-        if($det){financeiro_espelho_upsert($pdo,financeiro_aplicar_detalhe($l,$det),$l['visto_em']);}
-        elseif(bling_ultimo_status()===404){$pdo->prepare("UPDATE bling_contas SET detalhe_em=? WHERE tipo='pagar' AND id=?")->execute([date('c'),(int)$l['id']]);}   // sumiu do Bling: não tenta para sempre
-        else break;}   // rede/5xx: fica para a próxima rodada
-      while($sobra()>1.5){$q=$pdo->prepare("SELECT contato_id FROM bling_contas WHERE tipo='pagar' AND vencimento BETWEEN ? AND ? AND contato_id IS NOT NULL AND contato_nome IS NULL LIMIT 1");$q->execute([$de,$ate]);$cid=(int)$q->fetchColumn();if(!$cid)break;
-        $c=$pdo->prepare('SELECT nome FROM bling_contatos WHERE id=?');$c->execute([$cid]);$nome=trim((string)($c->fetchColumn()?:''));
-        if($nome===''){$rem=bling_contato($cid);$nome=trim((string)($rem['nome']??''));
-          if($rem===null&&bling_ultimo_status()!==404)break;   // rede/5xx: fica para a próxima rodada
-          if($nome!=='')$pdo->prepare('INSERT INTO bling_contatos(id,nome,atualizado_em) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET nome=excluded.nome,atualizado_em=excluded.atualizado_em')->execute([$cid,$nome,date('c')]);}
-        // nome vazio ou contato apagado (404): grava '' para não ficar pendente para sempre — a tela mostra "—"
-        $pdo->prepare("UPDATE bling_contas SET contato_nome=?,atualizado_em=? WHERE tipo='pagar' AND contato_id=? AND contato_nome IS NULL")->execute([$nome,date('c'),$cid]);}
-    }
-    $pq=$pdo->prepare("SELECT COUNT(*) FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ?".($tipo==='pagar'?" AND (detalhe_em IS NULL OR (contato_id IS NOT NULL AND contato_nome IS NULL))":" AND taxa IS NULL AND forma_pagamento_id IS NOT NULL"));
+    /* Plano 254 — NOMES ANTES dos detalhes, e em LOTE. A ordem antiga (186 detalhes de pagar,
+       1 chamada cada, e os nomes só depois) nunca chegava aos nomes com orçamento de 20 s: em
+       produção, 31/08/2026, 100% das 281 contas a pagar estavam sem contato_nome. */
+    _fin_sync_nomes($pdo,$tipo,$de,$ate,$sobra);
+    /* Detalhe (histórico/competência/saldo…) para os DOIS tipos — o receber também tem
+       `historico` no GET /contas/receber/{id} (spec conferida em 31/08) e a tela o mostra. */
+    while($sobra()>1.5){$q=$pdo->prepare("SELECT * FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ? AND detalhe_em IS NULL ORDER BY vencimento DESC,id DESC LIMIT 1");$q->execute([$tipo,$de,$ate]);$l=$q->fetch();if(!$l)break;
+      $det=bling_conta_detalhe($tipo,(int)$l['id']);
+      if($det){financeiro_espelho_upsert($pdo,financeiro_aplicar_detalhe($l,$det),$l['visto_em']);}
+      elseif(bling_ultimo_status()===404){$pdo->prepare("UPDATE bling_contas SET detalhe_em=? WHERE tipo=? AND id=?")->execute([date('c'),$tipo,(int)$l['id']]);}   // sumiu do Bling: não tenta para sempre
+      else break;}   // rede/5xx/429 repetido: SÓ este laço para; o resto da rodada segue e fica para a próxima
+    $pq=$pdo->prepare("SELECT COUNT(*) FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ? AND (detalhe_em IS NULL OR (contato_id IS NOT NULL AND contato_nome IS NULL)".($tipo==='receber'?" OR (taxa IS NULL AND forma_pagamento_id IS NOT NULL)":"").")");
     $pq->execute([$tipo,$de,$ate]);$pend=(int)$pq->fetchColumn();
     if($pend>0)return $parcial($pend);
     $fim=date('c');$pdo->prepare('UPDATE financeiro_sync SET concluido_em=?,erro=NULL WHERE tipo=?')->execute([$fim,$tipo]);

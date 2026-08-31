@@ -98,13 +98,33 @@ function bling_ultimo_status(): int { return (int)($GLOBALS['__bling_ultimo_stat
 
 /* GET tolerante: devolve o `data` da resposta ou null. $GLOBALS['BLING_GET_STUB'] troca a
    rede por uma função nos testes — sem ela não há como provar o caminho "detalhe falhou". */
-/* Teto do Bling: 3 req/s (developer.bling.com.br/limites). Espaçamento mínimo entre chamadas
-   REAIS deste processo — os laços do sync não precisam de usleep próprio. O stub dos testes
-   não passa por aqui. */
+/* Teto do Bling: 3 req/s (developer.bling.com.br/limites) POR APLICATIVO — não por processo.
+   Plano 254: o espaçamento passa a valer entre PROCESSOS, por arquivo com flock. O sync do
+   Financeiro, o webhook de pedido, o `?detalhe=` da tela e a busca de contatos rodam em
+   processos PHP diferentes; cada um respeitava 0,34 s sozinho e, juntos, passavam de 3 req/s —
+   era o "Bling não respondeu (HTTP 429)" da tela em 31/08/2026. O lock fica preso DURANTE a
+   espera: é isso que enfileira os processos. Intervalo em $CFG['BLING_THROTTLE_S'] (default
+   0,4 s = 2,5 req/s, margem sobre o teto; o teste do espelho usa 0,01 — é o botão de
+   calibração). Sem PRIV_DIR ou sem conseguir travar o arquivo, cai no `static` por processo
+   de antes — nunca lança. O stub dos testes não passa por aqui. */
 function _bling_throttle(): void {
   static $ultimo = 0.0;
+  $min = (float)($GLOBALS['CFG']['BLING_THROTTLE_S'] ?? 0.4);
+  if ($min <= 0) return;
+  $priv = (string)($GLOBALS['CFG']['PRIV_DIR'] ?? '');
+  $fh = $priv !== '' ? @fopen(rtrim($priv, '/') . '/bling_throttle.lock', 'c+') : false;
+  if ($fh && flock($fh, LOCK_EX)) {
+    $ultimo = max($ultimo, (float)trim((string)stream_get_contents($fh)));
+    $d = microtime(true) - $ultimo;
+    if ($d < $min) usleep((int)(($min - $d) * 1000000));
+    $ultimo = microtime(true);
+    ftruncate($fh, 0); rewind($fh); fwrite($fh, sprintf('%.6F', $ultimo)); fflush($fh);
+    flock($fh, LOCK_UN); fclose($fh);
+    return;
+  }
+  if ($fh) fclose($fh);
   $d = microtime(true) - $ultimo;
-  if ($d < 0.34) usleep((int)((0.34 - $d) * 1000000));
+  if ($d < $min) usleep((int)(($min - $d) * 1000000));
   $ultimo = microtime(true);
 }
 
@@ -116,13 +136,21 @@ function bling_get(string $path, array $params = [], int $timeout = 3): ?array {
   }
   $tok = _bling_access_token();
   if ($tok === null) return null;
-  _bling_throttle();
   $url = bling_api_base() . '/' . ltrim($path, '/') . ($params ? '?' . http_build_query($params) : '');
-  $ch = curl_init($url);
-  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => $timeout,
-    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Accept: application/json']]);
-  $raw = curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);   // sem curl_close: no-op desde o PHP 8.0, deprecado no 8.5
-  $GLOBALS['__bling_ultimo_status'] = $st;
+  $raw = false; $st = 0;
+  for ($tentativa = 1; $tentativa <= 2; $tentativa++) {
+    _bling_throttle();
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => $timeout,
+      CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Accept: application/json']]);
+    $raw = curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);   // sem curl_close: no-op desde o PHP 8.0, deprecado no 8.5
+    $GLOBALS['__bling_ultimo_status'] = $st;
+    /* Plano 254 — 429 = passou do teto por um instante (outro processo chamou junto). Espera
+       1,2 s e repete UMA vez. Só o GET: bling_post() não repete, porque a escrita pode ter
+       entrado e repetir duplicaria. */
+    if ($st === 429 && $tentativa === 1) { usleep(1200000); continue; }
+    break;
+  }
   $j = json_decode((string)$raw, true);
   if ($st !== 200 || !is_array($j) || !isset($j['data'])) {
     if (function_exists('audit')) audit('bling_get_falhou', null, "$path HTTP $st");
