@@ -120,6 +120,55 @@ function bling_get(string $path, array $params = [], int $timeout = 3): ?array {
   return is_array($j['data']) ? $j['data'] : null;
 }
 
+/* Plano 250 — primeira ESCRITA no Bling. Nunca lança; o chamador decide o HTTP. */
+function bling_post(string $path, array $body, int $timeout = 10): array {
+  if (isset($GLOBALS['BLING_POST_STUB'])) {
+    $r = ($GLOBALS['BLING_POST_STUB'])($path, $body);
+    return is_array($r) ? $r : ['status' => 0, 'data' => null, 'erro' => 'Falha ao acessar o Bling.'];
+  }
+  $tok = _bling_access_token();
+  if ($tok === null) return ['status' => 0, 'data' => null, 'erro' => 'Token do Bling indisponível.'];
+  $ch = curl_init(bling_api_base() . '/' . ltrim($path, '/'));
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+    CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
+    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Accept: application/json',
+                           'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+  $raw = curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  $j = json_decode((string)$raw, true);
+  if (($st === 200 || $st === 201) && is_array($j['data'] ?? null)) {
+    return ['status' => $st, 'data' => $j['data'], 'erro' => null];
+  }
+  if ($st === 401 || $st === 403) {
+    $erro = 'O app do Bling não tem permissão de escrita.';
+  } else {
+    $msgs = [];
+    if (!empty($j['error']['description'])) $msgs[] = (string)$j['error']['description'];
+    foreach ((array)($j['error']['fields'] ?? []) as $f) {
+      if (is_array($f)) $msgs[] = (string)($f['message'] ?? $f['description'] ?? '');
+      elseif (is_string($f)) $msgs[] = $f;
+    }
+    $msgs = array_values(array_filter($msgs));
+    $erro = $msgs ? implode(' · ', $msgs) : ($st ? "Bling respondeu HTTP $st." : 'Falha de rede ao acessar o Bling.');
+  }
+  if (function_exists('audit')) audit('bling_post_falhou', null, "$path HTTP $st " . substr($erro, 0, 160));
+  return ['status' => $st, 'data' => null, 'erro' => $erro];
+}
+
+/* Plano 250 — http_build_query gera `codigos[0]=…&codigos[1]=…`; conferido contra o Bling REAL em
+   28/08/2026 (GET /produtos?codigos%5B0%5D=F8NR86J5P-gg → 200 com o produto). */
+function bling_produtos_por_codigos(array $codigos): array {
+  $codigos = array_values(array_unique(array_filter(array_map('strval', $codigos))));
+  if (!$codigos) return [];
+  $rows = bling_get('/produtos', ['codigos' => $codigos], 10) ?? [];
+  $out = [];
+  foreach ($rows as $r) {
+    $codigo = strtoupper(trim((string)($r['codigo'] ?? '')));
+    if ($codigo !== '') $out[$codigo] = ['id' => (int)($r['id'] ?? 0), 'preco' => $r['preco'] ?? null];
+  }
+  return $out;
+}
+
 /* Plano 248 — contas são somente leitura e têm latência maior que pedidos. O smoke
    test de 28/08/2026 mediu até 2,3 s só na lista de receber, então estas chamadas
    ganham timeout próprio sem afrouxar os webhooks, que continuam no padrão de 3 s. */

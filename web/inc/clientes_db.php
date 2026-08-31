@@ -841,6 +841,27 @@ function _achar_cliente_bling(PDO $pdo, array $contato): ?int {
   return null;
 }
 
+/* Plano 250 — cadastro da loja entra no espelho já com telefone. Casa por CPF/e-mail
+ * primeiro e só PREENCHE o que está vazio (nome, e-mail, CPF, telefone) — nunca troca o
+ * que veio da LI pelo que o vendedor digitou no balcão. */
+function clientes_db_registrar_contato_bling(PDO $pdo, array $contato, ?string $telefone): int {
+  _migrar_banco($pdo);
+  $id = _achar_cliente_bling($pdo, $contato);
+  $blingId = (int)($contato['id'] ?? 0);
+  if ($id === null && $blingId <= 0) throw new InvalidArgumentException('Contato do Bling sem id.');
+  if ($id === null) $id = BLING_ID_CLIENTE_OFFSET + $blingId;
+  if ($id <= 0) throw new InvalidArgumentException('Contato do Bling sem id.');
+  $pdo->prepare("INSERT INTO clientes (id, nome, email, cpf, telefone, origem, updated_at)
+    VALUES (?,?,?,?,?, 'bling', datetime('now'))
+    ON CONFLICT(id) DO UPDATE SET
+      nome=COALESCE(NULLIF(nome,''),excluded.nome), email=COALESCE(NULLIF(email,''),excluded.email),
+      cpf=COALESCE(NULLIF(cpf,''),excluded.cpf), telefone=COALESCE(NULLIF(telefone,''),excluded.telefone),
+      updated_at=datetime('now')")
+    ->execute([$id, $contato['nome'] ?? null, $contato['email'] ?? null,
+               $contato['numeroDocumento'] ?? null, $telefone]);
+  return $id;
+}
+
 /* Upsert de um LOTE de pedidos de venda do Bling (shape ~ GET /pedidos/vendas/{id}:
  * numero, numeroLoja, loja{id}, contato{id,nome,numeroDocumento,email}, itens[],
  * situacao{id,valor}, vendedor{id}, total; mais a chave `vendedorNome` — NÃO nativa

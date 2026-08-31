@@ -16,6 +16,7 @@ const ROLE_LABEL = [
 
 // recurso => papéis que podem acessar
 const ACCESS = [
+  'cadastro' => ['admin', 'loja', 'vendedor'],    // Plano 250: cliente + venda física no Bling
   'painel'   => ['admin', 'analitico', 'loja'],   // Plano 116: produção — quem gerencia a fábrica
   'organico' => ['admin', 'analitico', 'social', 'membro'],
   'anuncios' => ['admin', 'analitico', 'social'],
@@ -102,6 +103,8 @@ function gestao_tabs_for_role(string $role): array {
 const PAGE_META = [
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
+  // Plano 250: depois de Anúncios para vendedor cair aqui sem mudar o início do admin.
+  'cadastro' => ['cadastro.php', 'Cadastro',       'user-plus'],
   // 'loja' => ['loja.php', 'Loja Integrada', 'shopping-bag'], — APOSENTADA (Plano 028): unificada na Gestão. ACCESS['loja'] fica (proxy de dados); apagar loja.php só depois dos Planos 029/030.
   'gestao'   => ['gestao.php',   'Gestão/Vendas',  'boxes'],
   // era "Painel Geral" (Plano 116); renomeado para Processos em 2026-07-21 — o arquivo
@@ -124,6 +127,7 @@ const PAGE_META = [
 // se pelo menos um filho for permitido ao papel. Isto é APRESENTAÇÃO — a
 // permissão continua saindo de ACCESS. PAGE_META NÃO muda de forma.
 const NAV_TREE = [
+  ['page',  'cadastro'], // Plano 250: primeira ação do vendedor no menu.
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios']],
   ['page',  'gestao'],
   // Plano 159: grupo de APRESENTAÇÃO. Um grupo só aparece se ao menos um filho for

@@ -27,6 +27,11 @@
 html, body { overflow-x: clip; }
 body { min-height: 100vh; background: var(--bg); color: #14122b; }
 
+/* Plano 250 — campo compartilhado pela nova página (cópia do admin.php). */
+.inp{ width:100%; background:#fff; border:1px solid var(--hairline);
+      border-radius:10px; padding:9px 12px; font-size:14px; color:#14122b; outline:none; }
+.inp:focus{ border-color:#5b4be0; }
+
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }

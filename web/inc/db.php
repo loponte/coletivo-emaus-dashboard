@@ -206,6 +206,20 @@ function db_migrate(PDO $pdo, array $cfg): void {
     atualizado_em TEXT NOT NULL
   )");
 
+  /* Plano 250 — idempotência/auditoria do cadastro e cache das referências do Bling. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS cadastros (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, chave TEXT NOT NULL UNIQUE,
+    criado_em TEXT NOT NULL, criado_por_uid TEXT NOT NULL, criado_por_nome TEXT NOT NULL,
+    modo TEXT NOT NULL, nome TEXT NOT NULL, telefone TEXT NOT NULL,
+    bling_contato_id INTEGER, contato_reutilizado INTEGER NOT NULL DEFAULT 0,
+    bling_pedido_id INTEGER, bling_numero INTEGER, total REAL, vendedor_id INTEGER,
+    status TEXT NOT NULL, erro TEXT, resultado TEXT
+  )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_cadastros_criado ON cadastros(criado_em)");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS bling_cache (
+    chave TEXT PRIMARY KEY, json TEXT NOT NULL, atualizado_em INTEGER NOT NULL
+  )");
+
   // o dono é SEMPRE admin/ativo (não dá pra se trancar pra fora)
   $owner = norm_email($cfg['OWNER_EMAIL'] ?? '');
   if ($owner !== '') {
