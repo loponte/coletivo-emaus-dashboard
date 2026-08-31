@@ -16,7 +16,11 @@ name: Sync do Financeiro (espelho do Bling)
 on:
   schedule:
     # A cada 15 min, minuto != 0 (em ponto todo mundo agenda e o GitHub atrasa a fila).
-    - cron: "7,22,37,52 * * * *"
+    # 31/08: nas primeiras 4 h após criar o arquivo o GitHub não disparou NENHUM slot
+    # (a coleta diária recebeu schedule no mesmo período) — workflow agendado novo às
+    # vezes só registra depois de um push que TOCA o próprio arquivo; este commit é isso.
+    # Se voltar a falhar, o plano B é o cron do cPanel da HostGator chamando o mesmo curl.
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
 
 permissions:
