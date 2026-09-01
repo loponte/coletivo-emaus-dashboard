@@ -67,18 +67,35 @@ else{if(!csrf_check($body['csrf']??null))json_out(['ok'=>false,'message'=>'csrf'
 if($acao==='sync'){
   if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);[$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($body['de']??$pd);$ate=(string)($body['ate']??$pa);
   if(!financeiro_data_valida($de)||!financeiro_data_valida($ate)||$de>$ate)json_out(['ok'=>false,'message'=>'Período inválido.'],400);set_time_limit(60);
-  /* Plano 256: a cutucada (webhook) desiste da conexão em ~0,5 s de propósito —
-     ignore_user_abort mantém ESTE processo rodando o sync até o fim do orçamento. */
-  if($cron){ignore_user_abort(true);audit('financeiro_sync_cron',null,"$tipo $de..$ate");}
+  if($cron)audit('financeiro_sync_cron',null,"$tipo $de..$ate".(isset($body['enc'])?' enc='.(int)$body['enc']:''));
+  /* Plano 256 — modo ASSÍNCRONO (só a cutucada/encadeamento mandam `enc`): a 2ª prova em
+     produção mostrou que ignore_user_abort NÃO segura o processo quando a cutucada
+     fire-and-forget desiste em 0,6 s — o LiteSpeed mata o worker junto com a conexão e a
+     rodada morria antes de gravar a 1ª página (pagar preso na página 2, zero elos). O
+     conserto: responder JÁ e DESATRELAR (litespeed_finish_request em produção;
+     fastcgi_finish_request no FPM; sem os dois — caso do php -S dos testes — segue
+     atrelado, que lá ninguém mata). Depois roda a rodada em LAÇO até concluir ou ~4 min,
+     e se ainda ficar parcial passa o bastão a um processo novo (enc+1, teto 5 ≈ 20 min,
+     folga para a primeira carga). Bling fora (sem ok) ou lock alheio (em_andamento) param
+     a corrente. O caminho SEM `enc` (workflow do Actions e a tela) segue síncrono,
+     respondendo o JSON de sempre. */
+  if($cron&&isset($body['enc'])){
+    ignore_user_abort(true);set_time_limit(330);
+    echo '{"ok":true,"async":true}';
+    if(function_exists('litespeed_finish_request'))litespeed_finish_request();
+    elseif(function_exists('fastcgi_finish_request'))fastcgi_finish_request();
+    elseif(function_exists('flush')){@ob_end_flush();@flush();}
+    $fim=time()+240;
+    do{
+      try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}
+      catch(Throwable $e){audit('financeiro_sync_erro','cron',substr($e->getMessage(),0,180));exit;}
+    }while(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento'])&&time()<$fim);
+    $enc=(int)$body['enc'];
+    if(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento'])&&$enc<5)_fin_disparar_sync($tipo,$enc+1);
+    exit;
+  }
   try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}catch(Throwable $e){audit('financeiro_sync_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Falha ao sincronizar o espelho.'],500);}
   if(!empty($r['em_andamento']))json_out(['ok'=>true,'em_andamento'=>true]);if(empty($r['ok']))json_out(['ok'=>false,'message'=>$r['erro']??'Bling não respondeu.'],502);
-  /* Plano 256 — no caminho do token, rodada PARCIAL se AUTO-encadeia: um único webhook
-     completa a rodada inteira (a 1ª prova em produção parou na página 2 porque de
-     madrugada não chega outro webhook para continuar). `enc` é o teto da corrente
-     (30 × ~20 s ≈ 10 min, folga para a primeira carga); rodada sem ok (Bling fora) e
-     `em_andamento` não encadeiam — sem progresso não há corrente infinita. O lock já
-     foi solto pelo finally de financeiro_sincronizar antes deste disparo. */
-  if($cron&&!empty($r['parcial'])){$enc=(int)($body['enc']??0);if($enc<30)_fin_disparar_sync($tipo,$enc+1);}
   json_out($r);
 }
 if($acao==='incluir'){
