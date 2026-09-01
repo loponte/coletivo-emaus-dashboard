@@ -16,7 +16,9 @@ W="$(mktemp -d)"; PORT="${CUTUCADA_PORT:-8266}"; BLING_PORT="${CUTUCADA_BLING_PO
 for pt in "$PORT" "$BLING_PORT"; do if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use CUTUCADA_PORT/CUTUCADA_BLING_PORT"; exit 1; fi; done
 # pkill -P: com PHP_CLI_SERVER_WORKERS o php -S FORKA — matar só o pai deixa os workers
 # vivos segurando a porta (foi o que fez a 1ª mutação deste plano "passar" em silêncio).
-trap 'for pid in "${SRV_PID:-}" "${BLING_PID:-}"; do [ -n "$pid" ] && { pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; }; done; rm -rf "$W"' EXIT
+# O `|| true` importa: pkill -P sem filhos retorna 1, e com set -e um trap que falha
+# derruba o SCRIPT com exit 1 depois do "PASSARAM" (foi o vermelho do CI no PR #99).
+trap 'for pid in "${SRV_PID:-}" "${BLING_PID:-}"; do [ -n "$pid" ] && { pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; }; done; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling"
 falhas=0
 check(){ if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
