@@ -169,6 +169,19 @@ for papel in admin social anuncios; do
   check "$papel lê api/data.php?f=ga4 (sem 403; 404 = json ausente, que é outro assunto)" \
     "$(curl -s -b "PAINELSID=$papel" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/data.php?f=ga4" | grep -c 403)" "0"
 done
+# A aba Produtos é servida por api/produtos.php e api/loja_proxy.php, os dois por
+# ACCESS['loja'] — `anuncios` precisou entrar lá. Sem isto a aba abre e não carrega nada.
+for papel in admin social anuncios; do
+  check "$papel: api/produtos.php sem 403 (aba Produtos)" \
+    "$(curl -s -b "PAINELSID=$papel" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/produtos.php?estoque_totais=1&ids=1")" "200"
+  check "$papel: api/data.php?f=loja sem 403 (índice do catálogo)" \
+    "$(curl -s -b "PAINELSID=$papel" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/data.php?f=loja" | sed 's/404/nao-403/;s/200/nao-403/')" "nao-403"
+  check "$papel: abre gestao.php (é por onde ele chega em Clientes & Vendas e Produtos)" \
+    "$(curl -s -b "PAINELSID=$papel" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/gestao.php")" "200"
+done
+check "social: gestao.php?tab=financeiro existe mas a API nega (403)" \
+  "$(curl -s -b "PAINELSID=social" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/financeiro.php?tipo=pagar")" "403"
+
 SID_VEND="$(sessao vendedor)"
 check "vendedor NÃO abre trafego.php (403)" \
   "$(curl -s -b "PAINELSID=vendedor" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/trafego.php")" "403"
