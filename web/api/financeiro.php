@@ -82,15 +82,21 @@ if($acao==='sync'){
   if($cron&&isset($body['enc'])){
     ignore_user_abort(true);set_time_limit(330);
     echo '{"ok":true,"async":true}';
-    if(function_exists('litespeed_finish_request'))litespeed_finish_request();
-    elseif(function_exists('fastcgi_finish_request'))fastcgi_finish_request();
-    elseif(function_exists('flush')){@ob_end_flush();@flush();}
-    $fim=time()+240;
+    $via='nenhum';
+    if(function_exists('litespeed_finish_request')){$via='ls';litespeed_finish_request();}
+    elseif(function_exists('fastcgi_finish_request')){$via='fpm';fastcgi_finish_request();}
+    else{@ob_end_flush();@flush();}
+    /* Diagnóstico (Plano 256): `via` diz qual desatrelamento este PHP tem, e o _fim abaixo
+       prova até onde o processo viveu — é o que separa "o laço rodou e o Bling travou" de
+       "o servidor matou o worker junto com a conexão" sem shell no servidor. */
+    audit('financeiro_sync_async',null,"$tipo via=$via sapi=".PHP_SAPI);
+    $fim=time()+240;$elos=0;
     do{
-      try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}
+      try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);$elos++;}
       catch(Throwable $e){audit('financeiro_sync_erro','cron',substr($e->getMessage(),0,180));exit;}
     }while(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento'])&&time()<$fim);
     $enc=(int)$body['enc'];
+    audit('financeiro_sync_async_fim',null,"$tipo elos=$elos ok=".(int)!empty($r['ok'])." parcial=".(int)!empty($r['parcial'])." andamento=".(int)!empty($r['em_andamento']));
     if(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento'])&&$enc<5)_fin_disparar_sync($tipo,$enc+1);
     exit;
   }
