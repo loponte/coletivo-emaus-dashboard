@@ -6,7 +6,7 @@
    backend em api/loja_write.php). Lê via api/loja_proxy.php.
    Limitações da API LI: só filtra por ?ativo= e ?sku= (exato) — nome é IGNORADO. */
 
-const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || window.__ROLE === 'vendedor'); // somente leitura (o backend também bloqueia: loja_write.php exige admin/loja — vendedor NUNCA entra nessa lista, ver Plano 064/Current state)
+const GES_RO = !(window.temPapel && (temPapel('admin') || temPapel('gestor'))); // Plano 255: admin/gestor mexem; vendedor/mídia só leem (o backend também bloqueia)
 // Plano 117: as abas saíram do topo e viraram itens da sidebar (montados pelo
 // servidor em nav_script → window.__NAV). O front só precisa saber QUAL aba abrir:
 // vem de ?tab= na URL. Plano 252: este mapa espelha PAGINA_TABS de roles.php —
@@ -15,13 +15,15 @@ const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || w
 // lista, ?tab=processos cai na aba padrão — o renderProcessos continua no arquivo,
 // só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
 const GES_PAGINA = window.__PAGE || 'gestao';
+// Plano 255: 'clientes' virou página própria (clientes.php) e saiu de gestao/vendas.
 const PAGINA_TABS = {
-  'gestao': ['clientes', 'trafego', 'produtos', 'financeiro'],
-  'vendas': ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos'],
+  'clientes': ['clientes'],
+  'gestao': ['trafego', 'produtos', 'financeiro'],
+  'vendas': ['sugestoes', 'leads', 'trafego', 'produtos'],
 };
 const GES_TABS_VALIDAS = PAGINA_TABS[GES_PAGINA];
-const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
-                     : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
+// Plano 255: a padrão é a 1ª aba da página (todos os papéis com acesso à página a veem).
+const GES_TAB_PADRAO = GES_TABS_VALIDAS[0];
 let GES_TAB = (() => {
   const t = new URLSearchParams(location.search).get('tab');
   return GES_TABS_VALIDAS.includes(t) ? t : GES_TAB_PADRAO;
@@ -179,7 +181,7 @@ function bindDesfazerBotoes(root, onDone) {
 function contatoStatusHtml(arr, clienteId) {
   if (!arr || !arr.length) return '';
   const meuNome = (window.__USER && window.__USER.name) || '';
-  const isAdmin = window.__ROLE === 'admin';
+  const isAdmin = temPapel('admin') || temPapel('gestor');   // Plano 255: gestor mexe em tudo
   const minha = arr.find((s) => s.vendedor_nome === meuNome);
   const outros = arr.filter((s) => s.vendedor_nome !== meuNome);
   const partes = [];
@@ -440,7 +442,9 @@ async function fetchVariacoes(parentObj) {
 }
 
 async function boot() {
-  buildTopNav(GES_PAGINA + ':' + GES_TAB);
+  // Plano 255: página de UMA aba (clientes.php) é link direto no menu — a chave ativa é a
+  // da PÁGINA, sem ':aba' (mesma regra do nav_script em inc/guard.php).
+  buildTopNav(GES_TABS_VALIDAS.length > 1 ? GES_PAGINA + ':' + GES_TAB : GES_PAGINA);
   bindShellControls();
   applyTheme(currentTheme(), false);
   loadIdentity();
@@ -1081,7 +1085,7 @@ function drawClientesTable(estado) {
   if (CLI_LOADING && !CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Carregando…</p>'; return; }
   if (!CLI_ROWS.length) { tbl.innerHTML = '<p class="text-sm text-slate-500 py-3">Nenhum cliente no filtro.</p>'; if ($('cli-pager')) $('cli-pager').innerHTML = ''; return; }
 
-  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja' || window.__ROLE === 'vendedor');   // Plano 236: vendedor precisa da ficha p/ chamar no WhatsApp — backend (api/clientes.php?ficha=) já libera esse papel
+  const podeVerFicha = (temPapel('admin') || temPapel('gestor') || temPapel('vendedor'));   // Plano 236/255: vendedor precisa da ficha p/ chamar no WhatsApp — backend (api/clientes.php?ficha=) libera os mesmos papéis
   // tipoTag/diasTxt agora são módulo (Plano 220) — mesma cópia usada pelo ranking "quem mais gastou".
   // chevron de disclosure (Plano 066): gira 90° quando a linha está aberta.
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
@@ -1462,7 +1466,7 @@ function drawChamados(tela) {
 
   // Plano 238: "desfazer" por linha — o LOGADO desfaz o próprio; admin desfaz qualquer um.
   const meuNome = (window.__USER && window.__USER.name) || '';
-  const isAdmin = window.__ROLE === 'admin';
+  const isAdmin = temPapel('admin') || temPapel('gestor');   // Plano 255: gestor mexe em tudo
   const clientes = st.dados.clientes || [];
   const telaRotulo = { clientes: 'Clientes & Vendas', sugestoes: 'Sugestões', leads: 'Leads' };
   const linhas = clientes.map((c) => {
@@ -1934,7 +1938,7 @@ function drawContato() {
 
   const ehSug = CONT_TAB === 'sugestoes';
   const local = (c) => esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—');
-  const podeVerFicha = (window.__ROLE === 'admin' || window.__ROLE === 'loja' || window.__ROLE === 'vendedor');   // Plano 236: mesma regra de drawClientesTable
+  const podeVerFicha = (temPapel('admin') || temPapel('gestor') || temPapel('vendedor'));   // Plano 236/255: mesma regra de drawClientesTable
   const chevron = (aberto) => `<i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>`;
 
   /* Plano 228 — MESMO atalho de Clientes & Vendas, no lugar do e-mail: ícone de crachá

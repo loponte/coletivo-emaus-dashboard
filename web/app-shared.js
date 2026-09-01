@@ -17,11 +17,19 @@ const C = {
 
 const charts = {};
 
+/* Plano 255: papéis podem ser VÁRIOS por usuário — window.__ROLE chega como CSV já
+   normalizado pelo servidor ("vendedor,midia"; legado traduzido em guard.php). Todo check
+   de papel no front usa temPapel(), nunca `__ROLE === '...'` (quebraria com CSV). */
+const __ROLES = String(window.__ROLE || '').split(',').map((s) => s.trim()).filter(Boolean);
+function temPapel(r) { return __ROLES.includes(r); }
+window.temPapel = temPapel;
+
 // Páginas do app (menu entre páginas), na forma de ÁRVORE (Plano 117).
 // Nó de página: {href,label,ico,key}. Nó de grupo: {label,ico,children:[...]}.
 // Fallback estático. Em produção, cada página injeta window.__NAV (já filtrado por papel via PHP).
 const PAGES = [
   // Plano 252: fallback quando o servidor não injeta window.__NAV.
+  { href: 'clientes.php', label: 'Clientes & Vendas', ico: 'users', key: 'clientes' },   // Plano 255
   { href: 'vendas.php', label: 'Vendas', ico: 'shopping-cart', key: 'vendas' },
   { label: 'Tráfego', ico: 'trending-up', children: [
     { href: 'index.php',    label: 'Orgânico', ico: 'gauge',     key: 'organico' },

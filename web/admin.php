@@ -27,10 +27,10 @@ $me   = require_role('admin');
     .inp:focus{ border-color:#5b4be0; }
     .badge{ font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; }
     .b-admin{ background:rgba(109,40,217,.12); color:#6d28d9; }
-    .b-analitico{ background:rgba(91,75,224,.12); color:#5b4be0; }
-    .b-loja{ background:rgba(4,120,87,.12); color:#047857; }
-    .b-social{ background:rgba(190,24,93,.12); color:#be185d; }
-    .b-membro{ background:rgba(107,113,146,.14); color:#6b7192; }
+    .b-gestor{ background:rgba(91,75,224,.12); color:#5b4be0; }     /* Plano 255 */
+    .b-vendedor{ background:rgba(4,120,87,.12); color:#047857; }
+    .b-midia{ background:rgba(190,24,93,.12); color:#be185d; }
+    .b-loja{ background:rgba(4,120,87,.12); color:#047857; }        /* usada pelo "sim" do diagnóstico */
     .b-ficha{ background:rgba(180,83,9,.12); color:#b45309; }
   </style>
 </head>
@@ -91,7 +91,7 @@ $me   = require_role('admin');
           </div>
         </div>
         <p class="text-xs text-slate-500 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
-          <span><b>admin</b> vê tudo · <b>analítico</b> vê tudo menos esta página · <b>loja</b> só a Gestão · <b>social</b> vê Orgânico, Anúncios e só a aba Tráfego×Vendas da Gestão · <b>membro</b> só o Orgânico · <b>vendedor</b> só Clientes &amp; Vendas e Produtos da Gestão · <b>ficha</b> só a Ficha Técnica e Produção. Cada login exige código no e-mail.</span></p>
+          <span><b>admin</b> vê tudo (usuários, só o dono) · <b>gestor</b> vê e mexe em tudo, menos usuários · <b>vendedor</b> vê Cadastro, Clientes &amp; Vendas e Vendas · <b>mídia</b> vê somente o Tráfego · <b>ficha técnica</b> só a Ficha e a Produção. Pode marcar mais de um papel por pessoa. Cada login exige código no e-mail.</span></p>
 
         <?php
           // ---- Diagnóstico de sessão (só caminhos e booleanos — NUNCA segredos) ----
@@ -156,17 +156,16 @@ $me   = require_role('admin');
       <input type="hidden" id="u-id" />
       <label class="block"><span class="text-xs font-semibold text-slate-400">E-mail</span><input id="u-email" type="email" class="inp mt-1" placeholder="pessoa@exemplo.com" /></label>
       <label class="block"><span class="text-xs font-semibold text-slate-400">Nome</span><input id="u-name" class="inp mt-1" placeholder="Nome da pessoa" /></label>
-      <label class="block"><span class="text-xs font-semibold text-slate-400">Papel</span>
-        <select id="u-role" class="inp mt-1">
-          <option value="admin">Administrador — vê tudo</option>
-          <option value="analitico">Analítico — tudo menos admin</option>
-          <option value="loja">Loja — só a página de Gestão</option>
-          <option value="social">Social Media — Orgânico, Anúncios e Tráfego×Vendas</option>
-          <option value="membro">Membro — só o Orgânico</option>
-          <option value="vendedor">Vendedor — só Clientes &amp; Vendas e Produtos (Gestão)</option>
-          <option value="ficha">Ficha Técnica — só a Ficha e Produção</option>
-        </select>
-      </label>
+      <?php /* Plano 255: checkboxes — o admin pode dar MAIS DE UM papel à pessoa. */ ?>
+      <div class="block"><span class="text-xs font-semibold text-slate-400">Papéis (pode marcar mais de um)</span>
+        <div id="u-roles" class="mt-1.5 space-y-1.5 text-sm text-slate-300">
+          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="admin"> Administrador — vê tudo (usuários, só o dono)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="gestor"> Gestor — vê e mexe em tudo, menos usuários</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="vendedor"> Vendedor — Cadastro, Clientes &amp; Vendas e Vendas</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="midia"> Mídia — só o Tráfego</label>
+          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="ficha"> Ficha Técnica — só a Ficha e a Produção</label>
+        </div>
+      </div>
       <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="u-active" class="w-4 h-4" checked> Ativo (pode entrar)</label>
       <div id="modal-msg" class="text-sm text-brand-red hidden"></div>
       <div class="flex gap-2 pt-1">

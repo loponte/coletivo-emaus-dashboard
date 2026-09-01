@@ -140,7 +140,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'get') {
 // ---- ajuste manual de quantidade (só admin/analítico) ----
 // GET ?action=producao&id=... → totais produzidos por etapa/tamanho + modelo (p/ o editor da ficha)
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'producao') {
-  if (!in_array($me['role'], ['admin', 'analitico'], true)) json_out(['ok' => false, 'message' => 'Sem permissão.'], 403);
+  if (!tem_papel($me['role'], ['admin', 'gestor'])) json_out(['ok' => false, 'message' => 'Sem permissão.'], 403);   // Plano 255
   $id = (string)($_GET['id'] ?? '');
   $st = db()->prepare('SELECT etapa, tamanho, SUM(qtd) q FROM producao_apontamentos WHERE ficha_id=? GROUP BY etapa, tamanho');
   $st->execute([$id]);
@@ -322,7 +322,7 @@ if ($action === 'etapa_meta') {
 
 // POST {action:'ajustar', id, etapa, ajustes:{tamanho:delta}, obs?} — grava delta com sinal (piso 0)
 if ($action === 'ajustar') {
-  if (!in_array($me['role'], ['admin', 'analitico'], true)) json_out(['ok' => false, 'message' => 'Sem permissão (só admin/analítico).'], 403);
+  if (!tem_papel($me['role'], ['admin', 'gestor'])) json_out(['ok' => false, 'message' => 'Sem permissão (só admin/gestor).'], 403);   // Plano 255
   $id      = (string)($b['id'] ?? '');
   $etapa   = (string)($b['etapa'] ?? '');
   $ajustes = $b['ajustes'] ?? null;

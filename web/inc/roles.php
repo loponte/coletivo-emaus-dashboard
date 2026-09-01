@@ -1,107 +1,119 @@
 <?php
 /* inc/roles.php — fonte ÚNICA de verdade de papéis × acesso.
-   Mexeu aqui, mudou em todo o painel (páginas, menu e proxy de dados). */
+   Mexeu aqui, mudou em todo o painel (páginas, menu e proxy de dados).
 
-const ROLES = ['admin', 'analitico', 'loja', 'social', 'membro', 'vendedor', 'ficha'];
+   Plano 255 (operador, 31/08/2026): os papéis viraram QUATRO + produção —
+     admin    → vê tudo; a Administração (usuários) continua SÓ DO DONO (RECURSOS_SO_DONO);
+     gestor   → vê e mexe em tudo, MENOS usuários;
+     vendedor → Cadastro, Clientes & Vendas e a página Vendas;
+     midia    → somente o Tráfego (Orgânico + Anúncios);
+     ficha    → Ficha Técnica e Produção (o operador não citou, mas a produção usa — fica).
+   E um usuário pode ter MAIS DE UM papel: `users.role` aceita CSV ("vendedor,midia") e
+   todo portão responde "algum dos papéis pode?". Papéis antigos são traduzidos em runtime
+   (ROLE_LEGADO) — nenhuma migração de banco: em 31/08 os 8 usuários reais eram todos admin. */
+
+const ROLES = ['admin', 'gestor', 'vendedor', 'midia', 'ficha'];
+
+// papel antigo => papel novo (tradução em runtime; banco e sessões velhas continuam valendo)
+const ROLE_LEGADO = [
+  'analitico' => 'gestor',
+  'loja'      => 'gestor',
+  'social'    => 'midia',
+  'membro'    => 'midia',
+];
 
 const ROLE_LABEL = [
-  'admin'     => 'Administrador',
-  'analitico' => 'Analítico',
-  'loja'      => 'Loja',
-  'social'    => 'Social Media',
-  'membro'    => 'Membro',
-  'vendedor'  => 'Vendedor',
-  'ficha'     => 'Ficha Técnica',
+  'admin'    => 'Administrador',
+  'gestor'   => 'Gestor',
+  'vendedor' => 'Vendedor',
+  'midia'    => 'Mídia',
+  'ficha'    => 'Ficha Técnica',
 ];
+
+/** CSV de papéis (com legado e lixo) -> lista normalizada de papéis VÁLIDOS, sem repetição. */
+function roles_de(string $role): array {
+  $out = [];
+  foreach (explode(',', $role) as $r) {
+    $r = trim($r);
+    $r = ROLE_LEGADO[$r] ?? $r;
+    if ($r !== '' && in_array($r, ROLES, true) && !in_array($r, $out, true)) $out[] = $r;
+  }
+  return $out;
+}
+
+/** o usuário (CSV) tem ALGUM dos papéis pedidos? — para os poucos portões fora do ACCESS */
+function tem_papel(string $role, array $quais): bool {
+  return (bool) array_intersect(roles_de($role), $quais);
+}
+
+/** rótulo humano do CSV ("Vendedor + Mídia") — user_chip e tela 403 */
+function role_label(string $role): string {
+  $labels = array_map(fn($r) => ROLE_LABEL[$r], roles_de($role));
+  return $labels ? implode(' + ', $labels) : $role;
+}
 
 // recurso => papéis que podem acessar
 const ACCESS = [
-  'cadastro' => ['admin', 'loja', 'vendedor'],    // Plano 250: cliente + venda física no Bling
-  'vendas'   => ['admin', 'analitico', 'loja', 'vendedor'],  // Plano 252: operação comercial e espelhos compartilhados
-  'painel'   => ['admin', 'analitico', 'loja'],   // Plano 116: produção — quem gerencia a fábrica
-  'organico' => ['admin', 'analitico', 'social', 'membro'],
-  'anuncios' => ['admin', 'analitico', 'social'],
-  'loja'     => ['admin', 'analitico', 'loja', 'social', 'vendedor'],  // leitura (proxy) — social usa no drill-down; vendedor usa no mirror de estoque (Produtos)
-  'gestao'   => ['admin', 'analitico', 'loja', 'social'],  // Plano 252: vendedor opera em Vendas; social vê só Tráfego×Vendas
-  'ficha'    => ['admin', 'analitico', 'ficha'],
-  // Relatórios escritos (faturamento, conversão, desempenho de peça). Restrito ao
-  // ANALÍTICO por decisão do operador em 03/08/2026 — nasceu com 'loja' junto e ele
-  // cortou: relatório cruza faturamento, margem de conteúdo e comportamento de cliente,
-  // e isso não é leitura de quem opera a loja. 'admin' fica porque é o dono do painel
-  // (todo recurso o inclui); tirá-lo trancaria o próprio operador para fora.
-  'relatorios' => ['admin', 'analitico'],
-  // Plano 159: Metas saiu de dentro da Gestão e virou página. O público é
-  // EXATAMENTE o que a aba tinha em GESTAO_TABS['metas'] — mover de lugar não pode
-  // mudar quem vê. Ela aparece SOB "Relatórios" no menu (NAV_TREE) mas NÃO herda
-  // ACCESS['relatorios'], que é só admin+analitico: agrupamento é apresentação,
-  // permissão é aqui. Confirmado pelo operador em 03/08/2026: "metas continuam
-  // para loja" — isto é requisito, não default provisório.
-  'metas'      => ['admin', 'analitico', 'loja'],
-  'studio'   => [],                               // OCULTO (não usado por ora) — some do menu e bloqueia URL. Reativar: ['admin','analitico','loja']
-  'admin'    => ['admin'],
-  // 'membro' vê só o Orgânico (Plano 047); no Plano 252, 'vendedor' opera Clientes,
-  // Sugestões, Leads e Produtos em Vendas; 'ficha' vê só a Ficha Técnica (Plano 072).
+  'cadastro' => ['admin', 'gestor', 'vendedor'],   // Plano 250: cliente + venda física no Bling
+  // Plano 255: Clientes & Vendas virou PÁGINA própria (abaixo de Cadastro no menu) — e saiu
+  // das páginas Gestão e Vendas (ver PAGINA_TABS).
+  'clientes' => ['admin', 'gestor', 'vendedor'],
+  'vendas'   => ['admin', 'gestor', 'vendedor'],   // Sugestões, Leads, Tráfego×Vendas, Produtos
+  'painel'   => ['admin', 'gestor'],               // Metas dos setores (produção)
+  'organico' => ['admin', 'gestor', 'midia'],
+  'anuncios' => ['admin', 'gestor', 'midia'],
+  'loja'     => ['admin', 'gestor', 'vendedor'],   // leitura (proxy) — Produtos/estoque; mídia não usa (só Tráfego)
+  'gestao'   => ['admin', 'gestor'],               // Tráfego×Vendas, Produtos, Financeiro
+  'ficha'    => ['admin', 'gestor', 'ficha'],
+  // Relatórios escritos: gestor "vê tudo menos usuários" (Plano 255) — herdou o lugar do analítico.
+  'relatorios' => ['admin', 'gestor'],
+  'metas'      => ['admin', 'gestor'],
+  'studio'   => [],                                // OCULTO (não usado) — some do menu e bloqueia URL
+  'admin'    => ['admin'],                         // + trava do DONO em RECURSOS_SO_DONO, abaixo
 ];
 
-// Plano 252: sub-recursos compartilhados por Gestão e Vendas. O recorte que o front
-// aplica (app-gestao.js) TAMBÉM vale aqui. social = só tráfego; vendedor =
-// clientes+sugestões+leads+produtos, todos pela página Vendas.
+// Plano 252: sub-recursos compartilhados pelas páginas de abas (Gestão/Vendas/Clientes).
 const GESTAO_SUB = [
-  'clientes' => ['admin', 'analitico', 'loja', 'vendedor'],
-  // 'metas' e 'cupons' saíram no plano 159 — viraram ACCESS['metas'], porque
-  // deixaram de ser sub-abas da Gestão.
-  'ga4'      => ['admin', 'analitico', 'loja', 'social'],
-  // Planos 223/224: as duas listas de contato. Mesmos papéis de 'clientes' — quem vê
-  // cliente vê quem chamar. `social` fica de fora: ele só tem a aba de tráfego.
-  'sugestoes' => ['admin', 'analitico', 'loja', 'vendedor'],
-  'leads'     => ['admin', 'analitico', 'loja', 'vendedor'],
-  // Plano 248 herda a decisão do 242: dado financeiro tem o mesmo público de
-  // Relatórios. Se o operador quiser abrir para `loja`, a mudança fica nesta linha.
-  'financeiro' => ['admin', 'analitico'],
-  // Plano 111. INATIVO E OCULTO desde 2026-07-21 (decisão do operador): a visão de
-  // produção virou a página "Processos" (recurso 'painel'). Lista vazia = some do menu
-  // E bloqueia o acesso — mesmo idioma do ACCESS['studio']. Reativar: ['admin','analitico','loja']
-  // (e devolver 'processos' a GES_TABS_VALIDAS em app-gestao.js).
+  'clientes'  => ['admin', 'gestor', 'vendedor'],
+  'ga4'       => ['admin', 'gestor'],
+  'sugestoes' => ['admin', 'gestor', 'vendedor'],
+  'leads'     => ['admin', 'gestor', 'vendedor'],
+  'financeiro' => ['admin', 'gestor'],
+  // INATIVO E OCULTO desde 2026-07-21: virou a página "Processos". Lista vazia = some do
+  // menu E bloqueia. Reativar: ['admin','gestor'] (e devolver em app-gestao.js).
   'processos' => [],
 ];
 
 function gestao_sub_can(string $role, string $sub): bool {
-  return in_array($role, GESTAO_SUB[$sub] ?? [], true);
+  return tem_papel($role, GESTAO_SUB[$sub] ?? []);
 }
 
-// Plano 117: abas da Gestão, agora itens da sidebar. Plano 252: a definição e os
-// papéis servem às duas páginas, Gestão e Vendas. [chave, rótulo, ícone, papéis].
-// A lista de papéis REPRODUZ exatamente a visibilidade que o front já aplicava
-// via ROLE_GES_TABS (app-gestao.js) — este plano NÃO muda permissão, só onde o menu aparece.
+// Plano 117/252: definição única das abas (rótulo, ícone, papéis) das páginas de abas.
 const GESTAO_TABS = [
-  ['clientes',  'Clientes & Vendas', 'users',       ['admin', 'analitico', 'loja', 'vendedor']],
-  // Planos 223/224: adjacentes a Clientes de propósito — as três respondem "com quem
-  // falar". Sugestões = quem JÁ comprou e sumiu; Leads = quem NUNCA converteu.
-  ['sugestoes', 'Sugestões de WhatsApp', 'message-circle', ['admin', 'analitico', 'loja', 'vendedor']],
-  ['leads',     'Leads',             'user-plus',   ['admin', 'analitico', 'loja', 'vendedor']],
-  // 'metas' saiu para metas.php no plano 159 (2026-08-03). NÃO devolva aqui: seriam
-  // duas telas com o mesmo localStorage de meta anual, divergindo sem ninguém ver.
-  ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'analitico', 'loja', 'social']],
-  ['produtos',  'Produtos',          'boxes',       ['admin', 'analitico', 'loja', 'vendedor']],
-  ['financeiro', 'Financeiro',       'wallet',      ['admin', 'analitico']],
-  // INATIVO E OCULTO (2026-07-21) — virou a página "Processos". Papéis vazios = não
-  // aparece na sidebar. Ver a nota em GESTAO_SUB['processos'] para reativar.
-  ['processos', 'Processos',         'factory',     []],
+  ['clientes',  'Clientes & Vendas', 'users',       ['admin', 'gestor', 'vendedor']],
+  ['sugestoes', 'Sugestões de WhatsApp', 'message-circle', ['admin', 'gestor', 'vendedor']],
+  ['leads',     'Leads',             'user-plus',   ['admin', 'gestor', 'vendedor']],
+  // 'metas' saiu para metas.php no plano 159. NÃO devolva aqui.
+  ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'gestor']],
+  ['produtos',  'Produtos',          'boxes',       ['admin', 'gestor', 'vendedor']],
+  ['financeiro', 'Financeiro',       'wallet',      ['admin', 'gestor']],
+  ['processos', 'Processos',         'factory',     []],   // inativo — ver GESTAO_SUB
 ];
 
-// Plano 252: quais abas cada página oferece. A ordem final continua sendo a de
-// GESTAO_TABS, fonte única dos rótulos, ícones e papéis.
+// Plano 252/255: quais abas cada página oferece. A ordem final é a de GESTAO_TABS.
+// Plano 255: 'clientes' é página própria com UMA aba; saiu de gestao e de vendas.
 const PAGINA_TABS = [
-  'gestao' => ['clientes', 'trafego', 'produtos', 'financeiro'],
-  'vendas' => ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos'],
+  'clientes' => ['clientes'],
+  'gestao'   => ['trafego', 'produtos', 'financeiro'],
+  'vendas'   => ['sugestoes', 'leads', 'trafego', 'produtos'],
 ];
 
-/** abas da página visíveis para o papel, na ordem de GESTAO_TABS */
+/** abas da página visíveis para o papel (CSV ok), na ordem de GESTAO_TABS */
 function tabs_for_page_role(string $pagina, string $role): array {
   $out = [];
   foreach (GESTAO_TABS as [$k, $label, $ico, $papeis]) {
     if (in_array($k, PAGINA_TABS[$pagina] ?? [], true)
-        && in_array($role, $papeis, true)) $out[] = [$k, $label, $ico];
+        && tem_papel($role, $papeis)) $out[] = [$k, $label, $ico];
   }
   return $out;
 }
@@ -114,52 +126,33 @@ function gestao_tabs_for_role(string $role): array {
 // recurso => [arquivo, rótulo, ícone lucide]
 // ⚠️ A ORDEM aqui define só a PÁGINA INICIAL (default_page_for pega a primeira
 // permitida ao papel). A ordem do MENU vive no NAV_TREE, abaixo.
-// 2026-07-21: 'organico' passou para o topo — o operador quer cair no Tráfego/Orgânico
-// ao entrar. Papel sem Orgânico continua caindo na próxima permitida (loja/vendedor →
-// Cadastro pelo Plano 250, ficha → Ficha Técnica).
+// 2026-07-21: 'organico' no topo — admin/gestor/mídia caem no Tráfego/Orgânico ao entrar;
+// vendedor cai em Cadastro (Plano 250); ficha em Ficha Técnica.
 const PAGE_META = [
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
-  // Plano 250: depois de Anúncios para vendedor cair aqui sem mudar o início do admin.
   'cadastro' => ['cadastro.php', 'Cadastro',       'user-plus'],
-  // Plano 252: depois de Cadastro preserva a página inicial decidida no Plano 250.
+  // Plano 255: página própria; depois de Cadastro para o vendedor continuar caindo lá.
+  'clientes' => ['clientes.php', 'Clientes & Vendas', 'users'],
   'vendas'   => ['vendas.php',   'Vendas',         'shopping-cart'],
-  // 'loja' => ['loja.php', 'Loja Integrada', 'shopping-bag'], — APOSENTADA (Plano 028): unificada na Gestão. ACCESS['loja'] fica (proxy de dados); apagar loja.php só depois dos Planos 029/030.
   'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
-  // era "Painel Geral" (Plano 116); renomeado para Processos em 2026-07-21 — o arquivo
-  // continua painel.php (links/favoritos existentes não quebram).
-  // 2026-08-28 (operador): rótulo "Metas dos setores", agora dentro de Relatórios — arquivo continua painel.php.
   'painel'   => ['painel.php',   'Metas dos setores', 'factory'],
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
   'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],
-  // Fica por ÚLTIMO de propósito: default_page_for pega a primeira permitida, e
-  // relatório é leitura ocasional — ninguém deve cair aqui ao logar.
+  // Por último de propósito: relatório/meta são leitura ocasional — ninguém cai aqui ao logar.
   'relatorios' => ['relatorios.php', 'Da loja',     'file-text'],
-  // Também por último: relatório e meta são leitura ocasional, ninguém deve cair
-  // aqui ao logar. (default_page_for pega a PRIMEIRA permitida.)
   'metas'      => ['metas.php',      'Metas',       'target'],
 ];
 
-// Plano 117: agrupamento da sidebar. Cada item é ['page', <chave de PAGE_META>]
-// ou ['group', <rótulo>, <ícone>, [<chaves de PAGE_META>]]. Um grupo só aparece
-// se pelo menos um filho for permitido ao papel. Isto é APRESENTAÇÃO — a
-// permissão continua saindo de ACCESS. PAGE_META NÃO muda de forma.
+// Plano 117: agrupamento da sidebar (APRESENTAÇÃO — permissão sai de ACCESS).
+// Plano 255 (print do operador): Clientes & Vendas logo abaixo de Cadastro.
 const NAV_TREE = [
-  ['page',  'cadastro'], // Plano 250: primeira ação do vendedor no menu.
+  ['page',  'cadastro'],
+  ['page',  'clientes'],
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios']],
-  ['page',  'vendas'],   // Plano 252: imediatamente antes de Gestão.
+  ['page',  'vendas'],
   ['page',  'gestao'],
-  // Plano 159: grupo de APRESENTAÇÃO. Um grupo só aparece se ao menos um filho for
-  // permitido — para o papel `loja`, ele aparece com só "Metas" dentro, que é o
-  // comportamento certo. O rótulo da PÁGINA relatorios.php virou "Publicados" para
-  // o menu não ler "Relatórios › Relatórios".
-  // Plano 228 (operador, 2026-08-13): "Metas" passa a vir ANTES de "Da loja".
-  // Plano 245 (operador, 2026-08-28): "Metas dos setores" (painel.php) entra entre Metas e Da loja.
-  // ⚠️ Trocar a ordem AQUI é seguro; trocar em PAGE_META NÃO seria. É de lá que
-  // default_page_for() tira a página inicial (a primeira permitida ao papel), e
-  // as duas estão no fim daquela lista de propósito para ninguém cair num
-  // relatório ao logar. Ver o comentário nas linhas 109-114.
   ['group', 'Relatórios', 'file-text', ['metas', 'painel', 'relatorios']],
   ['page',  'ficha'],
   ['page',  'studio'],
@@ -171,21 +164,23 @@ const DATA_FILES = [
   'dashboard' => 'organico',
   'ads'       => 'anuncios',
   'loja'      => 'loja',
-  'ga4'       => 'gestao',   // tráfego GA4 × vendas por produto (Plano 040) — vive na Gestão
+  'ga4'       => 'gestao',   // tráfego GA4 × vendas por produto (Plano 040)
 ];
 
 function role_can(string $role, string $resource): bool {
-  return in_array($role, ACCESS[$resource] ?? [], true);
+  return tem_papel($role, ACCESS[$resource] ?? []);
 }
 
-/** Plano 252: portão comum das APIs consumidas pelas duas páginas. */
+/** Plano 252/255: portão comum das APIs consumidas pelas páginas de abas
+    (clientes/contatos/correlacao servem Gestão, Vendas E a página Clientes & Vendas). */
 function pode_gestao_ou_vendas(string $role): bool {
-  return role_can($role, 'gestao') || role_can($role, 'vendas');
+  return role_can($role, 'gestao') || role_can($role, 'vendas') || role_can($role, 'clientes');
 }
 
 /* ============ Recursos de DONO (decisão do operador, 2026-08-13) ============
    A Administração inteira é do dono do painel. Para os demais admins ela some do
-   menu e não abre nem digitando a URL.
+   menu e não abre nem digitando a URL. Plano 255 mantém: "admin adiciona usuários"
+   continua significando O DONO — os outros admins veem tudo, menos esta página.
 
    Por que não deu para resolver só no ACCESS acima: aquele mapa é papel → recurso, e
    "dono" não é um papel — é uma IDENTIDADE (o OWNER_EMAIL do painel-config.php). Criar

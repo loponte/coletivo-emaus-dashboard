@@ -156,7 +156,7 @@ if (!empty($_GET['locais'])) {
    idioma do modo `pedidos_de` acima (linha 33): é o mesmo "história inteira,
    não a janela filtrada" que aquele bloco já documenta. */
 if (isset($_GET['ficha'])) {
-  if (!in_array($u['role'], ['admin', 'loja', 'vendedor'], true)) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
+  if (!tem_papel($u['role'], ['admin', 'gestor', 'vendedor'])) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }   // Plano 255
   if (!preg_match('/^[1-9]\d*$/', (string)$_GET['ficha'])) { http_response_code(400); exit('{"ok":false,"error":"id invalido"}'); }
   $fichaId = (int) $_GET['ficha'];
   $minPecasFicha = ATACADO_MIN_PECAS_PEDIDO;   // constante -> variável: só variável interpola em string com aspas duplas

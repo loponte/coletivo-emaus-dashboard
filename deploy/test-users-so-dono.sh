@@ -130,6 +130,13 @@ CODE="$(posta "$URL" "$BODY" "$CK_DONO")"
 check "caso 4: o DONO edita (200)"                 "$CODE" "200"
 check "caso 4: o nome mudou"                       "$(sqlite3 "$W/app.sqlite" "SELECT name FROM users WHERE id=$ID_ALVO")" "Alvo Editado"
 
+# ---- caso 4b (Plano 255): multi-papel — o save normaliza o CSV ----
+# legado traduz (analitico->gestor), lixo sai, espaços não atrapalham.
+BODY='{"action":"save","csrf":"'"$CSRF"'","id":'"$ID_ALVO"',"email":"alvo@teste.test","name":"Alvo Editado","role":"vendedor, midia ,analitico,xyz","active":1}'
+CODE="$(posta "$URL" "$BODY" "$CK_DONO")"
+check "caso 4b: dono salva multi-papel (200)"      "$CODE" "200"
+check "caso 4b: CSV normalizado no banco"          "$(papel alvo@teste.test)" "vendedor,midia,gestor"
+
 # ---- caso 5: EXCLUIR ----
 ID_NOVO="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='novo@teste.test'")"
 BODY='{"action":"delete","csrf":"'"$CSRF"'","id":'"$ID_NOVO"'}'
@@ -145,7 +152,8 @@ check "caso 5: o usuario sumiu"                    "$(qtd novo@teste.test)" "0"
 BODY='{"action":"save","csrf":"'"$CSRF"'","id":'"$ID_ALVO"',"email":"alvo@teste.test","name":"Alvo","role":"admin","active":1}'
 CODE="$(posta "$URL" "$BODY" "$CK_ADM2")"
 check "caso 6: admin comum NAO promove ninguem a admin (403)" "$CODE" "403"
-check "caso 6: o alvo continua membro"             "$(papel alvo@teste.test)" "membro"
+# Plano 255: o alvo ficou com o CSV do caso 4b — o save recusado não pode tê-lo mudado.
+check "caso 6: o papel do alvo nao mudou"          "$(papel alvo@teste.test)" "vendedor,midia,gestor"
 
 # ---- caso 7: ESCALAÇÃO por troca de e-mail ----
 # Sem a guarda, o admin apontaria uma conta existente para um e-mail dele e entraria por ali.

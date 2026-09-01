@@ -16,9 +16,17 @@ async function api(method, body) {
   return { ok: r.ok, status: r.status, data };
 }
 
+/* Plano 255: `role` pode ser CSV ("vendedor,midia") e o banco pode ter papéis antigos —
+   traduz igual ao roles_de() do servidor (analitico/loja→gestor, social/membro→midia). */
+const ROLE_LBL = { admin: 'Administrador', gestor: 'Gestor', vendedor: 'Vendedor', midia: 'Mídia', ficha: 'Ficha Técnica' };
+const ROLE_VELHO = { analitico: 'gestor', loja: 'gestor', social: 'midia', membro: 'midia' };
+function papeisDe(role) {
+  return [...new Set(String(role || '').split(',').map((s) => { const r = s.trim(); return ROLE_VELHO[r] || r; }).filter((r) => ROLE_LBL[r]))];
+}
 function badge(role) {
-  const lbl = { admin: 'Administrador', analitico: 'Analítico', loja: 'Loja', social: 'Social Media', membro: 'Membro', vendedor: 'Vendedor', ficha: 'Ficha Técnica' }[role] || role;
-  return `<span class="badge b-${role}">${lbl}</span>`;
+  const rs = papeisDe(role);
+  if (!rs.length) return `<span class="badge">${role}</span>`;
+  return rs.map((r) => `<span class="badge b-${r}">${ROLE_LBL[r]}</span>`).join(' ');
 }
 function fmtDate(s) { return s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'; }
 
@@ -56,10 +64,10 @@ function openModal(u, isOwner) {
   $('u-id').value = u?.id || '';
   $('u-email').value = u?.email || '';
   $('u-name').value = u?.name || '';
-  $('u-role').value = u?.role || 'membro';
+  const marcados = papeisDe(u?.role || '');   // Plano 255: checkboxes no lugar do select
+  document.querySelectorAll('.u-papel').forEach((c) => { c.checked = marcados.includes(c.value); c.disabled = !!isOwner; });
   $('u-active').checked = u ? !!Number(u.active) : true;
   // o dono é travado em admin/ativo
-  $('u-role').disabled = !!isOwner;
   $('u-active').disabled = !!isOwner;
   $('modal-msg').classList.add('hidden');
   $('modal').classList.remove('hidden');
@@ -68,12 +76,14 @@ function openModal(u, isOwner) {
 function closeModal() { $('modal').classList.add('hidden'); }
 
 async function saveUser() {
+  const papeis = [...document.querySelectorAll('.u-papel:checked')].map((c) => c.value);
+  if (!papeis.length) { const m = $('modal-msg'); m.textContent = 'Marque ao menos um papel.'; m.classList.remove('hidden'); return; }
   const body = {
     action: 'save',
     id: $('u-id').value || undefined,
     email: $('u-email').value.trim(),
     name: $('u-name').value.trim(),
-    role: $('u-role').value,
+    role: papeis.join(','),   // Plano 255: multi-papel em CSV
     active: $('u-active').checked ? 1 : 0,
   };
   const { ok, data } = await api('POST', body);
