@@ -108,3 +108,46 @@ function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int
     return['ok'=>true,'parcial'=>false,'paginas'=>$paginas,'linhas'=>$linhas,'pendentes'=>0,'concluido_em'=>$fim];
   }finally{$pdo->prepare('UPDATE financeiro_sync SET lock_ate=0 WHERE tipo=? AND lock_token=?')->execute([$tipo,$token]);}
 }
+
+/* Plano 256 — a CUTUCADA: o Bling não tem webhook de CONTAS, mas o servidor recebe
+   webhooks de PEDIDO (Bling e Loja Integrada) o dia inteiro — eles viram o relógio do
+   espelho financeiro, no lugar do agendador do GitHub (que atrasa horas neste repo).
+   Chamada via register_shutdown_function nos webhooks, DEPOIS da autenticação deles:
+   roda quando a resposta já foi montada, e um POST fire-and-forget (timeout de 0,6 s)
+   dispara o sync num PROCESSO NOVO via api/financeiro.php + X-Sync-Token — o webhook
+   nunca espera o sync (orçamento de 5 s do Bling intacto; o destino usa
+   ignore_user_abort para seguir depois que este curl desistir de esperar).
+   Guardas: só cutuca se o espelho estiver velho (>15 min) e no máximo 1 vez a cada
+   5 min (cooldown em bling_cache) — webhook em rajada não vira rajada de sync (o lock
+   do próprio sync é a terceira barreira). Config ausente (token/URL) = desligado.
+   O cron do Actions continua como reserva para a madrugada sem webhook. Nunca lança. */
+function financeiro_cutucar_sync(): void {
+  try {
+    $cfg = $GLOBALS['CFG'] ?? [];
+    $token = (string)($cfg['FINANCEIRO_SYNC_TOKEN'] ?? '');
+    $base = rtrim((string)($cfg['PAINEL_URL'] ?? ''), '/');
+    if ($token === '' || $base === '') return;
+    $pdo = db();
+    $cd = $pdo->prepare('SELECT 1 FROM bling_cache WHERE chave=? AND atualizado_em >= ?');
+    $cd->execute(['fin_cutucada', time() - 300]);
+    if ($cd->fetch()) return;
+    $corte = date('c', time() - 900);
+    $st = $pdo->prepare('SELECT tipo FROM financeiro_sync WHERE concluido_em IS NOT NULL AND concluido_em >= ?');
+    $st->execute([$corte]);
+    $frescos = $st->fetchAll(PDO::FETCH_COLUMN);
+    $velhos = array_values(array_diff(['pagar', 'receber'], $frescos));
+    if (!$velhos) return;
+    $pdo->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?)
+      ON CONFLICT(chave) DO UPDATE SET atualizado_em=excluded.atualizado_em')
+      ->execute(['fin_cutucada', '1', time()]);
+    foreach ($velhos as $tipo) {
+      $ch = curl_init("$base/api/financeiro.php");
+      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_NOSIGNAL => true,
+        CURLOPT_CONNECTTIMEOUT_MS => 400, CURLOPT_TIMEOUT_MS => 600,
+        CURLOPT_HTTPHEADER => ['X-Sync-Token: ' . $token, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['action' => 'sync', 'tipo' => $tipo])]);
+      curl_exec($ch);   // timeout aqui é o caminho FELIZ: o destino continua sozinho
+    }
+    if (function_exists('audit')) audit('financeiro_cutucada', null, implode(',', $velhos));
+  } catch (Throwable $e) { /* a cutucada nunca pode derrubar um webhook */ }
+}

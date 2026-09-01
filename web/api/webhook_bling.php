@@ -57,6 +57,12 @@ if ($recebida === '' || !hash_equals($esperada, $recebida)) {
   exit;
 }
 
+/* Plano 256 — webhook autenticado é o relógio do espelho financeiro: no shutdown (depois
+   da resposta, em QUALQUER saída deste script) a cutucada dispara o sync se estiver velho.
+   Ver financeiro_cutucar_sync() em inc/financeiro_sync.php — guardas de idade e cooldown lá. */
+require_once __DIR__ . '/../inc/financeiro_sync.php';
+register_shutdown_function('financeiro_cutucar_sync');
+
 $payload = json_decode($raw ?: '', true);
 if (!is_array($payload)) {
   http_response_code(400);
