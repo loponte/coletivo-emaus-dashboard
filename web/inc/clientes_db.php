@@ -138,6 +138,9 @@ function clientes_db(): ?PDO {
      journal_mode NÃO é setado aqui de propósito — já é `wal` e é persistente no arquivo;
      escrever nele numa conexão de leitura pediria lock. */
   $pdo->exec('PRAGMA cache_size = -65536');
+  // Plano 256 — mesmo motivo do busy_timeout em db(): dois webhooks simultâneos escrevendo
+  // aqui não podem falhar na hora com "database is locked".
+  $pdo->exec('PRAGMA busy_timeout = 5000');
   $pdo->exec('PRAGMA temp_store = MEMORY');
   $pdo->exec('PRAGMA mmap_size = 268435456');
   return $pdo;
