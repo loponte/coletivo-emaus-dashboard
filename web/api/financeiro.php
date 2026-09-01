@@ -71,7 +71,15 @@ if($acao==='sync'){
      ignore_user_abort mantém ESTE processo rodando o sync até o fim do orçamento. */
   if($cron){ignore_user_abort(true);audit('financeiro_sync_cron',null,"$tipo $de..$ate");}
   try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}catch(Throwable $e){audit('financeiro_sync_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Falha ao sincronizar o espelho.'],500);}
-  if(!empty($r['em_andamento']))json_out(['ok'=>true,'em_andamento'=>true]);if(empty($r['ok']))json_out(['ok'=>false,'message'=>$r['erro']??'Bling não respondeu.'],502);json_out($r);
+  if(!empty($r['em_andamento']))json_out(['ok'=>true,'em_andamento'=>true]);if(empty($r['ok']))json_out(['ok'=>false,'message'=>$r['erro']??'Bling não respondeu.'],502);
+  /* Plano 256 — no caminho do token, rodada PARCIAL se AUTO-encadeia: um único webhook
+     completa a rodada inteira (a 1ª prova em produção parou na página 2 porque de
+     madrugada não chega outro webhook para continuar). `enc` é o teto da corrente
+     (30 × ~20 s ≈ 10 min, folga para a primeira carga); rodada sem ok (Bling fora) e
+     `em_andamento` não encadeiam — sem progresso não há corrente infinita. O lock já
+     foi solto pelo finally de financeiro_sincronizar antes deste disparo. */
+  if($cron&&!empty($r['parcial'])){$enc=(int)($body['enc']??0);if($enc<30)_fin_disparar_sync($tipo,$enc+1);}
+  json_out($r);
 }
 if($acao==='incluir'){
   if($tipo!=='pagar')json_out(['ok'=>false,'message'=>'Só é possível incluir conta a pagar.'],400);$conta=is_array($body['conta']??null)?$body['conta']:[];$conta['chave']=$body['chave']??'';

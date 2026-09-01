@@ -140,14 +140,25 @@ function financeiro_cutucar_sync(): void {
     $pdo->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?)
       ON CONFLICT(chave) DO UPDATE SET atualizado_em=excluded.atualizado_em')
       ->execute(['fin_cutucada', '1', time()]);
-    foreach ($velhos as $tipo) {
-      $ch = curl_init("$base/api/financeiro.php");
-      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_NOSIGNAL => true,
-        CURLOPT_CONNECTTIMEOUT_MS => 400, CURLOPT_TIMEOUT_MS => 600,
-        CURLOPT_HTTPHEADER => ['X-Sync-Token: ' . $token, 'Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode(['action' => 'sync', 'tipo' => $tipo])]);
-      curl_exec($ch);   // timeout aqui é o caminho FELIZ: o destino continua sozinho
-    }
+    foreach ($velhos as $tipo) _fin_disparar_sync($tipo);
     if (function_exists('audit')) audit('financeiro_cutucada', null, implode(',', $velhos));
   } catch (Throwable $e) { /* a cutucada nunca pode derrubar um webhook */ }
+}
+
+/* Plano 256 — o POST fire-and-forget a si mesmo, usado pela cutucada (enc=0) e pelo
+   ENCADEAMENTO (api/financeiro.php: rodada parcial no caminho do token dispara a próxima
+   com enc+1 — de madrugada não chega outro webhook para continuar a rodada, foi o que a
+   primeira prova em produção mostrou: pagar parou na página 2). O timeout de 0,6 s é o
+   caminho feliz: o destino segue sozinho com ignore_user_abort. Nunca lança. */
+function _fin_disparar_sync(string $tipo, int $enc = 0): void {
+  $cfg = $GLOBALS['CFG'] ?? [];
+  $token = (string)($cfg['FINANCEIRO_SYNC_TOKEN'] ?? '');
+  $base = rtrim((string)($cfg['PAINEL_URL'] ?? ''), '/');
+  if ($token === '' || $base === '') return;
+  $ch = curl_init("$base/api/financeiro.php");
+  curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_NOSIGNAL => true,
+    CURLOPT_CONNECTTIMEOUT_MS => 400, CURLOPT_TIMEOUT_MS => 600,
+    CURLOPT_HTTPHEADER => ['X-Sync-Token: ' . $token, 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode(['action' => 'sync', 'tipo' => $tipo, 'enc' => $enc])]);
+  @curl_exec($ch);
 }
