@@ -82,5 +82,26 @@ check('CSV vendedor,anuncios vê receita (pelo vendedor)', pode_receita('vendedo
 check('CSV midia,anuncios NÃO vê receita', pode_receita('midia,anuncios'), false);
 check('CSV vendedor,anuncios vê tráfego (pelo anuncios)', role_can('vendedor,anuncios', 'trafego'), true);
 
+echo "\nTodo papel é atribuível pela tela de Administração\n";
+/* O papel `anuncios` nasceu INVISÍVEL: existia em ROLES e entrava por URL, mas os
+   checkboxes de admin.php eram escritos à mão e não tinham caixinha para ele. Estes
+   checks são a trava para o próximo papel — a tela agora varre ROLES, e um papel sem
+   descrição apareceria com um travessão solto. */
+foreach (ROLES as $r) {
+  check("$r tem rótulo",    isset(ROLE_LABEL[$r]) && ROLE_LABEL[$r] !== '', true);
+  check("$r tem descrição", isset(ROLE_DESC[$r])  && ROLE_DESC[$r]  !== '', true);
+}
+$admin = (string) file_get_contents(__DIR__ . '/../web/admin.php');
+check('admin.php gera os checkboxes de ROLES (não escritos à mão)',
+      str_contains($admin, 'foreach (ROLES as $r)'), true);
+check('admin.php não tem papel fixo no HTML',
+      (bool) preg_match('/value="(admin|gestor|vendedor|midia|ficha|anuncios)"[^>]*>\s*(Administrador|Gestor|Vendedor|Mídia|Ficha|Anúncios)/u', $admin), false);
+foreach (ROLES as $r) {
+  check("admin.php tem o crachá .b-$r", str_contains($admin, ".b-$r{"), true);
+}
+$js = (string) file_get_contents(__DIR__ . '/../web/app-admin.js');
+check('app-admin.js pega os rótulos do servidor, não de um literal',
+      str_contains($js, 'Object.assign(ROLE_LBL, data.role_label'), true);
+
 echo $falhas ? "\n$falhas FALHA(S)\n" : "\nTudo certo.\n";
 exit($falhas ? 1 : 0);

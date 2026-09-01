@@ -32,6 +32,7 @@ $me   = require_role('admin');
     .b-midia{ background:rgba(190,24,93,.12); color:#be185d; }
     .b-loja{ background:rgba(4,120,87,.12); color:#047857; }        /* usada pelo "sim" do diagnóstico */
     .b-ficha{ background:rgba(180,83,9,.12); color:#b45309; }
+    .b-anuncios{ background:rgba(14,116,144,.12); color:#0e7490; }  /* Plano 257 */
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
@@ -91,7 +92,12 @@ $me   = require_role('admin');
           </div>
         </div>
         <p class="text-xs text-slate-500 flex items-start gap-2"><i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
-          <span><b>admin</b> vê tudo (usuários, só o dono) · <b>gestor</b> vê e mexe em tudo, menos usuários · <b>vendedor</b> vê Cadastro, Clientes &amp; Vendas e Vendas · <b>mídia</b> vê somente o Tráfego · <b>ficha técnica</b> só a Ficha e a Produção. Pode marcar mais de um papel por pessoa. Cada login exige código no e-mail.</span></p>
+          <?php /* Plano 257: varre ROLES — papel novo aparece aqui sozinho. Era escrito à
+                    mão e por isso descrevia a mídia como "só o Tráfego" muito depois de ela
+                    ter ganhado Clientes & Vendas e Produtos. */ ?>
+          <span><?= implode(' · ', array_map(
+            fn($r) => '<b>' . h(mb_strtolower(ROLE_LABEL[$r])) . '</b> ' . h(ROLE_DESC[$r] ?? ''),
+            ROLES)) ?>. Pode marcar mais de um papel por pessoa. Cada login exige código no e-mail.</span></p>
 
         <?php
           // ---- Diagnóstico de sessão (só caminhos e booleanos — NUNCA segredos) ----
@@ -156,14 +162,15 @@ $me   = require_role('admin');
       <input type="hidden" id="u-id" />
       <label class="block"><span class="text-xs font-semibold text-slate-400">E-mail</span><input id="u-email" type="email" class="inp mt-1" placeholder="pessoa@exemplo.com" /></label>
       <label class="block"><span class="text-xs font-semibold text-slate-400">Nome</span><input id="u-name" class="inp mt-1" placeholder="Nome da pessoa" /></label>
-      <?php /* Plano 255: checkboxes — o admin pode dar MAIS DE UM papel à pessoa. */ ?>
+      <?php /* Plano 255: checkboxes — o admin pode dar MAIS DE UM papel à pessoa.
+               Plano 257: geradas de ROLES/ROLE_LABEL/ROLE_DESC. Escritas à mão, o papel
+               `anuncios` nasceu SEM caixinha: existia em ROLES e entrava por URL, mas não
+               havia como atribuí-lo por esta tela. */ ?>
       <div class="block"><span class="text-xs font-semibold text-slate-400">Papéis (pode marcar mais de um)</span>
         <div id="u-roles" class="mt-1.5 space-y-1.5 text-sm text-slate-300">
-          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="admin"> Administrador — vê tudo (usuários, só o dono)</label>
-          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="gestor"> Gestor — vê e mexe em tudo, menos usuários</label>
-          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="vendedor"> Vendedor — Cadastro, Clientes &amp; Vendas e Vendas</label>
-          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="midia"> Mídia — só o Tráfego</label>
-          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="ficha"> Ficha Técnica — só a Ficha e a Produção</label>
+          <?php foreach (ROLES as $r): ?>
+          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="<?= h($r) ?>"> <?= h(ROLE_LABEL[$r]) ?> — <?= h(ROLE_DESC[$r] ?? '') ?></label>
+          <?php endforeach; ?>
         </div>
       </div>
       <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="u-active" class="w-4 h-4" checked> Ativo (pode entrar)</label>
