@@ -87,7 +87,10 @@ if($acao==='sync'){
     elseif(function_exists('fastcgi_finish_request')){$via='fpm';fastcgi_finish_request();}
     else{@ob_end_flush();@flush();}
     $enc=(int)$body['enc'];
-    audit('financeiro_sync_cron',null,implode(',',$tipos)." $de..$ate enc=$enc via=$via");
+    // bt= é diagnóstico: o busy_timeout EFETIVO desta conexão (se vier 0, o PRAGMA de
+    // db() não está valendo e é ali que mora o "database is locked" instantâneo).
+    $bt=(int)$pdo->query('PRAGMA busy_timeout')->fetchColumn();
+    audit('financeiro_sync_cron',null,implode(',',$tipos)." $de..$ate enc=$enc via=$via bt=$bt");
     $fim=time()+240;$restam=[];
     foreach($tipos as $t){
       do{
