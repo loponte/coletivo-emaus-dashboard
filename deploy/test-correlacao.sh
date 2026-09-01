@@ -226,11 +226,17 @@ curl -s -o /dev/null -X POST -H "Authorization: Bearer errado" -d '[]' \
 UID_="$(sqlite3 "$W/app.sqlite" 'SELECT id FROM users WHERE active=1 LIMIT 1')"
 printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$UID_" "$(date +%s)" "$(date +%s)" > "$W/sessions/sess_t189"
 
-# Segundo usuário, papel 'social' — não está em GESTAO_SUB['clientes'] (inc/roles.php),
-# então precisa dar 403 no correlacao.php (mesma regra do api/clientes.php).
-sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('social@t.t','Social','social',1)"
-SOCIAL_UID="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='social@t.t'")"
-printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$SOCIAL_UID" "$(date +%s)" "$(date +%s)" > "$W/sessions/sess_tsocial"
+# Segundo usuário, papel 'midia'. Plano 257 (operador, 01/09/2026): ele ENTROU em
+# GESTAO_SUB['clientes'] — "os clientes e sugestões para os clientes" — e por isso passou a
+# abrir o correlacao.php, que é exatamente o bloco "Sugestões para este cliente". O que ele
+# não vê é DINHEIRO, e este endpoint nunca devolveu nenhum.
+sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('midia@t.t','Midia','midia',1)"
+MIDIA_UID="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='midia@t.t'")"
+printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$MIDIA_UID" "$(date +%s)" "$(date +%s)" > "$W/sessions/sess_tmidia"
+# Terceiro, 'ficha': continua fora de GESTAO_SUB['clientes'] — é o caso 403 de agora.
+sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('ficha@t.t','Ficha','ficha',1)"
+FICHA_UID="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='ficha@t.t'")"
+printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;' "$FICHA_UID" "$(date +%s)" "$(date +%s)" > "$W/sessions/sess_tficha"
 
 get() { # querystring -> grava em $W/out.json, imprime http_code
   curl -s -o "$W/out.json" -w '%{http_code}' -b "PAINELSID=t189" "http://127.0.0.1:$PORT/api/correlacao.php?$1"
@@ -285,8 +291,11 @@ check "cliente sem compras: sugestoes vazio"  "$(jq_ "d['sugestoes']")" "[]"
 
 # ---------- guardas de acesso ----------
 check "sem sessao -> 401" "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/correlacao.php?produto=x")" "401"
-check "papel social -> 403 (nao esta em GESTAO_SUB['clientes'])" \
-  "$(curl -s -o /dev/null -w '%{http_code}' -b "PAINELSID=tsocial" "http://127.0.0.1:$PORT/api/correlacao.php?produto=x")" "403"
+# Plano 257: mídia PASSOU a ver as sugestões do cliente (entrou em GESTAO_SUB['clientes']).
+check "papel midia -> 200 (Plano 257: midia ve as sugestoes do cliente)" \
+  "$(curl -s -o /dev/null -w '%{http_code}' -b "PAINELSID=tmidia" "http://127.0.0.1:$PORT/api/correlacao.php?produto=x")" "200"
+check "papel ficha -> 403 (continua fora de GESTAO_SUB['clientes'])" \
+  "$(curl -s -o /dev/null -w '%{http_code}' -b "PAINELSID=tficha" "http://127.0.0.1:$PORT/api/correlacao.php?produto=x")" "403"
 
 # ---------- injecao SQL: parametro nunca concatenado (bindValue) ----------
 INJ="$(python3 -c "import urllib.parse;print(urllib.parse.quote(\"' OR 1=1 --\"))")"

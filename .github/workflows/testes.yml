@@ -160,6 +160,10 @@ jobs:
           bash deploy/test-ficha-uma-pagina.sh
           bash deploy/test-sem-roteiros.sh
           bash deploy/test-users-so-dono.sh
+          # Plano 257: Tráfego × Vendas virou página; mídia e o cargo novo `anuncios`
+          # veem Clientes & Vendas SEM receita (ticket médio fica). Este é o teste de
+          # dinheiro — a tela esconder a coluna não impede ninguém de abrir a URL.
+          bash deploy/test-clientes-receita.sh
 
       # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
       # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php
@@ -181,6 +185,8 @@ jobs:
           # Plano 197: delete de ficha em cascata (os apontamentos de produção somem
           # junto). Sobe `php -S` de verdade com sessão forjada, mesmo espírito dos acima.
           php deploy/test-ficha-delete.php
+          # Plano 257: a matriz de papéis × acesso inteira, direto de roles.php.
+          php deploy/test-papeis-trafego.php
 
       # A guarda de PII existia desde o plano 139 e a ÚNICA menção a ela em todo o
       # repositório era o comentário de uso dentro do próprio script. O repo tem o

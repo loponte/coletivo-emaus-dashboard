@@ -12,7 +12,11 @@
    todo portão responde "algum dos papéis pode?". Papéis antigos são traduzidos em runtime
    (ROLE_LEGADO) — nenhuma migração de banco: em 31/08 os 8 usuários reais eram todos admin. */
 
-const ROLES = ['admin', 'gestor', 'vendedor', 'midia', 'ficha'];
+/* Plano 257 (operador, 01/09/2026): `anuncios` é quem toca mídia PAGA. Vê o grupo
+   Tráfego inteiro, Produtos e Clientes & Vendas — esta última "para ver o ticket médio",
+   sem faturamento. Homônimo do RECURSO 'anuncios' (a página de Meta Ads); namespaces
+   diferentes, sem colisão. */
+const ROLES = ['admin', 'gestor', 'vendedor', 'midia', 'ficha', 'anuncios'];
 
 // papel antigo => papel novo (tradução em runtime; banco e sessões velhas continuam valendo)
 const ROLE_LEGADO = [
@@ -28,6 +32,7 @@ const ROLE_LABEL = [
   'vendedor' => 'Vendedor',
   'midia'    => 'Mídia',
   'ficha'    => 'Ficha Técnica',
+  'anuncios' => 'Anúncios',
 ];
 
 /** CSV de papéis (com legado e lixo) -> lista normalizada de papéis VÁLIDOS, sem repetição. */
@@ -57,13 +62,22 @@ const ACCESS = [
   'cadastro' => ['admin', 'gestor', 'vendedor'],   // Plano 250: cliente + venda física no Bling
   // Plano 255: Clientes & Vendas virou PÁGINA própria (abaixo de Cadastro no menu) — e saiu
   // das páginas Gestão e Vendas (ver PAGINA_TABS).
-  'clientes' => ['admin', 'gestor', 'vendedor'],
+  /* Plano 257: "o clientes e vendas todos podem ver" — mídia e anúncios entram. O que os
+     separa dos outros não é mais a PÁGINA, é o DINHEIRO: ver pode_receita(), abaixo. */
+  'clientes' => ['admin', 'gestor', 'vendedor', 'midia', 'anuncios'],
   'vendas'   => ['admin', 'gestor', 'vendedor'],   // Sugestões, Leads, Tráfego×Vendas, Produtos
   'painel'   => ['admin', 'gestor'],               // Metas dos setores (produção)
-  'organico' => ['admin', 'gestor', 'midia'],
-  'anuncios' => ['admin', 'gestor', 'midia'],
-  'loja'     => ['admin', 'gestor', 'vendedor'],   // leitura (proxy) — Produtos/estoque; mídia não usa (só Tráfego)
-  'gestao'   => ['admin', 'gestor'],               // Tráfego×Vendas, Produtos, Financeiro
+  'organico' => ['admin', 'gestor', 'midia', 'anuncios'],
+  'anuncios' => ['admin', 'gestor', 'midia', 'anuncios'],
+  // Plano 257: mídia e anúncios passaram a ver a aba Produtos, e ela é servida por este proxy.
+  'loja'     => ['admin', 'gestor', 'vendedor', 'midia', 'anuncios'],   // leitura (proxy) — Produtos/estoque
+  // Plano 257: Tráfego×Vendas saiu daqui (virou página 'trafego'); sobram Produtos e Financeiro.
+  // mídia e anúncios entram SÓ por Produtos — o Financeiro é filtrado em GESTAO_TABS/GESTAO_SUB.
+  'gestao'   => ['admin', 'gestor', 'midia', 'anuncios'],
+  /* Plano 257 (operador): "o tráfego x vendas tem que estar em tráfego abaixo de todos".
+     Deixou de ser aba de Gestão/Vendas e virou PÁGINA, último filho do grupo "Tráfego".
+     Quem gate o DADO é DATA_FILES['ga4'], que aponta para cá. */
+  'trafego'  => ['admin', 'gestor', 'midia', 'anuncios'],
   'ficha'    => ['admin', 'gestor', 'ficha'],
   // Relatórios escritos: gestor "vê tudo menos usuários" (Plano 255) — herdou o lugar do analítico.
   'relatorios' => ['admin', 'gestor'],
@@ -74,8 +88,8 @@ const ACCESS = [
 
 // Plano 252: sub-recursos compartilhados pelas páginas de abas (Gestão/Vendas/Clientes).
 const GESTAO_SUB = [
-  'clientes'  => ['admin', 'gestor', 'vendedor'],
-  'ga4'       => ['admin', 'gestor'],
+  'clientes'  => ['admin', 'gestor', 'vendedor', 'midia', 'anuncios'],
+  'ga4'       => ['admin', 'gestor', 'midia', 'anuncios'],
   'sugestoes' => ['admin', 'gestor', 'vendedor'],
   'leads'     => ['admin', 'gestor', 'vendedor'],
   'financeiro' => ['admin', 'gestor'],
@@ -90,22 +104,30 @@ function gestao_sub_can(string $role, string $sub): bool {
 
 // Plano 117/252: definição única das abas (rótulo, ícone, papéis) das páginas de abas.
 const GESTAO_TABS = [
-  ['clientes',  'Clientes & Vendas', 'users',       ['admin', 'gestor', 'vendedor']],
+  ['clientes',  'Clientes & Vendas', 'users',       ['admin', 'gestor', 'vendedor', 'midia', 'anuncios']],
   ['sugestoes', 'Sugestões de WhatsApp', 'message-circle', ['admin', 'gestor', 'vendedor']],
   ['leads',     'Leads',             'user-plus',   ['admin', 'gestor', 'vendedor']],
   // 'metas' saiu para metas.php no plano 159. NÃO devolva aqui.
-  ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'gestor']],
-  ['produtos',  'Produtos',          'boxes',       ['admin', 'gestor', 'vendedor']],
+  /* Plano 257: 'trafego' CONTINUA aqui — esta lista é a definição das abas (rótulo,
+     ícone, papéis), e quem decide onde cada uma aparece é PAGINA_TABS. Ela saiu de
+     'gestao' e de 'vendas' e ganhou página própria, exatamente como o 255 fez com
+     'clientes'. Apagar a linha faria tabs_for_page_role('trafego') devolver vazio e o
+     item do menu perderia rótulo, ícone e a chave de aba que marca o ativo. */
+  ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'gestor', 'midia', 'anuncios']],
+  ['produtos',  'Produtos',          'boxes',       ['admin', 'gestor', 'vendedor', 'midia', 'anuncios']],
   ['financeiro', 'Financeiro',       'wallet',      ['admin', 'gestor']],
   ['processos', 'Processos',         'factory',     []],   // inativo — ver GESTAO_SUB
 ];
 
 // Plano 252/255: quais abas cada página oferece. A ordem final é a de GESTAO_TABS.
 // Plano 255: 'clientes' é página própria com UMA aba; saiu de gestao e de vendas.
+// Plano 257: 'trafego' saiu das duas e ganhou página própria — de UMA aba, como
+// 'clientes' já era. nav_script() renderiza página de aba única como link direto.
 const PAGINA_TABS = [
   'clientes' => ['clientes'],
-  'gestao'   => ['trafego', 'produtos', 'financeiro'],
-  'vendas'   => ['sugestoes', 'leads', 'trafego', 'produtos'],
+  'trafego'  => ['trafego'],
+  'gestao'   => ['produtos', 'financeiro'],
+  'vendas'   => ['sugestoes', 'leads', 'produtos'],
 ];
 
 /** abas da página visíveis para o papel (CSV ok), na ordem de GESTAO_TABS */
@@ -131,6 +153,9 @@ function gestao_tabs_for_role(string $role): array {
 const PAGE_META = [
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
+  // Plano 257: aqui a ordem só decide a página inicial — mídia e anúncios continuam
+  // caindo no Orgânico. A posição no MENU é o NAV_TREE, abaixo.
+  'trafego'  => ['trafego.php',  'Tráfego × Vendas', 'trending-up'],
   'cadastro' => ['cadastro.php', 'Cadastro',       'user-plus'],
   // Plano 255: página própria; depois de Cadastro para o vendedor continuar caindo lá.
   'clientes' => ['clientes.php', 'Clientes & Vendas', 'users'],
@@ -150,7 +175,9 @@ const PAGE_META = [
 const NAV_TREE = [
   ['page',  'cadastro'],
   ['page',  'clientes'],
-  ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios']],
+  // Plano 257 (operador): "o tráfego x vendas tem que estar em tráfego abaixo de
+  // todos" — por isso 'trafego' é o ÚLTIMO filho do grupo.
+  ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios', 'trafego']],
   ['page',  'vendas'],
   ['page',  'gestao'],
   ['group', 'Relatórios', 'file-text', ['metas', 'painel', 'relatorios']],
@@ -164,17 +191,32 @@ const DATA_FILES = [
   'dashboard' => 'organico',
   'ads'       => 'anuncios',
   'loja'      => 'loja',
-  'ga4'       => 'gestao',   // tráfego GA4 × vendas por produto (Plano 040)
+  'ga4'       => 'trafego',  // tráfego GA4 × vendas por produto (Plano 040) — Plano 257: página própria
 ];
 
 function role_can(string $role, string $resource): bool {
   return tem_papel($role, ACCESS[$resource] ?? []);
 }
 
+/* ============ Quem vê DINHEIRO em Clientes & Vendas (Plano 257) ============
+   Decisão do operador em 2026-09-01: a página abriu para mídia e para o papel novo
+   `anuncios`, mas "sem a parte de ver a receita" — eles ficam com clientes, sugestões
+   por cliente e TICKET MÉDIO, sem faturamento, total gasto ou valor de pedido.
+
+   Não virou sub-recurso em GESTAO_SUB porque não é um lugar do menu: é um recorte DENTRO
+   de uma tela que os dois grupos veem igual. Um só ponto de verdade, dois consumidores:
+   api/clientes.php (que APAGA os campos antes de responder) e nav_script() (que publica
+   window.__RECEITA para o front esconder as colunas). Esconder no front sem apagar no
+   back seria só um cadeado desenhado; apagar sem esconder deixaria "R$ 0,00" na tela. */
+function pode_receita(string $role): bool {
+  return tem_papel($role, ['admin', 'gestor', 'vendedor']);
+}
+
 /** Plano 252/255: portão comum das APIs consumidas pelas páginas de abas
     (clientes/contatos/correlacao servem Gestão, Vendas E a página Clientes & Vendas). */
 function pode_gestao_ou_vendas(string $role): bool {
-  return role_can($role, 'gestao') || role_can($role, 'vendas') || role_can($role, 'clientes');
+  return role_can($role, 'gestao') || role_can($role, 'vendas') || role_can($role, 'clientes')
+      || role_can($role, 'trafego');   // Plano 257: a página do Tráfego×Vendas usa o mesmo app-gestao.js
 }
 
 /* ============ Recursos de DONO (decisão do operador, 2026-08-13) ============
