@@ -17,17 +17,28 @@
    Tabela: contatos_whatsapp no app.sqlite (db()), schema em inc/db.php (db_migrate).
    NUNCA escreve no clientes.sqlite — aquele é espelho da Loja Integrada (webhook).
 
-   Papel: mesma combinação das 3 telas que usam este endpoint (roles.php:
-   GESTAO_SUB['clientes'|'sugestoes'|'leads'] = admin, analitico, loja, vendedor).
-   Plano 252: checa via pode_gestao_ou_vendas()+gestao_sub_can() — fonte única — e não uma lista
-   solta aqui, para nunca divergir de quem realmente enxerga as 3 abas. */
+   Papel: quem OPERA as listas de contato (roles.php: GESTAO_SUB['sugestoes'|'leads'] =
+   admin, gestor, vendedor).
+   Plano 252: checa via pode_gestao_ou_vendas()+gestao_sub_can() — fonte única — e não uma
+   lista solta aqui.
+   Plano 257: 'clientes' SAIU dessa conta. As três listas tinham os mesmos papéis, então
+   incluí-la nunca fez diferença — até mídia e `anuncios` ganharem Clientes & Vendas. Este
+   endpoint devolve TELEFONE de cliente em ?lista=1, e telefone é justamente o que a
+   listagem de clientes não manda para ninguém (só a ficha, restrita a admin/gestor/
+   vendedor). Ler daqui seria a porta dos fundos da PII, e escrever seria mexer no caderno
+   de chamadas dos vendedores. Para os três papéis de venda, NADA mudou. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
 const CONTATOS_TELAS = ['clientes', 'sugestoes', 'leads'];
 
+/* As telas cuja PERMISSÃO abre este endpoint. Subconjunto de CONTATOS_TELAS de
+   propósito — ver a nota do Plano 257 no cabeçalho. A `tela` GRAVADA continua sendo
+   qualquer uma das três: quem pode chamar, chama de qualquer uma das listas. */
+const CONTATOS_TELAS_PERMISSAO = ['sugestoes', 'leads'];
+
 function contatos_pode(array $u): bool {
   if (!pode_gestao_ou_vendas($u['role'])) return false;
-  foreach (CONTATOS_TELAS as $t) if (gestao_sub_can($u['role'], $t)) return true;
+  foreach (CONTATOS_TELAS_PERMISSAO as $t) if (gestao_sub_can($u['role'], $t)) return true;
   return false;
 }
 

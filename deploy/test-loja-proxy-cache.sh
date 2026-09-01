@@ -52,8 +52,10 @@ curl -s -o /dev/null -X POST -H "Authorization: Bearer errado" -d '[]' \
   "http://127.0.0.1:$PORT/api/webhook_loja_produto.php"
 
 UID_ADMIN="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE active=1 LIMIT 1")"
-# 2º usuário SEM acesso a ACCESS['loja'] (role padrão da tabela é 'membro' — não está na lista).
-sqlite3 "$W/app.sqlite" "INSERT INTO users (email, name, role, active) VALUES ('sem-acesso@t.t','sem acesso','membro',1)"
+# 2º usuário SEM acesso a ACCESS['loja']. Era 'membro', que o Plano 255 traduz para
+# 'midia' — e o Plano 257 deu `loja` à mídia (ela ganhou a aba Produtos). Passou a ser
+# 'ficha', o papel que continua fora da lista.
+sqlite3 "$W/app.sqlite" "INSERT INTO users (email, name, role, active) VALUES ('sem-acesso@t.t','sem acesso','ficha',1)"
 UID_SEM="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='sem-acesso@t.t'")"
 
 sessao() { # uid, sufixo do cookie

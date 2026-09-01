@@ -37,7 +37,25 @@ function nav_script(array $me): void {
   $noPagina = function (string $res) use ($me): ?array {
     if (!isset(PAGE_META[$res]) || !pode_recurso($me, $res)) return null;
     [$file, $label, $ico] = PAGE_META[$res];
-    return ['href' => $file, 'label' => $label, 'ico' => $ico, 'key' => $res];
+    $no = ['href' => $file, 'label' => $label, 'ico' => $ico, 'key' => $res];
+
+    /* Plano 255: página de abas em que o papel só enxerga UMA vira link direto — um filho
+       único repetindo o rótulo do pai ("Clientes & Vendas › Clientes & Vendas") seria ruído.
+       Plano 257: o colapso mora AQUI, e não só no laço de páginas do NAV_TREE, porque
+       'trafego' é filho de GRUPO — passava batido e ficava sem `?tab=`/chave de aba.
+       Ele usa o rótulo e o ícone DA ABA: sem isso a mídia, que só enxerga Produtos dentro
+       da Gestão, via um item escrito "Gestão" que abria Produtos. E a CHAVE vira sempre
+       `pagina:aba`, que é a forma que app-gestao.js manda para buildTopNav() marcar o
+       ativo — com a chave da página, o item colapsado nunca acendia. */
+    if (isset(PAGINA_TABS[$res])) {
+      $tabs = tabs_for_page_role($res, (string) $me['role']);
+      if (count($tabs) === 1) {
+        [$k, $label, $ico] = $tabs[0];
+        $no = ['href' => $file . '?tab=' . rawurlencode($k),
+               'label' => $label, 'ico' => $ico, 'key' => $res . ':' . $k];
+      }
+    }
+    return $no;
   };
 
   $nav = [];
@@ -45,14 +63,13 @@ function nav_script(array $me): void {
     if ($item[0] === 'page') {
       $no = $noPagina($item[1]);
       if ($no === null) continue;
-      // Plano 252: Gestão e Vendas usam as mesmas abas/render/API; cada página só
-      // oferece o seu recorte e conserva o próprio arquivo/chave nos links.
+      /* Plano 252: Gestão e Vendas usam as mesmas abas/render/API; cada página só
+         oferece o seu recorte e conserva o próprio arquivo/chave nos links. O caso de UMA
+         aba já foi resolvido em $noPagina (colapso) — aqui só sobra o de duas ou mais. */
       if (isset(PAGINA_TABS[$item[1]])) {
         $res = $item[1];
         $file = PAGE_META[$res][0];
         $tabs = tabs_for_page_role($res, $role);
-        /* Plano 255: página com UMA aba visível vira link direto — um filho único repetindo
-           o rótulo do pai ("Clientes & Vendas › Clientes & Vendas") seria só ruído. */
         if (count($tabs) > 1) {
           foreach ($tabs as [$k, $label, $ico]) {
             $no['children'][] = ['href' => $file . '?tab=' . rawurlencode($k),
@@ -74,6 +91,15 @@ function nav_script(array $me): void {
      /* Plano 255: o front recebe o CSV NORMALIZADO (legado já traduzido) — os checks de
         papel no JS usam temPapel() de app-shared.js e nunca veem 'analitico'/'loja' etc. */
      . 'window.__ROLE=' . json_encode(implode(',', roles_de($role)))
+     /* Plano 257: o front esconde receita por ESTE flag, nunca por lista de papéis
+        espalhada no JS — pode_receita() é a fonte única, e api/clientes.php já apaga
+        os campos antes de responder. Com multi-papel (Plano 255) uma lista no JS seria
+        ainda pior: teria de reimplementar roles_de() do lado de lá. */
+     . ';window.__RECEITA=' . json_encode(pode_receita($role))
+     /* Plano 257: o caderno de "já chamados" (api/contatos.php) é dos vendedores e
+        devolve TELEFONE. Quem não o tem não deve ver o painel nem os chips — um bloco
+        que sempre responde "ninguém chamado" mente sobre o motivo. */
+     . ';window.__CHAMADOS=' . json_encode(gestao_sub_can($role, 'sugestoes'))
      . ';window.__NAV='  . json_encode($nav, JSON_UNESCAPED_UNICODE)
      . ';window.__USER=' . json_encode(['name' => $me['name'], 'email' => $me['email']], JSON_UNESCAPED_UNICODE)
      . ';window.__CSRF=' . json_encode(csrf_token())

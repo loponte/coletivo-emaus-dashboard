@@ -59,14 +59,15 @@ sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES
  ('vendedor@teste.local','Vendedor Teste','vendedor',1),
  ('social@teste.local','Social Teste','social',1),
  ('membro@teste.local','Membro Teste','membro',1),
- ('multi@teste.local','Multi Teste','vendedor,midia',1)"
+ ('multi@teste.local','Multi Teste','vendedor,midia',1),
+ ('ficha@teste.local','Ficha Teste','ficha',1)"
 
 mk_session() {
   local now uid
   now="$(date +%s)"; uid="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='$2' LIMIT 1")"
   printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;csrf|s:7:"csrf252";' "$uid" "$now" "$now" > "$W/sessions/sess_$1"
 }
-for papel in admin gestor loja vendedor social membro; do mk_session "$papel" "$papel"; done
+for papel in admin gestor loja vendedor social membro ficha; do mk_session "$papel" "$papel"; done
 mk_session multi 'vendedor,midia'
 
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
@@ -84,12 +85,15 @@ check "Vendas: admin 200"    "$(code 'vendas.php' 'PAINELSID=admin')" 200
 check "Vendas: social (legado->midia) 403" "$(code 'vendas.php' 'PAINELSID=social')" 403
 check "Vendas: membro (legado->midia) 403" "$(code 'vendas.php' 'PAINELSID=membro')" 403
 check "Gestão: vendedor 403" "$(code 'gestao.php' 'PAINELSID=vendedor')" 403
-check "Gestão: midia 403 (só Tráfego — Plano 255 tira o social da Gestão)" "$(code 'gestao.php' 'PAINELSID=social')" 403
+# Plano 257 (operador, 01/09/2026): a mídia VOLTOU à Gestão — mas só pela aba Produtos.
+# O Financeiro segue fora (GESTAO_TABS/GESTAO_SUB), e o Tráfego×Vendas saiu das abas.
+check "Gestão: midia 200 (entra pela aba Produtos — Plano 257)" "$(code 'gestao.php' 'PAINELSID=social')" 200
+check "Financeiro: midia 403 (a aba não é dela)" "$(code 'api/financeiro.php?tipo=pagar' 'PAINELSID=social')" 403
 check "Gestão: gestor 200"   "$(code 'gestao.php' 'PAINELSID=gestor')" 200
 check "Gestão: admin 200"    "$(code 'gestao.php' 'PAINELSID=admin')" 200
 check "Clientes: vendedor 200" "$(code 'clientes.php' 'PAINELSID=vendedor')" 200
 check "Clientes: gestor 200"   "$(code 'clientes.php' 'PAINELSID=gestor')" 200
-check "Clientes: midia 403"    "$(code 'clientes.php' 'PAINELSID=social')" 403
+check "Clientes: midia 200 (Plano 257 — sem receita, ver test-clientes-receita.sh)" "$(code 'clientes.php' 'PAINELSID=social')" 200
 check "Orgânico: midia 200"    "$(code 'index.php' 'PAINELSID=social')" 200
 check "Orgânico: vendedor 403" "$(code 'index.php' 'PAINELSID=vendedor')" 403
 check "Admin: gestor 403 (tudo, menos usuários)" "$(code 'admin.php' 'PAINELSID=gestor')" 403
@@ -97,7 +101,9 @@ check "Admin: gestor 403 (tudo, menos usuários)" "$(code 'admin.php' 'PAINELSID
 check "multi (vendedor,midia): Cadastro 200" "$(code 'cadastro.php' 'PAINELSID=multi')" 200
 check "multi (vendedor,midia): Orgânico 200" "$(code 'index.php' 'PAINELSID=multi')" 200
 check "multi (vendedor,midia): Clientes 200" "$(code 'clientes.php' 'PAINELSID=multi')" 200
-check "multi (vendedor,midia): Gestão 403"   "$(code 'gestao.php' 'PAINELSID=multi')" 403
+check "multi (vendedor,midia): Gestão 200 (pela aba Produtos dos dois papéis)" "$(code 'gestao.php' 'PAINELSID=multi')" 200
+check "multi (vendedor,midia): Tráfego × Vendas 200 (pela mídia — Plano 257)" "$(code 'trafego.php' 'PAINELSID=multi')" 200
+check "vendedor sozinho: Tráfego × Vendas 403" "$(code 'trafego.php' 'PAINELSID=vendedor')" 403
 LEADS_CODE="$(curl -s -o "$W/vendedor-leads.html" -w '%{http_code}' -b 'PAINELSID=vendedor' "http://127.0.0.1:$PORT/vendas.php?tab=leads")"
 check "Vendas/leads: vendedor 200" "$LEADS_CODE" 200
 check "Vendas/leads: página declara vendas" "$(grep -c "__PAGE='vendas'" "$W/vendedor-leads.html" || true)" 1
@@ -131,19 +137,45 @@ PY
 }
 # Plano 255: 'clientes' saiu das duas páginas; Clientes & Vendas é nó PRÓPRIO, link
 # direto (sem filhos — página de uma aba só), logo depois de Cadastro.
-check "admin Vendas: 4 filhos na ordem" "$(nav_summary "$W/nav-admin.json" Vendas)" "sugestoes,leads,trafego,produtos"
+# Plano 257: 'trafego' saiu das abas das duas páginas e virou a página trafego.php,
+# último filho do grupo "Tráfego" (nav_script já renderiza página de aba única como link).
+check "admin Vendas: 3 filhos na ordem (trafego saiu — Plano 257)" "$(nav_summary "$W/nav-admin.json" Vendas)" "sugestoes,leads,produtos"
 check "admin Vendas: href/key próprios" "$(nav_links_ok "$W/nav-admin.json" Vendas vendas)" True
-check "admin Gestão: 3 filhos na ordem" "$(nav_summary "$W/nav-admin.json" Gestão)" "trafego,produtos,financeiro"
+check "admin Gestão: 2 filhos na ordem (trafego saiu — Plano 257)" "$(nav_summary "$W/nav-admin.json" Gestão)" "produtos,financeiro"
+check "admin: Tráfego × Vendas é o ÚLTIMO do grupo Tráfego" \
+  "$(python3 -c "
+import json
+d=json.load(open('$W/nav-admin.json'))
+g=next((x for x in d if x.get('label')=='Tráfego'),{})
+print(','.join(c['key'] for c in g.get('children',[])))")" "organico,anuncios,trafego:trafego"
 check "admin Gestão: href/key próprios" "$(nav_links_ok "$W/nav-admin.json" Gestão gestao)" True
 check "admin Clientes & Vendas: link direto, sem filhos" "$(nav_summary "$W/nav-admin.json" 'Clientes & Vendas')" ""
-check "admin: Clientes & Vendas logo após Cadastro" "$(python3 -c "import json;d=json.load(open('$W/nav-admin.json'));ks=[x.get('key') or x.get('label') for x in d];print(ks.index('clientes')-ks.index('cadastro'))")" 1
+check "admin: Clientes & Vendas logo após Cadastro" "$(python3 -c "import json;d=json.load(open('$W/nav-admin.json'));ks=[x.get('key') or x.get('label') for x in d];print(ks.index('clientes:clientes')-ks.index('cadastro'))")" 1
 check "vendedor Vendas: 3 filhos" "$(nav_summary "$W/nav-vendedor.json" Vendas)" "sugestoes,leads,produtos"
 check "vendedor sem Gestão" "$(nav_summary "$W/nav-vendedor.json" Gestão)" AUSENTE
 check "vendedor sem financeiro" "$(grep -c 'financeiro' "$W/nav-vendedor.json" || true)" 0
-check "vendedor tem Clientes & Vendas" "$(grep -c '"key":"clientes"' "$W/nav-vendedor.json" || true)" 1
-check "midia sem Gestão (Plano 255)" "$(nav_summary "$W/nav-social.json" Gestão)" AUSENTE
+check "vendedor tem Clientes & Vendas" "$(grep -c '"key":"clientes:clientes"' "$W/nav-vendedor.json" || true)" 1
+# Plano 257: mídia ganhou Produtos (dentro de Gestão) e Clientes & Vendas; Vendas continua fora.
+# Uma aba visível = link DIRETO, sem filhos (regra do Plano 255 em nav_script). Para a
+# mídia, Gestão sobrou só com Produtos, então é assim que ela aparece — e gestao.php abre
+# em Produtos porque GES_TAB_PADRAO é a 1ª aba da página.
+# Plano 257: sobrando UMA aba, o item colapsa e usa o rótulo/ícone DA ABA — para a mídia
+# a Gestão aparece escrita "Produtos", que é o que ela de fato abre.
+check "midia: item colapsado se chama Produtos, não Gestão" \
+  "$(python3 -c "
+import json
+d=json.load(open('$W/nav-social.json'))
+n=next((x for x in d if x.get('key')=='gestao:produtos'),None)
+print(n['label'] if n else 'AUSENTE')")" "Produtos"
+check "midia: nenhum item escrito Gestão" "$(grep -c '"label":"Gestão"' "$W/nav-social.json" || true)" 0
 check "midia sem Vendas" "$(nav_summary "$W/nav-social.json" Vendas)" AUSENTE
-check "midia sem Clientes & Vendas" "$(grep -c '"key":"clientes"' "$W/nav-social.json" || true)" 0
+check "midia COM Clientes & Vendas" "$(grep -c '"key":"clientes:clientes"' "$W/nav-social.json" || true)" 1
+check "midia: Tráfego × Vendas é o ÚLTIMO do grupo Tráfego" \
+  "$(python3 -c "
+import json
+d=json.load(open('$W/nav-social.json'))
+g=next((x for x in d if x.get('label')=='Tráfego'),{})
+print(','.join(c['key'] for c in g.get('children',[])))")" "organico,anuncios,trafego:trafego"
 
 # 3. APIs: vendedor entra pelas APIs compartilhadas, mas não no Financeiro.
 check "vendedor clientes/lista 200" "$(code 'api/clientes.php?recorte=lista&per=1' 'PAINELSID=vendedor')" 200
@@ -152,17 +184,22 @@ check "vendedor contatos/status 200" "$(code 'api/contatos.php?status=1&ids=1' '
 CORR="$(code 'api/correlacao.php' 'PAINELSID=vendedor')"
 if [ "$CORR" = 200 ] || [ "$CORR" = 400 ]; then echo "  ok  vendedor correlação nunca 403 ($CORR)"; else echo "  FALHA  vendedor correlação: HTTP $CORR"; falhas=$((falhas+1)); fi
 check "vendedor Financeiro 403" "$(code 'api/financeiro.php?tipo=pagar' 'PAINELSID=vendedor')" 403
-check "midia clientes/lista 403" "$(code 'api/clientes.php?recorte=lista' 'PAINELSID=social')" 403
+# Plano 257: mídia PASSOU a ler a lista (sem receita). Fechados continuam as duas listas
+# de contato e o caderno de "já chamados", que devolve telefone.
+check "midia clientes/lista 200 (Plano 257)" "$(code 'api/clientes.php?recorte=lista&per=1' 'PAINELSID=social')" 200
+check "midia clientes/leads 403" "$(code 'api/clientes.php?recorte=leads' 'PAINELSID=social')" 403
+check "midia contatos/status 403" "$(code 'api/contatos.php?status=1&ids=1' 'PAINELSID=social')" 403
+check "ficha clientes/lista 403 (continua fora)" "$(code 'api/clientes.php?recorte=lista' 'PAINELSID=ficha')" 403
 check "gestor clientes/lista 200" "$(code 'api/clientes.php?recorte=lista&per=1' 'PAINELSID=gestor')" 200
 
 # 4. Funções puras e posição no menu.
 roles="$WEB/inc/roles.php"
 tabs() { php -r 'require $argv[1]; echo implode(",",array_column(tabs_for_page_role($argv[2],$argv[3]),0));' "$roles" "$1" "$2"; }
 check "tabs vendas/vendedor" "$(tabs vendas vendedor)" "sugestoes,leads,produtos"
-check "tabs gestão/midia (vazio)" "$(tabs gestao midia)" ""
-check "tabs gestão/admin" "$(tabs gestao admin)" "trafego,produtos,financeiro"
+check "tabs gestão/midia" "$(tabs gestao midia)" produtos
+check "tabs gestão/admin" "$(tabs gestao admin)" "produtos,financeiro"
 check "tabs clientes/vendedor" "$(tabs clientes vendedor)" "clientes"
-check "compat gestao_tabs_for_role" "$(php -r 'require $argv[1]; echo implode(",",array_column(gestao_tabs_for_role("admin"),0));' "$roles")" "trafego,produtos,financeiro"
+check "compat gestao_tabs_for_role" "$(php -r 'require $argv[1]; echo implode(",",array_column(gestao_tabs_for_role("admin"),0));' "$roles")" "produtos,financeiro"
 check "roles_de traduz legado e descarta lixo" "$(php -r 'require $argv[1]; echo implode(",", roles_de("analitico, social ,xyz,admin,admin"));' "$roles")" "gestor,midia,admin"
 check "default vendedor" "$(php -r 'require $argv[1]; echo default_page_for("vendedor");' "$roles")" cadastro.php
 check "default midia" "$(php -r 'require $argv[1]; echo default_page_for("midia");' "$roles")" index.php
