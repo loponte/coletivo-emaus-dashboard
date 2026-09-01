@@ -67,6 +67,14 @@ function nav_script(array $me): void {
 
   echo '<script>'
      . 'window.__ROLE=' . json_encode($role)
+     /* Plano 253: o front esconde receita por ESTE flag, nunca por lista de papéis
+        espalhada no JS — pode_receita() é a fonte única, e api/clientes.php já apaga
+        os campos antes de responder. */
+     . ';window.__RECEITA=' . json_encode(pode_receita($role))
+     /* Plano 253: o caderno de "já chamados" (api/contatos.php) é dos vendedores, e
+        devolve telefone. Quem não o tem não deve ver o painel nem os chips — um bloco
+        que sempre responde "ninguém chamado" mente sobre o motivo. */
+     . ';window.__CHAMADOS=' . json_encode(gestao_sub_can($role, 'sugestoes'))
      . ';window.__NAV='  . json_encode($nav, JSON_UNESCAPED_UNICODE)
      . ';window.__USER=' . json_encode(['name' => $me['name'], 'email' => $me['email']], JSON_UNESCAPED_UNICODE)
      . ';window.__CSRF=' . json_encode(csrf_token())

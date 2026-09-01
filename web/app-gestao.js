@@ -16,16 +16,30 @@ const GES_RO = (window.__ROLE === 'analitico' || window.__ROLE === 'social' || w
 // só inalcançável. Reativar: devolver 'processos' aqui E em roles.php (GESTAO_SUB/GESTAO_TABS).
 const GES_PAGINA = window.__PAGE || 'gestao';
 const PAGINA_TABS = {
-  'gestao': ['clientes', 'trafego', 'produtos', 'financeiro'],
-  'vendas': ['clientes', 'sugestoes', 'leads', 'trafego', 'produtos'],
+  'gestao': ['clientes', 'produtos', 'financeiro'],
+  'vendas': ['clientes', 'sugestoes', 'leads', 'produtos'],
+  // Plano 253: Tráfego × Vendas virou PÁGINA (trafego.php), no fim do grupo "Tráfego"
+  // do menu, e saiu das outras duas. Página de uma aba só — o render é o mesmo.
+  'trafego': ['trafego'],
 };
 const GES_TABS_VALIDAS = PAGINA_TABS[GES_PAGINA];
-const GES_TAB_PADRAO = (window.__ROLE === 'social') ? 'trafego'
-                     : (window.__ROLE === 'vendedor') ? 'clientes' : 'clientes';
+// A primeira aba da página É o padrão. Antes havia um caso por papel para levar o
+// `social` ao Tráfego; com o Tráfego em página própria isso deixou de existir.
+const GES_TAB_PADRAO = GES_TABS_VALIDAS[0];
 let GES_TAB = (() => {
   const t = new URLSearchParams(location.search).get('tab');
   return GES_TABS_VALIDAS.includes(t) ? t : GES_TAB_PADRAO;
 })();
+/* Plano 253 — quem NÃO pode ver receita (mídia/`social` e o papel `anuncios`) fica com
+   clientes, sugestões e ticket médio; some faturamento, total gasto e valor de pedido.
+   O servidor já APAGA esses campos (api/clientes.php, via pode_receita) — este flag existe
+   para a tela não desenhar coluna vazia nem "R$ 0,00" no lugar de um número que não veio.
+   `!== false` porque uma página que não injetou __RECEITA não deve virar tela sem dinheiro
+   por acidente; o back continua sendo o controle. */
+const VER_RECEITA = window.__RECEITA !== false;
+// Plano 253 — o caderno de "já chamados" é dos vendedores (ver api/contatos.php).
+const VER_CHAMADOS = window.__CHAMADOS !== false;
+
 let LOJA = null;
 let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapshot-Mtime, Plano 096)
 let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
@@ -112,6 +126,7 @@ function registrarContatoWhatsapp({ cliente_id, cliente_nome, telefone, tela }) 
 /* Busca em LOTE quem já chamou os ids pedidos — usada pelos chips de linha (1
    chamada por página desenhada, nunca 1 por linha) e pela ficha modal (1 id só). */
 async function carregarStatusContato(ids) {
+  if (!VER_CHAMADOS) return {};   // Plano 253: sem acesso ao caderno, nem chama (403 garantido)
   const uniq = [...new Set((ids || []).map((v) => String(v)).filter(Boolean))];
   if (!uniq.length) return {};
   const j = await fetch('api/contatos.php?status=1&ids=' + uniq.join(','), { cache: 'no-store' })
@@ -898,15 +913,22 @@ function drawCliTotais() {
   const notaPed = cancel > 0
     ? `${nf(t.pedidos_validos)} não cancelados · ${nf(cancel)} cancelados ou devolvidos`
     : '';
+  /* Plano 253: sem receita, o card "Receita" some — o ticket médio FICA, é o número
+     que o operador quer nas mãos de mídia e anúncios. A nota de critério muda junto:
+     falar de "receita" embaixo de uma tela que não a mostra só confundiria. */
   box.innerHTML = kpi('Clientes no filtro', nf(t.clientes))
     + kpi('Pedidos', nf(t.pedidos), notaPed)
-    + kpi('Receita', brl(t.receita), notaPago)
+    + (VER_RECEITA ? kpi('Receita', brl(t.receita), notaPago) : '')
     + kpi('Ticket médio', brl(t.ticket));
   const crit = $('cli-criterio');
-  if (crit) crit.innerHTML = '<b>Pedidos</b> conta tudo que entrou, inclusive cancelado e devolvido. '
-    + '<b>Receita</b> e <b>ticket médio</b> não: contam todo pedido não cancelado, inclusive o que ainda aguarda pagamento — '
-    + 'por isso o ticket não é a receita dividida pelo número de pedidos acima. '
-    + 'A página <b>Metas</b> é mais estrita ainda, conta só o que já foi pago.';
+  if (crit) crit.innerHTML = VER_RECEITA
+    ? '<b>Pedidos</b> conta tudo que entrou, inclusive cancelado e devolvido. '
+      + '<b>Receita</b> e <b>ticket médio</b> não: contam todo pedido não cancelado, inclusive o que ainda aguarda pagamento — '
+      + 'por isso o ticket não é a receita dividida pelo número de pedidos acima. '
+      + 'A página <b>Metas</b> é mais estrita ainda, conta só o que já foi pago.'
+    : '<b>Pedidos</b> conta tudo que entrou, inclusive cancelado e devolvido. O <b>ticket médio</b> não: '
+      + 'conta todo pedido não cancelado, inclusive o que ainda aguarda pagamento — por isso ele não é '
+      + 'o total dividido pelo número de pedidos acima.';
 }
 
 /* Seletor de período (plano 155). Esta tela é a única com `limpavel`: as outras
@@ -985,6 +1007,9 @@ function carregaLocaisSeAberto() {
    do drilldown cliente→pedidos que já existe nesta aba
    (`<tr class="bg-ink-700/20"><td colspan="…">`). Clicar numa cidade seta o
    filtro geográfico da lista de clientes abaixo e rola até ela. */
+// Plano 253: sem faturamento a tabela tem 3 colunas, não 4 — o colspan tem de saber.
+const LOC_COLS = VER_RECEITA ? 4 : 3;
+
 function drawLocais() {
   const el = $('cli-locais'); if (!el) return;
   if (!LOC_ROWS.length) { el.innerHTML = '<p class="text-sm text-slate-500 py-2">Sem dados de localização no período.</p>'; return; }
@@ -997,22 +1022,22 @@ function drawLocais() {
       <td class="py-2 pr-4 text-white">${nivel === 'estado' ? chevron(aberto) + ' ' : ''}${esc(r.chave)}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(r.clientes)}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(r.pedidos)}</td>
-      <td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(r.receita)}</td></tr>`;
+      ${VER_RECEITA ? `<td class="py-2 text-slate-300 tnum whitespace-nowrap">${brl(r.receita)}</td>` : ''}</tr>`;
   };
   const body = LOC_ROWS.map((r) => {
     const row = linha(r, 'estado');
     if (LOC_UF_ABERTA !== r.chave) return row;
     const cidadesBody = LOC_CIDADES.length
       ? LOC_CIDADES.map((c) => linha(c, 'cidade')).join('')
-      : '<tr><td colspan="4" class="py-2 text-slate-500 text-sm">Carregando…</td></tr>';
-    return row + `<tr class="bg-ink-700/20"><td colspan="4" class="px-3 pb-2 pt-1">
+      : `<tr><td colspan="${LOC_COLS}" class="py-2 text-slate-500 text-sm">Carregando…</td></tr>`;
+    return row + `<tr class="bg-ink-700/20"><td colspan="${LOC_COLS}" class="px-3 pb-2 pt-1">
       <table class="w-full text-sm"><tbody>${cidadesBody}</tbody></table>
     </td></tr>`;
   }).join('');
   el.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Estado</th><th class="pb-2 pr-4 font-medium">Clientes</th>
-      <th class="pb-2 pr-4 font-medium">Pedidos</th><th class="pb-2 font-medium">Faturamento</th></tr></thead>
+      <th class="pb-2 pr-4 font-medium">Pedidos</th>${VER_RECEITA ? '<th class="pb-2 font-medium">Faturamento</th>' : ''}</tr></thead>
     <tbody>${body}</tbody></table></div>`;
   el.querySelectorAll('.loc-estado').forEach((tr) => tr.addEventListener('click', () => {
     const uf = tr.dataset.uf;
@@ -1104,9 +1129,9 @@ function drawClientesTable(estado) {
       <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
       <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
-      <td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td></tr>`;
+      ${VER_RECEITA ? `<td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td>` : ''}</tr>`;
     if (!aberto) return main;
-    return main + `<tr class="bg-ink-700/20"><td colspan="7" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</td></tr>`;
+    return main + `<tr class="bg-ink-700/20"><td colspan="${VER_RECEITA ? 7 : 6}" class="px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</td></tr>`;
   }).join('');
   // mobile: cards (md:hidden) — mesma fonte (CLI_ROWS), pares rótulo→valor em grid 2 col.
   const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
@@ -1128,7 +1153,7 @@ function drawClientesTable(estado) {
         ${par('Sem comprar', diasTxt(c))}
         ${par('Última compra', dmy(c.ultima_compra))}
         ${par('Pedidos', nf(c.total_pedidos))}
-        ${par('Total gasto', brl(c.total_gasto))}
+        ${VER_RECEITA ? par('Total gasto', brl(c.total_gasto)) : ''}
       </div>
     </div>`;
     const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id)}${sugestoesClienteHtml(c.cliente_id)}</div>` : '';
@@ -1147,7 +1172,7 @@ function drawClientesTable(estado) {
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
       <th class="pb-2 pr-4 font-medium">Local</th>${sortableTh('Sem comprar', 'dias_sem_comprar', CLI_SORT)}
       ${sortableTh('Última compra', 'ultima_compra', CLI_SORT)}${sortableTh('Pedidos', 'total_pedidos', CLI_SORT)}
-      ${sortableTh('Total gasto', 'total_gasto', CLI_SORT)}</tr></thead><tbody>${body}</tbody></table>`;
+      ${VER_RECEITA ? sortableTh('Total gasto', 'total_gasto', CLI_SORT) : ''}</tr></thead><tbody>${body}</tbody></table>`;
 
   // Clique na linha do cliente expande/recolhe os pedidos dele (Plano 062 —
   // reunião 2026-07-08: clicar no NOME abre o espelho local, nunca a Loja
@@ -1234,17 +1259,17 @@ function pedidosDoClienteHtml(cid, pedExpandido) {
   const naoCancelados = pedidos.filter((p) => !p.cancelado);
   const cabecalho = `<p class="text-[12px] text-slate-400 mb-1.5">Histórico completo deste cliente:
      ${nf(pedidos.length)} pedido${pedidos.length === 1 ? '' : 's'}
-     · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}
-     · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}</p>`;
+     · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}${
+     VER_RECEITA ? ` · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}` : ''}</p>`;
   const rows = pedidos.map((p) => {
     const aberto = String(pedAberto) === String(p.numero);
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
       <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i> ${esc(p.numero)}</td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
       <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}${p.origem === 'bling' ? ' ' + gesTag('OFF · ' + vendCurto(p.vendedor || '—'), C.violet) : ''}</td>
-      <td class="py-1.5 text-slate-300 tnum whitespace-nowrap">${brl(p.valor_total)}</td></tr>`;
+      ${VER_RECEITA ? `<td class="py-1.5 text-slate-300 tnum whitespace-nowrap">${brl(p.valor_total)}</td>` : ''}</tr>`;
     if (!aberto) return main;
-    return main + `<tr class="bg-ink-800/40"><td colspan="4" class="px-3 pb-2 pt-1">${itensDoPedidoHtml(p)}</td></tr>`;
+    return main + `<tr class="bg-ink-800/40"><td colspan="${VER_RECEITA ? 4 : 3}" class="px-3 pb-2 pt-1">${itensDoPedidoHtml(p)}</td></tr>`;
   }).join('');
   // Plano 240: esta tabela também é usada no card mobile de Clientes & Vendas (fora de
   // qualquer table hidden-md), então precisa do próprio wrapper — não pode contar com o
@@ -1252,7 +1277,7 @@ function pedidosDoClienteHtml(cid, pedExpandido) {
   return cabecalho + `<div class="overflow-x-auto"><table class="w-full text-sm">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-1.5 pr-4 font-medium">Pedido</th><th class="pb-1.5 pr-4 font-medium">Data</th>
-      <th class="pb-1.5 pr-4 font-medium">Situação</th><th class="pb-1.5 font-medium">Total</th></tr></thead>
+      <th class="pb-1.5 pr-4 font-medium">Situação</th>${VER_RECEITA ? '<th class="pb-1.5 font-medium">Total</th>' : ''}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
   // Bind do clique em .ped-row acontece em drawClientesTable via delegação —
   // ver nota logo abaixo desta função sobre por que isso não pode ser feito
@@ -1366,8 +1391,9 @@ async function exportClientesCSV() {
     ['Dias sem comprar', (c) => (c.dias_sem_comprar ?? '')],
     ['Última compra', (c) => dmy(c.ultima_compra)],
     ['Pedidos', (c) => (c.total_pedidos ?? '')],
-    ['Total gasto (R$)', (c) => (c.total_gasto ?? 0).toFixed(2).replace('.', ',')],
   ];
+  // Plano 253: o CSV é uma saída de dado como a tela — quem não vê receita não a exporta.
+  if (VER_RECEITA) cols.push(['Total gasto (R$)', (c) => (c.total_gasto ?? 0).toFixed(2).replace('.', ',')]);
   const csvEsc = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const head = cols.map((c) => csvEsc(c[0])).join(';');
   const bodyCsv = rows.map((c) => cols.map(([, f]) => csvEsc(f(c))).join(';')).join('\r\n');
@@ -1474,6 +1500,7 @@ function drawChamados(tela) {
 // Botão + painel colapsável (evita depender do <details>/toggle nativo, que não
 // dispara de forma confiável quando o `open` é setado via script).
 function chamadosBlocoHtml(tela) {
+  if (!VER_CHAMADOS) return '';   // Plano 253
   return `<div class="card rounded-2xl p-4 mb-3">
     <button type="button" id="cham-btn-${tela}" class="cursor-pointer inline-flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
       <i data-lucide="check-check" class="w-4 h-4 text-brand-blue"></i>

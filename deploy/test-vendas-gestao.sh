@@ -108,15 +108,25 @@ n=next((x for x in d if x.get('label')==label),{})
 print(all(x['href'].startswith(prefix+'.php?tab=') and x['key'].startswith(prefix+':') for x in n.get('children',[])))
 PY
 }
-check "admin Vendas: 5 filhos na ordem" "$(nav_summary "$W/nav-admin.json" Vendas)" "clientes,sugestoes,leads,trafego,produtos"
+# Plano 253: 'trafego' saiu das abas das duas páginas e virou a página trafego.php,
+# último filho do grupo "Tráfego". Os checks abaixo cobrem a mudança nos dois lugares.
+check "admin Vendas: 4 filhos na ordem (trafego saiu — Plano 253)" "$(nav_summary "$W/nav-admin.json" Vendas)" "clientes,sugestoes,leads,produtos"
 check "admin Vendas: href/key próprios" "$(nav_links_ok "$W/nav-admin.json" Vendas vendas)" True
-check "admin Gestão: 4 filhos na ordem" "$(nav_summary "$W/nav-admin.json" Gestão)" "clientes,trafego,produtos,financeiro"
+check "admin Gestão: 3 filhos na ordem (trafego saiu — Plano 253)" "$(nav_summary "$W/nav-admin.json" Gestão)" "clientes,produtos,financeiro"
 check "admin Gestão: href/key próprios" "$(nav_links_ok "$W/nav-admin.json" Gestão gestao)" True
 check "vendedor Vendas: 4 filhos" "$(nav_summary "$W/nav-vendedor.json" Vendas)" "clientes,sugestoes,leads,produtos"
 check "vendedor sem Gestão" "$(nav_summary "$W/nav-vendedor.json" Gestão)" AUSENTE
 check "vendedor sem financeiro" "$(grep -c 'financeiro' "$W/nav-vendedor.json" || true)" 0
-check "social Gestão: só tráfego" "$(nav_summary "$W/nav-social.json" Gestão)" trafego
+# Plano 253 (operador, 01/09/2026): mídia ganhou Clientes & Vendas e Produtos; o
+# Tráfego × Vendas saiu daqui e virou o último item do grupo "Tráfego".
+check "social Gestão: clientes e produtos" "$(nav_summary "$W/nav-social.json" Gestão)" "clientes,produtos"
 check "social sem Vendas" "$(nav_summary "$W/nav-social.json" Vendas)" AUSENTE
+check "social: Tráfego × Vendas é o ÚLTIMO do grupo Tráfego" \
+  "$(python3 -c "
+import json,sys
+d=json.load(open('$W/nav-social.json'))
+g=next((x for x in d if x.get('label')=='Tráfego'),{})
+print(','.join(c['key'] for c in g.get('children',[])))")" "organico,anuncios,trafego"
 
 # 3. APIs: vendedor entra pelas APIs compartilhadas, mas não no Financeiro.
 check "vendedor clientes/lista 200" "$(code 'api/clientes.php?recorte=lista&per=1' 'PAINELSID=vendedor')" 200
@@ -125,15 +135,21 @@ check "vendedor contatos/status 200" "$(code 'api/contatos.php?status=1&ids=1' '
 CORR="$(code 'api/correlacao.php' 'PAINELSID=vendedor')"
 if [ "$CORR" = 200 ] || [ "$CORR" = 400 ]; then echo "  ok  vendedor correlação nunca 403 ($CORR)"; else echo "  FALHA  vendedor correlação: HTTP $CORR"; falhas=$((falhas+1)); fi
 check "vendedor Financeiro 403" "$(code 'api/financeiro.php?tipo=pagar' 'PAINELSID=vendedor')" 403
-check "social clientes/lista 403" "$(code 'api/clientes.php?recorte=lista' 'PAINELSID=social')" 403
+# Plano 253: mídia PASSOU a ler a lista (sem receita — deploy/test-clientes-receita.sh
+# prova o recorte de dinheiro). O que continua fechado para ela são as duas listas de
+# contato e o caderno de "já chamados", que devolve telefone.
+check "social clientes/lista 200 (Plano 253)" "$(code 'api/clientes.php?recorte=lista&per=1' 'PAINELSID=social')" 200
+check "social clientes/leads 403" "$(code 'api/clientes.php?recorte=leads' 'PAINELSID=social')" 403
+check "social contatos/status 403" "$(code 'api/contatos.php?status=1&ids=1' 'PAINELSID=social')" 403
+check "membro clientes/lista 403 (continua fora)" "$(code 'api/clientes.php?recorte=lista' 'PAINELSID=membro')" 403
 
 # 4. Funções puras e posição no menu.
 roles="$WEB/inc/roles.php"
 tabs() { php -r 'require $argv[1]; echo implode(",",array_column(tabs_for_page_role($argv[2],$argv[3]),0));' "$roles" "$1" "$2"; }
 check "tabs vendas/vendedor" "$(tabs vendas vendedor)" "clientes,sugestoes,leads,produtos"
-check "tabs gestão/social" "$(tabs gestao social)" trafego
-check "tabs gestão/admin" "$(tabs gestao admin)" "clientes,trafego,produtos,financeiro"
-check "compat gestao_tabs_for_role" "$(php -r 'require $argv[1]; echo implode(",",array_column(gestao_tabs_for_role("admin"),0));' "$roles")" "clientes,trafego,produtos,financeiro"
+check "tabs gestão/social" "$(tabs gestao social)" "clientes,produtos"
+check "tabs gestão/admin" "$(tabs gestao admin)" "clientes,produtos,financeiro"
+check "compat gestao_tabs_for_role" "$(php -r 'require $argv[1]; echo implode(",",array_column(gestao_tabs_for_role("admin"),0));' "$roles")" "clientes,produtos,financeiro"
 check "default vendedor" "$(php -r 'require $argv[1]; echo default_page_for("vendedor");' "$roles")" cadastro.php
 check "default social" "$(php -r 'require $argv[1]; echo default_page_for("social");' "$roles")" index.php
 check "Vendas imediatamente antes de Gestão" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","vendas"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["page","gestao"])?"sim":"nao";' "$roles")" sim

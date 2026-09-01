@@ -17,6 +17,20 @@ if (!$u) { http_response_code(401); exit('{"ok":false,"error":"auth"}'); }
 if (!pode_gestao_ou_vendas($u['role'])) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 if (!gestao_sub_can($u['role'], 'clientes')) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
 
+/* Plano 253 — DINHEIRO só para quem pode (pode_receita, inc/roles.php). A tela já esconde
+   as colunas por window.__RECEITA, mas esconder não é controlar: mídia (`social`) e o papel
+   `anuncios` abrem esta URL direto no navegador. Apagar o campo AQUI é o controle.
+   O TICKET MÉDIO sobrevive de propósito — é justamente o número que o operador quer nas
+   mãos deles (decisão de 2026-09-01). */
+const CAMPOS_DINHEIRO = ['total_gasto', 'valor_total', 'receita', 'receita_paga', 'receita_devolvida'];
+$verReceita = pode_receita((string) $u['role']);
+$semDinheiro = function (array $linhas) use ($verReceita): array {
+  if ($verReceita) return $linhas;
+  foreach ($linhas as &$l) { foreach (CAMPOS_DINHEIRO as $c) unset($l[$c]); }
+  unset($l);   // solta a referência do foreach — sem isto a última linha vira alias
+  return $linhas;
+};
+
 /* Plano 206 — libera o lock da sessão. O handler de arquivo do PHP segura lock
    EXCLUSIVO no arquivo de sessão até o script acabar, então as três chamadas que a aba
    dispara "em paralelo" (app-gestao.js:420-422 — clientes + top20 + locais) rodavam em
@@ -52,7 +66,7 @@ if ($pedidosDe > 0) {
   }
   unset($p);
 
-  json_out(['ok' => true, 'pedidos' => $pedidos]);
+  json_out(['ok' => true, 'pedidos' => $semDinheiro($pedidos)]);
   exit;
 }
 
@@ -60,6 +74,9 @@ $SORT_COLS = [
   'nome' => 'c.nome', 'total_gasto' => 'total_gasto', 'total_pedidos' => 'total_pedidos',
   'ultima_compra' => 'ultima_compra', 'dias_sem_comprar' => 'dias_sem_comprar',
 ];
+// Plano 253: sem receita, some também a ORDENAÇÃO por total gasto — o ranking é o valor
+// dito de outro jeito. Cai no padrão (última compra), como qualquer chave desconhecida.
+if (!$verReceita) unset($SORT_COLS['total_gasto']);
 $sort = $SORT_COLS[$_GET['sort'] ?? ''] ?? 'ultima_compra';
 $dir  = (strtolower((string)($_GET['dir'] ?? 'desc')) === 'asc') ? 'ASC' : 'DESC';
 $per  = max(1, min(200, (int)($_GET['per'] ?? 25)));
@@ -113,7 +130,7 @@ if (!empty($_GET['locais'])) {
                  'receita' => (float)$r['receita']];
   }
   json_out(['ok' => true, 'nivel' => $ufFiltro === null ? 'estado' : 'cidade',
-            'estado' => $ufFiltro, 'linhas' => $linhas,
+            'estado' => $ufFiltro, 'linhas' => $semDinheiro($linhas),
             'de' => $de, 'ate' => $ate]);
   exit;
 }
@@ -210,6 +227,12 @@ $LETRA_ACENTOS = [
 ];
 
 if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], true) ? $_GET['recorte'] : null)) {
+  /* Plano 253 — cada recorte pelo SEU sub-recurso. O portão do topo do arquivo checa
+     `clientes`, e isso bastava enquanto `clientes`, `sugestoes` e `leads` tinham a mesma
+     lista de papéis. Deixaram de ter: mídia (`social`) e `anuncios` ganharam Clientes &
+     Vendas, e SÓ ela — as duas listas de contato continuam de admin/analítico/loja/vendedor.
+     Sem esta linha, quem tem a aba de clientes puxava as outras duas por URL. */
+  if (!gestao_sub_can($u['role'], $recorteContato)) { http_response_code(403); exit('{"ok":false,"error":"forbidden"}'); }
   // Mesma constante da listagem e da ficha — a etiqueta de atacado não pode divergir
   // entre telas (é `int` vindo do código, nunca de request: interpolar é seguro).
   $minPecasContato = ATACADO_MIN_PECAS_PEDIDO;
@@ -381,7 +404,7 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
   $rSt->bindValue(':off', $off, PDO::PARAM_INT);
   $rSt->execute();
 
-  json_out(['ok' => true, 'rows' => $rSt->fetchAll(), 'total' => $total,
+  json_out(['ok' => true, 'rows' => $semDinheiro($rSt->fetchAll()), 'total' => $total,
             'page' => $page, 'per' => $per]);
 }
 
@@ -745,6 +768,8 @@ $totais = [
   'lista_filtrada_por_periodo' => $filtraLista,
   'publico'      => $publico,
 ];
+// `ticket` fica — ver a nota de CAMPOS_DINHEIRO no topo.
+if (!$verReceita) unset($totais['receita'], $totais['receita_paga'], $totais['receita_devolvida']);
 }   // fim do if (!$isTop) — Top N não computa count/totais
 
 // página — statement independente (mesmo $cte, mesmo $whereExtra)
@@ -815,7 +840,7 @@ if (!$isTop && $page === 1) {
   $wh = $pdo->query("SELECT MAX(updated_at) AS ult, COUNT(*) AS n FROM pedidos WHERE origem = 'webhook'")->fetch();
 }
 
-json_out(['ok' => true, 'total' => $total, 'rows' => $rows, 'page' => $page, 'per' => $per,
+json_out(['ok' => true, 'total' => $total, 'rows' => $semDinheiro($rows), 'page' => $page, 'per' => $per,
           'totais' => $totais,
           'local' => ['uf' => $ufLista, 'cidade' => $cidadeLista],
           'range' => ['min' => $range['mn'] ?? null, 'max' => $range['mx'] ?? null, 'de' => $de, 'ate' => $ate],
