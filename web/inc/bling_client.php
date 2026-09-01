@@ -200,7 +200,7 @@ function bling_post(string $path, array $body, int $timeout = 10): array {
 function bling_cache_lembrar(string $chave, int $ttl, callable $carregar): array {
   $pdo = db();
   $st = $pdo->prepare('SELECT json,atualizado_em FROM bling_cache WHERE chave=?');
-  $st->execute([$chave]); $row = $st->fetch();
+  $st->execute([$chave]); $row = $st->fetch(); $st->closeCursor();   // cursor aberto = read-txn presa → BUSY_SNAPSHOT no próximo write (Plano 256)
   $anterior = $row ? json_decode((string)$row['json'], true) : [];
   if ($ttl > 0 && $row && (int)$row['atualizado_em'] >= time() - $ttl && is_array($anterior)) return $anterior;
   $valor = $carregar();

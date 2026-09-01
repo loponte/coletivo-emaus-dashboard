@@ -66,7 +66,7 @@ function financeiro_taxa(float $valor, ?array $forma): array {
    Chamada só para as formas que aparecem nas contas da janela — poucas. */
 function financeiro_forma_taxas(int $id): ?array {   // [] = sem taxa · null = desconhecida (falha de rede sem cache)
   if ($id<=0) return [];
-  $pdo=db(); $st=$pdo->prepare('SELECT json,atualizado_em FROM bling_cache WHERE chave=?'); $st->execute(["fin_forma:$id"]); $row=$st->fetch();
+  $pdo=db(); $st=$pdo->prepare('SELECT json,atualizado_em FROM bling_cache WHERE chave=?'); $st->execute(["fin_forma:$id"]); $row=$st->fetch(); $st->closeCursor();   // Plano 256: cursor aberto = read-txn presa
   $velho=$row?json_decode((string)$row['json'],true):null; $velho=is_array($velho)?$velho:null;
   if ($row && (int)$row['atualizado_em']>=time()-86400 && $velho!==null) return $velho;
   $d=bling_get("/formas-pagamentos/$id",[],10);

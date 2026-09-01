@@ -65,7 +65,12 @@ function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int
   $sobra=fn():float=>$orcamentoSeg-(microtime(true)-$inicio);
   $parcial=function(int $pend=0) use(&$paginas,&$linhas):array{return['ok'=>true,'parcial'=>true,'paginas'=>$paginas,'linhas'=>$linhas,'pendentes'=>$pend,'concluido_em'=>null];};
   try{
-    $st=$pdo->prepare('SELECT * FROM financeiro_sync WHERE tipo=?');$st->execute([$tipo]);$sync=$st->fetch();
+    /* closeCursor em TODO fetch() de linha única deste caminho (Plano 256): no SQLite em
+       WAL, um cursor não esgotado mantém a TRANSAÇÃO DE LEITURA aberta; se outro processo
+       commita nesse meio-tempo (o webhook gravando o audit da cutucada), o primeiro WRITE
+       desta conexão morre NA HORA com "database is locked" (BUSY_SNAPSHOT) — e busy_timeout
+       não se aplica. Provado em produção em 01/09 (bt=5000 ativo e locked em 1 s no upsert). */
+    $st=$pdo->prepare('SELECT * FROM financeiro_sync WHERE tipo=?');$st->execute([$tipo]);$sync=$st->fetch();$st->closeCursor();
     /* pagina=0 também representa uma lista terminada com enriquecimento pendente. Nesse
        caso continuamos os detalhes; uma janela concluída inicia uma varredura nova. */
     $nova=$sync['de']!==$de||$sync['ate']!==$ate||!$sync['iniciado_em']||((int)$sync['pagina']===0&&!empty($sync['concluido_em']));
@@ -96,7 +101,7 @@ function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int
     _fin_sync_nomes($pdo,$tipo,$de,$ate,$sobra);
     /* Detalhe (histórico/competência/saldo…) para os DOIS tipos — o receber também tem
        `historico` no GET /contas/receber/{id} (spec conferida em 31/08) e a tela o mostra. */
-    while($sobra()>1.5){$q=$pdo->prepare("SELECT * FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ? AND detalhe_em IS NULL ORDER BY vencimento DESC,id DESC LIMIT 1");$q->execute([$tipo,$de,$ate]);$l=$q->fetch();if(!$l)break;
+    while($sobra()>1.5){$q=$pdo->prepare("SELECT * FROM bling_contas WHERE tipo=? AND vencimento BETWEEN ? AND ? AND detalhe_em IS NULL ORDER BY vencimento DESC,id DESC LIMIT 1");$q->execute([$tipo,$de,$ate]);$l=$q->fetch();$q->closeCursor();if(!$l)break;
       $det=bling_conta_detalhe($tipo,(int)$l['id']);
       if($det){financeiro_espelho_upsert($pdo,financeiro_aplicar_detalhe($l,$det),$l['visto_em']);}
       elseif(bling_ultimo_status()===404){$pdo->prepare("UPDATE bling_contas SET detalhe_em=? WHERE tipo=? AND id=?")->execute([date('c'),$tipo,(int)$l['id']]);}   // sumiu do Bling: não tenta para sempre
@@ -137,7 +142,8 @@ function financeiro_cutucar_sync(): void {
     $pdo = db();
     $cd = $pdo->prepare('SELECT 1 FROM bling_cache WHERE chave=? AND atualizado_em >= ?');
     $cd->execute(['fin_cutucada', time() - 300]);
-    if ($cd->fetch()) return;
+    $emCooldown = (bool) $cd->fetch(); $cd->closeCursor();   // cursor aberto = read-txn presa (ver nota no sync)
+    if ($emCooldown) return;
     $corte = date('c', time() - 900);
     $st = $pdo->prepare('SELECT tipo FROM financeiro_sync WHERE concluido_em IS NOT NULL AND concluido_em >= ?');
     $st->execute([$corte]);
