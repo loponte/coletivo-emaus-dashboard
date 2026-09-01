@@ -44,6 +44,9 @@ return [
   // Actions, a cada 15 min) manda no header X-Sync-Token; só libera POST action=sync, sem sessão.
   // Gerar com: openssl rand -hex 32 — mesmo valor do secret PAINEL_SYNC_TOKEN. Vazio = cron desligado.
   'FINANCEIRO_SYNC_TOKEN' => '',
+  // Plano 256: URL pública do próprio painel — a cutucada dos webhooks (financeiro_cutucar_sync)
+  // dispara o sync chamando a si mesmo. Vazio = cutucada desligada (fica só o cron do Actions).
+  'PAINEL_URL'            => 'https://painelemaus.site',
 
   // Segredo do api/bot_cliente.php — o bot de WhatsApp (a Manu) consulta, por TELEFONE, o
   // PRIMEIRO NOME do cliente e há quantos dias ele comprou. Plano 165 do repo `whatsapp-bot`.

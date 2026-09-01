@@ -67,7 +67,9 @@ else{if(!csrf_check($body['csrf']??null))json_out(['ok'=>false,'message'=>'csrf'
 if($acao==='sync'){
   if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);[$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($body['de']??$pd);$ate=(string)($body['ate']??$pa);
   if(!financeiro_data_valida($de)||!financeiro_data_valida($ate)||$de>$ate)json_out(['ok'=>false,'message'=>'Período inválido.'],400);set_time_limit(60);
-  if($cron)audit('financeiro_sync_cron',null,"$tipo $de..$ate");
+  /* Plano 256: a cutucada (webhook) desiste da conexão em ~0,5 s de propósito —
+     ignore_user_abort mantém ESTE processo rodando o sync até o fim do orçamento. */
+  if($cron){ignore_user_abort(true);audit('financeiro_sync_cron',null,"$tipo $de..$ate");}
   try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}catch(Throwable $e){audit('financeiro_sync_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Falha ao sincronizar o espelho.'],500);}
   if(!empty($r['em_andamento']))json_out(['ok'=>true,'em_andamento'=>true]);if(empty($r['ok']))json_out(['ok'=>false,'message'=>$r['erro']??'Bling não respondeu.'],502);json_out($r);
 }
