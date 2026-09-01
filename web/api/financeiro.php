@@ -65,41 +65,44 @@ $body=body_json();$acao=(string)($body['action']??'');$tipo=(string)($body['tipo
 if($cron){if($acao!=='sync')json_out(['ok'=>false,'message'=>'Sem acesso.'],403);}   // Plano 254: o token só sincroniza
 else{if(!csrf_check($body['csrf']??null))json_out(['ok'=>false,'message'=>'csrf'],403);session_write_close();}
 if($acao==='sync'){
-  if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);[$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($body['de']??$pd);$ate=(string)($body['ate']??$pa);
+  [$pd,$pa]=financeiro_janela_padrao(date('Y-m-d'));$de=(string)($body['de']??$pd);$ate=(string)($body['ate']??$pa);
   if(!financeiro_data_valida($de)||!financeiro_data_valida($ate)||$de>$ate)json_out(['ok'=>false,'message'=>'Período inválido.'],400);set_time_limit(60);
-  if($cron)audit('financeiro_sync_cron',null,"$tipo $de..$ate".(isset($body['enc'])?' enc='.(int)$body['enc']:''));
-  /* Plano 256 — modo ASSÍNCRONO (só a cutucada/encadeamento mandam `enc`): a 2ª prova em
-     produção mostrou que ignore_user_abort NÃO segura o processo quando a cutucada
-     fire-and-forget desiste em 0,6 s — o LiteSpeed mata o worker junto com a conexão e a
-     rodada morria antes de gravar a 1ª página (pagar preso na página 2, zero elos). O
-     conserto: responder JÁ e DESATRELAR (litespeed_finish_request em produção;
-     fastcgi_finish_request no FPM; sem os dois — caso do php -S dos testes — segue
-     atrelado, que lá ninguém mata). Depois roda a rodada em LAÇO até concluir ou ~4 min,
-     e se ainda ficar parcial passa o bastão a um processo novo (enc+1, teto 5 ≈ 20 min,
-     folga para a primeira carga). Bling fora (sem ok) ou lock alheio (em_andamento) param
-     a corrente. O caminho SEM `enc` (workflow do Actions e a tela) segue síncrono,
-     respondendo o JSON de sempre. */
+  /* Plano 256 — modo ASSÍNCRONO (só a cutucada/encadeamento mandam `enc`): responde JÁ,
+     DESATRELA (litespeed_finish_request em produção; fastcgi no FPM; sem os dois — php -S
+     dos testes — segue atrelado, que lá ninguém mata) e roda as rodadas em LAÇO até
+     concluir ou ~4 min; o que sobrar passa o bastão a um processo novo (enc+1, teto 5).
+     AQUI `tipo` pode ser CSV ("pagar,receber") e os tipos rodam EM SÉRIE no MESMO
+     processo: a 5ª prova em produção mostrou que dois processos gêmeos (pagar+receber
+     nascendo no mesmo instante) morriam em "database is locked" mesmo com busy_timeout —
+     gravação de página contra gravação de página. Um writer só não disputa consigo.
+     Bling fora (sem ok) ou lock alheio (em_andamento) param a corrente daquele tipo.
+     O caminho SEM `enc` (workflow do Actions e a tela) segue síncrono, tipo único. */
   if($cron&&isset($body['enc'])){
+    $tipos=array_values(array_intersect(explode(',',$tipo),['pagar','receber']));
+    if(!$tipos)json_out(['ok'=>false,'message'=>'tipo inválido.'],400);
     ignore_user_abort(true);set_time_limit(330);
     echo '{"ok":true,"async":true}';
     $via='nenhum';
     if(function_exists('litespeed_finish_request')){$via='ls';litespeed_finish_request();}
     elseif(function_exists('fastcgi_finish_request')){$via='fpm';fastcgi_finish_request();}
     else{@ob_end_flush();@flush();}
-    /* Diagnóstico (Plano 256): `via` diz qual desatrelamento este PHP tem, e o _fim abaixo
-       prova até onde o processo viveu — é o que separa "o laço rodou e o Bling travou" de
-       "o servidor matou o worker junto com a conexão" sem shell no servidor. */
-    audit('financeiro_sync_async',null,"$tipo via=$via sapi=".PHP_SAPI);
-    $fim=time()+240;$elos=0;
-    do{
-      try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);$elos++;}
-      catch(Throwable $e){audit('financeiro_sync_erro','cron',substr($e->getMessage(),0,180));exit;}
-    }while(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento'])&&time()<$fim);
     $enc=(int)$body['enc'];
-    audit('financeiro_sync_async_fim',null,"$tipo elos=$elos ok=".(int)!empty($r['ok'])." parcial=".(int)!empty($r['parcial'])." andamento=".(int)!empty($r['em_andamento']));
-    if(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento'])&&$enc<5)_fin_disparar_sync($tipo,$enc+1);
+    audit('financeiro_sync_cron',null,implode(',',$tipos)." $de..$ate enc=$enc via=$via");
+    $fim=time()+240;$restam=[];
+    foreach($tipos as $t){
+      do{
+        try{$r=financeiro_sincronizar($pdo,$t,$de,$ate);}
+        catch(Throwable $e){audit('financeiro_sync_erro','cron',basename($e->getFile()).':'.$e->getLine().' '.substr($e->getMessage(),0,150));exit;}
+      }while(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento'])&&time()<$fim);
+      if(!empty($r['ok'])&&!empty($r['parcial'])&&empty($r['em_andamento']))$restam[]=$t;
+      elseif(empty($r['ok']))audit('financeiro_sync_async_fim',null,"$t sem-ok ".substr((string)($r['erro']??''),0,80));
+    }
+    audit('financeiro_sync_async_fim',null,'restam='.(implode(',',$restam)?:'-')." enc=$enc");
+    if($restam&&$enc<5)_fin_disparar_sync(implode(',',$restam),$enc+1);
     exit;
   }
+  if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);
+  if($cron)audit('financeiro_sync_cron',null,"$tipo $de..$ate");
   try{$r=financeiro_sincronizar($pdo,$tipo,$de,$ate);}catch(Throwable $e){audit('financeiro_sync_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Falha ao sincronizar o espelho.'],500);}
   if(!empty($r['em_andamento']))json_out(['ok'=>true,'em_andamento'=>true]);if(empty($r['ok']))json_out(['ok'=>false,'message'=>$r['erro']??'Bling não respondeu.'],502);
   json_out($r);

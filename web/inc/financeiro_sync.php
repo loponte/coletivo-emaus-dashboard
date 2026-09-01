@@ -140,7 +140,9 @@ function financeiro_cutucar_sync(): void {
     $pdo->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?)
       ON CONFLICT(chave) DO UPDATE SET atualizado_em=excluded.atualizado_em')
       ->execute(['fin_cutucada', '1', time()]);
-    foreach ($velhos as $tipo) _fin_disparar_sync($tipo);
+    // UM disparo com os tipos em CSV — o modo async os roda EM SÉRIE: dois processos
+    // gêmeos gravando páginas ao mesmo tempo davam "database is locked" (prova de 01/09).
+    _fin_disparar_sync(implode(',', $velhos));
     if (function_exists('audit')) audit('financeiro_cutucada', null, implode(',', $velhos));
   } catch (Throwable $e) { /* a cutucada nunca pode derrubar um webhook */ }
 }
