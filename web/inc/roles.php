@@ -35,6 +35,25 @@ const ROLE_LABEL = [
   'anuncios' => 'Anúncios',
 ];
 
+/* Plano 257 — o que cada papel enxerga, em uma linha. Fonte ÚNICA do texto: a tela de
+   Administração monta os checkboxes E a legenda do rodapé a partir DAQUI, varrendo ROLES.
+
+   Por que isto virou constante: as duas listas estavam escritas à mão em admin.php, e o
+   papel `anuncios` nasceu invisível — existia em ROLES, entrava por URL, e não tinha
+   caixinha para marcar. A descrição da mídia também já estava mentindo ("só o Tráfego")
+   depois que ela ganhou Clientes & Vendas e Produtos. Papel novo agora aparece sozinho;
+   quem esquecer de descrevê-lo é pego por deploy/test-papeis-trafego.php. */
+/* Cada uma começa por VERBO: a legenda do rodapé as encadeia depois do nome do papel
+   ("mídia vê Tráfego…"), então uma descrição sem verbo deixa a frase manca. */
+const ROLE_DESC = [
+  'admin'    => 'vê tudo (usuários, só o dono)',
+  'gestor'   => 'vê e mexe em tudo, menos usuários',
+  'vendedor' => 'vê Cadastro, Clientes & Vendas e Vendas',
+  'midia'    => 'vê Tráfego, Produtos e Clientes & Vendas — sem receita',
+  'ficha'    => 'vê só a Ficha e a Produção',
+  'anuncios' => 'vê Tráfego, Produtos e Clientes & Vendas — sem receita',
+];
+
 /** CSV de papéis (com legado e lixo) -> lista normalizada de papéis VÁLIDOS, sem repetição. */
 function roles_de(string $role): array {
   $out = [];

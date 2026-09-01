@@ -18,7 +18,10 @@ async function api(method, body) {
 
 /* Plano 255: `role` pode ser CSV ("vendedor,midia") e o banco pode ter papéis antigos —
    traduz igual ao roles_de() do servidor (analitico/loja→gestor, social/membro→midia). */
-const ROLE_LBL = { admin: 'Administrador', gestor: 'Gestor', vendedor: 'Vendedor', midia: 'Mídia', ficha: 'Ficha Técnica' };
+/* Plano 257: os rótulos vêm do SERVIDOR (api/users.php devolve `role_label` = ROLE_LABEL),
+   preenchidos no primeiro loadUsers(). O literal aqui é só o estado inicial — escrito à mão,
+   ele não conhecia o papel `anuncios` e o crachá dele sairia como texto cru. */
+const ROLE_LBL = {};
 const ROLE_VELHO = { analitico: 'gestor', loja: 'gestor', social: 'midia', membro: 'midia' };
 function papeisDe(role) {
   return [...new Set(String(role || '').split(',').map((s) => { const r = s.trim(); return ROLE_VELHO[r] || r; }).filter((r) => ROLE_LBL[r]))];
@@ -34,6 +37,7 @@ async function loadUsers() {
   const { ok, data } = await api('GET');
   if (!ok) return;
   OWNER = data.owner; ME = data.me;
+  Object.assign(ROLE_LBL, data.role_label || {});   // Plano 257 — ver a nota em ROLE_LBL
   const tb = $('user-rows'); tb.innerHTML = '';
   data.users.forEach((u) => {
     const isOwner = u.email.toLowerCase() === OWNER;
