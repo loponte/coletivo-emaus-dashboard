@@ -28,6 +28,11 @@ if ($expected === '' || $got === '' || !hash_equals($expected, $got)) {
   exit;
 }
 
+/* Plano 256 — mesmo gancho do webhook do Bling: webhook autenticado cutuca o sync do
+   espelho financeiro no shutdown, se ele estiver velho (guardas em financeiro_cutucar_sync). */
+require_once __DIR__ . '/../inc/financeiro_sync.php';
+register_shutdown_function('financeiro_cutucar_sync');
+
 $raw = file_get_contents('php://input');
 $payload = json_decode($raw ?: '', true);
 if (!is_array($payload)) {
