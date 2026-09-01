@@ -16,6 +16,11 @@ function db(): PDO {
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
   ]);
   $pdo->exec('PRAGMA journal_mode = WAL');
+  /* Plano 256 — WAL permite UM writer; sem busy_timeout o segundo writer falha NA HORA
+     com "database is locked". Foi exatamente o que matava os dois syncs da cutucada
+     (pagar + receber + webhook escrevendo audit no mesmo instante — provado pelo audit
+     de produção em 01/09 01:59). 5 s de espera cobre qualquer escrita curta daqui. */
+  $pdo->exec('PRAGMA busy_timeout = 5000');
   $pdo->exec('PRAGMA foreign_keys = ON');
   db_migrate($pdo, $cfg);
   return $pdo;
