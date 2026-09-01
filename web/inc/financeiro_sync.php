@@ -106,7 +106,14 @@ function financeiro_sincronizar(PDO $pdo,string $tipo,string $de,string $ate,int
     if($pend>0)return $parcial($pend);
     $fim=date('c');$pdo->prepare('UPDATE financeiro_sync SET concluido_em=?,erro=NULL WHERE tipo=?')->execute([$fim,$tipo]);
     return['ok'=>true,'parcial'=>false,'paginas'=>$paginas,'linhas'=>$linhas,'pendentes'=>0,'concluido_em'=>$fim];
-  }finally{$pdo->prepare('UPDATE financeiro_sync SET lock_ate=0 WHERE tipo=? AND lock_token=?')->execute([$tipo,$token]);}
+  }finally{
+    /* try/catch próprio: uma falha AQUI (ex.: banco ocupado na hora de soltar o lock)
+       substituiria a exceção REAL do bloco de cima — foi o que escondeu a causa raiz na
+       prova de 01/09 (o audit mostrava a linha do finally). O lock com lease expira
+       sozinho; não soltar agora é recuperável, mascarar a exceção não. */
+    try{$pdo->prepare('UPDATE financeiro_sync SET lock_ate=0 WHERE tipo=? AND lock_token=?')->execute([$tipo,$token]);}
+    catch(Throwable $e){if(function_exists('audit'))audit('financeiro_sync_lock_solto_falhou',null,substr($e->getMessage(),0,120));}
+  }
 }
 
 /* Plano 256 — a CUTUCADA: o Bling não tem webhook de CONTAS, mas o servidor recebe
