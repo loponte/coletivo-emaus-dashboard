@@ -50,9 +50,14 @@ function nav_script(array $me): void {
       if (isset(PAGINA_TABS[$item[1]])) {
         $res = $item[1];
         $file = PAGE_META[$res][0];
-        foreach (tabs_for_page_role($res, $role) as [$k, $label, $ico]) {
-          $no['children'][] = ['href' => $file . '?tab=' . rawurlencode($k),
-                               'label' => $label, 'ico' => $ico, 'key' => $res . ':' . $k];
+        $tabs = tabs_for_page_role($res, $role);
+        /* Plano 255: página com UMA aba visível vira link direto — um filho único repetindo
+           o rótulo do pai ("Clientes & Vendas › Clientes & Vendas") seria só ruído. */
+        if (count($tabs) > 1) {
+          foreach ($tabs as [$k, $label, $ico]) {
+            $no['children'][] = ['href' => $file . '?tab=' . rawurlencode($k),
+                                 'label' => $label, 'ico' => $ico, 'key' => $res . ':' . $k];
+          }
         }
       }
       $nav[] = $no;
@@ -66,7 +71,9 @@ function nav_script(array $me): void {
   }
 
   echo '<script>'
-     . 'window.__ROLE=' . json_encode($role)
+     /* Plano 255: o front recebe o CSV NORMALIZADO (legado já traduzido) — os checks de
+        papel no JS usam temPapel() de app-shared.js e nunca veem 'analitico'/'loja' etc. */
+     . 'window.__ROLE=' . json_encode(implode(',', roles_de($role)))
      . ';window.__NAV='  . json_encode($nav, JSON_UNESCAPED_UNICODE)
      . ';window.__USER=' . json_encode(['name' => $me['name'], 'email' => $me['email']], JSON_UNESCAPED_UNICODE)
      . ';window.__CSRF=' . json_encode(csrf_token())
@@ -91,7 +98,7 @@ function nav_script(array $me): void {
  * caminho de volta, com o mesmo title. */
 function user_chip(array $me): string {
   $nome  = trim((string) ($me['name'] ?? '')) ?: (string) $me['email'];
-  $papel = ROLE_LABEL[$me['role']] ?? $me['role'];
+  $papel = role_label($me['role']);   // Plano 255: CSV vira "Vendedor + Mídia"
 
   // mb_* porque nome com acento é a regra, não a exceção ("Ângela Nóbrega").
   $partes = preg_split('/\s+/u', $nome, -1, PREG_SPLIT_NO_EMPTY) ?: [$nome];
@@ -127,7 +134,7 @@ function render_403(array $u): void {
      . '<body class="bg-ink-900 text-slate-200 min-h-screen grid place-items-center font-sans">'
      . '<div class="text-center max-w-md p-8"><div class="text-5xl mb-4">🔒</div>'
      . '<h1 class="text-2xl font-bold text-white mb-2">Acesso negado</h1>'
-     . '<p class="text-slate-400 mb-6">Seu perfil (<b>' . h(ROLE_LABEL[$u['role']] ?? $u['role'])
+     . '<p class="text-slate-400 mb-6">Seu perfil (<b>' . h(role_label($u['role']))
      . '</b>) não tem permissão para esta página.</p>'
      . '<a href="' . h($home) . '" class="inline-block rounded-xl bg-brand-blue px-5 py-2.5 text-white font-medium">Voltar</a>'
      . '</div></body></html>';

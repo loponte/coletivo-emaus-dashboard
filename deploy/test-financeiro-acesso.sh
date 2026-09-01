@@ -59,7 +59,8 @@ get_code() { # url, cookie opcional
 
 check "sem sessão -> HTTP 401" "$(get_code "$BASE?tipo=pagar")" "401"
 check "papel vendedor -> HTTP 403" "$(get_code "$BASE?tipo=pagar" 'PAINELSID=vendedor248')" "403"
-check "papel loja -> HTTP 403" "$(get_code "$BASE?tipo=pagar" 'PAINELSID=loja248')" "403"
+# Plano 255: 'loja' virou gestor em runtime — e gestor VÊ o financeiro (tudo menos usuários).
+check "papel loja (legado->gestor) -> HTTP 200" "$(get_code "$BASE?tipo=pagar&de=2026-08-01&ate=2026-08-31" 'PAINELSID=loja248')" "200"
 check "admin com tipo inválido -> HTTP 400" "$(get_code "$BASE?tipo=x" 'PAINELSID=admin248')" "400"
 check "admin com data impossível -> HTTP 400" "$(get_code "$BASE?tipo=pagar&de=2026-13-99" 'PAINELSID=admin248')" "400"
 check "GET válido sem token -> HTTP 200" "$(get_code "$BASE?tipo=pagar&de=2026-08-01&ate=2026-08-31" 'PAINELSID=admin248')" "200"

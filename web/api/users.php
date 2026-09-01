@@ -31,8 +31,11 @@ function exige_dono(array $me): void {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'list') {
-  $rows = db()->query('SELECT id,email,name,role,active,created_at,last_login FROM users ORDER BY
-                       CASE role WHEN "admin" THEN 0 WHEN "analitico" THEN 1 WHEN "loja" THEN 2 WHEN "social" THEN 3 WHEN "vendedor" THEN 4 ELSE 5 END, email')->fetchAll();
+  // Plano 255: role pode ser CSV — ordena pelo papel mais alto que a pessoa tem.
+  $rows = db()->query("SELECT id,email,name,role,active,created_at,last_login FROM users ORDER BY
+                       CASE WHEN role LIKE '%admin%' THEN 0
+                            WHEN role LIKE '%gestor%' OR role LIKE '%analitico%' OR role LIKE '%loja%' THEN 1
+                            WHEN role LIKE '%vendedor%' THEN 2 ELSE 3 END, email")->fetchAll();
   json_out(['ok' => true, 'users' => $rows, 'roles' => ROLES, 'role_label' => ROLE_LABEL, 'owner' => $owner, 'me' => $me['email']]);
 }
 
@@ -47,7 +50,9 @@ if ($action === 'save') {
   $id     = isset($b['id']) ? (int)$b['id'] : 0;
   $email  = norm_email($b['email'] ?? '');
   $name   = trim((string)($b['name'] ?? ''));
-  $role   = in_array($b['role'] ?? '', ROLES, true) ? $b['role'] : 'membro';
+  /* Plano 255: multi-papel — o body traz CSV ("vendedor,midia"); roles_de() normaliza
+     (traduz legado, descarta lixo, tira repetição). Vazio cai no menor privilégio. */
+  $role   = implode(',', roles_de((string)($b['role'] ?? ''))) ?: 'midia';
   $active = !empty($b['active']) ? 1 : 0;
 
   if (!valid_email($email)) json_out(['ok' => false, 'message' => 'E-mail inválido.'], 422);

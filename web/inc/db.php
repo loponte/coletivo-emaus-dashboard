@@ -56,7 +56,7 @@ function db_migrate(PDO $pdo, array $cfg): void {
     id         INTEGER PRIMARY KEY,
     email      TEXT UNIQUE NOT NULL COLLATE NOCASE,
     name       TEXT,
-    role       TEXT NOT NULL DEFAULT 'membro',
+    role       TEXT NOT NULL DEFAULT 'midia',
     active     INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     last_login TEXT
