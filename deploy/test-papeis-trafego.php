@@ -41,15 +41,29 @@ foreach (['vendedor', 'ficha'] as $r) {
   check("$r NÃO abre", role_can($r, 'trafego'), false);
 }
 
-echo "\nClientes & Vendas: todos os seis, e Produtos junto\n";
-/* Plano 255: Clientes & Vendas é PÁGINA (clientes.php), não aba de Gestão/Vendas — por
-   isso o acesso a ela se pergunta pelo recurso, e Produtos pela página que o oferece. */
+/* Plano 259 (operador, 02/09/2026): "produtos tem que sair do vendas e gestão e ir para
+   baixo de clientes e vendas, as permissões de quem pode ver os produtos continua sendo
+   os mesmos". Produtos é PÁGINA (produtos.php), como Clientes & Vendas e Tráfego × Vendas. */
+echo "\nProdutos é página, não aba\n";
+check('gestao não tem a aba', in_array('produtos', PAGINA_TABS['gestao'], true), false);
+check('vendas não tem a aba',  in_array('produtos', PAGINA_TABS['vendas'], true), false);
+check('a página Produtos tem UMA aba', PAGINA_TABS['produtos'], ['produtos']);
+check('está logo abaixo de Clientes & Vendas no menu',
+      array_slice(NAV_TREE, array_search(['page', 'clientes'], NAV_TREE, true) + 1, 1),
+      [['page', 'produtos']]);
+// A tela é servida pelo proxy 'loja' — quem abre a página tem de poder ler o dado.
+check('mesmos papéis do proxy que a serve', ACCESS['produtos'], ACCESS['loja']);
+
+echo "\nClientes & Vendas e Produtos: os mesmos cinco papéis\n";
 foreach (['admin', 'gestor', 'vendedor', 'midia', 'anuncios'] as $r) {
   check("$r abre a página Clientes & Vendas", role_can($r, 'clientes') && gestao_sub_can($r, 'clientes'), true);
-  $pagina = role_can($r, 'gestao') ? 'gestao' : 'vendas';
-  check("$r vê Produtos em $pagina", in_array('produtos', abas($pagina, $r), true), true);
-  check("$r NÃO tem Tráfego × Vendas como aba de $pagina", in_array('trafego', abas($pagina, $r), true), false);
+  check("$r abre a página Produtos", role_can($r, 'produtos') && role_can($r, 'loja'), true);
+  foreach (['gestao', 'vendas'] as $pagina) {
+    check("$r NÃO tem Produtos como aba de $pagina", in_array('produtos', abas($pagina, $r), true), false);
+    check("$r NÃO tem Tráfego × Vendas como aba de $pagina", in_array('trafego', abas($pagina, $r), true), false);
+  }
 }
+check('ficha NÃO abre Produtos', role_can('ficha', 'produtos'), false);
 foreach (['ficha'] as $r) {
   check("$r NÃO vê clientes", gestao_sub_can($r, 'clientes') || role_can($r, 'clientes'), false);
 }
@@ -68,6 +82,11 @@ check('organico', role_can('anuncios', 'organico'), true);
 check('anúncios (Meta Ads)', role_can('anuncios', 'anuncios'), true);
 check('espelho da loja (produtos/estoque)', role_can('anuncios', 'loja'), true);
 check('sem Financeiro', gestao_sub_can('anuncios', 'financeiro'), false);
+/* Plano 259: mídia e anúncios entravam na Gestão SÓ pela aba Produtos; com ela virando
+   página, a Gestão sobrou só com o Financeiro — que nunca foi deles. */
+check('sem a página Gestão (só sobrou o Financeiro)', role_can('anuncios', 'gestao'), false);
+check('mídia também sem a página Gestão', role_can('midia', 'gestao'), false);
+check('mas COM Produtos', role_can('anuncios', 'produtos') && role_can('midia', 'produtos'), true);
 check('sem Relatórios', role_can('anuncios', 'relatorios'), false);
 check('sem Metas', role_can('anuncios', 'metas'), false);
 check('sem Cadastro', role_can('anuncios', 'cadastro'), false);
