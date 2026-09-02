@@ -1,13 +1,17 @@
 """
 bling_backfill.py — Backfill histórico das vendas de loja física (Bling), Plano 232.
 
-Resolve os ids dos DOIS vendedores (Alan Vinicius Pereira Silva, Larissa Cardozo) via
-GET /vendedores, pagina os pedidos de venda de cada um (GET /pedidos/vendas), busca o
-DETALHE de cada pedido (GET /pedidos/vendas/{id}), descarta os que têm `numeroLoja`
-preenchido (são da Loja Integrada — regra do operador, 17/08/2026: numeroLoja
-preenchido = a LI empurrou o pedido pro Bling, não é venda de balcão) e envia os que
-sobram em lotes de até 100 pra api/bling_import.php (produção) ou grava direto no
-sqlite local com --local (teste/backfill sem subir pra produção).
+Pagina TODOS os pedidos de venda do período (GET /pedidos/vendas), busca o DETALHE de
+cada um (GET /pedidos/vendas/{id}), descarta os que têm `numeroLoja` preenchido (são da
+Loja Integrada — regra do operador, 17/08/2026: numeroLoja preenchido = a LI empurrou o
+pedido pro Bling, não é venda de balcão) e envia os que sobram em lotes de até 100 pra
+api/bling_import.php (produção) ou grava direto no sqlite local com --local
+(teste/backfill sem subir pra produção).
+
+Os ids dos DOIS vendedores (Alan Vinicius Pereira Silva, Larissa Cardozo) são resolvidos
+via GET /vendedores só para dar NOME ao pedido — desde 2026-09-02 eles não filtram mais a
+varredura, senão venda de balcão sem vendedor atribuído nunca é vista. Ver a nota em
+_coletar_pedidos e collector/test_bling_backfill_balcao.py.
 
 Valida o FORMATO da primeira resposta real de detalhe antes de processar o resto
 (nunca grava lixo — se a doc estiver desatualizada ou a conta tiver campos
@@ -93,40 +97,55 @@ def _janelas(de: str | None, ate: str | None):
 
 def _coletar_pedidos(*, de: str | None, ate: str | None, nomes_vendedores: list[str],
                       log=print) -> list[dict]:
-    """Busca TODOS os pedidos de venda dos vendedores informados, no período, com
-    `vendedorNome`/`vendedor.id` já resolvidos e os da LI descartados (numeroLoja
-    preenchido — ver clientes_db._bling_pedido_e_da_loja, reaproveitada aqui de
-    propósito: é a MESMA regra de negócio que o PHP aplica de novo do lado do
-    servidor, em defesa — duplicar aqui só evita gastar o lote com pedido que vai
-    ser descartado do outro lado mesmo assim)."""
+    """Busca TODOS os pedidos de venda de loja física no período, com `vendedorNome`
+    resolvido quando houver vendedor, e os da LI descartados (numeroLoja preenchido —
+    ver clientes_db._bling_pedido_e_da_loja, reaproveitada aqui de propósito: é a
+    MESMA regra de negócio que o PHP aplica de novo do lado do servidor, em defesa —
+    duplicar aqui só evita gastar o lote com pedido que vai ser descartado do outro
+    lado mesmo assim).
+
+    ⚠️ 2026-09-02 — a varredura NÃO filtra mais por vendedor, e isso é o conserto, não
+    uma frouxidão. Antes o backfill paginava `idVendedor=<Alan>` e `idVendedor=<Larissa>`
+    e só isso; venda de balcão lançada SEM vendedor atribuído (`vendedor.id` = 0) nunca
+    era varrida — o webhook a grava normalmente, então quando o webhook falhava o pedido
+    ficava perdido para sempre, invisível ao próprio conserto. Medido contra a conta real
+    em 2026-09-02: 18 pedidos do Bling de agosto/2026 não estavam no painel, R$ 4.985,38,
+    e 16 deles tinham `vendedor.id` = 0. Quem decide se o pedido é de loja física é o
+    `numeroLoja` vazio (regra do operador, 17/08/2026), nunca o vendedor.
+
+    `nomes_vendedores` segue servindo para dar NOME ao pedido que tem vendedor — quem não
+    tem entra com `vendedor` NULL, como o webhook já grava hoje (27 pedidos assim no banco
+    de produção). Sem nome, o pedido some dos chips por vendedor da aba Vendas OFF, mas
+    continua na receita — que é o certo: ele existiu."""
     ids = _resolver_vendedores(nomes_vendedores)
+    por_id = {vid: nome for nome, vid in ids.items()}
     log(f"  bling: vendedores resolvidos: {ids}")
 
     out: list[dict] = []
     vistos: set[int] = set()   # dedupe entre janelas — nunca buscar o mesmo detalhe 2x
     validado = False
-    for nome, vid in ids.items():
-        for jan_de, jan_ate in _janelas(de, ate):
-            resumos = list(bling_api.paginar_pedidos_vendas(id_vendedor=vid, data_inicial=jan_de, data_final=jan_ate))
-            if not resumos:
+    for jan_de, jan_ate in _janelas(de, ate):
+        resumos = list(bling_api.paginar_pedidos_vendas(data_inicial=jan_de, data_final=jan_ate))
+        if not resumos:
+            continue
+        log(f"  bling: {jan_de}..{jan_ate}: {len(resumos)} pedido(s) no resumo (antes do filtro numeroLoja)")
+        for resumo in resumos:
+            pid = resumo.get("id") or resumo.get("numero")
+            if not pid or int(pid) in vistos:
                 continue
-            log(f"  bling: {nome} · {jan_de}..{jan_ate}: {len(resumos)} pedido(s) no resumo (antes do filtro numeroLoja)")
-            for resumo in resumos:
-                pid = resumo.get("id") or resumo.get("numero")
-                if not pid or int(pid) in vistos:
-                    continue
-                vistos.add(int(pid))
-                detalhe = bling_api.get_pedido_venda_detalhe(int(pid))
-                if not validado:
-                    _valida_formato_primeiro(detalhe)
-                    validado = True
-                if clientes_db._bling_pedido_e_da_loja(detalhe):
-                    continue   # numeroLoja preenchido -> é da Loja Integrada, não conta
+            vistos.add(int(pid))
+            detalhe = bling_api.get_pedido_venda_detalhe(int(pid))
+            if not validado:
+                _valida_formato_primeiro(detalhe)
+                validado = True
+            if clientes_db._bling_pedido_e_da_loja(detalhe):
+                continue   # numeroLoja preenchido -> é da Loja Integrada, não conta
+            v = detalhe.get("vendedor")
+            vid = v.get("id") if isinstance(v, dict) else None
+            nome = por_id.get(vid)
+            if nome:
                 detalhe["vendedorNome"] = nome
-                v = detalhe.setdefault("vendedor", {})
-                if isinstance(v, dict):
-                    v.setdefault("id", vid)
-                out.append(detalhe)
+            out.append(detalhe)
     return out
 
 
