@@ -45,13 +45,14 @@ const ROLE_LABEL = [
    quem esquecer de descrevê-lo é pego por deploy/test-papeis-trafego.php. */
 /* Cada uma começa por VERBO: a legenda do rodapé as encadeia depois do nome do papel
    ("mídia vê Tráfego…"), então uma descrição sem verbo deixa a frase manca. */
+// Plano 258: descrições ajustadas ao pedido do operador sobre o print da Administração.
 const ROLE_DESC = [
-  'admin'    => 'vê tudo (usuários, só o dono)',
+  'admin'    => 'vê e mexe em tudo, e cadastra usuários (só o dono)',
   'gestor'   => 'vê e mexe em tudo, menos usuários',
-  'vendedor' => 'vê Cadastro, Clientes & Vendas e Vendas',
+  'vendedor' => 'cria no Cadastro, vê e mexe em Clientes & Vendas e em Vendas, vê tudo de Produtos',
   'midia'    => 'vê Tráfego, Produtos e Clientes & Vendas — sem receita',
-  'ficha'    => 'vê só a Ficha e a Produção',
-  'anuncios' => 'vê Tráfego, Produtos e Clientes & Vendas — sem receita',
+  'ficha'    => 'cria, salva, imprime e muda a Ficha e o processo; vê as Metas dos setores',
+  'anuncios' => 'vê Tráfego, Produtos e Clientes & Vendas — com receita',
 ];
 
 /** CSV de papéis (com legado e lixo) -> lista normalizada de papéis VÁLIDOS, sem repetição. */
@@ -85,7 +86,9 @@ const ACCESS = [
      separa dos outros não é mais a PÁGINA, é o DINHEIRO: ver pode_receita(), abaixo. */
   'clientes' => ['admin', 'gestor', 'vendedor', 'midia', 'anuncios'],
   'vendas'   => ['admin', 'gestor', 'vendedor'],   // Sugestões, Leads, Tráfego×Vendas, Produtos
-  'painel'   => ['admin', 'gestor'],               // Metas dos setores (produção)
+  // Plano 258: ficha também vê as Metas dos setores (pedido do operador).
+  // api/producao.php:34 já gate por este recurso.
+  'painel'   => ['admin', 'gestor', 'ficha'],
   'organico' => ['admin', 'gestor', 'midia', 'anuncios'],
   'anuncios' => ['admin', 'gestor', 'midia', 'anuncios'],
   // Plano 257: mídia e anúncios passaram a ver a aba Produtos, e ela é servida por este proxy.
@@ -180,8 +183,13 @@ const PAGE_META = [
   'clientes' => ['clientes.php', 'Clientes & Vendas', 'users'],
   'vendas'   => ['vendas.php',   'Vendas',         'shopping-cart'],
   'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
-  'painel'   => ['painel.php',   'Metas dos setores', 'factory'],
+  // Plano 258: 'ficha' antes de 'painel' de propósito — ficha ganhou o recurso 'painel'
+  // (vê as Metas dos setores), e a ORDEM aqui decide a página inicial. Com 'painel' antes,
+  // default_page_for('ficha') cairia em painel.php em vez de ficha.php, quebrando o
+  // comentário acima ("ficha em Ficha Técnica") e o guard de
+  // deploy/test-papeis-trafego.php ("ninguém cai num relatório ao logar").
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
+  'painel'   => ['painel.php',   'Metas dos setores', 'factory'],
   'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],
   // Por último de propósito: relatório/meta são leitura ocasional — ninguém cai aqui ao logar.
@@ -217,10 +225,13 @@ function role_can(string $role, string $resource): bool {
   return tem_papel($role, ACCESS[$resource] ?? []);
 }
 
-/* ============ Quem vê DINHEIRO em Clientes & Vendas (Plano 257) ============
-   Decisão do operador em 2026-09-01: a página abriu para mídia e para o papel novo
-   `anuncios`, mas "sem a parte de ver a receita" — eles ficam com clientes, sugestões
-   por cliente e TICKET MÉDIO, sem faturamento, total gasto ou valor de pedido.
+/* ============ Quem vê DINHEIRO em Clientes & Vendas (Plano 257/258) ============
+   Decisão do operador em 2026-09-01 (plano 257): a página abriu para mídia e para o
+   papel novo `anuncios`, mas "sem a parte de ver a receita" — eles ficam com clientes,
+   sugestões por cliente e TICKET MÉDIO, sem faturamento, total gasto ou valor de pedido.
+
+   Plano 258 (mesmo dia, sobre o print da Administração): o operador REVERTEU a parte de
+   `anuncios` — "anúncio pode ver a receita sim". Mídia continua o ÚNICO papel sem receita.
 
    Não virou sub-recurso em GESTAO_SUB porque não é um lugar do menu: é um recorte DENTRO
    de uma tela que os dois grupos veem igual. Um só ponto de verdade, dois consumidores:
@@ -228,7 +239,7 @@ function role_can(string $role, string $resource): bool {
    window.__RECEITA para o front esconder as colunas). Esconder no front sem apagar no
    back seria só um cadeado desenhado; apagar sem esconder deixaria "R$ 0,00" na tela. */
 function pode_receita(string $role): bool {
-  return tem_papel($role, ['admin', 'gestor', 'vendedor']);
+  return tem_papel($role, ['admin', 'gestor', 'vendedor', 'anuncios']);
 }
 
 /** Plano 252/255: portão comum das APIs consumidas pelas páginas de abas

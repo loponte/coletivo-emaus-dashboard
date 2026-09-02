@@ -54,11 +54,16 @@ foreach (['ficha'] as $r) {
   check("$r NÃO vê clientes", gestao_sub_can($r, 'clientes') || role_can($r, 'clientes'), false);
 }
 
-echo "\nReceita: só gestão e vendedor\n";
-foreach (['admin', 'gestor', 'vendedor'] as $r) check("$r vê receita", pode_receita($r), true);
-foreach (['midia', 'anuncios', 'ficha'] as $r) check("$r NÃO vê receita", pode_receita($r), false);
+// Plano 258: o operador reverteu a decisão do 257 para `anuncios` — "anúncio pode ver a
+// receita sim". Mídia é o ÚNICO papel sem receita.
+echo "\nReceita: gestão, vendedor e anúncios — mídia é o único sem\n";
+foreach (['admin', 'gestor', 'vendedor', 'anuncios'] as $r) check("$r vê receita", pode_receita($r), true);
+foreach (['midia', 'ficha'] as $r) check("$r NÃO vê receita", pode_receita($r), false);
 
-echo "\nO papel anuncios vê o grupo Tráfego inteiro, e nada de dinheiro\n";
+// Plano 258: "nada de dinheiro" mudou — anuncios vê receita em Clientes & Vendas (acima);
+// aqui é só o Financeiro (aba de Gestão), que continua fechado para todo mundo além de
+// admin/gestor.
+echo "\nO papel anuncios vê o grupo Tráfego inteiro, com receita, mas sem Financeiro\n";
 check('organico', role_can('anuncios', 'organico'), true);
 check('anúncios (Meta Ads)', role_can('anuncios', 'anuncios'), true);
 check('espelho da loja (produtos/estoque)', role_can('anuncios', 'loja'), true);
@@ -68,6 +73,36 @@ check('sem Metas', role_can('anuncios', 'metas'), false);
 check('sem Cadastro', role_can('anuncios', 'cadastro'), false);
 check('sem Administração', role_can('anuncios', 'admin'), false);
 check('mídia também sem Financeiro', gestao_sub_can('midia', 'financeiro'), false);
+
+// Plano 258 (pedido do operador): "ficha técnica tem que dar a opção de... ver a meta dos
+// setores". api/producao.php:34 já gate por este recurso — só faltava o ACCESS.
+echo "\nFicha vê as Metas dos setores\n";
+check('ficha vê painel', role_can('ficha', 'painel'), true);
+check('midia NÃO vê painel', role_can('midia', 'painel'), false);
+check('anuncios NÃO vê painel', role_can('anuncios', 'painel'), false);
+
+/* Plano 258 — sobras do 255: três checks de papel no front comparavam window.__ROLE (hoje
+   um CSV de papéis novos) direto com nomes que não existem mais, em vez de usar temPapel()
+   como app-shared.js manda. grep aqui é a trava para o próximo que copiar o padrão errado. */
+echo "\nSobras do 255: nenhum check de papel usa window.__ROLE cru\n";
+$appJsFiles = glob(__DIR__ . '/../web/app-*.js');
+$comROLECru = [];
+foreach ($appJsFiles as $f) {
+  $c = (string) file_get_contents($f);
+  if (str_contains($c, 'includes(window.__ROLE)') || preg_match('/window\.__ROLE\s*===/', $c)) {
+    $comROLECru[] = basename($f);
+  }
+}
+check('nenhum app-*.js compara window.__ROLE cru', $comROLECru, []);
+foreach ([
+  ['web/app-painel.js', 'PODE_FICHA'],
+  ['web/app-ficha.js',  'PODE_AJUSTAR'],
+  ['web/app-metas.js',  'isAdmin'],
+] as [$rel, $nome]) {
+  $c = (string) file_get_contents(__DIR__ . '/../' . $rel);
+  preg_match('/const ' . preg_quote($nome, '/') . '\s*=.*?;/s', $c, $m);
+  check("$rel: $nome usa temPapel(", str_contains($m[0] ?? '', 'temPapel('), true);
+}
 
 echo "\nNinguém caiu num relatório ao logar\n";
 foreach (ROLES as $r) {
@@ -79,7 +114,9 @@ check('início do midia',    default_page_for('midia'),    'index.php');
 // Plano 255: multi-papel por CSV — o papel novo tem de compor como qualquer outro.
 check('CSV midia,anuncios vê tráfego', role_can('midia,anuncios', 'trafego'), true);
 check('CSV vendedor,anuncios vê receita (pelo vendedor)', pode_receita('vendedor,anuncios'), true);
-check('CSV midia,anuncios NÃO vê receita', pode_receita('midia,anuncios'), false);
+// Plano 258: anuncios passou a ver receita — o CSV com midia agora vê PELO anuncios.
+check('CSV midia,anuncios vê receita (pelo anuncios)', pode_receita('midia,anuncios'), true);
+check('midia sozinho NÃO vê receita', pode_receita('midia'), false);
 check('CSV vendedor,anuncios vê tráfego (pelo anuncios)', role_can('vendedor,anuncios', 'trafego'), true);
 
 echo "\nTodo papel é atribuível pela tela de Administração\n";

@@ -195,7 +195,7 @@ function bindDesfazerBotoes(root, onDone) {
 function contatoStatusHtml(arr, clienteId) {
   if (!arr || !arr.length) return '';
   const meuNome = (window.__USER && window.__USER.name) || '';
-  const isAdmin = temPapel('admin') || temPapel('gestor');   // Plano 255: gestor mexe em tudo
+  const isAdmin = temPapel('admin') || temPapel('gestor') || temPapel('vendedor');   // Plano 258: admin/gestor/vendedor desfazem o registro de QUALQUER vendedor (decisão do operador, 01/09)
   const minha = arr.find((s) => s.vendedor_nome === meuNome);
   const outros = arr.filter((s) => s.vendedor_nome !== meuNome);
   const partes = [];
@@ -343,7 +343,8 @@ function qtdDe(o) { const q = o.quantidade_disponivel != null ? o.quantidade_dis
 function postWrite(body) {
   // funil único de escrita — todo write da página passa por aqui (guard num lugar só; Plano 032 refina a UI)
   if (GES_RO) {
-    alert('Seu papel é somente leitura — alterações são feitas pelos papéis admin/loja.');
+    // Plano 258: "admin/loja" não existe mais (255) — o painel é espelho da Loja Integrada.
+    alert('Seu papel é somente leitura — alterações de produto são feitas na própria Loja Integrada.');
     return Promise.resolve({ ok: false, error: 'somente leitura', status: 403 });
   }
   return fetch('api/loja_write.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, csrf: window.__CSRF }) })
@@ -1493,7 +1494,7 @@ function drawChamados(tela) {
 
   // Plano 238: "desfazer" por linha — o LOGADO desfaz o próprio; admin desfaz qualquer um.
   const meuNome = (window.__USER && window.__USER.name) || '';
-  const isAdmin = temPapel('admin') || temPapel('gestor');   // Plano 255: gestor mexe em tudo
+  const isAdmin = temPapel('admin') || temPapel('gestor') || temPapel('vendedor');   // Plano 258: admin/gestor/vendedor desfazem o registro de QUALQUER vendedor (decisão do operador, 01/09)
   const clientes = st.dados.clientes || [];
   const telaRotulo = { clientes: 'Clientes & Vendas', sugestoes: 'Sugestões', leads: 'Leads' };
   const linhas = clientes.map((c) => {
