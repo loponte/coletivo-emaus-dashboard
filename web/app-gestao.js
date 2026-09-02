@@ -195,7 +195,7 @@ function bindDesfazerBotoes(root, onDone) {
 function contatoStatusHtml(arr, clienteId) {
   if (!arr || !arr.length) return '';
   const meuNome = (window.__USER && window.__USER.name) || '';
-  const isAdmin = temPapel('admin') || temPapel('gestor');   // Plano 255: gestor mexe em tudo
+  const isAdmin = temPapel('admin') || temPapel('gestor') || temPapel('vendedor');   // Plano 258: admin/gestor/vendedor desfazem o registro de QUALQUER vendedor (decisão do operador, 01/09)
   const minha = arr.find((s) => s.vendedor_nome === meuNome);
   const outros = arr.filter((s) => s.vendedor_nome !== meuNome);
   const partes = [];
@@ -1494,7 +1494,7 @@ function drawChamados(tela) {
 
   // Plano 238: "desfazer" por linha — o LOGADO desfaz o próprio; admin desfaz qualquer um.
   const meuNome = (window.__USER && window.__USER.name) || '';
-  const isAdmin = temPapel('admin') || temPapel('gestor');   // Plano 255: gestor mexe em tudo
+  const isAdmin = temPapel('admin') || temPapel('gestor') || temPapel('vendedor');   // Plano 258: admin/gestor/vendedor desfazem o registro de QUALQUER vendedor (decisão do operador, 01/09)
   const clientes = st.dados.clientes || [];
   const telaRotulo = { clientes: 'Clientes & Vendas', sugestoes: 'Sugestões', leads: 'Leads' };
   const linhas = clientes.map((c) => {

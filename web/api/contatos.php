@@ -76,9 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true]);
   }
 
-  // Plano 238 — "cliquei no WhatsApp errado": desfazer o "já chamou". Cada um remove
-  // só o que ELE mesmo registrou (vendedor_uid da sessão); admin pode indicar
-  // outro vendedor via `vendedor_uid` (não-admin que mandar o campo é ignorado —
+  // Plano 238 — "cliquei no WhatsApp errado": desfazer o "já chamou". Plano 258: admin,
+  // gestor E vendedor podem indicar outro vendedor via `vendedor_uid`; quem não é nenhum
+  // dos três (mídia não chega aqui) tem o campo ignorado —
   // spoof trivial, mesma lógica do vendedor em 'registrar' acima).
   // Apaga TODAS as linhas daquele par (cliente_id, vendedor_uid) — sem soft-delete,
   // é log de coordenação, não contábil (decisão do plano).
@@ -87,7 +87,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($clienteId === '') json_out(['ok' => false, 'message' => 'cliente_id é obrigatório.'], 400);
 
     $vendedorUid = (string) $u['id'];
-    if ($u['role'] === 'admin') {
+    /* Plano 258 (operador, 01/09/2026): "vendedor pode desfazer o do colega também" — o
+       caderno é compartilhado pela Lari e pelo Allan, e o pedido foi "ver e mexer tudo em
+       vendas". Antes (plano 238) cada um desfazia só o seu e só o admin indicava outro.
+       E `=== 'admin'` era sobra do plano 255: com papéis em CSV ("admin,gestor") nem o
+       gestor passava aqui, embora o front lhe mostrasse o botão. tem_papel() resolve os dois. */
+    if (tem_papel($u['role'], ['admin', 'gestor', 'vendedor'])) {
       $vendedorUidReq = trim((string) ($b['vendedor_uid'] ?? ''));
       if ($vendedorUidReq !== '') $vendedorUid = $vendedorUidReq;
     }

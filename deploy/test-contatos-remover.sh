@@ -106,17 +106,33 @@ check "remover (alan, o proprio) -> HTTP 200" "$CODE" "200"
 check "remover (alan) -> removidos:1" "$(g "$J" "d['removidos']")" "1"
 check "depois: só a Larissa continua em c1" "$(lista_vendedores c1)" "['Larissa Cardozo']"
 
-# ---------- vendedor NÃO consegue remover o de outro (vendedor_uid ignorado) ----------
+# ---------- Plano 258 (operador, 01/09/2026): vendedor TAMBÉM desfaz o do colega ----------
+# Era o contrário (plano 238: vendedor_uid ignorado para não-admin). O caderno é
+# compartilhado pela Lari e pelo Allan, e o pedido foi "ver e mexer tudo em vendas".
 CODE="$(posta_body "$BASE" "{\"action\":\"remover\",\"cliente_id\":\"c1\",\"vendedor_uid\":\"$UID_LARI\",\"csrf\":\"$CSRF_ALAN\"}" "$CK_ALAN" "$J")"
-check "remover (alan tentando indicar vendedor_uid da lari) -> HTTP 200" "$CODE" "200"
-check "vendedor_uid ignorado p/ nao-admin -> removidos:0 (alan nao tem mais contato em c1)" "$(g "$J" "d['removidos']")" "0"
-check "a Larissa CONTINUA em c1 (nao foi removida por outro vendedor)" "$(lista_vendedores c1)" "['Larissa Cardozo']"
+check "remover (alan indicando vendedor_uid da lari) -> HTTP 200" "$CODE" "200"
+check "Plano 258: vendedor desfaz o do colega -> removidos:1" "$(g "$J" "d['removidos']")" "1"
+check "depois: c1 fica sem ninguem (a Larissa saiu pela mao do Alan)" "$(lista_vendedores c1)" "[]"
 
 # ---------- admin remove o de OUTRO vendedor via vendedor_uid ----------
+registrar "$CK_LARI" "$CSRF_LARI" c1 >/dev/null   # repõe a Larissa em c1 para o caso do admin
 CODE="$(posta_body "$BASE" "{\"action\":\"remover\",\"cliente_id\":\"c1\",\"vendedor_uid\":\"$UID_LARI\",\"csrf\":\"$CSRF_ADMIN\"}" "$CK_ADM" "$J")"
 check "remover (admin, vendedor_uid=lari) -> HTTP 200" "$CODE" "200"
 check "remover (admin) -> removidos:1" "$(g "$J" "d['removidos']")" "1"
 check "depois: c1 fica sem ninguem" "$(lista_vendedores c1)" "[]"
+
+# ---------- Plano 258: GESTOR também — e era o bug: o back checava `role === 'admin'` ----------
+# Sobra do plano 255: com papéis em CSV o gestor nunca passava no back, embora o front
+# lhe mostrasse o botão. Este caso falhava antes do 258.
+sqlite3 "$W/app.sqlite" "INSERT INTO users (email,name,role,active) VALUES ('gestor@t.t','Gestor','gestor',1)"
+UID_GES="$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='gestor@t.t'")"
+CSRF_GES="csrf-ges-p258"
+mk_session "$W/sessions/sess_ges258" "$UID_GES" "$CSRF_GES"
+registrar "$CK_LARI" "$CSRF_LARI" c1 >/dev/null
+CODE="$(posta_body "$BASE" "{\"action\":\"remover\",\"cliente_id\":\"c1\",\"vendedor_uid\":\"$UID_LARI\",\"csrf\":\"$CSRF_GES\"}" "PAINELSID=ges258" "$J")"
+check "remover (gestor, vendedor_uid=lari) -> HTTP 200" "$CODE" "200"
+check "Plano 258: gestor desfaz o de outro -> removidos:1 (antes: 0, sobra do 255)" "$(g "$J" "d['removidos']")" "1"
+check "depois: c1 sem ninguem de novo" "$(lista_vendedores c1)" "[]"
 
 # ---------- CSRF obrigatório: sem token, 403 e nada some ----------
 CODE="$(registrar "$CK_ALAN" "$CSRF_ALAN" c2)"
