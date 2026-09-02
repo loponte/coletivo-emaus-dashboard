@@ -85,17 +85,23 @@ const ACCESS = [
   /* Plano 257: "o clientes e vendas todos podem ver" — mídia e anúncios entram. O que os
      separa dos outros não é mais a PÁGINA, é o DINHEIRO: ver pode_receita(), abaixo. */
   'clientes' => ['admin', 'gestor', 'vendedor', 'midia', 'anuncios'],
-  'vendas'   => ['admin', 'gestor', 'vendedor'],   // Sugestões, Leads, Tráfego×Vendas, Produtos
+  'vendas'   => ['admin', 'gestor', 'vendedor'],   // Plano 259: sobraram Sugestões e Leads
   // Plano 258: ficha também vê as Metas dos setores (pedido do operador).
   // api/producao.php:34 já gate por este recurso.
   'painel'   => ['admin', 'gestor', 'ficha'],
   'organico' => ['admin', 'gestor', 'midia', 'anuncios'],
   'anuncios' => ['admin', 'gestor', 'midia', 'anuncios'],
-  // Plano 257: mídia e anúncios passaram a ver a aba Produtos, e ela é servida por este proxy.
+  // Plano 257: mídia e anúncios passaram a ver Produtos, e a página é servida por este proxy.
   'loja'     => ['admin', 'gestor', 'vendedor', 'midia', 'anuncios'],   // leitura (proxy) — Produtos/estoque
-  // Plano 257: Tráfego×Vendas saiu daqui (virou página 'trafego'); sobram Produtos e Financeiro.
-  // mídia e anúncios entram SÓ por Produtos — o Financeiro é filtrado em GESTAO_TABS/GESTAO_SUB.
-  'gestao'   => ['admin', 'gestor', 'midia', 'anuncios'],
+  /* Plano 259 (operador, 02/09/2026): "produtos tem que sair do vendas e gestão e ir para
+     baixo de clientes e vendas, as permissões continuam as mesmas". Virou PÁGINA própria,
+     como o 255 fez com 'clientes' e o 257 com 'trafego'. A lista é a MESMA de 'loja' acima
+     (o proxy que serve a tela) — mudou uma, mude a outra; test-papeis-trafego.php compara. */
+  'produtos' => ['admin', 'gestor', 'vendedor', 'midia', 'anuncios'],
+  /* Plano 257: Tráfego×Vendas saiu daqui (virou página 'trafego'). Plano 259: Produtos
+     também — sobrou o Financeiro, e com ele mídia e anúncios saem da Gestão (entravam SÓ
+     por Produtos; o Financeiro nunca foi deles). */
+  'gestao'   => ['admin', 'gestor'],
   /* Plano 257 (operador): "o tráfego x vendas tem que estar em tráfego abaixo de todos".
      Deixou de ser aba de Gestão/Vendas e virou PÁGINA, último filho do grupo "Tráfego".
      Quem gate o DADO é DATA_FILES['ga4'], que aponta para cá. */
@@ -136,6 +142,8 @@ const GESTAO_TABS = [
      'clientes'. Apagar a linha faria tabs_for_page_role('trafego') devolver vazio e o
      item do menu perderia rótulo, ícone e a chave de aba que marca o ativo. */
   ['trafego',   'Tráfego × Vendas',  'trending-up', ['admin', 'gestor', 'midia', 'anuncios']],
+  /* Plano 259: 'produtos' virou página própria e continua AQUI pelo mesmo motivo que
+     'trafego' (rótulo, ícone e a chave de aba que marca o ativo saem desta lista). */
   ['produtos',  'Produtos',          'boxes',       ['admin', 'gestor', 'vendedor', 'midia', 'anuncios']],
   ['financeiro', 'Financeiro',       'wallet',      ['admin', 'gestor']],
   ['processos', 'Processos',         'factory',     []],   // inativo — ver GESTAO_SUB
@@ -145,11 +153,14 @@ const GESTAO_TABS = [
 // Plano 255: 'clientes' é página própria com UMA aba; saiu de gestao e de vendas.
 // Plano 257: 'trafego' saiu das duas e ganhou página própria — de UMA aba, como
 // 'clientes' já era. nav_script() renderiza página de aba única como link direto.
+// Plano 259: 'produtos' saiu das duas e ganhou página própria, de UMA aba — mesmo
+// movimento. Gestão ficou só com o Financeiro; Vendas, com Sugestões e Leads.
 const PAGINA_TABS = [
   'clientes' => ['clientes'],
   'trafego'  => ['trafego'],
-  'gestao'   => ['produtos', 'financeiro'],
-  'vendas'   => ['sugestoes', 'leads', 'produtos'],
+  'produtos' => ['produtos'],
+  'gestao'   => ['financeiro'],
+  'vendas'   => ['sugestoes', 'leads'],
 ];
 
 /** abas da página visíveis para o papel (CSV ok), na ordem de GESTAO_TABS */
@@ -181,6 +192,9 @@ const PAGE_META = [
   'cadastro' => ['cadastro.php', 'Cadastro',       'user-plus'],
   // Plano 255: página própria; depois de Cadastro para o vendedor continuar caindo lá.
   'clientes' => ['clientes.php', 'Clientes & Vendas', 'users'],
+  // Plano 259: página própria, logo abaixo de Clientes & Vendas (pedido do operador).
+  // Depois de 'cadastro' e 'clientes' para o vendedor continuar caindo no Cadastro.
+  'produtos' => ['produtos.php', 'Produtos',       'boxes'],
   'vendas'   => ['vendas.php',   'Vendas',         'shopping-cart'],
   'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
   // Plano 258: 'ficha' antes de 'painel' de propósito — ficha ganhou o recurso 'painel'
@@ -202,6 +216,8 @@ const PAGE_META = [
 const NAV_TREE = [
   ['page',  'cadastro'],
   ['page',  'clientes'],
+  // Plano 259 (operador): "produtos ... ir para baixo de clientes e vendas".
+  ['page',  'produtos'],
   // Plano 257 (operador): "o tráfego x vendas tem que estar em tráfego abaixo de
   // todos" — por isso 'trafego' é o ÚLTIMO filho do grupo.
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios', 'trafego']],

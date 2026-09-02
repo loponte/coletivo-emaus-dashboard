@@ -18,11 +18,13 @@ const GES_PAGINA = window.__PAGE || 'gestao';
 // Plano 255: 'clientes' virou página própria (clientes.php) e saiu de gestao/vendas.
 // Plano 257: 'trafego' virou página própria (trafego.php) e saiu de gestao/vendas —
 // mesmo movimento que o 255 fez com 'clientes'.
+// Plano 259: 'produtos' idem (produtos.php), abaixo de Clientes & Vendas no menu.
 const PAGINA_TABS = {
   'clientes': ['clientes'],
   'trafego': ['trafego'],
-  'gestao': ['produtos', 'financeiro'],
-  'vendas': ['sugestoes', 'leads', 'produtos'],
+  'produtos': ['produtos'],
+  'gestao': ['financeiro'],
+  'vendas': ['sugestoes', 'leads'],
 };
 const GES_TABS_VALIDAS = PAGINA_TABS[GES_PAGINA];
 // Plano 255: a padrão é a 1ª aba da página (todos os papéis com acesso à página a veem).

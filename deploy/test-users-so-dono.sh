@@ -109,8 +109,11 @@ curl -s -b "$CK_DONO" "http://127.0.0.1:$PORT/index.php" -o "$NAV_DONO"
 curl -s -b "$CK_ADM2" "http://127.0.0.1:$PORT/index.php" -o "$NAV_ADM2"
 check "caso 2c: o menu do DONO tem Administracao"  "$(grep -c '"key":"admin"' "$NAV_DONO" || true)" "1"
 check "caso 2c: o menu do admin comum NAO tem"     "$(grep -c '"key":"admin"' "$NAV_ADM2" || true)" "0"
+# Plano 259: a ancora era '"key":"gestao"', que sumiu quando a Gestao ficou com UMA aba
+# (o Financeiro) e nav_script passou a colapsa-la em 'gestao:financeiro'. 'organico' e
+# pagina sem abas — nao colapsa, nao muda de chave.
 check "caso 2c: o admin comum continua com as outras paginas" \
-  "$(grep -c '"key":"gestao"' "$NAV_ADM2" || true)" "1"
+  "$(grep -c '"key":"organico"' "$NAV_ADM2" || true)" "1"
 
 # ---- caso 3: CRIAR — o pedido original ----
 BODY='{"action":"save","csrf":"'"$CSRF"'","email":"novo@teste.test","name":"Novo","role":"membro","active":1}'
