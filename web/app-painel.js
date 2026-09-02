@@ -267,7 +267,11 @@ function drawAbertos() {
 // Geral podem abrir o preview (decisão do operador 2026-07-21 — o 'loja' entrou).
 // No servidor a permissão é estreita de propósito: api/ficha.php libera só
 // GET action=get para quem tem 'painel'; escrita e listagem seguem exigindo 'ficha'.
-const PODE_FICHA = ['admin', 'analitico', 'loja'].includes(window.__ROLE);
+// Plano 258: antes comparava um array de papéis antigos ('admin','analitico','loja')
+// direto com o papel cru do usuário — papéis que o 255 apagou; gestor não abria a ficha
+// pelo kanban (nem um admin multi-papel). temPapel() lê o CSV de papéis novos; ficha
+// entra porque passou a ver esta página (Metas dos setores).
+const PODE_FICHA = temPapel('admin') || temPapel('gestor') || temPapel('ficha');
 
 function nomeFicha(o, cls) {
   const titulo = [o.cliente, o.nome].filter(Boolean).join(' · ') || o.ref || o.id;

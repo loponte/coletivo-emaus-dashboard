@@ -343,7 +343,8 @@ function qtdDe(o) { const q = o.quantidade_disponivel != null ? o.quantidade_dis
 function postWrite(body) {
   // funil único de escrita — todo write da página passa por aqui (guard num lugar só; Plano 032 refina a UI)
   if (GES_RO) {
-    alert('Seu papel é somente leitura — alterações são feitas pelos papéis admin/loja.');
+    // Plano 258: "admin/loja" não existe mais (255) — o painel é espelho da Loja Integrada.
+    alert('Seu papel é somente leitura — alterações de produto são feitas na própria Loja Integrada.');
     return Promise.resolve({ ok: false, error: 'somente leitura', status: 403 });
   }
   return fetch('api/loja_write.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, csrf: window.__CSRF }) })

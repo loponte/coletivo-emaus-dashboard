@@ -4,6 +4,9 @@
 # Vendas, "porém sem a parte de ver a receita" — ficam com clientes, sugestões e
 # TICKET MÉDIO. Gestão (admin/gestor) e vendedor continuam vendo tudo.
 #
+# Plano 258 (mesmo dia, sobre o print da Administração): o operador REVERTEU a parte de
+# `anuncios` — "anúncio pode ver a receita sim". Mídia é o ÚNICO papel sem receita.
+#
 # Este teste existe porque a tela esconder a coluna NÃO é controle: quem não pode ver
 # abre api/clientes.php direto no navegador. O que ele prova, para o papel sem receita:
 #   · a lista não traz `total_gasto`, e os totais não trazem `receita*`;
@@ -98,7 +101,7 @@ import json,sys
 d=json.load(open(sys.argv[1]))
 print($2)" "$1"; }
 
-for papel in midia anuncios; do
+for papel in midia; do
   echo "Papel $papel — sem receita"
   J="$W/lista_$papel.json"
   curl -s -b "PAINELSID=$papel" "http://127.0.0.1:$PORT/api/clientes.php?per=50" -o "$J"
@@ -120,9 +123,19 @@ for papel in midia anuncios; do
   check "$papel: drilldown de pedidos SEM valor_total" "$(tem "$P" "'valor_total' in d['pedidos'][0]")" "nao"
   check "$papel: drilldown ainda traz o número do pedido" "$(get "$P" "d['pedidos'][0]['numero']")" "401"
 
-  # Plano 257 — o caderno de "já chamados" (api/contatos.php) devolve TELEFONE de cliente.
-  # Sem esta tranca, quem ganhou Clientes & Vendas puxaria por URL a PII que a listagem
-  # nega de propósito (só a ficha tem contato, e ela é de admin/loja/vendedor).
+  S="$W/sort_$papel.json"
+  curl -s -b "PAINELSID=$papel" "http://127.0.0.1:$PORT/api/clientes.php?sort=total_gasto&dir=desc&per=50" -o "$S"
+  check "$papel: sort=total_gasto NÃO ordena pelo gasto (cai no padrão: última compra)" \
+    "$(get "$S" "d['rows'][0]['cliente_id']")" "21"
+done
+
+# Plano 257 — o caderno de "já chamados" (api/contatos.php) devolve TELEFONE de cliente.
+# Sem esta tranca, quem ganhou Clientes & Vendas puxaria por URL a PII que a listagem
+# nega de propósito (só a ficha tem contato, e ela é de admin/loja/vendedor).
+# Plano 258: `anuncios` passou a ver RECEITA (bloco "Anúncios — nada mudou", abaixo), mas
+# não ganhou as listas de contato — este bloco de PII continua valendo pros dois papéis.
+echo "PII de contato: midia e anuncios não ganharam as listas de contato"
+for papel in midia anuncios; do
   check "$papel: api/contatos.php?lista=1 -> 403 (o caderno é dos vendedores)" \
     "$(curl -s -b "PAINELSID=$papel" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/contatos.php?lista=1")" "403"
   check "$papel: api/contatos.php?status=1 -> 403" \
@@ -133,11 +146,6 @@ for papel in midia anuncios; do
     "$(curl -s -b "PAINELSID=$papel" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/clientes.php?recorte=leads")" "403"
   check "$papel: ?ficha= -> 403 (PII continua fechada)" \
     "$(curl -s -b "PAINELSID=$papel" -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/clientes.php?ficha=20")" "403"
-
-  S="$W/sort_$papel.json"
-  curl -s -b "PAINELSID=$papel" "http://127.0.0.1:$PORT/api/clientes.php?sort=total_gasto&dir=desc&per=50" -o "$S"
-  check "$papel: sort=total_gasto NÃO ordena pelo gasto (cai no padrão: última compra)" \
-    "$(get "$S" "d['rows'][0]['cliente_id']")" "21"
 done
 
 echo "Admin — nada mudou"
@@ -159,6 +167,24 @@ check "admin: ?recorte=sugestoes continua 200" \
 SA="$W/sort_admin.json"
 curl -s -b "PAINELSID=admin" "http://127.0.0.1:$PORT/api/clientes.php?sort=total_gasto&dir=desc&per=50" -o "$SA"
 check "admin: sort=total_gasto ordena mesmo (o rico primeiro)" "$(get "$SA" "d['rows'][0]['cliente_id']")" "20"
+
+# Plano 258: o operador reverteu a decisão do 257 pra este papel — "anúncio pode ver a
+# receita sim". anuncios passa a se comportar como admin/gestor/vendedor aqui.
+echo "Anúncios — vê receita (plano 258)"
+JN="$W/lista_anuncios.json"
+curl -s -b "PAINELSID=anuncios" "http://127.0.0.1:$PORT/api/clientes.php?per=50" -o "$JN"
+check "anuncios: linha COM total_gasto" "$(tem "$JN" "'total_gasto' in d['rows'][0]")" "sim"
+check "anuncios: totais COM receita" "$(get "$JN" "d['totais']['receita']")" "1050"
+check "anuncios: ticket igual ao dos outros papéis" "$(get "$JN" "d['totais']['ticket']")" "525"
+LN="$W/locais_anuncios.json"
+curl -s -b "PAINELSID=anuncios" "http://127.0.0.1:$PORT/api/clientes.php?locais=1" -o "$LN"
+check "anuncios: ?locais=1 COM receita" "$(get "$LN" "d['linhas'][0]['receita']")" "1050"
+PN="$W/pedidos_anuncios.json"
+curl -s -b "PAINELSID=anuncios" "http://127.0.0.1:$PORT/api/clientes.php?pedidos_de=20" -o "$PN"
+check "anuncios: drilldown COM valor_total" "$(get "$PN" "d['pedidos'][0]['valor_total']")" "1000"
+SN="$W/sort_anuncios.json"
+curl -s -b "PAINELSID=anuncios" "http://127.0.0.1:$PORT/api/clientes.php?sort=total_gasto&dir=desc&per=50" -o "$SN"
+check "anuncios: sort=total_gasto ordena mesmo (o rico primeiro)" "$(get "$SN" "d['rows'][0]['cliente_id']")" "20"
 
 echo "Página Tráfego × Vendas e gate do GA4"
 check "trafego.php redireciona quem não está logado" \

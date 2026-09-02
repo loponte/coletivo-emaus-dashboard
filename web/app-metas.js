@@ -188,7 +188,7 @@ function drawMetas() {
   const espSem = mSem * (diaSemana / 7);
   const espDia = mDia;
 
-  const isAdmin = window.__ROLE === 'admin';
+  const isAdmin = temPapel('admin'); // Plano 258: CSV multi-papel (255) — era comparação direta com o papel cru
   if (!METAS_MES_EDITAR) METAS_MES_EDITAR = mesCorrente();
   const cad = d.metas_cadastradas || {};
   const legado = metaLegadoLocal();

@@ -555,8 +555,10 @@ function snapshot() {
 
 // Servido via PHP com sessão (window.__CSRF presente) → salva no SERVIDOR; senão localStorage.
 const SRV = !!window.__CSRF;
-// editor manual de quantidade na ficha: só admin/analítico (o backend também barra)
-const PODE_AJUSTAR = SRV && ['admin', 'analitico'].includes(window.__ROLE);
+// editor manual de quantidade na ficha: só admin/gestor (o backend também barra)
+// Plano 258: espelha o gate do back (api/ficha.php producao/ajustar: admin, gestor).
+// Era ['admin','analitico'], sobra do 255.
+const PODE_AJUSTAR = SRV && (temPapel('admin') || temPapel('gestor'));
 const fichaTitle = (v) => (((v.cliente || '') + (v.nome ? ' · ' + v.nome : '')).trim()) || 'Sem nome';
 
 async function srv(method, url, body) {
