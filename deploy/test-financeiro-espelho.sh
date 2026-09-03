@@ -48,13 +48,18 @@ if($method==='GET'&&$path==='/contas/pagar'&&isset($_GET['idContato'])){
  out(['data'=>is_file("$w/bling/pagar-902-criada")&&(string)$_GET['idContato']==='777'?[['id'=>902,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>33.3,'contato'=>['id'=>777]]]:[]]);}
 if($method==='GET'&&$path==='/contas/pagar'){$rows=[
  ['id'=>501,'situacao'=>1,'vencimento'=>'2026-08-10','valor'=>50,'contato'=>['id'=>601],'formaPagamento'=>['id'=>4139559]],
- ['id'=>502,'situacao'=>2,'vencimento'=>'2026-09-10','valor'=>75,'contato'=>['id'=>602],'formaPagamento'=>['id'=>4139559]]];if(is_file("$w/bling/remover.flag"))$rows=array_slice($rows,0,1);out(['data'=>$rows]);}
+ ['id'=>502,'situacao'=>2,'vencimento'=>'2026-09-10','valor'=>75,'contato'=>['id'=>602],'formaPagamento'=>['id'=>4139559]],
+ ['id'=>503,'situacao'=>1,'vencimento'=>'2026-09-11','valor'=>80,'contato'=>['id'=>603],'formaPagamento'=>['id'=>4139559]],
+ ['id'=>504,'situacao'=>1,'vencimento'=>'2026-09-12','valor'=>90,'contato'=>['id'=>604],'formaPagamento'=>['id'=>4139559]]];if(is_file("$w/bling/remover.flag"))$rows=array_slice($rows,0,1);out(['data'=>$rows]);}
 /* Plano 254: o 1º GET do detalhe 501 leva 429 — prova o retry único do bling_get. */
 if($method==='GET'&&$path==='/contas/pagar/501'&&!is_file("$w/bling/429-501")){file_put_contents("$w/bling/429-501",'1');out(['error'=>['description'=>'rate limit']],429);}
-if($method==='GET'&&preg_match('#^/contas/pagar/(501|502)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'historico'=>"Histórico $m[1]",'numeroDocumento'=>"P-$m[1]",'dataEmissao'=>'2026-08-01','competencia'=>'2026-08-01','saldo'=>25,'portador'=>['id'=>71],'categoria'=>['id'=>81]]]);
+if($method==='GET'&&preg_match('#^/contas/pagar/(501|502|503|504)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'historico'=>"Histórico $m[1]",'numeroDocumento'=>"P-$m[1]",'dataEmissao'=>'2026-08-01','competencia'=>'2026-08-01','saldo'=>25,'portador'=>['id'=>71],'categoria'=>['id'=>81]]]);
 if($method==='GET'&&preg_match('#^/contas/receber/(\d+)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'historico'=>"Hist R $m[1]",'numeroDocumento'=>"R-$m[1]",'competencia'=>'2026-07-01','saldo'=>0]]);
 if($method==='GET'&&$path==='/contas/pagar/901')out(['data'=>['id'=>901,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>99.9,'contato'=>['id'=>777],'formaPagamento'=>['id'=>4139559],'historico'=>'Conta criada no teste','numeroDocumento'=>'NOVO-1','dataEmissao'=>'2026-08-31','competencia'=>'2026-08-31','saldo'=>99.9,'portador'=>['id'=>71],'categoria'=>['id'=>81]]]);
 if($method==='GET'&&preg_match('#^/contatos/(601|602)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'nome'=>$m[1]==='601'?'Fornecedor Um':'Fornecedor Dois']]);
+/* Plano 262: excluído aparece só no GET individual; o 604 sumiu de vez. */
+if($method==='GET'&&$path==='/contatos/603')out(['data'=>['id'=>603,'nome'=>'Fornecedor Excluido','situacao'=>'E']]);
+if($method==='GET'&&$path==='/contatos/604')out(['error'=>['description'=>'not found']],404);
 /* Plano 254: lote de nomes — devolve SÓ os ids pedidos que existem (601/602), como o Bling real. */
 if($method==='GET'&&$path==='/contatos'&&isset($_GET['idsContatos'])){$nomes=[601=>'Fornecedor Um',602=>'Fornecedor Dois'];$outL=[];
  foreach((array)$_GET['idsContatos'] as $id){$id=(int)$id;if(isset($nomes[$id]))$outL[]=['id'=>$id,'nome'=>$nomes[$id]];}out(['data'=>$outL]);}
@@ -95,12 +100,18 @@ check 'filtro forma' "$(get "$BASE?tipo=receber&de=$DE&ate=$ATE&forma=4139559&pe
 
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_contas(tipo,id,vencimento,valor,situacao,visto_em,atualizado_em) VALUES('pagar',999,'2026-12-31',1,1,'2000-01-01T00:00:00+00:00','2000-01-01T00:00:00+00:00')"
 SYNC_P='{"action":"sync","tipo":"pagar","de":"2026-07-01","ate":"2026-09-30","csrf":"csrf251"}'
-check 'sync pagar -> 200' "$(post "$SYNC_P")" 200;check 'pagar com histórico e nome' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND historico IS NOT NULL AND contato_nome IS NOT NULL")" 2;check 'cache de contatos tem 2' "$(sqlite3 "$W/app.sqlite" 'SELECT COUNT(*) FROM bling_contatos WHERE id IN (601,602)')" 2
+check 'sync pagar -> 200' "$(post "$SYNC_P")" 200;check 'pagar com histórico e nome' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND historico IS NOT NULL AND contato_nome IS NOT NULL")" 4;check 'cache de contatos tem 2' "$(sqlite3 "$W/app.sqlite" 'SELECT COUNT(*) FROM bling_contatos WHERE id IN (601,602)')" 2
+# Plano 262: o lote omite 603/604; fallback resolve o excluído e encerra o ausente com ''.
+check 'contato excluído 603 resolvido no GET individual' "$(sqlite3 "$W/app.sqlite" "SELECT contato_nome FROM bling_contas WHERE tipo='pagar' AND id=503")" 'Fornecedor Excluido'
+check 'contato ausente 604 gravado como vazio, não NULL' "$(sqlite3 "$W/app.sqlite" "SELECT CASE WHEN contato_nome='' THEN 'vazio' WHEN contato_nome IS NULL THEN 'null' ELSE contato_nome END FROM bling_contas WHERE tipo='pagar' AND id=504")" vazio
+check 'pagar concluído após fallback' "$(sqlite3 "$W/app.sqlite" "SELECT CASE WHEN concluido_em IS NOT NULL THEN 1 ELSE 0 END FROM financeiro_sync WHERE tipo='pagar'")" 1
+check 'fallback individual: 1 GET em 603/604 e 0 em 601' "$(python3 -c "h=open('$W/bling/hits.txt').read().splitlines();print(h.count('GET /contatos/603'),h.count('GET /contatos/604'),h.count('GET /contatos/601'))")" '1 1 0'
+check 'cache tem 603 e não tem 604' "$(sqlite3 "$W/app.sqlite" "SELECT (SELECT COUNT(*) FROM bling_contatos WHERE id=603)||'|'||(SELECT COUNT(*) FROM bling_contatos WHERE id=604)")" '1|0'
 # Plano 254: nomes vieram em UMA chamada de lote (idsContatos[]), nunca 1 GET por contato;
 # e o 429 do detalhe 501 foi repetido uma vez (2 GETs no hits) sem derrubar o histórico.
 check 'nomes em lote: >=1 GET /contatos?ids e 0 GET /contatos/601' "$(python3 -c "import sys;h=open('$W/bling/hits.txt').read().splitlines();print(int(h.count('GET /contatos?ids')>=1), h.count('GET /contatos/601'))")" '1 0'
 check '429 no 501: 2 GETs e histórico preenchido' "$(grep -c '^GET /contas/pagar/501$' "$W/bling/hits.txt")|$(sqlite3 "$W/app.sqlite" "SELECT historico FROM bling_contas WHERE tipo='pagar' AND id=501")" '2|Histórico 501'
-DET="$(grep -Ec '^GET /contas/pagar/(501|502)$' "$W/bling/hits.txt")";check 'segundo sync pagar -> 200' "$(post "$SYNC_P")" 200;check 'detalhes não foram rebuscados' "$(grep -Ec '^GET /contas/pagar/(501|502)$' "$W/bling/hits.txt")" "$DET"
+DET="$(grep -Ec '^GET /contas/pagar/(501|502|503|504)$' "$W/bling/hits.txt")";check 'segundo sync pagar -> 200' "$(post "$SYNC_P")" 200;check 'detalhes não foram rebuscados' "$(grep -Ec '^GET /contas/pagar/(501|502|503|504)$' "$W/bling/hits.txt")" "$DET"
 sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=$(($(date +%s)+60)) WHERE tipo='pagar'";H="$(hits)";check 'lock -> 200' "$(post "$SYNC_P")" 200;check 'lock em andamento' "$(jv "$J" "d['em_andamento']")" True;check 'lock sem hits' "$(hits)" "$H";sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=0 WHERE tipo='pagar'"
 check 'conta FORA da janela sobrevive ao sync' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND id=999")" 1
 touch "$W/bling/remover.flag";check 'sync remoção -> 200' "$(post "$SYNC_P")" 200;check 'conta sumida foi removida' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND id IN(501,502)")" 1
