@@ -126,7 +126,9 @@ def _ad(row, thumb, avg_roas) -> dict:
     results = _results(row)
     roas = _roas(row)
     freq = round(_num(row.get("frequency")), 2)
-    saturado = freq >= 3.5 and (roas is None or (avg_roas is not None and roas < avg_roas))
+    # Plano 261: 2,5 é o mesmo limiar do âmbar em `_freqCol` (app-anuncios.js);
+    # 3,5 nunca disparava (máx. 2,96 em 30d em 03/09/2026).
+    saturado = freq >= 2.5 and (roas is None or (avg_roas is not None and roas < avg_roas))
     return {
         "ad_id": row.get("ad_id"),
         "nome": row.get("ad_name") or "(anúncio)",

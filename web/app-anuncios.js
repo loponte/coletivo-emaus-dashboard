@@ -356,7 +356,18 @@ function renderCreatives() {
   topList.forEach((a) => top && top.appendChild(adCard(a)));
   if (sat) {
     if (satList.length) satList.forEach((a) => sat.appendChild(adCard(a)));
-    else sat.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Nenhum criativo saturado no período. 👏</p>';
+    else {
+      // Plano 261: se nenhum criativo cruzou o limiar, mostramos os mais próximos
+      // para a seção não esconder sinais de frequência que já merecem acompanhamento.
+      const quase = arr.filter((a) => a.frequency >= 2.0 && a.impressions >= 1000)
+        .sort((a, b) => b.frequency - a.frequency).slice(0, 3);
+      if (quase.length) {
+        sat.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Nenhum criativo saturado (frequência ≥ 2,5 com ROAS abaixo da média). Os mais perto do limite:</p>';
+        quase.forEach((a) => sat.appendChild(adCard(a)));
+      } else {
+        sat.innerHTML = '<p class="text-sm text-slate-500 col-span-full">Nenhum criativo saturado no período. 👏</p>';
+      }
+    }
   }
 }
 
