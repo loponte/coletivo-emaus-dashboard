@@ -28,8 +28,11 @@ RewriteRule ^(index|anuncios|loja|ficha)\.html$ /$1.php [R=301,L]
 # Quem serve é relatorios.php, que exige papel; o disco basta pro PHP.
 RewriteRule ^(inc|data|relatorios)/ - [F,L]
 
-# Página inicial = painel (protegido). index.html antigo cai no redirect acima.
-DirectoryIndex index.php index.html
+# Página inicial = home.php (protegido), que redireciona para default_page_for() —
+# hoje Clientes & Vendas. index.php vem depois de propósito: ele É a página do Orgânico,
+# e sem o home.php na frente a raiz do site abriria o Orgânico. index.html antigo cai no
+# redirect acima.
+DirectoryIndex home.php index.php index.html
 
 <IfModule mod_headers.c>
   Header always set Strict-Transport-Security "max-age=15552000"
