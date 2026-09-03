@@ -128,8 +128,13 @@ foreach (ROLES as $r) {
   $home = default_page_for($r);
   check("início de $r não é relatório/metas", in_array($home, ['relatorios.php', 'metas.php', 'painel.php'], true), false);
 }
-check('início do anuncios', default_page_for('anuncios'), 'index.php');
-check('início do midia',    default_page_for('midia'),    'index.php');
+/* Home única (03/09/2026): quem enxerga Clientes & Vendas cai LÁ ao logar e ao clicar
+   no logo — antes anuncios/midia caíam no Orgânico e o vendedor, no Cadastro. */
+check('início do anuncios', default_page_for('anuncios'), 'clientes.php');
+check('início do midia',    default_page_for('midia'),    'clientes.php');
+check('início do vendedor', default_page_for('vendedor'), 'clientes.php');
+// ficha NÃO vê Clientes & Vendas — continua caindo na própria página, nunca num 403.
+check('início da ficha',    default_page_for('ficha'),    'ficha.php');
 // Plano 255: multi-papel por CSV — o papel novo tem de compor como qualquer outro.
 check('CSV midia,anuncios vê tráfego', role_can('midia,anuncios', 'trafego'), true);
 check('CSV vendedor,anuncios vê receita (pelo vendedor)', pode_receita('vendedor,anuncios'), true);

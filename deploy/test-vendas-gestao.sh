@@ -108,6 +108,14 @@ check "Clientes: midia 200 (Plano 257 — sem receita, ver test-clientes-receita
 check "Orgânico: midia 200"    "$(code 'index.php' 'PAINELSID=social')" 200
 check "Orgânico: vendedor 403" "$(code 'index.php' 'PAINELSID=vendedor')" 403
 check "Admin: gestor 403 (tudo, menos usuários)" "$(code 'admin.php' 'PAINELSID=gestor')" 403
+# Home única (03/09/2026): a RAIZ do site é home.php (DirectoryIndex, antes do index.php,
+# que é a página do Orgânico). Ela só redireciona para default_page_for().
+loc() { curl -s -o /dev/null -w '%{redirect_url}' -b "$2" "http://127.0.0.1:$PORT/$1"; }
+check "home.php: vendedor -> Clientes & Vendas" "$(loc 'home.php' 'PAINELSID=vendedor')" "http://127.0.0.1:$PORT/clientes.php"
+check "home.php: midia -> Clientes & Vendas"    "$(loc 'home.php' 'PAINELSID=social')"   "http://127.0.0.1:$PORT/clientes.php"
+check "home.php: ficha -> Ficha Técnica"        "$(loc 'home.php' 'PAINELSID=ficha')"    "http://127.0.0.1:$PORT/ficha.php"
+check "home.php: sem sessão -> login"           "$(loc 'home.php' 'PAINELSID=nada')"     "http://127.0.0.1:$PORT/login.php"
+check "home.php vem antes de index.php no DirectoryIndex" "$(grep -c '^DirectoryIndex home.php index.php' "$WEB/.htaccess")" 1
 # Multi-papel: vendedor,midia enxerga os DOIS mundos.
 check "multi (vendedor,midia): Cadastro 200" "$(code 'cadastro.php' 'PAINELSID=multi')" 200
 check "multi (vendedor,midia): Orgânico 200" "$(code 'index.php' 'PAINELSID=multi')" 200
@@ -223,9 +231,11 @@ check "tabs clientes/vendedor" "$(tabs clientes vendedor)" "clientes"
 check "tabs produtos/midia" "$(tabs produtos midia)" "produtos"
 check "compat gestao_tabs_for_role" "$(php -r 'require $argv[1]; echo implode(",",array_column(gestao_tabs_for_role("admin"),0));' "$roles")" "financeiro"
 check "roles_de traduz legado e descarta lixo" "$(php -r 'require $argv[1]; echo implode(",", roles_de("analitico, social ,xyz,admin,admin"));' "$roles")" "gestor,midia,admin"
-check "default vendedor" "$(php -r 'require $argv[1]; echo default_page_for("vendedor");' "$roles")" cadastro.php
-check "default midia" "$(php -r 'require $argv[1]; echo default_page_for("midia");' "$roles")" index.php
-check "default gestor" "$(php -r 'require $argv[1]; echo default_page_for("gestor");' "$roles")" index.php
+# Home única (03/09/2026): todo papel que vê Clientes & Vendas cai lá.
+check "default vendedor" "$(php -r 'require $argv[1]; echo default_page_for("vendedor");' "$roles")" clientes.php
+check "default midia" "$(php -r 'require $argv[1]; echo default_page_for("midia");' "$roles")" clientes.php
+check "default gestor" "$(php -r 'require $argv[1]; echo default_page_for("gestor");' "$roles")" clientes.php
+check "default ficha (não vê Clientes)" "$(php -r 'require $argv[1]; echo default_page_for("ficha");' "$roles")" ficha.php
 check "Clientes & Vendas logo após Cadastro no NAV_TREE" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","cadastro"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["page","clientes"])?"sim":"nao";' "$roles")" sim
 check "Produtos logo abaixo de Clientes & Vendas no NAV_TREE" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","clientes"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["page","produtos"])?"sim":"nao";' "$roles")" sim
 check "Vendas imediatamente antes de Gestão" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","vendas"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["page","gestao"])?"sim":"nao";' "$roles")" sim

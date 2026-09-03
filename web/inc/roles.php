@@ -299,9 +299,18 @@ function pages_for_role(string $role): array {
   return $out;
 }
 
+/* Pedido do operador (03/09/2026): "a home do painel, assim que abre o site ou quando
+   clica no logo para ir para home, tem que ser a de clientes & vendas". Vale para TODO
+   papel que enxerga a página; quem não a enxerga (hoje só `ficha`) continua caindo na
+   primeira permitida pela ordem do PAGE_META. Não dava para resolver reordenando o
+   PAGE_META: aquela ordem também é a do fallback, e pôr 'clientes' no topo mandaria a
+   ficha para uma página que ela não pode ver — 403 ao logar. */
+const HOME_PREFERIDA = 'clientes';
+
 /** primeira página permitida — destino padrão após login */
 function default_page_for(string $role): string {
   $pages = pages_for_role($role);
   if (!$pages) return 'membro.php';
+  if (in_array(HOME_PREFERIDA, $pages, true)) return PAGE_META[HOME_PREFERIDA][0];
   return PAGE_META[$pages[0]][0];
 }
