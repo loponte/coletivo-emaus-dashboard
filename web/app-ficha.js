@@ -1400,8 +1400,9 @@ function bootFicha() {
   // Plano 263: "Caber na tela" (padrão) × "Largura cheia"; a escolha fica no navegador.
   const pane = $('preview-pane'), fitBtn = $('btn-fit');
   const syncFit = () => { const on = pane.classList.contains('fit');
-    $('btn-fit-label').textContent = on ? 'Caber na tela' : 'Largura cheia';
-    fitBtn.querySelector('i,svg').outerHTML = `<i data-lucide="${on ? 'minimize-2' : 'maximize-2'}" class="w-3 h-3"></i>`;
+    // o rótulo é a AÇÃO do clique, não o estado atual (o operador leu ao contrário, 03/09)
+    $('btn-fit-label').textContent = on ? 'Largura cheia' : 'Caber na tela';
+    fitBtn.querySelector('i,svg').outerHTML = `<i data-lucide="${on ? 'maximize-2' : 'minimize-2'}" class="w-3 h-3"></i>`;
     lucide.createIcons(); };
   if (pane && fitBtn) {
     try { if (localStorage.getItem('ficha:fit') === '1') pane.classList.add('fit'); } catch (_) {}   // padrão = largura cheia (03/09)
