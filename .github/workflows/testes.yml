@@ -159,7 +159,7 @@ jobs:
           bash deploy/test-avanco-automatico.sh
           bash deploy/test-ficha-uma-pagina.sh
           bash deploy/test-sem-roteiros.sh
-          bash deploy/test-users-so-dono.sh
+          bash deploy/test-users-admin.sh
           # Plano 257: Tráfego × Vendas virou página; mídia e o cargo novo `anuncios`
           # veem Clientes & Vendas SEM receita (ticket médio fica). Este é o teste de
           # dinheiro — a tela esconder a coluna não impede ninguém de abrir a URL.

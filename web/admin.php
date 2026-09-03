@@ -63,10 +63,8 @@ $me   = require_role('admin');
             <p class="text-xs text-slate-400">Cadastro de usuários e permissões</p>
           </div>
           <div class="ml-auto flex items-center gap-2">
-            <?php /* Plano 228: quem chega até aqui É o dono — inc/guard.php barra o resto
-                     antes da página renderizar. Por isso o botão volta a nascer visível,
-                     sem malabarismo no JS: não existe mais um estado "admin sem poder"
-                     nesta tela. */ ?>
+            <?php /* Plano 260: quem chega aqui é admin (guard); gestor recebe 403.
+                     Por isso o botão de adicionar nasce visível. */ ?>
             <button id="btn-add" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i><span class="hidden sm:inline">Adicionar</span></button>
             <?= user_chip($me) ?>
             <a href="api/logout.php" class="glass inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">Sair</span></a>

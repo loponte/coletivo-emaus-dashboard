@@ -1,34 +1,15 @@
 <?php
-/* api/users.php — CRUD de usuários. TUDO aqui é do DONO do painel.
-   GET  ?action=list                                            → só o dono
-   POST {action:'save', csrf, id?, email, name, role, active}   → só o dono
-   POST {action:'delete', csrf, id}                             → só o dono
-
-   Decisão do operador (2026-08-13): a Administração INTEIRA é dele. Para os demais
-   admins a página some do menu e nem abre (inc/guard.php → pode_recurso), e este
-   endpoint, que é a fonte de dados dela, fecha junto — senão a tela sumiria mas os
-   dados continuariam a uma requisição de distância.
-
-   `pode_recurso($me,'admin')` cobre papel E identidade de uma vez: é a MESMA função que
-   guarda a página, então os dois não podem divergir com o tempo. */
+/* api/users.php — CRUD de usuários.
+   Plano 260 (operador, 03/09/2026): todo admin lista, cria, edita e exclui usuários;
+   gestor e demais recebem 403. O dono continua intocável: sempre admin+ativo e não
+   removível. `pode_recurso()` é o mesmo portão por papel usado pela página e pelo menu. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
 $me = current_user();
-if (!$me)                            json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
-if (!role_can($me['role'], 'admin')) json_out(['ok' => false, 'message' => 'Apenas administradores.'], 403);
-if (!pode_recurso($me, 'admin'))     json_out(['ok' => false, 'message' => 'Área restrita ao dono do painel.'], 403);
+if (!$me)                        json_out(['ok' => false, 'message' => 'Sessão expirada.'], 401);
+if (!pode_recurso($me, 'admin')) json_out(['ok' => false, 'message' => 'Área restrita a administradores.'], 403);
 
 $owner = owner_email();
-
-/* Redundante com a guarda de topo — de propósito. Se um dia o operador quiser devolver a
-   LISTAGEM aos admins (para verem quem tem acesso, sem poder mexer), basta afrouxar lá
-   em cima e as mutações continuam trancadas aqui. Sem estas duas linhas, aquele
-   afrouxamento de uma linha devolveria criar/editar/excluir junto, sem ninguém notar. */
-function exige_dono(array $me): void {
-  if (usuario_eh_dono($me)) return;
-  json_out(['ok' => false,
-            'message' => 'Só o dono do painel pode incluir, alterar ou remover usuários.'], 403);
-}
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'list') {
   // Plano 255: role pode ser CSV — ordena pelo papel mais alto que a pessoa tem.
@@ -46,7 +27,6 @@ if (!csrf_check($b['csrf'] ?? '')) json_out(['ok' => false, 'message' => 'Token 
 $action = $b['action'] ?? '';
 
 if ($action === 'save') {
-  exige_dono($me);          // criar E editar — ver a nota do cabeçalho
   $id     = isset($b['id']) ? (int)$b['id'] : 0;
   $email  = norm_email($b['email'] ?? '');
   $name   = trim((string)($b['name'] ?? ''));
@@ -63,7 +43,13 @@ if ($action === 'save') {
     $cur = db()->prepare('SELECT email FROM users WHERE id=?'); $cur->execute([$id]); $cur = $cur->fetch();
     $targetEmail = $cur ? norm_email($cur['email']) : $email;
   }
-  if ($targetEmail === $owner) { $role = 'admin'; $active = 1; }
+  if ($targetEmail === $owner) {
+    $role = 'admin'; $active = 1;
+    // Plano 260: com vários admins editando, trocar o e-mail da linha do dono tiraria dele o login.
+    if ($email !== $owner) json_out(['ok' => false, 'message' => 'O e-mail do dono do painel não pode ser alterado.'], 403);
+  }
+  // Plano 260: um admin não pode trancar a própria conta por engano.
+  if ($targetEmail === norm_email($me['email']) && (!in_array('admin', roles_de($role), true) || !$active)) json_out(['ok' => false, 'message' => 'Você não pode remover seu próprio acesso de administrador.'], 400);
 
   try {
     if ($id) {
@@ -82,7 +68,6 @@ if ($action === 'save') {
 }
 
 if ($action === 'delete') {
-  exige_dono($me);
   $id  = (int)($b['id'] ?? 0);
   $cur = db()->prepare('SELECT email FROM users WHERE id=?'); $cur->execute([$id]); $cur = $cur->fetch();
   if (!$cur) json_out(['ok' => false, 'message' => 'Usuário não encontrado.'], 404);

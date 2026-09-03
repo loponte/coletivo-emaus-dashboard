@@ -14,10 +14,8 @@ function require_login(): array {
 
 function require_role(string $resource): array {
   $u = require_login();
-  /* pode_recurso() e não role_can(): além do papel, ela checa IDENTIDADE nos recursos de
-     dono (RECURSOS_SO_DONO, inc/roles.php). É isto que faz admin.php devolver 403 para um
-     admin que não é o dono, mesmo ele digitando a URL na mão — esconder do menu é
-     apresentação, esta linha é o controle. */
+  /* Plano 260: pode_recurso() continua sendo a função comum de acesso por papel;
+     não há mais portão de identidade para a Administração. */
   if (!pode_recurso($u, $resource)) { render_403($u); exit; }
   return $u;
 }
@@ -30,10 +28,8 @@ function require_role(string $resource): array {
 function nav_script(array $me): void {
   $role = $me['role'];
 
-  /* `$me` inteiro, não só `$role`: pode_recurso() precisa da identidade para os recursos
-     de dono. Com role_can() aqui, "Administração" continuaria no menu de todo admin e
-     só daria 403 ao clicar — item de menu que existe para dar erro é pior que item
-     ausente. Um grupo que fica sem filhos permitidos já é omitido pelo laço abaixo. */
+  /* Plano 260: pode_recurso() filtra cada item pelo papel do usuário; todo admin vê
+     Administração, enquanto gestor e demais continuam sem o item. */
   $noPagina = function (string $res) use ($me): ?array {
     if (!isset(PAGE_META[$res]) || !pode_recurso($me, $res)) return null;
     [$file, $label, $ico] = PAGE_META[$res];

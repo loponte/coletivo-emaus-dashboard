@@ -165,13 +165,15 @@ function buildTopNav(active) {
       if (!kids.length) { nav.appendChild(link(no, false)); return; }
 
       const dentro = no.key === active || kids.some((k) => k.key === active);
-      const wrap = el('div', 'space-y-0.5');
+      const grupo = el('div', 'space-y-0.5');
 
-      const head = no.href ? link(no, false) : el('button', base + off + ' w-full text-left');
-      if (!no.href) head.innerHTML = `<i data-lucide="${esc(no.ico)}" class="nav-ico w-4 h-4"></i><span class="flex-1">${esc(no.label)}</span>`;
-      const chev = el('i', 'w-3.5 h-3.5 shrink-0 text-slate-500');
-      chev.setAttribute('data-lucide', dentro ? 'chevron-down' : 'chevron-right');
-      head.appendChild(chev);
+      const head = el('button', base + off + ' w-full text-left');
+      head.innerHTML = `<i data-lucide="${esc(no.ico)}" class="nav-ico w-4 h-4"></i><span class="flex-1">${esc(no.label)}</span>`;
+      const wrap = el('span', 'ml-auto shrink-0');
+      wrap.style.transition = 'transform .15s';
+      wrap.style.transform = dentro ? 'rotate(90deg)' : '';
+      wrap.innerHTML = '<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-500"></i>';
+      head.appendChild(wrap);
 
       const box = el('div', 'space-y-0.5' + (dentro ? '' : ' hidden'));
       kids.forEach((k) => box.appendChild(link(k, true)));
@@ -179,15 +181,15 @@ function buildTopNav(active) {
       const toggle = (e) => {
         e.preventDefault(); e.stopPropagation();
         const fechado = box.classList.toggle('hidden');
-        chev.setAttribute('data-lucide', fechado ? 'chevron-right' : 'chevron-down');
-        if (window.lucide) lucide.createIcons();
+        wrap.style.transform = fechado ? '' : 'rotate(90deg)';
       };
-      // grupo puro (sem página própria, ex.: Tráfego) → clicar em qualquer ponto da
-      // linha expande; grupo COM href → só a setinha expande, o rótulo navega.
-      (no.href ? chev : head).addEventListener('click', toggle);
+      /* Plano 260: grupo com ou sem `href` só expande/recolhe — o operador quer
+         "clicar e não redirecionar". A seta gira no wrapper porque o lucide troca o
+         `<i>` por `<svg>` e a referência antiga fica órfã. */
+      head.addEventListener('click', toggle);
 
-      wrap.appendChild(head); wrap.appendChild(box);
-      nav.appendChild(wrap);
+      grupo.appendChild(head); grupo.appendChild(box);
+      nav.appendChild(grupo);
     });
   });
   if (window.lucide) lucide.createIcons();
