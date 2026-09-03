@@ -186,7 +186,13 @@ function renderGrowth(win) {
     k.appendChild(c);
   });
 
-  // curva cumulativa (linha) + ganho líquido/dia (barras, eixo direito)
+  // curva cumulativa (linha) + saldo medido e ganho bruto/dia (barras, eixo direito)
+  /* Plano 260/261: antes de 19/07 a Meta não tem `follower_count` (30 dias para trás);
+     mostramos o saldo medido/dia da nossa própria série, em cinza, para o gráfico não
+     nascer vazio à esquerda. Não é o mesmo número (bruto ≠ líquido) — por isso é outro dataset e outra cor. */
+  const primeiroBruto = (gr.daily_net || []).reduce(
+    (menor, g) => (!menor || g.date < menor ? g.date : menor), null,
+  );
   const netByDate = {};
   (gr.daily_net || []).forEach((g) => { netByDate[g.date] = g.gain; });
   mkChart('chart-growth', 'bar', {
@@ -197,6 +203,12 @@ function renderGrowth(win) {
         data: pts.map((p) => p.followers),
         borderColor: C.green, backgroundColor: 'rgba(16,185,129,0.12)',
         fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2, order: 1,
+      },
+      {
+        type: 'bar', label: 'Saldo medido/dia (antes da API)', yAxisID: 'y1', order: 2,
+        borderRadius: 3, backgroundColor: barFill('rgba(148,163,184,0.45)'),
+        data: pts.map((p, i) => (i > 0 && (!primeiroBruto || p.date < primeiroBruto))
+          ? p.followers - pts[i - 1].followers : null),
       },
       {
         type: 'bar', label: 'Novos follows/dia (bruto)', yAxisID: 'y1',

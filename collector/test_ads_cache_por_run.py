@@ -4,13 +4,15 @@ Roda com: uv run test_ads_cache_por_run.py
 
 O que corrige: collect.py chama ads_api.collect_all() 5× no mesmo run (7/14/30/60/90d),
 e duas leituras lá dentro NÃO recebem `periodo` — status de campanha e mapa de
-thumbnails são idênticos nas cinco janelas. A de criativos ainda pagina até 20 páginas,
+thumbnails são idênticos nas cinco janelas. A de criativos ainda pagina até 60 páginas
+(Plano 261),
 então era a repetição mais cara. Passaram a ser buscadas uma vez por processo.
 
 A parte que merece teste não é o cache em si, é a REGRA DE FALHA: cachear um resultado
 vazio transformaria uma indisponibilidade momentânea da API em cinco janelas sem dado.
 Só sucesso entra no cache.
 """
+import ads_analyze
 import ads_api
 
 
@@ -90,6 +92,54 @@ def teste_creatives_tambem_busca_uma_vez():
         ads_api._creatives = real
     assert a == b == {"ad1": "http://x/y.jpg"}, (a, b)
     assert len(n) == 1, f"esperava 1 busca de criativos, fez {len(n)}"
+
+
+# Plano 261: a consulta de criativos reduz o lote só para a reclamação específica da Meta.
+def teste_criativos_reduz_limite_quando_meta_reclama():
+    _zera()
+    limites = []
+    real = ads_api._get
+
+    def _get_falso(path, params=None):
+        limites.append(params["limit"])
+        if params["limit"] > 20:
+            return {"error": {"message": "Please reduce the amount of data you're asking for, then retry your request"}}
+        return {"data": [{"id": "1", "creative": {"thumbnail_url": "t1"}}]}
+
+    ads_api._get = _get_falso
+    try:
+        resultado = ads_api._creatives()
+    finally:
+        ads_api._get = real
+    assert resultado == {"1": "t1"}, resultado
+    assert limites == [50, 20], limites
+
+
+def teste_criativos_outro_erro_nao_insiste():
+    _zera()
+    chamadas = []
+    real = ads_api._get
+
+    def _get_falso(path, params=None):
+        chamadas.append(params["limit"])
+        return {"error": {"message": "Invalid OAuth"}}
+
+    ads_api._get = _get_falso
+    try:
+        resultado = ads_api._creatives()
+    finally:
+        ads_api._get = real
+    assert resultado == {}, resultado
+    assert chamadas == [50], chamadas
+
+
+# Plano 261: cobre o limiar de saturação alinhado ao âmbar exibido no front.
+def teste_saturado_a_partir_de_2_5():
+    base = {"spend": "10", "impressions": "1000"}
+    assert ads_analyze._ad({**base, "frequency": "2.6"}, None, 7.0)["saturado"] is True
+    assert ads_analyze._ad({**base, "frequency": "2.4"}, None, 7.0)["saturado"] is False
+    acima = {**base, "frequency": "2.6", "purchase_roas": [{"value": "7.1"}]}
+    assert ads_analyze._ad(acima, None, 7.0)["saturado"] is False
 
 
 # PROVA POR MUTAÇÃO (à mão, fora do CI) — feita em 18/08, e o resultado surpreendeu:

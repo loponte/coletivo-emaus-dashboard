@@ -141,7 +141,8 @@ def _insights(extra: dict) -> list[dict]:
 # Plano 243 — cache de PROCESSO para o que NÃO varia por janela de tempo.
 # collect.py chama collect_all() 5× no mesmo run (7/14/30/60/90d), mas duas destas
 # leituras não recebem `periodo` nenhum: o status das campanhas e o mapa de thumbnails
-# dos criativos são idênticos nas cinco. O de criativos ainda pagina até 20 páginas,
+# dos criativos são idênticos nas cinco. O de criativos ainda pagina até 60 páginas
+# (Plano 261),
 # então era a repetição mais cara.
 # Guarda SÓ sucesso: resultado vazio (falha da API, ou conta sem anúncios) não entra no
 # cache e a janela seguinte tenta de novo — é exatamente o comportamento de hoje.
@@ -174,15 +175,29 @@ def _creatives() -> dict:
     """Mapa ad_id -> thumbnail (chamada de OBJETO, não-insights). Tolerante:
     se falhar, devolve {} e os criativos aparecem com placeholder no front."""
     out: dict[str, str] = {}
-    data = _get(f"act_{_ACCT}/ads",
-                {"fields": "id,name,creative{thumbnail_url,image_url,video_id}", "limit": 200})
+    # Plano 261: 03/09/2026 a Meta passou a recusar `limit=200` com `creative{}`
+    # aninhado ('Please reduce the amount of data') — 0 thumbnails em produção por
+    # dias, em silêncio (tolerante por desenho).
+    data = {}
+    for limite in (50, 20):
+        data = _get(f"act_{_ACCT}/ads",
+                    {"fields": "id,name,creative{thumbnail_url,image_url,video_id}",
+                     "limit": limite})
+        erro = data.get("error")
+        if not erro:
+            break
+        mensagem = str(erro.get("message") or "")
+        if "reduce the amount" in mensagem.lower():
+            continue
+        print(f"  [ads] criativos indisponíveis: {mensagem}", file=sys.stderr)
+        return out
     if data.get("error"):
         print(f"  [ads] criativos indisponíveis: {data['error'].get('message')}", file=sys.stderr)
         return out
     rows = list(data.get("data", []))
     nxt = (data.get("paging") or {}).get("next")
     guard = 0
-    while nxt and guard < 20:
+    while nxt and guard < 60:
         try:
             r = requests.get(nxt, timeout=_TIMEOUT).json()
         except Exception as exc:
@@ -245,7 +260,7 @@ def collect_all(date_preset: str = "last_30d") -> dict:
     ads_rows = _safe({**periodo, "level": "ad",
                       "fields": _AD_FIELDS, "limit": 200})
     # Thumbnails dos criativos (chamada de objeto separada, tolerante).
-    # Plano 243: idem — mesmo mapa nas 5 janelas, e esta é a que pagina até 20 páginas.
+    # Plano 243/261: idem — mesmo mapa nas 5 janelas, e esta é a que pagina até 60 páginas.
     thumbs = _creatives_por_run()
 
     ov = overview[0] if overview else {}
