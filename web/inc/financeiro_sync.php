@@ -30,13 +30,11 @@ function _fin_sync_upsert(PDO $pdo,array $l,string $visto):void{
     visto_em=excluded.visto_em,atualizado_em=excluded.atualizado_em")->execute($vals);
 }
 
-/* Plano 254 — nomes dos contatos em LOTE: 1 chamada GET /contatos?idsContatos[]=… resolve até
-   100 ids (provado contra o Bling real em 31/08/2026: pedir 3 ids devolveu os 2 vivos com nome;
-   o filtro é honrado e contato apagado só não volta). Antes disso, o cache local bling_contatos
-   resolve sem rede. Vale para pagar (a lista vem sem nome) e receber (só os NULL). Id que o
-   Bling não devolveu grava '' para não ficar pendente para sempre — a tela mostra "—". A guarda
-   $acertou protege do caso em que o Bling ignorasse o filtro (resposta sem NENHUM id pedido):
-   aí não gravamos '' em nada, e a rodada seguinte tenta de novo. */
+/* Plano 262: contato EXCLUÍDO no Bling (`situacao:'E'`) não vem no lote
+   `idsContatos[]` mas vem no GET individual — produção ficou 2 dias com o `pagar` em
+   `parcial` por uma única conta ('Parte de Pro-labore', 03/09/2026). O lote continua
+   sendo o caminho normal; o individual só cobre o que o lote omitiu. `$rows` não vazio sem
+   nenhum id pedido = filtro ignorado → não grava nada. */
 function _fin_sync_nomes(PDO $pdo,string $tipo,string $de,string $ate,callable $sobra):void{
   $agora=date('c');
   $pdo->prepare("UPDATE bling_contas SET contato_nome=(SELECT nome FROM bling_contatos b WHERE b.id=bling_contas.contato_id),atualizado_em=? WHERE tipo=? AND vencimento BETWEEN ? AND ? AND contato_nome IS NULL AND contato_id IN (SELECT id FROM bling_contatos WHERE TRIM(nome)<>'')")->execute([$agora,$tipo,$de,$ate]);
@@ -49,9 +47,18 @@ function _fin_sync_nomes(PDO $pdo,string $tipo,string $de,string $ate,callable $
     if($rows===null)return;   // rede/5xx/429 repetido: fica para a próxima rodada
     $nomes=[];foreach($rows as $r){$id=(int)($r['id']??0);$nome=trim((string)($r['nome']??''));if($id>0&&$nome!=='')$nomes[$id]=$nome;}
     $acertou=false;foreach($ids as $id)if(isset($nomes[$id])){$acertou=true;break;}
-    if(!$acertou)return;
-    foreach($nomes as $id=>$nome)$up->execute([$id,$nome,$agora]);
-    foreach($ids as $id)$set->execute([$nomes[$id]??'',$agora,$tipo,$id]);
+    if(!$acertou&&$rows)return;
+    $rede=false;
+    foreach($ids as $id){
+      if(isset($nomes[$id])||$sobra()<=2)continue;
+      $d=bling_get("/contatos/$id",[],10);   // Plano 262: excluído não vem no lote, mas vem no GET individual
+      if(is_array($d))$nomes[$id]=trim((string)($d['nome']??''));   // veio (com ou sem nome): '' também fecha a pendência
+      elseif(bling_ultimo_status()===404)$nomes[$id]='';   // sumiu de vez: não fica pendente para sempre
+      else{$rede=true;break;}   // rede/5xx/429: fica para a próxima rodada
+    }
+    foreach($nomes as $id=>$nome)if($nome!=='')$up->execute([$id,$nome,$agora]);
+    foreach($nomes as $id=>$nome)$set->execute([$nome,$agora,$tipo,$id]);
+    if($rede)return;   // não repete o lote contra a mesma rede caída dentro da rodada
   }
 }
 
