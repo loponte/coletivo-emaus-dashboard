@@ -92,26 +92,28 @@ curl -s -b "PAINELSID=t263" "http://127.0.0.1:$PORT/ficha.php" \
   | sed 's|<head>|<head><base href="http://127.0.0.1:'"$PORT"'/">|' \
   | php -r '$h=stream_get_contents(STDIN); echo str_replace("</body>", $argv[1]."</body>", $h);' "$MEDIDA" > "$HTML"
 grep -q 'print-root' "$HTML" || { echo "FALHOU: captura autenticada nao contem print-root (caiu no login?)"; exit 1; }
+# a mesma pagina com "Largura cheia" escolhida (localStorage gravado ANTES do app-ficha.js ler)
+sed 's|<script src="app-ficha.js">|<script>try{localStorage.setItem("ficha:fit","0")}catch(_){}</script><script src="app-ficha.js">|' "$HTML" > "$W/serve/ficha-largo.html"
 
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT2" -t "$W/serve" > "$W/srv2.log" 2>&1 &
 SRV2_PID=$!
 sleep 1
 
-medir() { # largura altura -> imprime chave=valor
-  local wh="$1x$2"
+medir() { # largura altura [arquivo] -> imprime chave=valor
+  local wh="$1x$2" pg="${3:-ficha}"
   # --window-size NAO e o viewport (o headless novo desconta ~87px de chrome e nao abre
   # janela abaixo de 500px). Um <iframe> do tamanho exato e: innerWidth/innerHeight e 100vh
   # la dentro sao os pedidos. O script de medida escreve no documento pai.
-  printf '<!doctype html><body style="margin:0;background:#888"><iframe src="ficha.html" width="%s" height="%s" style="border:0;display:block"></iframe></body>' "$1" "$2" > "$W/serve/wrap-$wh.html"
+  printf '<!doctype html><body style="margin:0;background:#888"><iframe src="%s.html" width="%s" height="%s" style="border:0;display:block"></iframe></body>' "$pg" "$1" "$2" > "$W/serve/wrap-$pg-$wh.html"
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --window-size=1400,1000 \
-    --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:$PORT2/wrap-$wh.html" 2>/dev/null > "$W/dom-$wh.html" || true
+    --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:$PORT2/wrap-$pg-$wh.html" 2>/dev/null > "$W/dom-$pg-$wh.html" || true
   if [ -n "${SHOTS_DIR:-}" ]; then
     mkdir -p "$SHOTS_DIR"
     "$CHROME" --headless=new --disable-gpu --hide-scrollbars --window-size="$(( $1 + 20 )),$(( $2 + 100 ))" \
-      --virtual-time-budget=6000 --screenshot="$SHOTS_DIR/ficha-$wh.png" "http://127.0.0.1:$PORT2/wrap-$wh.html" >/dev/null 2>&1 || true
+      --virtual-time-budget=6000 --screenshot="$SHOTS_DIR/$pg-$wh.png" "http://127.0.0.1:$PORT2/wrap-$pg-$wh.html" >/dev/null 2>&1 || true
   fi
   php -r '$d=file_get_contents($argv[1]); if(!preg_match("#<pre id=\"medidas\">(.*?)</pre>#s",$d,$m)){echo "sem_medidas=1\n";exit;}
-    foreach(json_decode(html_entity_decode($m[1]),true) as $k=>$v) echo "$k=".(is_bool($v)?($v?"sim":"nao"):$v)."\n";' "$W/dom-$wh.html"
+    foreach(json_decode(html_entity_decode($m[1]),true) as $k=>$v) echo "$k=".(is_bool($v)?($v?"sim":"nao"):$v)."\n";' "$W/dom-$pg-$wh.html"
 }
 
 echo "== 1280x700 (Mac 1280x800, janela maximizada)"
@@ -128,6 +130,13 @@ check "preview abre em 'Caber na tela'" "$(v "$W/m1.txt" pane_fit)" "sim"
 check "folha inteira dentro da tela" "$(v "$W/m1.txt" sheet_cabe)" "sim"
 check "painel da folha nao precisa rolar no modo fit" "$(v "$W/m1.txt" pane_sem_rolagem)" "sim"
 check "folha com pelo menos 340px de largura" "$([ "$(v "$W/m1.txt" sheet_w)" -ge 340 ] && echo sim || echo nao)" "sim"
+
+echo "== 1280x700, modo 'Largura cheia' (escolha gravada no navegador)"
+medir 1280 700 ficha-largo > "$W/m3.txt"; cat "$W/m3.txt" | tr '\n' ' '; echo
+check "preview respeita a escolha 'Largura cheia'" "$(v "$W/m3.txt" pane_fit)" "nao"
+check "folha ocupa a coluna (>= 600px)" "$([ "$(v "$W/m3.txt" sheet_w)" -ge 600 ] && echo sim || echo nao)" "sim"
+check "painel rola por dentro ate o pe (scrollH > clientH)" "$(v "$W/m3.txt" pane_sem_rolagem)" "nao"
+check "#btn-save continua visivel" "$(v "$W/m3.txt" save_visivel)" "sim"
 
 echo "== 390x844 (telefone)"
 medir 390 844 > "$W/m2.txt"; cat "$W/m2.txt" | tr '\n' ' '; echo
