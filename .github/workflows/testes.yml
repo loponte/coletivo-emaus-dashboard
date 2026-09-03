@@ -43,7 +43,7 @@ jobs:
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Rodar os 20 testes (uv run, um a um, sem parar no primeiro erro)
+      - name: Rodar os 21 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
         run: |
           set -euo pipefail
@@ -59,8 +59,10 @@ jobs:
           # follows/dia). A trava funcionou como projetado: o merge do plano
           # passou vermelho aqui até este número ser conferido à mão.
           # 19 -> 20 no Plano 243 (test_ads_cache_por_run.py, cache de processo do ads_api).
-          if [ "$count" -ne 20 ]; then
-            echo "::error::esperava exatamente 20 arquivos de teste (test_*.py), achou $count"
+          # 20 -> 21 em 2026-09-02 (test_bling_backfill_balcao.py, o backfill do Bling
+          # tem de varrer venda de balcão sem vendedor atribuído).
+          if [ "$count" -ne 21 ]; then
+            echo "::error::esperava exatamente 21 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 

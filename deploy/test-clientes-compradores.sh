@@ -51,7 +51,14 @@ INSERT INTO clientes (id,nome,email,tipo,cidade,estado,data_criacao,origem) VALU
  (104,'ANTONIO MORAIS MACHADO DIAS','interno104@exemplo.test','PF','Cidade Teste','TT','2026-01-04T09:00:00','bling'),
  (105,'Cibele Santiago de Aquino Dias','interno105@exemplo.test','PF','Cidade Teste','TT','2026-01-05T09:00:00','seed'),
  (106,'cibele santiago de aquino dias','interno106@exemplo.test','PF','Cidade Teste','TT','2026-01-06T09:00:00','bling'),
- (107,'Maria Auxiliadora Felzemburg Castelar','interno107@exemplo.test','PF','Cidade Teste','TT','2026-01-07T09:00:00','bling');
+ (107,'Maria Auxiliadora Felzemburg Castelar','interno107@exemplo.test','PF','Cidade Teste','TT','2026-01-07T09:00:00','bling'),
+ -- 2026-09-02: comprador com nome NULL. O esqueleto que o webhook magro do Bling cria
+ -- pode ficar sem nome (aconteceu com 2 pedidos reais de agosto/2026, R$ 632,27), e em
+ -- SQL "NULL NOT IN lista" vale NULL, não TRUE: sem COALESCE no predicado dos internos
+ -- ele some da aba inteira em silêncio. Cidade/UF PRÓPRIAS para não mexer no bloco
+ -- locais. Sem crase nem cifrão neste comentário: o heredoc SQL abaixo é expandido pelo
+ -- shell, e crase aqui vira substituição de comando.
+ (108,NULL,'c108@exemplo.test','PF','Cidade Sem Nome','ZZ','2026-01-08T09:00:00','bling');
 
 INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,origem,cidade,estado,updated_at) VALUES
  ('P102',102,date('now','-200 days')||'T10:00:00','Pedido Cancelado',1,100,'site','Cidade Teste','TT',datetime('now')),
@@ -59,7 +66,8 @@ INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_tot
  ('P104',104,date('now','-200 days')||'T10:00:00','Atendido',0,300,'bling','Cidade Teste','TT',datetime('now')),
  ('P106',106,date('now','-200 days')||'T10:00:00','Atendido',0,400,'bling','Cidade Teste','TT',datetime('now')),
  ('P107',107,date('now','-200 days')||'T10:00:00','Atendido',0,500,'bling','Cidade Teste','TT',datetime('now')),
- ('P107s',107,date('now','-100 days')||'T10:00:00','Pedido Entregue',0,50,'site','Cidade Teste','TT',datetime('now'));
+ ('P107s',107,date('now','-100 days')||'T10:00:00','Pedido Entregue',0,50,'site','Cidade Teste','TT',datetime('now')),
+ ('P108',108,date('now','-5 days')||'T10:00:00','Atendido',0,77,'bling','Cidade Sem Nome','ZZ',datetime('now'));
 
 INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES
  ('P102','SKU-102','Produto Sintético',1),
@@ -67,7 +75,8 @@ INSERT INTO pedido_itens (pedido_numero,sku,nome_produto,quantidade) VALUES
  ('P104','SKU-104','Produto Sintético',1),
  ('P106','SKU-106','Produto Sintético',1),
  ('P107','SKU-107','Produto Sintético',1),
- ('P107s','SKU-107','Produto Sintético',1);
+ ('P107s','SKU-107','Produto Sintético',1),
+ ('P108','SKU-108','Produto Sintético',1);
 SQL
 
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
@@ -86,18 +95,21 @@ total_of() { python3 -c "import json; print(json.load(open('$1'))['total'])"; }
 J_MAIN="$W/principal.json"; get 'recorte=lista&per=200' "$J_MAIN"
 # Plano 249 deixava os internos 104/106 na lista geral; o Plano 253 (operador, 31/08, com
 # prints) tirou os três nomes de TODA a aba — inclusive a 107, que tem pedido do site.
-check 'principal: só quem comprou e não é interno -> [103] (Plano 253)' "$(ids_of "$J_MAIN")" '[103]'
-check 'principal: total sem filtro = 1' "$(total_of "$J_MAIN")" '1'
+check 'principal: só quem comprou e não é interno -> [103, 108] (Plano 253)' "$(ids_of "$J_MAIN")" '[103, 108]'
+check 'principal: total sem filtro = 2' "$(total_of "$J_MAIN")" '2'
+# Sem nome NÃO é o mesmo que ser dono: `UPPER(TRIM(NULL)) NOT IN (...)` devolve NULL e
+# derrubava a linha inteira. Este check falha se o COALESCE sair de clientes_nao_internos_sql().
+check 'principal: comprador SEM NOME (108) aparece' "$(grep -c '"cliente_id":108' "$J_MAIN" || true)" '1'
 check 'principal: 101 e 102 ficam fora' "$(python3 -c "import json; ids=[r['cliente_id'] for r in json.load(open('$J_MAIN'))['rows']]; print(1 if 101 not in ids and 102 not in ids else 0)")" '1'
 check 'principal: 105 (interna sem compra) fica fora' "$(grep -c '"cliente_id":105' "$J_MAIN" || true)" '0'
-check 'principal: totais.receita = 200 (só o 103; os R$ 300/400/500/50 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_MAIN'))['totais']['receita']))")" '200.0'
+check 'principal: totais.receita = 277 (103 + o sem-nome 108; os R$ 300/400/500/50 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_MAIN'))['totais']['receita']))")" '277.0'
 
 # Plano 249: com Vendas OFF ligado, os pedidos dos internos não contam (só 104/106/107 têm
 # pedido bling; o 103 é do site). Plano 253: `canal=site` mostra só o site — e a 107, que
 # comprou no site, continua fora por ser interna.
 J_OFF="$W/principal_off.json"; get 'recorte=lista&canal=off&per=200' "$J_OFF"
-check 'principal canal=off: internos 104/106/107 ficam fora (Planos 249/253)' "$(ids_of "$J_OFF")" '[]'
-check 'principal canal=off: totais.receita = 0 (os R$ 300/400/500 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_OFF'))['totais']['receita']))")" '0.0'
+check 'principal canal=off: internos 104/106/107 ficam fora, o sem-nome 108 fica (Planos 249/253)' "$(ids_of "$J_OFF")" '[108]'
+check 'principal canal=off: totais.receita = 77 (só o sem-nome; os R$ 300/400/500 dos internos nao entram)' "$(python3 -c "import json; print(float(json.load(open('$J_OFF'))['totais']['receita']))")" '77.0'
 J_SITE="$W/principal_site.json"; get 'recorte=lista&canal=site&per=200' "$J_SITE"
 check 'principal canal=site: só o 103 (a 107 comprou no site, mas é interna — Plano 253)' "$(ids_of "$J_SITE")" '[103]'
 

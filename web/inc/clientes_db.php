@@ -48,9 +48,17 @@ const CLIENTES_INTERNOS_NOMES = ['ANTONIO MORAIS MACHADO DIAS', 'CIBELE SANTIAGO
 function _clientes_internos_lista_sql(): string {
   return implode(',', array_map(fn($n) => "'" . str_replace("'", "''", $n) . "'", CLIENTES_INTERNOS_NOMES));
 }
-/** predicado SQL "não é interno" para a tabela/alias dado (coluna `nome`) */
+/** predicado SQL "não é interno" para a tabela/alias dado (coluna `nome`)
+ *
+ * COALESCE obrigatório: em SQL, `NULL NOT IN (...)` é NULL, não TRUE — cliente sem nome
+ * reprova no predicado e SOME da tela inteira, em silêncio. Medido no banco de produção
+ * em 2026-09-02: os pedidos B64499 (R$ 334,00) e B64511 (R$ 298,27) desapareciam da
+ * receita de Clientes & Vendas porque o esqueleto criado pelo webhook magro do Bling
+ * ficou com `nome` NULL (o Bling tem os nomes; a autocura marcou detalhe_ok=1 sem
+ * gravá-los). R$ 632,27 fora do card sem aparecer em nenhum outro lugar.
+ * Sem nome não é o mesmo que ser dono — quem não tem nome NÃO é interno. */
 function clientes_nao_internos_sql(string $alias): string {
-  return "UPPER(TRIM($alias.nome)) NOT IN (" . _clientes_internos_lista_sql() . ")";
+  return "UPPER(TRIM(COALESCE($alias.nome, ''))) NOT IN (" . _clientes_internos_lista_sql() . ")";
 }
 /** predicado SQL "pedido não é de interno" para o alias de `pedidos` (coluna `cliente_id`) — Plano 249 */
 function pedido_nao_interno_sql(string $alias): string {

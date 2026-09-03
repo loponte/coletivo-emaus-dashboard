@@ -183,13 +183,20 @@ def get_vendedores() -> list[dict]:
     return out
 
 
-def paginar_pedidos_vendas(*, id_vendedor: int, data_inicial: str | None = None,
+def paginar_pedidos_vendas(*, id_vendedor: int | None = None, data_inicial: str | None = None,
                             data_final: str | None = None, limite: int = 100):
-    """Itera o RESUMO dos pedidos de venda de UM vendedor (sem itens — o detalhe vem
-    de get_pedido_venda_detalhe). `data_inicial`/`data_final`: 'YYYY-MM-DD' ou None."""
+    """Itera o RESUMO dos pedidos de venda (sem itens — o detalhe vem de
+    get_pedido_venda_detalhe). `data_inicial`/`data_final`: 'YYYY-MM-DD' ou None.
+
+    `id_vendedor=None` (default desde 2026-09-02) NÃO manda `idVendedor` e traz TODO
+    pedido do período. Venda de balcão pode sair sem vendedor atribuído (`vendedor.id`
+    = 0): medido na conta real, 18 pedidos de agosto/2026 estão assim. Filtrar por
+    vendedor no backfill deixava esses de fora para sempre — ver bling_backfill."""
     pagina = 1
     while True:
-        params = {"pagina": pagina, "limite": limite, "idVendedor": id_vendedor}
+        params = {"pagina": pagina, "limite": limite}
+        if id_vendedor is not None:
+            params["idVendedor"] = id_vendedor
         if data_inicial:
             params["dataInicial"] = data_inicial
         if data_final:
