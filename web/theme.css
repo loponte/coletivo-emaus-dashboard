@@ -13,6 +13,7 @@
    900 = canvas … 500 = tinta mais forte. */
 
 :root {
+  --hdr-h: 5rem;
   --bg: #f4f6fc;                       /* canvas: branco com um frio lavanda, para o card branco subir */
   --surface: #ffffff;
   --scroll: #d5d9ea;
@@ -60,9 +61,12 @@ body { min-height: 100vh; background: var(--bg); color: #14122b; }
 /* header + sidebar são uma superfície contínua: sem sombra, só a hairline que os
    separa do conteúdo (mesma intenção da regra antiga que zerava o rim deles). */
 header.lg-strong { box-shadow: none; border: 0; border-bottom: 1px solid var(--hairline); }
-aside.lg-strong:not(#drawer-panel) { box-shadow: none; border: 0; border-right: 1px solid var(--hairline); }
+/* Plano 263: com Páginas + ações + lista, a sidebar passava dos 710px úteis de um
+   Mac 1280×800 e o que ficava embaixo era inalcançável — o aside é h-screen sticky
+   sem rolagem própria. */
+aside.lg-strong:not(#drawer-panel) { box-shadow: none; border: 0; border-right: 1px solid var(--hairline); overflow-y:auto; }
 /* O drawer mobile mantém sombra — ele flutua sobre o conteúdo. */
-#drawer-panel { box-shadow: 0 24px 60px -20px rgba(20,18,43,.35); }
+#drawer-panel { box-shadow: 0 24px 60px -20px rgba(20,18,43,.35); overflow-y:auto; }
 
 .glass { transition: box-shadow .2s ease, background .2s ease; }
 /* o translateY(-1px) do tema escuro saiu: sobre fundo claro ele lê como
@@ -151,6 +155,21 @@ input::placeholder, textarea::placeholder { color: #9aa0ba !important; }
 
 /* ===== Drawer mobile ===== */
 #drawer.hidden { display: none; }
+
+/* Plano 263 — faixa compacta: sidebar visível (≥1024) em tela pequena (≤1440 de
+   largura). Tudo que é rem encolhe ~6% de uma vez (html 15px); o que pesa de verdade
+   leva corte explícito: sidebar 256→208, header 80→64, cards p-5→p-4, gutter px-8→px-5.
+   A folha da ficha usa cqh/cqw e NÃO encolhe — é o que o operador quer ler. Os
+   !important seguem o padrão do bloco "Retinte" acima: utilitário do Tailwind perde
+   para regra sem ele. */
+@media (min-width: 1024px) and (max-width: 1440px) {
+  html { font-size: 15px; }
+  :root { --hdr-h: 64px; }   /* em px: 4rem com html 15px daria 60, e o sticky do preview usa o mesmo token */
+  aside.lg-strong:not(#drawer-panel) { width: 208px !important; }
+  header.lg-strong .lg\:h-20 { height: var(--hdr-h) !important; }
+  .card.p-5, .lg.p-5, .glass.p-5 { padding: 1rem !important; }
+  .sm\:px-8 { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
+}
 
 @media (max-width: 640px) {
   .glass:hover { box-shadow: var(--card-shadow); }   /* no toque, hover gruda: não anima */

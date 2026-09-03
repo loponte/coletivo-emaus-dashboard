@@ -1392,11 +1392,24 @@ function bootFicha() {
   recalcTotals();
   renderSaved();
 
-  $('btn-new')   && $('btn-new').addEventListener('click', () => guardLeave(() => { clearDraft(); newFicha(); }));
+  // Plano 263: ações moram no topo em toda largura; a sidebar ficou só com Páginas + Fichas salvas.
+  ['btn-new', 'btn-new-m'].forEach((id) => $(id) && $(id).addEventListener('click', () => guardLeave(() => { clearDraft(); newFicha(); })));
   $('btn-save')  && $('btn-save').addEventListener('click', saveFicha);
   $('btn-pdf')   && $('btn-pdf').addEventListener('click', exportPDF);
-  $('btn-save-top') && $('btn-save-top').addEventListener('click', saveFicha);
-  $('btn-pdf-top')  && $('btn-pdf-top').addEventListener('click', exportPDF);
+
+  // Plano 263: "Caber na tela" (padrão) × "Largura cheia"; a escolha fica no navegador.
+  const pane = $('preview-pane'), fitBtn = $('btn-fit');
+  const syncFit = () => { const on = pane.classList.contains('fit');
+    $('btn-fit-label').textContent = on ? 'Caber na tela' : 'Largura cheia';
+    fitBtn.querySelector('i,svg').outerHTML = `<i data-lucide="${on ? 'minimize-2' : 'maximize-2'}" class="w-3 h-3"></i>`;
+    lucide.createIcons(); };
+  if (pane && fitBtn) {
+    try { if (localStorage.getItem('ficha:fit') === '0') pane.classList.remove('fit'); } catch (_) {}
+    fitBtn.addEventListener('click', () => { const on = pane.classList.toggle('fit');
+      try { localStorage.setItem('ficha:fit', on ? '1' : '0'); } catch (_) {}
+      syncFit(); });
+    syncFit();
+  }
   $('mode-ficha') && $('mode-ficha').addEventListener('click', () => setMode('ficha'));
   $('mode-prod')  && $('mode-prod').addEventListener('click', () => setMode('prod'));
   loadProd();   // pré-carrega p/ o contador "Produção (N)" aparecer sem precisar trocar de aba
