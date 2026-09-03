@@ -3,7 +3,7 @@
    Mexeu aqui, mudou em todo o painel (páginas, menu e proxy de dados).
 
    Plano 255 (operador, 31/08/2026): os papéis viraram QUATRO + produção —
-     admin    → vê tudo; a Administração (usuários) continua SÓ DO DONO (RECURSOS_SO_DONO);
+     admin    → vê tudo, inclusive a Administração de usuários (Plano 260);
      gestor   → vê e mexe em tudo, MENOS usuários;
      vendedor → Cadastro, Clientes & Vendas e a página Vendas;
      midia    → somente o Tráfego (Orgânico + Anúncios);
@@ -47,7 +47,7 @@ const ROLE_LABEL = [
    ("mídia vê Tráfego…"), então uma descrição sem verbo deixa a frase manca. */
 // Plano 258: descrições ajustadas ao pedido do operador sobre o print da Administração.
 const ROLE_DESC = [
-  'admin'    => 'vê e mexe em tudo, e cadastra usuários (só o dono)',
+  'admin'    => 'vê e mexe em tudo, cadastra usuários e muda cargos',
   'gestor'   => 'vê e mexe em tudo, menos usuários',
   'vendedor' => 'cria no Cadastro, vê e mexe em Clientes & Vendas e em Vendas, vê tudo de Produtos',
   'midia'    => 'vê Tráfego, Produtos e Clientes & Vendas — sem receita',
@@ -111,7 +111,7 @@ const ACCESS = [
   'relatorios' => ['admin', 'gestor'],
   'metas'      => ['admin', 'gestor'],
   'studio'   => [],                                // OCULTO (não usado) — some do menu e bloqueia URL
-  'admin'    => ['admin'],                         // + trava do DONO em RECURSOS_SO_DONO, abaixo
+  'admin'    => ['admin'],                         // Plano 260: todo admin; gestor continua fora
 ];
 
 // Plano 252: sub-recursos compartilhados pelas páginas de abas (Gestão/Vendas/Clientes).
@@ -265,20 +265,10 @@ function pode_gestao_ou_vendas(string $role): bool {
       || role_can($role, 'trafego');   // Plano 257: a página do Tráfego×Vendas usa o mesmo app-gestao.js
 }
 
-/* ============ Recursos de DONO (decisão do operador, 2026-08-13) ============
-   A Administração inteira é do dono do painel. Para os demais admins ela some do
-   menu e não abre nem digitando a URL. Plano 255 mantém: "admin adiciona usuários"
-   continua significando O DONO — os outros admins veem tudo, menos esta página.
-
-   Por que não deu para resolver só no ACCESS acima: aquele mapa é papel → recurso, e
-   "dono" não é um papel — é uma IDENTIDADE (o OWNER_EMAIL do painel-config.php). Criar
-   um papel `dono` seria pior: todo papel novo se espalha por ACCESS, GESTAO_SUB,
-   ROLE_LABEL e pela tela de usuários, e ainda daria para atribuí-lo a outra pessoa pela
-   própria Administração — exatamente o que esta regra existe para impedir.
-
-   Então `admin` continua listado em ACCESS (o papel segue sendo pré-requisito) e ganha
-   este segundo portão por identidade. Quem decide de verdade é pode_recurso(), abaixo. */
-const RECURSOS_SO_DONO = ['admin'];
+/* Plano 260 (operador, 03/09/2026): a Administração é de TODO admin — ver,
+   adicionar usuário e mudar cargo; gestor continua fora (ACCESS['admin'] = ['admin']).
+   O portão "só o dono" (13/08/2026 → plano 255) foi revertido no 260. O que sobra
+   do dono: intocável em api/users.php (sempre admin+ativo, não removível). */
 
 /** O e-mail do DONO, do painel-config.php. Vazio = não configurado. */
 function owner_email(): string {
@@ -287,18 +277,16 @@ function owner_email(): string {
 
 function usuario_eh_dono(array $me): bool {
   $owner = owner_email();
-  /* ⚠️ Sem dono configurado, NINGUÉM é dono. O contrário (`'' === ''`) daria verdadeiro
-     para qualquer sessão sem e-mail e abriria a Administração para todos — uma falha de
-     configuração tem de FECHAR a porta, não escancará-la. */
+  /* ⚠️ Sem dono configurado, NINGUÉM é dono. O contrário (`'' === ''`) tomaria qualquer
+     sessão sem e-mail por dono — e api/users.php usa isto para deixar o dono intocável
+     (sempre admin+ativo, não removível). Falha de configuração tem de FECHAR a porta. */
   return $owner !== '' && norm_email((string)($me['email'] ?? '')) === $owner;
 }
 
-/** A pergunta completa: este USUÁRIO (papel + identidade) pode este recurso?
-    Use esta, não role_can(), sempre que houver um $me em mãos — role_can sozinha
-    não enxerga identidade e liberaria a Administração para todo admin. */
+/** Plano 260: pergunta comum de acesso por papel; a assinatura fica estável para os
+    chamadores, sem o antigo portão de identidade exclusivo da Administração. */
 function pode_recurso(array $me, string $resource): bool {
   if (!role_can((string)($me['role'] ?? ''), $resource)) return false;
-  if (in_array($resource, RECURSOS_SO_DONO, true)) return usuario_eh_dono($me);
   return true;
 }
 

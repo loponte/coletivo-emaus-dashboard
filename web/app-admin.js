@@ -1,9 +1,7 @@
 /* app-admin.js — administração de usuários. Carrega após app-shared.js (usa $, applyTheme, currentTheme, bindShellControls). */
 
-/* Decisão do operador (2026-08-13): a Administração inteira é do DONO do painel.
-   Quem não é o dono nem chega a carregar este arquivo — inc/guard.php devolve 403 antes
-   de admin.php renderizar, e api/users.php recusa por conta própria. Por isso aqui não
-   há nenhum tratamento de "admin sem permissão": esse estado não existe nesta tela. */
+/* Plano 260: quem chega aqui é admin (guard); gestor recebe 403 antes de admin.php
+   carregar este arquivo, e api/users.php aplica o mesmo portão por papel. */
 let OWNER = '', ME = '';
 
 async function api(method, body) {
