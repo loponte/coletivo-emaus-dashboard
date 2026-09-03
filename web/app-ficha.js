@@ -1404,7 +1404,7 @@ function bootFicha() {
     fitBtn.querySelector('i,svg').outerHTML = `<i data-lucide="${on ? 'minimize-2' : 'maximize-2'}" class="w-3 h-3"></i>`;
     lucide.createIcons(); };
   if (pane && fitBtn) {
-    try { if (localStorage.getItem('ficha:fit') === '0') pane.classList.remove('fit'); } catch (_) {}
+    try { if (localStorage.getItem('ficha:fit') === '1') pane.classList.add('fit'); } catch (_) {}   // padrão = largura cheia (03/09)
     fitBtn.addEventListener('click', () => { const on = pane.classList.toggle('fit');
       try { localStorage.setItem('ficha:fit', on ? '1' : '0'); } catch (_) {}
       syncFit(); });

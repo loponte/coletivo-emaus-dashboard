@@ -9,8 +9,8 @@
 > mesma página, talvez apenas rolar um pouco o scroll, tem que encaixar bem na tela a
 > pré-visualização e os campos deixar mais organizado.
 
-Decisões do operador (03/09): a folha abre **"Caber na tela"** por padrão, com botão para
-"Largura cheia"; a faixa compacta vale **só até 1440px de largura** (monitor grande segue
+Decisões do operador (03/09): a folha abre **"Largura cheia"** por padrão (revisto após ver
+no ar: em "Caber na tela" o texto ficava com ~8px), com botão para "Caber na tela"; a faixa compacta vale **só até 1440px de largura** (monitor grande segue
 igual).
 
 Executar com Codex; este arquivo é a especificação. Base: `origin/main` = `ec1e837`.

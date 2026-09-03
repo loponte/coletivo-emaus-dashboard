@@ -261,7 +261,7 @@
 
         <!-- ===== PREVIEW A4 ===== -->
         <div class="min-w-0">
-          <div id="preview-pane" class="fit">
+          <div id="preview-pane"><?php /* Largura cheia é o padrão (decisão do operador, 03/09); "Caber na tela" fica na escolha gravada. */ ?>
             <div class="flex items-center justify-between mb-3 no-print">
               <h3 class="font-display font-semibold text-white flex items-center gap-2"><i data-lucide="eye" class="w-4 h-4 text-brand-violet"></i> Pré-visualização</h3>
               <div class="flex items-center gap-2">

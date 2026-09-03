@@ -7,7 +7,8 @@
 #
 # O que prova a 1280x700 (sidebar visivel, faixa compacta):
 #   - #btn-save visivel sem rolar (era o "nem salvar": ficava fora da sidebar sem rolagem)
-#   - a folha (#sheet) inteira dentro da tela no modo "Caber na tela" (padrao)
+#   - padrao = "Largura cheia" (folha ocupa a coluna e rola dentro do painel); com a
+#     escolha "Caber na tela" gravada, a folha inteira cabe na tela sem rolar
 #   - #preview-pane nao precisa rolar no modo fit
 #   - a sidebar tem rolagem propria (overflow-y:auto), 208px; header 64px
 #   - nada vaza na horizontal
@@ -92,8 +93,8 @@ curl -s -b "PAINELSID=t263" "http://127.0.0.1:$PORT/ficha.php" \
   | sed 's|<head>|<head><base href="http://127.0.0.1:'"$PORT"'/">|' \
   | php -r '$h=stream_get_contents(STDIN); echo str_replace("</body>", $argv[1]."</body>", $h);' "$MEDIDA" > "$HTML"
 grep -q 'print-root' "$HTML" || { echo "FALHOU: captura autenticada nao contem print-root (caiu no login?)"; exit 1; }
-# a mesma pagina com "Largura cheia" escolhida (localStorage gravado ANTES do app-ficha.js ler)
-sed 's|<script src="app-ficha.js">|<script>try{localStorage.setItem("ficha:fit","0")}catch(_){}</script><script src="app-ficha.js">|' "$HTML" > "$W/serve/ficha-largo.html"
+# a mesma pagina com "Caber na tela" escolhido (localStorage gravado ANTES do app-ficha.js ler)
+sed 's|<script src="app-ficha.js">|<script>try{localStorage.setItem("ficha:fit","1")}catch(_){}</script><script src="app-ficha.js">|' "$HTML" > "$W/serve/ficha-fit.html"
 
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT2" -t "$W/serve" > "$W/srv2.log" 2>&1 &
 SRV2_PID=$!
@@ -126,16 +127,16 @@ check "#btn-save visivel sem rolar" "$(v "$W/m1.txt" save_visivel)" "sim"
 check "sidebar rola por dentro (overflow-y:auto)" "$(v "$W/m1.txt" aside_overflow)" "auto"
 check "sidebar 208px (faixa compacta)" "$(v "$W/m1.txt" aside_w)" "208"
 check "header 64px (faixa compacta)" "$(v "$W/m1.txt" hdr_h)" "64"
-check "preview abre em 'Caber na tela'" "$(v "$W/m1.txt" pane_fit)" "sim"
-check "folha inteira dentro da tela" "$(v "$W/m1.txt" sheet_cabe)" "sim"
-check "painel da folha nao precisa rolar no modo fit" "$(v "$W/m1.txt" pane_sem_rolagem)" "sim"
-check "folha com pelo menos 340px de largura" "$([ "$(v "$W/m1.txt" sheet_w)" -ge 340 ] && echo sim || echo nao)" "sim"
+check "preview abre em 'Largura cheia' (padrao)" "$(v "$W/m1.txt" pane_fit)" "nao"
+check "folha ocupa a coluna (>= 600px)" "$([ "$(v "$W/m1.txt" sheet_w)" -ge 600 ] && echo sim || echo nao)" "sim"
+check "painel rola por dentro ate o pe (scrollH > clientH)" "$(v "$W/m1.txt" pane_sem_rolagem)" "nao"
 
-echo "== 1280x700, modo 'Largura cheia' (escolha gravada no navegador)"
-medir 1280 700 ficha-largo > "$W/m3.txt"; cat "$W/m3.txt" | tr '\n' ' '; echo
-check "preview respeita a escolha 'Largura cheia'" "$(v "$W/m3.txt" pane_fit)" "nao"
-check "folha ocupa a coluna (>= 600px)" "$([ "$(v "$W/m3.txt" sheet_w)" -ge 600 ] && echo sim || echo nao)" "sim"
-check "painel rola por dentro ate o pe (scrollH > clientH)" "$(v "$W/m3.txt" pane_sem_rolagem)" "nao"
+echo "== 1280x700, modo 'Caber na tela' (escolha gravada no navegador)"
+medir 1280 700 ficha-fit > "$W/m3.txt"; cat "$W/m3.txt" | tr '\n' ' '; echo
+check "preview respeita a escolha 'Caber na tela'" "$(v "$W/m3.txt" pane_fit)" "sim"
+check "folha inteira dentro da tela" "$(v "$W/m3.txt" sheet_cabe)" "sim"
+check "painel da folha nao precisa rolar no modo fit" "$(v "$W/m3.txt" pane_sem_rolagem)" "sim"
+check "folha com pelo menos 340px de largura" "$([ "$(v "$W/m3.txt" sheet_w)" -ge 340 ] && echo sim || echo nao)" "sim"
 check "#btn-save continua visivel" "$(v "$W/m3.txt" save_visivel)" "sim"
 
 echo "== 390x844 (telefone)"
