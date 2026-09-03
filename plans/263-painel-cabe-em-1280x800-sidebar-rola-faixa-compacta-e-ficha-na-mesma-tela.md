@@ -238,4 +238,9 @@ Ficha com hamburger + status + modo + Salvar + PDF + chip + Painel sem quebrar l
 
 ## Status
 
-TODO
+FEITO ✅ (03/09/2026, PR #119). Executado pelo Codex no worktree `exec-263`; calibração final
+medida fora do sandbox (o Chrome não roda dentro dele): `--hdr-h` em **px** (4rem com html
+15px dava 60) e reserva de **8rem** (94px medidos de cabeçalho+padding+legenda).
+Harness `deploy/test-ficha-cabe-1280.sh` 21/21: a 1280×700 a folha fica com 365px no modo
+"Caber na tela" (texto menor ≈ 8,2px) e 680px em "Largura cheia" (rola dentro do painel);
+a 390×844 Salvar/PDF no header e "Nova ficha" no drawer. `test-ficha-uma-pagina.sh` 3/3.

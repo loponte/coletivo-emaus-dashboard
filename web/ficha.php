@@ -28,9 +28,9 @@
            `--hairline`), então o fallback escuro era o que valia sempre.
          - `.brand-btn.active` etc. pintavam `color:#fff` sobre um fundo
            levemente tingido — no claro isso é branco sobre quase-branco. */
-    .lbl{ display:block; font-size:11px; font-weight:600; color:#6b7192; margin-bottom:4px; letter-spacing:.01em; }
+    .lbl{ display:block; font-size:11px; font-weight:600; color:#6b7192; margin-bottom:2px; letter-spacing:.01em; }
     .inp{ width:100%; background:#fff; border:1px solid var(--hairline);
-          border-radius:10px; padding:8px 10px; font-size:14px; color:#14122b; outline:none; transition:border-color .15s,background .15s; }
+          border-radius:10px; padding:6px 9px; font-size:13px; color:#14122b; outline:none; transition:border-color .15s,background .15s; }
     .inp:focus{ border-color:#5b4be0; background:rgba(91,75,224,.04); }
     .chk{ display:inline-flex; align-items:center; gap:7px; font-size:13px; color:#14122b; cursor:pointer; user-select:none; }
     .chk input{ width:16px; height:16px; accent-color:#5b4be0; cursor:pointer; }
@@ -45,13 +45,23 @@
     /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
     .brand-btn.active, .prio-btn.active{ background:rgba(91,75,224,.12); color:#5b4be0; border-color:#5b4be0; font-weight:600; }
     .modelo-btn.active{ background:rgba(4,120,87,.12); color:#047857; border-color:#047857; font-weight:600; }
-    .cor-swatch{ width:34px; height:34px; padding:0; border:1px solid var(--hairline);
+    .cor-swatch{ width:28px; height:28px; padding:0; border:1px solid var(--hairline);
       border-radius:50%; background:transparent; cursor:pointer; }
     .cor-swatch::-webkit-color-swatch-wrapper{ padding:0; }
     .cor-swatch::-webkit-color-swatch{ border:none; border-radius:50%; }
     .cor-swatch::-moz-color-swatch{ border:none; border-radius:50%; }
 
-    /* esconder a folha do fluxo em telas pequenas? não — empilha. */
+    /* Plano 263 — a folha na mesma tela. #preview-pane é sticky com a altura que sobra
+       abaixo do header e rola por dentro; `.fit` limita a largura da folha ao que cabe
+       na altura (altura = largura × 3508/2480 → largura = altura × 0,7069). Só a partir
+       de lg: no telefone o painel empilha e rola com a página, como antes. */
+    #print-root{ max-width:760px; margin:0 auto; }
+    @media (min-width:1024px){
+      #preview-pane{ position:sticky; top:calc(var(--hdr-h) + .75rem);
+                     max-height:calc(100vh - var(--hdr-h) - 1.5rem); overflow-y:auto; }
+      #preview-pane.fit #print-root{ max-width:min(760px, calc((100vh - var(--hdr-h) - 8rem) * 0.7069)); }
+    }
+
     @media print{
       @page{ size:A4 portrait; margin:0; }
       html,body{ background:#fff !important; }
@@ -67,6 +77,7 @@
          Na impressão esses cards são só embalagem (o conteúdo deles é no-print),
          então tirá-los do jogo devolve a página como bloco de contenção. */
       .lg, .lg-strong, .lg-solid, .card, .glass{ position:static !important; }
+      #preview-pane{ position:static !important; max-height:none !important; overflow:visible !important; }
       #print-root{ position:absolute; left:0; top:0; margin:0; padding:0; width:210mm; max-width:none !important; }
       .ficha-sheet{ width:210mm; height:297mm; aspect-ratio:auto; border-radius:0; box-shadow:none; }
       .ov-img .ph{ display:none !important; }     /* sem moldura tracejada no PDF */
@@ -89,13 +100,6 @@
       <div class="px-3 pt-4 pb-2">
         <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
         <nav class="space-y-1 text-sm" id="topnav"></nav>
-      </div>
-      <div class="mx-5 my-1 border-t border-line"></div>
-      <p class="px-6 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Ações</p>
-      <div class="px-3 space-y-2">
-        <button id="btn-new" class="w-full glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white flex items-center gap-2"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Nova ficha</button>
-        <button id="btn-save" class="w-full rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i> Salvar ficha</button>
-        <button id="btn-pdf" class="w-full rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet flex items-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i> Exportar PDF</button>
       </div>
       <p class="px-6 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
       <nav class="flex-1 overflow-y-auto px-3 space-y-1 text-sm" id="saved-list"></nav>
@@ -133,9 +137,9 @@
               <button id="mode-prod"  class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400 whitespace-nowrap"><span class="sm:hidden">Prod.</span><span class="hidden sm:inline">Produção</span> <span id="mode-prod-count" class="opacity-70"></span></button>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
-              <!-- ações compactas (mobile/topbar) -->
-              <button id="btn-pdf-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Exportar PDF"><i data-lucide="printer" class="w-5 h-5"></i></button>
-              <button id="btn-save-top" class="lg:hidden glass rounded-xl p-2 text-slate-300 hover:text-white" title="Salvar"><i data-lucide="save" class="w-5 h-5"></i></button>
+              <button id="btn-new" class="hidden sm:inline-flex glass rounded-xl px-2.5 py-2 text-sm text-slate-300 hover:text-white items-center gap-1.5 shrink-0" title="Nova ficha"><i data-lucide="file-plus-2" class="w-4 h-4"></i><span class="hidden md:inline">Nova</span></button>
+              <button id="btn-save" class="inline-flex rounded-xl px-2.5 sm:px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue items-center gap-1.5 shrink-0" title="Salvar ficha"><i data-lucide="save" class="w-4 h-4"></i><span class="hidden md:inline">Salvar</span></button>
+              <button id="btn-pdf" class="inline-flex rounded-xl px-2.5 sm:px-3 py-2 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet items-center gap-1.5 shrink-0" title="Exportar PDF"><i data-lucide="printer" class="w-4 h-4"></i><span class="hidden md:inline">PDF</span></button>
               <?= user_chip($me) ?>
               <a href="<?= h(default_page_for($me['role'])) ?>" id="logout-btn" class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0" title="Voltar ao painel"><i data-lucide="arrow-left" class="w-4 h-4"></i><span class="hidden md:inline">Painel</span></a>
             </div>
@@ -143,44 +147,35 @@
         </div>
       </header>
 
-      <div id="ficha-pane" class="px-4 sm:px-8 py-6 grid grid-cols-1 xl:grid-cols-[minmax(360px,440px)_1fr] gap-6 max-w-[1600px] mx-auto items-start">
+      <div id="ficha-pane" class="px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[360px_1fr] gap-4 max-w-[1600px] mx-auto items-start">
 
         <!-- ===== FORMULÁRIO ===== -->
-        <div class="space-y-4 no-print" id="form-pane">
-          <!-- Prioridade -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="flag" class="w-4 h-4 text-brand-red"></i> Prioridade</h3>
-            <div class="grid grid-cols-3 gap-2" id="prio-group">
-              <button type="button" data-prio="1" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">🔴 Urgente</button>
-              <button type="button" data-prio="2" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">🟠 Alta</button>
-              <button type="button" data-prio="3" class="prio-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">⚪ Normal</button>
+        <div class="space-y-3 no-print" id="form-pane">
+          <!-- Plano 263: nove cards compactados em cinco sem mudar os seletores do JS. -->
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="flag" class="w-4 h-4 text-brand-red"></i> Prioridade e marca</h3>
+            <div>
+              <span class="lbl">Prioridade</span>
+              <div class="grid grid-cols-3 gap-1.5" id="prio-group">
+                <button type="button" data-prio="1" class="prio-btn glass rounded-xl px-2 py-1.5 text-xs text-slate-300 hover:text-white">🔴 Urgente</button>
+                <button type="button" data-prio="2" class="prio-btn glass rounded-xl px-2 py-1.5 text-xs text-slate-300 hover:text-white">🟠 Alta</button>
+                <button type="button" data-prio="3" class="prio-btn glass rounded-xl px-2 py-1.5 text-xs text-slate-300 hover:text-white">⚪ Normal</button>
+              </div>
+              <span class="lbl mt-2">Marca</span>
+              <div class="grid grid-cols-2 gap-1.5" id="brand-group">
+                <button type="button" data-brand="emaus" class="brand-btn glass rounded-xl px-2 py-1.5 text-xs text-slate-300 hover:text-white">Emaús</button>
+                <button type="button" data-brand="walk" class="brand-btn glass rounded-xl px-2 py-1.5 text-xs text-slate-300 hover:text-white">Walk</button>
+              </div>
             </div>
           </div>
 
-          <!-- Marca -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="bookmark-check" class="w-4 h-4 text-brand-blue"></i> Marca</h3>
-            <div class="grid grid-cols-2 gap-2" id="brand-group">
-              <button type="button" data-brand="emaus" class="brand-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">Emaús</button>
-              <button type="button" data-brand="walk"  class="brand-btn glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white">Walk</button>
-            </div>
-          </div>
-
-          <!-- Cabeçalho -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i> Cabeçalho</h3>
-            <div class="grid grid-cols-2 gap-3">
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="tag" class="w-4 h-4 text-brand-blue"></i> Cabeçalho e produto</h3>
+            <div class="grid grid-cols-2 gap-2">
               <label class="block col-span-2"><span class="lbl">Referência</span><input data-bind="ref" class="inp" placeholder="ex.: WK-0427" /></label>
               <label class="block col-span-2"><span class="lbl">Cliente</span><input data-bind="cliente" class="inp" /></label>
               <label class="block"><span class="lbl">Nome da camiseta</span><input data-bind="nome" class="inp" /></label>
               <label class="block"><span class="lbl">Data</span><input data-bind="data" type="date" class="inp" /></label>
-            </div>
-          </div>
-
-          <!-- Produto -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="shirt" class="w-4 h-4 text-brand-cyan"></i> Produto</h3>
-            <div class="grid grid-cols-2 gap-3">
               <label class="block"><span class="lbl">Modelagem</span>
                 <input data-bind="modelagem" list="modelagem-opts" class="inp" placeholder="escolha ou digite" />
                 <datalist id="modelagem-opts">
@@ -199,10 +194,9 @@
             </div>
           </div>
 
-          <!-- Tipo de etiqueta -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4 text-brand-amber"></i> Tipo de etiqueta</h3>
-            <div class="grid grid-cols-3 gap-2" id="etq-group">
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4 text-brand-amber"></i> Etiqueta e produção</h3>
+            <div class="grid grid-cols-3 gap-1.5" id="etq-group">
               <label class="chk"><input type="checkbox" data-check="morder"><span>morder</span></label>
               <label class="chk"><input type="checkbox" data-check="tripinha"><span>tripinha</span></label>
               <label class="chk"><input type="checkbox" data-check="quadrada"><span>quadrada</span></label>
@@ -210,12 +204,19 @@
               <label class="chk"><input type="checkbox" data-check="preto"><span>preto</span></label>
               <label class="chk"><input type="checkbox" data-check="cliente_etq"><span>cliente</span></label>
             </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block"><span class="lbl">Data de entrega</span><input data-bind="data_entrega" type="date" class="inp" /></label>
+              <!-- Plano 201: só a marca Walk tem data de envio. applyBrand() mostra/esconde. -->
+              <label class="block hidden" id="envio-wrap"><span class="lbl">Data de envio</span><input data-bind="data_envio" type="date" class="inp" /></label>
+            </div>
+            <div class="flex gap-4 pt-1" id="proc-group">
+              <label class="chk"><input type="checkbox" data-check="dtf"><span>DTF</span></label>
+              <label class="chk"><input type="checkbox" data-check="fotolito"><span>FOTOLITO</span></label>
+            </div>
           </div>
 
-          <!-- Cores -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="palette" class="w-4 h-4 text-brand-pink"></i> Cores</h3>
-            <p class="text-xs text-slate-400">O círculo é só referência visual (hexadecimal aproximado). O <strong>código da cor</strong> é o valor real da tinta.</p>
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h3 title="O círculo é só referência visual (hexadecimal aproximado). O código da cor é o valor real da tinta." class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="palette" class="w-4 h-4 text-brand-pink"></i> Cores e grade</h3>
             <div class="space-y-2" id="cores-group">
               <div class="flex items-center gap-2"><input type="color" data-cor-hex="0" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="0" class="inp flex-1" placeholder="código da cor" /></div>
               <div class="flex items-center gap-2"><input type="color" data-cor-hex="1" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="1" class="inp flex-1" placeholder="código da cor" /></div>
@@ -223,18 +224,13 @@
               <div class="flex items-center gap-2"><input type="color" data-cor-hex="3" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="3" class="inp flex-1" placeholder="código da cor" /></div>
               <div class="flex items-center gap-2"><input type="color" data-cor-hex="4" class="cor-swatch" value="#ffffff" title="Escolher cor (hex aproximado)"><input data-cor-codigo="4" class="inp flex-1" placeholder="código da cor" /></div>
             </div>
-          </div>
-
-          <!-- Grade de tamanhos -->
-          <div class="card rounded-2xl p-5 space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="grid-3x3" class="w-4 h-4 text-brand-green"></i> Grade de tamanhos</h3>
+              <h3 class="font-display font-bold text-white">Grade de tamanhos</h3>
               <div class="flex gap-1" id="modelo-group">
-                <button type="button" data-modelo="adulto"   class="modelo-btn glass rounded-lg px-2.5 py-1 text-xs text-slate-300 hover:text-white">Adulto</button>
+                <button type="button" data-modelo="adulto" class="modelo-btn glass rounded-lg px-2.5 py-1 text-xs text-slate-300 hover:text-white">Adulto</button>
                 <button type="button" data-modelo="infantil" class="modelo-btn glass rounded-lg px-2.5 py-1 text-xs text-slate-300 hover:text-white">Infantil</button>
               </div>
             </div>
-            <p class="text-xs text-slate-400">Quantidade por tamanho. O total de cada linha é somado automaticamente.</p>
             <div class="overflow-x-auto">
               <table class="w-full text-center text-sm" id="grade-form">
                 <thead><tr class="text-slate-400"><th class="py-1 text-left pl-1">linha</th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="size-th"></th><th class="text-brand-green">total</th></tr></thead>
@@ -246,24 +242,8 @@
             </div>
           </div>
 
-          <!-- Produção / acabamento -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="scissors" class="w-4 h-4 text-brand-violet"></i> Produção</h3>
-            <div class="grid grid-cols-1 gap-3">
-              <label class="block"><span class="lbl">Data de entrega</span><input data-bind="data_entrega" type="date" class="inp" /></label>
-              <!-- Plano 201: só a marca Walk tem data de envio. applyBrand() mostra/esconde. -->
-              <label class="block hidden" id="envio-wrap"><span class="lbl">Data de envio</span><input data-bind="data_envio" type="date" class="inp" /></label>
-            </div>
-            <div class="flex gap-4 pt-1" id="proc-group">
-              <label class="chk"><input type="checkbox" data-check="dtf"><span>DTF</span></label>
-              <label class="chk"><input type="checkbox" data-check="fotolito"><span>FOTOLITO</span></label>
-            </div>
-          </div>
-
-          <!-- Imagens -->
-          <div class="card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-brand-blue"></i> Imagens (still frente / costas)</h3>
-            <p class="text-xs text-slate-400">As duas imagens ficam do mesmo tamanho e só dentro do espaço branco da ficha.</p>
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h3 title="As duas imagens ficam do mesmo tamanho e só dentro do espaço branco da ficha." class="font-display font-bold text-white flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-brand-blue"></i> Imagens (still frente / costas)</h3>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <button type="button" class="img-pick w-full glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white flex items-center justify-center gap-2" data-pick="frente"><i data-lucide="upload" class="w-4 h-4"></i> Frente</button>
@@ -281,13 +261,16 @@
 
         <!-- ===== PREVIEW A4 ===== -->
         <div class="min-w-0">
-          <div class="xl:sticky xl:top-24">
+          <div id="preview-pane" class="fit">
             <div class="flex items-center justify-between mb-3 no-print">
               <h3 class="font-display font-semibold text-white flex items-center gap-2"><i data-lucide="eye" class="w-4 h-4 text-brand-violet"></i> Pré-visualização</h3>
-              <span class="text-[11px] px-2.5 py-1 rounded-full bg-ink-600/80 text-slate-300 inline-flex items-center gap-1.5 border border-line"><i data-lucide="file" class="w-3 h-3"></i> A4 · 210 × 297 mm</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-fit" class="glass rounded-lg px-2 py-1 text-[11px] text-slate-300 hover:text-white inline-flex items-center gap-1" title="Alternar entre caber na tela e largura cheia"><i data-lucide="minimize-2" class="w-3 h-3"></i><span id="btn-fit-label">Caber na tela</span></button>
+                <span class="text-[11px] px-2.5 py-1 rounded-full bg-ink-600/80 text-slate-300 inline-flex items-center gap-1.5 border border-line"><i data-lucide="file" class="w-3 h-3"></i> A4 · 210 × 297 mm</span>
+              </div>
             </div>
             <div class="lg rounded-2xl p-3 sm:p-4">
-              <div id="print-root" class="mx-auto" style="max-width:760px">
+              <div id="print-root">
                 <div class="ficha-sheet" id="sheet">
                   <img class="plate" src="assets/ficha_walk_2026v3_plate.png" alt="Ficha de produção Emaús/Walk" />
                   <!-- overlay (valores, X, imagens) é injetado por app-ficha.js -->
@@ -318,6 +301,7 @@
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
       <nav id="topnav-mobile" class="space-y-1 text-sm pr-1"></nav>
       <div class="my-2 border-t border-line"></div>
+      <button type="button" id="btn-new-m" class="w-full glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white flex items-center gap-2 mb-2"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Nova ficha</button>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
       <nav id="saved-list-m" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
       <button type="button" id="btn-all-fichas-m" class="all-fichas-btn w-full mt-2 glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
