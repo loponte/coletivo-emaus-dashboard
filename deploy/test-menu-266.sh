@@ -95,13 +95,13 @@ ig = next((i for i, x in enumerate(d) if x.get('label') == 'Gestão'), -1)
 print(ig - iv)
 PY
 )" 1
-check "Painel aparece como Processos" "$(python3 - "$W/nav-admin.json" <<'PY'
+check "Painel aparece como Ficha técnica" "$(python3 - "$W/nav-admin.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 n = next((x for x in d if x.get('key') == 'painel'), {})
 print(n.get('label', 'AUSENTE'))
 PY
-)" Processos
+)" "Ficha técnica"
 check "Ficha não aparece no menu" "$(python3 - "$W/nav-admin.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))

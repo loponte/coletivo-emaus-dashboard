@@ -62,7 +62,7 @@ for id in prod-pane mode-prod modal-etapa; do check "ficha sem #$id" "$(nao_tem 
 
 CODE="$(get_page painel "$W/painel.html")"
 check "painel.php -> 200" "$CODE" "200"
-for trecho in 'Painel · Processos' 'id="modal-proc"' 'id="modal-ajuste"' 'id="procnav"'; do check "painel contém $trecho" "$(tem "$W/painel.html" "$trecho")" sim; done
+for trecho in 'Painel · Ficha técnica' 'id="modal-proc"' 'id="modal-ajuste"' 'id="procnav"'; do check "painel contém $trecho" "$(tem "$W/painel.html" "$trecho")" sim; done
 check "painel sem #topnav" "$(nao_tem "$W/painel.html" 'id="topnav"')" sim
 
 sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES('midia@t.t','Mídia','midia',1)"

@@ -39,7 +39,8 @@ if ($metodo === 'GET') {
   if (isset($_GET['lista'])) {
     session_write_close();
     $rows = db()->query("SELECT id,criado_em,nome,telefone,bling_numero,total,status,criado_por_nome
-      FROM cadastros ORDER BY criado_em DESC,id DESC LIMIT 30")->fetchAll();
+      FROM cadastros WHERE NOT (contato_reutilizado=1 AND bling_numero IS NULL)
+      ORDER BY criado_em DESC,id DESC LIMIT 30")->fetchAll();
     foreach ($rows as &$r) { $r['id']=(int)$r['id']; $r['bling_numero']=$r['bling_numero']===null?null:(int)$r['bling_numero'];
       $r['total']=$r['total']===null?null:(float)$r['total']; }
     json_out(['ok'=>true,'cadastros'=>$rows]);
@@ -57,6 +58,15 @@ if (($body['action'] ?? '') === 'sync_produtos') {
   catch (Throwable $e) { audit('bling_produtos_sync_erro',$u['email']??null,substr($e->getMessage(),0,180)); json_out(['ok'=>false,'message'=>'Falha ao sincronizar produtos.'],500); }
   if (empty($r['ok']) && empty($r['em_andamento'])) json_out($r + ['estado'=>bling_produtos_estado(db())], 502);
   json_out($r + ['estado'=>bling_produtos_estado(db())]);
+}
+if (($body['action'] ?? '') === 'remover') {
+  if (!csrf_check($body['csrf'] ?? null)) json_out(['ok'=>false,'message'=>'csrf'], 403);
+  $id = (int)($body['id'] ?? 0);
+  if ($id <= 0) json_out(['ok'=>false,'message'=>'id inválido'], 400);
+  session_write_close();
+  db()->prepare('DELETE FROM cadastros WHERE id=?')->execute([$id]);
+  audit('cadastro_removido', $u['email'] ?? null, "id=$id");
+  json_out(['ok'=>true]);
 }
 if (!csrf_check($body['csrf'] ?? null)) json_out(['ok'=>false,'message'=>'csrf'], 403);
 unset($body['csrf']);
