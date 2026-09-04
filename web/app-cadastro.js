@@ -1,8 +1,8 @@
-/* app-cadastro.js — formulário de cliente e venda física (Plano 250). */
+/* app-cadastro.js — formulário de cliente e venda física (Planos 250 e 265). */
 'use strict';
 const MODO = new URLSearchParams(location.search).get('modo') === 'completo';
-let CHAVE = crypto.randomUUID(), REF = { vendedores: [], formas: [], situacoes: [] }, PROD_CACHE = {};
-let buscaTimer = null;
+let CHAVE = crypto.randomUUID(), REF = { vendedores: [], formas: [], situacoes: [] };
+const PROD_LISTA = {}, PROD_SEL = {}, buscaTimer = {};
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const F = {
   chave: CHAVE, modo: MODO ? 'completo' : 'simples',
@@ -16,21 +16,21 @@ const lab = (id, texto, html, erro=true) => `<div><label for="${id}" class="bloc
 const inp = (id, value, attrs='') => `<input id="${id}" class="inp min-h-11 focus:ring-2 focus:ring-brand-blue/20" value="${esc(value)}" ${attrs}>`;
 
 function itemHtml(it, i) {
-  return `<div class="item card rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-12 gap-3 items-end" data-i="${i}">
-    <div class="col-span-2 sm:col-span-4">${lab(`item-prod-${i}`,'Produto',inp(`item-prod-${i}`,it.produto||'',`list="dl-produtos" data-item="produto" data-i="${i}" autocomplete="off"`),false)}</div>
+  return `<div class="item card relative rounded-2xl p-4 pr-12 grid grid-cols-2 sm:grid-cols-12 gap-3 items-end" data-i="${i}">
+    <div class="prod-wrap relative col-span-2 sm:col-span-5">${lab(`item-prod-${i}`,'Produto',inp(`item-prod-${i}`,it.produto||'',`data-item="produto" data-i="${i}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="prod-dd-${i}" aria-expanded="false"`),false)}<div class="prod-dd hidden absolute top-full left-0 mt-1 z-40 w-full sm:w-[36rem] max-w-[92vw] max-h-[min(60vh,420px)] overflow-y-auto rounded-xl border border-line bg-white text-slate-700 shadow-lg" role="listbox" id="prod-dd-${i}"></div></div>
     <div class="col-span-2 sm:col-span-2">${lab(`item-codigo-${i}`,'Código',inp(`item-codigo-${i}`,it.codigo,`data-item="codigo" data-i="${i}" maxlength="60"`))}</div>
     <div>${lab(`item-qtd-${i}`,'Qtd',inp(`item-qtd-${i}`,it.qtd,`data-item="qtd" data-i="${i}" type="number" inputmode="decimal" min="0.001" max="999" step="0.001"`))}</div>
     <div class="sm:col-span-2">${lab(`item-valor-${i}`,'Preço un.',inp(`item-valor-${i}`,(it.valorC/100).toFixed(2),`data-item="valor" data-i="${i}" inputmode="decimal"`))}</div>
     <div>${lab(`item-desc-${i}`,'Desc. %',inp(`item-desc-${i}`,it.desc,`data-item="desc" data-i="${i}" type="number" inputmode="decimal" min="0" max="100" step="0.01"`))}</div>
     <div class="col-span-1 sm:col-span-1"><span class="block text-xs text-slate-400 mb-1.5">Total</span><strong id="item-total-${i}" class="min-h-11 flex items-center text-sm text-slate-700">${CadVenda.fmtBRL(CadVenda.totalItem(it))}</strong></div>
-    <button type="button" data-del="${i}" class="min-h-11 min-w-11 rounded-xl text-brand-red hover:bg-brand-red/10 focus:outline-none focus:ring-2 focus:ring-brand-red/30" aria-label="Remover item"><i data-lucide="trash-2" class="w-4 h-4 mx-auto"></i></button>
+    <button type="button" data-del="${i}" class="absolute right-2 top-2 min-h-11 min-w-11 rounded-xl text-brand-red hover:bg-brand-red/10 focus:outline-none focus:ring-2 focus:ring-brand-red/30" aria-label="Remover item"><i data-lucide="trash-2" class="w-4 h-4 mx-auto"></i></button>
   </div>`;
 }
 
 function parcelasHtml() {
   return F.venda.parcelas.map((p,i)=>`<div class="grid grid-cols-2 gap-3 items-end">
-    ${lab(`par-venc-${i}`,'Vencimento',inp(`par-venc-${i}`,p.vencimento,`type="date" data-par="vencimento" data-i="${i}"`),false)}
-    ${lab(`par-valor-${i}`,'Valor',inp(`par-valor-${i}`,(p.valorC/100).toFixed(2),`inputmode="decimal" data-par="valor" data-i="${i}"`),false)}
+    ${lab(`par-venc-${i}`,i===0?'Vencimento':'',inp(`par-venc-${i}`,p.vencimento,`type="date" data-par="vencimento" data-i="${i}"`),false)}
+    ${lab(`par-valor-${i}`,i===0?'Valor':'',inp(`par-valor-${i}`,(p.valorC/100).toFixed(2),`inputmode="decimal" data-par="valor" data-i="${i}"`),false)}
   </div>`).join('');
 }
 
@@ -42,7 +42,7 @@ function completoHtml() {
     ${lab('cliente-email','E-mail',inp('cliente-email',F.cliente.email,'type="email" autocomplete="email"'))}
     ${lab('cliente-nascimento','Nascimento',inp('cliente-nascimento',F.cliente.nascimento,'type="date"'))}
     ${lab('cliente-tipo','Tipo',`<select id="cliente-tipo" class="inp min-h-11"><option value="F" ${F.cliente.tipo==='F'?'selected':''}>Pessoa física</option><option value="J" ${F.cliente.tipo==='J'?'selected':''}>Pessoa jurídica</option></select>`)}
-    ${lab('end-cep','CEP',inp('end-cep',e.cep,'inputmode="numeric" autocomplete="postal-code"'),false)}
+    ${lab('end-cep','CEP',inp('end-cep',e.cep,'inputmode="numeric" autocomplete="postal-code"'),true)}
     ${lab('end-uf','UF',inp('end-uf',e.uf,'maxlength="2" autocomplete="address-level1"'),false)}
     ${lab('end-cidade','Cidade',inp('end-cidade',e.cidade,'autocomplete="address-level2"'),false)}
     ${lab('end-bairro','Bairro',inp('end-bairro',e.bairro,'autocomplete="address-level3"'),false)}
@@ -71,27 +71,27 @@ function renderForm() {
         ${lab('venda-data','Data',inp('venda-data',F.venda.data,'type="date"'))}
         ${lab('venda-situacao','Situação',`<select id="venda-situacao" class="inp min-h-11">${opt(REF.situacoes,'nome')}</select>`)}
       </div>
-      <div class="space-y-3"><div class="flex items-center justify-between"><h3 class="font-semibold text-slate-700">Itens</h3><span class="text-xs text-slate-400">Preço e desconto são editáveis</span></div>
-        <datalist id="dl-produtos"></datalist><div id="itens" class="space-y-3">${F.venda.itens.map(itemHtml).join('')}</div>
+      <div class="space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold text-slate-700">Itens</h3><span class="text-xs text-slate-400"><span id="prod-fonte">produtos do Bling</span> · <button type="button" id="prod-sync" class="text-brand-blue hover:underline">atualizar</button></span></div>
+        <div id="itens" class="space-y-3">${F.venda.itens.map(itemHtml).join('')}</div>
         <p id="err-venda-itens" class="text-xs text-brand-red" role="alert"></p>
         <button type="button" id="add-item" class="min-h-11 inline-flex items-center gap-2 rounded-xl glass px-4 text-sm font-medium text-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/30"><i data-lucide="plus" class="w-4 h-4"></i>Adicionar item</button>
       </div>
-      <div class="grid grid-cols-2 lg:grid-cols-7 gap-3 rounded-2xl bg-ink-800/40 p-4 text-sm">
-        <div><span class="text-xs text-slate-400">Nº itens</span><strong id="tot-n" class="block">${t.nItens}</strong></div>
-        <div><span class="text-xs text-slate-400">Soma qtd.</span><strong id="tot-q" class="block">${t.somaQtd}</strong></div>
-        <div><span class="text-xs text-slate-400">Desc. itens</span><strong id="tot-di" class="block">${CadVenda.fmtBRL(t.descItensC)}</strong></div>
-        <div><span class="text-xs text-slate-400">Total itens</span><strong id="tot-i" class="block">${CadVenda.fmtBRL(t.totalItensC)}</strong></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 items-end rounded-2xl bg-ink-800/40 p-4 text-sm">
+        <div><span class="block text-xs font-medium text-slate-400 mb-1.5">Nº itens</span><strong id="tot-n" class="min-h-11 flex items-center">${t.nItens}</strong></div>
+        <div><span class="block text-xs font-medium text-slate-400 mb-1.5">Soma qtd.</span><strong id="tot-q" class="min-h-11 flex items-center">${t.somaQtd}</strong></div>
+        <div><span class="block text-xs font-medium text-slate-400 mb-1.5">Desc. itens</span><strong id="tot-di" class="min-h-11 flex items-center">${CadVenda.fmtBRL(t.descItensC)}</strong></div>
+        <div><span class="block text-xs font-medium text-slate-400 mb-1.5">Total itens</span><strong id="tot-i" class="min-h-11 flex items-center">${CadVenda.fmtBRL(t.totalItensC)}</strong></div>
         ${lab('venda-desconto','Desc. venda',inp('venda-desconto',(F.venda.descontoC/100).toFixed(2),'inputmode="decimal"'),false)}
         ${lab('venda-outras','Outras despesas',inp('venda-outras',(F.venda.outrasC/100).toFixed(2),'inputmode="decimal"'),false)}
-        <div><span class="text-xs text-slate-400">TOTAL</span><strong id="tot-total" class="block text-xl font-display">${CadVenda.fmtBRL(t.totalC)}</strong></div>
+        <div><span class="block text-xs font-medium text-slate-400 mb-1.5">TOTAL</span><strong id="tot-total" class="min-h-11 flex items-center text-xl font-display">${CadVenda.fmtBRL(t.totalC)}</strong></div>
       </div>
-      <div class="grid lg:grid-cols-2 gap-5 border-t border-line pt-5">
-        <div class="space-y-4"><h3 class="font-semibold text-slate-700">Pagamento</h3>
+      <div class="space-y-4 border-t border-line pt-5"><h3 class="font-semibold text-slate-700">Pagamento</h3>
+        <div class="grid lg:grid-cols-2 gap-5 items-start"><div class="space-y-4">
           ${lab('venda-forma','Forma',`<select id="venda-forma" class="inp min-h-11">${opt(REF.formas,'descricao')}</select>`)}
           <div class="grid grid-cols-2 gap-3">${lab('n-parcelas','Parcelas',inp('n-parcelas',F.venda.parcelas.length,'type="number" min="1" max="12" inputmode="numeric"'),false)}
           <button type="button" id="gerar-parcelas" class="min-h-11 self-end rounded-xl glass px-4 text-sm font-medium text-brand-blue">Gerar parcelas</button></div>
           <p id="err-venda-parcelas" class="text-xs text-brand-red" role="alert"></p>
-        </div><div id="parcelas" class="space-y-3">${parcelasHtml()}</div>
+        </div><div id="parcelas" class="space-y-3">${parcelasHtml()}</div></div>
       </div>
       ${lab('venda-observacoes','Observações',`<textarea id="venda-observacoes" class="inp min-h-24" maxlength="1000">${esc(F.venda.observacoes)}</textarea>`,false)}
     </section>
@@ -101,7 +101,7 @@ function renderForm() {
       <button type="submit" id="salvar" class="min-h-11 rounded-xl bg-brand-blue px-5 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><i data-lucide="check" class="w-4 h-4"></i>Salvar</button>
     </div></form><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"><p class="text-sm text-slate-400">Carregando últimos cadastros…</p></section>`;
   $('venda-vendedor').value=String(F.venda.vendedor_id||''); $('venda-situacao').value=String(F.venda.situacao_id||''); $('venda-forma').value=String(F.venda.forma_id||'');
-  bindForm(); recalcular(); loadLista(); lucide.createIcons();
+  bindForm(); atualizarFonte(REF.sync); recalcular(); loadLista(); lucide.createIcons();
 }
 
 function syncBase() {
@@ -120,12 +120,18 @@ function bindForm() {
   ['venda-desconto','venda-outras'].forEach(id=>$(id).addEventListener('input',()=>{syncBase();recalcular();}));
   document.querySelectorAll('[data-par]').forEach(x=>x.addEventListener('input',parChange));
   $('gerar-parcelas').onclick=()=>{syncBase();const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC);F.venda.parcelas=CadVenda.gerarParcelas(t.totalC,$('n-parcelas').value,F.venda.data);renderForm();};
+  $('prod-sync').onclick=sincronizarProdutos;
+  document.querySelectorAll('[data-item="produto"]').forEach(x=>{
+    x.addEventListener('keydown',produtoTecla);
+    x.addEventListener('blur',()=>setTimeout(()=>fecharProdutos(Number(x.dataset.i)),150));
+  });
+  if(MODO)bindCep();
 }
 
 function itemChange(e) {
   const i=Number(e.target.dataset.i), k=e.target.dataset.item, it=F.venda.itens[i];
   if(k==='qtd')it.qtd=Number(e.target.value); else if(k==='valor')it.valorC=CadVenda.centavos(e.target.value); else if(k==='desc')it.desc=Number(e.target.value); else if(k==='codigo')it.codigo=e.target.value;
-  else { it.produto=e.target.value; it.descricao=e.target.value.trim(); const p=PROD_CACHE[e.target.value]; if(p){it.codigo=p.sku;it.descricao=p.nome;it.valorC=Math.round(Number(p.preco||0)*100);$(`item-codigo-${i}`).value=it.codigo;$(`item-valor-${i}`).value=(it.valorC/100).toFixed(2);} pesquisarProduto(e.target.value); }
+  else { it.produto=e.target.value; it.descricao=e.target.value.trim(); pesquisarProduto(i,e.target.value); }
   recalcular();
 }
 function parChange(e){const p=F.venda.parcelas[Number(e.target.dataset.i)];if(e.target.dataset.par==='valor')p.valorC=CadVenda.centavos(e.target.value);else p.vencimento=e.target.value;recalcular();}
@@ -136,7 +142,29 @@ function recalcular(){const t=CadVenda.calcTotais(F.venda.itens,F.venda.desconto
   if(F.venda.parcelas.length===1){F.venda.parcelas[0].valorC=t.totalC;const pv=$('par-valor-0');if(pv&&document.activeElement!==pv)pv.value=(t.totalC/100).toFixed(2);}
   const soma=F.venda.parcelas.reduce((a,p)=>a+p.valorC,0);$('err-venda-parcelas').textContent=F.venda.itens.length&&soma!==t.totalC?`Parcelas: ${CadVenda.fmtBRL(soma)} · total: ${CadVenda.fmtBRL(t.totalC)}`:'';}
 
-function pesquisarProduto(q){clearTimeout(buscaTimer);if(q.trim().length<2)return;buscaTimer=setTimeout(async()=>{const r=await fetch(`api/cadastro.php?produtos=${encodeURIComponent(q.trim())}`);if(r.status===401)return location.href='login.php';const d=await r.json();const dl=$('dl-produtos');if(!dl)return;dl.innerHTML='';(d.produtos||[]).forEach(p=>{const value=`${p.nome} — ${p.sku}`;PROD_CACHE[value]=p;PROD_CACHE[p.sku]=p;const o=document.createElement('option');o.value=value;o.label=`${p.preco==null?'sem preço':CadVenda.fmtBRL(Math.round(p.preco*100))} · est. ${p.estoque??'—'}`;dl.appendChild(o);});},250);}
+/* Plano 265 — o Bling grava a variação como "NOME Tamanho:G"; o tamanho é o que decide a
+   escolha, então vira um selo à direita em vez de sumir no truncate do nome. */
+const tamanhoDe=(nome)=>{const m=/tamanho\s*:?\s*([^\s]+)\s*$/i.exec(String(nome||''));return m?m[1].toUpperCase():'';};
+const nomeBase=(nome)=>String(nome||'').replace(/\s*tamanho\s*:?\s*[^\s]+\s*$/i,'').trim();
+/* Plano 265 — dropdown controlado, com navegação por teclado e escolha explícita. */
+function fecharProdutos(i){const dd=$(`prod-dd-${i}`),inp=$(`item-prod-${i}`);if(dd)dd.classList.add('hidden');if(inp)inp.setAttribute('aria-expanded','false');PROD_SEL[i]=-1;}
+function abrirProdutos(i){document.querySelectorAll('.prod-dd').forEach(x=>{if(x.id!==`prod-dd-${i}`)x.classList.add('hidden');});document.querySelectorAll('[data-item="produto"]').forEach(x=>x.setAttribute('aria-expanded',String(Number(x.dataset.i)===i)));const dd=$(`prod-dd-${i}`);if(dd)dd.classList.remove('hidden');}
+function renderProdutos(i,fonte){const dd=$(`prod-dd-${i}`);if(!dd)return;const rows=PROD_LISTA[i]||[];PROD_SEL[i]=-1;
+  if(!rows.length){dd.innerHTML='<p class="p-3 text-sm text-slate-500">Nenhum produto com esses termos</p>';abrirProdutos(i);return;}
+  dd.innerHTML=rows.map((p,n)=>`<button type="button" class="prod-opt block w-full border-b border-slate-100 px-3 py-2 text-left" role="option" aria-selected="false" data-prod-opt="${n}"><span class="flex min-w-0 items-center gap-2"><strong class="min-w-0 flex-1 leading-snug break-words">${esc(nomeBase(p.nome))}</strong>${tamanhoDe(p.nome)?`<span class="shrink-0 rounded-md bg-brand-blue/10 px-1.5 py-0.5 text-[11px] font-semibold text-brand-blue">${esc(tamanhoDe(p.nome))}</span>`:''}<span class="shrink-0 text-xs text-slate-500">${esc(p.sku)}</span></span><span class="mt-1 block text-xs ${p.estoque!=null&&p.estoque<=0?'text-brand-red':'text-slate-500'}">${p.preco==null?'sem preço':CadVenda.fmtBRL(Math.round(p.preco*100))} · est. ${p.estoque??'—'}</span></button>`).join('')+`<p class="sticky bottom-0 bg-slate-50 px-3 py-2 text-xs text-slate-500">${rows.length} produtos · ${fonte==='li'?'Loja Integrada':'Bling'}</p>`;
+  dd.querySelectorAll('[data-prod-opt]').forEach(x=>x.addEventListener('mousedown',e=>{e.preventDefault();escolherProduto(i,rows[Number(x.dataset.prodOpt)]);}));abrirProdutos(i);
+}
+function marcarProduto(i,n){const opts=[...document.querySelectorAll(`#prod-dd-${i} [role="option"]`)];if(!opts.length)return;PROD_SEL[i]=(n+opts.length)%opts.length;opts.forEach((x,k)=>x.setAttribute('aria-selected',String(k===PROD_SEL[i])));opts[PROD_SEL[i]].scrollIntoView({block:'nearest'});}
+function produtoTecla(e){const i=Number(e.target.dataset.i),rows=PROD_LISTA[i]||[];if(e.key==='Escape'){fecharProdutos(i);return;}if(!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;e.preventDefault();if(e.key==='Enter'){if(PROD_SEL[i]>=0&&rows[PROD_SEL[i]])escolherProduto(i,rows[PROD_SEL[i]]);return;}if($(`prod-dd-${i}`)?.classList.contains('hidden'))abrirProdutos(i);marcarProduto(i,(PROD_SEL[i]??-1)+(e.key==='ArrowDown'?1:-1));}
+function escolherProduto(i,p){const it=F.venda.itens[i];it.produto=p.nome;it.descricao=p.nome;it.codigo=p.sku;it.bling_id=p.id;if(p.preco!==null)it.valorC=Math.round(Number(p.preco)*100);$(`item-prod-${i}`).value=it.produto;$(`item-codigo-${i}`).value=it.codigo;if(p.preco!==null)$(`item-valor-${i}`).value=(it.valorC/100).toFixed(2);fecharProdutos(i);recalcular();$(`item-qtd-${i}`).focus();}
+function pesquisarProduto(i,q){clearTimeout(buscaTimer[i]);const dd=$(`prod-dd-${i}`);if(q.trim().length<2){fecharProdutos(i);return;}if(dd){dd.innerHTML='<p class="p-3 text-sm text-slate-500">Buscando…</p>';abrirProdutos(i);}buscaTimer[i]=setTimeout(async()=>{try{const r=await fetch(`api/cadastro.php?produtos=${encodeURIComponent(q.trim())}`);if(r.status===401)return location.href='login.php';const d=await r.json();PROD_LISTA[i]=d.produtos||[];REF.sync=d.sync||REF.sync;atualizarFonte(REF.sync,d.fonte);renderProdutos(i,d.fonte);}catch(_){fecharProdutos(i);}},250);}
+
+function tempoSync(iso){if(!iso)return 'ainda não atualizado';const min=Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/60000));if(min<1)return 'atualizado agora';if(min<60)return `atualizado há ${min} min`;const h=Math.floor(min/60);return `atualizado há ${h} h`;}
+function atualizarFonte(sync,fonte='bling',erro=''){const x=$('prod-fonte');if(!x)return;x.classList.toggle('text-brand-red',!!erro);x.textContent=erro||`${fonte==='li'?'produtos da Loja Integrada':'produtos do Bling'} · ${tempoSync(sync?.concluido_em)}`;}
+async function sincronizarProdutos(){const b=$('prod-sync');b.disabled=true;b.textContent='Atualizando…';atualizarFonte(REF.sync);try{const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sync_produtos',csrf:window.__CSRF})});const d=await r.json();if(!r.ok||(!d.ok&&!d.em_andamento))throw new Error(d.message||d.erro||'Não foi possível atualizar');REF.sync=d.estado||REF.sync;atualizarFonte(REF.sync);}catch(e){atualizarFonte(REF.sync,'bling',e.message||'Erro ao atualizar produtos');}finally{b.disabled=false;b.textContent='atualizar';}}
+
+let ultimoCep='';
+function bindCep(){const cep=$('end-cep');if(!cep)return;cep.addEventListener('input',async()=>{const dig=cep.value.replace(/\D/g,'').slice(0,8);$('err-end-cep').textContent='';if(dig.length!==8||dig===ultimoCep)return;ultimoCep=dig;try{const r=await fetch(`https://viacep.com.br/ws/${dig}/json/`),d=await r.json();if(d.erro){$('err-end-cep').textContent='CEP não encontrado';return;}cep.value=`${dig.slice(0,5)}-${dig.slice(5)}`;[['uf','uf'],['cidade','localidade'],['bairro','bairro'],['logradouro','logradouro']].forEach(([id,k])=>{const x=$(`end-${id}`);if(x&&!x.value)x.value=d[k]||'';});$('end-numero').focus();}catch(_){/* Falha de rede: o preenchimento manual continua disponível. */}});}
 
 function validarFront(){document.querySelectorAll('[id^="err-"]').forEach(x=>x.textContent='');let first=null;const err=(id,msg)=>{const e=$(`err-${id}`);if(e)e.textContent=msg;if(!first)first=$(id);};
   if(F.cliente.nome.length<2)err('cliente-nome','Informe o nome.');const dig=F.cliente.whatsapp.replace(/\D/g,'');if(dig.length<10||dig.length>13)err('cliente-whatsapp','Informe 10 a 13 dígitos.');

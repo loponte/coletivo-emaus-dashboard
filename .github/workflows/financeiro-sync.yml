@@ -69,4 +69,12 @@ jobs:
               echo "::warning::$tipo terminou sem 'parcial:false' nesta rodada"
             fi
           done
+          # Plano 265 — produto é best-effort; o endpoint pula se o espelho tem menos de 60 min.
+          prod_code="$(curl -sS -m 70 -o resp-produtos.json -w '%{http_code}' -X POST \
+            "$PAINEL_URL/api/cadastro.php" \
+            -H "X-Sync-Token: $PAINEL_SYNC_TOKEN" \
+            -H 'content-type: application/json' \
+            --data '{"action":"sync_produtos"}' || true)"
+          echo "produtos -> HTTP $prod_code ($(cat resp-produtos.json 2>/dev/null || true))"
+          if [ "$prod_code" != "200" ]; then echo "::warning::sync dos produtos falhou; Financeiro segue válido"; fi
           if [ "$falhas" -ge 2 ]; then echo "::error::pagar E receber falharam"; exit 1; fi

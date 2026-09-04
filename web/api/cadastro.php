@@ -3,15 +3,23 @@
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
 require_once __DIR__ . '/../inc/bling_client.php';
+require_once __DIR__ . '/../inc/bling_produtos_sync.php';
 require_once __DIR__ . '/../inc/cadastro.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-$u = current_user();
+$metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$temToken = $metodo === 'POST' && isset($_SERVER['HTTP_X_SYNC_TOKEN']);
+$body = $metodo === 'POST' ? body_json() : [];
+$tokenCfg = (string)($GLOBALS['CFG']['FINANCEIRO_SYNC_TOKEN'] ?? '');
+$tokenOk = $temToken && $tokenCfg !== '' && hash_equals($tokenCfg, (string)$_SERVER['HTTP_X_SYNC_TOKEN']);
+if ($temToken && !$tokenOk) json_out(['ok'=>false,'message'=>'forbidden'], 403);
+if ($temToken && ($body['action'] ?? '') !== 'sync_produtos') json_out(['ok'=>false,'message'=>'forbidden'], 403);
+$u = $temToken ? ['email'=>'cron','role'=>'admin'] : current_user();
 if (!$u) json_out(['ok'=>false,'message'=>'auth'], 401);
-if (!role_can((string)$u['role'], 'cadastro')) json_out(['ok'=>false,'message'=>'forbidden'], 403);
+if (!$temToken && !role_can((string)$u['role'], 'cadastro')) json_out(['ok'=>false,'message'=>'forbidden'], 403);
 
-if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+if ($metodo === 'GET') {
   if (isset($_GET['ref'])) {
     session_write_close();
     $ref = cadastro_ref(); $sug = null;
@@ -20,11 +28,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
       $pv = mb_strtolower(explode(' ', trim((string)$v['nome']))[0] ?? '');
       if ($primeiro !== '' && $pv === $primeiro) { $sug = (int)$v['id']; break; }
     }
-    json_out(['ok'=>true] + $ref + ['sugestao_vendedor_id'=>$sug]);
+    bling_produtos_cutucar();
+    json_out(['ok'=>true] + $ref + ['sugestao_vendedor_id'=>$sug,'sync'=>bling_produtos_estado(db())]);
   }
   if (array_key_exists('produtos', $_GET)) {
     $q = trim((string)$_GET['produtos']); session_write_close();
-    json_out(['ok'=>true,'produtos'=>mb_strlen($q)<2 ? [] : cadastro_buscar_produtos($q)]);
+    $r = cadastro_buscar_produtos($q);
+    json_out(['ok'=>true] + $r + ['sync'=>bling_produtos_estado(db())]);
   }
   if (isset($_GET['lista'])) {
     session_write_close();
@@ -37,8 +47,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
   json_out(['ok'=>false,'message'=>'modo inválido'], 400);
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok'=>false,'message'=>'método inválido'], 405);
-$body = body_json();
+if ($metodo !== 'POST') json_out(['ok'=>false,'message'=>'método inválido'], 405);
+if (($body['action'] ?? '') === 'sync_produtos') {
+  if (!$temToken && !csrf_check($body['csrf'] ?? null)) json_out(['ok'=>false,'message'=>'csrf'], 403);
+  session_write_close(); ignore_user_abort(true); set_time_limit(60);
+  $estado = bling_produtos_estado(db());
+  if ($temToken && $estado['fresco'] && empty($body['forcar'])) json_out(['ok'=>true,'pulado'=>'fresco','estado'=>$estado]);
+  try { $r = bling_produtos_sincronizar(db(), 20); }
+  catch (Throwable $e) { audit('bling_produtos_sync_erro',$u['email']??null,substr($e->getMessage(),0,180)); json_out(['ok'=>false,'message'=>'Falha ao sincronizar produtos.'],500); }
+  if (empty($r['ok']) && empty($r['em_andamento'])) json_out($r + ['estado'=>bling_produtos_estado(db())], 502);
+  json_out($r + ['estado'=>bling_produtos_estado(db())]);
+}
 if (!csrf_check($body['csrf'] ?? null)) json_out(['ok'=>false,'message'=>'csrf'], 403);
 unset($body['csrf']);
 session_write_close();
