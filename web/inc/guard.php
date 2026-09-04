@@ -5,6 +5,7 @@
    Redireciona pro login se não autenticado; 403 se o papel não permite. */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/shell.php';
 
 function require_login(): array {
   $u = current_user();

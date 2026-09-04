@@ -89,67 +89,38 @@
 <body class="font-sans text-slate-200 antialiased">
 
   <div class="flex min-h-screen">
-    <!-- ===== SIDEBAR ===== -->
-    <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen no-print">
-      <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 px-6 h-20 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
-        <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
-          <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
-        </div>
-        <div><p class="font-display font-bold text-white leading-tight">Emaús</p><p class="text-xs text-slate-400 leading-tight">Painel</p></div>
-      </a>
-      <div class="px-3 pt-4 pb-2">
-        <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
-        <nav class="space-y-1 text-sm" id="topnav"></nav>
-      </div>
+    <?php shell_sidebar($me, 'Painel', <<<'HTML'
       <p class="px-6 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
       <nav class="flex-1 overflow-y-auto px-3 space-y-1 text-sm" id="saved-list"></nav>
       <div class="px-3 pb-4 pt-1">
         <button type="button" id="btn-all-fichas" class="all-fichas-btn w-full glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
       </div>
-    </aside>
+HTML,
+      'no-print'
+    ); ?>
 
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
-      <header class="sticky top-0 z-30 lg-strong no-print">
-        <?php /* Plano 228: px-3/gap-1.5 no telefone. São 4 blocos numa barra de 348px —
-                 cada 8px de folga aqui vale mais que a margem visual. */ ?>
-        <div class="px-3 sm:px-8">
-          <div class="flex items-center gap-1.5 sm:gap-3 h-16 lg:h-20">
-            <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0" aria-label="Abrir menu"><i data-lucide="menu" class="w-5 h-5"></i></button>
-            <?php /* Plano 228: no telefone some o TÍTULO, não o bloco. Ele já vinha sendo
-                     espremido a ZERO de largura ali — não estava sendo lido de qualquer
-                     forma, só ocupava lugar na conta do flex. O `ficha-status` logo abaixo
-                     continua visível: é ele que diz "Nova ficha" / "Salva" e some-lo tiraria
-                     do operador o único aviso de que a ficha foi gravada.
-                     O nome da tela segue no logo ao lado. */ ?>
+      <?php shell_header($me, [
+        'sub' => 'Painel',
+        'middle' => <<<'HTML'
             <div class="shrink-0">
-              <?php /* 04/09: nada trunca mais. "Ficha de Produção" só a partir de xl; abaixo, "Ficha"
-                       (a sidebar já diz "Ficha Técnica"). O status fica inteiro em toda largura. */ ?>
               <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight whitespace-nowrap hidden sm:block"><span class="xl:hidden">Ficha</span><span class="hidden xl:inline">Ficha de Produção</span></h1>
               <p class="text-xs text-slate-400 whitespace-nowrap" id="ficha-status">Nova ficha</p>
             </div>
-            <?php /* Plano 228: `shrink-0` + padding menor no telefone. Sem shrink-0, o
-                     seletor de modo era espremido pelos vizinhos e "Produção (32)"
-                     quebrava em duas linhas dentro de um botão de 32px de altura. */ ?>
             <div class="glass inline-flex p-1 rounded-xl ml-1 sm:ml-4 shrink-0" role="tablist" aria-label="Modo">
               <button id="mode-ficha" class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white whitespace-nowrap">Ficha</button>
-              <?php /* "Prod." no telefone, "Produção" a partir de sm — economiza ~28px numa
-                       barra que estava 23px acima do que cabia. O contador continua ao lado
-                       nos dois casos: é ele que diz quantas fichas estão em produção. */ ?>
-              <button id="mode-prod"  class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400 whitespace-nowrap"><span class="sm:hidden">Prod.</span><span class="hidden sm:inline">Produção</span> <span id="mode-prod-count" class="opacity-70"></span></button>
+              <button id="mode-prod" class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400 whitespace-nowrap"><span class="sm:hidden">Prod.</span><span class="hidden sm:inline">Produção</span> <span id="mode-prod-count" class="opacity-70"></span></button>
             </div>
-            <div class="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
-              <?php /* 04/09: no telefone as três ações vivem na barra fixa do rodapé (#acoes-m);
-                       aqui só a partir de lg, com rótulo sempre. O "← Painel" saiu: logo, sidebar e
-                       hambúrguer já levam para lá, e ele era o que espremia o título. */ ?>
+HTML,
+        'right' => <<<'HTML'
               <button id="btn-new" class="hidden lg:inline-flex glass rounded-xl px-2.5 py-2 text-sm text-slate-300 hover:text-white items-center gap-1.5 shrink-0" title="Nova ficha"><i data-lucide="file-plus-2" class="w-4 h-4"></i><span>Nova</span></button>
               <button id="btn-save" class="hidden lg:inline-flex rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue items-center gap-1.5 shrink-0" title="Salvar ficha"><i data-lucide="save" class="w-4 h-4"></i><span>Salvar</span></button>
               <button id="btn-pdf" class="hidden lg:inline-flex rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet items-center gap-1.5 shrink-0" title="Exportar PDF"><i data-lucide="printer" class="w-4 h-4"></i><span>PDF</span></button>
-              <div class="hidden sm:block"><?= user_chip($me) ?></div>
-            </div>
-          </div>
-        </div>
-      </header>
+HTML,
+        'sair' => true,
+        'classes' => 'no-print',
+      ]); ?>
 
       <div id="ficha-pane" class="px-4 sm:px-6 pt-4 pb-24 lg:pb-4 grid grid-cols-1 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[360px_1fr] gap-4 max-w-[1600px] mx-auto items-start">
 
@@ -299,25 +270,14 @@
     </main>
   </div>
 
-  <!-- drawer mobile -->
-  <div id="drawer" class="fixed inset-0 z-50 hidden lg:hidden no-print" role="dialog" aria-modal="true">
-    <div id="drawer-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
-    <aside id="drawer-panel" class="lg-strong absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
-      <div class="flex items-center gap-3 mb-5">
-        <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 rounded-lg">
-        <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0"><img src="assets/emaus-icon-white.png" class="brand-logo w-full h-full object-contain" /></div>
-        <div class="leading-tight"><p class="font-display font-bold text-white">Emaús</p><p class="text-xs text-slate-400">Painel</p></div>
-        </a>
-        <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
-      <nav id="topnav-mobile" class="space-y-1 text-sm pr-1"></nav>
+  <?php shell_drawer($me, 'Painel', <<<'HTML'
       <div class="my-2 border-t border-line"></div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
       <nav id="saved-list-m" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
       <button type="button" id="btn-all-fichas-m" class="all-fichas-btn w-full mt-2 glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
-    </aside>
-  </div>
+HTML,
+    'no-print'
+  ); ?>
 
   <!-- modal "todas as fichas" -->
   <div id="modal-fichas" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Todas as fichas">

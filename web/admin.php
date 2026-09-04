@@ -38,39 +38,19 @@ $me   = require_role('admin');
 <body class="font-sans text-slate-200 antialiased">
 
   <div class="flex min-h-screen">
-    <aside class="hidden lg:flex w-64 shrink-0 flex-col lg-strong sticky top-0 h-screen">
-      <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 px-6 h-20 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
-        <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
-          <img src="assets/emaus-icon-white.png" alt="Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
-        </div>
-        <div><p class="font-display font-bold text-white leading-tight">Emaús</p><p class="text-xs text-slate-400 leading-tight">Painel</p></div>
-      </a>
-      <div class="px-3 pt-4 pb-2">
-        <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
-        <nav class="space-y-1 text-sm" id="topnav"></nav>
-      </div>
-      <div class="mt-auto p-4">
-        <a href="api/logout.php" class="glass flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i> Sair</a>
-      </div>
-    </aside>
+    <?php shell_sidebar($me, 'Painel'); ?>
 
     <main class="flex-1 min-w-0">
-      <header class="sticky top-0 z-30 lg-strong">
-        <div class="px-4 sm:px-8 flex items-center gap-3 h-16 lg:h-20">
-          <button id="hamburger" class="lg:hidden glass rounded-xl p-2 cursor-pointer text-white shrink-0" aria-label="Abrir menu" aria-expanded="false"><i data-lucide="menu" class="w-5 h-5"></i></button>
-          <div class="min-w-0">
-            <h1 class="font-display text-xl lg:text-2xl font-bold text-white flex items-center gap-2"><i data-lucide="shield" class="w-5 h-5 text-brand-violet"></i> Administração</h1>
-            <p class="text-xs text-slate-400">Cadastro de usuários e permissões</p>
-          </div>
-          <div class="ml-auto flex items-center gap-2">
-            <?php /* Plano 260: quem chega aqui é admin (guard); gestor recebe 403.
-                     Por isso o botão de adicionar nasce visível. */ ?>
+      <?php shell_header($me, [
+        'sub' => 'Painel',
+        'title' => 'Administração',
+        'subtitle' => 'Cadastro de usuários e permissões',
+        'title_icon' => 'shield',
+        'right' => <<<'HTML'
             <button id="btn-add" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i><span class="hidden sm:inline">Adicionar</span></button>
-            <?= user_chip($me) ?>
-            <a href="api/logout.php" class="glass inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">Sair</span></a>
-          </div>
-        </div>
-      </header>
+HTML,
+        'marca_mobile' => false,
+      ]); ?>
 
       <div class="px-4 sm:px-8 py-6 max-w-[1000px] mx-auto space-y-5">
         <div class="card rounded-2xl overflow-hidden">
@@ -131,26 +111,7 @@ $me   = require_role('admin');
     </main>
   </div>
 
-  <!-- ===== MENU MOBILE (drawer) ===== -->
-  <div id="drawer" class="fixed inset-0 z-50 hidden lg:hidden" role="dialog" aria-modal="true" aria-label="Menu de navegação">
-    <div id="drawer-backdrop" class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
-    <aside id="drawer-panel" class="lg-strong absolute left-0 top-0 h-full w-72 max-w-[82%] p-4 flex flex-col">
-      <div class="flex items-center gap-3 mb-5">
-        <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 rounded-lg">
-        <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0">
-          <img src="assets/emaus-icon-white.png" alt="Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
-        </div>
-        <div class="leading-tight"><p class="font-display font-bold text-white">Emaús</p><p class="text-xs text-slate-400">Painel</p></div>
-        </a>
-        <button id="drawer-close" class="ml-auto glass rounded-lg p-2 cursor-pointer text-slate-300 hover:text-white" aria-label="Fechar menu"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
-      <nav class="space-y-1 text-sm pr-1" id="topnav-mobile"></nav>
-      <div class="mt-auto pt-3 border-t border-line">
-        <a href="api/logout.php" class="glass flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i> Sair</a>
-      </div>
-    </aside>
-  </div>
+  <?php shell_drawer($me, 'Painel'); ?>
 
   <!-- modal add/editar -->
   <div id="modal" class="fixed inset-0 z-50 hidden grid place-items-center px-4">

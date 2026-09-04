@@ -77,7 +77,7 @@ window.addEventListener("load", () => setTimeout(() => {
     save_visivel: vis(save),
     h1_cabe: cabe(document.querySelector("header h1")),
     status_cabe: cabe(document.getElementById("ficha-status")),
-    painel_link: !!document.getElementById("logout-btn"),
+    painel_link: !!document.querySelector("header a[title=\"Voltar ao painel\"]"),   // o "← Painel" antigo; #logout-btn agora e o Sair do shell (plano 264)
     save_top: save ? Math.round(save.top) : -1,
     sheet_w: sheet ? Math.round(sheet.width) : -1,
     sheet_bottom: sheet ? Math.round(sheet.bottom) : -1,
