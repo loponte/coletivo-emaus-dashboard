@@ -80,6 +80,11 @@ aside.lg-strong:not(#drawer-panel) { box-shadow: none; border: 0; border-right: 
 .tnum { font-variant-numeric: tabular-nums; }
 .nav-link.active { background: rgba(91,75,224,0.10); color: var(--nav-active); font-weight: 600; }
 .nav-link.active .nav-ico { color: #5b4be0; }
+/* Plano 268: fichas salvas aparecem no shell das três páginas de Processos. */
+.saved-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; cursor:pointer; color:#4a5170; }
+.saved-item:hover { background:rgba(91,75,224,.07); color:#14122b; }
+.saved-item.active { background:rgba(91,75,224,.12); color:#14122b; font-weight:600; }
+#saved-list, #saved-list-m { scrollbar-width:thin; }
 .heat-cell { transition: transform .12s ease; }
 .heat-cell:hover { transform: scale(1.18); outline: 1px solid rgba(20,18,43,0.35); }
 [x-cloak] { display: none; }

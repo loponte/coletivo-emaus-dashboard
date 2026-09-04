@@ -1,4 +1,9 @@
-<?php require __DIR__ . "/inc/guard.php"; $me = require_role("ficha"); ?>
+<?php
+require __DIR__ . "/inc/guard.php";
+require_once __DIR__ . "/inc/shell_processos.php";
+require_once __DIR__ . "/inc/processos_modais.php";
+$me = require_role("ficha");
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -38,10 +43,6 @@
           border-radius:8px; padding:5px 2px; font-size:13px; color:#14122b; text-align:center; outline:none; }
     #grade-form input:focus{ border-color:#047857; }
     #grade-form td.total{ font-weight:700; color:#047857; }
-    .saved-item{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; cursor:pointer; color:#4a5170; }
-    .saved-item:hover{ background:rgba(91,75,224,.07); color:#14122b; }
-    .saved-item.active{ background:rgba(91,75,224,.12); color:#14122b; font-weight:600; }
-
     /* ====== botões de marca / modelo / prioridade + swatch de cor (formulário) ====== */
     .brand-btn.active, .prio-btn.active{ background:rgba(91,75,224,.12); color:#5b4be0; border-color:#5b4be0; font-weight:600; }
     .modelo-btn.active{ background:rgba(4,120,87,.12); color:#047857; border-color:#047857; font-weight:600; }
@@ -89,28 +90,16 @@
 <body class="font-sans text-slate-200 antialiased">
 
   <div class="flex min-h-screen">
-    <?php shell_sidebar($me, 'Painel', <<<'HTML'
-      <p class="px-6 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
-      <nav class="flex-1 overflow-y-auto px-3 space-y-1 text-sm" id="saved-list"></nav>
-      <div class="px-3 pb-4 pt-1">
-        <button type="button" id="btn-all-fichas" class="all-fichas-btn w-full glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
-      </div>
-HTML,
-      'no-print'
-    ); ?>
+    <?php shell_sidebar_processos($me, 'ficha', 'no-print'); ?>
 
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
       <?php shell_header($me, [
-        'sub' => 'Painel',
+        'sub' => 'Processos',
         'middle' => <<<'HTML'
             <div class="shrink-0">
               <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight whitespace-nowrap hidden sm:block"><span class="xl:hidden">Ficha</span><span class="hidden xl:inline">Ficha de Produção</span></h1>
               <p class="text-xs text-slate-400 whitespace-nowrap" id="ficha-status">Nova ficha</p>
-            </div>
-            <div class="glass inline-flex p-1 rounded-xl ml-1 sm:ml-4 shrink-0" role="tablist" aria-label="Modo">
-              <button id="mode-ficha" class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white whitespace-nowrap">Ficha</button>
-              <button id="mode-prod" class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400 whitespace-nowrap"><span class="sm:hidden">Prod.</span><span class="hidden sm:inline">Produção</span> <span id="mode-prod-count" class="opacity-70"></span></button>
             </div>
 HTML,
         'right' => <<<'HTML'
@@ -257,9 +246,6 @@ HTML,
         </div>
       </div>
 
-      <!-- ===== PRODUÇÃO (acompanhamento por etapas) ===== -->
-      <div id="prod-pane" class="hidden px-4 sm:px-8 pt-6 pb-24 lg:pb-6 max-w-[1100px] mx-auto space-y-3"></div>
-
       <?php /* 04/09: barra de ações do telefone, fixa no rodapé (altura do polegar). No desktop
                (lg+) as mesmas ações estão no header; os ids -m compartilham os handlers. */ ?>
       <div id="acoes-m" class="lg:hidden fixed bottom-0 inset-x-0 z-30 lg-strong no-print grid grid-cols-3 gap-2 px-3 pt-2" style="border-top:1px solid var(--hairline); padding-bottom:calc(.5rem + env(safe-area-inset-bottom))">
@@ -270,145 +256,9 @@ HTML,
     </main>
   </div>
 
-  <?php shell_drawer($me, 'Painel', <<<'HTML'
-      <div class="my-2 border-t border-line"></div>
-      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
-      <nav id="saved-list-m" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
-      <button type="button" id="btn-all-fichas-m" class="all-fichas-btn w-full mt-2 glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
-HTML,
-    'no-print'
-  ); ?>
+  <?php shell_drawer_processos($me, 'ficha'); ?>
 
-  <!-- modal "todas as fichas" -->
-  <div id="modal-fichas" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Todas as fichas">
-    <div id="modal-fichas-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[80vh] flex flex-col">
-      <div class="flex items-center justify-between gap-3">
-        <h3 class="font-display text-lg font-bold text-white">Todas as fichas</h3>
-        <button type="button" id="modal-fichas-close" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <input id="modal-fichas-search" class="inp" placeholder="Buscar por cliente, nome ou referência..." />
-      <div id="modal-fichas-list" class="flex-1 overflow-y-auto space-y-1 text-sm"></div>
-    </div>
-  </div>
-
-  <!-- Plano 054: preview read-only da ficha (a partir do card de Produção) -->
-  <div id="modal-peek" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Ficha">
-    <div id="modal-peek-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-md p-5 space-y-3 max-h-[92vh] flex flex-col">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h3 id="modal-peek-title" class="font-display text-base font-bold text-white truncate">Ficha</h3>
-          <p id="modal-peek-meta" class="text-[11px] text-slate-400 truncate"></p>
-        </div>
-        <button type="button" id="modal-peek-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <div id="modal-peek-sheet-wrap" class="overflow-y-auto transition-opacity">
-        <div class="ficha-sheet" id="pk-sheet">
-          <img class="plate" src="assets/ficha_walk_2026v3_plate.png" alt="Ficha de produção" />
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Plano 054: editar etapa (data + observação) -->
-  <div id="modal-etapa" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Editar etapa">
-    <div id="modal-etapa-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <h3 id="modal-etapa-title" class="font-display text-lg font-bold text-white">Etapa</h3>
-        <button type="button" id="modal-etapa-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <div id="modal-etapa-datewrap">
-        <label class="lbl" for="modal-etapa-date">Data em que foi concluída</label>
-        <input type="date" id="modal-etapa-date" class="inp" />
-      </div>
-      <p id="modal-etapa-hint" class="text-[11px] text-slate-500"></p>
-      <div>
-        <label class="lbl" for="modal-etapa-obs">Observação</label>
-        <textarea id="modal-etapa-obs" rows="3" maxlength="500" class="inp" style="resize:none" placeholder="Ex.: faltou linha preta, cliente pediu ajuste na estamparia…"></textarea>
-      </div>
-      <div class="flex items-center justify-end gap-2">
-        <button type="button" id="modal-etapa-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
-        <button type="button" id="modal-etapa-save" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Plano 210: marcar etapa pronta abre esta caixa (meta × já feito), pré-preenchida
-       com a meta — confirmar sem mexer = fez o que a ficha pede. Só para PODE_AJUSTAR. -->
-  <div id="modal-concluir" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Concluir etapa">
-    <div id="modal-concluir-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <h3 id="modal-concluir-title" class="font-display text-lg font-bold text-white">Concluir etapa</h3>
-        <button type="button" id="modal-concluir-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <p id="modal-concluir-hint" class="text-[11px] text-slate-500"></p>
-      <div>
-        <label class="lbl" for="modal-concluir-qtd">Quantidade feita</label>
-        <input type="number" min="0" step="1" id="modal-concluir-qtd" class="inp" />
-        <p class="text-[11px] text-slate-500 mt-1">Deixe como está se você concluiu o que a ficha pede.</p>
-      </div>
-      <p id="modal-concluir-msg" class="hidden text-sm"></p>
-      <div class="flex items-center justify-end gap-2">
-        <button type="button" id="modal-concluir-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
-        <button type="button" id="modal-concluir-ok" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Confirmar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- editor manual de quantidade (só admin/analítico) -->
-  <div id="modal-ajuste" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ajustar quantidade">
-    <div id="modal-ajuste-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <?php /* Plano 228 — `max-h-[85vh] overflow-y-auto`. Era o ÚNICO modal do painel sem
-             esse invólucro (modal-fichas e modal-peek já tinham max-h-[80vh]/[92vh]).
-             O grid é dinâmico: grade infantil dá 8 tamanhos + o balde "Total (QR)" = 9
-             linhas, e o modal chega a 747px de altura. Medido num iPhone SE (375x667):
-             "Salvar ajuste" ficava 54px FORA da tela, e como o modal é `fixed inset-0`,
-             rolar a página não o traz de volta — o botão ficava inalcançável.
-             É o modal do ajuste manual de quantidade, o mesmo caminho que este plano
-             fez avançar a etapa no Kanban: sem isto, o operador de telefone chega até
-             o número certo e não consegue salvar. */ ?>
-    <div class="lg-strong relative rounded-2xl w-full max-w-md p-6 space-y-4 max-h-[85vh] overflow-y-auto">
-      <div class="flex items-center justify-between gap-3">
-        <h3 id="modal-ajuste-title" class="font-display text-lg font-bold text-white">Ajustar quantidade</h3>
-        <button type="button" id="modal-ajuste-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
-      </div>
-      <p class="text-[11px] text-slate-500">Escreva o total que cada tamanho passa a ter. Fica registrado quem alterou. Nunca abaixo de 0.</p>
-      <div>
-        <label class="lbl" for="modal-ajuste-etapa">Etapa</label>
-        <select id="modal-ajuste-etapa" class="inp"></select>
-      </div>
-      <div id="modal-ajuste-grid" class="space-y-1.5"></div>
-      <div>
-        <label class="lbl" for="modal-ajuste-obs">Motivo (fica no registro)</label>
-        <input type="text" id="modal-ajuste-obs" maxlength="200" class="inp" placeholder="Ex.: recontagem, peça perdida, erro de apontamento…" />
-      </div>
-      <p id="modal-ajuste-msg" class="hidden text-sm"></p>
-      <div class="flex items-center justify-end gap-2">
-        <button type="button" id="modal-ajuste-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button>
-        <button type="button" id="modal-ajuste-save" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar ajuste</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Plano 106: aviso de ficha não salva ao trocar/criar ficha -->
-  <div id="modal-leave" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ficha não salva">
-    <div id="modal-leave-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
-      <div class="flex items-center gap-2">
-        <i data-lucide="alert-triangle" class="w-5 h-5 text-brand-amber"></i>
-        <h3 class="font-display text-lg font-bold text-white">Ficha não salva</h3>
-      </div>
-      <p class="text-sm text-slate-400">Você tem alterações não salvas nesta ficha. Se sair, elas se perdem.</p>
-      <div class="flex flex-col gap-2">
-        <button type="button" id="modal-leave-save" class="rounded-xl px-3 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar e continuar</button>
-        <button type="button" id="modal-leave-discard" class="glass rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white cursor-pointer">Sair sem salvar</button>
-        <button type="button" id="modal-leave-cancel" class="rounded-xl px-3 py-2.5 text-sm text-slate-400 hover:text-white cursor-pointer">Cancelar</button>
-      </div>
-    </div>
-  </div>
+  <?php modal_fichas(); modal_leave(); ?>
 
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4 no-print"></div>
 
