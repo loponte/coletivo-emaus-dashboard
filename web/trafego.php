@@ -30,7 +30,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("trafego"); ?>
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
       <?php shell_header($me, [
-        'sub' => 'Tráfego × Vendas',
+        'sub' => 'Tráfego',
         'title' => 'Tráfego × Vendas',
         'subtitle' => 'Visitas do site (GA4) × vendas da Loja, por produto e categoria · leitura',
       ]); ?>
