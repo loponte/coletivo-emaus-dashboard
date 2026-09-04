@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Teste HTTP completo do cadastro + Bling falso (Plano 250).
+# Teste HTTP completo do cadastro + Bling falso (Planos 250 e 265).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
@@ -26,6 +26,7 @@ cat > "$W/painel-config.php" <<PHP
  'GOOGLE_CLIENT_ID'=>'x','MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
  'BLING_CLIENT_ID'=>'cid','BLING_CLIENT_SECRET'=>'secret','BLING_API_BASE'=>'http://127.0.0.1:$BLING_PORT',
  'BLING_TOKEN_PATH'=>'$W/bling_token.json','BLING_LOJA_ID'=>203136992,
+ 'FINANCEIRO_SYNC_TOKEN'=>'sync265','BLING_THROTTLE_S'=>0.001,
  'BLING_VENDEDORES'=>['15596476923'=>'Larissa Cardozo']
 ];
 PHP
@@ -84,6 +85,21 @@ if($method==='POST'&&$path==='/contatos'){$raw=file_get_contents('php://input');
   if(empty($j['nome'])||!in_array($j['tipo']??'', ['F','J'],true)||($j['situacao']??'')!=='A')out(['error'=>['description'=>'contato obrigatório ausente']],422);
   out(['data'=>['id'=>777]],201);}
 if($method==='GET'&&$path==='/produtos'){
+  if(isset($_GET['remover'])){file_put_contents("$w/bling/remover",'1');out(['data'=>[]]);}
+  if(isset($_GET['pagina'])){
+    $cf="$w/bling/count-produtos-lista";$n=is_file($cf)?(int)file_get_contents($cf)+1:1;file_put_contents($cf,$n);
+    $rows=[
+      ['id'=>100,'nome'=>'CAMISETA HOLY ORAÇÃO','codigo'=>'HOLY-BASE','preco'=>99.9,'tipo'=>'P','situacao'=>'A','formato'=>'V'],
+      ['id'=>101,'idProdutoPai'=>100,'nome'=>'CAMISETA HOLY ORAÇÃO Tamanho:P','codigo'=>'HOLY-p','preco'=>89.9,'estoque'=>['saldoVirtualTotal'=>3],'tipo'=>'P','situacao'=>'A','formato'=>'S'],
+      ['id'=>102,'idProdutoPai'=>100,'nome'=>'CAMISETA HOLY ORAÇÃO Tamanho:M','codigo'=>'HOLY-m','preco'=>89.9,'estoque'=>['saldoVirtualTotal'=>0],'tipo'=>'P','situacao'=>'A','formato'=>'S'],
+      ['id'=>103,'idProdutoPai'=>100,'nome'=>'CAMISETA HOLY ORAÇÃO Tamanho:G','codigo'=>'HOLY-g','preco'=>89.9,'estoque'=>['saldoVirtualTotal'=>-1],'tipo'=>'P','situacao'=>'A','formato'=>'S'],
+      ['id'=>104,'nome'=>'CAMISETA HOLY SIMPLES','codigo'=>'HOLY-S','preco'=>79.9,'estoque'=>['saldoVirtualTotal'=>8],'tipo'=>'P','situacao'=>'A','formato'=>'S'],
+      ['id'=>105,'nome'=>'CAMISETA HOLY INATIVA','codigo'=>'HOLY-I','preco'=>10,'estoque'=>['saldoVirtualTotal'=>1],'tipo'=>'P','situacao'=>'I','formato'=>'S'],
+      ['id'=>106,'nome'=>'SERVIÇO DE AJUSTE','codigo'=>'SERV-1','preco'=>20,'tipo'=>'S','situacao'=>'A','formato'=>'S']];
+    for($i=0;$i<100;$i++)$rows[]=['id'=>2000+$i,'nome'=>sprintf('Produto sintético %03d',$i),'codigo'=>sprintf('SINT-%03d',$i),'preco'=>$i+0.5,'estoque'=>['saldoVirtualTotal'=>$i],'tipo'=>'P','situacao'=>'A','formato'=>'S'];
+    if(is_file("$w/bling/remover"))$rows=array_values(array_filter($rows,fn($r)=>$r['id']!==103));
+    $p=max(1,(int)$_GET['pagina']);out(['data'=>array_slice($rows,($p-1)*100,100)]);
+  }
   file_put_contents("$w/bling/query-produtos.txt",$_SERVER['QUERY_STRING']??'');
   $cs=(array)($_GET['codigos']??[]);out(['data'=>in_array('ABC-m',$cs,true)?[['id'=>9001,'codigo'=>'ABC-m','preco'=>49.9]]:[]]);
 }
@@ -122,6 +138,8 @@ fi
 BASE="http://127.0.0.1:$PORT/api/cadastro.php"; J="$W/out.json"
 get(){ local url="$1" cookie="${2:-}"; if [ -n "$cookie" ];then curl -s -o "$J" -w '%{http_code}' -b "$cookie" "$url";else curl -s -o "$J" -w '%{http_code}' "$url";fi; }
 post(){ local file="$1" cookie="${2:-PAINELSID=vend250}"; curl -s -o "$J" -w '%{http_code}' -b "$cookie" -H 'Content-Type: application/json' --data-binary "@$file" "$BASE"; }
+post_sync(){ local file="$1" token="${2:-sync265}"; curl -s -o "$J" -w '%{http_code}' -H "X-Sync-Token: $token" -H 'Content-Type: application/json' --data-binary "@$file" "$BASE"; }
+post_anon(){ curl -s -o "$J" -w '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$1" "$BASE"; }
 
 check 'ref sem sessão -> 401' "$(get "$BASE?ref=1")" 401
 check 'ref membro -> 403' "$(get "$BASE?ref=1" 'PAINELSID=membro250')" 403
@@ -131,7 +149,41 @@ check 'nomes dos vendedores preenchidos (contato.nome, nunca em branco)' "$(jv "
 check 'ref tem situação Pago' "$(jv "$J" "779387 in [x['id'] for x in d['situacoes']]")" True
 check 'sugere Larissa da sessão' "$(jv "$J" "d['sugestao_vendedor_id']")" 15596476923
 
-check 'catálogo -> 200' "$(get "$BASE?produtos=ab" 'PAINELSID=vend250')" 200
+printf '%s' '{"action":"sync_produtos"}' > "$W/sync.json"
+printf '%s' '{"action":"sync_produtos","forcar":true}' > "$W/sync-forcar.json"
+printf '%s' '{"action":"sync_produtos","csrf":"csrf250"}' > "$W/sync-sessao.json"
+printf '%s' '{"action":"salvar"}' > "$W/token-proibido.json"
+check 'sync produtos com token -> 200' "$(post_sync "$W/sync.json")" 200
+check 'sync produtos percorre 2 páginas' "$(jv "$J" "d['paginas']")" 2
+check 'sync produtos espelha 107 linhas' "$(jv "$J" "d['total']")" 107
+check 'sync produtos token errado -> 403' "$(post_sync "$W/sync.json" errado)" 403
+check 'sync produtos sem token e sem sessão -> 401' "$(post_anon "$W/sync.json")" 401
+check 'token só libera sync_produtos -> 403' "$(post_sync "$W/token-proibido.json")" 403
+
+check 'busca Bling por 2 termos -> 200' "$(get "$BASE?produtos=camiseta%20holy" 'PAINELSID=vend250')" 200
+check 'busca informa fonte Bling' "$(jv "$J" "d['fonte']")" bling
+check 'busca ignora pai V e inativo' "$(jv "$J" "[x['id'] for x in d['produtos']]")" '[103, 102, 101, 104]'
+check 'busca ordenada por nome/código' "$(jv "$J" "[x['nome'] for x in d['produtos']] == sorted(x['nome'] for x in d['produtos'])")" True
+check 'busca traz campos da lista' "$(jv "$J" "all(all(k in x for k in ('sku','nome','preco','estoque')) for x in d['produtos'])")" True
+check 'busca sem acento encontra ORAÇÃO' "$(get "$BASE?produtos=oracao" 'PAINELSID=vend250')" 200
+check 'oracao devolve as 3 variações, nunca o pai' "$(jv "$J" "[x['id'] for x in d['produtos']]")" '[103, 102, 101]'
+
+REQ_ANTES="$(cat "$W/bling/count-produtos-lista")"
+check 'segundo sync fresco -> 200' "$(post_sync "$W/sync.json")" 200
+check 'segundo sync é pulado' "$(jv "$J" "d['pulado']")" fresco
+check 'sync fresco não chama fake' "$(cat "$W/bling/count-produtos-lista")" "$REQ_ANTES"
+check 'sync forçado -> 200' "$(post_sync "$W/sync-forcar.json")" 200
+check 'sync forçado roda 2 páginas' "$(jv "$J" "d['paginas']")" 2
+check 'sync pela sessão + csrf -> 200' "$(post "$W/sync-sessao.json")" 200
+
+curl -s -H 'Authorization: Bearer tok' "http://127.0.0.1:$BLING_PORT/produtos?remover=1" >/dev/null
+check 'sync após remoção -> 200' "$(post_sync "$W/sync-forcar.json")" 200
+check 'segunda rodada remove a linha que sumiu' "$(jv "$J" "d['total']")" 106
+check 'variação removida saiu do espelho' "$(sqlite3 "$W/app.sqlite" 'SELECT COUNT(*) FROM bling_produtos WHERE id=103')" 0
+
+sqlite3 "$W/app.sqlite" 'DELETE FROM bling_produtos'
+check 'catálogo fallback LI -> 200' "$(get "$BASE?produtos=ab" 'PAINELSID=vend250')" 200
+check 'catálogo informa fonte LI' "$(jv "$J" "d['fonte']")" li
 check 'catálogo exclui removida' "$(jv "$J" "len(d['produtos'])")" 2
 check 'catálogo primeiro preço' "$(jv "$J" "d['produtos'][0]['preco']")" 49.9
 

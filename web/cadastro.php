@@ -14,6 +14,11 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="tailwind-config.js"></script>
   <link rel="stylesheet" href="theme.css" />
+  <style>
+    /* Plano 265 — estados do dropdown próprio de produtos. */
+    .prod-dd [aria-selected="true"] { background: rgba(91,75,224,.10) }
+    .prod-dd .prod-opt:hover { background: rgba(91,75,224,.06) }
+  </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
   <div class="flex min-h-screen">

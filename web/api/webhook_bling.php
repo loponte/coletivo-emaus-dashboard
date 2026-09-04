@@ -61,6 +61,7 @@ if ($recebida === '' || !hash_equals($esperada, $recebida)) {
    da resposta, em QUALQUER saída deste script) a cutucada dispara o sync se estiver velho.
    Ver financeiro_cutucar_sync() em inc/financeiro_sync.php — guardas de idade e cooldown lá. */
 require_once __DIR__ . '/../inc/financeiro_sync.php';
+require_once __DIR__ . '/../inc/bling_produtos_sync.php';
 register_shutdown_function('financeiro_cutucar_sync');
 
 $payload = json_decode($raw ?: '', true);
@@ -74,6 +75,13 @@ if (!is_array($payload)) {
 // companyId, data}. `data` é o pedido de venda MAGRO (ver cabeçalho).
 $evento = (string)($payload['event'] ?? '?');
 $data = $payload['data'] ?? null;
+/* Plano 265 — produto.* só invalida/cutuca o espelho; o payload não é interpretado. */
+if (str_starts_with($evento, 'produto.')) {
+  audit('webhook_bling_produto', null, "event=$evento");
+  bling_produtos_cutucar();
+  echo json_encode(['ok'=>true,'produto'=>true]);
+  exit;
+}
 if (!is_array($data)) {
   audit('webhook_bling_incompleto', null, "event=$evento sem 'data' no payload");
   echo json_encode(['ok' => true, 'skip' => "sem 'data'"]);

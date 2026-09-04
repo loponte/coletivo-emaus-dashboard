@@ -1,5 +1,5 @@
 <?php
-/* test-webhook-bling.php — self-check do webhook do Bling (Plano 244).
+/* test-webhook-bling.php — self-check do webhook do Bling (Planos 244 e 265).
    Rode: php deploy/test-webhook-bling.php   → "TODOS OS CHECKS PASSARAM", exit 0.
 
    O payload do webhook do Bling é MAGRO por contrato (doc v1: contato só com id, sem
@@ -229,6 +229,10 @@ check('e2e: detalhe_ok=1 e bling_id', [(int)$cli->query("SELECT detalhe_ok FROM 
 check('e2e: detalhe indisponivel -> 200, grava magro pendente', [$code, $out['detalhe'] ?? null, (int)$cli->query("SELECT detalhe_ok FROM pedidos WHERE numero='B64712'")->fetchColumn()], [200, false, 0]);
 [$code, $out] = hook($port, $env('order.deleted', ['id' => 26653706165]), $secret);
 check('e2e: deleted -> cancelado', [$code, $out['excluidos'] ?? null, (int)$cli->query("SELECT cancelado FROM pedidos WHERE numero='B64709'")->fetchColumn()], [200, 1, 1]);
+// Plano 265: produto.* não interpreta o payload; apenas audita e cutuca o espelho.
+[$code, $out] = hook($port, ['event' => 'produto.updated', 'data' => 'shape propositalmente ignorado'], $secret);
+check('e2e: produto.updated -> 200 sem interpretar payload', [$code, $out['produto'] ?? null], [200, true]);
+check('e2e: produto.updated auditado', (int)db()->query("SELECT COUNT(*) FROM audit WHERE action='webhook_bling_produto'")->fetchColumn(), 1);
 $cli = null;
 
 if ($falhas) { echo "\n$falhas CHECK(S) FALHARAM\n"; exit(1); }

@@ -225,6 +225,20 @@ function db_migrate(PDO $pdo, array $cfg): void {
     chave TEXT PRIMARY KEY, json TEXT NOT NULL, atualizado_em INTEGER NOT NULL
   )");
 
+  /* Plano 265 — espelho pesquisável do catálogo vendável do Bling. */
+  $pdo->exec("CREATE TABLE IF NOT EXISTS bling_produtos (
+    id INTEGER PRIMARY KEY, id_pai INTEGER, codigo TEXT, nome TEXT, busca TEXT,
+    preco REAL, estoque REAL, situacao TEXT, formato TEXT, tipo TEXT, imagem TEXT,
+    visto_em TEXT, atualizado_em TEXT
+  )");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bling_produtos_busca ON bling_produtos(busca)");
+  $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bling_produtos_codigo ON bling_produtos(codigo)");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS bling_produtos_sync (
+    id INTEGER PRIMARY KEY CHECK (id = 1), pagina INTEGER NOT NULL DEFAULT 1,
+    iniciado_em TEXT, concluido_em TEXT, lock_ate INTEGER NOT NULL DEFAULT 0,
+    lock_token TEXT, erro TEXT, total INTEGER NOT NULL DEFAULT 0
+  )");
+
   /* Plano 251 — espelho local de contas do Bling. A tela consulta somente estas
      tabelas; chamadas lentas ao Bling ficam restritas ao POST de sincronização. */
   $pdo->exec("CREATE TABLE IF NOT EXISTS bling_contas (

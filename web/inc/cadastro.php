@@ -135,14 +135,21 @@ function cadastro_ref(bool $forcar = false): array {
 }
 
 function cadastro_buscar_produtos(string $q): array {
-  $pdo = clientes_db(); if (!$pdo || mb_strlen(trim($q)) < 2) return [];
+  $app = db();
+  $ct = $app->query('SELECT COUNT(*) FROM bling_produtos'); $temBling = (int)$ct->fetchColumn() > 0; $ct->closeCursor();
+  if ($temBling) return ['produtos'=>mb_strlen(trim($q)) < 2 ? [] : bling_produtos_buscar($app, $q), 'fonte'=>'bling'];
+  $pdo = clientes_db(); if (!$pdo || mb_strlen(trim($q)) < 2) return ['produtos'=>[], 'fonte'=>'li'];
+  /* Plano 265 — mesmos termos em AND nas duas fontes; cada termo pode casar nome ou SKU. */
+  $termos = array_values(array_filter(preg_split('/\s+/', trim($q)) ?: [])); $where=[]; $vals=[];
+  foreach ($termos as $i=>$termo) { $where[]="(nome LIKE :t$i OR sku LIKE :t$i)"; $vals[":t$i"]='%'.$termo.'%'; }
   $st = $pdo->prepare("SELECT sku,nome,COALESCE(preco_promocional,preco_venda,preco_cheio) preco,
-      estoque_quantidade estoque FROM produtos p WHERE ativo=1 AND removido=0
-      AND (nome LIKE :q OR sku LIKE :q) AND (pai_id IS NOT NULL OR NOT EXISTS
-      (SELECT 1 FROM produtos f WHERE f.pai_id=p.id AND f.removido=0)) ORDER BY p.id LIMIT 30");
-  $st->execute([':q'=>'%'.trim($q).'%']);
-  return array_map(fn($r) => ['sku'=>$r['sku'],'nome'=>$r['nome'],'preco'=>$r['preco']===null?null:(float)$r['preco'],
+      estoque_quantidade estoque FROM produtos p WHERE ativo=1 AND removido=0 AND ".implode(' AND ',$where)."
+      AND (pai_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM produtos f WHERE f.pai_id=p.id AND f.removido=0))
+      ORDER BY p.id LIMIT 60");
+  $st->execute($vals);
+  $produtos = array_map(fn($r) => ['sku'=>$r['sku'],'nome'=>$r['nome'],'preco'=>$r['preco']===null?null:(float)$r['preco'],
     'estoque'=>$r['estoque']===null?null:(int)$r['estoque']], $st->fetchAll());
+  return ['produtos'=>$produtos, 'fonte'=>'li'];
 }
 
 function _cad_status(int $id, string $status, array $campos = []): void {
