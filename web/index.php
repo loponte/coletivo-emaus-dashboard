@@ -20,12 +20,7 @@
 
   <div class="flex min-h-screen">
 
-    <?php shell_sidebar($me, 'Analytics', <<<'HTML'
-      <div class="mx-5 my-1 border-t border-line"></div>
-      <p class="px-6 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Seções</p>
-      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1 text-sm" id="nav"></nav>
-HTML
-); ?>
+    <?php shell_sidebar($me, 'Analytics'); ?>
 
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
@@ -37,8 +32,6 @@ HTML
       ]); ?>
 
       <div class="px-5 sm:px-8 py-6 space-y-12 max-w-[1400px] mx-auto" id="content">
-        <!-- Sections injected/queried by app.js -->
-
         <!-- 1. VISÃO GERAL -->
         <section id="sec-overview" class="scroll-mt-24 space-y-4">
           <!-- Plano 156: a identidade da CONTA ANALISADA mora dentro da página que a
@@ -250,9 +243,6 @@ HTML
   </div>
 
   <?php shell_drawer($me, 'Analytics', <<<'HTML'
-      <div class="my-2 border-t border-line"></div>
-      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Seções</p>
-      <nav id="nav-mobile" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
       <p class="text-[11px] text-slate-500 mt-3" id="updated-at-m"></p>
 HTML
 ); ?>

@@ -3,25 +3,6 @@
 
 const FMT_COLOR = { Reels: C.pink, Carrossel: C.violet, Imagem: C.amber };
 
-const NAV = [
-  ['sec-overview', 'Visão geral', 'layout-dashboard'],
-  ['sec-growth', 'Crescimento', 'trending-up'],
-  ['sec-engagement', 'Engajamento', 'heart-handshake'],
-  ['sec-top', 'Top conteúdos', 'trophy'],
-  ['sec-low', 'Baixo desempenho', 'trending-down'],
-  ['sec-retention', 'Retenção de vídeo', 'video'],
-  ['sec-timing', 'Formatos & horários', 'calendar-clock'],
-  ['sec-diagnosis', 'Diagnóstico', 'stethoscope'],
-  ['sec-recs', 'Recomendações', 'list-checks'],
-  /* Plano 158: 'Roteiros' saiu da TELA por decisão do operador (2026-08-03).
-     A GERAÇÃO continua: `ai.roteiros` segue no dashboard.json e collect.py tem um
-     mecanismo dedicado a não perdê-lo (`_roteiros_author`). E dashboard.json é
-     gitignored — apagar a geração destruiria texto autoral sem cópia de segurança.
-     Para trazer de volta: descomente a linha abaixo e a <section id="sec-scripts">
-     em index.php. Nada precisa ser regerado. */
-  // ['sec-scripts', 'Roteiros', 'clapperboard'],
-];
-
 let DATA = null;
 let WINDOW = '30d';
 let ORG_RANGE = null;   // {de,ate} intervalo custom (Plan 015); null = janela 7/14/30/60/90
@@ -29,7 +10,7 @@ let ORG_RANGE = null;   // {de,ate} intervalo custom (Plan 015); null = janela 7
 // ---------- boot ----------
 async function boot() {
   buildTopNav('organico');             // menu entre páginas (shared)
-  buildNav();                          // nav de seções + período (organico)
+  desenhaPeriodo();                    // Plano 266: período segue sem a lista de seções
   bindShellControls();                 // hambúrguer/drawer/tema (shared)
   applyTheme(currentTheme(), false);   // aplica tema salvo antes de renderizar
   setIdentity({});                     // logo Emaús local (nome/sub vêm do renderStatic)
@@ -44,26 +25,8 @@ async function boot() {
   }
   renderStatic();
   setWindow('30d');
-  setupScrollSpy();
   loadIdentity();
   lucide.createIcons();
-}
-
-function buildNav() {
-  const containers = [['nav', false], ['nav-mobile', true]];
-  containers.forEach(([cid, isMobile]) => {
-    const nav = $(cid);
-    if (!nav) return;
-    NAV.forEach(([id, label, ico]) => {
-      const a = el('a', 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-slate-400 hover:text-white hover:bg-ink-700/60 transition-colors cursor-pointer');
-      a.href = '#' + id;
-      a.dataset.target = id;
-      a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
-      if (isMobile) a.addEventListener('click', closeDrawer);
-      nav.appendChild(a);
-    });
-  });
-  desenhaPeriodo();
 }
 
 /* Seletor de período (plano 155): componente único de app-shared.js, no lugar dos
@@ -77,7 +40,7 @@ function buildNav() {
 function desenhaPeriodo() {
   const box = $('periodo'); if (!box) return;
   const r0 = ORG_RANGE || {};
-  // DATA pode ainda ser null aqui: buildNav()→desenhaPeriodo() roda antes do fetch
+  // DATA pode ainda ser null aqui: desenhaPeriodo() roda antes do fetch
   // no boot(). Guarda evita TypeError; nesse primeiro desenho valor ainda não é
   // 'custom' (ORG_RANGE começa null), então min/max vazios não aparecem na tela.
   const w90 = (DATA && DATA.analysis && DATA.analysis.windows && DATA.analysis.windows['90d']) || {};
@@ -586,21 +549,6 @@ function renderHeatmap(cells) {
   });
   wrap.innerHTML = '';
   wrap.appendChild(table);
-}
-
-// ---------- scrollspy (só nav de seções, não o menu entre páginas) ----------
-function setupScrollSpy() {
-  const sectionLinks = document.querySelectorAll('#nav .nav-link, #nav-mobile .nav-link');
-  const obs = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        sectionLinks.forEach((l) => l.classList.remove('active'));
-        document.querySelectorAll('#nav .nav-link[data-target="' + e.target.id + '"], #nav-mobile .nav-link[data-target="' + e.target.id + '"]')
-          .forEach((l) => l.classList.add('active'));
-      }
-    });
-  }, { rootMargin: '-20% 0px -70% 0px' });
-  NAV.forEach(([id]) => { const s = $(id); if (s) obs.observe(s); });
 }
 
 boot();

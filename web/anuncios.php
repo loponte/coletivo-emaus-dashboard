@@ -20,12 +20,7 @@
 
   <div class="flex min-h-screen">
 
-    <?php shell_sidebar($me, 'Anúncios', <<<'HTML'
-      <div class="mx-5 my-1 border-t border-line"></div>
-      <p class="px-6 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Seções</p>
-      <nav class="flex-1 overflow-y-auto px-3 pb-4 space-y-1 text-sm" id="nav"></nav>
-HTML
-); ?>
+    <?php shell_sidebar($me, 'Anúncios'); ?>
 
     <!-- ===== MAIN ===== -->
     <main class="flex-1 min-w-0">
@@ -59,9 +54,6 @@ HTML
   </div>
 
   <?php shell_drawer($me, 'Anúncios', <<<'HTML'
-      <div class="my-2 border-t border-line"></div>
-      <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Seções</p>
-      <nav id="nav-mobile" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
       <p class="text-[11px] text-slate-500 mt-3" id="updated-at-m"></p>
 HTML
 ); ?>
