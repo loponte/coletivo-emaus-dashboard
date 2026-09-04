@@ -197,9 +197,10 @@ const PAGE_META = [
   'produtos' => ['produtos.php', 'Produtos',       'boxes'],
   'vendas'   => ['vendas.php',   'Vendas',         'shopping-cart'],
   'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
-  // Plano 266: Processos é a porta de entrada do papel ficha; a ordem põe painel antes
-  // de ficha para default_page_for('ficha') cair em painel.php.
-  'painel'   => ['painel.php',   'Processos',      'factory'],
+  // Plano 266: Processos (agora "Ficha técnica") é a porta de entrada do papel
+  // ficha; a ordem põe painel antes de ficha para default_page_for('ficha') cair
+  // em painel.php.
+  'painel'   => ['painel.php',   'Ficha técnica',  'factory'],
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
   'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],

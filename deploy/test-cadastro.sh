@@ -303,5 +303,27 @@ check '409 não cria contato' "$(find "$W/bling" -name 'post-contatos-*.json' | 
 check 'lista -> 200' "$(get "$BASE?lista=1" 'PAINELSID=vend250')" 200
 check 'lista mais recente tem pedido (o adotado no retry)' "$(jv "$J" "d['cadastros'][0]['bling_numero']")" 65000
 
+# Plano 270: cliente já existente no Bling sem pedido não é "cadastro novo" — some da lista;
+# com pedido (bling_numero) continua entrando.
+sqlite3 "$W/app.sqlite" "INSERT INTO cadastros(chave,criado_em,criado_por_uid,criado_por_nome,modo,nome,telefone,contato_reutilizado,bling_numero,status) VALUES('reut-sem-pedido-0001','2026-09-04T00:00:00Z','1','x','simples','Sem Pedido','11999990001',1,NULL,'contato_ok')"
+sqlite3 "$W/app.sqlite" "INSERT INTO cadastros(chave,criado_em,criado_por_uid,criado_por_nome,modo,nome,telefone,contato_reutilizado,bling_numero,status) VALUES('reut-com-pedido-0001','2026-09-04T00:00:01Z','1','x','simples','Com Pedido','11999990002',1,123,'pedido_ok')"
+ID_REMOVER="$(sqlite3 "$W/app.sqlite" "SELECT id FROM cadastros WHERE chave='reut-com-pedido-0001'")"
+check 'lista -> 200 (270)' "$(get "$BASE?lista=1" 'PAINELSID=vend250')" 200
+check 'lista omite reutilizado sem pedido' "$(jv "$J" "any(x['nome']=='Sem Pedido' for x in d['cadastros'])")" False
+check 'lista mantém reutilizado com pedido' "$(jv "$J" "any(x['nome']=='Com Pedido' for x in d['cadastros'])")" True
+
+# Plano 270: remover só a linha local (sessão + csrf; nunca mexe no Bling).
+printf '%s' "{\"action\":\"remover\",\"id\":$ID_REMOVER}" > "$W/remover-sem-csrf.json"
+check 'remover sem csrf -> 403' "$(post "$W/remover-sem-csrf.json")" 403
+printf '%s' '{"action":"remover","id":0,"csrf":"csrf250"}' > "$W/remover-id0.json"
+check 'remover id 0 -> 400' "$(post "$W/remover-id0.json")" 400
+printf '%s' '{"action":"remover","id":"abc","csrf":"csrf250"}' > "$W/remover-idabc.json"
+check 'remover id abc -> 400' "$(post "$W/remover-idabc.json")" 400
+printf '%s' "{\"action\":\"remover\",\"id\":$ID_REMOVER,\"csrf\":\"csrf250\"}" > "$W/remover-ok.json"
+check 'remover com csrf -> 200' "$(post "$W/remover-ok.json")" 200
+check 'remover devolve ok' "$(jv "$J" "d['ok']")" True
+get "$BASE?lista=1" 'PAINELSID=vend250' >/dev/null
+check 'linha removida some da lista' "$(jv "$J" "any(x['id']==$ID_REMOVER for x in d['cadastros'])")" False
+
 if [ "$falhas" -gt 0 ]; then echo "test-cadastro: $falhas FALHA(S)"; tail -100 "$W/srv.log"; exit 1; fi
 echo 'test-cadastro: TODOS OS CHECKS PASSARAM'
