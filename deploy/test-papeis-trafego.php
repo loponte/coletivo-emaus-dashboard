@@ -1,5 +1,5 @@
 <?php
-/* Plano 257 — matriz de papéis × acesso depois de: Tráfego × Vendas virar página no
+/* Planos 257/266 — matriz de papéis × acesso depois de: Tráfego × Vendas virar página no
    fim do grupo "Tráfego", mídia e o papel novo `anuncios` ganharem Clientes & Vendas +
    Produtos, e receita virar recorte por papel. Modelo de papéis do Plano 255
    (admin/gestor/vendedor/midia/ficha + multi-papel por CSV).
@@ -68,6 +68,25 @@ foreach (['ficha'] as $r) {
   check("$r NÃO vê clientes", gestao_sub_can($r, 'clientes') || role_can($r, 'clientes'), false);
 }
 
+echo "\nGestão e Processos no menu (Plano 266)\n";
+$vendasPos = array_search(['page', 'vendas'], NAV_TREE, true);
+$depoisDeVendas = $vendasPos === false ? null : (NAV_TREE[$vendasPos + 1] ?? null);
+check('Gestão é grupo abaixo de Vendas', $depoisDeVendas,
+      ['group', 'Gestão', 'briefcase', ['gestao', 'metas', 'relatorios']]);
+$fichaNoNav = array_values(array_filter(
+  NAV_TREE,
+  fn($item) => $item[0] === 'page' && ($item[1] ?? null) === 'ficha'
+));
+check('ficha fora do NAV_TREE', $fichaNoNav, []);
+check('gestor vê Gestão',
+      role_can('gestor', 'gestao') && role_can('gestor', 'metas') && role_can('gestor', 'relatorios'),
+      true);
+foreach (['vendedor', 'midia', 'anuncios', 'ficha'] as $r) {
+  check("$r NÃO vê Gestão",
+        role_can($r, 'gestao') || role_can($r, 'metas') || role_can($r, 'relatorios'),
+        false);
+}
+
 // Plano 258: o operador reverteu a decisão do 257 para `anuncios` — "anúncio pode ver a
 // receita sim". Mídia é o ÚNICO papel sem receita.
 echo "\nReceita: gestão, vendedor e anúncios — mídia é o único sem\n";
@@ -126,15 +145,15 @@ foreach ([
 echo "\nNinguém caiu num relatório ao logar\n";
 foreach (ROLES as $r) {
   $home = default_page_for($r);
-  check("início de $r não é relatório/metas", in_array($home, ['relatorios.php', 'metas.php', 'painel.php'], true), false);
+  check("início de $r não é relatório/metas", in_array($home, ['relatorios.php', 'metas.php'], true), false);
 }
 /* Home única (03/09/2026): quem enxerga Clientes & Vendas cai LÁ ao logar e ao clicar
    no logo — antes anuncios/midia caíam no Orgânico e o vendedor, no Cadastro. */
 check('início do anuncios', default_page_for('anuncios'), 'clientes.php');
 check('início do midia',    default_page_for('midia'),    'clientes.php');
 check('início do vendedor', default_page_for('vendedor'), 'clientes.php');
-// ficha NÃO vê Clientes & Vendas — continua caindo na própria página, nunca num 403.
-check('início da ficha',    default_page_for('ficha'),    'ficha.php');
+// ficha NÃO vê Clientes & Vendas — cai no Painel · Processos (Plano 266), nunca num 403.
+check('início da ficha',    default_page_for('ficha'),    'painel.php');
 // Plano 255: multi-papel por CSV — o papel novo tem de compor como qualquer outro.
 check('CSV midia,anuncios vê tráfego', role_can('midia,anuncios', 'trafego'), true);
 check('CSV vendedor,anuncios vê receita (pelo vendedor)', pode_receita('vendedor,anuncios'), true);

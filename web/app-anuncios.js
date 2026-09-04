@@ -5,17 +5,6 @@
    (7) diagnóstico · (8) recomendações.
    A 9ª ("Criar anúncio") saiu no plano 158 junto com api/ads_publish.php. */
 
-const ADS_NAV = [
-  ['sec-ads-overview', 'Visão geral', 'layout-dashboard'],
-  ['sec-ads-perf', 'Performance', 'bar-chart-3'],
-  ['sec-ads-creatives', 'Criativos', 'images'],
-  ['sec-ads-video', 'Retenção de vídeo', 'clapperboard'],
-  ['sec-ads-audience', 'Público-alvo', 'users'],
-  ['sec-ads-bridge', 'Orgânico → Anúncio', 'git-compare-arrows'],
-  ['sec-ads-diagnosis', 'Diagnóstico', 'stethoscope'],
-  ['sec-ads-recs', 'Recomendações', 'list-checks'],
-];
-
 const ADS_IMP = { alto: C.red, 'médio': C.amber, baixo: C.slate };
 const ADS_FMT_COLOR = { Reels: C.pink, Carrossel: C.violet, Imagem: C.amber };
 let ADS = null;
@@ -44,12 +33,10 @@ async function boot() {
   if (!ADS || ADS.status !== 'ok') {
     renderAwaiting();
   } else {
-    buildSectionNav(ADS_NAV);
     scaffold();
     ADS_WINDOW = ADS.default_window || '30d';
     bindAdsPeriods();
     render();
-    setupSpy();
   }
   lucide.createIcons();
 }
@@ -500,36 +487,5 @@ function renderRecs() {
    Não recrie sem reabrir a decisão: aquele endpoint criava campanha/adset/anúncio
    via Graph API, e um endpoint de escrita sem tela apontando para ele é a pior
    categoria de código órfão. Histórico: git log --all -- web/api/ads_publish.php */
-
-// ---------- nav / spy ----------
-function buildSectionNav(items) {
-  [['nav', false], ['nav-mobile', true]].forEach(([cid, isMobile]) => {
-    const nav = $(cid);
-    if (!nav) return;
-    nav.innerHTML = '';
-    items.forEach(([id, label, ico]) => {
-      const a = el('a', 'nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-slate-400 hover:text-white hover:bg-ink-700/60 transition-colors cursor-pointer');
-      a.href = '#' + id;
-      a.dataset.target = id;
-      a.innerHTML = `<i data-lucide="${ico}" class="nav-ico w-4 h-4"></i><span>${label}</span>`;
-      if (isMobile) a.addEventListener('click', closeDrawer);
-      nav.appendChild(a);
-    });
-  });
-}
-
-function setupSpy() {
-  const links = document.querySelectorAll('#nav .nav-link, #nav-mobile .nav-link');
-  const obs = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      if (e.isIntersecting) {
-        links.forEach((l) => l.classList.remove('active'));
-        document.querySelectorAll('#nav .nav-link[data-target="' + e.target.id + '"], #nav-mobile .nav-link[data-target="' + e.target.id + '"]')
-          .forEach((l) => l.classList.add('active'));
-      }
-    });
-  }, { rootMargin: '-20% 0px -70% 0px' });
-  ADS_NAV.forEach(([id]) => { const s = $(id); if (s) obs.observe(s); });
-}
 
 boot();

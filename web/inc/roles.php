@@ -182,7 +182,7 @@ function gestao_tabs_for_role(string $role): array {
 // ⚠️ A ORDEM aqui define só a PÁGINA INICIAL (default_page_for pega a primeira
 // permitida ao papel). A ordem do MENU vive no NAV_TREE, abaixo.
 // 2026-07-21: 'organico' no topo — admin/gestor/mídia caem no Tráfego/Orgânico ao entrar;
-// vendedor cai em Cadastro (Plano 250); ficha em Ficha Técnica.
+// vendedor cai em Cadastro (Plano 250); ficha no Painel · Processos (Plano 266).
 const PAGE_META = [
   'organico' => ['index.php',    'Orgânico',       'gauge'],
   'anuncios' => ['anuncios.php', 'Anúncios',       'megaphone'],
@@ -197,17 +197,14 @@ const PAGE_META = [
   'produtos' => ['produtos.php', 'Produtos',       'boxes'],
   'vendas'   => ['vendas.php',   'Vendas',         'shopping-cart'],
   'gestao'   => ['gestao.php',   'Gestão',         'boxes'],
-  // Plano 258: 'ficha' antes de 'painel' de propósito — ficha ganhou o recurso 'painel'
-  // (vê as Metas dos setores), e a ORDEM aqui decide a página inicial. Com 'painel' antes,
-  // default_page_for('ficha') cairia em painel.php em vez de ficha.php, quebrando o
-  // comentário acima ("ficha em Ficha Técnica") e o guard de
-  // deploy/test-papeis-trafego.php ("ninguém cai num relatório ao logar").
+  // Plano 266: Processos é a porta de entrada do papel ficha; a ordem põe painel antes
+  // de ficha para default_page_for('ficha') cair em painel.php.
+  'painel'   => ['painel.php',   'Processos',      'factory'],
   'ficha'    => ['ficha.php',    'Ficha Técnica',  'clipboard-list'],
-  'painel'   => ['painel.php',   'Metas dos setores', 'factory'],
   'studio'   => ['studio.php',   'Studio',         'palette'],
   'admin'    => ['admin.php',    'Administração',  'shield'],
   // Por último de propósito: relatório/meta são leitura ocasional — ninguém cai aqui ao logar.
-  'relatorios' => ['relatorios.php', 'Da loja',     'file-text'],
+  'relatorios' => ['relatorios.php', 'Relatórios',  'file-text'],
   'metas'      => ['metas.php',      'Metas',       'target'],
 ];
 
@@ -222,9 +219,13 @@ const NAV_TREE = [
   // todos" — por isso 'trafego' é o ÚLTIMO filho do grupo.
   ['group', 'Tráfego', 'trending-up', ['organico', 'anuncios', 'trafego']],
   ['page',  'vendas'],
-  ['page',  'gestao'],
-  ['group', 'Relatórios', 'file-text', ['metas', 'painel', 'relatorios']],
-  ['page',  'ficha'],
+  // Plano 266: Gestão volta a ser um lugar do menu, abaixo de Vendas, só admin/gestor
+  // (ACCESS de gestao/metas/relatorios). 'gestao' tem UMA aba → nav_script já o colapsa
+  // no item "Financeiro".
+  ['group', 'Gestão', 'briefcase', ['gestao', 'metas', 'relatorios']],
+  // Plano 266/268: a Ficha e a Produção moram DENTRO da área Processos (painel.php);
+  // o menu principal mostra só a porta de entrada.
+  ['page',  'painel'],
   ['page',  'studio'],
   ['page',  'admin'],
 ];

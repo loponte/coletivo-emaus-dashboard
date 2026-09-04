@@ -27,7 +27,8 @@ PAGINAS="index anuncios loja metas painel ficha admin cadastro clientes gestao p
 COMUNS="hamburger topnav topnav-mobile drawer drawer-backdrop drawer-close"
 # ids especificos que o JS de cada pagina le (levantados no markup de 04/09/2026)
 esp() { case "$1" in
-  index|anuncios|loja) echo "nav nav-mobile updated-at updated-at-m";;
+  index|anuncios) echo "updated-at updated-at-m";;
+  loja) echo "nav nav-mobile updated-at updated-at-m";;
   metas) echo "updated-at-m";;
   painel) echo "updated-at updated-at-m";;
   ficha) echo "saved-list saved-list-m btn-all-fichas btn-all-fichas-m ficha-status mode-ficha mode-prod btn-new btn-save btn-pdf btn-new-m btn-save-m btn-pdf-m btn-fit";;

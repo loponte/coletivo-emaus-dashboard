@@ -113,7 +113,7 @@ check "Admin: gestor 403 (tudo, menos usuários)" "$(code 'admin.php' 'PAINELSID
 loc() { curl -s -o /dev/null -w '%{redirect_url}' -b "$2" "http://127.0.0.1:$PORT/$1"; }
 check "home.php: vendedor -> Clientes & Vendas" "$(loc 'home.php' 'PAINELSID=vendedor')" "http://127.0.0.1:$PORT/clientes.php"
 check "home.php: midia -> Clientes & Vendas"    "$(loc 'home.php' 'PAINELSID=social')"   "http://127.0.0.1:$PORT/clientes.php"
-check "home.php: ficha -> Ficha Técnica"        "$(loc 'home.php' 'PAINELSID=ficha')"    "http://127.0.0.1:$PORT/ficha.php"
+check "home.php: ficha -> Painel · Processos (Plano 266)" "$(loc 'home.php' 'PAINELSID=ficha')" "http://127.0.0.1:$PORT/painel.php"
 check "home.php: sem sessão -> login"           "$(loc 'home.php' 'PAINELSID=nada')"     "http://127.0.0.1:$PORT/login.php"
 check "home.php vem antes de index.php no DirectoryIndex" "$(grep -c '^DirectoryIndex home.php index.php' "$WEB/.htaccess")" 1
 # Multi-papel: vendedor,midia enxerga os DOIS mundos.
@@ -161,14 +161,15 @@ PY
 # último filho do grupo "Tráfego" (nav_script já renderiza página de aba única como link).
 check "admin Vendas: 2 filhos na ordem (produtos saiu — Plano 259)" "$(nav_summary "$W/nav-admin.json" Vendas)" "sugestoes,leads"
 check "admin Vendas: href/key próprios" "$(nav_links_ok "$W/nav-admin.json" Vendas vendas)" True
-# Plano 259: a Gestão sobrou com UMA aba (Financeiro) — nav_script colapsa em link direto
-# com o rótulo DA ABA, então não existe mais nó escrito "Gestão" no menu de ninguém.
-check "admin: nenhum item escrito Gestão" "$(grep -c '"label":"Gestão"' "$W/nav-admin.json" || true)" 0
-check "admin: Gestão colapsou em Financeiro" "$(python3 -c "
+# Plano 266: Gestão voltou como grupo; a página de uma aba continua colapsada no primeiro
+# filho Financeiro, seguida por Metas e Relatórios.
+check "admin Gestão: 3 filhos na ordem" "$(nav_summary "$W/nav-admin.json" Gestão)" "financeiro,metas,relatorios"
+check "admin Gestão: começa por Financeiro colapsado" "$(python3 -c "
 import json
 d=json.load(open('$W/nav-admin.json'))
-n=next((x for x in d if x.get('key')=='gestao:financeiro'),None)
-print(n['label'] if n else 'AUSENTE')")" "Financeiro"
+n=next((x for x in d if x.get('label')=='Gestão'),{})
+f=(n.get('children') or [{}])[0]
+print(f.get('label','AUSENTE')+'/'+f.get('key','AUSENTE'))")" "Financeiro/gestao:financeiro"
 check "admin: Produtos é link direto, logo após Clientes & Vendas" "$(python3 -c "
 import json
 d=json.load(open('$W/nav-admin.json'))
@@ -235,10 +236,10 @@ check "roles_de traduz legado e descarta lixo" "$(php -r 'require $argv[1]; echo
 check "default vendedor" "$(php -r 'require $argv[1]; echo default_page_for("vendedor");' "$roles")" clientes.php
 check "default midia" "$(php -r 'require $argv[1]; echo default_page_for("midia");' "$roles")" clientes.php
 check "default gestor" "$(php -r 'require $argv[1]; echo default_page_for("gestor");' "$roles")" clientes.php
-check "default ficha (não vê Clientes)" "$(php -r 'require $argv[1]; echo default_page_for("ficha");' "$roles")" ficha.php
+check "default ficha (Plano 266: Processos)" "$(php -r 'require $argv[1]; echo default_page_for("ficha");' "$roles")" painel.php
 check "Clientes & Vendas logo após Cadastro no NAV_TREE" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","cadastro"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["page","clientes"])?"sim":"nao";' "$roles")" sim
 check "Produtos logo abaixo de Clientes & Vendas no NAV_TREE" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","clientes"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["page","produtos"])?"sim":"nao";' "$roles")" sim
-check "Vendas imediatamente antes de Gestão" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","vendas"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["page","gestao"])?"sim":"nao";' "$roles")" sim
+check "Vendas imediatamente antes do grupo Gestão (Plano 266)" "$(php -r 'require $argv[1]; foreach(NAV_TREE as $i=>$x) if($x===["page","vendas"]) echo (isset(NAV_TREE[$i+1])&&NAV_TREE[$i+1]===["group","Gestão","briefcase",["gestao","metas","relatorios"]])?"sim":"nao";' "$roles")" sim
 
 # 5. Espelho JS/PHP e sintaxe.
 node --check "$WEB/app-gestao.js"

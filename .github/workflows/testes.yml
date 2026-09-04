@@ -158,6 +158,8 @@ jobs:
           bash deploy/test-financeiro-cutucada.sh
           # Plano 252: páginas Gestão/Vendas, abas espelhadas e portões compartilhados.
           bash deploy/test-vendas-gestao.sh
+          # Plano 266: menu Gestão, entrada Processos e remoção das Seções de Tráfego.
+          bash deploy/test-menu-266.sh
           bash deploy/test-avanco-automatico.sh
           bash deploy/test-ficha-uma-pagina.sh
           bash deploy/test-sem-roteiros.sh
