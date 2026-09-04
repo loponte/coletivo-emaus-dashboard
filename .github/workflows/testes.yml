@@ -114,6 +114,8 @@ jobs:
           bash deploy/test-correlacao.sh
           bash deploy/test-metas-config.sh
           bash deploy/test-etapas-da-ficha.sh
+          # Plano 268: shell próprio de Processos, páginas separadas e espelho do popup.
+          bash deploy/test-processos-paginas.sh
           # Plano 202: kanban de Processos com 6 colunas (finalizado + fim, as duas
           # marcas dividindo a última coluna).
           bash deploy/test-processos-colunas.sh

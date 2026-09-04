@@ -2,7 +2,7 @@
    A folha A4 usa a PLACA (arte fixa do PSD v3, sem placeholders) como fundo; este arquivo
    injeta os campos VIVOS por cima, posicionados nas coordenadas do PSD (canvas 2480×3508).
    Salvar/listar: servidor (window.__CSRF) ou localStorage como fallback.
-   Carrega DEPOIS de app-shared.js (usa $, buildTopNav, bindShellControls, applyTheme, currentTheme). */
+   Carrega DEPOIS de app-shared.js (usa $, bindShellControls, applyTheme, currentTheme). */
 
 // Plano 154: tons da paleta `brand` (claros o bastante para fundo preto davam ~2:1 sobre branco).
 const PRIO = { 1: ['Urgente', '#dc2626'], 2: ['Alta', '#b45309'], 3: ['Normal', '#6b7192'] };
@@ -572,11 +572,17 @@ async function srv(method, url, body) {
 async function listFichas(limit) {
   if (SRV) {
     const d = await srv('GET', 'api/ficha.php?action=list' + (limit ? '&limit=' + limit : ''));
-    const items = (d.fichas || []).map((f) => ({ id: f.id, title: fichaTitle(f), ref: f.ref, prioridade: f.prioridade, status: f.status, updated_at: f.updated_at }));
+    const items = (d.fichas || []).map((f) => ({
+      id: f.id, title: fichaTitle(f), ref: f.ref, cliente: f.cliente, nome: f.nome,
+      prioridade: f.prioridade, status: f.status, updated_at: f.updated_at,
+    }));
     return { items, total: d.total ?? items.length };
   }
   const all = loadAll();
-  const items = (limit ? all.slice(0, limit) : all).map((f) => ({ id: f.id, title: f.title, ref: f.ref, updated_at: f.savedAt }));
+  const items = (limit ? all.slice(0, limit) : all).map((f) => ({
+    id: f.id, title: f.title, ref: f.ref, cliente: f.data?.vals?.cliente || '',
+    nome: f.data?.vals?.nome || '', updated_at: f.savedAt,
+  }));
   return { items, total: all.length };
 }
 async function getFichaData(id) {
@@ -601,7 +607,7 @@ async function saveFicha() {
     saveAll(arr); CURRENT_ID = entry.id;
   }
   clearDraft();
-  ALL_FICHAS_CACHE = null;
+  SAVED_CACHE = null;
   renderSaved();
   setStatus('Salva ' + new Date().toLocaleString('pt-BR'));
 }
@@ -618,11 +624,6 @@ async function loadFicha(id) {
   if (!g) return;
   const d = g.payload;
   if (!d) return;
-  // Defeito relatado em 2026-08-11: clicando numa ficha salva com a aba Produção aberta,
-  // a ficha era carregada em #ficha-pane — que está hidden — e nada parecia acontecer.
-  // Fica aqui, e não nos dois cliques (sidebar e modal "Todas as fichas"), porque os dois
-  // passam por esta função: um lugar só conserta os dois caminhos.
-  setMode('ficha');
   resetState(false);
   // marca, modelo e prioridade
   applyBrand(d.brand || 'emaus');
@@ -673,49 +674,78 @@ async function deleteFicha(id, ev) {
   if (SRV) { try { await srv('POST', 'api/ficha.php', { action: 'delete', id }); } catch (_) { return; } }
   else saveAll(loadAll().filter((x) => x.id !== id));
   if (CURRENT_ID === id) { CURRENT_ID = null; setStatus('Nova ficha'); }
-  ALL_FICHAS_CACHE = null;
+  SAVED_CACHE = null;
   renderSaved();
 }
 
-// sidebar: só as 5 últimas (pra retocar rápido) — "Todas as fichas" abre o modal com a lista completa.
+// Plano 268: a lateral mostra até 60 fichas e pesquisa o cache completo, sem nova requisição.
+let SAVED_CACHE = null;
+let SAVED_TOTAL = 0;
+let SAVED_SEARCH = '';
+const SAVED_MAX = 60;
+
 async function renderSaved() {
-  let items = [], total = 0;
-  try { ({ items, total } = await listFichas(5)); } catch (_) { return; }
+  if (!SAVED_CACHE) {
+    try { ({ items: SAVED_CACHE, total: SAVED_TOTAL } = await listFichas()); }
+    catch (_) { return; }
+  }
+  const q = SAVED_SEARCH.trim().toLowerCase();
+  const items = SAVED_CACHE.filter((f) => !q
+    || (f.title || '').toLowerCase().includes(q)
+    || (f.ref || '').toLowerCase().includes(q)
+    || (f.cliente || '').toLowerCase().includes(q)
+    || (f.nome || '').toLowerCase().includes(q)).slice(0, SAVED_MAX);
   ['saved-list', 'saved-list-m'].forEach((id) => {
     const nav = $(id); if (!nav) return;
     nav.innerHTML = '';
-    if (!items.length) { nav.innerHTML = '<p class="px-2 text-xs text-slate-500">Nenhuma ficha salva ainda.</p>'; return; }
+    if (!items.length) {
+      nav.innerHTML = `<p class="px-2 text-xs text-slate-500">${q ? 'Nenhuma ficha com esse termo.' : 'Nenhuma ficha salva ainda.'}</p>`;
+      return;
+    }
     items.forEach((f) => {
       const row = document.createElement('div');
       row.className = 'saved-item' + (f.id === CURRENT_ID ? ' active' : '');
       row.innerHTML = `<i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
         <span class="flex-1 min-w-0 truncate">${esc(f.title)}${f.ref ? ` <span class="text-slate-500">· ${esc(f.ref)}</span>` : ''}</span>
         <button title="Excluir" class="del shrink-0 text-slate-500 hover:text-brand-red"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`;
-      row.addEventListener('click', () => guardLeave(() => { clearDraft(); loadFicha(f.id); }));
+      row.addEventListener('click', () => {
+        if ($('sheet')) guardLeave(() => { clearDraft(); loadFicha(f.id); });
+        else location.href = 'ficha.php?id=' + encodeURIComponent(f.id);
+      });
       row.querySelector('.del').addEventListener('click', (e) => deleteFicha(f.id, e));
       nav.appendChild(row);
     });
   });
-  document.querySelectorAll('.all-fichas-label').forEach((el) => { el.textContent = `Todas as fichas (${total})`; });
+  document.querySelectorAll('.all-fichas-label').forEach((el) => { el.textContent = `Todas as fichas (${SAVED_TOTAL})`; });
+  updateProdCount();
   lucide.createIcons();
 }
 
 // ===================== modal "Todas as fichas" =====================
-let ALL_FICHAS_CACHE = null;
 let MODAL_FICHAS_SEARCH = '';
 
 async function openFichasModal() {
+  if (!$('modal-fichas')) return;
   $('modal-fichas').classList.remove('hidden');
-  $('modal-fichas-search').value = ''; MODAL_FICHAS_SEARCH = '';
-  if (!ALL_FICHAS_CACHE) { try { ({ items: ALL_FICHAS_CACHE } = await listFichas()); } catch (_) { ALL_FICHAS_CACHE = []; } }
+  if ($('modal-fichas-search')) $('modal-fichas-search').value = '';
+  MODAL_FICHAS_SEARCH = '';
+  if (!SAVED_CACHE) {
+    try { ({ items: SAVED_CACHE, total: SAVED_TOTAL } = await listFichas()); }
+    catch (_) { SAVED_CACHE = []; SAVED_TOTAL = 0; }
+  }
   renderFichasModal();
-  $('modal-fichas-search').focus();
+  $('modal-fichas-search')?.focus();
 }
-function closeFichasModal() { $('modal-fichas').classList.add('hidden'); }
+function closeFichasModal() { $('modal-fichas')?.classList.add('hidden'); }
 function renderFichasModal() {
   const q = MODAL_FICHAS_SEARCH.toLowerCase();
-  const items = (ALL_FICHAS_CACHE || []).filter((f) => !q || f.title.toLowerCase().includes(q) || (f.ref || '').toLowerCase().includes(q));
+  const items = (SAVED_CACHE || []).filter((f) => !q
+    || (f.title || '').toLowerCase().includes(q)
+    || (f.ref || '').toLowerCase().includes(q)
+    || (f.cliente || '').toLowerCase().includes(q)
+    || (f.nome || '').toLowerCase().includes(q));
   const box = $('modal-fichas-list');
+  if (!box) return;
   box.innerHTML = items.length ? items.map((f) => {
     const [prioLabel, prioColor] = PRIO[f.prioridade] || [null, null];
     const statusTxt = f.status ? (f.status === 'concluida' ? 'concluída' : 'aberta') : '';
@@ -735,12 +765,13 @@ function renderFichasModal() {
   }).join('') : '<p class="text-xs text-slate-500 px-2">Nenhuma ficha encontrada.</p>';
   box.querySelectorAll('[data-id]').forEach((row) => row.addEventListener('click', (e) => {
     if (e.target.closest('.fichas-del')) return;      // o clique da lixeira não abre a ficha
-    guardLeave(() => { clearDraft(); loadFicha(row.dataset.id); closeFichasModal(); });
+    if ($('sheet')) guardLeave(() => { clearDraft(); loadFicha(row.dataset.id); closeFichasModal(); });
+    else location.href = 'ficha.php?id=' + encodeURIComponent(row.dataset.id);
   }));
   box.querySelectorAll('.fichas-del').forEach((b) => b.addEventListener('click', async (e) => {
     await deleteFicha(b.dataset.del, e);
     // a ficha saiu do banco: o cache do modal e a lista de produção precisam refletir isso
-    ALL_FICHAS_CACHE = null;
+    SAVED_CACHE = null;
     if (typeof loadProd === 'function') await loadProd();
     await openFichasModal();
   }));
@@ -755,28 +786,12 @@ let PROD_FILTER = 'todas';   // todas | producao | concluidas
 const PROD_ABERTAS = new Set();
 let PROD_SEARCH = '';
 
-function setMode(mode) {
-  // Este arquivo também é carregado pelo painel.php (só pelo preview da folha), onde os
-  // botões de aba não existem. Sem esta guarda, chamar setMode() de lá quebraria com
-  // "Cannot read properties of null" — mesma razão do guard de bootFicha(), linha ~1234.
-  if (!$('mode-ficha') || !$('prod-pane')) return;
-  const isProd = mode === 'prod';
-  $('mode-ficha').classList.toggle('bg-brand-blue', !isProd);
-  $('mode-ficha').classList.toggle('text-white', !isProd);
-  $('mode-ficha').classList.toggle('text-slate-400', isProd);
-  $('mode-prod').classList.toggle('bg-brand-blue', isProd);
-  $('mode-prod').classList.toggle('text-white', isProd);
-  $('mode-prod').classList.toggle('text-slate-400', !isProd);
-  $('ficha-pane').classList.toggle('hidden', isProd);
-  $('prod-pane').classList.toggle('hidden', !isProd);
-  if (isProd) loadProd();
-}
-
 async function loadProd() {
   if (!SRV) { renderProdList(); return; }
   let d; try { d = await srv('GET', 'api/ficha.php?action=list'); } catch (_) { return; }
   PROD_FICHAS = d.fichas || [];
   renderProdList();
+  if (typeof window.onProdChanged === 'function') window.onProdChanged();
 }
 
 function ensureProdShell() {
@@ -920,15 +935,23 @@ function renderProdList() {
   });
 
   $('prod-list').innerHTML = list.length ? list.map(prodCard).join('') : '<p class="text-sm text-slate-500 text-center py-10">Nenhuma ficha encontrada.</p>';
-  document.querySelectorAll('.prod-node').forEach((btn) => {
+  bindProdCards($('prod-list'));
+  lucide.createIcons();
+  updateProdCount();
+}
+
+// Plano 268: o mesmo wiring serve à lista de Produção e ao card do popup no Painel.
+function bindProdCards(root) {
+  if (!root) return;
+  root.querySelectorAll('.prod-node').forEach((btn) => {
     btn.addEventListener('click', () => onNodeClick(btn.dataset.id, btn.dataset.etapa));
   });
-  document.querySelectorAll('.prod-peek').forEach((btn) => {
+  root.querySelectorAll('.prod-peek').forEach((btn) => {
     // o botão vive dentro da linha que abre/fecha → sem stopPropagation o clique
     // no nome abriria o preview E alternaria o acordeão ao mesmo tempo
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPeek(btn.dataset.id); });
   });
-  document.querySelectorAll('.prod-toggle').forEach((row) => {
+  root.querySelectorAll('.prod-toggle').forEach((row) => {
     const alterna = () => {
       const id = row.dataset.id;
       if (PROD_ABERTAS.has(id)) PROD_ABERTAS.delete(id); else PROD_ABERTAS.add(id);
@@ -939,31 +962,29 @@ function renderProdList() {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alterna(); }
     });
   });
-  document.querySelectorAll('.prod-edit').forEach((btn) => {
+  root.querySelectorAll('.prod-edit').forEach((btn) => {
     btn.addEventListener('click', () => openEtapaModal(btn.dataset.id, btn.dataset.etapa));
   });
-  document.querySelectorAll('.prod-ajuste').forEach((btn) => {
+  root.querySelectorAll('.prod-ajuste').forEach((btn) => {
     btn.addEventListener('click', () => openAjusteModal(btn.dataset.id));
   });
   // Plano 230: excluir da aba Produção. Recarrega a lista do servidor em vez de tirar a
   // linha do array em memória — a ficha sai de VÁRIAS listas (produção, sidebar, modal,
   // kanban) e recarregar é o que garante que nenhuma delas fique com um fantasma.
-  document.querySelectorAll('.prod-del').forEach((btn) => {
+  root.querySelectorAll('.prod-del').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
       await deleteFicha(btn.dataset.id, e);
-      ALL_FICHAS_CACHE = null;
       await loadProd();
-      renderProdList();
     });
   });
-  lucide.createIcons();
-  updateProdCount();
 }
 
 function updateProdCount() {
-  const n = PROD_FICHAS.filter((f) => f.status !== 'concluida').length;
-  const el = $('mode-prod-count');
-  if (el) el.textContent = PROD_FICHAS.length ? `(${n})` : '';
+  const fonte = PROD_FICHAS.length ? PROD_FICHAS : (SAVED_CACHE || []);
+  const n = fonte.filter((f) => f.status !== 'concluida').length;
+  ['procnav-prod-count', 'procnav-prod-count-m', 'prod-count'].forEach((id) => {
+    const el = $(id); if (el) el.textContent = fonte.length ? `(${n})` : '';
+  });
 }
 
 // marca/desmarca um nó de etapa: otimista, reversível — sem confirm(). `done` é
@@ -1314,6 +1335,7 @@ async function saveAjuste() {
   if (!d || d.ok === false) { msg.textContent = (d && d.message) || 'Erro ao salvar.'; msg.className = 'text-sm text-brand-red'; return; }
   AJUSTE.produzido[etapa] = d.totais || {};
   renderAjusteGrid();   // repinta com os valores novos (não limpe os campos: eles são o número)
+  await loadProd();
   msg.textContent = `${d.aplicados} ajuste${d.aplicados === 1 ? '' : 's'} salvo${d.aplicados === 1 ? '' : 's'} — registrado no seu nome. O dashboard já reflete.`;
   msg.className = 'text-sm text-emerald-400';
 }
@@ -1327,9 +1349,8 @@ async function saveEtapaModal() {
   try {
     const d = await srv('POST', 'api/ficha.php', body);
     if (!d.ok) throw new Error(d.message || 'erro');
-    f.processo = d.processo; f.status = d.status;
     closeEtapaModal();
-    renderProdList();
+    await loadProd();
   } catch (e) {
     setStatus('Erro ao salvar a etapa.' + (e && e.message ? ' (' + e.message + ')' : ''));
   }
@@ -1375,13 +1396,50 @@ function fillToday() {
   if (di) { di.value = today; applyValue('data', today); }
 }
 
-// ===================== boot =====================
-// Renomeado de `boot` em 2026-07-21: o painel.php passou a carregar este arquivo
-// (para reusar o PREVIEW da ficha) e o app-painel.js também declara `boot` —
-// duas declarações no escopo global se sobrescreveriam silenciosamente.
-// A guarda abaixo garante que, fora da página da ficha, nada aqui roda.
+// ===================== boots =====================
+// Plano 268: os modais de produção existem em producao.php e painel.php. O binding
+// fica num lugar só para o card compartilhado conservar o mesmo comportamento.
+function bindProdModals() {
+  $('modal-peek-close') && $('modal-peek-close').addEventListener('click', closePeek);
+  $('modal-peek-bg')    && $('modal-peek-bg').addEventListener('click', closePeek);
+  $('modal-etapa-close')  && $('modal-etapa-close').addEventListener('click', closeEtapaModal);
+  $('modal-etapa-bg')     && $('modal-etapa-bg').addEventListener('click', closeEtapaModal);
+  $('modal-etapa-cancel') && $('modal-etapa-cancel').addEventListener('click', closeEtapaModal);
+  $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
+  $('modal-concluir-close')  && $('modal-concluir-close').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-bg')     && $('modal-concluir-bg').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-cancel') && $('modal-concluir-cancel').addEventListener('click', closeConcluirModal);
+  $('modal-concluir-ok')     && $('modal-concluir-ok').addEventListener('click', saveConcluirModal);
+  $('modal-ajuste-close')  && $('modal-ajuste-close').addEventListener('click', closeAjusteModal);
+  $('modal-ajuste-bg')     && $('modal-ajuste-bg').addEventListener('click', closeAjusteModal);
+  $('modal-ajuste-cancel') && $('modal-ajuste-cancel').addEventListener('click', closeAjusteModal);
+  $('modal-ajuste-save')   && $('modal-ajuste-save').addEventListener('click', saveAjuste);
+  $('modal-ajuste-etapa')  && $('modal-ajuste-etapa').addEventListener('change', renderAjusteGrid);
+}
+
+async function bootProcessosShell() {
+  if (!$('saved-list')) return;
+  bindShellControls();
+  ['saved-search', 'saved-search-m'].forEach((id) => $(id) && $(id).addEventListener('input', (e) => {
+    SAVED_SEARCH = e.target.value;
+    ['saved-search', 'saved-search-m'].forEach((outro) => { if ($(outro) && outro !== id) $(outro).value = SAVED_SEARCH; });
+    renderSaved();
+  }));
+  ['btn-all-fichas', 'btn-all-fichas-m'].forEach((id) => $(id) && $(id).addEventListener('click', openFichasModal));
+  $('modal-fichas-close') && $('modal-fichas-close').addEventListener('click', closeFichasModal);
+  $('modal-fichas-bg')    && $('modal-fichas-bg').addEventListener('click', closeFichasModal);
+  $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => {
+    MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal();
+  });
+  await renderSaved();
+  updateProdCount();
+  applyTheme(currentTheme(), false);
+  lucide.createIcons();
+}
+
 function bootFicha() {
-  if (!$('sheet')) return;   // não estamos na Ficha Técnica (ex.: Painel Geral)
+  if (!$('sheet')) return;
+  bindProdModals();
   buildOverlay();
   buildGradeForm();
   bindForm();
@@ -1390,9 +1448,7 @@ function bootFicha() {
   applyPrioridade(3);
   fillToday();
   recalcTotals();
-  renderSaved();
-
-  // Plano 263: ações moram no topo em toda largura; a sidebar ficou só com Páginas + Fichas salvas.
+  // Plano 263: ações moram no topo em toda largura.
   ['btn-new', 'btn-new-m'].forEach((id) => $(id) && $(id).addEventListener('click', () => guardLeave(() => { clearDraft(); newFicha(); })));
   ['btn-save', 'btn-save-m'].forEach((id) => $(id) && $(id).addEventListener('click', saveFicha));   // -m = barra do rodapé no telefone (04/09)
   ['btn-pdf', 'btn-pdf-m'].forEach((id) => $(id) && $(id).addEventListener('click', exportPDF));
@@ -1411,31 +1467,6 @@ function bootFicha() {
       syncFit(); });
     syncFit();
   }
-  $('mode-ficha') && $('mode-ficha').addEventListener('click', () => setMode('ficha'));
-  $('mode-prod')  && $('mode-prod').addEventListener('click', () => setMode('prod'));
-  loadProd();   // pré-carrega p/ o contador "Produção (N)" aparecer sem precisar trocar de aba
-
-  $('btn-all-fichas')      && $('btn-all-fichas').addEventListener('click', openFichasModal);
-  $('btn-all-fichas-m')    && $('btn-all-fichas-m').addEventListener('click', openFichasModal);
-  $('modal-fichas-close')  && $('modal-fichas-close').addEventListener('click', closeFichasModal);
-  $('modal-fichas-bg')     && $('modal-fichas-bg').addEventListener('click', closeFichasModal);
-  $('modal-peek-close') && $('modal-peek-close').addEventListener('click', closePeek);
-  $('modal-peek-bg')    && $('modal-peek-bg').addEventListener('click', closePeek);
-  $('modal-etapa-close')  && $('modal-etapa-close').addEventListener('click', closeEtapaModal);
-  $('modal-etapa-bg')     && $('modal-etapa-bg').addEventListener('click', closeEtapaModal);
-  $('modal-etapa-cancel') && $('modal-etapa-cancel').addEventListener('click', closeEtapaModal);
-  $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
-  $('modal-concluir-close')  && $('modal-concluir-close').addEventListener('click', closeConcluirModal);
-  $('modal-concluir-bg')     && $('modal-concluir-bg').addEventListener('click', closeConcluirModal);
-  $('modal-concluir-cancel') && $('modal-concluir-cancel').addEventListener('click', closeConcluirModal);
-  $('modal-concluir-ok')     && $('modal-concluir-ok').addEventListener('click', saveConcluirModal);
-  $('modal-ajuste-close')  && $('modal-ajuste-close').addEventListener('click', closeAjusteModal);
-  $('modal-ajuste-bg')     && $('modal-ajuste-bg').addEventListener('click', closeAjusteModal);
-  $('modal-ajuste-cancel') && $('modal-ajuste-cancel').addEventListener('click', closeAjusteModal);
-  $('modal-ajuste-save')   && $('modal-ajuste-save').addEventListener('click', saveAjuste);
-  $('modal-ajuste-etapa')  && $('modal-ajuste-etapa').addEventListener('change', renderAjusteGrid);
-  $('modal-fichas-search') && $('modal-fichas-search').addEventListener('input', (e) => { MODAL_FICHAS_SEARCH = e.target.value; renderFichasModal(); });
-
   // Plano 106: marca "sujo" em qualquer interação no formulário
   const fp = $('form-pane');
   if (fp) { ['input', 'change', 'click'].forEach((ev) => fp.addEventListener(ev, markDirty)); }
@@ -1447,43 +1478,35 @@ function bootFicha() {
   $('modal-leave-cancel')  && $('modal-leave-cancel').addEventListener('click', () => { closeLeave(); LEAVE_PROCEED = null; });
   $('modal-leave-bg')      && $('modal-leave-bg').addEventListener('click', () => { closeLeave(); LEAVE_PROCEED = null; });
 
-  // shell compartilhado
-  buildTopNav('ficha');
-  bindShellControls();
-  applyTheme(currentTheme(), false);
   lucide.createIcons();
 
   BOOTED = true;
 
-  /* Plano 232: `ficha.php?id=<id>` abre DIRETO naquela ficha, na aba Produção e com o
-     acordeão dela expandido — pronta para editar as etapas.
-     É o destino do link "Abrir na Ficha Técnica para editar" do popup do kanban: antes
-     ele levava para a tela em branco, e o operador tinha de trocar de aba e procurar a
-     ficha na lista de 32. Clicar em "editar" e cair em "Nova ficha" é o oposto do que o
-     link promete.
-     Vem ANTES de offerRestore() de propósito: quem chegou por link pediu uma ficha
-     específica, e a caixa de "restaurar rascunho" por cima disso seria ruído. */
+  /* Plano 268: `ficha.php?id=<id>` abre a ficha diretamente no formulário. */
   const idDaUrl = new URLSearchParams(location.search).get('id');
   if (idDaUrl) {
-    clearDraft();                       // o link manda mais que o rascunho pendente
-    PROD_ABERTAS.add(idDaUrl);          // o acordeão daquela ficha já aberto
-    /* A ORDEM aqui é o detalhe: `loadFicha()` termina chamando setMode('ficha') para
-       mostrar o formulário que acabou de preencher. Chamar setMode('prod') ANTES dele
-       não adianta — o load desfaz. Então a ficha é carregada primeiro (fica pronta para
-       quem trocar de aba) e a Produção é escolhida DEPOIS, que é o que o link promete:
-       cair onde se editam as etapas. Pego em navegador: com a ordem invertida, o link
-       abria o formulário. */
-    loadFicha(idDaUrl)
-      .catch(() => {})
-      .then(() => { setMode('prod'); return loadProd(); })
-      .then(renderProdList)
-      .catch(() => {});
-    // tira o ?id= da barra: recarregar a página não deve reabrir a mesma ficha por cima
-    // do que a pessoa estiver fazendo.
+    clearDraft();
+    loadFicha(idDaUrl).catch(() => {});
     history.replaceState(null, '', location.pathname);
     return;
   }
 
   offerRestore();
 }
+
+async function bootProducao() {
+  if (!$('prod-pane') || $('sheet')) return;
+  bindProdModals();
+  const idDaUrl = new URLSearchParams(location.search).get('id');
+  if (idDaUrl) PROD_ABERTAS.add(idDaUrl);
+  await loadProd();
+  if (idDaUrl) {
+    const alvo = [...document.querySelectorAll('.prod-toggle')].find((el) => el.dataset.id === idDaUrl);
+    alvo?.scrollIntoView({ block: 'center' });
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', bootProcessosShell);
 document.addEventListener('DOMContentLoaded', bootFicha);
+document.addEventListener('DOMContentLoaded', bootProducao);

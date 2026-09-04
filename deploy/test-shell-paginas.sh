@@ -22,16 +22,21 @@ mkdir -p "$W/sessions" "$W/data" "$W/serve"
 total=0; falhas=0
 check() { total=$((total+1)); if [ "$2" = "$3" ]; then echo "  ok: $1"; else echo "  FALHOU: $1 (got='$2' esperado='$3')"; falhas=$((falhas+1)); fi; }
 
-PAGINAS="index anuncios loja metas painel ficha admin cadastro clientes gestao produtos trafego vendas relatorios"
+PAGINAS="index anuncios loja metas painel ficha producao admin cadastro clientes gestao produtos trafego vendas relatorios"
 # ids que TODA pagina tem (o shell) + o link Sair no header
 COMUNS="hamburger topnav topnav-mobile drawer drawer-backdrop drawer-close"
+comuns_de() { case "$1" in
+  painel|ficha|producao) echo "hamburger drawer drawer-backdrop drawer-close procnav procnav-mobile proc-voltar saved-search saved-list saved-list-m btn-all-fichas btn-all-fichas-m";;
+  *) echo "$COMUNS";;
+esac; }
 # ids especificos que o JS de cada pagina le (levantados no markup de 04/09/2026)
 esp() { case "$1" in
   index|anuncios) echo "updated-at updated-at-m";;
   loja) echo "nav nav-mobile updated-at updated-at-m";;
   metas) echo "updated-at-m";;
-  painel) echo "updated-at updated-at-m";;
-  ficha) echo "saved-list saved-list-m btn-all-fichas btn-all-fichas-m ficha-status mode-ficha mode-prod btn-new btn-save btn-pdf btn-new-m btn-save-m btn-pdf-m btn-fit";;
+  painel) echo "updated-at updated-at-m modal-proc modal-etapa modal-concluir modal-ajuste modal-arquivo";;
+  ficha) echo "ficha-status btn-new btn-save btn-pdf btn-new-m btn-save-m btn-pdf-m btn-fit modal-fichas modal-leave";;
+  producao) echo "prod-pane prod-count modal-peek modal-etapa modal-concluir modal-ajuste";;
   admin) echo "btn-add";;
   *) echo "";;
 esac; }
@@ -39,10 +44,14 @@ esac; }
 echo "== guarda estatica (include compartilhado)"
 sem_shell=0; com_aside=0
 for p in $PAGINAS; do
-  grep -q 'shell_sidebar(' "$WEB/$p.php" || sem_shell=$((sem_shell+1))
+  if [[ "$p" =~ ^(painel|ficha|producao)$ ]]; then
+    grep -q 'shell_sidebar_processos(' "$WEB/$p.php" || sem_shell=$((sem_shell+1))
+  else
+    grep -q 'shell_sidebar(' "$WEB/$p.php" || sem_shell=$((sem_shell+1))
+  fi
   grep -q '<aside class="hidden lg:flex' "$WEB/$p.php" && com_aside=$((com_aside+1))
 done
-check "as 14 paginas chamam shell_sidebar()" "$sem_shell" "0"
+check "as paginas chamam o shell esperado" "$sem_shell" "0"
 check "nenhuma pagina tem a propria copia do <aside>" "$com_aside" "0"
 check "inc/shell.php existe" "$([ -f "$WEB/inc/shell.php" ] && echo sim || echo nao)" "sim"
 
@@ -76,18 +85,21 @@ SRV2_PID=$!; sleep 1
 MEDIDA='<script>
 window.addEventListener("load", () => setTimeout(() => {
   const todos = ["hamburger","topnav","topnav-mobile","drawer","drawer-backdrop","drawer-close","nav","nav-mobile","updated-at","updated-at-m",
-    "saved-list","saved-list-m","btn-all-fichas","btn-all-fichas-m","ficha-status","mode-ficha","mode-prod","btn-new","btn-save","btn-pdf",
-    "btn-new-m","btn-save-m","btn-pdf-m","btn-fit","slide-strip","slide-strip-m","add-slide","add-slide-m","proj-nome","export-png","btn-add"];
+    "procnav","procnav-mobile","proc-voltar","saved-search","saved-search-m","saved-list","saved-list-m","btn-all-fichas","btn-all-fichas-m",
+    "ficha-status","btn-new","btn-save","btn-pdf","btn-new-m","btn-save-m","btn-pdf-m","btn-fit","prod-pane","prod-count","modal-fichas",
+    "modal-leave","modal-peek","modal-etapa","modal-concluir","modal-ajuste","modal-proc","modal-arquivo","slide-strip","slide-strip-m",
+    "add-slide","add-slide-m","proj-nome","export-png","btn-add"];
   const aside = document.querySelector("aside.lg-strong:not(#drawer-panel)");
   const hb = document.getElementById("hamburger"), dr = document.getElementById("drawer");
   let drawer_abre = false, menu_itens = 0;
   if (hb && dr) { hb.click(); drawer_abre = !dr.classList.contains("hidden") && getComputedStyle(dr).display !== "none";
-    const tm = document.getElementById("topnav-mobile"); menu_itens = tm ? tm.querySelectorAll("a").length : 0; }
+    const tm = document.getElementById("topnav-mobile") || document.getElementById("procnav-mobile"); menu_itens = tm ? tm.querySelectorAll("a").length : 0; }
   const m = {
     vw: innerWidth, scrollW: document.documentElement.scrollWidth,
     ids: todos.filter((id) => document.getElementById(id)).join(","),
     sair: document.querySelectorAll("header a[href=\"api/logout.php\"]").length,
     topnav_itens: (document.getElementById("topnav") || {querySelectorAll: () => []}).querySelectorAll("a").length,
+    procnav_itens: (document.getElementById("procnav") || {querySelectorAll: () => []}).querySelectorAll("a").length,
     aside_w: aside ? Math.round(aside.getBoundingClientRect().width) : -1,
     drawer_abre, menu_itens,
   };
@@ -119,10 +131,14 @@ for p in $PAGINAS; do
   medir "$p" 1280 700 > "$W/m-$p-d.txt"; medir "$p" 390 844 > "$W/m-$p-m.txt"
   check "$p: medidas a 1280 e 390" "$(v "$W/m-$p-d.txt" sem_medidas)$(v "$W/m-$p-m.txt" sem_medidas)" ""
   faltam=""
-  for id in $COMUNS $(esp "$p"); do tem_id "$W/m-$p-d.txt" "$id" || faltam="$faltam $id"; done
+  for id in $(comuns_de "$p") $(esp "$p"); do tem_id "$W/m-$p-d.txt" "$id" || faltam="$faltam $id"; done
   check "$p: ids do shell + especificos presentes" "${faltam:-ok}" "ok"
   check "$p: link Sair no header" "$([ "$(v "$W/m-$p-d.txt" sair)" -ge 1 ] && echo sim || echo nao)" "sim"
-  check "$p: menu de paginas construido (#topnav)" "$([ "$(v "$W/m-$p-d.txt" topnav_itens)" -ge 3 ] && echo sim || echo nao)" "sim"
+  if [[ "$p" =~ ^(painel|ficha|producao)$ ]]; then
+    check "$p: menu de Processos construido (#procnav)" "$([ "$(v "$W/m-$p-d.txt" procnav_itens)" -eq 3 ] && echo sim || echo nao)" "sim"
+  else
+    check "$p: menu de paginas construido (#topnav)" "$([ "$(v "$W/m-$p-d.txt" topnav_itens)" -ge 3 ] && echo sim || echo nao)" "sim"
+  fi
   check "$p: sidebar 208px a 1280 (faixa compacta)" "$(v "$W/m-$p-d.txt" aside_w)" "208"
   check "$p: nada vaza a 1280" "$([ "$(v "$W/m-$p-d.txt" scrollW)" -le 1280 ] && echo sim || echo nao)" "sim"
   check "$p: nada vaza a 390" "$([ "$(v "$W/m-$p-m.txt" scrollW)" -le 390 ] && echo sim || echo nao)" "sim"
