@@ -90,6 +90,7 @@
           <div class="ml-auto flex items-center gap-2 shrink-0">
             <button id="export-png" class="ctl-btn inline-flex items-center gap-1.5"><i data-lucide="image" class="w-4 h-4"></i> <span class="hidden sm:inline">PNG do slide</span></button>
             <button id="export-zip" class="ctl-btn inline-flex items-center gap-1.5 bg-brand-red/20 text-brand-red border-brand-red/30"><i data-lucide="download" class="w-4 h-4"></i> <span class="hidden sm:inline">Baixar tudo (ZIP)</span></button>
+            <button type="button" data-tema-btn class="glass rounded-xl p-2 min-h-11 min-w-11 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro"><i data-lucide="moon" class="w-4 h-4"></i></button>
             <a href="api/logout.php" class="glass rounded-xl px-2.5 py-2 text-sm text-slate-300 hover:text-white" title="Sair"><i data-lucide="log-out" class="w-4 h-4"></i></a>
           </div>
         </div>
