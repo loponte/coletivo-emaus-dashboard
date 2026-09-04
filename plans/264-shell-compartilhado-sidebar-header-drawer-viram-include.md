@@ -121,4 +121,8 @@ entre este plano e o código.
 
 ## Status
 
-TODO
+FEITO ✅ (04/09/2026, PR #120). Codex executou no worktree `exec-264`; `shell.php` ficou com 108
+linhas e as 14 páginas perderam 920. Navegador (fora do sandbox): `test-shell-paginas.sh` 129/129
+(125/129 antes), `test-ficha-cabe-1280.sh` 29/29, `test-ficha-uma-pagina.sh` 3/3, vendas-gestão,
+users-admin, etapas 10/10, processos 27/27. Achado: o harness da Ficha procurava `#logout-btn`
+como o antigo "Painel"; agora esse id é o Sair do shell — check trocado para `title="Voltar ao painel"`.
