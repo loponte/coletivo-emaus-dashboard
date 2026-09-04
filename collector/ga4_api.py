@@ -10,9 +10,9 @@ conta de serviço e mintar o token) e chamamos o endpoint REST `:runReport` com 
 Mantém o estilo requests-only do repo e evita a árvore grpc pesada do cliente oficial
 `google-analytics-data`. Escopo read-only (`analytics.readonly`).
 
-Devolve RAW de views por página (`pagePath`) e por canal (`sessionDefaultChannelGroup`),
-por janela (7/14/30/60/90d, espelhando loja_analyze). O cruzamento com a Loja fica em
-ga4_analyze.py.
+Devolve RAW de views, sessões e usuários por página (`pagePath`), além dos canais
+(`sessionDefaultChannelGroup`), por janela (7/14/30/60/90d, espelhando loja_analyze).
+O cruzamento com a Loja fica em ga4_analyze.py; métricas novas são do Plano 269.
 """
 from __future__ import annotations
 import base64
@@ -146,8 +146,10 @@ def _int(v) -> int:
 
 
 def _pages(dr: dict, limit: int = 2000) -> list[dict]:
-    rows = _rows(["pagePath"], ["screenPageViews"], dr, limit)
-    return [{"page_path": dv[0], "views": _int(mv[0])} for dv, mv in rows]
+    # Plano 269: sessões aproximam visitas; usuários ficam disponíveis para auditoria.
+    rows = _rows(["pagePath"], ["screenPageViews", "sessions", "activeUsers"], dr, limit)
+    return [{"page_path": dv[0], "views": _int(mv[0]),
+             "sessoes": _int(mv[1]), "usuarios": _int(mv[2])} for dv, mv in rows]
 
 
 def _channels(dr: dict, limit: int = 50) -> list[dict]:
@@ -183,8 +185,8 @@ if __name__ == "__main__":
             sys.exit(2)
         dr = _date_range(28)
         print("== pagePath (top 15, 28d) ==")
-        for dv, mv in _rows(["pagePath"], ["screenPageViews"], dr, 15):
-            print(f"  {mv[0]:>7}  {dv[0]}")
+        for dv, mv in _rows(["pagePath"], ["screenPageViews", "sessions", "activeUsers"], dr, 15):
+            print(f"  views={mv[0]:>7}  sessoes={mv[1]:>7}  usuarios={mv[2]:>7}  {dv[0]}")
         print("== canais (28d) ==")
         for dv, mv in _rows(["sessionDefaultChannelGroup"], ["sessions"], dr, 15):
             print(f"  {mv[0]:>7}  {dv[0]}")

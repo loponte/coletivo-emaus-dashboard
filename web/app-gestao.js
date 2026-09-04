@@ -45,7 +45,8 @@ const VER_CHAMADOS = window.__CHAMADOS !== false;
 
 let LOJA = null;
 let LOJA_MTIME = 0;       // ms — idade do snapshot loja.json (header X-Snapshot-Mtime, Plano 096)
-let GA4 = null;           // cache do cruzamento tráfego×vendas (Plano 040)
+let GA4 = null;           // resposta corrente do cruzamento no host (Plano 269)
+const GA4_CACHE = {};     // janela/data -> resposta; voltar a um recorte não refaz a query
 let GA4_WIN = '30d';      // preset ativo da aba Tráfego: '7d' | '14d' | '30d' | 'custom' (plano 155)
 let GA4_DE = null, GA4_ATE = null;   // usados só quando GA4_WIN === 'custom'
 let GA4_CAT = null;       // ID do nó de categoria filtrado na aba Tráfego (plano 157; era nome de balde)
@@ -53,7 +54,7 @@ let GA4_CAT_ABERTA = null;// ID da categoria-mãe expandida (só uma por vez)
 // Plano 217: ordenação LOCAL da tabela "Todos os produtos" — os produtos já estão
 // todos em memória (w.cross), então ordenar não custa request. Mesmo helper e mesmo
 // ciclo de 3 cliques da tabela de Clientes (app-shared.js:230).
-let GA4_SORT = { key: 'views', dir: -1 };   // nasce por visitas, decrescente — era o padrão do rótulo antigo
+let GA4_SORT = { key: 'visitas', dir: -1 }; // nasce por sessões/visitas, decrescente (Plano 269)
 /* Plano 217: o `open` de um <details> é estado do DOM, e drawTrafego() reescreve o
    innerHTML inteiro a cada clique. Sem guardar aqui, clicar numa categoria fechava o
    acordeão e obrigava a reabri-lo para chegar na subcategoria — justamente o caminho
@@ -1543,10 +1544,10 @@ function bindChamadosToggle(tela) {
   if (btn) btn.addEventListener('click', () => toggleChamados(tela));
 }
 
-/* ============ TRÁFEGO × VENDAS (GA4 × Loja — Plano 040) ============
+/* ============ TRÁFEGO × VENDAS (GA4 × Loja/Bling — Planos 040/269) ============
    "Muito visto, pouco vendido" (revisar preço) e "converte bem, pouco visto"
-   (jogar como anúncio). Conv% é PROXY: vendas por 100 visitas — o GA4 da loja
-   não mede a compra; a venda vem da Loja Integrada. */
+   (jogar como anúncio). Conv% = vendas pagas do site por sessões; Bling entra nos
+   totais de vendas/clientes, mas não na conversão do tráfego do site. */
 function nBR(n) { return Number(n || 0).toLocaleString('pt-BR'); }
 
 // estoque como texto curto: esgotado (vermelho) fecha a decisão — sem venda por falta de
@@ -1565,7 +1566,7 @@ function trafItem(r, i, accent, metricRight) {
       <span class="text-[11px] text-slate-500 w-5 text-right tnum">${i + 1}</span>
       <div class="min-w-0 flex-1">
         <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.nome)}" class="text-sm text-slate-200 hover:text-brand-blue transition-colors break-words">${esc(r.nome)}</a>
-        <p class="text-[11px] text-slate-500 tnum">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${estTxt(r)}</p>
+        <p class="text-[11px] text-slate-500 tnum">${nBR(r.visitas)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${r.balcao > 0 ? ` · ${nBR(r.balcao)} no balcão` : ''}${estTxt(r)}</p>
       </div>
       ${gesTag(metricRight, accent)}
     </div>
@@ -1576,13 +1577,19 @@ function trafItem(r, i, accent, metricRight) {
 // canais (channels) seguem no ga4.json — insumo do Plano 045; a faixa saiu da UI (2026-07-06)
 
 async function renderTrafego() {
-  if (!GA4) {
-    $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando tráfego…</p>';
-    try {
-      const r = await fetch('api/data.php?f=ga4', { cache: 'no-store' });
-      GA4 = r.ok ? await r.json() : { status: 'error', reason: 'HTTP ' + r.status };
-    } catch (_) { GA4 = { status: 'error', reason: 'rede' }; }
-  }
+  // Ir ao personalizado só abre os calendários; a busca começa quando as duas datas existem.
+  if (GA4_WIN === 'custom' && (!GA4_DE || !GA4_ATE)) { drawTrafego(); return; }
+  const chave = GA4_WIN === 'custom' ? `custom:${GA4_DE}:${GA4_ATE}` : GA4_WIN;
+  if (GA4_CACHE[chave]) { GA4 = GA4_CACHE[chave]; drawTrafego(); return; }
+  $('ges-body').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando tráfego…</p>';
+  const qs = new URLSearchParams({ janela: GA4_WIN });
+  if (GA4_WIN === 'custom') { qs.set('de', GA4_DE); qs.set('ate', GA4_ATE); }
+  try {
+    const r = await fetch('api/trafego.php?' + qs.toString(), { cache: 'no-store' });
+    const j = await r.json().catch(() => null);
+    GA4 = r.ok && j ? j : { status: 'error', reason: (j && (j.motivo || j.error)) || ('HTTP ' + r.status) };
+  } catch (_) { GA4 = { status: 'error', reason: 'rede' }; }
+  GA4_CACHE[chave] = GA4;
   drawTrafego();
 }
 
@@ -1593,10 +1600,10 @@ function sugestoesTrafego(rows) {
   const est = (r) => (r.estoque == null ? 0 : r.estoque);
   const mv = rows.filter((r) => r.quadrante === 'muito_visto_pouco_vendido');
   // 1) Repor (gap): esgotado + muita visita → a venda trava por falta de estoque
-  const repor = rows.filter((r) => est(r) <= 0)
-    .sort((a, b) => b.views - a.views).slice(0, SUGEST.top);
+  const repor = rows.filter((r) => est(r) <= 0 && Number(r.vendas || 0) > 0)
+    .sort((a, b) => (b.vendas - a.vendas) || (b.visitas - a.visitas)).slice(0, SUGEST.top);
   // 2) Promoção: muito visto/pouco vendido COM estoque alto parado → girar
-  const promocao = mv.filter((r) => est(r) >= SUGEST.estoque_alto)
+  const promocao = mv.filter((r) => est(r) >= SUGEST.estoque_alto && Number(r.vendas || 0) === 0)
     .sort((a, b) => est(b) - est(a)).slice(0, SUGEST.top);
   // 3) Preço/página: muito visto/pouco vendido com estoque normal (baixo/médio)
   const preco = mv.filter((r) => est(r) > 0 && est(r) < SUGEST.estoque_alto)
@@ -1614,7 +1621,7 @@ function sugRow(r, i) {
       <button class="gtraf-exp shrink-0 p-1 -ml-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button>
       <span class="text-[11px] text-slate-500 w-5 text-right tnum shrink-0">${i + 1}</span>
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 text-sm text-slate-200 hover:text-brand-blue break-words">${esc(r.nome)}</a>
-      <span class="text-[11px] text-slate-500 tnum shrink-0 text-right">${nBR(r.views)} visitas · ${nBR(r.sold)} ${r.sold === 1 ? 'venda' : 'vendas'}${est ? ' · ' + est : ''}</span>
+      <span class="text-[11px] text-slate-500 tnum shrink-0 text-right">${nBR(r.visitas)} visitas · ${nBR(r.vendas)} vendas${est ? ' · ' + est : ''}</span>
     </div>
     <div class="gtraf-detail hidden mt-2 pl-7"></div>
   </div>`;
@@ -1632,18 +1639,12 @@ function sugBloco(titulo, hint, icone, cor, rows) {
 function drawTrafego() {
   const d = GA4 || {};
   if (d.status !== 'ok') {
-    const msg = d.status === 'awaiting_credentials'
-      ? 'Aguardando credencial do GA4 no servidor — o cruzamento roda localmente por ora.'
-      : 'Tráfego indisponível' + (d.reason ? ' — ' + esc(d.reason) : '') + '.';
-    $('ges-body').innerHTML = `<div class="card rounded-2xl p-5"><p class="text-sm text-slate-400">${msg}</p></div>`;
+    $('ges-body').innerHTML = d.status === 'awaiting_credentials'
+      ? awaitingCard({ title: 'Aguardando dados do GA4', message: 'As visitas ainda não foram publicadas no servidor.' })
+      : `<div class="card rounded-2xl p-5"><p class="text-sm text-slate-400">Tráfego indisponível${d.reason ? ' — ' + esc(d.reason) : ''}.</p></div>`;
     return;
   }
-  const wins = d.windows || {};
-  /* 'custom' não tem janela própria no ga4.json — os quadrantes vêm prontos do
-     collector, por janela fixa. Ele lê a de 30d, e a ressalva do modo
-     'aproximado' é o que impede a tela de mentir sobre isso. */
-  if (GA4_WIN !== 'custom' && !wins[GA4_WIN]) GA4_WIN = wins['30d'] ? '30d' : (Object.keys(wins)[0] || '30d');
-  const w = wins[GA4_WIN === 'custom' ? '30d' : GA4_WIN] || {};
+  const w = d;   // Plano 269: o endpoint já devolve UMA janela recalculada no host.
   const arv = w.categorias_arvore || [];
   /* `cat_ids` (plano 157) traz o nó E os ancestrais, então filtrar por uma MÃE já
      inclui as filhas sem caminhar a árvore aqui. O fallback para `cats` existe
@@ -1699,8 +1700,10 @@ function drawTrafego() {
      acima são listas CURADAS e ficam vazios numa subcategoria pequena. */
   const crossOrd = sortRows(cross, GA4_SORT, {
     nome: (r) => String(r.nome || ''),
-    views: (r) => Number(r.views) || 0,
+    visitas: (r) => Number(r.visitas) || 0,
     sold: (r) => Number(r.sold) || 0,
+    balcao: (r) => Number(r.balcao) || 0,
+    clientes: (r) => Number(r.clientes) || 0,
     conv_rate: (r) => Number(r.conv_rate) || 0,
     estoque: (r) => Number(r.estoque) || 0,
   });
@@ -1715,17 +1718,18 @@ function drawTrafego() {
   const gtrafPagina  = crossOrd.slice((gtrafPage - 1) * GA4_TAB_PER, gtrafPage * GA4_TAB_PER);
 
   $('ges-body').innerHTML = `
-    <!-- o componente não desenha mais ressalva própria (plano 168) — esta tela
-         precisa da dica personalizada abaixo porque a linha 819 força tudo pra
-         janela de 30d quando GA4_WIN é 'custom' (o cruzamento vem pronto do
-         collector), e sem essa dica não sobra aviso nenhum disso na tela. -->
     <div class="mb-3">${periodoControl({
-      id: 'ga4', valor: GA4_WIN, de: GA4_DE, ate: GA4_ATE, modo: 'aproximado',
-      nota: 'visitas do site (GA4) × vendas da Loja, na janela',
-      dicaCustom: 'Nesta aba o intervalo personalizado ainda não muda nada: o cruzamento '
-        + 'tráfego × vendas é calculado na coleta, e todos os números abaixo continuam '
-        + 'na janela de 30 dias.',
+      id: 'ga4', valor: GA4_WIN, de: GA4_DE, ate: GA4_ATE, modo: 'exato',
+      nota: 'visitas do site × vendas pagas × clientes, na janela',
+      dicaCustom: GA4_DE && GA4_ATE
+        ? `Vendas e clientes seguem exatamente o intervalo; as visitas usam ${d.visitas_janela || 'a janela disponível'} do GA4.`
+        : 'Vendas e clientes seguirão exatamente o intervalo; as visitas usarão a menor janela disponível do GA4.',
     })}</div>
+    <div class="card rounded-2xl px-4 py-3 mb-3 text-[12px] text-slate-500 leading-relaxed">
+      <p><span class="text-slate-300">Visitas:</span> ${esc((w.match?.fonte || {}).visitas || 'GA4')} · snapshot de ${dmy(w.gerado_em)} · ${frescorBadge(Date.parse(w.gerado_em || ''), 'visitas')}</p>
+      <p><span class="text-slate-300">Vendas:</span> ${esc((w.match?.fonte || {}).vendas || 'pedidos pagos')}</p>
+      <p><span class="text-slate-300">Clientes:</span> ${esc((w.match?.fonte || {}).clientes || 'compradores únicos')}</p>
+    </div>
     <!-- Plano 217: as categorias nascem ENCOLHIDAS. Elas ocupavam a tela inteira e
          empurravam a tabela de produtos para o rodapé, onde ninguém a via. Com o
          <details> fechado, o filtro ativo precisa aparecer no próprio <summary>:
@@ -1785,12 +1789,14 @@ function drawTrafego() {
         <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
           <th class="pb-2 pr-3 font-medium"></th>
           ${sortableTh('Produto', 'nome', GA4_SORT)}
-          ${sortableTh('Visitas', 'views', GA4_SORT, 'text-right')}
-          ${sortableTh('Vendas', 'sold', GA4_SORT, 'text-right')}
+          ${sortableTh('Visitas', 'visitas', GA4_SORT, 'text-right')}
+          ${sortableTh('Vendas site', 'sold', GA4_SORT, 'text-right')}
+          ${sortableTh('Balcão', 'balcao', GA4_SORT, 'text-right')}
+          ${sortableTh('Clientes', 'clientes', GA4_SORT, 'text-right')}
           ${sortableTh('Conv%', 'conv_rate', GA4_SORT, 'text-right')}
           ${sortableTh('Estoque', 'estoque', GA4_SORT, 'text-right')}
         </tr></thead>
-        <tbody>${gtrafPagina.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.views)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="6" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
+        <tbody>${gtrafPagina.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300" title="views: ${nBR(r.views)} · usuários: ${nBR(r.usuarios)}">${nBR(r.visitas)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.balcao)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.clientes)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="8" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
       </table></div>
       <div id="gtraf-pager" class="flex flex-wrap items-center gap-1 mt-3">${pagerHtml(gtrafPage, gtrafPaginas, 'gtraf-page')}</div>
     </details>
@@ -1806,10 +1812,10 @@ function drawTrafego() {
         <!-- espaço p/ crescer: novos blocos de sugestão entram aqui -->
       </div>
     </details>
-    <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas por 100 visitas (proxy — o GA4 da loja não mede a compra; a venda vem da Loja Integrada). Listas ranqueadas e limitadas; cortes calibráveis.</p>`;
+    <p class="text-[11px] text-slate-600 mt-3">Conversão = vendas pagas do site por 100 visitas (sessões GA4; views no snapshot antigo). Vendas de balcão entram nos totais e sugestões, não na conversão do site.</p>`;
 
   periodoBind($('ges-body'), { id: 'ga4', de: GA4_DE, ate: GA4_ATE,
-    onChange: (v, r) => { GA4_WIN = v; GA4_DE = r.de; GA4_ATE = r.ate; drawTrafego(); } });
+    onChange: (v, r) => { GA4_WIN = v; GA4_DE = r.de; GA4_ATE = r.ate; GA4_TAB_PAGE = 1; renderTrafego(); } });
   document.querySelectorAll('.gcat-head').forEach((b) => b.addEventListener('click', () => {
     GA4_CAT_ABERTA = (GA4_CAT_ABERTA === b.dataset.abre) ? null : b.dataset.abre;
     drawTrafego();

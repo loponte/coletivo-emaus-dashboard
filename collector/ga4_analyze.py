@@ -1,6 +1,6 @@
 """
-ga4_analyze.py — Cruza tráfego do GA4 (views por página) com vendas da Loja Integrada,
-por produto e por janela (Plano 040). SEM REDE.
+ga4_analyze.py — Cruza tráfego do GA4 (views/sessões/usuários por página) com vendas da
+Loja Integrada, por produto e por janela (Planos 040/269). SEM REDE.
 
 Chave de junção (validada no spike 2026-07-03): o `pagePath` do GA4 é o `apelido` do
 produto-PAI na Loja (ex. '/camiseta-boxy-sized-brasil-verde'). As vendas vêm por VARIAÇÃO
@@ -208,12 +208,15 @@ def _arvore_categorias(rows: list, categorias: dict) -> list:
 
 def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_page: dict,
                   stock_by_page: dict, categorias: dict | None = None) -> dict:
-    # 1) views por página (normalizada)
+    # 1) métricas por página normalizada (Plano 269: RAW antigo cai em zero nas novas)
     views_by_page: dict = {}
     for r in ga4_win.get("pages", []):
         pg = _norm_page(r.get("page_path"))
         if pg:
-            views_by_page[pg] = views_by_page.get(pg, 0) + int(r.get("views") or 0)
+            b = views_by_page.setdefault(pg, {"views": 0, "sessoes": 0, "usuarios": 0})
+            b["views"] += int(r.get("views") or 0)
+            b["sessoes"] += int(r.get("sessoes") or 0)
+            b["usuarios"] += int(r.get("usuarios") or 0)
 
     # 2) vendas por página: cada variação vendida → base-sku → page do produto-pai
     sold_by_page: dict = {}
@@ -231,14 +234,16 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
     # 3) linhas do cross: só páginas de PRODUTO (casam catálogo) com views acima do piso
     rows = []
     for page, prod in page_to_prod.items():
-        views = views_by_page.get(page, 0)
+        metricas = views_by_page.get(page, {"views": 0, "sessoes": 0, "usuarios": 0})
+        views = metricas["views"]
         if views < MIN_VIEWS:
             continue
         s = sold_by_page.get(page, {"qty": 0.0, "receita": 0.0})
         sold = int(s["qty"])
         conv = round(sold / views * 100, 2) if views else 0.0   # vendas por 100 visitas (PROXY)
         rows.append({"produto_id": prod["produto_id"], "nome": prod["nome"], "sku": prod["sku"],
-                     "ativo": prod["ativo"], "page": page, "views": views, "sold": sold,
+                     "ativo": prod["ativo"], "page": page, "views": views,
+                     "sessoes": metricas["sessoes"], "usuarios": metricas["usuarios"], "sold": sold,
                      "receita": round(s["receita"], 2), "conv_rate": conv,
                      "estoque": int(stock_by_page.get(page, 0)),   # decide preço vs. esgotado
                      "cats": prod.get("cats") or [], "cats_fonte": prod.get("cats_fonte"),

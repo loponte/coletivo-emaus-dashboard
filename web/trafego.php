@@ -32,7 +32,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("trafego"); ?>
       <?php shell_header($me, [
         'sub' => 'Tráfego',
         'title' => 'Tráfego × Vendas',
-        'subtitle' => 'Visitas do site (GA4) × vendas da Loja, por produto e categoria · leitura',
+        'subtitle' => 'Visitas do site (GA4) × vendas pagas (Loja Integrada + Bling) × clientes, por produto e categoria',
       ]); ?>
 
       <div class="px-5 sm:px-8 py-6 space-y-12 max-w-[1400px] mx-auto" id="content">
