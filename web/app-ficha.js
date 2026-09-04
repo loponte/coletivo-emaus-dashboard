@@ -1394,8 +1394,8 @@ function bootFicha() {
 
   // Plano 263: ações moram no topo em toda largura; a sidebar ficou só com Páginas + Fichas salvas.
   ['btn-new', 'btn-new-m'].forEach((id) => $(id) && $(id).addEventListener('click', () => guardLeave(() => { clearDraft(); newFicha(); })));
-  $('btn-save')  && $('btn-save').addEventListener('click', saveFicha);
-  $('btn-pdf')   && $('btn-pdf').addEventListener('click', exportPDF);
+  ['btn-save', 'btn-save-m'].forEach((id) => $(id) && $(id).addEventListener('click', saveFicha));   // -m = barra do rodapé no telefone (04/09)
+  ['btn-pdf', 'btn-pdf-m'].forEach((id) => $(id) && $(id).addEventListener('click', exportPDF));
 
   // Plano 263: "Caber na tela" (padrão) × "Largura cheia"; a escolha fica no navegador.
   const pane = $('preview-pane'), fitBtn = $('btn-fit');

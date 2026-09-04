@@ -122,9 +122,11 @@
                      continua visível: é ele que diz "Nova ficha" / "Salva" e some-lo tiraria
                      do operador o único aviso de que a ficha foi gravada.
                      O nome da tela segue no logo ao lado. */ ?>
-            <div class="min-w-0">
-              <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight truncate hidden sm:block">Ficha de Produção</h1>
-              <p class="text-xs text-slate-400 truncate" id="ficha-status">Nova ficha</p>
+            <div class="shrink-0">
+              <?php /* 04/09: nada trunca mais. "Ficha de Produção" só a partir de xl; abaixo, "Ficha"
+                       (a sidebar já diz "Ficha Técnica"). O status fica inteiro em toda largura. */ ?>
+              <h1 class="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-tight whitespace-nowrap hidden sm:block"><span class="xl:hidden">Ficha</span><span class="hidden xl:inline">Ficha de Produção</span></h1>
+              <p class="text-xs text-slate-400 whitespace-nowrap" id="ficha-status">Nova ficha</p>
             </div>
             <?php /* Plano 228: `shrink-0` + padding menor no telefone. Sem shrink-0, o
                      seletor de modo era espremido pelos vizinhos e "Produção (32)"
@@ -137,17 +139,19 @@
               <button id="mode-prod"  class="mode-btn cursor-pointer px-2.5 sm:px-3 py-1.5 text-sm rounded-lg text-slate-400 whitespace-nowrap"><span class="sm:hidden">Prod.</span><span class="hidden sm:inline">Produção</span> <span id="mode-prod-count" class="opacity-70"></span></button>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
-              <button id="btn-new" class="hidden sm:inline-flex glass rounded-xl px-2.5 py-2 text-sm text-slate-300 hover:text-white items-center gap-1.5 shrink-0" title="Nova ficha"><i data-lucide="file-plus-2" class="w-4 h-4"></i><span class="hidden md:inline">Nova</span></button>
-              <button id="btn-save" class="inline-flex rounded-xl px-2.5 sm:px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue items-center gap-1.5 shrink-0" title="Salvar ficha"><i data-lucide="save" class="w-4 h-4"></i><span class="hidden md:inline">Salvar</span></button>
-              <button id="btn-pdf" class="inline-flex rounded-xl px-2.5 sm:px-3 py-2 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet items-center gap-1.5 shrink-0" title="Exportar PDF"><i data-lucide="printer" class="w-4 h-4"></i><span class="hidden md:inline">PDF</span></button>
-              <?= user_chip($me) ?>
-              <a href="<?= h(default_page_for($me['role'])) ?>" id="logout-btn" class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0" title="Voltar ao painel"><i data-lucide="arrow-left" class="w-4 h-4"></i><span class="hidden md:inline">Painel</span></a>
+              <?php /* 04/09: no telefone as três ações vivem na barra fixa do rodapé (#acoes-m);
+                       aqui só a partir de lg, com rótulo sempre. O "← Painel" saiu: logo, sidebar e
+                       hambúrguer já levam para lá, e ele era o que espremia o título. */ ?>
+              <button id="btn-new" class="hidden lg:inline-flex glass rounded-xl px-2.5 py-2 text-sm text-slate-300 hover:text-white items-center gap-1.5 shrink-0" title="Nova ficha"><i data-lucide="file-plus-2" class="w-4 h-4"></i><span>Nova</span></button>
+              <button id="btn-save" class="hidden lg:inline-flex rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue items-center gap-1.5 shrink-0" title="Salvar ficha"><i data-lucide="save" class="w-4 h-4"></i><span>Salvar</span></button>
+              <button id="btn-pdf" class="hidden lg:inline-flex rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet items-center gap-1.5 shrink-0" title="Exportar PDF"><i data-lucide="printer" class="w-4 h-4"></i><span>PDF</span></button>
+              <div class="hidden sm:block"><?= user_chip($me) ?></div>
             </div>
           </div>
         </div>
       </header>
 
-      <div id="ficha-pane" class="px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[360px_1fr] gap-4 max-w-[1600px] mx-auto items-start">
+      <div id="ficha-pane" class="px-4 sm:px-6 pt-4 pb-24 lg:pb-4 grid grid-cols-1 lg:grid-cols-[300px_1fr] 2xl:grid-cols-[360px_1fr] gap-4 max-w-[1600px] mx-auto items-start">
 
         <!-- ===== FORMULÁRIO ===== -->
         <div class="space-y-3 no-print" id="form-pane">
@@ -283,7 +287,15 @@
       </div>
 
       <!-- ===== PRODUÇÃO (acompanhamento por etapas) ===== -->
-      <div id="prod-pane" class="hidden px-4 sm:px-8 py-6 max-w-[1100px] mx-auto space-y-3"></div>
+      <div id="prod-pane" class="hidden px-4 sm:px-8 pt-6 pb-24 lg:pb-6 max-w-[1100px] mx-auto space-y-3"></div>
+
+      <?php /* 04/09: barra de ações do telefone, fixa no rodapé (altura do polegar). No desktop
+               (lg+) as mesmas ações estão no header; os ids -m compartilham os handlers. */ ?>
+      <div id="acoes-m" class="lg:hidden fixed bottom-0 inset-x-0 z-30 lg-strong no-print grid grid-cols-3 gap-2 px-3 pt-2" style="border-top:1px solid var(--hairline); padding-bottom:calc(.5rem + env(safe-area-inset-bottom))">
+        <button type="button" id="btn-new-m" class="glass rounded-xl px-2 py-2.5 text-sm text-slate-300 hover:text-white inline-flex items-center justify-center gap-1.5"><i data-lucide="file-plus-2" class="w-4 h-4"></i>Nova ficha</button>
+        <button type="button" id="btn-save-m" class="rounded-xl px-2 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue inline-flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Salvar</button>
+        <button type="button" id="btn-pdf-m" class="rounded-xl px-2 py-2.5 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet inline-flex items-center justify-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i>PDF</button>
+      </div>
     </main>
   </div>
 
@@ -301,7 +313,6 @@
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Páginas</p>
       <nav id="topnav-mobile" class="space-y-1 text-sm pr-1"></nav>
       <div class="my-2 border-t border-line"></div>
-      <button type="button" id="btn-new-m" class="w-full glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white flex items-center gap-2 mb-2"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Nova ficha</button>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
       <nav id="saved-list-m" class="flex-1 overflow-y-auto space-y-1 text-sm pr-1"></nav>
       <button type="button" id="btn-all-fichas-m" class="all-fichas-btn w-full mt-2 glass rounded-xl px-3 py-2 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"><span class="all-fichas-label">Todas as fichas</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>

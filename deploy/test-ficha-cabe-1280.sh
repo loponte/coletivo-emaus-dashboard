@@ -12,7 +12,8 @@
 #   - #preview-pane nao precisa rolar no modo fit
 #   - a sidebar tem rolagem propria (overflow-y:auto), 208px; header 64px
 #   - nada vaza na horizontal
-# A 390x844 (telefone): header numa linha (Salvar acima de 100px), sem vazar.
+# A 1100x700: titulo e status nao truncam. A 390x844 (telefone): Nova/Salvar/PDF na barra
+# fixa do rodape, status inteiro no header, sem vazar.
 #
 # SHOTS_DIR=/algum/dir  -> tambem salva ficha-1280x700.png e ficha-390x844.png (revisao humana).
 set -euo pipefail
@@ -66,11 +67,17 @@ window.addEventListener("load", () => setTimeout(() => {
   const aside = document.querySelector("aside.lg-strong:not(#drawer-panel)");
   const hdr = document.querySelector("header.lg-strong > div > div");
   const pane = document.getElementById("preview-pane");
-  const save = r("btn-save"), sheet = r("sheet");
+  const vis = (b) => !!(b && b.width > 0 && b.top >= 0 && b.bottom <= innerHeight);
+  const save = vis(r("btn-save")) ? r("btn-save") : r("btn-save-m");   // header (lg+) ou barra do rodapé (telefone)
+  const sheet = r("sheet");
+  const cabe = (el) => !el || el.offsetWidth === 0 || el.scrollWidth <= el.clientWidth + 1;
   const m = {
     vw: innerWidth, vh: innerHeight,
     scrollW: document.documentElement.scrollWidth,
-    save_visivel: !!(save && save.width > 0 && save.top >= 0 && save.bottom <= innerHeight),
+    save_visivel: vis(save),
+    h1_cabe: cabe(document.querySelector("header h1")),
+    status_cabe: cabe(document.getElementById("ficha-status")),
+    painel_link: !!document.getElementById("logout-btn"),
     save_top: save ? Math.round(save.top) : -1,
     sheet_w: sheet ? Math.round(sheet.width) : -1,
     sheet_bottom: sheet ? Math.round(sheet.bottom) : -1,
@@ -124,6 +131,9 @@ check "medidas coletadas" "$(v "$W/m1.txt" sem_medidas)" ""
 check "viewport e 1280 de largura" "$(v "$W/m1.txt" vw)" "1280"
 check "nada vaza na horizontal" "$([ "$(v "$W/m1.txt" scrollW)" -le 1280 ] && echo sim || echo nao)" "sim"
 check "#btn-save visivel sem rolar" "$(v "$W/m1.txt" save_visivel)" "sim"
+check "titulo nao trunca" "$(v "$W/m1.txt" h1_cabe)" "sim"
+check "status nao trunca" "$(v "$W/m1.txt" status_cabe)" "sim"
+check "link 'Painel' saiu do header" "$(v "$W/m1.txt" painel_link)" "nao"
 check "sidebar rola por dentro (overflow-y:auto)" "$(v "$W/m1.txt" aside_overflow)" "auto"
 check "sidebar 208px (faixa compacta)" "$(v "$W/m1.txt" aside_w)" "208"
 check "header 64px (faixa compacta)" "$(v "$W/m1.txt" hdr_h)" "64"
@@ -139,13 +149,21 @@ check "painel da folha nao precisa rolar no modo fit" "$(v "$W/m3.txt" pane_sem_
 check "folha com pelo menos 340px de largura" "$([ "$(v "$W/m3.txt" sheet_w)" -ge 340 ] && echo sim || echo nao)" "sim"
 check "#btn-save continua visivel" "$(v "$W/m3.txt" save_visivel)" "sim"
 
+echo "== 1100x700 (janela nao maximizada no Mac)"
+medir 1100 700 > "$W/m4.txt"; cat "$W/m4.txt" | tr '\n' ' '; echo
+check "titulo nao trunca a 1100" "$(v "$W/m4.txt" h1_cabe)" "sim"
+check "status nao trunca a 1100" "$(v "$W/m4.txt" status_cabe)" "sim"
+check "#btn-save visivel a 1100" "$(v "$W/m4.txt" save_visivel)" "sim"
+check "nada vaza na horizontal a 1100" "$([ "$(v "$W/m4.txt" scrollW)" -le 1100 ] && echo sim || echo nao)" "sim"
+
 echo "== 390x844 (telefone)"
 medir 390 844 > "$W/m2.txt"; cat "$W/m2.txt" | tr '\n' ' '; echo
 check "medidas coletadas (telefone)" "$(v "$W/m2.txt" sem_medidas)" ""
 check "viewport e 390 de largura" "$(v "$W/m2.txt" vw)" "390"
 check "#btn-save visivel no telefone" "$(v "$W/m2.txt" save_visivel)" "sim"
 check "nada vaza na horizontal (telefone)" "$([ "$(v "$W/m2.txt" scrollW)" -le 390 ] && echo sim || echo nao)" "sim"
-check "Salvar no header, numa linha (top < 100)" "$([ "$(v "$W/m2.txt" save_top)" -ge 0 ] && [ "$(v "$W/m2.txt" save_top)" -lt 100 ] && echo sim || echo nao)" "sim"
-check "'Nova ficha' existe no drawer (#btn-new-m)" "$(v "$W/m2.txt" btn_new_m)" "sim"
+check "Salvar na barra do rodape (top > 700)" "$([ "$(v "$W/m2.txt" save_top)" -gt 700 ] && echo sim || echo nao)" "sim"
+check "status 'Nova ficha' inteiro no telefone" "$(v "$W/m2.txt" status_cabe)" "sim"
+check "'Nova ficha' na barra do rodape (#btn-new-m)" "$(v "$W/m2.txt" btn_new_m)" "sim"
 
 if [ "$falhas" = 0 ]; then echo "OK: $total/$total"; else echo "FALHOU: $falhas de $total checks"; exit 1; fi
