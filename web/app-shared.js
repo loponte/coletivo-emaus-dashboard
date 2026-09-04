@@ -14,6 +14,17 @@ const C = {
   grid: 'rgba(20,18,43,0.08)', text: '#4a5170',
   tooltipBg: '#ffffff', tooltipText: '#14122b',
 };
+/* Plano 271: html.dark já está aplicado antes deste script rodar (script no <head>
+   de tailwind-config.js), então basta checar a classe uma vez no load — os gráficos
+   que nascerem depois já usam a paleta certa. */
+if (document.documentElement.classList.contains('dark')) {
+  Object.assign(C, {
+    blue: '#8b7cff', violet: '#a78bfa', amber: '#fb923c', pink: '#f472b6',
+    green: '#34d399', red: '#f87171', cyan: '#22d3ee', slate: '#a5a3c2',
+    grid: 'rgba(255,255,255,.08)', text: '#b9b3d9',
+    tooltipBg: '#1f1740', tooltipText: '#f4f1ff',
+  });
+}
 
 const charts = {};
 
@@ -95,14 +106,38 @@ function showError(msg) {
   b.classList.remove('hidden');
 }
 
-// ---------- tema (claro, único — plano 154) ----------
-// As duas funções continuam existindo com a MESMA assinatura porque 9 páginas
-// chamam `applyTheme(currentTheme(), false)` no boot. Manter a porta e esvaziar o
-// quarto é um diff muito menor que caçar as 9 chamadas — e evita que uma página
-// esquecida quebre com ReferenceError, que é o modo de falha que `node --check`
-// não pega. Os argumentos são ignorados de propósito.
-function currentTheme() { return 'light'; }
+// ---------- tema (claro por padrão, escuro opt-in — plano 271) ----------
+// As duas funções continuam existindo com a MESMA assinatura porque as páginas
+// chamam `applyTheme(currentTheme(), false)` no boot desde o plano 154. Manter a
+// porta e esvaziar o quarto é um diff muito menor que caçar as chamadas — e evita
+// que uma página esquecida quebre com ReferenceError, que é o modo de falha que
+// `node --check` não pega. Os argumentos continuam ignorados de propósito.
+function currentTheme() { return document.documentElement.classList.contains('dark') ? 'dark' : 'light'; }
 function applyTheme() { if (window.lucide) lucide.createIcons(); }
+
+// Botão lua/sol do header (shell.php, studio.php). A classe html.dark já foi
+// decidida ANTES do paint por tailwind-config.js; aqui só ligamos o clique e
+// mantemos o ícone coerente com o estado atual.
+function bindTema() {
+  const btns = document.querySelectorAll('[data-tema-btn]');
+  if (!btns.length) return;
+  const pintar = () => {
+    // buildTopNav() já rodou lucide.createIcons() antes daqui: o <i> original virou
+    // <svg data-lucide="moon">, então a busca é pelo ATRIBUTO, não pela tag.
+    const escuro = document.documentElement.classList.contains('dark');
+    btns.forEach((b) => { const ic = b.querySelector('[data-lucide]'); if (ic) ic.setAttribute('data-lucide', escuro ? 'sun' : 'moon'); });
+    if (window.lucide) lucide.createIcons();
+  };
+  pintar();
+  btns.forEach((b) => b.addEventListener('click', () => {
+    const escuro = document.documentElement.classList.toggle('dark');
+    try { localStorage.setItem('tema', escuro ? 'dark' : 'light'); } catch (e) {}
+    // ponytail: reload quando há gráfico (nasceu com a paleta antiga); repintar
+    // Chart.js in-place se alguém pedir depois.
+    if (Object.keys(charts).length > 0) { location.reload(); return; }
+    pintar();
+  }));
+}
 
 // ---------- drawer (menu mobile) ----------
 function openDrawer() { const d = $('drawer'); if (d) { d.classList.remove('hidden'); lucide.createIcons(); } }
@@ -195,13 +230,14 @@ function buildTopNav(active) {
   if (window.lucide) lucide.createIcons();
 }
 
-// Liga os controles do shell presentes em todas as páginas (hambúrguer, drawer).
-// NÃO liga seletor de período nem nav de seções (esses são por página).
-// O botão de tema saiu no plano 154 — só há um tema.
+// Liga os controles do shell presentes em todas as páginas (hambúrguer, drawer,
+// botão de tema — plano 271). NÃO liga seletor de período nem nav de seções
+// (esses são por página).
 function bindShellControls() {
   $('hamburger') && $('hamburger').addEventListener('click', openDrawer);
   $('drawer-close') && $('drawer-close').addEventListener('click', closeDrawer);
   $('drawer-backdrop') && $('drawer-backdrop').addEventListener('click', closeDrawer);
+  bindTema();
 }
 
 // Estado "aguardando credencial" / vazio: card neutro de vidro (NÃO é erro vermelho).

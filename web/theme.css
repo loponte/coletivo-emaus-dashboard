@@ -23,6 +23,14 @@
      Uma só sombra ou fica dura ou fica frouxa. */
   --card-shadow: 0 1px 2px rgba(20,18,43,.05), 0 8px 24px -14px rgba(20,18,43,.18);
   color-scheme: light;
+  /* Plano 271: trincas RGB que tailwind-config.js lê via rgb(var(--x) / <alpha-value>)
+     para `ink`, `line` e `brand` — mesmos valores hex de sempre, só decompostos.
+     html.dark redefine estas MESMAS variáveis lá embaixo; nada aqui muda de valor. */
+  --ink-900: 244 246 252; --ink-800: 255 255 255; --ink-700: 255 255 255;
+  --ink-600: 238 240 250; --ink-500: 231 233 245;
+  --line: 20 18 43;
+  --brand-blue: 91 75 224; --brand-violet: 109 40 217; --brand-amber: 146 64 14;
+  --brand-pink: 190 24 93; --brand-green: 4 120 87; --brand-red: 185 28 28; --brand-cyan: 14 116 144;
 }
 
 html, body { overflow-x: clip; }
@@ -182,3 +190,99 @@ input::placeholder, textarea::placeholder { color: #9aa0ba !important; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ===== Tema escuro "galáxia" (plano 271) =====
+   Opt-in por localStorage.tema==='dark' (tailwind-config.js aplica html.dark antes do
+   paint). O claro acima NÃO mudou uma linha — este bloco só ACRESCENTA. Cada regra do
+   "Retinte" ganha aqui a irmã html.dark; !important só onde a regra clara já tinha. */
+html.dark {
+  --bg: #0b0716; --surface: rgba(22,16,44,.80); --hairline: rgba(255,255,255,.09);
+  --scroll: #3a2f6b; --nav-active: #f5f3ff;
+  --card-shadow: 0 1px 2px rgba(0,0,0,.45), 0 8px 24px -14px rgba(0,0,0,.65);
+  color-scheme: dark;
+  --ink-900: 11 7 22; --ink-800: 22 16 44; --ink-700: 31 23 64;
+  --ink-600: 42 32 82; --ink-500: 53 42 102;
+  --line: 255 255 255;
+  --brand-blue: 139 124 255; --brand-violet: 167 139 250; --brand-amber: 251 146 60;
+  --brand-pink: 244 114 182; --brand-green: 52 211 153; --brand-red: 248 113 113; --brand-cyan: 34 211 238;
+  --tx-1: #f4f1ff; --tx-2: #d9d4f2; --tx-3: #b9b3d9; --tx-4: #9a94c0;
+  --placeholder: #6f6899; --field: #130d28;
+  --accent-soft: rgba(139,124,255,.14); --accent-mid: rgba(139,124,255,.22);
+}
+html.dark body { color: var(--tx-1); }
+/* canvas "galáxia": roxo no canto superior-esquerdo, laranja no inferior-direito,
+   um terceiro roxo mais fraco pontuando o meio. Sem background-attachment (iOS ignora). */
+html.dark body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 12% 8%,  rgba(124,58,237,.38), transparent 60%),
+    radial-gradient(50% 45% at 88% 92%, rgba(249,115,22,.22), transparent 60%),
+    radial-gradient(40% 40% at 70% 20%, rgba(168,85,247,.16), transparent 60%), #0b0716;
+}
+
+html.dark .inp { background: var(--field); color: var(--tx-1); }
+html.dark .inp:focus { border-color: rgb(var(--brand-blue)); }
+
+html.dark .on-accent { color: #fff !important; }
+html.dark .brand-logo { filter: none; }         /* logo branco: o canvas escuro já não precisa inverter */
+html.dark .nav-link.active { background: linear-gradient(90deg, rgba(139,124,255,.22), rgba(249,115,22,.10)); color: var(--nav-active); }
+html.dark .nav-link.active .nav-ico { color: rgb(var(--brand-blue)); }
+html.dark .saved-item { color: var(--tx-3); }
+html.dark .saved-item:hover { background: var(--accent-soft); color: var(--tx-1); }
+html.dark .saved-item.active { background: var(--accent-mid); color: var(--tx-1); }
+html.dark .heat-cell:hover { outline-color: rgba(255,255,255,.5); }
+html.dark #drawer-panel { box-shadow: 0 24px 60px -20px rgba(0,0,0,.6); }
+
+/* ===== Retinte escuro — irmã de cada regra do bloco "Retinte" acima ===== */
+html.dark .text-white     { color: var(--tx-1) !important; }
+html.dark .text-slate-200 { color: var(--tx-1) !important; }
+html.dark .text-slate-300 { color: var(--tx-2) !important; }
+html.dark .text-slate-400 { color: var(--tx-3) !important; }
+html.dark .text-slate-600 { color: var(--tx-3) !important; }
+html.dark .text-slate-500 { color: var(--tx-4) !important; }
+html.dark .text-emerald-400 { color: rgb(var(--brand-green)) !important; }
+html.dark .text-amber-400, html.dark .text-amber-400\/80, html.dark .text-amber-300 { color: rgb(var(--brand-amber)) !important; }
+html.dark .text-red-400 { color: rgb(var(--brand-red)) !important; }
+
+html.dark .bg-brand-blue\/10, html.dark .bg-brand-blue\/15  { background: var(--accent-soft) !important; }
+html.dark .bg-brand-blue\/20, html.dark .bg-brand-blue\/25, html.dark .bg-brand-blue\/30 { background: var(--accent-mid) !important; }
+html.dark .bg-brand-red\/10,  html.dark .bg-brand-red\/15,  html.dark .bg-brand-red\/20  { background: rgba(248,113,113,.14) !important; }
+html.dark .bg-brand-green\/15, html.dark .bg-brand-green\/25 { background: rgba(52,211,153,.14) !important; }
+html.dark .bg-brand-cyan\/15   { background: rgba(34,211,238,.14) !important; }
+html.dark .bg-brand-amber\/10, html.dark .bg-brand-amber\/15, html.dark .bg-brand-amber\/20, html.dark .bg-brand-amber\/25 { background: rgba(251,146,60,.14) !important; }
+html.dark .bg-brand-violet\/15, html.dark .bg-brand-violet\/25 { background: rgba(167,139,250,.14) !important; }
+html.dark .bg-ink-900\/80 { background: rgba(22,16,44,.85) !important; }
+html.dark .bg-ink-800\/60 { background: rgba(22,16,44,.70) !important; }
+html.dark .bg-ink-800\/40, html.dark .bg-ink-700\/30, html.dark .bg-ink-700\/20 { background: rgb(31,23,64) !important; }
+html.dark .bg-ink-700\/60, html.dark .bg-ink-700\/40 { background: rgb(22,16,44) !important; }
+
+html.dark input:not([type=checkbox]):not([type=radio]), html.dark textarea, html.dark select {
+  background: var(--field) !important; color: var(--tx-1) !important;
+  color-scheme: dark; border-color: var(--hairline) !important;
+}
+html.dark input::placeholder, html.dark textarea::placeholder { color: var(--placeholder) !important; }
+
+html.dark .hover\:text-white:hover     { color: var(--tx-1) !important; }
+html.dark .hover\:text-slate-300:hover { color: var(--tx-2) !important; }
+html.dark .hover\:bg-ink-700\/60:hover,
+html.dark .hover\:bg-ink-700\/40:hover,
+html.dark .hover\:bg-ink-700\/30:hover { background: var(--accent-soft) !important; }
+html.dark .hover\:bg-white\/5:hover    { background: var(--accent-soft) !important; }
+
+/* Utilitários crus do Tailwind (não passam pelo "Retinte" acima porque nascem fora
+   da escala ink/slate-de-texto): dropdown de produtos do Cadastro (bg-white/
+   text-slate-700/bg-slate-50/border-slate-100 formam UM componente — sem irmã ficam
+   brancos sobre o canvas escuro), a linha da esteira da Ficha (bg-slate-700 é quase
+   preto no claro; sobre card escuro fica invisível) e os chips cinza do Orgânico/
+   Anúncios (bg-slate-500/border-slate-500). Levantado com o grep do plano 271. */
+html.dark .bg-white { background: rgb(var(--ink-800)) !important; }
+html.dark .text-slate-700 { color: var(--tx-2) !important; }
+html.dark .bg-slate-50 { background: rgb(var(--ink-700)) !important; }
+html.dark .border-slate-100 { border-color: var(--hairline) !important; }
+html.dark .bg-slate-700 { background: rgba(255,255,255,.14) !important; }
+html.dark .bg-slate-700\/60 { background: rgba(255,255,255,.10) !important; }
+html.dark .border-slate-500\/20 { border-color: rgba(255,255,255,.16) !important; }
+html.dark .bg-slate-500\/10, html.dark .bg-slate-500\/12, html.dark .bg-slate-500\/15 { background: rgba(154,148,192,.18) !important; }
+/* ponytail: bg-emerald-500/bg-emerald-600/bg-amber-500 (status "concluído"/"já
+   chamado") ficaram sem irmã — são cor saturada + texto branco, contraste já OK nos
+   dois fundos pelas capturas; se alguma leitura ficar ruim, adicionar aqui. */
