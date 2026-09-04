@@ -9,7 +9,7 @@ $me = require_role("painel");
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Emaús · Painel · Processos</title>
+  <title>Emaús · Painel · Ficha técnica</title>
   <link rel="icon" type="image/png" href="assets/emaus-icon-white.png" />
   <link rel="apple-touch-icon" href="assets/emaus-icon-white.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -29,8 +29,8 @@ $me = require_role("painel");
     <?php shell_sidebar_processos($me, 'painel'); ?>
     <main class="flex-1 min-w-0">
       <?php shell_header($me, [
-        'sub' => 'Processos',
-        'title' => 'Painel · Processos',
+        'sub' => 'Ficha técnica',
+        'title' => 'Painel · Ficha técnica',
         'subtitle' => 'Carregando…',
         'subtitle_id' => 'updated-at',
       ]); ?>

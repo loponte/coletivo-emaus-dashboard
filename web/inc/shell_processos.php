@@ -3,7 +3,7 @@
 
 function processos_nav_links(array $me, string $ativo, string $sufixo = ''): void {
   $links = [
-    ['painel', 'painel.php', 'factory', 'Painel · Processos'],
+    ['painel', 'painel.php', 'factory', 'Painel · Ficha técnica'],
   ];
   if (role_can((string) $me['role'], 'ficha')) {
     $links[] = ['ficha', 'ficha.php', 'clipboard-list', 'Ficha'];
@@ -28,13 +28,13 @@ function shell_sidebar_processos(array $me, string $ativo, string $classes = '')
       <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5">
         <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" />
       </div>
-      <div><p class="font-display font-bold text-white leading-tight">Emaús</p><p class="text-xs text-slate-400 leading-tight">Processos</p></div>
+      <div><p class="font-display font-bold text-white leading-tight">Emaús</p><p class="text-xs text-slate-400 leading-tight">Ficha técnica</p></div>
     </a>
     <div class="px-3 pt-3">
       <a id="proc-voltar" href="<?= h(default_page_for($me['role'])) ?>" class="nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 min-h-11 text-slate-400 hover:text-white hover:bg-ink-700/60"><i data-lucide="arrow-left" class="nav-ico w-4 h-4"></i><span>Voltar ao painel</span></a>
     </div>
     <div class="px-3 pt-3 pb-2">
-      <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Processos</p>
+      <p class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Ficha técnica</p>
       <nav id="procnav" class="space-y-1 text-sm"><?php processos_nav_links($me, $ativo); ?></nav>
     </div>
     <p class="px-6 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
@@ -53,12 +53,12 @@ function shell_drawer_processos(array $me, string $ativo): void {
       <div class="flex items-center gap-3 mb-5">
         <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="flex items-center gap-3 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 rounded-lg">
           <div class="grid place-items-center w-10 h-10 rounded-xl bg-ink-700 border border-line p-1.5 shrink-0"><img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-full h-full object-contain" /></div>
-          <div class="leading-tight"><p class="font-display font-bold text-white">Emaús</p><p class="text-xs text-slate-400">Processos</p></div>
+          <div class="leading-tight"><p class="font-display font-bold text-white">Emaús</p><p class="text-xs text-slate-400">Ficha técnica</p></div>
         </a>
         <button id="drawer-close" class="ml-auto glass rounded-lg p-2 min-h-11 min-w-11 cursor-pointer text-slate-300 hover:text-white" aria-label="Fechar menu"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <a id="proc-voltar-m" href="<?= h(default_page_for($me['role'])) ?>" class="nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 min-h-11 text-slate-400 hover:text-white hover:bg-ink-700/60"><i data-lucide="arrow-left" class="nav-ico w-4 h-4"></i><span>Voltar ao painel</span></a>
-      <p class="px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Processos</p>
+      <p class="px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Ficha técnica</p>
       <nav id="procnav-mobile" class="space-y-1 text-sm pr-1"><?php processos_nav_links($me, $ativo, '-m'); ?></nav>
       <div class="my-2 border-t border-line"></div>
       <p class="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fichas salvas</p>
