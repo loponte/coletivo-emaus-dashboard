@@ -75,8 +75,17 @@ if (!is_array($payload)) {
 // companyId, data}. `data` é o pedido de venda MAGRO (ver cabeçalho).
 $evento = (string)($payload['event'] ?? '?');
 $data = $payload['data'] ?? null;
-/* Plano 265 — produto.* só invalida/cutuca o espelho; o payload não é interpretado. */
-if (str_starts_with($evento, 'produto.')) {
+/* Plano 265 — produto.* só invalida/cutuca o espelho; o payload não é interpretado.
+   05/09/2026: em produção o Bling manda os nomes em INGLÊS (`product.created`,
+   `stock.updated`, `virtual_stock.updated`, `invoice.updated`) — medido no audit:
+   1 `product.created` e ~2.000 `virtual_stock.updated`/dia caindo no caminho de pedido,
+   cada um com GET 404 e duas linhas de audit. Produto cutuca; estoque/NF são ignorados
+   sem audit (a cutucada já tem freio de 5 min e o espelho não usa estoque). */
+if (str_starts_with($evento, 'stock.') || str_starts_with($evento, 'virtual_stock.') || str_starts_with($evento, 'invoice.')) {
+  echo json_encode(['ok'=>true,'skip'=>$evento]);
+  exit;
+}
+if (str_starts_with($evento, 'produto.') || str_starts_with($evento, 'product.')) {
   audit('webhook_bling_produto', null, "event=$evento");
   bling_produtos_cutucar();
   echo json_encode(['ok'=>true,'produto'=>true]);

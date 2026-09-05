@@ -233,6 +233,14 @@ check('e2e: deleted -> cancelado', [$code, $out['excluidos'] ?? null, (int)$cli-
 [$code, $out] = hook($port, ['event' => 'produto.updated', 'data' => 'shape propositalmente ignorado'], $secret);
 check('e2e: produto.updated -> 200 sem interpretar payload', [$code, $out['produto'] ?? null], [200, true]);
 check('e2e: produto.updated auditado', (int)db()->query("SELECT COUNT(*) FROM audit WHERE action='webhook_bling_produto'")->fetchColumn(), 1);
+// 05/09: nome real em produção é em inglês; estoque/NF não podem cair no caminho de pedido.
+[$code, $out] = hook($port, ['event' => 'product.created', 'data' => ['id' => 1]], $secret);
+check('e2e: product.created -> cutuca como produto', [$code, $out['produto'] ?? null], [200, true]);
+check('e2e: product.created auditado', (int)db()->query("SELECT COUNT(*) FROM audit WHERE action='webhook_bling_produto'")->fetchColumn(), 2);
+$antes = (int)db()->query("SELECT COUNT(*) FROM audit")->fetchColumn();
+[$code, $out] = hook($port, ['event' => 'virtual_stock.updated', 'data' => ['id' => 26787584312, 'estoque' => 3]], $secret);
+check('e2e: virtual_stock.updated -> 200 skip', [$code, $out['skip'] ?? null], [200, 'virtual_stock.updated']);
+check('e2e: virtual_stock.updated sem linha de audit', (int)db()->query("SELECT COUNT(*) FROM audit")->fetchColumn(), $antes);
 $cli = null;
 
 if ($falhas) { echo "\n$falhas CHECK(S) FALHARAM\n"; exit(1); }
