@@ -751,7 +751,7 @@ function renderClientes() {
           <button type="button" class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Vendas OFF</button>
         </div>
         <input id="cli-busca" placeholder="buscar por nome, e-mail ou nº do pedido" class="flex-1 min-w-[240px] min-h-11 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Exportar (CSV)</button>
+        <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue text-white hover:bg-brand-blue/90 text-sm">Exportar (CSV)</button>
       </div>
       <div id="cli-vendedor-row" class="flex flex-wrap gap-1.5 mb-2 hidden"></div>
       <div id="cli-letras" class="flex flex-wrap gap-1 mb-2"></div>
@@ -2200,7 +2200,7 @@ function renderProdutos() {
           <button data-f="inativos" class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Inativos</button>
         </div>
         <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue/15 text-brand-blue hover:bg-brand-blue/25 text-sm">Recarregar</button>
+        <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue text-white hover:bg-brand-blue/90 text-sm">Recarregar</button>
         ${gesTag('somente leitura', C.cyan)}
         ${catalogoIdade(LOJA_MTIME, INDICE_VIVO)}
       </div>

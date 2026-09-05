@@ -116,7 +116,7 @@ Quem mantém o painel atualizado, hoje:
 |---|---|---|
 | pedidos | **webhook da LI** → `api/webhook_loja_pedido.php` → sqlite do host (tempo real) | não |
 | produtos, preços, estoque | **webhook da LI** → `api/webhook_loja_produto.php` → sqlite do host (tempo real) | não |
-| produtos do Bling (Cadastro) | espelho `bling_produtos`, sync a cada 15 min pelo `financeiro-sync.yml` (pula se < 60 min), cutucado ao abrir o Cadastro e por webhook `produto.*` do Bling | não |
+| produtos do Bling (Cadastro) | espelho `bling_produtos`, sync cutucado ao abrir o Cadastro (> 6 h) e por webhook `product.*` do Bling (freio de 5 min); o cron `financeiro-sync.yml` foi removido em 05/09/2026 — o Financeiro sincroniza em 2º plano ao abrir a página (> 30 min) e na cutucada de qualquer webhook do Bling | não |
 | cupons, clientes, metas | derivados/endpoints PHP em cima do mesmo sqlite | não |
 | GA4, Meta Ads, Instagram | pull de API pelo collector (`uv run collect.py --no-ai`) | não |
 | diagnóstico, recomendações | skill **`painel-atualiza`** (Claude Code local) → `--apply-ai` | **sim** |

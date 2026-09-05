@@ -105,7 +105,7 @@ HTML,
         'right' => <<<'HTML'
               <button id="btn-new" class="hidden lg:inline-flex glass rounded-xl px-2.5 py-2 text-sm text-slate-300 hover:text-white items-center gap-1.5 shrink-0" title="Nova ficha"><i data-lucide="file-plus-2" class="w-4 h-4"></i><span>Nova</span></button>
               <button id="btn-save" class="hidden lg:inline-flex rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue items-center gap-1.5 shrink-0" title="Salvar ficha"><i data-lucide="save" class="w-4 h-4"></i><span>Salvar</span></button>
-              <button id="btn-pdf" class="hidden lg:inline-flex rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet items-center gap-1.5 shrink-0" title="Exportar PDF"><i data-lucide="printer" class="w-4 h-4"></i><span>PDF</span></button>
+              <button id="btn-pdf" class="hidden lg:inline-flex rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue items-center gap-1.5 shrink-0" title="Exportar PDF"><i data-lucide="printer" class="w-4 h-4"></i><span>PDF</span></button>
 HTML,
         'sair' => true,
         'classes' => 'no-print',
@@ -251,7 +251,7 @@ HTML,
       <div id="acoes-m" class="lg:hidden fixed bottom-0 inset-x-0 z-30 lg-strong no-print grid grid-cols-3 gap-2 px-3 pt-2" style="border-top:1px solid var(--hairline); padding-bottom:calc(.5rem + env(safe-area-inset-bottom))">
         <button type="button" id="btn-new-m" class="glass rounded-xl px-2 py-2.5 text-sm text-slate-300 hover:text-white inline-flex items-center justify-center gap-1.5"><i data-lucide="file-plus-2" class="w-4 h-4"></i>Nova ficha</button>
         <button type="button" id="btn-save-m" class="rounded-xl px-2 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue inline-flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i>Salvar</button>
-        <button type="button" id="btn-pdf-m" class="rounded-xl px-2 py-2.5 text-sm font-medium text-white bg-brand-violet/90 hover:bg-brand-violet inline-flex items-center justify-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i>PDF</button>
+        <button type="button" id="btn-pdf-m" class="rounded-xl px-2 py-2.5 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue inline-flex items-center justify-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i>PDF</button>
       </div>
     </main>
   </div>
