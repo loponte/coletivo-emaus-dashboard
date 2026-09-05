@@ -211,14 +211,12 @@ html.dark {
   --accent-soft: rgba(139,124,255,.14); --accent-mid: rgba(139,124,255,.22);
 }
 html.dark body { color: var(--tx-1); }
-/* canvas: degradê diagonal do roxo claro (canto superior-esquerdo) ao roxo quase preto
-   (inferior-direito), com um brilho laranja discreto no canto. Sem background-attachment
-   (iOS ignora). Pedido do operador em 05/09: "roxo claro para um roxo bem escuro". */
+/* canvas: só roxo escuro, em degradê diagonal discreto (um pouco mais claro no canto
+   superior-esquerdo, quase preto no inferior-direito). Sem laranja: o operador achou
+   estranho (05/09). Sem background-attachment (iOS ignora). */
 html.dark body::before {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(50% 45% at 90% 95%, rgba(249,115,22,.16), transparent 60%),
-    linear-gradient(160deg, #4a36b0 0%, #23155e 45%, #0b0716 100%);
+  background: linear-gradient(160deg, #221657 0%, #120b30 50%, #0b0716 100%);
 }
 
 /* Botão/chip roxo sólido: #8b7cff chapado dava 3,3:1 com texto branco. O degradê começa

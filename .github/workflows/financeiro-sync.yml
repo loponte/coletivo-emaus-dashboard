@@ -49,7 +49,7 @@ jobs:
           for tipo in pagar receber; do
             ok_tipo=0
             for i in $(seq 1 15); do
-              code="$(curl -sS -m 70 -o resp.json -w '%{http_code}' -X POST \
+              code="$(curl -sS -m 70 -o resp.json -w '%{http_code}' -b 'humans_21909=1' -X POST \
                 "$PAINEL_URL/api/financeiro.php" \
                 -H "X-Sync-Token: $PAINEL_SYNC_TOKEN" \
                 -H 'content-type: application/json' \
@@ -70,7 +70,7 @@ jobs:
             fi
           done
           # Plano 265 — produto é best-effort; o endpoint pula se o espelho tem menos de 60 min.
-          prod_code="$(curl -sS -m 70 -o resp-produtos.json -w '%{http_code}' -X POST \
+          prod_code="$(curl -sS -m 70 -o resp-produtos.json -w '%{http_code}' -b 'humans_21909=1' -X POST \
             "$PAINEL_URL/api/cadastro.php" \
             -H "X-Sync-Token: $PAINEL_SYNC_TOKEN" \
             -H 'content-type: application/json' \
