@@ -211,22 +211,31 @@ html.dark {
   --accent-soft: rgba(139,124,255,.14); --accent-mid: rgba(139,124,255,.22);
 }
 html.dark body { color: var(--tx-1); }
-/* canvas "galáxia": roxo no canto superior-esquerdo, laranja no inferior-direito,
-   um terceiro roxo mais fraco pontuando o meio. Sem background-attachment (iOS ignora). */
+/* canvas: degradê diagonal do roxo claro (canto superior-esquerdo) ao roxo quase preto
+   (inferior-direito), com um brilho laranja discreto no canto. Sem background-attachment
+   (iOS ignora). Pedido do operador em 05/09: "roxo claro para um roxo bem escuro". */
 html.dark body::before {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(60% 50% at 12% 8%,  rgba(124,58,237,.38), transparent 60%),
-    radial-gradient(50% 45% at 88% 92%, rgba(249,115,22,.22), transparent 60%),
-    radial-gradient(40% 40% at 70% 20%, rgba(168,85,247,.16), transparent 60%), #0b0716;
+    radial-gradient(50% 45% at 90% 95%, rgba(249,115,22,.16), transparent 60%),
+    linear-gradient(160deg, #4a36b0 0%, #23155e 45%, #0b0716 100%);
 }
+
+/* Botão/chip roxo sólido: #8b7cff chapado dava 3,3:1 com texto branco. O degradê começa
+   em #6d5de0 (4,9:1 no canto mais claro) e escurece até #2a1a6e — mesmo sentido do canvas.
+   Cobre o estático, o /90 e os hover que pintam de roxo; o hover ganha brilho em vez de tom. */
+html.dark .bg-brand-blue, html.dark .bg-brand-blue\/90,
+html.dark .hover\:bg-brand-blue:hover, html.dark .hover\:bg-brand-blue\/90:hover {
+  background-image: linear-gradient(135deg, #6d5de0, #2a1a6e) !important; color: #fff;
+}
+html.dark .bg-brand-blue:hover, html.dark .bg-brand-blue\/90:hover { filter: brightness(1.12); }
 
 html.dark .inp { background: var(--field); color: var(--tx-1); }
 html.dark .inp:focus { border-color: rgb(var(--brand-blue)); }
 
 html.dark .on-accent { color: #fff !important; }
 html.dark .brand-logo { filter: none; }         /* logo branco: o canvas escuro já não precisa inverter */
-html.dark .nav-link.active { background: linear-gradient(90deg, rgba(139,124,255,.22), rgba(249,115,22,.10)); color: var(--nav-active); }
+html.dark .nav-link.active { background: linear-gradient(90deg, rgba(139,124,255,.30), rgba(42,26,110,.45)); color: var(--nav-active); }
 html.dark .nav-link.active .nav-ico { color: rgb(var(--brand-blue)); }
 html.dark .saved-item { color: var(--tx-3); }
 html.dark .saved-item:hover { background: var(--accent-soft); color: var(--tx-1); }

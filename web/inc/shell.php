@@ -93,7 +93,7 @@ function shell_header(array $me, array $o = []): void {
           </div>
         <?php endif; ?>
         <div class="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
-          <button type="button" data-tema-btn class="glass rounded-xl p-2 min-h-11 min-w-11 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro"><i data-lucide="moon" class="w-4 h-4"></i></button>
+          <button type="button" data-tema-btn class="glass inline-flex items-center justify-center rounded-xl p-2 min-h-11 min-w-11 cursor-pointer text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Alternar tema claro/escuro" title="Tema claro/escuro"><i data-lucide="moon" class="w-4 h-4"></i></button>
           <?= $o['right'] ?>
           <div class="hidden sm:block"><?= user_chip($me) ?></div>
           <?php if ($o['sair']): ?>
