@@ -679,7 +679,7 @@ function renderAI() {
   // Só o selinho do provedor aqui; diag+recs são por janela (Plan 004) em renderDiagRecs.
   const ai = LOJA.ai || {};
   const badge = $('loja-ai-badge');
-  if (badge) badge.textContent = aiLabel(ai._source);
+  if (badge) badge.textContent = aiLabel(ai._source, ai._at);
 }
 
 // Diagnóstico + recomendações da janela selecionada (Plan 004). Lê LOJA.ai.por_janela[win]
