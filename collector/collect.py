@@ -611,7 +611,9 @@ def _ai_a_gravar(path: Path, ai: dict | None) -> dict | None:
     print(f"  {path.name}: IA indisponível agora — mantido o último diagnóstico "
           f"válido ({prev['_source']})")
     # Mantém o selinho da fonte real (o conteúdo exibido é real) e registra o porquê.
-    return {**ai, **real, "_diag_fallback_reason": ai.get("_reason"), "_source": prev["_source"]}
+    # `_at` acompanha o texto exibido, não a rodada: o conteúdo aqui é o de `prev`.
+    return {**ai, **real, "_diag_fallback_reason": ai.get("_reason"),
+            "_source": prev["_source"], "_at": prev.get("_at")}
 
 
 def _write_cupons() -> None:
@@ -1053,6 +1055,7 @@ def apply_ai(answers_path: str) -> int:
         doc = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
         prev_ai = doc.get("ai") or {}
         ai["_source"] = "claude:code-max"
+        ai["_at"] = datetime.now(TZ).isoformat(timespec="seconds")
         if aid == "organico":
             # mesma regra de main(): roteiros autorais do Claude não são perdidos se a
             # resposta nova não trouxer roteiros; se trouxer, marca como autoral de novo.

@@ -19,6 +19,7 @@ import collect
 
 CLAUDE_BOM = {
     "_source": "claude:code-max",
+    "_at": "2026-09-08T09:29:00-03:00",
     "por_janela": {"30d": {"diagnostico": {"maior_gap": "texto real"}, "recomendacoes": [{"acao": "x"}]}},
     "roteiros": [{"titulo": "roteiro autoral"}],
 }
@@ -40,6 +41,8 @@ def test_fallback_nao_apaga_diagnostico_real():
         assert got["por_janela"] == CLAUDE_BOM["por_janela"], got["por_janela"]
         assert got["_source"] == "claude:code-max", got["_source"]
         assert got["_diag_fallback_reason"] == "credit balance too low", got
+        # O texto exibido é o antigo: a data tem que ser a dele, não a desta rodada.
+        assert got["_at"] == CLAUDE_BOM["_at"], got.get("_at")
 
 
 def test_no_ai_preserva_bloco_inteiro():

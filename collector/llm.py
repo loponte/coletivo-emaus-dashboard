@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -333,6 +334,7 @@ def _call_claude(prompt: str, schema: dict, temperature: float = 0.7,
             last_reason = f"Resposta inesperada (claude): {exc}"
             continue
         parsed["_source"] = f"claude:{_CLAUDE_MODEL}"
+        parsed["_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
         return parsed, f"claude:{_CLAUDE_MODEL}"
     return None, last_reason
 

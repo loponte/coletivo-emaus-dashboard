@@ -456,7 +456,7 @@ function renderBridge() {
 function renderDiagnosis() {
   const ai = ADS.ai || {};
   const badge = $('ads-ai-badge');
-  if (badge) badge.textContent = aiLabel(ai._source);
+  if (badge) badge.textContent = aiLabel(ai._source, ai._at);
   const diag = ai.diagnostico || {};
   if ($('ads-diag-ok')) $('ads-diag-ok').innerHTML = (diag.funcionando || []).map(li).join('') || '<li class="text-slate-500">—</li>';
   if ($('ads-diag-bad')) $('ads-diag-bad').innerHTML = (diag.travando || []).map(li).join('') || '<li class="text-slate-500">—</li>';

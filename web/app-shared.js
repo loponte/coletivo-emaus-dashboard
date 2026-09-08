@@ -58,8 +58,14 @@ const brl = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { style: 
 // Escapa dados antes de interpolar em innerHTML/atributos (XSS — ex.: nome/caption vindos da API).
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const li = (t) => `<li class="flex gap-2"><span class="text-slate-500 mt-1">•</span><span>${esc(t)}</span></li>`;
-// Selinho da IA: reconhece o provedor (claude | gemini | fallback).
-const aiLabel = (src) => { src = String(src || ''); return src.startsWith('claude') ? 'IA · Claude' : src.startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback'; };
+// Selinho da IA: reconhece o provedor (claude | gemini | fallback) e, quando o bloco traz
+// `_at`, quando o texto foi escrito — o painel coleta todo dia, mas a IA não reescreve todo dia.
+const aiLabel = (src, at) => {
+  src = String(src || '');
+  const nome = src.startsWith('claude') ? 'IA · Claude' : src.startsWith('gemini') ? 'IA · Gemini' : 'IA · fallback';
+  const m = String(at || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
+  return m ? `${nome} · ${m[3]}/${m[2]} ${m[4]}` : nome;
+};
 // Datas: o back grava ISO (YYYY-MM-DD); o front exibe pt-BR. Parse manual (sem
 // new Date('YYYY-MM-DD'), que interpreta como UTC e pode voltar 1 dia no fuso BR).
 const dmy = (iso) => { if (!iso) return '—'; const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; };

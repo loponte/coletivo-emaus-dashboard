@@ -62,6 +62,7 @@ def test_periodo_ads():
 
 
 def test_apply_ai(tmp: Path):
+    from datetime import date
     # Redireciona os alvos para um tmpdir (não toca web/data/ real).
     dash = tmp / "dashboard.json"
     dash.write_text(json.dumps({"ai": {"_source": "fallback"}}), encoding="utf-8")
@@ -78,6 +79,8 @@ def test_apply_ai(tmp: Path):
     got = json.loads(dash.read_text(encoding="utf-8"))
     assert got["ai"]["_source"] == "claude:code-max", got["ai"].get("_source")
     assert list(got["ai"]["por_janela"]) == JANELAS, list(got["ai"]["por_janela"])
+    # Carimbo de quando a IA escreveu (o painel mostra isso no selinho de cada seção).
+    assert got["ai"]["_at"].startswith(date.today().isoformat()), got["ai"].get("_at")
 
     # Resposta sem chave obrigatória (falta roteiros/retencao_video): NÃO grava, retorna 1.
     dash.write_text(json.dumps({"ai": {"_source": "claude:code-max"}}), encoding="utf-8")

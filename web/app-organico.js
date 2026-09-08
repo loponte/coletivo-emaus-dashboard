@@ -228,7 +228,7 @@ function gap(canvasId) {
 // ---------- AI (seções 7-9, baseadas em 30d) ----------
 function renderAI() {
   const ai = DATA.ai;
-  $('ai-badge').textContent = ai ? aiLabel(ai._source) : 'IA · fallback';
+  $('ai-badge').textContent = ai ? aiLabel(ai._source, ai._at) : 'IA · fallback';
   if (!ai) { ['diag-working', 'diag-blocking'].forEach((id) => $(id).innerHTML = '<li>Seção de IA indisponível.</li>'); return; }
 
   // Diagnóstico + recomendações são por janela (Plan 004) — ver renderDiagRecs(win),
@@ -265,7 +265,7 @@ function renderAI() {
 
   // --- RETENÇÃO DE VÍDEO (seção 6, parte de IA — 30d) ---
   const rv = ai.retencao_video || {};
-  if ($('ret-ai-badge')) $('ret-ai-badge').textContent = aiLabel(ai._source) + ' · 30d';
+  if ($('ret-ai-badge')) $('ret-ai-badge').textContent = aiLabel(ai._source, ai._at) + ' · 30d';
   if ($('ret-why')) $('ret-why').innerHTML = (rv.por_que_pulam || []).map(li).join('') || '<li class="text-slate-500">—</li>';
   if ($('ret-tips')) $('ret-tips').innerHTML = (rv.como_prender || []).map(li).join('') || '<li class="text-slate-500">—</li>';
   if ($('ret-winner')) $('ret-winner').textContent = rv.padrao_vencedor || '—';
