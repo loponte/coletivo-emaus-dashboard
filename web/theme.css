@@ -43,6 +43,9 @@ body { min-height: 100vh; background: var(--bg); color: #14122b; }
 .inp:not(textarea){ height:2.75rem; }
 .inp:focus{ border-color:#5b4be0; }
 
+/* NUNCA usar scrollbar-width/scrollbar-color em elemento nenhum: no Chrome ≥121 qualquer
+   um dos dois faz o navegador IGNORAR estes ::-webkit-scrollbar e desenhar a barra nativa
+   (foi o que deixou a lista de fichas cinza nos dois temas, 08/09). */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -95,7 +98,6 @@ aside.lg-strong:not(#drawer-panel) { box-shadow: none; border: 0; border-right: 
 .saved-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; cursor:pointer; color:#4a5170; }
 .saved-item:hover { background:rgba(91,75,224,.07); color:#14122b; }
 .saved-item.active { background:rgba(91,75,224,.12); color:#14122b; font-weight:600; }
-#saved-list, #saved-list-m { scrollbar-width:thin; }
 .heat-cell { transition: transform .12s ease; }
 .heat-cell:hover { transform: scale(1.18); outline: 1px solid rgba(20,18,43,0.35); }
 [x-cloak] { display: none; }
@@ -214,13 +216,8 @@ html.dark {
   --accent-soft: rgba(139,124,255,.14); --accent-mid: rgba(139,124,255,.22);
 }
 html.dark body { color: var(--tx-1); }
-/* canvas: só roxo escuro, em degradê diagonal discreto (um pouco mais claro no canto
-   superior-esquerdo, quase preto no inferior-direito). Sem laranja: o operador achou
-   estranho (05/09). Sem background-attachment (iOS ignora). */
-html.dark body::before {
-  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(160deg, #221657 0%, #120b30 50%, #0b0716 100%);
-}
+/* canvas: chapado em --bg (#0b0716). O degradê diagonal saiu em 08/09: o operador quer
+   só a cor do canto inferior-direito. */
 
 /* Botão/chip roxo sólido: #8b7cff chapado dava 3,3:1 com texto branco. O degradê começa
    em #6d5de0 (4,9:1 no canto mais claro) e escurece até #2a1a6e — mesmo sentido do canvas.
