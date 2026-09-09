@@ -354,6 +354,10 @@ function bling_forma_nome(int $id): ?string {
   if ($id <= 0) return null;
   static $mapa = null;
   if ($mapa === null) {
+    /* cadastro_ref() mora em inc/cadastro.php, que o webhook e o bling_import NÃO carregam —
+       era um Fatal "undefined function" em TODO pedido do Bling chegando por webhook
+       (deploy/test-webhook-bling.php vermelho em 09/09/2026, pego pelo CI do PR #128). */
+    if (!function_exists('cadastro_ref')) require_once __DIR__ . '/cadastro.php';
     $mapa = [];
     foreach (cadastro_ref()['formas'] ?? [] as $f) $mapa[(int)$f['id']] = (string)$f['descricao'];
   }

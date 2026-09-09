@@ -351,6 +351,10 @@ function _pedidos_tem_vendedor(PDO $pdo): bool {
     foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
     if (!$cols) return $cache[$k] = false;
     if (!in_array('vendedor', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN vendedor TEXT");
+    /* Plano 272: o upsert do Bling passou a gravar `forma_pagamento` (canal balcão × link).
+       A coluna existe em produção (schema da LI), mas um espelho de antes do plano 244 não a
+       tem — era o 500 em TODO webhook de pedido no deploy/test-webhook-bling.php (09/09/2026). */
+    if (!in_array('forma_pagamento', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN forma_pagamento TEXT");
     return $cache[$k] = true;
   } catch (Throwable $e) {
     return $cache[$k] = false;
