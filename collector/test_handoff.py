@@ -80,7 +80,10 @@ def test_apply_ai(tmp: Path):
     assert got["ai"]["_source"] == "claude:code-max", got["ai"].get("_source")
     assert list(got["ai"]["por_janela"]) == JANELAS, list(got["ai"]["por_janela"])
     # Carimbo de quando a IA escreveu (o painel mostra isso no selinho de cada seção).
-    assert got["ai"]["_at"].startswith(date.today().isoformat()), got["ai"].get("_at")
+    # No fuso do painel (collect.TZ), não em date.today(): o runner do Actions está em UTC
+    # e entre 21h e 0h de Brasília os dois dias divergem — foi o CI vermelho de 09/09/2026 01:57Z.
+    from datetime import datetime
+    assert got["ai"]["_at"].startswith(datetime.now(collect.TZ).date().isoformat()), got["ai"].get("_at")
 
     # Resposta sem chave obrigatória (falta roteiros/retencao_video): NÃO grava, retorna 1.
     dash.write_text(json.dumps({"ai": {"_source": "claude:code-max"}}), encoding="utf-8")
