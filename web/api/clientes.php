@@ -60,6 +60,25 @@ $canal = in_array($_GET['canal'] ?? '', $CANAIS, true) ? $_GET['canal'] : 'todos
 $canalSql = $canal === 'off' ? " AND p.origem = 'bling' AND " . pedido_nao_interno_sql('p') . " "
           : ($canal === 'site' ? " AND p.origem != 'bling' " : "");
 
+/* Plano 272 (operador, 08/09/2026, com prints) — dentro de "Vendas OFF", separar a venda
+   de BALCÃO da venda por LINK DE PAGAMENTO. O Bling não tem campo de canal: quem separa é
+   a forma de pagamento — as dez "C6 Link de Pagamento …" contra todas as outras
+   ("Dinheiro Loja Física", "Azulzinha …", "C6 PIX", …). Conferido contra as 44 formas
+   reais da conta em 08/09/2026.
+   COALESCE obrigatório: `NULL NOT LIKE '%x%'` é NULL, não TRUE — sem ele, todo pedido sem
+   forma registrada sumiria da tela em silêncio (mesma armadilha do
+   clientes_nao_internos_sql). Consequência assumida e dita na legenda da tela: pedido sem
+   forma conta como LOJA FÍSICA. Só o payload COMPLETO do Bling traz `parcelas`, então as
+   linhas gravadas pelo webhook magro ficam sem forma até a autocura passar. */
+$offTipo = in_array($_GET['off_tipo'] ?? '', ['fisica', 'link'], true) ? $_GET['off_tipo'] : '';
+/** predicado SQL do sub-canal OFF para o alias de `pedidos` — vazio quando não há filtro */
+$off_tipo_sql = static function (string $alias) use ($offTipo): string {
+  if ($offTipo === '') return '';
+  $neg = $offTipo === 'link' ? '' : 'NOT ';
+  return " AND COALESCE($alias.forma_pagamento,'') {$neg}LIKE '%Link de Pagamento%' ";
+};
+if ($canal === 'off') $canalSql .= $off_tipo_sql('p');
+
 // Modo drilldown (Plano 062, reunião 2026-07-08): pedidos+itens de UM cliente,
 // mais recente primeiro. Mutuamente exclusivo com o modo lista/recorte abaixo.
 // Plano 253: com `canal`, só os pedidos daquele canal — a linha da tabela e o drilldown
@@ -351,7 +370,7 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
       // vendedor tem de ser o mesmo tipo de pedido válido.
       $exists = 'EXISTS (SELECT 1 FROM pedidos pc WHERE pc.cliente_id = base.cliente_id AND pc.origem = \'bling\' AND pc.cancelado = 0';
       if ($vendedorContato !== null) { $exists .= ' AND pc.vendedor = :vendedorC'; $bind[':vendedorC'] = $vendedorContato; }
-      $exists .= ')';
+      $exists .= $off_tipo_sql('pc') . ')';   // Plano 272: balcão × link, mesmo predicado da lista
       $whereContato[] = $exists;
     } elseif ($canalContato === 'site') {
       /* Plano 253b — mesmo idioma de Clientes & Vendas: quem comprou nos DOIS canais
@@ -411,7 +430,7 @@ if ($recorteContato = (in_array($_GET['recorte'] ?? '', ['sugestoes', 'leads'], 
          (mesmo cancelado) com o vendedor que interessa, não se foi pago. */
       $exists = 'EXISTS (SELECT 1 FROM pedidos pc WHERE pc.cliente_id = base.cliente_id AND pc.origem = \'bling\'';
       if ($vendedorContato !== null) { $exists .= ' AND pc.vendedor = :vendedorC'; $bind[':vendedorC'] = $vendedorContato; }
-      $exists .= ')';
+      $exists .= $off_tipo_sql('pc') . ')';   // Plano 272: balcão × link, mesmo predicado da lista
       $whereContato[] = $exists;
     } elseif ($canalContato === 'site') {
       /* Plano 253b — em Leads o `site` é o COMPLEMENTO do off (nenhum pedido bling), e não

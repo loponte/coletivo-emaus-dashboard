@@ -953,7 +953,20 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
       // webhook responderia 500, que é o que faz o Bling desativar o cadastro).
       $dataCriacao = $p['data'] ?? $p['dataSaida'] ?? $p['dataCriacao'] ?? gmdate('Y-m-d\TH:i:s');
 
-      $vals = [$numero, $clienteId, $dataCriacao, $situTexto, $cancelado, $p['total'] ?? null, $vendedorNome];
+      /* Plano 272 — forma de pagamento da venda OFF: é ELA que separa loja física de link
+         de pagamento (não existe campo de canal no Bling). Só vem no payload COMPLETO
+         (o magro do webhook não traz `parcelas`), por isso é COALESCE no UPDATE: um
+         `updated` magro posterior não apaga o canal que o detalhe já ensinou.
+         `bling_forma_nome()` mora em inc/bling_client.php — este arquivo é carregado por
+         caminhos que não têm o cliente Bling (collector, testes), daí o function_exists,
+         mesmo idioma do audit() usado no resto do arquivo. */
+      $formaNome = $p['formaPagamentoNome'] ?? null;
+      if ($formaNome === null) {
+        $fid = (int)($p['parcelas'][0]['formaPagamento']['id'] ?? 0);
+        if ($fid > 0 && function_exists('bling_forma_nome')) $formaNome = bling_forma_nome($fid);
+      }
+
+      $vals = [$numero, $clienteId, $dataCriacao, $situTexto, $cancelado, $p['total'] ?? null, $vendedorNome, $formaNome];
       if ($comBling) {
         /* bling_id: COALESCE — um `updated` sem id (não deveria, mas a doc não jura) não
            apaga o que já se sabe. detalhe_ok: MAX — depois que a linha ficou completa, um
@@ -963,12 +976,13 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
         $vals[] = $completo ? 1 : 0;
         $pdo->prepare("
           INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
-            valor_total, vendedor, origem, updated_at, bling_id, detalhe_ok)
-          VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'), ?, ?)
+            valor_total, vendedor, forma_pagamento, origem, updated_at, bling_id, detalhe_ok)
+          VALUES (?,?,?,?,?,?,?,?, 'bling', datetime('now'), ?, ?)
           ON CONFLICT(numero) DO UPDATE SET
             cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
             situacao=excluded.situacao, cancelado=excluded.cancelado,
             valor_total=excluded.valor_total, vendedor=excluded.vendedor,
+            forma_pagamento=COALESCE(excluded.forma_pagamento, forma_pagamento),
             origem='bling', updated_at=datetime('now'),
             bling_id=COALESCE(excluded.bling_id, bling_id),
             detalhe_ok=MAX(detalhe_ok, excluded.detalhe_ok)
@@ -976,12 +990,13 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
       } else {
         $pdo->prepare("
           INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
-            valor_total, vendedor, origem, updated_at)
-          VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'))
+            valor_total, vendedor, forma_pagamento, origem, updated_at)
+          VALUES (?,?,?,?,?,?,?,?, 'bling', datetime('now'))
           ON CONFLICT(numero) DO UPDATE SET
             cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
             situacao=excluded.situacao, cancelado=excluded.cancelado,
             valor_total=excluded.valor_total, vendedor=excluded.vendedor,
+            forma_pagamento=COALESCE(excluded.forma_pagamento, forma_pagamento),
             origem='bling', updated_at=datetime('now')
         ")->execute($vals);
       }

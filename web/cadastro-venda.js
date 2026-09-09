@@ -43,6 +43,19 @@
     };
   }
 
+  /* Plano 272 — onde a venda foi fechada. O Bling não tem campo de canal: quem separa
+     balcão de link de pagamento é a FORMA, e as dez formas de link têm "Link de Pagamento"
+     no nome (conferido contra as 44 formas reais da conta em 08/09/2026). Uma função só,
+     usada pelo select do Cadastro e pelo teste — o predicado do backend
+     (api/clientes.php, $off_tipo_sql) é o mesmo LIKE, escrito uma vez de cada lado. */
+  function canalDaForma(descricao) {
+    return /link\s+de\s+pagamento/i.test(String(descricao || '')) ? 'link' : 'fisica';
+  }
+  function formasDoCanal(formas, canal) {
+    if (!canal) return formas || [];
+    return (formas || []).filter((f) => canalDaForma(f.descricao) === canal);
+  }
+
   function gerarParcelas(totalC, n, dataISO) {
     n = Math.max(1, Math.min(12, Math.trunc(Number(n) || 1)));
     totalC = Math.max(0, Math.round(Number(totalC) || 0));
@@ -79,7 +92,7 @@
     };
   }
 
-  const api = { centavos, fmtBRL, totalItem, calcTotais, gerarParcelas, montarBody };
+  const api = { centavos, fmtBRL, totalItem, calcTotais, gerarParcelas, montarBody, canalDaForma, formasDoCanal };
   root.CadVenda = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

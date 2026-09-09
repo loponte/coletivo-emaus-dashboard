@@ -575,6 +575,7 @@ let CLI_CIDADE = null;
    Leads usam). */
 let CLI_CANAL = 'site';     // 'site' | 'off' — nunca 'todos' aqui (Plano 253)
 let CLI_VENDEDOR = null;    // nome exato do Bling — só tem efeito com canal='off'
+let CLI_OFF_TIPO = '';      // '' | 'fisica' | 'link' — Plano 272, só tem efeito com canal='off'
 const VENDEDORES_OFF = ['Larissa Cardozo', 'Alan Vinicius Pereira Silva'];
 let CLI_LETRA = null;       // 'A'..'Z' — faixa alfabética acima da tabela
 let CLI_STATUS = {};        // cliente_id (string) -> [{vendedor_nome,primeiro_em}], batch por página (Plano 236)
@@ -600,6 +601,7 @@ async function fetchClientes() {
   if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
   qs.set('canal', CLI_CANAL);                                      // Plano 236/253: sempre site ou off
   if (CLI_CANAL === 'off' && CLI_VENDEDOR) qs.set('vendedor', CLI_VENDEDOR);
+  if (CLI_CANAL === 'off' && CLI_OFF_TIPO) qs.set('off_tipo', CLI_OFF_TIPO);
   if (CLI_LETRA) qs.set('letra', CLI_LETRA);
   let j = null;
   try {
@@ -695,7 +697,7 @@ function renderClientes() {
   // CONT_FILTRO em renderContato(). Trocar de aba e voltar não deve carregar
   // "Vendas OFF" ligado escondido atrás de um filtro que ninguém está vendo.
   // Plano 253: volta para 'site' (o padrão desligado); o cache do drilldown é por canal.
-  CLI_CANAL = 'site'; CLI_VENDEDOR = null; CLI_LETRA = null; CLI_PEDIDOS_CACHE.clear();
+  CLI_CANAL = 'site'; CLI_VENDEDOR = null; CLI_OFF_TIPO = ''; CLI_LETRA = null; CLI_PEDIDOS_CACHE.clear();
   chamReset('clientes');
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 mb-3">
@@ -793,7 +795,7 @@ function renderClientes() {
   // cache do drilldown esvazia porque a lista de pedidos de cada cliente muda com o canal.
   document.querySelectorAll('.cli-canal').forEach((b) => b.addEventListener('click', () => {
     CLI_CANAL = (CLI_CANAL === 'off') ? 'site' : 'off';
-    CLI_VENDEDOR = null; CLI_PEDIDOS_CACHE.clear();
+    CLI_VENDEDOR = null; CLI_OFF_TIPO = ''; CLI_PEDIDOS_CACHE.clear();
     CLI_PAGE = 1; pintaCliCanal(); drawCliVendedor(); fetchClientes();
   }));
   pintaCliCanal();
@@ -853,11 +855,21 @@ function pintaCliFiltros() {
   if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
   // Plano 253: a legenda diz sempre em qual canal a lista está — são exclusivos.
-  if (CLI_CANAL === 'off')  partes.push('<b>Vendas OFF</b> = só quem comprou na loja física (Bling)' + (CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : ''));
+  if (CLI_CANAL === 'off')  partes.push('<b>Vendas OFF</b> = só quem comprou na loja física (Bling)' + (CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : '') + legendaTipo(CLI_OFF_TIPO));
   if (CLI_CANAL === 'site') partes.push('<b>Site</b> = só quem comprou pelo site (Loja Integrada) · ligue <b>Vendas OFF</b> para ver só a loja física');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
+}
+
+/* Plano 272 — o recorte por local é por FORMA DE PAGAMENTO, e pedido sem forma registrada
+   cai em "Loja física". Dito na tela de propósito: só o payload completo do Bling traz
+   `parcelas`, então linha gravada pelo webhook magro fica sem forma até a autocura passar —
+   e um número que não bate sem explicação é pior que a explicação. */
+function legendaTipo(tipo) {
+  if (tipo === 'link')   return ', fechadas por <b>link de pagamento</b>';
+  if (tipo === 'fisica') return ', fechadas no <b>balcão</b> (pedido sem forma registrada entra aqui)';
+  return '';
 }
 
 // Plano 236 — chip do canal (mesmo idioma visual/pintura de pintaCliFiltros).
@@ -878,11 +890,28 @@ function drawCliVendedor() {
   if (CLI_CANAL !== 'off') { wrap.innerHTML = ''; return; }
   const chip = (v, rot, on) => `<button type="button" data-vend="${esc(v)}" class="cli-vend min-h-9 px-3 text-[13px] rounded-lg cursor-pointer ${on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 border border-line'}">${esc(rot)}</button>`;
   wrap.innerHTML = chip('', 'Todos', !CLI_VENDEDOR)
-    + VENDEDORES_OFF.map((v) => chip(v, vendCurto(v), CLI_VENDEDOR === v)).join('');
+    + VENDEDORES_OFF.map((v) => chip(v, vendCurto(v), CLI_VENDEDOR === v)).join('')
+    + `<span class="w-3"></span>` + tipoChips('cli-tipo', CLI_OFF_TIPO);
   wrap.querySelectorAll('.cli-vend').forEach((b) => b.addEventListener('click', () => {
     CLI_VENDEDOR = b.dataset.vend || null;
     CLI_PAGE = 1; drawCliVendedor(); pintaCliFiltros(); fetchClientes();
   }));
+  wrap.querySelectorAll('.cli-tipo').forEach((b) => b.addEventListener('click', () => {
+    CLI_OFF_TIPO = b.dataset.tipo || '';
+    CLI_PAGE = 1; drawCliVendedor(); pintaCliFiltros(); fetchClientes();
+  }));
+}
+
+/* Plano 272 — sub-filtro de "Vendas OFF": onde a venda foi fechada. O Bling não tem campo
+   de canal; quem separa é a forma de pagamento (as "C6 Link de Pagamento …" contra todas
+   as outras). Mesmo componente nos dois lados (Clientes & Vendas e Contatos) para as duas
+   telas não divergirem. `cls` é a classe do listener de cada lado. */
+const OFF_TIPOS = [['', 'Todos os locais'], ['fisica', 'Loja física'], ['link', 'Link de pagamento']];
+function tipoChips(cls, atual) {
+  return OFF_TIPOS.map(([v, rot]) => {
+    const on = (atual || '') === v;
+    return `<button type="button" data-tipo="${v}" class="${cls} min-h-9 px-3 text-[13px] rounded-lg cursor-pointer ${on ? 'bg-brand-violet text-white font-medium' : 'text-slate-400 border border-line'}">${esc(rot)}</button>`;
+  }).join('');
 }
 
 // Faixa alfabética A–Z + "Todas", acima da tabela — combina com qualquer outro filtro/busca.
@@ -1404,6 +1433,7 @@ async function exportClientesCSV() {
     if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
     qs.set('canal', CLI_CANAL);                                    // Plano 253: o CSV é a lista que está na tela
     if (CLI_CANAL === 'off' && CLI_VENDEDOR) qs.set('vendedor', CLI_VENDEDOR);
+  if (CLI_CANAL === 'off' && CLI_OFF_TIPO) qs.set('off_tipo', CLI_OFF_TIPO);
     if (CLI_LETRA) qs.set('letra', CLI_LETRA);
     const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
     if (!j || !j.ok || !j.rows.length) break;
@@ -1934,6 +1964,7 @@ let CONT_STATUS = {};     // cliente_id (string) -> [{vendedor_nome,primeiro_em}
 let CONT_LETRA = null;      // 'A'..'Z' — faixa alfabética acima da tabela
 let CONT_CANAL = 'site';    // 'site' | 'off' — Plano 253b: mesmo site↔off exclusivo de Clientes & Vendas
 let CONT_VENDEDOR = null;   // nome exato do Bling — só tem efeito com CONT_CANAL='off'
+let CONT_OFF_TIPO = '';     // '' | 'fisica' | 'link' — Plano 272, espelho do de Clientes & Vendas
 
 /* Os recortes de cada tela. `todas`/`todos` primeiro no objeto mas NÃO é o padrão:
    Sugestões nasce em 'todas' (o ranking por valor já resolve a ordem) e Leads nasce
@@ -1955,6 +1986,7 @@ async function fetchContato() {
   if (CONT_LETRA) qs.set('letra', CONT_LETRA);                          // Plano 239
   qs.set('canal', CONT_CANAL);                                          // Plano 239/253b: sempre site ou off
   if (CONT_CANAL === 'off' && CONT_VENDEDOR) qs.set('vendedor', CONT_VENDEDOR);
+  if (CONT_CANAL === 'off' && CONT_OFF_TIPO) qs.set('off_tipo', CONT_OFF_TIPO);
   CONT_LOADING = true;
   const s = ++CONT_SEQ;
   const j = await fetch('api/clientes.php?' + qs.toString(), { cache: 'no-store' })
@@ -2081,7 +2113,7 @@ function drawContPager() {
 function renderContato(tab) {
   CONT_TAB = tab;
   CONT_ROWS = []; CONT_TOTAL = 0; CONT_PAGE = 1; CONT_STATUS = {};
-  CONT_LETRA = null; CONT_CANAL = 'site'; CONT_VENDEDOR = null;   // Plano 239/253b: reseta ao trocar de aba
+  CONT_LETRA = null; CONT_CANAL = 'site'; CONT_VENDEDOR = null; CONT_OFF_TIPO = '';   // Plano 239/253b: reseta ao trocar de aba
   CLI_PEDIDOS_CACHE.clear();   // Plano 253: o cache pode ter vindo filtrado pelo canal de Clientes & Vendas
   CONT_FILTRO = tab === 'leads' ? 'cancelados' : 'todas';   // Leads nasce em Cancelados (prioridade do operador)
   chamReset(tab);   // Plano 236: some/reseta ao trocar de aba, como os filtros acima
@@ -2129,7 +2161,7 @@ function renderContato(tab) {
   // Em Leads, site = quem NUNCA teve pedido da loja física (o cadastro-puro mora aqui).
   document.querySelectorAll('.cont-canal').forEach((b) => b.addEventListener('click', () => {
     CONT_CANAL = (CONT_CANAL === 'off') ? 'site' : 'off';
-    CONT_VENDEDOR = null;
+    CONT_VENDEDOR = null; CONT_OFF_TIPO = '';
     CONT_PAGE = 1; pintaContCanal(); drawContVendedor(); fetchContato();
   }));
   pintaContCanal();
@@ -2160,9 +2192,14 @@ function drawContVendedor() {
   if (CONT_CANAL !== 'off') { wrap.innerHTML = ''; return; }
   const chip = (v, rot, on) => `<button type="button" data-vend="${esc(v)}" class="cont-vend min-h-9 px-3 text-[13px] rounded-lg cursor-pointer ${on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 border border-line'}">${esc(rot)}</button>`;
   wrap.innerHTML = chip('', 'Todos', !CONT_VENDEDOR)
-    + VENDEDORES_OFF.map((v) => chip(v, vendCurto(v), CONT_VENDEDOR === v)).join('');
+    + VENDEDORES_OFF.map((v) => chip(v, vendCurto(v), CONT_VENDEDOR === v)).join('')
+    + `<span class="w-3"></span>` + tipoChips('cont-tipo', CONT_OFF_TIPO);   // Plano 272
   wrap.querySelectorAll('.cont-vend').forEach((b) => b.addEventListener('click', () => {
     CONT_VENDEDOR = b.dataset.vend || null;
+    CONT_PAGE = 1; drawContVendedor(); fetchContato();
+  }));
+  wrap.querySelectorAll('.cont-tipo').forEach((b) => b.addEventListener('click', () => {
+    CONT_OFF_TIPO = b.dataset.tipo || '';
     CONT_PAGE = 1; drawContVendedor(); fetchContato();
   }));
 }

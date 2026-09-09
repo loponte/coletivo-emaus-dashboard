@@ -269,6 +269,30 @@ function bling_pedido_por_numero(int $numero): ?array {
   return $id > 0 ? bling_pedido_detalhe($id) : null;
 }
 
+/* Plano 272 — nome da forma de pagamento pelo cache de /formas-pagamentos.
+   O canal da venda OFF (loja física × link de pagamento) NÃO tem campo próprio no Bling:
+   quem separa os dois é a forma escolhida no balcão ("Dinheiro Loja Física", "Azulzinha…",
+   "C6 PIX"…) contra as dez "C6 Link de Pagamento …". Confirmado contra as 44 formas reais
+   da conta em 08/09/2026. Devolve null quando o id não está no cache — o chamador grava
+   NULL e o pedido fica sem canal, que é honesto; inventar "loja física" seria pior. */
+function bling_forma_nome(int $id): ?string {
+  if ($id <= 0) return null;
+  static $mapa = null;
+  if ($mapa === null) {
+    $mapa = [];
+    foreach (cadastro_ref()['formas'] ?? [] as $f) $mapa[(int)$f['id']] = (string)$f['descricao'];
+  }
+  return $mapa[$id] ?? null;
+}
+
+/* Plano 272 — canal de uma venda OFF a partir do nome da forma de pagamento.
+   'link' | 'fisica' | null (sem forma conhecida). */
+function bling_canal_da_forma(?string $forma): ?string {
+  $f = trim((string)$forma);
+  if ($f === '') return null;
+  return preg_match('/link\s+de\s+pagamento/i', $f) ? 'link' : 'fisica';
+}
+
 /* Nome do vendedor pelo mapa $CFG['BLING_VENDEDORES'] (id => nome): o detalhe do pedido
    só traz vendedor{id}, e o webhook pode trazer idVendedor solto. Normaliza os dois para o
    shape que clientes_db_upsert_bling_lote() espera. */
