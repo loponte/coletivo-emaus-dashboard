@@ -43,7 +43,7 @@ HTML,
 
   <?php shell_drawer_processos($me, 'producao'); ?>
   <div id="error-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-brand-red/90 text-white text-sm text-center py-2 px-4"></div>
-  <?php modal_fichas(); modal_peek(); modal_etapa(); modal_concluir(); modal_ajuste(); ?>
+  <?php modal_fichas(); modal_peek(); modal_etapa(); modal_ajuste(); ?>
 
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>

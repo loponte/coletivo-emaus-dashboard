@@ -7,7 +7,7 @@ const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d
 const F = {
   chave: CHAVE, modo: MODO ? 'completo' : 'simples',
   cliente: { nome:'', whatsapp:'', cpf:'', email:'', nascimento:'', tipo:'F', endereco:{ cep:'',uf:'',cidade:'',bairro:'',logradouro:'',numero:'',complemento:'' } },
-  venda: { vendedor_id:'', data:hoje(), situacao_id:'', forma_id:'', itens:[], descontoC:0, outrasC:0,
+  venda: { vendedor_id:'', data:hoje(), situacao_id:'', forma_id:'', local:'fisica', itens:[], descontoC:0, outrasC:0,
     parcelas:[{vencimento:hoje(),valorC:0}], observacoes:'' },
 };
 
@@ -87,7 +87,8 @@ function renderForm() {
       </div>
       <div class="space-y-4 border-t border-line pt-5"><h3 class="font-semibold text-slate-700">Pagamento</h3>
         <div class="grid lg:grid-cols-2 gap-5 items-start"><div class="space-y-4">
-          ${lab('venda-forma','Forma',`<select id="venda-forma" class="inp min-h-11">${opt(REF.formas,'descricao')}</select>`)}
+          ${lab('venda-local','Onde a venda foi fechada',`<select id="venda-local" class="inp min-h-11"><option value="fisica" ${F.venda.local==='fisica'?'selected':''}>Loja física (balcão)</option><option value="link" ${F.venda.local==='link'?'selected':''}>Link de pagamento</option></select>`,false)}
+          ${lab('venda-forma','Forma',`<select id="venda-forma" class="inp min-h-11">${opt(CadVenda.formasDoCanal(REF.formas,F.venda.local),'descricao')}</select>`)}
           <div class="grid grid-cols-2 gap-3">${lab('n-parcelas','Parcelas',inp('n-parcelas',F.venda.parcelas.length,'type="number" min="1" max="12" inputmode="numeric"'),false)}
           <button type="button" id="gerar-parcelas" class="min-h-11 self-end rounded-xl glass px-4 text-sm font-medium text-brand-blue">Gerar parcelas</button></div>
           <p id="err-venda-parcelas" class="text-xs text-brand-red" role="alert"></p>
@@ -100,7 +101,7 @@ function renderForm() {
       <p id="save-error" class="ml-auto text-sm text-brand-red" role="alert"></p>
       <button type="submit" id="salvar" class="min-h-11 rounded-xl bg-brand-blue px-5 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><i data-lucide="check" class="w-4 h-4"></i>Salvar</button>
     </div></form><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"><p class="text-sm text-slate-400">Carregando últimos cadastros…</p></section>`;
-  $('venda-vendedor').value=String(F.venda.vendedor_id||''); $('venda-situacao').value=String(F.venda.situacao_id||''); $('venda-forma').value=String(F.venda.forma_id||'');
+  $('venda-vendedor').value=String(F.venda.vendedor_id||''); $('venda-situacao').value=String(F.venda.situacao_id||''); $('venda-local').value=F.venda.local; $('venda-forma').value=String(F.venda.forma_id||'');
   bindForm(); atualizarFonte(REF.sync); recalcular(); loadLista(); lucide.createIcons();
 }
 
@@ -109,7 +110,7 @@ function syncBase() {
   if(MODO){ F.cliente.cpf=$('cliente-cpf').value; F.cliente.email=$('cliente-email').value; F.cliente.nascimento=$('cliente-nascimento').value; F.cliente.tipo=$('cliente-tipo').value;
     [['cep','cep'],['uf','uf'],['cidade','cidade'],['bairro','bairro'],['logradouro','logradouro'],['numero','numero'],['complemento','complemento']].forEach(([id,k])=>F.cliente.endereco[k]=$(`end-${id}`).value); }
   F.venda.vendedor_id=$('venda-vendedor').value; F.venda.data=$('venda-data').value; F.venda.situacao_id=$('venda-situacao').value;
-  F.venda.forma_id=$('venda-forma').value; F.venda.descontoC=CadVenda.centavos($('venda-desconto').value); F.venda.outrasC=CadVenda.centavos($('venda-outras').value); F.venda.observacoes=$('venda-observacoes').value;
+  F.venda.local=$('venda-local').value; F.venda.forma_id=$('venda-forma').value; F.venda.descontoC=CadVenda.centavos($('venda-desconto').value); F.venda.outrasC=CadVenda.centavos($('venda-outras').value); F.venda.observacoes=$('venda-observacoes').value;
 }
 
 function bindForm() {
@@ -118,6 +119,12 @@ function bindForm() {
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{syncBase();F.venda.itens.splice(Number(b.dataset.del),1);renderForm();});
   document.querySelectorAll('[data-item]').forEach(x=>x.addEventListener('input', itemChange));
   ['venda-desconto','venda-outras'].forEach(id=>$(id).addEventListener('input',()=>{syncBase();recalcular();}));
+  /* Plano 272 — trocar o local troca o conjunto de formas; a forma anterior pode não
+     existir mais no novo local, então cai na primeira dele em vez de ficar em branco. */
+  $('venda-local').addEventListener('change',()=>{ syncBase();
+    const lista=CadVenda.formasDoCanal(REF.formas,F.venda.local);
+    if(!lista.some(f=>String(f.id)===String(F.venda.forma_id))) F.venda.forma_id=lista[0]?.id||'';
+    renderForm(); });
   document.querySelectorAll('[data-par]').forEach(x=>x.addEventListener('input',parChange));
   $('gerar-parcelas').onclick=()=>{syncBase();const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC);F.venda.parcelas=CadVenda.gerarParcelas(t.totalC,$('n-parcelas').value,F.venda.data);renderForm();};
   $('prod-sync').onclick=sincronizarProdutos;
@@ -182,7 +189,14 @@ function waLink(t){let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.len
 function renderResultado(d){const p=d.pedido,c=d.contato,v=REF.vendedores.find(x=>String(x.id)===String(F.venda.vendedor_id));$('content').innerHTML=`<section class="lg-strong rounded-2xl p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
   <div class="w-12 h-12 rounded-2xl bg-brand-green/10 text-brand-green grid place-items-center"><i data-lucide="check" class="w-6 h-6"></i></div><div><h2 class="font-display text-2xl font-bold text-white">Cadastro concluído</h2><p class="text-slate-400">Os dados já estão no Bling.</p></div>
   <div class="space-y-3 text-sm"><p class="flex gap-2"><i data-lucide="check-circle" class="w-5 h-5 text-brand-green"></i>Cliente no Bling (#${c.id}${c.reutilizado?` · já existia como “${esc(c.nome||'')}”`:''})</p>${p?`<p class="flex gap-2"><i data-lucide="check-circle" class="w-5 h-5 text-brand-green"></i>Pedido B${p.numero} · ${CadVenda.fmtBRL(Math.round(p.total*100))} · ${esc(v?.nome||'')}</p>`:''}</div>
-  <div class="flex flex-wrap gap-3"><a href="${waLink(F.cliente.whatsapp)}" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center gap-2 rounded-xl glass px-4 text-sm font-medium"><i data-lucide="message-circle" class="w-4 h-4"></i>Abrir WhatsApp</a><button id="novo" class="min-h-11 rounded-xl bg-brand-blue px-4 text-sm font-semibold text-white">Novo cadastro</button></div></section><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"></section>`;$('novo').onclick=()=>location.reload();loadLista();lucide.createIcons();}
+  <div class="flex flex-wrap gap-3"><a href="${waLink(F.cliente.whatsapp)}" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center gap-2 rounded-xl glass px-4 text-sm font-medium"><i data-lucide="message-circle" class="w-4 h-4"></i>Abrir WhatsApp</a><button id="novo" class="min-h-11 rounded-xl bg-brand-blue px-4 text-sm font-semibold text-white">Novo cadastro</button></div>${p?`<div class="flex flex-wrap items-center gap-3 pt-3 border-t border-line"><span class="text-xs uppercase tracking-wide text-slate-500">Bling</span><button type="button" data-nf="nfe" class="min-h-11 rounded-xl glass px-4 text-sm font-medium">Gerar NF-e</button><button type="button" data-nf="nfce" class="min-h-11 rounded-xl glass px-4 text-sm font-medium">Gerar NFC-e</button><span id="nf-msg" class="text-sm text-slate-400" role="status"></span></div>`:''}</section><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"></section>`;$('novo').onclick=()=>location.reload();if(p)document.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>gerarNota(p,b.dataset.nf));loadLista();lucide.createIcons();}
+
+/* Plano 272 — "Avançar → gerar NF" logo depois da venda (api/pedido_acoes.php). Passa o id do
+   Bling que o POST acabou de devolver: o espelho pode ainda não ter a linha (webhook assíncrono). */
+async function gerarNota(p,tipo){const msg=$('nf-msg');if(!confirm(`Gerar ${tipo==='nfe'?'NF-e':'NFC-e'} para o pedido B${p.numero} no Bling?`))return;document.querySelectorAll('[data-nf]').forEach(b=>b.disabled=true);msg.textContent='Enviando ao Bling…';msg.className='text-sm text-slate-400';
+  try{const r=await fetch('api/pedido_acoes.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:tipo,bling_id:p.id,numero:'B'+p.numero,csrf:window.__CSRF})});const d=await r.json().catch(()=>({}));if(r.status===401)return location.href='login.php';if(!r.ok||!d.ok)throw new Error(d.message||'O Bling recusou.');
+    msg.textContent='Nota gerada.'+(d.nota&&(d.nota.numero||d.nota.id)?` Nº ${d.nota.numero||d.nota.id}.`:'');msg.className='text-sm text-brand-green';}
+  catch(e){msg.textContent=e.message;msg.className='text-sm text-brand-red';document.querySelectorAll('[data-nf]').forEach(b=>b.disabled=false);}}
 
 function linhaLista(x){return `<tr class="border-b border-line" data-id="${x.id}">
   <td class="py-2.5 px-2 text-sm whitespace-nowrap text-slate-400">${new Date(x.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
@@ -200,5 +214,9 @@ async function boot(){buildTopNav('cadastro');bindShellControls();applyTheme(cur
   const pago=REF.situacoes.find(x=>/pago/i.test(x.nome))||REF.situacoes.find(x=>/atendido/i.test(x.nome))||REF.situacoes[0];F.venda.situacao_id=pago?.id||'';
   let formaSalva=null, vendSalvo=null; try{formaSalva=localStorage.getItem('cad.forma');vendSalvo=localStorage.getItem('cad.vendedor');}catch(_){}
   F.venda.forma_id=REF.formas.find(x=>String(x.id)===formaSalva)?.id||REF.formas.find(x=>/dinheiro/i.test(x.descricao))?.id||REF.formas[0]?.id||'';
+  /* Plano 272 — o local vem DA forma restaurada, não de um localStorage próprio: são a
+     mesma informação, e dois campos separados podem discordar (o select de forma listaria
+     um conjunto que não contém a forma escolhida, e o campo apareceria em branco). */
+  F.venda.local=CadVenda.canalDaForma(REF.formas.find(x=>String(x.id)===String(F.venda.forma_id))?.descricao);
   F.venda.vendedor_id=REF.vendedores.find(x=>String(x.id)===String(d.sugestao_vendedor_id))?.id||REF.vendedores.find(x=>String(x.id)===vendSalvo)?.id||'';renderForm();}catch(_){$('content').innerHTML='<div class="card rounded-2xl p-8 text-brand-red" role="alert">Não foi possível carregar as referências do Bling.</div>';}}
 document.addEventListener('DOMContentLoaded',boot);

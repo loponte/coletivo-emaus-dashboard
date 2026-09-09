@@ -110,7 +110,10 @@ check "fonte de vendas cita Bling" "$(g "'Bling' in d['match']['fonte']['vendas'
 check "arvore raiz soma sold de suas linhas" \
   "$(g "d['categorias_arvore'][0]['sold'] == sum(r['sold'] for r in d['cross'] if d['categorias_arvore'][0]['id'] in r['cat_ids'])")" "True"
 
-FORA="$(date -v-40d +%F 2>/dev/null || date -d '40 days ago' +%F)"
+# A MESMA expressão que semeou o L5 acima: o runner do Actions está em UTC e, entre 21h e 0h
+# de Brasília, `date -v-40d` do shell e `date('now','-3 hours','-40 day')` do SQLite caem em
+# dias diferentes — foi o CI vermelho de 09/09/2026 02:00Z.
+FORA="$(sqlite3 :memory: "SELECT date('now','-3 hours','-40 day')")"
 check "custom do pedido antigo responde 200" "$(get "janela=custom&de=$FORA&ate=$FORA")" "200"
 check "custom: AAA.site = 7" "$(g "next(r['sold'] for r in d['cross'] if r['sku']=='AAA')")" "7"
 check "custom informa visitas_janela" "$(g "bool(d['visitas_janela'])")" "True"

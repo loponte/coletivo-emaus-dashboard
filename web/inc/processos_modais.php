@@ -15,7 +15,7 @@ function modal_fichas(): void { ?>
 
 function modal_peek(): void { ?>
   <!-- Plano 054/268: preview read-only da ficha a partir da produção. -->
-  <div id="modal-peek" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Ficha">
+  <div id="modal-peek" class="fixed inset-0 z-[60] hidden grid place-items-center px-4 py-6 no-print" role="dialog" aria-modal="true" aria-label="Ficha">
     <div id="modal-peek-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
     <div class="lg-strong relative rounded-2xl w-full max-w-md p-5 space-y-3 max-h-[92vh] flex flex-col">
       <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 id="modal-peek-title" class="font-display text-base font-bold text-white truncate">Ficha</h3><p id="modal-peek-meta" class="text-[11px] text-slate-400 truncate"></p></div><button type="button" id="modal-peek-close" aria-label="Fechar" class="glass rounded-lg p-1.5 text-slate-300 hover:text-white shrink-0 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button></div>
@@ -26,35 +26,23 @@ function modal_peek(): void { ?>
 
 function modal_etapa(): void { ?>
   <!-- Plano 054/268: editar etapa (data + observação). -->
-  <div id="modal-etapa" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Editar etapa">
+  <div id="modal-etapa" class="fixed inset-0 z-[60] hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Editar etapa">
     <div id="modal-etapa-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
     <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
       <div class="flex items-center justify-between gap-3"><h3 id="modal-etapa-title" class="font-display text-lg font-bold text-white">Etapa</h3><button type="button" id="modal-etapa-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button></div>
       <div id="modal-etapa-datewrap"><label class="lbl" for="modal-etapa-date">Data em que foi concluída</label><input type="date" id="modal-etapa-date" class="inp" /></div>
       <p id="modal-etapa-hint" class="text-[11px] text-slate-500"></p>
+      <div id="modal-etapa-qtdwrap"><label class="lbl" for="modal-etapa-qtd">Quantidade feita</label><input type="number" min="0" step="1" id="modal-etapa-qtd" class="inp" /><p class="text-[11px] text-slate-500 mt-1">Total que esta etapa passa a ter. Para reduzir, use “Ajustar quantidade”.</p></div>
       <div><label class="lbl" for="modal-etapa-obs">Observação</label><textarea id="modal-etapa-obs" rows="3" maxlength="500" class="inp" style="resize:none" placeholder="Ex.: faltou linha preta, cliente pediu ajuste na estamparia…"></textarea></div>
+      <p id="modal-etapa-msg" class="hidden text-sm"></p>
       <div class="flex items-center justify-end gap-2"><button type="button" id="modal-etapa-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button><button type="button" id="modal-etapa-save" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Salvar</button></div>
-    </div>
-  </div>
-<?php }
-
-function modal_concluir(): void { ?>
-  <!-- Plano 210/268: concluir etapa com a meta pré-preenchida. -->
-  <div id="modal-concluir" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Concluir etapa">
-    <div id="modal-concluir-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-sm p-6 space-y-4">
-      <div class="flex items-center justify-between gap-3"><h3 id="modal-concluir-title" class="font-display text-lg font-bold text-white">Concluir etapa</h3><button type="button" id="modal-concluir-close" aria-label="Fechar" class="glass rounded-lg p-2.5 text-slate-300 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button></div>
-      <p id="modal-concluir-hint" class="text-[11px] text-slate-500"></p>
-      <div><label class="lbl" for="modal-concluir-qtd">Quantidade feita</label><input type="number" min="0" step="1" id="modal-concluir-qtd" class="inp" /><p class="text-[11px] text-slate-500 mt-1">Deixe como está se você concluiu o que a ficha pede.</p></div>
-      <p id="modal-concluir-msg" class="hidden text-sm"></p>
-      <div class="flex items-center justify-end gap-2"><button type="button" id="modal-concluir-cancel" class="glass rounded-xl px-3 py-2 text-sm text-slate-300 hover:text-white cursor-pointer">Cancelar</button><button type="button" id="modal-concluir-ok" class="rounded-xl px-3 py-2 text-sm font-medium text-white bg-brand-blue/90 hover:bg-brand-blue cursor-pointer">Confirmar</button></div>
     </div>
   </div>
 <?php }
 
 function modal_ajuste(): void { ?>
   <!-- Plano 268: editor manual de quantidade (só admin/analítico). -->
-  <div id="modal-ajuste" class="fixed inset-0 z-50 hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ajustar quantidade">
+  <div id="modal-ajuste" class="fixed inset-0 z-[60] hidden grid place-items-center px-4 no-print" role="dialog" aria-modal="true" aria-label="Ajustar quantidade">
     <div id="modal-ajuste-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
     <?php /* Plano 228 — o grid infantil chega a nove linhas; o invólucro rolável
              mantém "Salvar ajuste" alcançável em telas pequenas. */ ?>

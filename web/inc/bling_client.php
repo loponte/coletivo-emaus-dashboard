@@ -195,6 +195,81 @@ function bling_post(string $path, array $body, int $timeout = 10): array {
   return ['status' => $st, 'data' => null, 'erro' => $erro];
 }
 
+/* Plano 272 — chamada GENÉRICA de escrita (POST/PUT/PATCH), tolerante a corpo VAZIO: as ações
+   de pedido do Bling respondem 204 sem `data` (mudar situação, estornar/lançar estoque) ou 201
+   com `data` (gerar NF-e/NFC-e), e PUT /contatos/{id} responde 204. bling_post() EXIGE `data`
+   e trataria o 204 como falha — e o Cadastro depende dessa semântica, então ela fica intacta.
+   Devolve ['status','data'=>array|null,'erro'=>string|null]; sucesso = erro null. Nunca lança;
+   NÃO repete em 429 (a escrita pode ter entrado). $GLOBALS['BLING_REQUEST_STUB'] nos testes. */
+function bling_request(string $method, string $path, ?array $body = null, int $timeout = 10): array {
+  if (isset($GLOBALS['BLING_REQUEST_STUB'])) {
+    $r = ($GLOBALS['BLING_REQUEST_STUB'])($method, $path, $body);
+    return is_array($r) ? $r : ['status' => 0, 'data' => null, 'erro' => 'Falha ao acessar o Bling.'];
+  }
+  $tok = _bling_access_token();
+  if ($tok === null) return ['status' => 0, 'data' => null, 'erro' => 'Token do Bling indisponível.'];
+  _bling_throttle();
+  $ch = curl_init(bling_api_base() . '/' . ltrim($path, '/'));
+  $hdr = ['Authorization: Bearer ' . $tok, 'Accept: application/json'];
+  $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => strtoupper($method),
+          CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout];
+  if ($body !== null) { $hdr[] = 'Content-Type: application/json'; $opt[CURLOPT_POSTFIELDS] = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
+  $opt[CURLOPT_HTTPHEADER] = $hdr;
+  curl_setopt_array($ch, $opt);
+  $raw = curl_exec($ch); $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  $GLOBALS['__bling_ultimo_status'] = $st;
+  $j = json_decode((string)$raw, true);
+  if ($st >= 200 && $st < 300) return ['status' => $st, 'data' => is_array($j['data'] ?? null) ? $j['data'] : null, 'erro' => null];
+  $erro = _bling_erro_texto($st, is_array($j) ? $j : []);
+  if (function_exists('audit')) audit('bling_request_falhou', null, "$method $path HTTP $st " . substr($erro, 0, 160));
+  return ['status' => $st, 'data' => null, 'erro' => $erro];
+}
+
+/* Texto humano do erro do Bling — o MESMO idioma que bling_post() já usava (extraído). */
+function _bling_erro_texto(int $st, array $j): string {
+  if ($st === 401 || $st === 403) return 'O app do Bling não tem permissão de escrita.';
+  $msgs = [];
+  if (!empty($j['error']['description'])) $msgs[] = (string)$j['error']['description'];
+  foreach ((array)($j['error']['fields'] ?? []) as $f) {
+    if (is_array($f)) $msgs[] = (string)($f['message'] ?? $f['description'] ?? '');
+    elseif (is_string($f)) $msgs[] = $f;
+  }
+  $msgs = array_values(array_filter($msgs));
+  return $msgs ? implode(' · ', $msgs) : ($st ? "Bling respondeu HTTP $st." : 'Falha de rede ao acessar o Bling.');
+}
+
+/* Plano 272 — ações de pedido de venda (endpoints conferidos na spec OpenAPI, 08/09/2026):
+   POST /pedidos/vendas/{id}/gerar-nfe | gerar-nfce | estornar-estoque | lancar-estoque
+   PATCH /pedidos/vendas/{id}/situacoes/{idSituacao} */
+const BLING_PEDIDO_ACOES = ['gerar-nfe', 'gerar-nfce', 'estornar-estoque', 'lancar-estoque'];
+function bling_pedido_acao(int $blingId, string $acao): array {
+  if ($blingId <= 0 || !in_array($acao, BLING_PEDIDO_ACOES, true)) return ['status' => 0, 'data' => null, 'erro' => 'Ação inválida.'];
+  return bling_request('POST', "pedidos/vendas/$blingId/$acao", null, 15);
+}
+function bling_pedido_situacao(int $blingId, int $situacaoId): array {
+  if ($blingId <= 0 || $situacaoId <= 0) return ['status' => 0, 'data' => null, 'erro' => 'Situação inválida.'];
+  return bling_request('PATCH', "pedidos/vendas/$blingId/situacoes/$situacaoId");
+}
+/* PUT /contatos/{id} exige o cadastro INTEIRO (nome, situacao, tipo são obrigatórios na spec):
+   lê o contato, sobrepõe só os campos pedidos e devolve. Chaves aceitas em $mudancas:
+   nome, email, celular, telefone, numeroDocumento. */
+function bling_contato_atualizar(int $contatoId, array $mudancas): array {
+  if ($contatoId <= 0) return ['status' => 0, 'data' => null, 'erro' => 'Contato inválido.'];
+  $atual = bling_contato($contatoId);
+  if ($atual === null) return ['status' => bling_ultimo_status(), 'data' => null, 'erro' => 'Não consegui ler o cadastro no Bling (HTTP ' . bling_ultimo_status() . ').'];
+  $permitidas = ['nome', 'email', 'celular', 'telefone', 'numeroDocumento'];
+  $body = array_intersect_key($atual, array_flip(['id', 'nome', 'codigo', 'situacao', 'numeroDocumento', 'telefone', 'celular',
+    'fantasia', 'tipo', 'indicadorIe', 'ie', 'rg', 'inscricaoMunicipal', 'orgaoEmissor', 'email', 'emailNotaFiscal',
+    'orgaoPublico', 'endereco', 'vendedor', 'dadosAdicionais', 'financeiro', 'pais', 'tiposContato', 'pessoasContato']));
+  foreach ($permitidas as $k) if (array_key_exists($k, $mudancas)) $body[$k] = (string)$mudancas[$k];
+  $body['id'] = $contatoId;
+  $body['situacao'] = $body['situacao'] ?? 'A';
+  $body['tipo'] = $body['tipo'] ?? 'F';
+  $r = bling_request('PUT', "contatos/$contatoId", $body);
+  if ($r['erro'] === null) $r['data'] = $body;   // o 204 não devolve nada; o chamador quer o cadastro resultante
+  return $r;
+}
+
 /* Planos 250 e 251 — cache genérico das referências do Bling. Falha transitória
    devolve o último valor conhecido e nunca substitui conteúdo útil por vazio. */
 function bling_cache_lembrar(string $chave, int $ttl, callable $carregar): array {
@@ -267,6 +342,34 @@ function bling_pedido_por_numero(int $numero): ?array {
   $lista = bling_get('pedidos/vendas', ['numero' => $numero]);
   $id = (int)($lista[0]['id'] ?? 0);
   return $id > 0 ? bling_pedido_detalhe($id) : null;
+}
+
+/* Plano 272 — nome da forma de pagamento pelo cache de /formas-pagamentos.
+   O canal da venda OFF (loja física × link de pagamento) NÃO tem campo próprio no Bling:
+   quem separa os dois é a forma escolhida no balcão ("Dinheiro Loja Física", "Azulzinha…",
+   "C6 PIX"…) contra as dez "C6 Link de Pagamento …". Confirmado contra as 44 formas reais
+   da conta em 08/09/2026. Devolve null quando o id não está no cache — o chamador grava
+   NULL e o pedido fica sem canal, que é honesto; inventar "loja física" seria pior. */
+function bling_forma_nome(int $id): ?string {
+  if ($id <= 0) return null;
+  static $mapa = null;
+  if ($mapa === null) {
+    /* cadastro_ref() mora em inc/cadastro.php, que o webhook e o bling_import NÃO carregam —
+       era um Fatal "undefined function" em TODO pedido do Bling chegando por webhook
+       (deploy/test-webhook-bling.php vermelho em 09/09/2026, pego pelo CI do PR #128). */
+    if (!function_exists('cadastro_ref')) require_once __DIR__ . '/cadastro.php';
+    $mapa = [];
+    foreach (cadastro_ref()['formas'] ?? [] as $f) $mapa[(int)$f['id']] = (string)$f['descricao'];
+  }
+  return $mapa[$id] ?? null;
+}
+
+/* Plano 272 — canal de uma venda OFF a partir do nome da forma de pagamento.
+   'link' | 'fisica' | null (sem forma conhecida). */
+function bling_canal_da_forma(?string $forma): ?string {
+  $f = trim((string)$forma);
+  if ($f === '') return null;
+  return preg_match('/link\s+de\s+pagamento/i', $f) ? 'link' : 'fisica';
 }
 
 /* Nome do vendedor pelo mapa $CFG['BLING_VENDEDORES'] (id => nome): o detalhe do pedido
