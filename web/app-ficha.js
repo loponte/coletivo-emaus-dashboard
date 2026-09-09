@@ -1024,15 +1024,43 @@ async function toggleEtapa(id, etapa, done) {
   renderProdList();
 }
 
-// Plano 210: MARCAR passa pela caixa (mostra meta × feito e aceita o número).
 // DESMARCAR continua em um clique — é o desfazer.
-// Quem não pode lançar quantidade (PODE_AJUSTAR, :474) segue no clique único de
-// sempre: a presunção do servidor conta a ficha por ele.
+/* Plano 272 (operador, 08/09/2026, com prints): clicar no nó é "concluí o que a ficha
+   pede" — marca a etapa E lança a meta inteira, sem caixa nenhuma e para TODO mundo
+   (antes, quem tinha PODE_AJUSTAR caía numa caixa de quantidade; quem não tinha marcava
+   sem lançar número). Mudar a quantidade agora é só no lápis (openEtapaModal). */
 function onNodeClick(id, etapa) {
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
   if (f.processo?.[etapa]?.done) return toggleEtapa(id, etapa, false);
-  if (!PODE_AJUSTAR)             return toggleEtapa(id, etapa, true);
-  openConcluirModal(id, etapa);
+  return concluirEtapa(id, etapa, Number(f.meta ?? 0));
+}
+
+/* Marca a etapa e grava a DIFERENÇA até `alvo` (total absoluto que a etapa passa a ter).
+   O delta vai contra o APONTADO CRU, nunca contra `feito` — `feito` já embute a presunção
+   "concluiu sem lançar = fez o da ficha", e somar em cima dele dobraria o total (furo do
+   commit 30bbfcd). Extraído do antigo saveConcluirModal para servir aos dois caminhos:
+   o clique no nó (alvo = meta) e o lápis (alvo = o que o operador digitou). */
+async function concluirEtapa(id, etapa, alvo) {
+  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
+  const meta = Number(f.meta ?? 0);
+  const apontado = Number(f.apontado?.[etapa] ?? 0);
+  const delta = (meta > 0 && Number.isFinite(alvo) && alvo >= 0) ? alvo - apontado : 0;
+
+  await toggleEtapa(id, etapa, true);
+  // Só admin/gestor pode lançar quantidade (api/ficha.php:325 responde 403 aos demais).
+  // Para os outros papéis, marcar a etapa já conta a ficha inteira pela presunção do
+  // servidor — chamar 'ajustar' aqui só produziria um erro no caminho feliz.
+  if (delta !== 0 && PODE_AJUSTAR) {
+    const d = await srv('POST', 'api/ficha.php',
+      { action: 'ajustar', id, etapa, ajustes: { '-1': delta }, obs: 'concluído na ficha' });
+    // Falhar aqui em silêncio é PIOR que não gravar: a etapa fica marcada, o número não
+    // entra, e a presunção passa a reportar a META mesmo que o operador tenha digitado
+    // outro valor. O sistema mentiria com confiança.
+    if (!d || d.ok === false) {
+      setStatus('Etapa marcada, mas a quantidade NÃO foi gravada' + (d && d.message ? ': ' + d.message : '.'));
+    }
+    await loadProd();
+  }
 }
 
 // ---- preview read-only (Plano 054): pinta um payload salvo numa folha própria
@@ -1130,77 +1158,23 @@ function openEtapaModal(id, etapa) {
   $('modal-etapa-title').textContent = label;
   $('modal-etapa-datewrap').classList.toggle('hidden', !done);
   $('modal-etapa-date').value = done ? String(info.ts || '').slice(0, 10) : '';
-  $('modal-etapa-hint').textContent = done ? '' : 'Marque a etapa como concluída para poder datar.';
+  const meta = Number(f.meta ?? 0);
+  const feito = Number(f.feito?.[etapa] ?? 0);
+  // Sem meta, e para quem não pode lançar quantidade, a caixa volta a ser só data + observação.
+  const temQtd = PODE_AJUSTAR && meta > 0;
+  $('modal-etapa-qtdwrap').classList.toggle('hidden', !temQtd);
+  const dica = [];
+  if (temQtd) dica.push(`meta ${meta} · já feito ${feito}`);
+  if (!done) dica.push(temQtd ? 'gravar a quantidade também conclui a etapa' : 'Marque a etapa como concluída para poder datar.');
+  $('modal-etapa-hint').textContent = dica.join(' · ');
+  $('modal-etapa-qtd').value = meta > 0 ? String(feito) : '';
+  $('modal-etapa-msg').classList.add('hidden');
   $('modal-etapa-obs').value = info.obs || '';
   $('modal-etapa').classList.remove('hidden');
   lucide.createIcons();
   $('modal-etapa-obs').focus();
 }
 function closeEtapaModal() { $('modal-etapa').classList.add('hidden'); ETAPA_EDIT = null; }
-
-// ---- caixa de conclusão (Plano 210): MARCAR passa por aqui — mostra meta × já
-// feito e aceita o número, pré-preenchido com a meta. Só quem tem PODE_AJUSTAR
-// (onNodeClick) chega até aqui; os demais seguem no clique único de sempre. ----
-let CONCLUIR = null;   // { id, etapa, apontado, meta }
-function openConcluirModal(id, etapa) {
-  const f = PROD_FICHAS.find((x) => x.id === id); if (!f) return;
-  const label = (etapasDaFicha(f).find(([k]) => k === etapa) || [null, etapa])[1];
-  const meta = Number(f.meta ?? 0);
-  const feito = Number(f.feito?.[etapa] ?? 0);
-  CONCLUIR = { id, etapa, apontado: Number(f.apontado?.[etapa] ?? 0), meta };
-  $('modal-concluir-title').textContent = `${label} — ${fichaTitle(f)}`;
-  $('modal-concluir-hint').textContent = meta > 0 ? `meta ${meta} · já feito ${feito}` : '';
-  $('modal-concluir-msg').classList.add('hidden');
-  // sem meta não há o que presumir nem o que pré-preencher: a caixa vira só confirmação.
-  const qtdWrap = $('modal-concluir-qtd').closest('div');
-  if (meta > 0) {
-    if (qtdWrap) qtdWrap.classList.remove('hidden');
-    $('modal-concluir-qtd').value = String(meta);
-  } else if (qtdWrap) {
-    qtdWrap.classList.add('hidden');
-  }
-  $('modal-concluir').classList.remove('hidden');
-  lucide.createIcons();
-}
-function closeConcluirModal() { $('modal-concluir').classList.add('hidden'); CONCLUIR = null; }
-async function saveConcluirModal() {
-  if (!CONCLUIR) return;
-  // O campo é o TOTAL que a etapa passa a ter (absoluto), igual à tela do QR
-  // (web/op.php lerQtd()/delta()). Grava só a DIFERENÇA contra o APONTADO CRU —
-  // nunca contra o `feito`, que já embute a presunção: usar o presumido como base
-  // somaria em cima do que existe e o total dobraria (furo do commit 30bbfcd).
-  const { id, etapa, apontado, meta } = CONCLUIR;
-  const alvo  = parseInt($('modal-concluir-qtd').value, 10);
-  const delta = (meta > 0 && Number.isFinite(alvo) && alvo >= 0) ? alvo - apontado : 0;
-
-  // ⚠️ Reduzir não é suportado por esta caixa: o delta iria para o balde -1, e o piso 0
-  // por tamanho de api/ficha.php clampa — a tela mostraria um número e o banco outro.
-  // Para baixar, use "Ajustar quantidade" (#modal-ajuste), que edita por tamanho.
-  if (delta < 0) {
-    const msgEl = $('modal-concluir-msg');
-    msgEl.textContent = 'Para reduzir, use "Ajustar quantidade" — esta caixa só soma.';
-    msgEl.className = 'text-sm text-brand-amber';
-    msgEl.classList.remove('hidden');
-    return;
-  }
-
-  // 1) marca a etapa, reusando o caminho otimista com rollback (já recarrega ao final)
-  await toggleEtapa(id, etapa, true);
-
-  // 2) grava a diferença só se houver. Sem diferença, a presunção do servidor cobre.
-  if (delta !== 0) {
-    const d = await srv('POST', 'api/ficha.php',
-      { action: 'ajustar', id, etapa, ajustes: { '-1': delta }, obs: 'concluído na ficha' });
-    // ⚠️ Falhar aqui em silêncio é PIOR que o estado de hoje: a etapa fica marcada, o
-    // número não entra, e a presunção passa a reportar a META mesmo que o operador
-    // tenha digitado outro valor. O sistema mentiria com confiança.
-    if (!d || d.ok === false) {
-      setStatus('Etapa marcada, mas a quantidade NÃO foi gravada' + (d && d.message ? ': ' + d.message : '.'));
-    }
-    await loadProd();   // toggleEtapa já recarregou, mas o delta muda o número de novo
-  }
-  closeConcluirModal();
-}
 
 // ---- editor manual de quantidade (só admin/analítico) ----
 let AJUSTE = null;   // { id, modelo, produzido:{etapa:{tamanho:total}}, grade, processo, meta }
@@ -1344,11 +1318,30 @@ async function saveEtapaModal() {
   const { id, etapa } = ETAPA_EDIT;
   const f = PROD_FICHAS.find((x) => x.id === id); if (!f) { closeEtapaModal(); return; }
   const done = !!(f.processo && f.processo[etapa] && f.processo[etapa].done);
+  const meta = Number(f.meta ?? 0);
+  const apontado = Number(f.apontado?.[etapa] ?? 0);
+  const alvo = parseInt($('modal-etapa-qtd').value, 10);
+  const mexeuQtd = PODE_AJUSTAR && meta > 0 && Number.isFinite(alvo) && alvo >= 0;
+
+  // Reduzir não é suportado aqui: o delta iria para o balde -1 e o piso 0 por tamanho de
+  // api/ficha.php clampa — a tela mostraria um número e o banco outro. Para baixar, use
+  // "Ajustar quantidade" (#modal-ajuste), que edita por tamanho.
+  if (mexeuQtd && alvo - apontado < 0) {
+    const msgEl = $('modal-etapa-msg');
+    msgEl.textContent = 'Para reduzir, use "Ajustar quantidade" — esta caixa só soma.';
+    msgEl.className = 'text-sm text-brand-amber';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+
   const body = { action: 'etapa_meta', id, etapa, texto: $('modal-etapa-obs').value };
   if (done) body.data = $('modal-etapa-date').value;
   try {
     const d = await srv('POST', 'api/ficha.php', body);
     if (!d.ok) throw new Error(d.message || 'erro');
+    // Quantidade lançada pelo lápis conclui a etapa também — é o mesmo gesto do nó,
+    // só que com o número escolhido em vez da meta inteira.
+    if (mexeuQtd && alvo !== apontado) await concluirEtapa(id, etapa, alvo);
     closeEtapaModal();
     await loadProd();
   } catch (e) {
@@ -1406,10 +1399,6 @@ function bindProdModals() {
   $('modal-etapa-bg')     && $('modal-etapa-bg').addEventListener('click', closeEtapaModal);
   $('modal-etapa-cancel') && $('modal-etapa-cancel').addEventListener('click', closeEtapaModal);
   $('modal-etapa-save')   && $('modal-etapa-save').addEventListener('click', saveEtapaModal);
-  $('modal-concluir-close')  && $('modal-concluir-close').addEventListener('click', closeConcluirModal);
-  $('modal-concluir-bg')     && $('modal-concluir-bg').addEventListener('click', closeConcluirModal);
-  $('modal-concluir-cancel') && $('modal-concluir-cancel').addEventListener('click', closeConcluirModal);
-  $('modal-concluir-ok')     && $('modal-concluir-ok').addEventListener('click', saveConcluirModal);
   $('modal-ajuste-close')  && $('modal-ajuste-close').addEventListener('click', closeAjusteModal);
   $('modal-ajuste-bg')     && $('modal-ajuste-bg').addEventListener('click', closeAjusteModal);
   $('modal-ajuste-cancel') && $('modal-ajuste-cancel').addEventListener('click', closeAjusteModal);

@@ -46,7 +46,6 @@ $me = require_role("painel");
   modal_fichas();
   modal_peek();
   modal_etapa();
-  modal_concluir();
   modal_ajuste();
   modal_arquivo();
   modal_proc();
