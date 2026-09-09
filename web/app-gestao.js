@@ -255,8 +255,47 @@ function fichaClienteHtml(c) {
       ${c.telefone
         ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
         : ''}
+      ${PODE_ACOES_BLING && Number(c.cliente_id) > 900000000
+        ? `<button type="button" id="cli-ficha-editar" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Editar cadastro</button>`
+        : ''}
     </div>
     <div id="cli-ficha-contato-status"></div>`;
+}
+
+/* Plano 272 — editar o cadastro do cliente do Bling (nome, telefone, e-mail, CPF/CNPJ) direto
+   da ficha. Cliente do Bling = id acima de 900000000 (BLING_ID_CLIENTE_OFFSET em
+   inc/clientes_db.php); os da loja online continuam sendo editados na LI. O PUT no Bling
+   sobrescreve o cadastro inteiro, então a confirmação sim/não vem antes de enviar. */
+function fichaEditarHtml(c) {
+  const f = (id, rot, val, tipo = 'text') => `<label class="block"><span class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</span>
+    <input id="fe-${id}" type="${tipo}" value="${esc(val || '')}" class="mt-1 w-full px-3 py-2 rounded-lg bg-ink-900 border border-line text-sm text-slate-100"></label>`;
+  return `<form id="cli-ficha-form" class="space-y-3 text-sm">
+    <h2 class="text-lg font-semibold text-white">Editar cadastro no Bling</h2>
+    ${f('nome', 'Nome', c.nome)}${f('telefone', 'Telefone / WhatsApp', c.telefone, 'tel')}${f('email', 'E-mail', c.email, 'email')}${f('cpf', 'CPF / CNPJ', c.cpf || c.cnpj)}
+    <p id="fe-erro" class="text-xs text-brand-red" role="alert"></p>
+    <div class="flex gap-2 pt-1"><button type="submit" class="px-3 py-2 rounded-lg bg-brand-blue text-white text-sm font-semibold">Salvar no Bling</button>
+    <button type="button" id="fe-cancelar" class="px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line text-sm">Cancelar</button></div></form>`;
+}
+function abreEdicaoFicha(c, tela) {
+  const box = $('cli-ficha-box'); if (!box) return;
+  box.innerHTML = fichaEditarHtml(c);
+  $('fe-cancelar').onclick = () => abreFichaCliente(c.cliente_id, tela);
+  $('cli-ficha-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { action: 'editar_cliente', cliente_id: c.cliente_id, nome: $('fe-nome').value.trim(), telefone: $('fe-telefone').value.trim(),
+                   email: $('fe-email').value.trim(), cpf: $('fe-cpf').value.trim(), csrf: window.__CSRF };
+    if (!confirm(`Salvar as alterações de “${body.nome}” no Bling?`)) return;
+    const erro = $('fe-erro'); erro.textContent = '';
+    try {
+      const r = await fetch('api/pedido_acoes.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) return location.href = 'login.php';
+      if (!r.ok || !j.ok) throw new Error(j.message || 'O Bling recusou a alteração.');
+      CLI_FICHA_CACHE[c.cliente_id] = { ...c, ...j.cliente };
+      abreFichaCliente(c.cliente_id, tela);
+      if (document.querySelector('.cli-row')) fetchClientes(); else if (document.querySelector('.cont-row')) fetchContato();   // a linha da tabela mostra o nome novo
+    } catch (err) { erro.textContent = err.message; }
+  };
 }
 
 /* Abre a ficha do cliente `id` num modal (fecha com ✕, clique no fundo ou Esc —
@@ -296,6 +335,8 @@ async function abreFichaCliente(id, tela) {
   lucide.createIcons();
   const fechar = $('cli-ficha-fechar');
   if (fechar) { fechar.addEventListener('click', fechaFichaCliente); fechar.focus(); }
+  const editar = $('cli-ficha-editar');
+  if (editar) editar.addEventListener('click', () => abreEdicaoFicha(c, tela));
   const copiar = $('cli-ficha-copiar');
   if (copiar) copiar.addEventListener('click', () => {
     (navigator.clipboard?.writeText(copiar.dataset.tel) || Promise.reject()).then(() => flash(copiar, true)).catch(() => {});
@@ -1389,8 +1430,75 @@ function itensDoPedidoHtml(p) {
   return `<div class="rounded-xl bg-ink-700/40 p-3">
     <div class="mb-2">${linhas}</div>
     ${metaHtml ? `<div class="flex flex-wrap">${metaHtml}</div>` : ''}
+    ${acoesBlingHtml(p)}
   </div>`;
 }
+
+/* Plano 272 (frente 3) — ações do Bling num pedido OFF: gerar NF-e/NFC-e, estornar estoque
+   e mudar situação (api/pedido_acoes.php). Só para pedido origem='bling' e papéis
+   admin/gestor/vendedor (o backend também gate). Confirmação simples sim/não (decisão do
+   operador, 08/09/2026). O clique é tratado por UM listener delegado no document (abaixo):
+   este HTML aparece em Clientes & Vendas (tabela e card mobile), Sugestões e Leads, e
+   amarrar em cada draw*() seria repetir o mesmo bind quatro vezes. */
+const PODE_ACOES_BLING = !!(window.temPapel && (temPapel('admin') || temPapel('gestor') || temPapel('vendedor')));
+let BLING_SITUACOES = null;   // [{id,nome}] de api/pedido_acoes.php?ref=1 — buscado uma vez, ao abrir o 1º pedido OFF
+function acoesBlingHtml(p) {
+  if (!PODE_ACOES_BLING || p.origem !== 'bling') return '';
+  if (BLING_SITUACOES === null) {
+    BLING_SITUACOES = [];
+    fetch('api/pedido_acoes.php?ref=1', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+      BLING_SITUACOES = (j && j.situacoes) || [];
+      document.querySelectorAll('select[data-ped-sit]').forEach((sel) => { sel.innerHTML = opcoesSituacao(); });
+    }).catch(() => {});
+  }
+  const btn = (acao, rot) => `<button type="button" data-ped-acao="${acao}" data-num="${esc(p.numero)}" class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs">${rot}</button>`;
+  return `<div class="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-line/40" data-ped-acoes="${esc(p.numero)}">
+    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">Bling</span>
+    ${btn('nfe', 'Gerar NF-e')}${btn('nfce', 'Gerar NFC-e')}${btn('estornar_estoque', 'Estornar estoque')}
+    <select data-ped-sit="${esc(p.numero)}" class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs">${opcoesSituacao()}</select>
+    ${btn('situacao', 'Mudar situação')}
+    <span class="text-xs text-slate-400" data-ped-msg="${esc(p.numero)}" role="status"></span>
+  </div>`;
+}
+function opcoesSituacao() {
+  const lista = BLING_SITUACOES || [];
+  return '<option value="">Situação…</option>' + lista.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+}
+const ACAO_BLING_PERGUNTA = { nfe: 'Gerar NF-e para o pedido %s no Bling?', nfce: 'Gerar NFC-e para o pedido %s no Bling?',
+  estornar_estoque: 'Estornar o estoque do pedido %s? Os itens voltam para o estoque no Bling.', situacao: 'Mudar a situação do pedido %s para “%t”?' };
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ped-acao]');
+  if (!b) return;
+  e.stopPropagation();   // a barra vive DENTRO da linha do pedido: sem isto o clique fecha o pedido
+  const acao = b.dataset.pedAcao, numero = b.dataset.num;
+  const barra = b.closest('[data-ped-acoes]'); const msg = barra.querySelector('[data-ped-msg]');
+  const body = { action: acao, numero, csrf: window.__CSRF };
+  let rotuloSit = '';
+  if (acao === 'situacao') {
+    const sel = barra.querySelector('select[data-ped-sit]');
+    if (!sel.value) { msg.textContent = 'Escolha a situação primeiro.'; return; }
+    body.situacao_id = Number(sel.value); rotuloSit = sel.options[sel.selectedIndex].textContent;
+  }
+  if (!confirm(ACAO_BLING_PERGUNTA[acao].replace('%s', numero).replace('%t', rotuloSit))) return;
+  barra.querySelectorAll('button,select').forEach((x) => { x.disabled = true; });
+  msg.textContent = 'Enviando ao Bling…';
+  try {
+    const r = await fetch('api/pedido_acoes.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) return location.href = 'login.php';
+    if (!r.ok || !j.ok) throw new Error(j.message || 'O Bling recusou a ação.');
+    if (j.pedido) {   // situação nova no cache local → redesenha sem refetch
+      for (const lista of CLI_PEDIDOS_CACHE.values()) for (const p of lista) if (String(p.numero) === String(j.pedido.numero)) { p.situacao = j.pedido.situacao; p.cancelado = j.pedido.cancelado; }
+      drawClientesTable(); if (typeof drawContato === 'function') drawContato();
+    }
+    const nota = j.nota && (j.nota.numero || j.nota.id) ? ` Nota ${j.nota.numero || j.nota.id}.` : '';
+    const m = document.querySelector(`[data-ped-msg="${CSS.escape(numero)}"]`);
+    if (m) { m.textContent = 'Feito.' + nota + (j.espelho_atualizado ? '' : ' A tela pode levar um instante para refletir.'); m.className = 'text-xs text-emerald-400'; }
+  } catch (err) {
+    msg.textContent = err.message; msg.className = 'text-xs text-brand-red';
+    barra.querySelectorAll('button,select').forEach((x) => { x.disabled = false; });
+  }
+});
 
 function drawCliPager() {
   const wrap = $('cli-pager'); if (!wrap) return;
