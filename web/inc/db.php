@@ -244,12 +244,17 @@ function db_migrate(PDO $pdo, array $cfg): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS bling_contas (
     tipo TEXT NOT NULL, id INTEGER NOT NULL, contato_id INTEGER, contato_nome TEXT,
     contato_documento TEXT, historico TEXT, numero_documento TEXT,
-    vencimento TEXT NOT NULL, emissao TEXT, competencia TEXT, valor REAL NOT NULL,
+    vencimento TEXT NOT NULL, vencimento_original TEXT, emissao TEXT, competencia TEXT, valor REAL NOT NULL,
     saldo REAL, situacao INTEGER NOT NULL, forma_pagamento_id INTEGER,
     portador_id INTEGER, categoria_id INTEGER, origem_numero TEXT, origem_url TEXT,
     taxa REAL, liquido REAL, detalhe_em TEXT, visto_em TEXT NOT NULL,
     atualizado_em TEXT NOT NULL, PRIMARY KEY (tipo,id)
   )");
+  /* Plano 277 — `vencimentoOriginal` é obrigatório no PUT /contas/{tipo}/{id}: sem guardá-lo,
+     editar uma conta reescreveria o vencimento original com o novo. SQLite não tem
+     ADD COLUMN IF NOT EXISTS — checa o PRAGMA antes, como as fichas fazem. */
+  $colsContas = array_column($pdo->query('PRAGMA table_info(bling_contas)')->fetchAll(), 'name');
+  if (!in_array('vencimento_original', $colsContas, true)) $pdo->exec("ALTER TABLE bling_contas ADD COLUMN vencimento_original TEXT");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bling_contas_venc ON bling_contas(tipo,vencimento)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_bling_contas_nome ON bling_contas(tipo,contato_nome)");
   $pdo->exec("CREATE TABLE IF NOT EXISTS financeiro_sync (

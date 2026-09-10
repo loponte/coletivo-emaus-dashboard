@@ -52,6 +52,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("clientes"); ?>
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
   <script src="app-financeiro.js"></script>
+  <script src="app-financeiro-ficha.js"></script>
   <script>window.__PAGE='clientes'</script>
   <script src="app-gestao.js"></script>
   <script src="app-pedido-detalhe.js"></script>

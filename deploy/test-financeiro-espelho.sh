@@ -38,7 +38,7 @@ function out($d,$s=200){http_response_code($s);exit(json_encode($d));}
 function savep($kind,$w,$raw){$files=glob("$w/bling/post-$kind-*.json");$n=count($files)+1;file_put_contents("$w/bling/post-$kind-$n.json",$raw);}
 if($method==='GET'&&$path==='/formas-pagamentos')out(['data'=>[['id'=>4139559,'descricao'=>'Pagali Pix']]]);
 if($method==='GET'&&$path==='/formas-pagamentos/4139559')out(['data'=>['id'=>4139559,'descricao'=>'Pagali Pix','taxas'=>['aliquota'=>1,'valor'=>0,'prazo'=>0]]]);
-if($method==='GET'&&$path==='/categorias/receitas-despesas')out(['data'=>[['id'=>81,'descricao'=>'Despesas gerais','tipo'=>1]]]);
+if($method==='GET'&&$path==='/categorias/receitas-despesas')out(['data'=>[['id'=>81,'descricao'=>'Despesas gerais','tipo'=>1],['id'=>92,'descricao'=>'Vendas','tipo'=>2]]]);
 if($method==='GET'&&$path==='/contas-contabeis')out(['data'=>[['id'=>71,'descricao'=>'Bradesco']]]);
 if($method==='GET'&&$path==='/contas/receber'){$p=(int)($_GET['pagina']??1);$rows=[];$ini=$p===1?0:100;$n=$p===1?100:3;
  for($i=0;$i<$n;$i++){$k=$ini+$i;$rows[]=['id'=>1000+$k,'situacao'=>$k===0?1:($k%4===0?2:1),'vencimento'=>$k===0?'2026-08-01':'2026-09-20','valor'=>$k===0?105.65:10,
@@ -55,7 +55,7 @@ if($method==='GET'&&$path==='/contas/pagar'){$rows=[
 if($method==='GET'&&$path==='/contas/pagar/501'&&!is_file("$w/bling/429-501")){file_put_contents("$w/bling/429-501",'1');out(['error'=>['description'=>'rate limit']],429);}
 if($method==='GET'&&preg_match('#^/contas/pagar/(501|502|503|504)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'historico'=>"Histórico $m[1]",'numeroDocumento'=>"P-$m[1]",'dataEmissao'=>'2026-08-01','competencia'=>'2026-08-01','saldo'=>25,'portador'=>['id'=>71],'categoria'=>['id'=>81]]]);
 if($method==='GET'&&preg_match('#^/contas/receber/(\d+)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'historico'=>"Hist R $m[1]",'numeroDocumento'=>"R-$m[1]",'competencia'=>'2026-07-01','saldo'=>0]]);
-if($method==='GET'&&$path==='/contas/pagar/901')out(['data'=>['id'=>901,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>99.9,'contato'=>['id'=>777],'formaPagamento'=>['id'=>4139559],'historico'=>'Conta criada no teste','numeroDocumento'=>'NOVO-1','dataEmissao'=>'2026-08-31','competencia'=>'2026-08-31','saldo'=>99.9,'portador'=>['id'=>71],'categoria'=>['id'=>81]]]);
+if($method==='GET'&&$path==='/contas/pagar/901')out(['data'=>['id'=>901,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>99.9,'contato'=>['id'=>777],'formaPagamento'=>['id'=>4139559],'historico'=>'Conta criada no teste','numeroDocumento'=>'NOVO-1','dataEmissao'=>'2026-08-31','competencia'=>'2026-08-31','saldo'=>99.9,'portador'=>['id'=>71],'categoria'=>['id'=>81],'borderos'=>[],'numeroBanco'=>'0341','ocorrencia'=>['tipo'=>1]]]);
 if($method==='GET'&&preg_match('#^/contatos/(601|602)$#',$path,$m))out(['data'=>['id'=>(int)$m[1],'nome'=>$m[1]==='601'?'Fornecedor Um':'Fornecedor Dois']]);
 /* Plano 262: excluído aparece só no GET individual; o 604 sumiu de vez. */
 if($method==='GET'&&$path==='/contatos/603')out(['data'=>['id'=>603,'nome'=>'Fornecedor Excluido','situacao'=>'E']]);
@@ -67,8 +67,16 @@ if($method==='GET'&&$path==='/contatos')out(['data'=>[['id'=>777,'nome'=>'Lucian
 if($method==='POST'&&$path==='/contas/pagar'){$raw=file_get_contents('php://input');savep('contas-pagar',$w,$raw);$j=json_decode($raw,true);
  if(($j['historico']??'')==='TIMEOUT'){file_put_contents("$w/bling/pagar-902-criada",'1');sleep(12);out(['data'=>['id'=>902]]);}   // criou, mas o cliente já desistiu (10 s)
  out(['data'=>['id'=>901]]);}
-if($method==='GET'&&$path==='/contas/pagar/902')out(['data'=>['id'=>902,'situacao'=>1,'vencimento'=>'2026-09-15','valor'=>33.3,'contato'=>['id'=>777],'historico'=>'TIMEOUT','dataEmissao'=>'2026-08-31','competencia'=>'2026-08-31']]);
+if($method==='GET'&&$path==='/contas/pagar/902')out(['data'=>['id'=>902,'situacao'=>is_file("$w/bling/baixado-pagar-902")?2:1,'vencimento'=>'2026-09-15','valor'=>33.3,'contato'=>['id'=>777],'historico'=>'TIMEOUT','dataEmissao'=>'2026-08-31','competencia'=>'2026-08-31']]);
 if($method==='POST'&&$path==='/contas/pagar/901/baixar'){$raw=file_get_contents('php://input');savep('baixar',$w,$raw);out(['data'=>[]]);}
+/* Plano 277 — escrita: PUT edita, POST /contas/receber inclui e /baixar dá baixa em qualquer
+   conta. O corpo de cada uma fica em arquivo para o teste conferir chave por chave. */
+if($method==='PUT'&&preg_match('#^/contas/(pagar|receber)/(\d+)$#',$path,$m)){
+ file_put_contents("$w/put-$m[1]-$m[2].json",file_get_contents('php://input'));out(['data'=>['id'=>(int)$m[2]]]);}
+if($method==='POST'&&$path==='/contas/receber'){$raw=file_get_contents('php://input');savep('contas-receber',$w,$raw);out(['data'=>['id'=>777]]);}
+if($method==='POST'&&preg_match('#^/contas/(pagar|receber)/(\d+)/baixar$#',$path,$m)){
+ file_put_contents("$w/baixar-$m[1]-$m[2].json",file_get_contents('php://input'));
+ file_put_contents("$w/bling/baixado-$m[1]-$m[2]",'1');out(['data'=>[]]);}
 out(['error'=>['description'=>'not found']],404);
 PHP
 
@@ -151,6 +159,49 @@ sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=$(($(date +%s)+60))
 check 'lock alheio -> em andamento' "$(post "$SYNC_R" >/dev/null;jv "$J" "d.get('em_andamento')")" True
 check 'lock alheio continua de pé' "$(sqlite3 "$W/app.sqlite" "SELECT lock_token FROM financeiro_sync WHERE tipo='receber'")" alheio
 sqlite3 "$W/app.sqlite" "UPDATE financeiro_sync SET lock_ate=0,lock_token=NULL WHERE tipo='receber'"
+
+# ================= Plano 277: editar, dar baixa e incluir conta a receber =================
+# A lista de categorias está em cache de 24 h desde o 1º sync (só tinha a de despesa); apaga
+# para que a de RECEITA (92) entre — é ela que separa conta a pagar de conta a receber.
+sqlite3 "$W/app.sqlite" "DELETE FROM bling_cache WHERE chave='fin_categorias'"
+
+ED='{"action":"editar","tipo":"pagar","id":901,"csrf":"csrf251","conta":{"valor":"123,45","historico":"Editado pelo painel"}}'
+check '277 editar sem csrf -> 403' "$(post '{"action":"editar","tipo":"pagar","id":901,"conta":{"valor":10}}')" 403
+check '277 editar como vendedor -> 403' "$(post "$ED" 'PAINELSID=vend251')" 403
+check '277 editar sem nenhum campo -> 400' "$(post '{"action":"editar","tipo":"pagar","id":901,"csrf":"csrf251","conta":{}}')" 400
+check '277 editar com forma inexistente -> 400' "$(post '{"action":"editar","tipo":"pagar","id":901,"csrf":"csrf251","conta":{"forma_id":999999}}')" 400
+check '277 forma inexistente aponta o campo' "$(jv "$J" "d['campo']")" forma_id
+check '277 editar pagar com categoria de RECEITA -> 400' "$(post '{"action":"editar","tipo":"pagar","id":901,"csrf":"csrf251","conta":{"categoria_id":92}}')" 400
+check '277 categoria errada aponta o campo' "$(jv "$J" "d['campo']")" categoria_id
+check '277 editar -> 200' "$(post "$ED")" 200
+check '277 editar devolve a linha nova' "$(jv "$J" "[d['linha']['valor'],d['linha']['historico'],d['linha']['situacao_rotulo']]")" "[123.45, 'Editado pelo painel', 'Em aberto']"
+check '277 espelho com o valor novo' "$(sqlite3 "$W/app.sqlite" "SELECT printf('%.2f',valor)||'|'||historico FROM bling_contas WHERE tipo='pagar' AND id=901")" '123.45|Editado pelo painel'
+PUT901="$W/put-pagar-901.json"
+check '277 PUT sem os campos somente-leitura' "$(jv "$PUT901" "[k for k in ('id','saldo','borderos','numeroBanco','ocorrencia') if k in d]")" '[]'
+check '277 PUT com o contato da conta original' "$(jv "$PUT901" "d['contato']['id']")" 777
+check '277 PUT com vencimentoOriginal' "$(jv "$PUT901" "d['vencimentoOriginal']")" 2026-09-15
+check '277 PUT com valor e histórico novos' "$(jv "$PUT901" "[d['valor'],d['historico']]")" "[123.45, 'Editado pelo painel']"
+check '277 GET detalhe traz vencimento_original' "$(get "$BASE?tipo=pagar&detalhe=901" >/dev/null;jv "$J" "d['detalhe']['vencimento_original']")" 2026-09-15
+
+BX='{"action":"baixar","tipo":"pagar","id":902,"csrf":"csrf251","baixa":{"data":"2026-09-20","portador_id":71,"categoria_id":81,"historico":"Baixa pelo painel","juros":"1,50"}}'
+check '277 baixar sem csrf -> 403' "$(post '{"action":"baixar","tipo":"pagar","id":902,"baixa":{}}')" 403
+check '277 baixar sem categoria -> 400' "$(post '{"action":"baixar","tipo":"pagar","id":902,"csrf":"csrf251","baixa":{"data":"2026-09-20","portador_id":71}}')" 400
+check '277 baixa sem categoria aponta o campo' "$(jv "$J" "d['campo']")" categoria_id
+check '277 baixar -> 200' "$(post "$BX")" 200
+BX902="$W/baixar-pagar-902.json"
+check '277 corpo da baixa' "$(jv "$BX902" "[d['data'],d['usarDataVencimento'],d['portador']['id'],d['categoria']['id'],d['historico'],d['juros']]")" "['2026-09-20', False, 71, 81, 'Baixa pelo painel', 1.5]"
+check '277 espelho pago depois da baixa' "$(sqlite3 "$W/app.sqlite" "SELECT situacao FROM bling_contas WHERE tipo='pagar' AND id=902")" 2
+check '277 linha devolvida já vem paga' "$(jv "$J" "[d['linha']['situacao'],d['linha']['situacao_rotulo']]")" "[2, 'Pago']"
+
+INC_R='{"action":"incluir","tipo":"receber","csrf":"csrf251","chave":"inclui-R-000000001","conta":{"contato_id":777,"contato_nome":"Cliente Novo","valor":"10,00","emissao":"2026-08-31","competencia":"2026-08-31","vencimento":"2026-09-25","historico":"Receber no painel","categoria_id":92}}'
+INC_RD='{"action":"incluir","tipo":"receber","csrf":"csrf251","chave":"inclui-RD-00000001","conta":{"contato_id":777,"contato_nome":"Cliente Novo","valor":"10,00","emissao":"2026-08-31","competencia":"2026-08-31","vencimento":"2026-09-25","historico":"Categoria errada","categoria_id":81}}'
+check '277 incluir receber com categoria de DESPESA -> 400' "$(post "$INC_RD")" 400
+check '277 categoria de despesa aponta o campo' "$(jv "$J" "d['campo']")" categoria_id
+check '277 incluir receber -> 200' "$(post "$INC_R")" 200
+check '277 incluir receber devolve o id' "$(jv "$J" "d['id']")" 777
+check '277 o POST bateu em /contas/receber' "$(grep -c '^POST /contas/receber$' "$W/bling/hits.txt")" 1
+check '277 conta a receber entrou no espelho' "$(sqlite3 "$W/app.sqlite" "SELECT historico FROM bling_contas WHERE tipo='receber' AND id=777")" 'Hist R 777'
+check '277 tipo inválido no incluir -> 400' "$(post '{"action":"incluir","tipo":"cobrar","csrf":"csrf251","chave":"tipo-ruim-0000001","conta":{}}')" 400
 
 echo "TIME_TOTAL_103=$TEMPO"
 if [ "$falhas" -gt 0 ];then echo "test-financeiro-espelho: $falhas FALHA(S)";tail -100 "$W/srv.log";exit 1;fi

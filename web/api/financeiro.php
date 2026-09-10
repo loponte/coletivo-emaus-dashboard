@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__.'/../inc/bootstrap.php';
 require_once __DIR__.'/../inc/bling_client.php';
 require_once __DIR__.'/../inc/financeiro.php';
+require_once __DIR__.'/../inc/financeiro_escrita.php';   // Plano 277: editar e dar baixa
 header('Cache-Control: no-store');
 
 function financeiro_data_valida(string $v):bool{
@@ -11,7 +12,8 @@ function financeiro_data_valida(string $v):bool{
 }
 function financeiro_detalhe_json(array $r):array{return[
   'historico'=>$r['historico']??null,'saldo'=>isset($r['saldo'])?(float)$r['saldo']:null,
-  'emissao'=>$r['emissao']??$r['dataEmissao']??null,'vencimento_original'=>$r['vencimentoOriginal']??null,
+  // Plano 277: a linha do espelho traz `vencimento_original`; o detalhe cru do Bling, `vencimentoOriginal`.
+  'emissao'=>$r['emissao']??$r['dataEmissao']??null,'vencimento_original'=>$r['vencimento_original']??$r['vencimentoOriginal']??null,
   'competencia'=>$r['competencia']??null,'categoria_id'=>isset($r['categoria_id'])?(int)$r['categoria_id']:(isset($r['categoria']['id'])?(int)$r['categoria']['id']:null),
   'portador_id'=>isset($r['portador_id'])?(int)$r['portador_id']:(isset($r['portador']['id'])?(int)$r['portador']['id']:null),
   'documento'=>$r['numero_documento']??$r['numeroDocumento']??null];}
@@ -111,7 +113,22 @@ if($acao==='sync'){
   json_out($r);
 }
 if($acao==='incluir'){
-  if($tipo!=='pagar')json_out(['ok'=>false,'message'=>'Só é possível incluir conta a pagar.'],400);$conta=is_array($body['conta']??null)?$body['conta']:[];$conta['chave']=$body['chave']??'';
-  try{[$status,$json]=financeiro_incluir($pdo,$u,$conta);json_out($json,$status);}catch(Throwable $e){audit('financeiro_incluir_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Não foi possível incluir a conta.'],500);}
+  // Plano 277: receber também entra por aqui (era só pagar).
+  if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);$conta=is_array($body['conta']??null)?$body['conta']:[];$conta['chave']=$body['chave']??'';
+  try{[$status,$json]=financeiro_incluir($pdo,$u,$conta,$tipo);json_out($json,$status);}catch(Throwable $e){audit('financeiro_incluir_erro',$u['email']??null,substr($e->getMessage(),0,180));json_out(['ok'=>false,'message'=>'Não foi possível incluir a conta.'],500);}
+}
+/* Plano 277 — editar e dar baixa na ficha lateral. Mesmos portões do incluir (sessão, papel de
+   gestão/financeiro, CSRF, session_write_close acima); o `id` é do Bling, sempre inteiro > 0. */
+if($acao==='editar'||$acao==='baixar'){
+  if(!in_array($tipo,['pagar','receber'],true))json_out(['ok'=>false,'message'=>'tipo inválido.'],400);
+  $raw=(string)($body['id']??'');if(!preg_match('/^[1-9]\d*$/',$raw))json_out(['ok'=>false,'message'=>'id inválido.'],400);$id=(int)$raw;
+  $chave=$acao==='editar'?'conta':'baixa';$dados=is_array($body[$chave]??null)?$body[$chave]:[];
+  try{
+    [$status,$json]=$acao==='editar'?financeiro_editar($pdo,$u,$tipo,$id,$dados):financeiro_baixar($pdo,$u,$tipo,$id,$dados);
+    json_out($json,$status);
+  }catch(Throwable $e){
+    audit("financeiro_{$acao}_erro",$u['email']??null,substr($e->getMessage(),0,180));
+    json_out(['ok'=>false,'message'=>$acao==='editar'?'Não foi possível salvar a conta.':'Não foi possível dar baixa na conta.'],500);
+  }
 }
 json_out(['ok'=>false,'message'=>'Ação inválida.'],400);

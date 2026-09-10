@@ -1,4 +1,7 @@
-/* app-financeiro.js — espelho financeiro e inclusão de conta (Plano 251). */
+/* app-financeiro.js — espelho financeiro do Bling: filtros, tabela e KPIs (Plano 251).
+   Plano 277: a ficha lateral (ver, editar, dar baixa, incluir) saiu daqui e mora em
+   app-financeiro-ficha.js, carregado LOGO DEPOIS deste — por isso `ligarFicha()` só amarra as
+   dependências na 1ª render, nunca no corpo da IIFE (lá `window.FinanceiroFicha` ainda não existe). */
 (() => {
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const hoje = new Date();
@@ -7,9 +10,9 @@
     ate: iso(new Date(hoje.getFullYear(), hoje.getMonth() + 2, 0)), q: '', situacao: '',
     categoria: '', forma: '', pagina: 1, per: 50, rows: [], totais: null,
     refs: { formas: [], categorias: [], portadores: [] }, sync: {}, loading: false,
-    erro: '', aviso: '', seq: 0, expandido: null, detalhes: new Map(), drawer: null,
+    erro: '', aviso: '', seq: 0,
   };
-  let buscaTimer = null, contatoTimer = null, sincronizando = false;
+  let buscaTimer = null, sincronizando = false;
   const opcoes = (rows, valor, rotulo = 'descricao') => rows.map((r) =>
     `<option value="${esc(String(r.id))}"${String(r.id) === String(valor) ? ' selected' : ''}>${esc(r[rotulo] || '—')}</option>`).join('');
   const fetchJson = async (url, opts) => {
@@ -38,52 +41,34 @@
     return gesTag(row.situacao_rotulo || '—', row.situacao === 1 ? C.amber : row.situacao === 2 ? C.green : C.slate);
   }
 
-  function detalheHtml(row) {
-    const e = FIN.detalhes.get(`${FIN.tipo}:${row.id}`);
-    if (!e || e.loading) return '<p class="text-sm text-slate-500 py-2">Carregando detalhe…</p>';
-    if (e.erro) return `<p class="text-sm text-brand-red py-2">${esc(e.erro)}</p>`;
-    const d = e.detalhe || {}; const campo = (r, v) => `<div><p class="text-[10px] uppercase text-slate-500">${r}</p><p class="text-sm text-slate-200 break-words">${v}</p></div>`;
-    return `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 p-3 bg-ink-700/30 rounded-xl">
-      ${campo('Histórico', esc(d.historico || '—'))}${campo('Saldo', d.saldo == null ? '—' : brl(d.saldo))}
-      ${campo('Emissão', d.emissao ? esc(dmy(d.emissao)) : '—')}${campo('Competência', d.competencia ? esc(dmy(d.competencia)) : '—')}
-      ${campo('Documento', esc(d.documento || '—'))}${campo('Categoria', esc(nomeRef('categorias', d.categoria_id)))}
-      ${campo('Conta financeira', esc(nomeRef('portadores', d.portador_id)))}</div>`;
-  }
-
   function nomeRef(grupo, id) {
     if (id == null) return '—'; const r = FIN.refs[grupo].find((x) => String(x.id) === String(id)); return r ? r.descricao : `#${id}`;
-  }
-
-  async function detalhe(row) {
-    const chave = `${FIN.tipo}:${row.id}`; if (FIN.detalhes.has(chave)) return;
-    FIN.detalhes.set(chave, { loading: true }); desenharTabela();
-    const { json: j } = await fetchJson(`api/financeiro.php?tipo=${FIN.tipo}&detalhe=${encodeURIComponent(String(row.id))}`, { cache: 'no-store' });
-    FIN.detalhes.set(chave, j && j.ok ? { detalhe: j.detalhe } : { erro: (j && j.message) || 'Não consegui carregar o detalhe.' });
-    if (String(FIN.expandido) === String(row.id)) desenharTabela();
   }
 
   function desenharTabela() {
     const alvo = $('fin-corpo'); if (!alvo) return;
     if (!FIN.rows.length) { alvo.innerHTML = FIN.loading ? '<p class="text-sm text-slate-500 p-4">Carregando espelho…</p>' : '<p class="text-sm text-slate-500 p-4">Nenhuma conta neste período.</p>'; return; }
     const receber = FIN.tipo === 'receber';
-    const head = receber
+    // Plano 277: a coluna do chevron NÃO gira — o clique abre a ficha lateral, não expande a linha.
+    const head = (receber
       ? '<th>Cliente</th><th>Histórico</th><th>Forma</th><th>Vencimento</th><th>Taxa</th><th>Valor</th><th>Líquido</th><th>Situação</th>'
-      : '<th>Fornecedor</th><th>Histórico</th><th>Forma</th><th>Vencimento</th><th>Valor</th><th>Situação</th>';
+      : '<th>Fornecedor</th><th>Histórico</th><th>Forma</th><th>Vencimento</th><th>Valor</th><th>Situação</th>') + '<th><span class="sr-only">Abrir</span></th>';
+    const chevron = '<td class="w-6"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500"></i></td>';
     const linhas = FIN.rows.map((r) => {
-      const aberto = String(FIN.expandido) === String(r.id); const forma = nomeRef('formas', r.forma_pagamento_id);
+      const forma = nomeRef('formas', r.forma_pagamento_id);
       const cols = receber
         ? `<td>${esc(r.contato_nome || '—')}</td><td>${esc(r.historico || r.origem_numero || '—')}</td><td>${esc(forma)}</td><td>${esc(dmy(r.vencimento))}</td><td>${brl(r.taxa)}</td><td>${brl(r.valor)}</td><td>${brl(r.liquido)}</td><td>${situacao(r)}</td>`
         : `<td>${esc(r.contato_nome || '—')}</td><td>${esc(r.historico || r.numero_documento || '—')}</td><td>${esc(forma)}</td><td>${esc(dmy(r.vencimento))}</td><td>${brl(r.valor)}</td><td>${situacao(r)}</td>`;
-      return `<tr class="fin-row border-t border-line cursor-pointer hover:bg-ink-700/30" data-id="${esc(String(r.id))}">${cols}</tr>`
-        + (aberto ? `<tr><td colspan="8">${detalheHtml(r)}</td></tr>` : '');
+      return `<tr class="fin-row border-t border-line cursor-pointer hover:bg-ink-700/30" tabindex="0" data-id="${esc(String(r.id))}">${cols}${chevron}</tr>`;
     }).join('');
     alvo.innerHTML = `<div class="overflow-x-auto"><table class="w-full min-w-[900px] text-sm"><thead><tr class="text-left text-[11px] uppercase text-slate-500">${head}</tr></thead><tbody>${linhas}</tbody></table></div>`;
     alvo.querySelectorAll('th').forEach((x) => x.className = 'pb-2 pr-4 font-medium');
     alvo.querySelectorAll('td').forEach((x) => x.className = 'py-3 pr-4 text-slate-300');
-    alvo.querySelectorAll('.fin-row').forEach((tr) => tr.addEventListener('click', () => {
-      const id = tr.dataset.id; FIN.expandido = String(FIN.expandido) === id ? null : id; desenharTabela();
-      if (FIN.expandido !== null) detalhe(FIN.rows.find((r) => String(r.id) === id));
-    }));
+    alvo.querySelectorAll('.fin-row').forEach((tr) => {
+      const abrir = () => { const r = FIN.rows.find((x) => String(x.id) === tr.dataset.id); if (r) FinanceiroFicha.abrir(r, FIN.tipo); };
+      tr.addEventListener('click', abrir);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+    });
     if (window.lucide) lucide.createIcons();
   }
 
@@ -144,59 +129,59 @@
       <div class="flex flex-wrap gap-3 items-end"><label class="text-xs text-slate-500">Situação<select id="fin-sit" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"><option value="">Todas</option><option value="1">Em aberto</option><option value="atrasada">Atrasada</option><option value="2">${FIN.tipo === 'receber' ? 'Recebido' : 'Pago'}</option></select></label>
       <label class="text-xs text-slate-500">Categoria<select id="fin-cat" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"><option value="">Todas</option>${opcoes(FIN.refs.categorias, FIN.categoria)}</select></label>
       <label class="text-xs text-slate-500">Forma de pagamento<select id="fin-forma" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"><option value="">Todas</option>${opcoes(FIN.refs.formas, FIN.forma)}</select></label>
-      ${FIN.tipo === 'pagar' ? '<button id="fin-incluir" class="min-h-11 px-4 rounded-lg bg-brand-blue text-white ml-auto">+ Incluir conta</button>' : ''}</div></div>`;
+      <button id="fin-incluir" class="min-h-11 px-4 rounded-lg bg-brand-blue text-white ml-auto">+ Incluir conta</button></div></div>`;
   }
 
   function render() {
     $('ges-body').innerHTML = `<div class="flex flex-wrap items-center gap-3 mb-4"><div><h2 class="font-display text-xl font-semibold text-white">Financeiro · espelho do Bling</h2><p class="text-sm text-slate-400">Lista rápida no painel; atualização em segundo plano.</p></div><div id="fin-sync-chip" class="ml-auto">${chipSync()}</div><button id="fin-sync" class="min-h-11 px-3 text-brand-blue">↻ Atualizar</button></div>
-      ${filtrosHtml()}<div class="grid grid-cols-1 lg:grid-cols-4 gap-3"><div class="card rounded-2xl p-4 lg:col-span-3 min-w-0"><div id="fin-corpo"></div><div id="fin-pager" class="flex justify-end items-center gap-2 mt-3"></div></div><aside class="card rounded-2xl p-4"><h3 class="font-medium text-white">Informações</h3><div id="fin-info"></div></aside></div><div id="fin-aviso" class="text-sm mt-3 text-brand-green">${esc(FIN.aviso)}</div>${FIN.drawer ? drawerHtml() : ''}`;
-    ligarEventos(); atualizarTela(); if (!FIN.rows.length && !FIN.loading && !FIN.totais) carregar();
+      ${filtrosHtml()}<div class="grid grid-cols-1 lg:grid-cols-4 gap-3"><div class="card rounded-2xl p-4 lg:col-span-3 min-w-0"><div id="fin-corpo"></div><div id="fin-pager" class="flex justify-end items-center gap-2 mt-3"></div></div><aside class="card rounded-2xl p-4"><h3 class="font-medium text-white">Informações</h3><div id="fin-info"></div></aside></div><div id="fin-aviso" class="text-sm mt-3 text-brand-green">${esc(FIN.aviso)}</div><div id="fin-ficha-host"></div>`;
+    ligarFicha(); ligarEventos(); atualizarTela(); if (!FIN.rows.length && !FIN.loading && !FIN.totais) carregar();
   }
 
   function atualizarTela() {
     if ($('fin-sync-chip')) $('fin-sync-chip').innerHTML = chipSync(); desenharTabela(); if ($('fin-info')) desenharKpis();
   }
 
-  function reset() { FIN.pagina = 1; FIN.expandido = null; carregar(); }
+  function reset() { FIN.pagina = 1; carregar(); }
   function ligarEventos() {
     $('fin-sync').addEventListener('click', () => sincronizar(true));
-    document.querySelectorAll('.fin-tipo').forEach((b) => b.addEventListener('click', () => { if (FIN.tipo === b.dataset.tipo) return; FIN.tipo = b.dataset.tipo; FIN.pagina = 1; FIN.situacao = ''; FIN.q = ''; FIN.expandido = null; FIN.rows = []; FIN.totais = null; render(); }));
+    document.querySelectorAll('.fin-tipo').forEach((b) => b.addEventListener('click', () => { if (FIN.tipo === b.dataset.tipo) return; FIN.tipo = b.dataset.tipo; FIN.pagina = 1; FIN.situacao = ''; FIN.q = ''; FIN.rows = []; FIN.totais = null; FinanceiroFicha.fechar(); render(); }));
     $('fin-q').addEventListener('input', (e) => { FIN.q = e.target.value; clearTimeout(buscaTimer); buscaTimer = setTimeout(reset, 250); });
     [['fin-de', 'de'], ['fin-ate', 'ate'], ['fin-sit', 'situacao'], ['fin-cat', 'categoria'], ['fin-forma', 'forma']].forEach(([id, k]) => { const e = $(id); e.value = FIN[k]; e.addEventListener('change', (x) => { FIN[k] = x.target.value; reset(); }); });
-    if ($('fin-incluir')) $('fin-incluir').addEventListener('click', abrirDrawer); if (FIN.drawer) ligarDrawer();
+    if ($('fin-incluir')) $('fin-incluir').addEventListener('click', () => FinanceiroFicha.abrirIncluir(FIN.tipo));
   }
 
-  function abrirDrawer() { FIN.drawer = { chave: crypto.randomUUID(), contatos: [], contatoId: '', erro: '', salvando: false }; render(); setTimeout(() => $('fin-fornecedor').focus(), 0); }
-  function drawerHtml() {
-    const d = FIN.drawer; const campo = (id, rot, html) => `<label class="text-xs text-slate-500">${rot}${html}<span id="erro-${id}" class="block text-xs text-brand-red mt-1" role="alert"></span></label>`;
-    const input = (id, tipo = 'text', extra = '') => `<input id="fin-${id}" type="${tipo}" ${extra} class="block w-full min-h-11 mt-1 bg-ink-700 border border-line rounded-lg px-3 text-white focus:border-brand-blue outline-none">`;
-    return `<div class="fixed inset-0 z-50 bg-black/50 flex justify-end"><section class="w-full max-w-lg h-full overflow-y-auto bg-ink-900 p-5" role="dialog" aria-modal="true"><div class="flex"><h3 class="text-xl text-white font-semibold">Incluir conta a pagar</h3><button id="fin-cancelar-x" class="ml-auto min-w-11 min-h-11">×</button></div><div class="grid gap-3 mt-4">
-      ${campo('contato_id', 'Fornecedor*', input('fornecedor', 'text', 'list="fin-contatos" autocomplete="off"') + `<datalist id="fin-contatos">${d.contatos.map((c) => `<option value="${esc(c.nome)}"></option>`).join('')}</datalist>`)}
-      ${campo('valor', 'Valor*', input('valor', 'text', 'inputmode="decimal"'))}<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${campo('emissao', 'Emissão*', input('emissao', 'date', `value="${iso(new Date())}"`))}${campo('competencia', 'Competência*', input('competencia', 'date', `value="${iso(new Date())}"`))}${campo('vencimento', 'Vencimento*', input('vencimento', 'date'))}</div>
-      ${campo('historico', 'Histórico', '<textarea id="fin-historico" maxlength="2000" class="block w-full min-h-24 mt-1 bg-ink-700 border border-line rounded-lg p-3 text-white"></textarea>')}
-      ${campo('forma_id', 'Forma de pagamento', `<select id="fin-forma-id" class="block w-full min-h-11 mt-1 bg-ink-700 border border-line rounded-lg px-3 text-white"><option value="">—</option>${opcoes(FIN.refs.formas, '')}</select>`)}
-      ${campo('portador_id', 'Conta financeira', `<select id="fin-portador-id" class="block w-full min-h-11 mt-1 bg-ink-700 border border-line rounded-lg px-3 text-white"><option value="">—</option>${opcoes(FIN.refs.portadores, '')}</select>`)}
-      ${campo('categoria_id', 'Categoria', `<select id="fin-categoria-id" class="block w-full min-h-11 mt-1 bg-ink-700 border border-line rounded-lg px-3 text-white"><option value="">—</option>${opcoes(FIN.refs.categorias.filter((c) => !c.tipo || c.tipo === 1), '')}</select>`)}
-      ${campo('numero_documento', 'Nº documento', input('numero-documento', 'text', 'maxlength="60"'))}<p id="fin-form-erro" class="text-sm text-brand-red" role="alert">${esc(d.erro)}</p></div>
-      <div class="flex flex-wrap justify-end gap-2 mt-5"><button id="fin-cancelar" class="min-h-11 px-4">Cancelar</button><button id="fin-baixar" class="min-h-11 px-4 rounded-lg border border-brand-blue text-brand-blue" disabled>Salvar e dar baixa</button><button id="fin-salvar" class="min-h-11 px-4 rounded-lg bg-brand-blue text-white">Salvar</button></div></section></div>`;
+  /* Os KPIs vêm somados do servidor. Trocar a linha sem mexer neles deixaria "Em aberto" e
+     "Pago" mentindo depois de uma baixa — então o delta da linha entra no total na hora. */
+  function ajustarTotais(antiga, nova) {
+    const t = FIN.totais; if (!t) return;
+    const n = (v) => (v == null ? 0 : Number(v));
+    t.valor = n(t.valor) + n(nova.valor) - n(antiga.valor);
+    t.taxa = n(t.taxa) + n(nova.taxa) - n(antiga.taxa);
+    t.liquido = n(t.liquido) + n(nova.liquido) - n(antiga.liquido);
+    if (antiga.situacao === 1) t.em_aberto = n(t.em_aberto) - n(antiga.valor);
+    if (antiga.situacao === 2) t.pago = n(t.pago) - n(antiga.valor);
+    if (nova.situacao === 1) t.em_aberto = n(t.em_aberto) + n(nova.valor);
+    if (nova.situacao === 2) t.pago = n(t.pago) + n(nova.valor);
   }
 
-  function ligarDrawer() {
-    $('fin-cancelar').addEventListener('click', fecharDrawer); $('fin-cancelar-x').addEventListener('click', fecharDrawer);
-    const fornecedor = $('fin-fornecedor'); fornecedor.addEventListener('input', () => { const ex = FIN.drawer.contatos.find((c) => c.nome === fornecedor.value); FIN.drawer.contatoId = ex ? String(ex.id) : ''; clearTimeout(contatoTimer); if (fornecedor.value.trim().length >= 3) contatoTimer = setTimeout(() => buscarContatos(fornecedor.value.trim()), 250); });
-    const habilita = () => { $('fin-baixar').disabled = !$('fin-portador-id').value || !$('fin-categoria-id').value || FIN.drawer.salvando; };
-    $('fin-portador-id').addEventListener('change', habilita); $('fin-categoria-id').addEventListener('change', habilita);
-    $('fin-salvar').addEventListener('click', () => salvar(false)); $('fin-baixar').addEventListener('click', () => salvar(true));
-  }
-  function fecharDrawer() { if (!FIN.drawer.salvando) { FIN.drawer = null; render(); } }
-  async function buscarContatos(q) { const { json: j } = await fetchJson('api/financeiro.php?contatos=' + encodeURIComponent(q), { cache: 'no-store' }); if (!FIN.drawer || !j || !j.ok) return; FIN.drawer.contatos = j.contatos || []; const lista = $('fin-contatos'); if (lista) lista.innerHTML = FIN.drawer.contatos.map((c) => `<option value="${esc(c.nome)}"></option>`).join(''); }
-  async function salvar(darBaixa) {
-    const d = FIN.drawer; d.erro = ''; document.querySelectorAll('[id^="erro-"]').forEach((e) => { e.textContent = ''; });
-    const conta = { contato_id: d.contatoId, contato_nome: $('fin-fornecedor').value.trim(), valor: $('fin-valor').value, emissao: $('fin-emissao').value, competencia: $('fin-competencia').value, vencimento: $('fin-vencimento').value, historico: $('fin-historico').value, forma_id: $('fin-forma-id').value, portador_id: $('fin-portador-id').value, categoria_id: $('fin-categoria-id').value, numero_documento: $('fin-numero-documento').value, dar_baixa: darBaixa };
-    d.salvando = true; $('fin-salvar').disabled = true; $('fin-baixar').disabled = true;
-    let j = null; try { j = (await post({ action: 'incluir', tipo: 'pagar', chave: d.chave, conta })).json; } finally { d.salvando = false; }
-    if (!j || !j.ok) { d.erro = (j && j.message) || 'Não consegui salvar a conta.'; const e = j && j.campo ? $(`erro-${j.campo}`) : null; if (e) e.textContent = d.erro; else $('fin-form-erro').textContent = d.erro; $('fin-salvar').disabled = false; return; }
-    FIN.drawer = null; FIN.aviso = `Conta #${j.id} incluída${j.baixada ? ' e baixada' : ''}.${j.aviso ? ` ${j.aviso}` : ''}`; render(); carregar(false);
+  /* Dependências da ficha lateral e o caminho de volta: uma linha salva substitui a do espelho
+     em memória e a tela se redesenha SEM refazer o GET; uma inclusão ainda precisa do GET
+     (o id é novo e a linha pode nem cair na página/filtro que está na tela). */
+  let fichaLigada = false;
+  function ligarFicha() {
+    if (fichaLigada || !window.FinanceiroFicha) return;
+    fichaLigada = true;
+    FinanceiroFicha.init({ refs: () => FIN.refs, nomeRef, post, fetchJson });
+    FinanceiroFicha.aoSalvar((linha, info) => {
+      if (linha) {
+        const i = FIN.rows.findIndex((r) => String(r.id) === String(linha.id));
+        if (i >= 0) { ajustarTotais(FIN.rows[i], linha); FIN.rows[i] = linha; } else FIN.rows.unshift(linha);
+        atualizarTela();
+        return;
+      }
+      if (info) { FIN.aviso = `Conta #${info.id} incluída${info.baixada ? ' e baixada' : ''}.${info.aviso ? ` ${info.aviso}` : ''}`; render(); carregar(false); }
+    });
   }
 
   window.FinanceiroUI = { render };
