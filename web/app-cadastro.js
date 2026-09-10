@@ -200,6 +200,7 @@ function campoId(c){const m=String(c||'').match(/^venda\.itens\.(\d+)\.(codigo|d
 async function salvar(e){e.preventDefault();syncBase();if(!validarFront())return;const btn=$('salvar');btn.disabled=true;$('save-error').textContent='';try{if(PEDIDO){localStorage.setItem('cad.forma',F.venda.forma_id);localStorage.setItem('cad.vendedor',F.venda.vendedor_id);}}catch(_){}
   try{const body=CadVenda.montarBody({...F, venda:PEDIDO ? F.venda : null});body.csrf=window.__CSRF;const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json();}catch(_){}if(r.status===401)return location.href='login.php';
     if(r.ok)return renderResultado(d);if(r.status===502&&d.contato_id){$('save-error').textContent=`Cliente salvo; a venda falhou: ${d.message||'erro no Bling'}. Corrija e tente de novo.`;}
+    else if(PEDIDO && /^cliente\./.test(d.campo||'')){$('save-error').textContent=`${d.message||'Cadastro do cliente incompleto.'} Complete o cadastro do cliente.`;abrirCliente('',true);}
     else{$('save-error').textContent=d.message||'Não foi possível salvar.';const id=campoId(d.campo),x=$(id);if(x){const er=$(`err-${id}`);if(er)er.textContent=d.message||'';x.focus();}}
   }catch(_){$('save-error').textContent='Falha de conexão. Tente novamente.';}finally{if($('salvar'))$('salvar').disabled=false;}}
 
@@ -269,8 +270,10 @@ function bindBuscaCliente(){
 }
 document.addEventListener('click',e=>{if(!e.target.closest('#cliente-dd') && e.target.id!=='cliente-busca')fecharClientes();});
 async function preSelecionar(){const id=new URLSearchParams(location.search).get('contato');if(!id)return;try{const r=await fetch(`api/cadastro.php?contato=${encodeURIComponent(id)}`);if(r.status===401)return location.href='login.php';const d=await r.json();if(!r.ok)throw new Error(d.message);escolherCliente(d.cliente);}catch(e){$('save-error').textContent=e.message||'Não foi possível carregar o cliente.';}}
-function abrirCliente(nome=''){
-  syncBase();fecharClientes();modalRetorno=document.activeElement;F.cliente=clienteVazio(nome);modalChave=crypto.randomUUID();ultimoCep='';
+function abrirCliente(nome='',manter=false){
+  /* Plano 274 — `manter`: reabre com o cliente selecionado (do espelho do site, sem WhatsApp
+     válido) para o vendedor completar o cadastro em vez de ficar preso num erro sem campo. */
+  syncBase();fecharClientes();modalRetorno=document.activeElement;F.cliente=manter?{...clienteVazio(),...F.cliente,bling_contato_id:0}:clienteVazio(nome);modalChave=crypto.randomUUID();ultimoCep='';
   const box=document.createElement('div');box.id='cliente-modal';box.className='fixed inset-0 z-[60] grid place-items-center px-4 py-6';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Cadastrar cliente');
   box.innerHTML=`<div id="modal-cliente-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div><form id="modal-cliente-form" novalidate class="relative lg-strong rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 space-y-4"><div class="flex justify-end"><button type="button" id="modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar cadastro de cliente">Fechar</button></div><div id="modal-campos">${clienteHtml()}</div><p id="modal-erro" class="text-sm text-brand-red" role="alert"></p><button id="modal-salvar" class="bg-brand-blue text-white min-h-11 rounded-xl px-5 disabled:opacity-50">Salvar cliente</button></form>`;
   document.body.appendChild(box);$('cad-form').inert=true;bindCliente();$('modal-fechar').onclick=fecharClienteModal;$('modal-cliente-bg').onclick=fecharClienteModal;$('modal-cliente-form').onsubmit=salvarClienteModal;
