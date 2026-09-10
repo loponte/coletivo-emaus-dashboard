@@ -1,0 +1,296 @@
+/* app-pedido-detalhe.js — ficha COMPLETA do pedido (site e OFF) e "mudar o pedido" (Plano 275).
+
+   Carregado logo depois de app-gestao.js nas páginas que abrem pedidos (clientes, gestão,
+   vendas, produtos, tráfego). app-gestao.js `itensDoPedidoHtml(p)` desenha o espelho como
+   ESTADO INICIAL dentro de <div data-ped-detalhe="numero"> e chama carregarDetalhe(p); quando
+   `api/clientes.php?detalhe_pedido=` responde, o bloco vira a ficha: Itens, Valores, Pagamento,
+   Entrega, Cliente, Observações, Nota fiscal, Histórico, Origem. Campo vazio não aparece;
+   sem VER_RECEITA não há nenhum "R$". Falha → mantém o inicial + "detalhe ao vivo indisponível".
+
+   Mudar o pedido:
+   · site — barra "Loja Integrada" (select de situações + rastreio) que reaproveita o listener
+     delegado [data-ped-acao] de app-gestao.js (ações li_situacao / li_rastreio);
+   · Bling — botão "Editar pedido" (hook pedidoEditarBtnHtml na barra do Bling) abre modal
+     (z-[60], Esc, foco preso — padrão do Plano 274 em app-cadastro.js abrirCliente()) e envia
+     action:'editar'.
+   Depende dos globais de app-shared.js/app-gestao.js: esc, brl, nf, dmy, $, VER_RECEITA,
+   PODE_ACOES_BLING, itensDoPedidoHtml. Todo texto vindo da API passa por esc(). */
+
+const PED_DET = new Map();        // numero -> detalhe normalizado | 'erro'
+const PED_DET_PEND = new Set();   // números com fetch em andamento
+const PED_LINHA = new Map();      // numero -> linha do espelho (p) para redesenhar
+let PED_REF = null;               // {situacoes, vendedores, li_situacoes} de api/pedido_acoes.php?ref=1
+let PED_REF_PROM = null;
+
+function pedRef() {
+  if (PED_REF_PROM) return PED_REF_PROM;
+  const vazio = { situacoes: [], vendedores: [], li_situacoes: [] };
+  if (typeof fetch !== 'function') return Promise.resolve(vazio);
+  PED_REF_PROM = fetch('api/pedido_acoes.php?ref=1', { cache: 'no-store' }).then((r) => r.json())
+    .then((j) => { PED_REF = (j && j.ok) ? j : vazio; return PED_REF; })
+    .catch(() => { PED_REF = vazio; return PED_REF; })
+    .then((ref) => {   // selects já desenhados antes da resposta ganham as opções
+      document.querySelectorAll('select[data-ped-li-sit]').forEach((sel) => { const v = sel.value; sel.innerHTML = pedOpcoesLi(); sel.value = v; });
+      return ref;
+    });
+  return PED_REF_PROM;
+}
+function pedOpcoesLi() {
+  const lista = (PED_REF && PED_REF.li_situacoes) || [];
+  return '<option value="">Situação…</option>' + lista.map((s) => `<option value="${esc(s.codigo)}">${esc(s.nome)}</option>`).join('');
+}
+
+/* ---------- helpers de render ---------- */
+const pedVal = (v) => v != null && v !== '' && !(Array.isArray(v) && !v.length);
+const pedDin = (v) => (VER_RECEITA && v != null && v !== '') ? brl(Number(v)) : '';
+// `v` já vem em HTML (quem chama escapa); linha some quando vazio.
+const pedPar = (k, v) => pedVal(v) ? `<div class="flex gap-2 text-xs py-0.5"><span class="text-slate-500 w-28 shrink-0">${esc(k)}</span><span class="text-slate-200 break-words min-w-0">${v}</span></div>` : '';
+const pedSec = (titulo, corpo) => String(corpo || '').trim()
+  ? `<div class="mt-3 first:mt-0" data-ped-sec="${esc(titulo)}"><p class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">${esc(titulo)}</p>${corpo}</div>` : '';
+const pedDataHora = (iso) => {
+  if (!iso) return '';
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ' ' + m[4] + ':' + m[5] : ''}` : esc(iso);
+};
+const pedTel = (t) => {
+  const d = String(t || '').replace(/\D/g, '');
+  if (!d) return '';
+  const n = d.startsWith('55') && d.length >= 12 ? d : '55' + d;
+  return `<a class="text-brand-cyan hover:underline" href="https://wa.me/${n}" target="_blank" rel="noopener">${esc(t)}</a>`;
+};
+const pedLink = (texto, href) => href ? `<a class="text-brand-cyan hover:underline" href="${esc(href)}" target="_blank" rel="noopener">${esc(texto)}</a>` : esc(texto);
+
+function pedItensHtml(d) {
+  const itens = d.itens || [];
+  if (!itens.length) return '<p class="text-xs text-slate-500">Sem itens registrados.</p>';
+  return itens.map((i) => {
+    const preco = (VER_RECEITA && i.unitario != null)
+      ? `<span class="text-[11px] text-slate-400 tnum shrink-0 text-right">${brl(Number(i.unitario))}${i.desconto_pct ? ` −${esc(i.desconto_pct)}%` : ''}${i.subtotal != null ? `<span class="block text-slate-200">${brl(Number(i.subtotal))}</span>` : ''}</span>`
+      : '';
+    return `<div class="flex items-start gap-2 py-1 border-b border-line/40 last:border-0">
+      <span class="text-slate-400 tnum w-10 shrink-0">${nf(i.qtd)}×</span>
+      <span class="flex-1 min-w-0"><span class="text-slate-200 break-words">${esc(i.nome || i.sku || '—')}</span>${i.variacao ? ` <span class="text-[11px] text-slate-500">${esc(i.variacao)}</span>` : ''}${i.sku ? `<span class="block text-[11px] text-slate-500">${esc(i.sku)}</span>` : ''}</span>
+      ${preco}</div>`;
+  }).join('');
+}
+function pedValoresHtml(d) {
+  if (!VER_RECEITA) return '';
+  const v = d.valores || {};
+  const desc = v.desconto != null && Number(v.desconto) !== 0
+    ? (v.desconto_unidade === 'PERCENTUAL' ? `${esc(v.desconto)}%` : brl(Number(v.desconto))) : '';
+  return pedPar('Subtotal', pedDin(v.subtotal)) + pedPar('Frete', pedDin(v.frete)) + pedPar('Desconto', desc)
+    + pedPar('Outras despesas', v.outras != null && Number(v.outras) !== 0 ? brl(Number(v.outras)) : '')
+    + pedPar('TOTAL', v.total != null ? `<strong class="text-white">${brl(Number(v.total))}</strong>` : '');
+}
+function pedPagamentoHtml(d) {
+  const pg = d.pagamento || {};
+  const flags = [pg.pix ? 'Pix' : '', pg.boleto ? 'Boleto' : ''].filter(Boolean).join(' · ');
+  const parcelas = (pg.parcelas || []).map((pc) => [dmy(pc.vencimento), pedDin(pc.valor), esc(pc.forma || '')].filter((x) => x && x !== '—').join(' · '))
+    .filter(Boolean).map((l) => `<div>${l}</div>`).join('');
+  return pedPar('Forma', esc(pg.forma)) + pedPar('Tipo', esc(pg.tipo)) + pedPar('Parcelamento', pg.parcelamento ? `${esc(pg.parcelamento)}×` : '')
+    + pedPar('Meio', flags) + pedPar('Parcelas', parcelas);
+}
+function pedEntregaHtml(d) {
+  const e = d.envio || {}, en = d.entrega || {};
+  const linha1 = [en.endereco, en.numero].filter(Boolean).join(', ') + (en.complemento ? ` – ${en.complemento}` : '');
+  const cid = [en.cidade, en.uf].filter(Boolean).join('/');
+  const endereco = [linha1, en.bairro, cid, en.cep ? `CEP ${en.cep}` : ''].filter((x) => x && x.trim()).map(esc).join(' · ');
+  return pedPar('Forma', esc(e.forma)) + pedPar('Prazo', e.prazo != null ? `${esc(e.prazo)} dia${Number(e.prazo) === 1 ? '' : 's'}` : '')
+    + pedPar('Valor', pedDin(e.valor)) + pedPar('Rastreio', e.rastreio ? pedLink(e.rastreio, e.link) : '')
+    + pedPar('Destinatário', esc(en.nome)) + pedPar('Endereço', endereco) + pedPar('Referência', esc(en.referencia));
+}
+function pedClienteHtml(d) {
+  const c = d.cliente || {};
+  return pedPar('Nome', esc(c.nome)) + pedPar('E-mail', c.email ? `<a class="text-brand-cyan hover:underline" href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '')
+    + pedPar('Telefone', pedTel(c.telefone)) + pedPar('Documento', esc(c.documento_mascarado));
+}
+function pedOrigemHtml(d) {
+  const cup = d.cupom && (d.cupom.codigo || d.cupom.descricao)
+    ? [d.cupom.codigo, d.cupom.descricao, d.cupom.valor != null && VER_RECEITA ? (d.cupom.tipo === 'porcentagem' ? `${d.cupom.valor}%` : brl(Number(d.cupom.valor))) : ''].filter(Boolean).map(esc).join(' · ') : '';
+  return pedPar('Canal', d.canal === 'bling' ? 'Bling (venda OFF)' : 'Site (Loja Integrada)') + pedPar('Loja', d.loja != null ? esc(d.loja) : '')
+    + pedPar('Vendedor', esc(d.vendedor)) + pedPar('Campanha (UTM)', esc(d.utm)) + pedPar('Cupom', cup)
+    + pedPar('Nº na loja', esc(d.numero_loja)) + pedPar('Id externo', esc(d.id_externo));
+}
+function pedPedidoHtml(d) {
+  const s = d.situacao || {}, dt = d.datas || {};
+  return pedPar('Situação', s.nome ? `${esc(s.nome)}${s.cancelado ? ' <span class="text-brand-red">(cancelado)</span>' : ''}` : '')
+    + pedPar('Criado em', pedDataHora(dt.criacao)) + pedPar('Modificado em', pedDataHora(dt.modificacao))
+    + pedPar('Saída', dmy(dt.saida) !== '—' ? dmy(dt.saida) : '') + pedPar('Previsto para', dmy(dt.prevista) !== '—' ? dmy(dt.prevista) : '');
+}
+function pedHistoricoHtml(d) {
+  return (d.historico || []).map((h) => `<div class="text-xs text-slate-300 py-0.5"><span class="text-slate-500 tnum">${pedDataHora(h.quando)}</span> · ${esc(h.nome)}${h.por ? ` <span class="text-slate-500">· ${esc(h.por)}</span>` : ''}</div>`).join('');
+}
+
+/* Barra "Loja Integrada" do pedido do site — mesmos atributos da barra do Bling para o
+   listener delegado de app-gestao.js: [data-ped-acoes], [data-ped-acao], [data-ped-msg]. */
+function pedBarraLiHtml(d) {
+  if (!PODE_ACOES_BLING || d.canal !== 'site') return '';
+  if (typeof fetch === 'function' && !PED_REF) pedRef();
+  const num = esc(d.numero), envioId = d.envio && d.envio.envio_id ? d.envio.envio_id : '';
+  const btn = (acao, rot) => `<button type="button" data-ped-acao="${acao}" data-num="${num}" class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs">${rot}</button>`;
+  return `<div class="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-line/40" data-ped-acoes="${num}" data-envio-id="${esc(envioId)}">
+    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">Loja Integrada</span>
+    <select data-ped-li-sit="${num}" class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs">${pedOpcoesLi()}</select>
+    ${btn('li_situacao', 'Mudar situação')}
+    ${envioId ? `<input data-ped-li-rastreio="${num}" value="${esc((d.envio || {}).rastreio || '')}" placeholder="Rastreio" maxlength="60" class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs w-40">${btn('li_rastreio', 'Salvar rastreio')}` : ''}
+    <span class="text-xs text-slate-400" data-ped-msg="${num}" role="status"></span>
+  </div>`;
+}
+
+function pedFichaHtml(d) {
+  return `<div class="grid gap-x-6 md:grid-cols-2">
+    <div>${pedSec('Itens', pedItensHtml(d))}${pedSec('Valores', pedValoresHtml(d))}${pedSec('Pagamento', pedPagamentoHtml(d))}${pedSec('Nota fiscal', pedPar('Nota', d.nota ? esc(d.nota.numero || d.nota.id) : ''))}</div>
+    <div>${pedSec('Pedido', pedPedidoHtml(d))}${pedSec('Entrega', pedEntregaHtml(d))}${pedSec('Cliente', pedClienteHtml(d))}
+      ${pedSec('Observações', pedPar('Do cliente', esc(d.observacoes)) + pedPar('Internas', esc(d.observacoes_internas)))}
+      ${pedSec('Histórico', pedHistoricoHtml(d))}${pedSec('Origem', pedOrigemHtml(d))}</div>
+  </div>${pedBarraLiHtml(d)}`;
+}
+
+/* ---------- API pública (usada por app-gestao.js) ---------- */
+function pedidoDetalheHtml(p, inicial) {
+  const num = String(p.numero), d = PED_DET.get(num);
+  if (d && d !== 'erro') return pedFichaHtml(d);
+  const aviso = d === 'erro'
+    ? '<p class="text-[11px] text-slate-500 mt-2">Detalhe ao vivo indisponível — mostrando o que o painel guarda.</p>'
+    : '<p class="text-[11px] text-slate-500 mt-2">Carregando detalhe ao vivo…</p>';
+  return (inicial || '') + aviso;
+}
+function carregarDetalhe(p) {
+  const num = String(p.numero);
+  PED_LINHA.set(num, p);
+  if (PED_DET.has(num) || PED_DET_PEND.has(num) || typeof fetch !== 'function') return;
+  PED_DET_PEND.add(num);
+  fetch(`api/clientes.php?detalhe_pedido=${encodeURIComponent(num)}`, { cache: 'no-store' })
+    .then((r) => { if (r.status === 401) { location.href = 'login.php'; return null; } return r.json(); })
+    .then((j) => { PED_DET.set(num, (j && j.ok && j.detalhe) ? j.detalhe : 'erro'); })
+    .catch(() => { PED_DET.set(num, 'erro'); })
+    .finally(() => { PED_DET_PEND.delete(num); pedRedesenhar(num); });
+}
+function pedidoDetalheInvalidar(numero) { PED_DET.delete(String(numero)); }
+function pedRedesenhar(num) {
+  const p = PED_LINHA.get(num);
+  if (!p || typeof itensDoPedidoHtml !== 'function') return;
+  document.querySelectorAll(`[data-ped-detalhe="${CSS.escape(num)}"]`).forEach((el) => { el.outerHTML = itensDoPedidoHtml(p); });
+  if (window.lucide) lucide.createIcons();
+}
+function pedidoEditarBtnHtml(p) {
+  if (!PODE_ACOES_BLING || p.origem !== 'bling') return '';
+  const num = String(p.numero), d = PED_DET.get(num);
+  const pronto = d && d !== 'erro';
+  const trava = !pronto ? 'disabled title="Aguardando a ficha ao vivo do Bling."'
+    : (d.nota ? 'disabled title="Pedido com nota fiscal emitida: edite no Bling."' : '');
+  return `<button type="button" data-ped-editar="${esc(num)}" ${trava} class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs disabled:opacity-50">Editar pedido</button>`;
+}
+
+/* ---------- modal "Editar pedido" (Bling) ---------- */
+let pedModalRetorno = null, pedModalSalvando = false;
+const pedInp = (id, value, attrs = '') => `<input id="${id}" class="inp" value="${esc(value)}" ${attrs}>`;
+function abrirEdicaoPedido(num) {
+  const d = PED_DET.get(num);
+  if (!d || d === 'erro' || d.nota) return;
+  fecharEdicaoPedido();
+  pedModalRetorno = document.activeElement;
+  const vend = ((PED_REF && PED_REF.vendedores) || []).map((v) => `<option value="${esc(v.id)}" ${Number(v.id) === Number(d.vendedor_id) ? 'selected' : ''}>${esc(v.nome)}</option>`).join('');
+  const itens = (d.itens || []).map((i, k) => `<tr class="border-t border-line/40" data-item="${k}">
+      <td class="py-1 pr-2 text-xs text-slate-400 tnum">${esc(i.sku || '')}</td>
+      <td class="py-1 pr-2 text-xs text-slate-200 break-words">${esc(i.nome || '')}</td>
+      <td class="py-1 pr-2">${pedInp(`ped-it-qtd-${k}`, i.qtd ?? 1, 'type="number" min="0.001" max="999" step="0.001" inputmode="decimal" aria-label="Quantidade"')}</td>
+      <td class="py-1 pr-2">${pedInp(`ped-it-valor-${k}`, i.unitario != null ? Number(i.unitario).toFixed(2) : '', 'inputmode="decimal" aria-label="Valor unitário"')}</td>
+      <td class="py-1">${pedInp(`ped-it-desc-${k}`, i.desconto_pct ?? 0, 'type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-label="Desconto %"')}</td></tr>`).join('');
+  const v = d.valores || {}, dt = d.datas || {};
+  const box = document.createElement('div');
+  box.id = 'ped-modal'; box.className = 'fixed inset-0 z-[60] grid place-items-center px-4 py-6';
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', `Editar pedido ${num}`);
+  box.innerHTML = `<div id="ped-modal-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <form id="ped-modal-form" novalidate class="relative lg-strong rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 space-y-3">
+      <div class="flex items-center justify-between gap-3"><h3 class="text-base font-semibold text-white">Editar pedido ${esc(num)} no Bling</h3>
+        <button type="button" id="ped-modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar edição do pedido">Fechar</button></div>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label class="text-xs text-slate-400">Data<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), 'type="date"')}</label>
+        <label class="text-xs text-slate-400">Data prevista<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), 'type="date"')}</label>
+        <label class="text-xs text-slate-400">Vendedor<br><select id="ped-vendedor" class="inp"><option value="">—</option>${vend}</select></label>
+        <label class="text-xs text-slate-400">Desconto (R$)<br>${pedInp('ped-desconto', v.desconto != null && v.desconto_unidade !== 'PERCENTUAL' ? Number(v.desconto).toFixed(2) : '0.00', 'inputmode="decimal"')}</label>
+        <label class="text-xs text-slate-400">Outras despesas (R$)<br>${pedInp('ped-outras', v.outras != null ? Number(v.outras).toFixed(2) : '0.00', 'inputmode="decimal"')}</label>
+      </div>
+      <label class="block text-xs text-slate-400">Observações<br><textarea id="ped-obs" class="inp" rows="2" maxlength="2000">${esc(d.observacoes || '')}</textarea></label>
+      <label class="block text-xs text-slate-400">Observações internas<br><textarea id="ped-obs-int" class="inp" rows="2" maxlength="2000">${esc(d.observacoes_internas || '')}</textarea></label>
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <th class="pb-1 pr-2 font-medium">Código</th><th class="pb-1 pr-2 font-medium">Produto</th><th class="pb-1 pr-2 font-medium">Qtd</th><th class="pb-1 pr-2 font-medium">Valor</th><th class="pb-1 font-medium">Desc. %</th></tr></thead>
+        <tbody>${itens}</tbody></table></div>
+      <p id="ped-modal-erro" class="text-sm text-brand-red" role="alert"></p>
+      <button id="ped-modal-salvar" class="bg-brand-blue text-white min-h-11 rounded-xl px-5 disabled:opacity-50">Salvar no Bling</button>
+    </form>`;
+  document.body.appendChild(box);
+  box.addEventListener('click', (e) => e.stopPropagation());   // o modal nasce fora da tabela, mas nenhum clique pode chegar às linhas
+  $('ped-modal-fechar').onclick = fecharEdicaoPedido; $('ped-modal-bg').onclick = fecharEdicaoPedido;
+  $('ped-modal-form').onsubmit = (e) => salvarEdicaoPedido(e, num, d, pedLerFormulario(d));   // valores iniciais: só o que MUDAR é enviado
+  box.onkeydown = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); fecharEdicaoPedido(); }
+    if (e.key === 'Tab') {
+      const els = [...box.querySelectorAll('button:not(:disabled),input,select,textarea,a[href]')];
+      const first = els[0], last = els.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  };
+  $('ped-data').focus();
+}
+function fecharEdicaoPedido() {
+  if (pedModalSalvando) return;
+  const box = $('ped-modal'); if (!box) return;
+  box.remove();
+  if (pedModalRetorno && pedModalRetorno.focus) pedModalRetorno.focus();
+}
+/* Lê o formulário no shape do body da ação `editar`. Chamado ao abrir (valores iniciais) e ao
+   salvar: só as chaves que MUDARAM vão ao servidor — um desconto em % do Bling aparece como
+   0,00 no campo (só editamos em R$) e, se fosse enviado sem mudança, apagaria o desconto. */
+function pedLerFormulario(d) {
+  const itens = (d.itens || []).map((i, k) => ({ codigo: i.sku || '', descricao: i.nome || '', produto_id: i.produto_id || 0,
+    quantidade: Number($(`ped-it-qtd-${k}`).value), valor: $(`ped-it-valor-${k}`).value.trim(), desconto_pct: Number($(`ped-it-desc-${k}`).value || 0) }));
+  return { data: $('ped-data').value, dataPrevista: $('ped-prevista').value, vendedor_id: $('ped-vendedor').value ? Number($('ped-vendedor').value) : '',
+    desconto: $('ped-desconto').value.trim(), outras_despesas: $('ped-outras').value.trim(),
+    observacoes: $('ped-obs').value, observacoes_internas: $('ped-obs-int').value, itens };
+}
+async function salvarEdicaoPedido(e, num, d, inicial) {
+  e.preventDefault();
+  if (pedModalSalvando) return;
+  const erro = $('ped-modal-erro'); erro.textContent = '';
+  const agora = pedLerFormulario(d), body = { action: 'editar', numero: num, csrf: window.__CSRF };
+  for (const k of Object.keys(agora)) {
+    if (JSON.stringify(agora[k]) !== JSON.stringify(inicial[k])) body[k] = agora[k];
+  }
+  if (body.vendedor_id === '') delete body.vendedor_id;
+  if (Object.keys(body).length === 3) { erro.textContent = 'Nada foi alterado.'; return; }
+  pedModalSalvando = true; $('ped-modal-salvar').disabled = true;
+  try {
+    const r = await fetch('api/pedido_acoes.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status === 401) { location.href = 'login.php'; return; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.message || 'O Bling recusou a edição.');
+    pedModalSalvando = false; fecharEdicaoPedido();
+    if (j.pedido && typeof CLI_PEDIDOS_CACHE !== 'undefined') {
+      for (const lista of CLI_PEDIDOS_CACHE.values()) for (const p of lista) if (String(p.numero) === String(j.pedido.numero)) { p.situacao = j.pedido.situacao; p.cancelado = j.pedido.cancelado; }
+    }
+    pedidoDetalheInvalidar(num); pedRedesenhar(num);   // a ficha recarrega do Bling já editado
+  } catch (err) {
+    erro.textContent = err.message || 'Falha de conexão. Tente novamente.';
+  } finally {
+    pedModalSalvando = false; const b = $('ped-modal-salvar'); if (b) b.disabled = false;
+  }
+}
+
+/* Clique no "Editar pedido": listener PRÓPRIO (não é o [data-ped-acao] de app-gestao.js —
+   aquele confirma e envia; este abre o modal). Carrega ?ref=1 antes para o select de vendedor. */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ped-editar]');
+  if (!b || b.disabled) return;
+  e.stopPropagation();
+  const num = b.dataset.pedEditar;
+  pedRef().then(() => abrirEdicaoPedido(num));
+});
+
+window.pedidoDetalheHtml = pedidoDetalheHtml;
+window.carregarDetalhe = carregarDetalhe;
+window.pedidoDetalheInvalidar = pedidoDetalheInvalidar;
+window.pedidoEditarBtnHtml = pedidoEditarBtnHtml;
+window.__PED_DET = PED_DET;   // só para deploy/test-pedido-detalhe-dom.mjs semear a ficha sem rede

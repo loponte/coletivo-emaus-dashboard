@@ -10,15 +10,25 @@
 #  5. linha magra sem bling_id resolve pelo GET ?numero=; id que o Bling não conhece → 502;
 #  6. editar cliente: só id do Bling (>900000000), valida e-mail, faz PUT com o cadastro
 #     INTEIRO (preserva tipo/endereço que a tela não mostra) e atualiza o espelho.
+# Plano 275 (ficha completa + mudar o pedido), contra uma Loja Integrada FALSA (3º php -S,
+# LOJA_API_BASE) e o mesmo Bling falso:
+#  7. GET api/clientes.php?detalhe_pedido=: 401 sem sessão, 403 para papel sem Clientes & Vendas
+#     (`ficha` — `membro` é alias legado de `midia`, que VÊ a página), site com receita traz
+#     valores.total e entrega.cidade, papel sem receita (midia) traz valores zerados e CPF
+#     mascarado, Bling traz parcelas com nome da forma e vendedor, LI fora → motivo indisponivel;
+#  8. li_situacao: código fora de GET /v1/situacao/ → 400 sem PUT; válido → PUT {codigo} e espelho;
+#  9. li_rastreio: envio_id que não é do pedido → 400 sem PUT; válido → PUT e rastreamento no espelho;
+# 10. editar (Bling): PUT com o pedido INTEIRO — preserva parcelas/contato/loja do GET, sem `total`;
+#     pedido com notaFiscal.id → 400 sem PUT; vendedor fora da lista → 400.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
-W="$(mktemp -d)"; PORT="${ACOES_PORT:-8272}"; BLING_PORT="${ACOES_BLING_PORT:-8273}"
-for pt in "$PORT" "$BLING_PORT"; do
-  if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use ACOES_PORT/ACOES_BLING_PORT"; exit 1; fi
+W="$(mktemp -d)"; PORT="${ACOES_PORT:-8272}"; BLING_PORT="${ACOES_BLING_PORT:-8273}"; LI_PORT="${ACOES_LI_PORT:-8274}"
+for pt in "$PORT" "$BLING_PORT" "$LI_PORT"; do
+  if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use ACOES_PORT/ACOES_BLING_PORT/ACOES_LI_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
-mkdir -p "$W/sessions" "$W/data" "$W/bling"
+trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+mkdir -p "$W/sessions" "$W/data" "$W/bling" "$W/li"
 falhas=0
 check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
 jv() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(eval(sys.argv[2]))' "$1" "$2" 2>/dev/null || echo ERR; }
@@ -30,7 +40,8 @@ cat > "$W/painel-config.php" <<PHP
  'CLIENTES_DB_PATH'=>'$W/clientes.sqlite','LOJA_WEBHOOK_TOKEN'=>'t','OP_TOKEN_SECRET'=>'t',
  'OP_BASE_URL'=>'http://127.0.0.1:$PORT/op.php','SESSION_NAME'=>'PAINELSID','SESSION_IDLE'=>86400,
  'SESSION_ABSOLUTE'=>86400,'SESSION_PATH'=>'$W/sessions','OTP_PEPPER'=>'p','OTP_TTL'=>600,
- 'OTP_MAX_ATTEMPTS'=>5,'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'','LOJA_APP_KEY'=>'',
+ 'OTP_MAX_ATTEMPTS'=>5,'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'k','LOJA_APP_KEY'=>'a',
+ 'LOJA_API_BASE'=>'http://127.0.0.1:$LI_PORT/v1',
  'GOOGLE_CLIENT_ID'=>'x','MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
  'BLING_CLIENT_ID'=>'cid','BLING_CLIENT_SECRET'=>'secret','BLING_API_BASE'=>'http://127.0.0.1:$BLING_PORT',
  'BLING_TOKEN_PATH'=>'$W/bling_token.json','BLING_LOJA_ID'=>203136992,'BLING_THROTTLE_S'=>0.001,
@@ -50,15 +61,17 @@ CREATE TABLE pedidos(numero TEXT PRIMARY KEY,cliente_id INTEGER,data_criacao TEX
 CREATE TABLE pedido_itens(id INTEGER PRIMARY KEY AUTOINCREMENT,pedido_numero TEXT,sku TEXT,
  nome_produto TEXT,quantidade REAL,preco_venda REAL,preco_subtotal REAL,produto_id INTEGER);
 INSERT INTO clientes(id,nome,email,telefone,origem) VALUES (900000777,'Maria Venda','maria@x.com','11999990000','bling'),(42,'Cliente Site',NULL,NULL,'seed');
-INSERT INTO pedidos(numero,cliente_id,data_criacao,situacao,valor_total,origem) VALUES ('B64999',900000777,'2026-08-28','Em aberto',94.82,'bling'),('B64000',900000777,'2026-08-01','Em aberto',10,'bling');
+INSERT INTO pedidos(numero,cliente_id,data_criacao,situacao,valor_total,origem) VALUES ('B64999',900000777,'2026-08-28','Em aberto',94.82,'bling'),('B64000',900000777,'2026-08-01','Em aberto',10,'bling'),
+ ('B64998',900000777,'2026-08-02','Em aberto',50,'bling'),('72156',42,'2026-09-09','Pedido Pago',199.15,'seed'),('72157',42,'2026-09-08','Pedido Pago',10,'seed');
 SQL
 PAINEL_CONFIG="$W/painel-config.php" php -r 'require $argv[1]; db(); require $argv[2]; _migrar_banco(clientes_db());' "$WEB/inc/bootstrap.php" "$WEB/inc/clientes_db.php"
-sqlite3 "$W/clientes.sqlite" "UPDATE pedidos SET bling_id=8001 WHERE numero='B64999'"   # B64000 fica SEM bling_id (linha magra)
-sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES('vend@teste.local','Larissa','vendedor',1),('membro@teste.local','Membro','membro',1)"
+sqlite3 "$W/clientes.sqlite" "UPDATE pedidos SET bling_id=8001 WHERE numero='B64999'; UPDATE pedidos SET bling_id=8002 WHERE numero='B64998'"   # B64000 fica SEM bling_id (linha magra)
+sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES('vend@teste.local','Larissa','vendedor',1),('membro@teste.local','Membro','membro',1),('ficha@teste.local','Ficha','ficha',1)"
 mk_session(){ local now; now="$(date +%s)"; printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;csrf|s:7:"csrf272";' "$2" "$now" "$now" > "$1"; }
 mk_session "$W/sessions/sess_admin272" "$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='admin'")"
 mk_session "$W/sessions/sess_vend272"  "$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='vendedor'")"
 mk_session "$W/sessions/sess_membro272" "$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='membro'")"
+mk_session "$W/sessions/sess_ficha272" "$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='ficha'")"
 
 cat > "$W/bling/router.php" <<'PHP'
 <?php
@@ -69,13 +82,20 @@ function out($d,$s=200){http_response_code($s);if($d===null)exit;exit(json_encod
 file_put_contents("$w/bling/log.txt","$m $path\n",FILE_APPEND);
 if($m==='GET'&&$path==='/situacoes/modulos')out(['data'=>[['id'=>98310,'nome'=>'Vendas']]]);
 if($m==='GET'&&$path==='/situacoes/modulos/98310')out(['data'=>[['id'=>6,'nome'=>'Em aberto'],['id'=>779387,'nome'=>'Pago']]]);
-if($m==='GET'&&$path==='/formas-pagamentos')out(['data'=>[]]);
-if($m==='GET'&&$path==='/vendedores')out(['data'=>[]]);
+if($m==='GET'&&$path==='/formas-pagamentos')out(['data'=>[['id'=>1,'descricao'=>'C6 PIX']]]);
+if($m==='GET'&&$path==='/vendedores')out(['data'=>[['id'=>15596476923,'contato'=>['nome'=>'Larissa Cardozo']]]]);
 if($m==='GET'&&$path==='/pedidos/vendas'){$n=(int)($_GET['numero']??0);out(['data'=>$n===64000?[['id'=>8000,'numero'=>64000]]:[]]);}
-if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];if(!in_array($id,[8000,8001],true))out(['error'=>['description'=>'nao existe']],404);
+if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];if(!in_array($id,[8000,8001,8002],true))out(['error'=>['description'=>'nao existe']],404);
   $sit=is_file("$w/bling/sit-$id")?(int)file_get_contents("$w/bling/sit-$id"):6;
-  out(['data'=>['id'=>$id,'numero'=>$id===8001?64999:64000,'data'=>'2026-08-28','contato'=>['id'=>777,'nome'=>'Maria Venda'],
-   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82]],'situacao'=>['id'=>$sit,'valor'=>$sit===779387?'Pago':'Em aberto'],'vendedor'=>['id'=>15596476923],'total'=>94.82]]);}
+  // Plano 275: detalhe COMPLETO (parcelas, transporte, loja, observações) — 8002 tem nota emitida
+  $nums=[8000=>64000,8001=>64999,8002=>64998];
+  out(['data'=>['id'=>$id,'numero'=>$nums[$id],'data'=>'2026-08-28','dataPrevista'=>'2026-09-05','contato'=>['id'=>777,'nome'=>'Maria Venda','numeroDocumento'=>'12345678901'],
+   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>$sit===779387?'Pago':'Em aberto'],'vendedor'=>['id'=>15596476923],
+   'total'=>94.82,'totalProdutos'=>94.82,'outrasDespesas'=>0,'desconto'=>['valor'=>0,'unidade'=>'REAL'],'observacoes'=>'','observacoesInternas'=>'',
+   'parcelas'=>[['dataVencimento'=>'2026-08-28','valor'=>94.82,'formaPagamento'=>['id'=>1]]],'loja'=>['id'=>203136992],
+   'transporte'=>['fretePorConta'=>1,'frete'=>0,'contato'=>['nome'=>'Maria Venda'],'etiqueta'=>['endereco'=>'Rua B','numero'=>'5','municipio'=>'Osasco','uf'=>'SP','cep'=>'06000000','bairro'=>'Centro']],
+   'notaFiscal'=>$id===8002?['id'=>555]:null]]);}
+if($m==='PUT'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){file_put_contents("$w/bling/put-pedido-{$x[1]}.json",file_get_contents('php://input'));out(null,204);}
 if($m==='POST'&&preg_match('#^/pedidos/vendas/(\d+)/(gerar-nfe|gerar-nfce|estornar-estoque)$#',$path,$x)){
   if((int)$x[1]===9999)out(['error'=>['description'=>'Pedido não encontrado']],404);
   if($x[2]==='estornar-estoque')out(null,204);
@@ -88,8 +108,38 @@ if($m==='PUT'&&$path==='/contatos/777'){file_put_contents("$w/bling/put-contato.
 out(['error'=>['description'=>'rota desconhecida']],404);
 PHP
 ACOES_W="$W" php -S "127.0.0.1:$BLING_PORT" -t "$W/bling" "$W/bling/router.php" >>"$W/srv.log" 2>&1 & BLING_PID=$!
+
+# Loja Integrada FALSA (Plano 275) — shape do pedido copiado do fato medido em 10/09/2026 (pedido 72156).
+# Arquivo `li-fora` faz TUDO responder 503 (a LI caiu).
+cat > "$W/li/router.php" <<'PHP'
+<?php
+header('Content-Type: application/json');
+$w=getenv('ACOES_W'); $path=preg_replace('#^/v1#','',parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)); $m=$_SERVER['REQUEST_METHOD'];
+function out($d,$s=200){http_response_code($s);exit(json_encode($d));}
+file_put_contents("$w/li/log.txt","$m $path\n",FILE_APPEND);
+if(($_SERVER['HTTP_AUTHORIZATION']??'')!=='chave_api k aplicacao a')out(['error'=>'auth'],401);
+if(is_file("$w/li/li-fora"))out(['error'=>'fora'],503);
+$sits=[['id'=>4,'nome'=>'Pedido Pago','codigo'=>'pedido_pago','aprovado'=>true,'cancelado'=>false,'final'=>false,'notificar_comprador'=>true],
+       ['id'=>8,'nome'=>'Pedido Cancelado','codigo'=>'pedido_cancelado','aprovado'=>false,'cancelado'=>true,'final'=>true,'notificar_comprador'=>true],
+       ['id'=>5,'nome'=>'Pedido Enviado','codigo'=>'pedido_enviado','aprovado'=>true,'cancelado'=>false,'final'=>false,'notificar_comprador'=>true]];
+if($m==='GET'&&$path==='/situacao/')out(['meta'=>['total_count'=>3],'objects'=>$sits]);
+if($m==='GET'&&$path==='/situacao_historico/search')out(['meta'=>[],'objects'=>[['data'=>'2026-09-09T14:05:00','alterado_por'=>'gateway','alterado_por_nome'=>'PagSeguro','situacao'=>$sits[0]]]]);
+if($m==='GET'&&$path==='/pedido/72156')out(['numero'=>72156,'id_externo'=>null,'data_criacao'=>'2026-09-09T14:03:00','data_modificacao'=>'2026-09-10T08:00:00',
+  'cliente'=>['nome'=>'Ana Site','email'=>'ana@x.com','cpf'=>'12345678901','telefone_celular'=>'11988887777'],
+  'endereco_entrega'=>['nome'=>'Ana Site','endereco'=>'Rua A','numero'=>'10','complemento'=>'','bairro'=>'Centro','cidade'=>'Osasco','estado'=>'SP','cep'=>'06000000','referencia'=>''],
+  'pagamentos'=>[['forma_pagamento'=>['nome'=>'Pix','codigo'=>'pix'],'pagamento_tipo'=>'pix','parcelamento'=>1,'boleto_url'=>null,'pix_code'=>'000201']],
+  'envios'=>[['id'=>127982221,'forma_envio'=>['nome'=>'PAC','code'=>'pac'],'valor'=>'19.90','prazo'=>7,'objeto'=>null,'link_rastreio'=>null]],
+  'itens'=>[['sku'=>'CAM-01','nome'=>'Camiseta','quantidade'=>'2.000','preco_venda'=>'89.90','preco_subtotal'=>'179.80','variacao'=>[['nome'=>'G']]]],
+  'valor_subtotal'=>'179.80','valor_envio'=>'19.90','valor_desconto'=>'0.55','valor_total'=>'199.15',
+  'cupom_desconto'=>['codigo'=>'BEMVINDO','tipo'=>'porcentagem','valor'=>'10.00','descricao'=>'Boas-vindas'],'cliente_obs'=>'Entregar na portaria',
+  'situacao'=>$sits[0]]);
+if($m==='PUT'&&$path==='/situacao/pedido/72156'){file_put_contents("$w/li/put-situacao-".time().".json",file_get_contents('php://input'));out(['ok'=>true]);}
+if($m==='PUT'&&preg_match('#^/pedido_envio/(\d+)$#',$path,$x)){file_put_contents("$w/li/put-envio-{$x[1]}.json",file_get_contents('php://input'));out(['id'=>(int)$x[1],'objeto'=>'x']);}
+out(['error'=>'nao encontrado'],404);
+PHP
+ACOES_W="$W" php -S "127.0.0.1:$LI_PORT" -t "$W/li" "$W/li/router.php" >>"$W/srv.log" 2>&1 & LI_PID=$!
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" >>"$W/srv.log" 2>&1 & SRV_PID=$!
-for pt in "$PORT" "$BLING_PORT"; do for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$pt) 2>/dev/null; then break; fi; sleep .1; done; done
+for pt in "$PORT" "$BLING_PORT" "$LI_PORT"; do for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$pt) 2>/dev/null; then break; fi; sleep .1; done; done
 
 BASE="http://127.0.0.1:$PORT/api/pedido_acoes.php"; J="$W/resp.json"
 post(){ local json="$1" cookie="${2:-PAINELSID=admin272}"; curl -s -o "$J" -w '%{http_code}' -b "$cookie" -H 'Content-Type: application/json' --data-binary "$json" "$BASE"; }
@@ -142,5 +192,84 @@ check 'PUT preservou tipo (obrigatório)' "$(jv "$W/bling/put-contato.json" "d['
 check 'PUT preservou endereço que a tela não mostra' "$(jv "$W/bling/put-contato.json" "d['endereco']['geral']['uf']")" SP
 check 'espelho atualizado'       "$(sqlite3 "$W/clientes.sqlite" "SELECT nome||'|'||email||'|'||telefone||'|'||cpf FROM clientes WHERE id=900000777")" "Maria da Venda|nova@x.com|11988887777|12345678901"
 check 'resposta traz o cliente'  "$(jv "$J" "d['cliente']['nome']")" "Maria da Venda"
+
+echo "-- Plano 275: ficha ao vivo (api/clientes.php?detalhe_pedido=)"
+CLI="http://127.0.0.1:$PORT/api/clientes.php"
+check 'detalhe sem sessão -> 401'  "$(curl -s -o "$J" -w '%{http_code}' "$CLI?detalhe_pedido=72156")" 401
+check 'detalhe papel ficha -> 403' "$(get "$CLI?detalhe_pedido=72156" PAINELSID=ficha272)" 403
+check 'número inválido -> 400'     "$(get "$CLI?detalhe_pedido=x")" 400
+check 'pedido que não existe -> 404' "$(get "$CLI?detalhe_pedido=1")" 404
+check 'site com receita -> 200'    "$(get "$CLI?detalhe_pedido=72156")" 200
+check 'valores.total 199.15'       "$(jv "$J" "d['detalhe']['valores']['total']")" 199.15
+check 'entrega.cidade Osasco'      "$(jv "$J" "d['detalhe']['entrega']['cidade']")" Osasco
+check 'envio_id do detalhe'        "$(jv "$J" "d['detalhe']['envio']['envio_id']")" 127982221
+check 'cupom do site'              "$(jv "$J" "d['detalhe']['cupom']['codigo']")" BEMVINDO
+check 'histórico da LI'            "$(jv "$J" "d['detalhe']['historico'][0]['nome']")" "Pedido Pago"
+check 'CPF mascarado mesmo com receita' "$(jv "$J" "d['detalhe']['cliente']['documento_mascarado']")" '***.456.789-**'
+check 'item com unitário'          "$(jv "$J" "d['detalhe']['itens'][0]['unitario']")" 89.9
+check 'midia (sem receita) -> 200' "$(get "$CLI?detalhe_pedido=72156" PAINELSID=membro272)" 200
+check 'midia: valores zerados'     "$(jv "$J" "d['detalhe']['valores']['total']")" None
+check 'midia: item sem unitário'   "$(jv "$J" "d['detalhe']['itens'][0]['unitario']")" None
+check 'midia: CPF mascarado'       "$(jv "$J" "d['detalhe']['cliente']['documento_mascarado']")" '***.456.789-**'
+check 'midia: cidade continua'     "$(jv "$J" "d['detalhe']['entrega']['cidade']")" Osasco
+check 'LI foi chamada UMA vez p/ o pedido (cache 60 s entre papéis)' "$(grep -c '^GET /pedido/72156$' "$W/li/log.txt")" 1
+check 'Bling -> 200'               "$(get "$CLI?detalhe_pedido=B64999")" 200
+check 'Bling: parcela com nome da forma' "$(jv "$J" "d['detalhe']['pagamento']['parcelas'][0]['forma']")" "C6 PIX"
+check 'Bling: vendedor'            "$(jv "$J" "d['detalhe']['vendedor']")" "Larissa Cardozo"
+check 'Bling: entrega da etiqueta' "$(jv "$J" "d['detalhe']['entrega']['cidade']")" Osasco
+check 'Bling: CPF mascarado'       "$(jv "$J" "d['detalhe']['cliente']['documento_mascarado']")" '***.456.789-**'
+check 'Bling: sem nota'            "$(jv "$J" "d['detalhe']['nota']")" None
+get "$CLI?detalhe_pedido=B64998" >/dev/null; check 'Bling com nota: nota.id' "$(jv "$J" "d['detalhe']['nota']['id']")" 555
+touch "$W/li/li-fora"
+check 'LI fora -> 200 com motivo'  "$(get "$CLI?detalhe_pedido=72157")" 200
+check 'motivo indisponivel'        "$(jv "$J" "d['motivo']")" indisponivel
+rm -f "$W/li/li-fora"
+get "$BASE?ref=1" >/dev/null; check 'ref traz li_situacoes' "$(jv "$J" "d['li_situacoes'][1]['codigo']")" pedido_cancelado
+check 'ref traz vendedores'        "$(jv "$J" "d['vendedores'][0]['nome']")" "Larissa Cardozo"
+
+echo "-- Plano 275: li_situacao"
+check 'pedido do Bling -> 400'     "$(post '{"action":"li_situacao","numero":"64999","codigo":"pedido_pago","csrf":"csrf272"}')" 400
+check 'código inválido -> 400'     "$(post '{"action":"li_situacao","numero":"72156","codigo":"nao_existe","csrf":"csrf272"}')" 400
+check 'nenhum PUT de situação'     "$(ls "$W/li"/put-situacao-*.json 2>/dev/null | wc -l | tr -d ' ')" 0
+check 'membro -> 403'              "$(post '{"action":"li_situacao","numero":"72156","codigo":"pedido_cancelado","csrf":"csrf272"}' PAINELSID=membro272)" 403
+check 'código válido -> 200'       "$(post '{"action":"li_situacao","numero":"72156","codigo":"pedido_cancelado","csrf":"csrf272"}' PAINELSID=vend272)" 200
+check 'PUT com {codigo}'           "$(jv "$(ls "$W/li"/put-situacao-*.json | head -1)" "d['codigo']")" pedido_cancelado
+check 'PUT no path do pedido'      "$(grep -c '^PUT /situacao/pedido/72156$' "$W/li/log.txt")" 1
+check 'resposta traz o pedido'     "$(jv "$J" "d['pedido']['situacao']+'|'+str(d['pedido']['cancelado'])")" "Pedido Cancelado|True"
+check 'espelho: situação + cancelado' "$(sqlite3 "$W/clientes.sqlite" "SELECT situacao||'|'||cancelado FROM pedidos WHERE numero='72156'")" "Pedido Cancelado|1"
+check 'audit li_pedido_situacao'   "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='li_pedido_situacao'")" 1
+
+echo "-- Plano 275: li_rastreio"
+check 'envio_id alheio -> 400'     "$(post '{"action":"li_rastreio","numero":"72156","envio_id":999,"objeto":"PJ258408772BR","csrf":"csrf272"}')" 400
+check 'nenhum PUT de envio'        "$(ls "$W/li"/put-envio-*.json 2>/dev/null | wc -l | tr -d ' ')" 0
+check 'objeto vazio -> 400'        "$(post '{"action":"li_rastreio","numero":"72156","envio_id":127982221,"objeto":"","csrf":"csrf272"}')" 400
+check 'envio do pedido -> 200'     "$(post '{"action":"li_rastreio","numero":"72156","envio_id":127982221,"objeto":"PJ258408772BR","csrf":"csrf272"}')" 200
+check 'PUT no id do ENVIO'         "$(jv "$W/li/put-envio-127982221.json" "d['objeto']")" PJ258408772BR
+check 'espelho: rastreamento'      "$(sqlite3 "$W/clientes.sqlite" "SELECT rastreamento FROM pedidos WHERE numero='72156'")" PJ258408772BR
+check 'audit li_pedido_rastreio'   "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='li_pedido_rastreio'")" 1
+
+echo "-- Plano 275: editar pedido no Bling"
+check 'vendedor fora da lista -> 400' "$(post '{"action":"editar","numero":"B64000","vendedor_id":1,"csrf":"csrf272"}')" 400
+check 'nada para alterar -> 400'   "$(post '{"action":"editar","numero":"B64000","csrf":"csrf272"}')" 400
+check 'qtd 0 -> 400'               "$(post '{"action":"editar","numero":"B64000","itens":[{"codigo":"ABC","quantidade":0,"valor":"1"}],"csrf":"csrf272"}')" 400
+check 'nenhum PUT de pedido ainda' "$(ls "$W/bling"/put-pedido-*.json 2>/dev/null | wc -l | tr -d ' ')" 0
+check 'editar válido -> 200'       "$(post '{"action":"editar","numero":"B64000","observacoes":"Retira na loja","dataPrevista":"2026-09-20","vendedor_id":15596476923,"desconto":"5,00","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":2,"valor":"90,00","desconto_pct":10,"produto_id":31}],"csrf":"csrf272"}')" 200
+PP="$W/bling/put-pedido-8000.json"
+check 'PUT: observações novas'     "$(jv "$PP" "d['observacoes']")" "Retira na loja"
+check 'PUT: itens substituídos'    "$(jv "$PP" "str(float(d['itens'][0]['quantidade']))+'|'+str(float(d['itens'][0]['valor']))+'|'+str(float(d['itens'][0]['desconto']))+'|'+str(d['itens'][0]['produto']['id'])")" "2.0|90.0|10.0|31"
+check 'PUT: desconto em REAL'      "$(jv "$PP" "str(float(d['desconto']['valor']))+'|'+d['desconto']['unidade']")" "5.0|REAL"
+check 'PUT: dataPrevista'          "$(jv "$PP" "d['dataPrevista']")" 2026-09-20
+check 'PUT: vendedor'              "$(jv "$PP" "d['vendedor']['id']")" 15596476923
+check 'PUT PRESERVA parcelas do GET' "$(jv "$PP" "str(d['parcelas'][0]['valor'])+'|'+str(d['parcelas'][0]['formaPagamento']['id'])")" "94.82|1"
+check 'PUT PRESERVA contato'       "$(jv "$PP" "d['contato']['id']")" 777
+check 'PUT PRESERVA loja'          "$(jv "$PP" "d['loja']['id']")" 203136992
+check 'PUT PRESERVA transporte'    "$(jv "$PP" "d['transporte']['etiqueta']['municipio']")" Osasco
+check 'PUT NÃO contém total'       "$(jv "$PP" "'total' in d")" False
+check 'PUT NÃO contém totalProdutos/id/numero' "$(jv "$PP" "('totalProdutos' in d) or ('id' in d) or ('numero' in d)")" False
+check 'audit bling_pedido_editar'  "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='bling_pedido_editar'")" 1
+check 'resposta re-sincroniza o pedido' "$(jv "$J" "d['pedido']['numero']")" B64000
+check 'pedido com nota -> 400'     "$(post '{"action":"editar","numero":"B64998","observacoes":"x","csrf":"csrf272"}')" 400
+check 'mensagem manda editar no Bling' "$(jv "$J" "d['message']")" "Pedido com nota fiscal: edite no Bling."
+check 'nenhum PUT no pedido com nota' "$([ -f "$W/bling/put-pedido-8002.json" ] && echo sim || echo nao)" nao
 
 echo; if [ "$falhas" -eq 0 ]; then echo "PASS"; else echo "FALHAS: $falhas"; exit 1; fi

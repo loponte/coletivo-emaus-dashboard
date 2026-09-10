@@ -6,6 +6,13 @@ declare(strict_types=1);
 
 const LOJA_BASE = 'https://api.awsli.com.br/v1';
 
+/* Plano 275 — base sobrescrevível SÓ para o teste apontar numa LI FALSA local
+   (deploy/test-pedido-acoes.sh), mesmo padrão de bling_api_base() em bling_client.php.
+   Sem a chave no painel-config, continua a LI real. */
+function loja_api_base(): string {
+  return rtrim((string)($GLOBALS['CFG']['LOJA_API_BASE'] ?? LOJA_BASE), '/');
+}
+
 function loja_auth_header(): string {
   $api = $GLOBALS['CFG']['LOJA_API_KEY'] ?? '';
   $app = $GLOBALS['CFG']['LOJA_APP_KEY'] ?? '';
@@ -17,7 +24,7 @@ function loja_auth_header(): string {
 function loja_get(string $path): array {
   $h = loja_auth_header();
   if ($h === '') return [0, null];
-  $url = LOJA_BASE . '/' . ltrim($path, '/');
+  $url = loja_api_base() . '/' . ltrim($path, '/');
   $ch = curl_init($url);
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true,
     CURLOPT_CONNECTTIMEOUT => 5,   // plano 225: LI fora do ar não pode segurar a tela 30s
@@ -70,7 +77,7 @@ function loja_cache_write(string $dir, string $file, string $body): void {
 function loja_write_req(string $method, string $path, array $body): array {
   $h = loja_auth_header();
   if ($h === '') return [0, null];
-  $url = LOJA_BASE . '/' . ltrim($path, '/');
+  $url = loja_api_base() . '/' . ltrim($path, '/');
   $ch = curl_init($url);
   curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
     CURLOPT_CUSTOMREQUEST => $method,

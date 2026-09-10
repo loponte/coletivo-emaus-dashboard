@@ -50,5 +50,6 @@
   <script src="app-financeiro.js"></script>
   <script>window.__PAGE='gestao'</script>
   <script src="app-gestao.js"></script>
+  <script src="app-pedido-detalhe.js"></script>
 </body>
 </html>
