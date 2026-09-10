@@ -164,6 +164,8 @@ jobs:
           bash deploy/test-financeiro-acesso.sh
           # Plano 256: webhook autenticado cutuca o sync do espelho (sem GitHub no meio).
           bash deploy/test-financeiro-cutucada.sh
+          # Plano 277: ficha lateral do Financeiro — editar, dar baixa e incluir conta a receber.
+          node deploy/test-financeiro-ficha-dom.mjs
           # Plano 252: páginas Gestão/Vendas, abas espelhadas e portões compartilhados.
           bash deploy/test-vendas-gestao.sh
           # Plano 266: menu Gestão, entrada Processos e remoção das Seções de Tráfego.

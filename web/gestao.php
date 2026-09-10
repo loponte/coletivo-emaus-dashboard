@@ -48,6 +48,7 @@
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
   <script src="app-financeiro.js"></script>
+  <script src="app-financeiro-ficha.js"></script>
   <script>window.__PAGE='gestao'</script>
   <script src="app-gestao.js"></script>
   <script src="app-pedido-detalhe.js"></script>
