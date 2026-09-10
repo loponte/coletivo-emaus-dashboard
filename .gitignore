@@ -157,20 +157,9 @@ shopify-app/.shopify/
 # Config de editor, não é do projeto.
 .vscode/
 
-# Ruflo / Claude-Flow — estado local de ferramenta (config, memória, daemon),
-# não é código do projeto e não entra no deploy do GitHub Actions.
+# Variantes locais do .env
 .env.local
 .env.*.local
-.agents/
-.claude-flow/
-.swarm/
-agentdb.rvf
-agentdb.rvf.lock
 
 # Codex local configuration
 .codex/
-
-# Instruções de agente locais (Ruflo/Claude-Flow) — não fazem parte do app,
-# não afetam o deploy. Equivalente ao CLAUDE.md do diretório pai (Emaus/).
-/AGENTS.md
-/CLAUDE.md
