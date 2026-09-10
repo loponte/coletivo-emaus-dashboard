@@ -27,6 +27,11 @@
 #     PRÓPRIA linha do site e NÃO criam linha `B<n>` no espelho (COUNT(*) não muda);
 # 13. pedido do site que o Bling ainda não tem → 404 "ainda não chegou"; a ficha dele sai com
 #     `bling` null (o Bling não derruba a LI); li_situacao continua funcionando no mesmo pedido.
+# Plano 276 (balcão × link de pagamento por EVIDÊNCIA DE ENVIO):
+# 14. action=reparar_envio: portões (membro 403, sem csrf 403); vendedor esvazia a fila
+#     (feitos ≥ 1) e grava envio=1 no pedido que o Bling diz ter volume com rastreio;
+#     linha SEM bling_id não entra na fila (fica NULL para sempre, e não trava a rodada);
+#     segunda chamada não acha mais nada (feitos=0).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
@@ -107,7 +112,11 @@ if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];
    'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>[779387=>'Pago',9=>'Atendido'][$sit]??'Em aberto'],'vendedor'=>['id'=>15596476923],
    'total'=>94.82,'totalProdutos'=>94.82,'outrasDespesas'=>0,'desconto'=>['valor'=>0,'unidade'=>'REAL'],'observacoes'=>'','observacoesInternas'=>'',
    'parcelas'=>[['dataVencimento'=>'2026-08-28','valor'=>94.82,'formaPagamento'=>['id'=>1]]],'loja'=>['id'=>203136992],
-   'transporte'=>['fretePorConta'=>1,'frete'=>0,'contato'=>['nome'=>'Maria Venda'],'etiqueta'=>['endereco'=>'Rua B','numero'=>'5','municipio'=>'Osasco','uf'=>'SP','cep'=>'06000000','bairro'=>'Centro']],
+   // Plano 276: só o 8002 (B64998) tem VOLUME com serviço/rastreio — é a evidência de envio
+   // que faz `reparar_envio` gravar envio=1. Os outros ficam sem transportadora e sem frete
+   // (contato SEM id, frete 0) = envio 0, exatamente o balcão medido no Bling real.
+   'transporte'=>array_merge(['fretePorConta'=>1,'frete'=>0,'contato'=>['nome'=>'Maria Venda'],'etiqueta'=>['endereco'=>'Rua B','numero'=>'5','municipio'=>'Osasco','uf'=>'SP','cep'=>'06000000','bairro'=>'Centro']],
+     $id===8002?['volumes'=>[['servico'=>'SEDEX','codigoRastreamento'=>'AA1BR']]]:[]),
    'numeroLoja'=>$id===26999000001?'65105':null,
    'notaFiscal'=>$id===8002?['id'=>555]:null]]);}
 if($m==='PUT'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){file_put_contents("$w/bling/put-pedido-{$x[1]}.json",file_get_contents('php://input'));out(null,204);}
@@ -336,5 +345,23 @@ check 'COUNT(*) segue igual ao fim'   "$(sqlite3 "$W/clientes.sqlite" "SELECT CO
 check 'site sem cópia no Bling -> 404' "$(post '{"action":"nfe","numero":"65106","csrf":"csrf272"}')" 404
 check 'mensagem "ainda não chegou"'   "$(jv "$J" "d['message']")" "Este pedido ainda não chegou ao Bling."
 check 'bling_id do 65106 segue NULL'  "$(sqlite3 "$W/clientes.sqlite" "SELECT COALESCE(bling_id,'NULL') FROM pedidos WHERE numero='65106'")" NULL
+
+echo "-- Plano 276: reparar_envio (balcão x link de pagamento)"
+# Linha magra SEM bling_id: não há como buscar o detalhe dela, então não pode entrar na fila
+# (senão `restantes` nunca zeraria e a tela ficaria classificando para sempre).
+sqlite3 "$W/clientes.sqlite" "INSERT INTO pedidos(numero,cliente_id,data_criacao,situacao,valor_total,origem) VALUES ('B63000',900000777,'2026-07-01','Em aberto',20,'bling')"
+check 'B64998 nasce com envio desconhecido' "$(sqlite3 "$W/clientes.sqlite" "SELECT COALESCE(envio,'NULL') FROM pedidos WHERE numero='B64998'")" NULL
+check 'membro -> 403'              "$(post '{"action":"reparar_envio","csrf":"csrf272"}' PAINELSID=membro272)" 403
+check 'sem csrf -> 403'            "$(post '{"action":"reparar_envio"}' PAINELSID=vend272)" 403
+check 'vendedor pode: 200'         "$(post '{"action":"reparar_envio","csrf":"csrf272"}' PAINELSID=vend272)" 200
+check 'ok true'                    "$(jv "$J" "d['ok']")" True
+check 'reparou pelo menos 1'       "$([ "$(jv "$J" "d['feitos']")" -ge 1 ] && echo sim || echo nao)" sim
+check 'fila zerada'                "$(jv "$J" "d['restantes']")" 0
+check 'B64998 (volume com rastreio) -> envio=1' "$(sqlite3 "$W/clientes.sqlite" "SELECT envio FROM pedidos WHERE numero='B64998'")" 1
+check 'B64999 (sem transporte) -> envio=0'      "$(sqlite3 "$W/clientes.sqlite" "SELECT envio FROM pedidos WHERE numero='B64999'")" 0
+check 'B63000 (sem bling_id) ficou fora da fila' "$(sqlite3 "$W/clientes.sqlite" "SELECT COALESCE(envio,'NULL') FROM pedidos WHERE numero='B63000'")" NULL
+check 'audit envio_reparado'       "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='envio_reparado'")" 1
+check 'segunda chamada -> 200'     "$(post '{"action":"reparar_envio","csrf":"csrf272"}' PAINELSID=vend272)" 200
+check 'segunda chamada nao faz nada' "$(jv "$J" "d['feitos']")" 0
 
 echo; if [ "$falhas" -eq 0 ]; then echo "PASS"; else echo "FALHAS: $falhas"; exit 1; fi

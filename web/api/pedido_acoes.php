@@ -110,6 +110,16 @@ if ($acao === 'li_situacao' || $acao === 'li_rastreio') {
   json_out(['ok' => true, 'pedido' => ['numero' => $numero, 'rastreamento' => $objeto], 'espelho_atualizado' => true]);
 }
 
+/* ---------- Plano 276: reparo de envio (balcão × link de pagamento) ---------- */
+/* Preenche `pedidos.envio` das linhas que ainda não sabem, buscando o detalhe no Bling.
+   Quem chama é a tela de Clientes & Vendas quando o operador liga "Vendas OFF", em rodadas
+   curtas. Não recebe nenhum parâmetro além do CSRF — a fila é do banco, não do cliente.
+   A sessão já foi liberada acima (session_write_close, obrigatório aqui): sem isso a lista
+   que a tela pede EM PARALELO ficaria na fila do lock de sessão, esperando a rodada inteira. */
+if ($acao === 'reparar_envio') {
+  json_out(clientes_db_reparar_envio($pdo));
+}
+
 /* ---------- ações de pedido ---------- */
 $MAPA = ['nfe' => 'gerar-nfe', 'nfce' => 'gerar-nfce', 'estornar_estoque' => 'estornar-estoque', 'situacao' => null, 'editar' => null];
 if (!array_key_exists($acao, $MAPA)) json_out(['ok' => false, 'message' => 'Ação inválida.'], 400);
