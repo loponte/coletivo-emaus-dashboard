@@ -31,6 +31,14 @@
         'subtitle' => 'Cliente e venda da loja física · vai direto pro Bling',
       ]); ?>
 
+      <!-- Plano 274 — seletor de telas; o menu permanece Cadastro. -->
+      <?php $pedido = ($_GET['tela'] ?? '') === 'pedido'; $modo = ($_GET['modo'] ?? '') === 'completo' ? '&modo=completo' : ''; ?>
+      <nav aria-label="Telas de cadastro" class="px-4 sm:px-8 pt-6 max-w-[1400px] mx-auto">
+        <div class="inline-flex glass rounded-xl p-1 gap-1">
+          <a href="cadastro.php?tela=cliente<?= $modo ?>" <?= !$pedido ? 'aria-current="page"' : '' ?> class="min-h-11 inline-flex items-center rounded-lg px-6 text-sm font-semibold <?= !$pedido ? 'bg-brand-blue text-white' : 'text-slate-400' ?>">Cliente</a>
+          <a href="cadastro.php?tela=pedido<?= $modo ?>" <?= $pedido ? 'aria-current="page"' : '' ?> class="min-h-11 inline-flex items-center rounded-lg px-6 text-sm font-semibold <?= $pedido ? 'bg-brand-blue text-white' : 'text-slate-400' ?>">Pedido</a>
+        </div>
+      </nav>
       <div class="px-4 sm:px-8 py-6 space-y-6 max-w-[1400px] mx-auto" id="content"></div>
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
         <p class="mt-3">Cadastro · cliente e venda da loja física no Bling</p>

@@ -210,12 +210,23 @@ function cadastro_salvar(array $u, array $b): array {
 }
 
 function _cadastro_processar(array $u, array $b, int $id, array $row): array {
-  /* `bling_contato_id` do body NÃO vale nada: o retry (decisão 6) usa o que ESTA chave gravou
-     na etapa de contato. Um id solto no body seria um vendedor pendurando pedido em qualquer
-     contato do Bling — quem manda é a linha, nunca o cliente HTTP. */
+  /* Plano 274 — a linha continua soberana no retry (decisão 6 do Plano 250).
+     Na primeira tentativa, GET /contatos/{id} confirma a existência do id escolhido:
+     fecha o buraco de confiar num id inventado, sem criar outro contato silenciosamente.
+     O papel cadastro já permite escolher qualquer contato existente no Bling. */
   $c = $b['cliente']; $contatoId = (int)($row['bling_contato_id'] ?? 0);
   $reutilizado = (bool)($row['contato_reutilizado'] ?? false); $contato = null;
   if ($contatoId) { $contato = ['id'=>$contatoId]; }
+  elseif (($c['bling_contato_id'] ?? 0) > 0) {
+    $contato = bling_contato((int)$c['bling_contato_id']);
+    if (empty($contato['id']) || (int)$contato['id'] !== (int)$c['bling_contato_id']) {
+      $msg = 'Cliente não encontrado no Bling.';
+      _cad_status($id, 'contato_erro', ['erro'=>$msg]);
+      return [($GLOBALS['__bling_ultimo_status'] ?? 0) === 404 ? 400 : 502,
+        ['ok'=>false,'etapa'=>'contato','message'=>$msg]];
+    }
+    $contatoId = (int)$contato['id']; $reutilizado = true;
+  }
   else {
     $filtro = $c['cpf'] !== '' ? ['numeroDocumento'=>$c['cpf']] : ['telefone'=>$c['whatsapp']];
     $achados = bling_get('/contatos', $filtro, 10) ?? [];
@@ -280,4 +291,56 @@ function _cadastro_processar(array $u, array $b, int $id, array $row): array {
   try { $det=bling_pedido_detalhe($pid); $cp=clientes_db(); if ($det&&$cp) clientes_db_upsert_bling_lote($cp,[bling_resolver_vendedor($det)]); }
   catch (Throwable $e) { audit('cadastro_pedido_espelho_falhou',$u['email'],substr($e->getMessage(),0,160)); }
   audit('cadastro_salvo',$u['email'],"contato=$contatoId pedido=$numero total=$total"); return [200,$res];
+}
+
+/* Plano 274 — shape único para o espelho e a busca/detalhe do Bling. */
+function cadastro_cliente_shape(array $r, bool $remoto = false): array {
+  $origem = $remoto ? 'bling' : (string)($r['origem'] ?? 'li');
+  $bid = $remoto ? (int)$r['id'] : ($origem === 'bling' ? (int)$r['id'] - BLING_ID_CLIENTE_OFFSET : null);
+  return ['id'=>$remoto ? BLING_ID_CLIENTE_OFFSET + $bid : (int)$r['id'],
+    'nome'=>(string)($r['nome'] ?? ''),
+    'telefone'=>(string)($remoto ? (($r['celular'] ?? '') ?: ($r['telefone'] ?? '')) : ($r['telefone'] ?? '')),
+    'cpf'=>(string)($r['numeroDocumento'] ?? $r['cpf'] ?? ''), 'email'=>(string)($r['email'] ?? ''),
+    'tipo'=>(string)(($r['tipo'] ?? '') ?: 'F'), 'origem'=>$origem, 'bling_id'=>$bid];
+}
+
+function cadastro_buscar_clientes(string $q): array {
+  $q = trim($q); $local = []; $fonte = 'local';
+  if (mb_strlen($q) < 2) return ['clientes'=>[], 'fonte'=>$fonte];
+  $pdo = clientes_db();
+  if ($pdo) {
+    // Plano 274 — termos em AND; telefone normalizado sem pontuação e sem LIKE vazio.
+    $registrar = method_exists($pdo, 'createFunction') ? 'createFunction' : 'sqliteCreateFunction';
+    $pdo->$registrar('cad_digitos', fn($v)=>preg_replace('/\D/', '', (string)$v), 1);
+    $where = []; $vals = [];
+    foreach (preg_split('/\s+/', $q) as $i=>$termo) {
+      $dig = preg_replace('/\D/', '', $termo);
+      $where[] = "(nome LIKE :t$i OR cpf LIKE :t$i OR email LIKE :t$i".
+        ($dig !== '' ? " OR cad_digitos(telefone) LIKE :d$i OR cad_digitos(cpf) LIKE :d$i" : '').")";
+      $vals[":t$i"] = '%'.$termo.'%'; if ($dig !== '') $vals[":d$i"] = '%'.$dig.'%';
+    }
+    $st = $pdo->prepare('SELECT id,nome,telefone,cpf,email,tipo,origem FROM clientes WHERE '.implode(' AND ', $where).' ORDER BY nome,id LIMIT 15');
+    $st->execute($vals); $local = array_map('cadastro_cliente_shape', $st->fetchAll()); $st->closeCursor();
+  }
+  $remoto = [];
+  if (mb_strlen($q) >= 3) {
+    try {
+      // Envelope permite cachear busca vazia; falha não reaproveita cache vencido como resposta online.
+      $cache = bling_cache_lembrar('contatos_q:'.md5($q), 120, function () use ($q) {
+        $rows = bling_get('/contatos', ['pesquisa'=>$q,'limite'=>10], 5);
+        if ($rows === null) throw new RuntimeException('Bling indisponível');
+        return ['clientes'=>$rows];
+      });
+      $remoto = array_map(fn($r)=>cadastro_cliente_shape($r, true), $cache['clientes'] ?? []);
+      $fonte = 'bling';
+    } catch (Throwable $e) { $fonte = 'local'; }
+  }
+  $out = []; $ids = []; $tels = [];
+  foreach (array_merge($remoto, $local) as $r) {
+    $bid = $r['bling_id']; $tel = preg_replace('/\D/', '', $r['telefone']);
+    $duplicado = ($bid && isset($ids[$bid])) || ($tel !== '' && isset($tels[$tel]));
+    if ($bid) $ids[$bid] = true; if ($tel !== '') $tels[$tel] = true;
+    if (!$duplicado) $out[] = $r;
+  }
+  return ['clientes'=>$out, 'fonte'=>$fonte];
 }

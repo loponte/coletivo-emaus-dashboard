@@ -20,6 +20,16 @@ if (!$u) json_out(['ok'=>false,'message'=>'auth'], 401);
 if (!$temToken && !role_can((string)$u['role'], 'cadastro')) json_out(['ok'=>false,'message'=>'forbidden'], 403);
 
 if ($metodo === 'GET') {
+  /* Plano 274 — libera a sessão antes de consultar o espelho/Bling. */
+  if (isset($_GET['clientes'])) {
+    session_write_close();
+    json_out(['ok'=>true] + cadastro_buscar_clientes((string)$_GET['clientes']));
+  }
+  if (isset($_GET['contato'])) {
+    session_write_close(); $id = (int)$_GET['contato']; $c = bling_contato($id);
+    if (!$c || (int)($c['id'] ?? 0) !== $id) json_out(['ok'=>false,'message'=>'Cliente não encontrado no Bling.'], 404);
+    json_out(['ok'=>true,'cliente'=>cadastro_cliente_shape($c, true)]);
+  }
   if (isset($_GET['ref'])) {
     session_write_close();
     $ref = cadastro_ref(); $sug = null;
