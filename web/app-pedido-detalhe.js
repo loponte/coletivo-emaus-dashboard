@@ -233,7 +233,7 @@ function abrirEdicaoPedido(num) {
   fecharEdicaoPedido();
   pedModalRetorno = document.activeElement;
   const vendAtual = site ? copia.vendedor_id : d.vendedor_id;
-  const aviso = site ? `<p class="text-[11px] text-slate-400">Edita a cópia deste pedido no Bling (nota fiscal, estoque, vendedor). O pedido no site (Loja Integrada) não muda.</p>` : '';
+  const aviso = site ? `<p class="text-[11px] text-slate-400">Edita este pedido no Bling, que é o dono de clientes e pedidos (nota fiscal, estoque, vendedor); a integração replica para a Loja Integrada.</p>` : '';
   const vend = ((PED_REF && PED_REF.vendedores) || []).map((v) => `<option value="${esc(v.id)}" ${Number(v.id) === Number(vendAtual) ? 'selected' : ''}>${esc(v.nome)}</option>`).join('');
   const itens = (d.itens || []).map((i, k) => `<tr class="border-t border-line/40" data-item="${k}">
       <td class="py-1 pr-2 text-xs text-slate-400 tnum">${esc(i.sku || '')}</td>
