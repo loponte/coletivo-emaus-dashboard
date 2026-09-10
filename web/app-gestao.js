@@ -1504,10 +1504,10 @@ function acoesBlingHtml(p) {
     }).catch(() => {});
   }
   const off = p.origem === 'bling';
-  const espera = off ? '' : ' disabled title="Aguardando a cópia deste pedido no Bling…"';
+  const espera = off ? '' : ' disabled title="Aguardando o pedido no Bling…"';
   const btn = (acao, rot) => `<button type="button" data-ped-acao="${acao}" data-num="${esc(p.numero)}"${espera} class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs disabled:opacity-50">${rot}</button>`;
   return `<div class="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-line/40" data-ped-acoes="${esc(p.numero)}"${off ? '' : ' data-ped-bling-espera="1"'}>
-    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">${off ? 'Bling' : 'Bling · cópia do pedido do site'}</span>
+    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">Bling</span>
     ${btn('nfe', 'Gerar NF-e')}${btn('nfce', 'Gerar NFC-e')}${btn('estornar_estoque', 'Estornar estoque')}
     <select data-ped-sit="${esc(p.numero)}"${espera} class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs disabled:opacity-50">${opcoesSituacao()}</select>
     ${btn('situacao', 'Mudar situação')}
