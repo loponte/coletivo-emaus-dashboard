@@ -91,7 +91,12 @@ CREATE TABLE IF NOT EXISTS pedidos (
   -- `deleted` manda e o que GET /pedidos/vendas/{id} pede) e se a linha veio do detalhe
   -- completo (0 = esqueleto do webhook magro, que o PHP cura depois).
   bling_id        INTEGER,
-  detalhe_ok      INTEGER NOT NULL DEFAULT 1
+  detalhe_ok      INTEGER NOT NULL DEFAULT 1,
+  -- Plano 276 (só origem='bling'): evidência de ENVIO no detalhe do Bling.
+  -- NULL = desconhecido (webhook magro, que não traz `transporte`), 0 = sem transporte
+  -- (venda de balcão), 1 = com transporte (venda por link de pagamento). NULL de
+  -- propósito: assumir "balcão" para linha velha seria inventar número.
+  envio           INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_pedidos_bling_id  ON pedidos(bling_id);
 CREATE INDEX IF NOT EXISTS idx_pedidos_cliente   ON pedidos(cliente_id);
@@ -173,6 +178,9 @@ _COLUNAS_NOVAS = [
     # autocura no PHP). Aqui o caminho é sempre o detalhe, então grava 1.
     ("pedidos", "bling_id", "INTEGER"),            # Plano 244
     ("pedidos", "detalhe_ok", "INTEGER NOT NULL DEFAULT 1"),   # Plano 244
+    # Plano 276: evidência de envio (NULL = desconhecido, 0 = balcão, 1 = link de
+    # pagamento). Espelho de `_pedidos_tem_envio()` em web/inc/clientes_db.php.
+    ("pedidos", "envio", "INTEGER"),               # Plano 276
 ]
 
 
@@ -199,7 +207,7 @@ _PEDIDOS_COLUNAS_ORDEM = [
     "forma_pagamento", "forma_envio", "valor_subtotal", "valor_envio",
     "valor_desconto", "valor_total", "cep", "cidade", "estado", "cupom",
     "utm_campaign", "rastreamento", "origem", "updated_at", "webhook_em", "vendedor",
-    "bling_id", "detalhe_ok",
+    "bling_id", "detalhe_ok", "envio",
 ]
 
 
@@ -265,7 +273,8 @@ def migrar_numero_texto(conn: sqlite3.Connection) -> bool:
               webhook_em      TEXT,
               vendedor        TEXT,
               bling_id        INTEGER,
-              detalhe_ok      INTEGER NOT NULL DEFAULT 1
+              detalhe_ok      INTEGER NOT NULL DEFAULT 1,
+              envio           INTEGER   -- Plano 276
             )
         """)
         # Só copia as colunas que a tabela VELHA de fato tem — um banco de produção
@@ -642,6 +651,40 @@ def _bling_situacao_cancelada(situacao) -> bool:
     return "ancelad" in str(situacao or "").lower()
 
 
+def _bling_pedido_envio(p: dict) -> int | None:
+    """Plano 276 — evidência de ENVIO num pedido de venda do Bling. Espelho EXATO de
+    `bling_pedido_envio()` em web/inc/clientes_db.php — mudou lá, mude aqui.
+
+    1 = houve envio (venda por link de pagamento), 0 = não houve (venda de balcão),
+    None = não dá para saber (o payload nem traz a chave `transporte`).
+
+    Fatos conferidos ao vivo na API do Bling em 10/09/2026, com o veredito do operador:
+      65018/65021 Consumidor Final — fretePorConta 9, frete 0, volumes []           -> 0
+      65022 Fábio                  — fretePorConta 0, frete 0, volumes []           -> 0
+      65011/65077 Joel, Abinael    — volumes [{servico:'PAC…', codigoRastreamento}] -> 1
+      65074 Natália                — frete 10.94, volumes []                        -> 1
+    `fretePorConta` sozinho NÃO decide (o Fábio tem 0 e é balcão)."""
+    if "transporte" not in p or not isinstance(p["transporte"], dict):
+        return None
+    tr = p["transporte"]
+    for v in (tr.get("volumes") or []):
+        if not isinstance(v, dict):
+            continue
+        if str(v.get("servico") or "").strip() or str(v.get("codigoRastreamento") or "").strip():
+            return 1
+    try:
+        if int((tr.get("contato") or {}).get("id") or 0) > 0:
+            return 1
+    except (TypeError, ValueError):
+        pass
+    try:
+        if float(tr.get("frete") or 0) > 0:
+            return 1
+    except (TypeError, ValueError):
+        pass
+    return 0
+
+
 def _achar_cliente_bling(conn: sqlite3.Connection, contato: dict) -> int | None:
     """Casa por CPF/CNPJ primeiro, depois por e-mail (Plano 232, decisão 1) — NUNCA
     duplica pessoa que já existe na base. Dígitos-only nos dois lados: o cpf/cnpj do
@@ -718,18 +761,24 @@ def upsert_bling_pedidos(conn: sqlite3.Connection, pedidos: list[dict]) -> dict:
 
         # bling_id/detalhe_ok (Plano 244): este caminho é SEMPRE o detalhe completo, então
         # detalhe_ok=1. Espelho do ramo `$comBling` do PHP — mudou lá, mude aqui.
+        # Plano 276: `envio` (balcão x link de pagamento). Aqui o payload é SEMPRE o
+        # detalhe completo, então `transporte` vem junto — mas COALESCE do mesmo jeito,
+        # para o backfill nunca apagar o que o PHP já tinha aprendido.
+        envio = _bling_pedido_envio(p)
         conn.execute("""
             INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
-                valor_total, vendedor, origem, updated_at, bling_id, detalhe_ok)
-            VALUES (?,?,?,?,?,?,?, 'bling', datetime('now'), ?, 1)
+                valor_total, vendedor, envio, origem, updated_at, bling_id, detalhe_ok)
+            VALUES (?,?,?,?,?,?,?,?, 'bling', datetime('now'), ?, 1)
             ON CONFLICT(numero) DO UPDATE SET
                 cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
                 situacao=excluded.situacao, cancelado=excluded.cancelado,
                 valor_total=excluded.valor_total, vendedor=excluded.vendedor,
+                envio=COALESCE(excluded.envio, envio),
                 origem='bling', updated_at=datetime('now'),
                 bling_id=COALESCE(excluded.bling_id, bling_id), detalhe_ok=1
         """, (numero, cliente_id, data_criacao, situ_texto, cancelado,
-              p.get("total"), vendedor_nome, int(p["id"]) if p.get("id") else None))
+              p.get("total"), vendedor_nome, envio,
+              int(p["id"]) if p.get("id") else None))
 
         itens = p.get("itens")
         if isinstance(itens, list):

@@ -67,23 +67,34 @@ $canal = in_array($_GET['canal'] ?? '', $CANAIS, true) ? $_GET['canal'] : 'todos
 $canalSql = $canal === 'off' ? " AND p.origem = 'bling' AND " . pedido_nao_interno_sql('p') . " "
           : ($canal === 'site' ? " AND p.origem != 'bling' " : "");
 
-/* Plano 272 (operador, 08/09/2026, com prints) — dentro de "Vendas OFF", separar a venda
-   de BALCÃO da venda por LINK DE PAGAMENTO. O Bling não tem campo de canal: quem separa é
-   a forma de pagamento — as dez "C6 Link de Pagamento …" contra todas as outras
-   ("Dinheiro Loja Física", "Azulzinha …", "C6 PIX", …). Conferido contra as 44 formas
-   reais da conta em 08/09/2026.
-   COALESCE obrigatório: `NULL NOT LIKE '%x%'` é NULL, não TRUE — sem ele, todo pedido sem
-   forma registrada sumiria da tela em silêncio (mesma armadilha do
-   clientes_nao_internos_sql). Consequência assumida e dita na legenda da tela: pedido sem
-   forma conta como LOJA FÍSICA. Só o payload COMPLETO do Bling traz `parcelas`, então as
-   linhas gravadas pelo webhook magro ficam sem forma até a autocura passar. */
+/* Plano 276 (operador, 10/09/2026, com prints da lista de vendas do Bling) — dentro de
+   "Vendas OFF", separar a venda de BALCÃO da venda por LINK DE PAGAMENTO. O Bling não tem
+   campo de canal, e a forma de pagamento sozinha (plano 272) não bastava: quem separa de
+   verdade é o ENVIO. Pedido atendido SEM correio/etiqueta/rastreio = balcão; pedido com
+   evidência de transporte = o cliente comprou "online" com um vendedor (WhatsApp, e-mail,
+   Instagram, não pelo site) e a peça foi despachada.
+   Regra: é LINK quando `pedidos.envio` = 1 (evidência de envio no detalhe do Bling —
+   volumes com serviço/rastreio, transportadora ou frete > 0, ver bling_pedido_envio() em
+   inc/clientes_db.php) OU quando a forma de pagamento é "… Link de Pagamento …" (as dez
+   formas conferidas contra as 44 reais da conta em 08/09/2026). Sem nenhuma das duas =
+   BALCÃO.
+   COALESCE em TODOS os lados, obrigatório: NULL dentro de OR/NOT engole a linha
+   (`NULL NOT LIKE '%x%'` é NULL, não TRUE — mesma armadilha do clientes_nao_internos_sql).
+   `envio` = NULL é "ainda não sei" (linha do webhook magro, que não traz `transporte`):
+   com o COALESCE(…, -1) ela conta como balcão até clientes_db_reparar_envio() passar, e a
+   legenda da tela diz isso. */
 $offTipo = in_array($_GET['off_tipo'] ?? '', ['fisica', 'link'], true) ? $_GET['off_tipo'] : '';
 /** predicado SQL do sub-canal OFF para o alias de `pedidos` — vazio quando não há filtro */
 $off_tipo_sql = static function (string $alias) use ($offTipo): string {
   if ($offTipo === '') return '';
-  $neg = $offTipo === 'link' ? '' : 'NOT ';
-  return " AND COALESCE($alias.forma_pagamento,'') {$neg}LIKE '%Link de Pagamento%' ";
+  $eLink = "( COALESCE($alias.envio, -1) = 1 OR COALESCE($alias.forma_pagamento,'') LIKE '%Link de Pagamento%' )";
+  return $offTipo === 'link' ? " AND $eLink " : " AND NOT $eLink ";
 };
+/* A coluna `envio` nasce no CAMINHO DE ESCRITA (webhook), como todas as outras deste banco.
+   Entre o deploy e o primeiro webhook ela ainda não existe — e aí o predicado acima seria
+   "no such column: p.envio", ou seja, a tela inteira em branco. `_migrar_banco()` é
+   idempotente e tem cache por conexão; só a chamamos no caminho que de fato precisa. */
+if ($canal === 'off' && $offTipo !== '') _migrar_banco($pdo);
 if ($canal === 'off') $canalSql .= $off_tipo_sql('p');
 
 /* Plano 275 — ficha COMPLETA de UM pedido, ao vivo (inc/pedido_detalhe.php): LI para o
