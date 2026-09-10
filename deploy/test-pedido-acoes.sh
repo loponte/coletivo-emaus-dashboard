@@ -20,6 +20,13 @@
 #  9. li_rastreio: envio_id que não é do pedido → 400 sem PUT; válido → PUT e rastreamento no espelho;
 # 10. editar (Bling): PUT com o pedido INTEIRO — preserva parcelas/contato/loja do GET, sem `total`;
 #     pedido com notaFiscal.id → 400 sem PUT; vendedor fora da lista → 400.
+# Plano 278 (pedido do SITE no mesmo padrão do OFF), sobre a CÓPIA dele no Bling:
+# 11. a ficha do site traz `bling.id`/`bling.numero` da cópia achada por `numerosLojas[]` — e a
+#     query sai com a chave LITERAL `numerosLojas%5B%5D=`, sem índice;
+# 12. situação/NF-e/editar aceitam o número do site: resolvem a cópia, gravam `bling_id` na
+#     PRÓPRIA linha do site e NÃO criam linha `B<n>` no espelho (COUNT(*) não muda);
+# 13. pedido do site que o Bling ainda não tem → 404 "ainda não chegou"; a ficha dele sai com
+#     `bling` null (o Bling não derruba a LI); li_situacao continua funcionando no mesmo pedido.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
@@ -62,7 +69,9 @@ CREATE TABLE pedido_itens(id INTEGER PRIMARY KEY AUTOINCREMENT,pedido_numero TEX
  nome_produto TEXT,quantidade REAL,preco_venda REAL,preco_subtotal REAL,produto_id INTEGER);
 INSERT INTO clientes(id,nome,email,telefone,origem) VALUES (900000777,'Maria Venda','maria@x.com','11999990000','bling'),(42,'Cliente Site',NULL,NULL,'seed');
 INSERT INTO pedidos(numero,cliente_id,data_criacao,situacao,valor_total,origem) VALUES ('B64999',900000777,'2026-08-28','Em aberto',94.82,'bling'),('B64000',900000777,'2026-08-01','Em aberto',10,'bling'),
- ('B64998',900000777,'2026-08-02','Em aberto',50,'bling'),('72156',42,'2026-09-09','Pedido Pago',199.15,'seed'),('72157',42,'2026-09-08','Pedido Pago',10,'seed');
+ ('B64998',900000777,'2026-08-02','Em aberto',50,'bling'),('72156',42,'2026-09-09','Pedido Pago',199.15,'seed'),('72157',42,'2026-09-08','Pedido Pago',10,'seed'),
+ -- Plano 278: pedidos do SITE (cliente 42, id < 900000000). 65105 tem cópia no Bling falso; 65106 não tem.
+ ('65105',42,'2026-09-10','Pedido Pago',179.80,'li'),('65106',42,'2026-09-10','Pedido Pago',50,'webhook');
 SQL
 PAINEL_CONFIG="$W/painel-config.php" php -r 'require $argv[1]; db(); require $argv[2]; _migrar_banco(clientes_db());' "$WEB/inc/bootstrap.php" "$WEB/inc/clientes_db.php"
 sqlite3 "$W/clientes.sqlite" "UPDATE pedidos SET bling_id=8001 WHERE numero='B64999'; UPDATE pedidos SET bling_id=8002 WHERE numero='B64998'"   # B64000 fica SEM bling_id (linha magra)
@@ -84,16 +93,22 @@ if($m==='GET'&&$path==='/situacoes/modulos')out(['data'=>[['id'=>98310,'nome'=>'
 if($m==='GET'&&$path==='/situacoes/modulos/98310')out(['data'=>[['id'=>6,'nome'=>'Em aberto'],['id'=>779387,'nome'=>'Pago']]]);
 if($m==='GET'&&$path==='/formas-pagamentos')out(['data'=>[['id'=>1,'descricao'=>'C6 PIX']]]);
 if($m==='GET'&&$path==='/vendedores')out(['data'=>[['id'=>15596476923,'contato'=>['nome'=>'Larissa Cardozo']]]]);
-if($m==='GET'&&$path==='/pedidos/vendas'){$n=(int)($_GET['numero']??0);out(['data'=>$n===64000?[['id'=>8000,'numero'=>64000]]:[]]);}
-if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];if(!in_array($id,[8000,8001,8002],true))out(['error'=>['description'=>'nao existe']],404);
-  $sit=is_file("$w/bling/sit-$id")?(int)file_get_contents("$w/bling/sit-$id"):6;
+if($m==='GET'&&$path==='/pedidos/vendas'){
+  file_put_contents("$w/bling/qs-vendas.txt",($_SERVER['QUERY_STRING']??'')."\n",FILE_APPEND);   // Plano 278: a query CRUA, para provar a serialização
+  $nl=$_GET['numerosLojas']??null; if(is_array($nl))$nl=(string)($nl[0]??'');
+  if($nl!==null&&$nl!=='')out(['data'=>((string)$nl==='65105')?[['id'=>26999000001,'numero'=>65105,'situacao'=>['id'=>9]]]:[]]);
+  $n=(int)($_GET['numero']??0);out(['data'=>$n===64000?[['id'=>8000,'numero'=>64000]]:[]]);}
+if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];if(!in_array($id,[8000,8001,8002,26999000001],true))out(['error'=>['description'=>'nao existe']],404);
+  $sit=is_file("$w/bling/sit-$id")?(int)file_get_contents("$w/bling/sit-$id"):($id===26999000001?9:6);
   // Plano 275: detalhe COMPLETO (parcelas, transporte, loja, observações) — 8002 tem nota emitida
-  $nums=[8000=>64000,8001=>64999,8002=>64998];
+  // Plano 278: 26999000001 é a CÓPIA no Bling do pedido 65105 do site (numeroLoja preenchido, sem nota)
+  $nums=[8000=>64000,8001=>64999,8002=>64998,26999000001=>65105];
   out(['data'=>['id'=>$id,'numero'=>$nums[$id],'data'=>'2026-08-28','dataPrevista'=>'2026-09-05','contato'=>['id'=>777,'nome'=>'Maria Venda','numeroDocumento'=>'12345678901'],
-   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>$sit===779387?'Pago':'Em aberto'],'vendedor'=>['id'=>15596476923],
+   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>[779387=>'Pago',9=>'Atendido'][$sit]??'Em aberto'],'vendedor'=>['id'=>15596476923],
    'total'=>94.82,'totalProdutos'=>94.82,'outrasDespesas'=>0,'desconto'=>['valor'=>0,'unidade'=>'REAL'],'observacoes'=>'','observacoesInternas'=>'',
    'parcelas'=>[['dataVencimento'=>'2026-08-28','valor'=>94.82,'formaPagamento'=>['id'=>1]]],'loja'=>['id'=>203136992],
    'transporte'=>['fretePorConta'=>1,'frete'=>0,'contato'=>['nome'=>'Maria Venda'],'etiqueta'=>['endereco'=>'Rua B','numero'=>'5','municipio'=>'Osasco','uf'=>'SP','cep'=>'06000000','bairro'=>'Centro']],
+   'numeroLoja'=>$id===26999000001?'65105':null,
    'notaFiscal'=>$id===8002?['id'=>555]:null]]);}
 if($m==='PUT'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){file_put_contents("$w/bling/put-pedido-{$x[1]}.json",file_get_contents('php://input'));out(null,204);}
 if($m==='POST'&&preg_match('#^/pedidos/vendas/(\d+)/(gerar-nfe|gerar-nfce|estornar-estoque)$#',$path,$x)){
@@ -133,7 +148,15 @@ if($m==='GET'&&$path==='/pedido/72156')out(['numero'=>72156,'id_externo'=>null,'
   'valor_subtotal'=>'179.80','valor_envio'=>'19.90','valor_desconto'=>'0.55','valor_total'=>'199.15',
   'cupom_desconto'=>['codigo'=>'BEMVINDO','tipo'=>'porcentagem','valor'=>'10.00','descricao'=>'Boas-vindas'],'cliente_obs'=>'Entregar na portaria',
   'situacao'=>$sits[0]]);
-if($m==='PUT'&&$path==='/situacao/pedido/72156'){file_put_contents("$w/li/put-situacao-".time().".json",file_get_contents('php://input'));out(['ok'=>true]);}
+// Plano 278 — pedidos do SITE que também existem (ou não) no Bling. Shape magro de propósito:
+// o que se prova aqui é o bloco `bling` da ficha, não o parser da LI (já coberto pelo 72156).
+if($m==='GET'&&preg_match('#^/pedido/(65105|65106)$#',$path,$x))out(['numero'=>(int)$x[1],'data_criacao'=>'2026-09-10T09:00:00',
+  'cliente'=>['nome'=>'Cliente Site','email'=>'site@x.com','cpf'=>'12345678901'],
+  'endereco_entrega'=>['nome'=>'Cliente Site','cidade'=>'Osasco','estado'=>'SP'],
+  'envios'=>[['id'=>127982999,'forma_envio'=>['nome'=>'PAC'],'valor'=>'0.00','prazo'=>5]],
+  'itens'=>[['sku'=>'CAM-01','nome'=>'Camiseta','quantidade'=>'2.000','preco_venda'=>'89.90','preco_subtotal'=>'179.80']],
+  'valor_subtotal'=>'179.80','valor_envio'=>'0.00','valor_total'=>'179.80','situacao'=>$sits[0]]);
+if($m==='PUT'&&preg_match('#^/situacao/pedido/(\d+)$#',$path,$x)){file_put_contents("$w/li/put-situacao-{$x[1]}-".microtime(true).".json",file_get_contents('php://input'));out(['ok'=>true]);}
 if($m==='PUT'&&preg_match('#^/pedido_envio/(\d+)$#',$path,$x)){file_put_contents("$w/li/put-envio-{$x[1]}.json",file_get_contents('php://input'));out(['id'=>(int)$x[1],'objeto'=>'x']);}
 out(['error'=>'nao encontrado'],404);
 PHP
@@ -271,5 +294,47 @@ check 'resposta re-sincroniza o pedido' "$(jv "$J" "d['pedido']['numero']")" B64
 check 'pedido com nota -> 400'     "$(post '{"action":"editar","numero":"B64998","observacoes":"x","csrf":"csrf272"}')" 400
 check 'mensagem manda editar no Bling' "$(jv "$J" "d['message']")" "Pedido com nota fiscal: edite no Bling."
 check 'nenhum PUT no pedido com nota' "$([ -f "$W/bling/put-pedido-8002.json" ] && echo sim || echo nao)" nao
+
+echo "-- Plano 278: pedido do SITE com as ações do Bling (na CÓPIA de lá)"
+CNT0="$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM pedidos")"
+check 'ficha do site -> 200'          "$(get "$CLI?detalhe_pedido=65105")" 200
+check 'ficha traz a cópia no Bling'   "$(jv "$J" "d['detalhe']['bling']['id']")" 26999000001
+check 'cópia com número B<n>'         "$(jv "$J" "d['detalhe']['bling']['numero']")" B65105
+check 'cópia com situação do Bling'   "$(jv "$J" "d['detalhe']['bling']['situacao']")" Atendido
+check 'cópia sem nota -> nota null'   "$(jv "$J" "d['detalhe']['nota']")" None
+check 'canal continua site'           "$(jv "$J" "d['detalhe']['canal']")" site
+check 'numerosLojas[] SEM índice na query' "$(grep -cF 'numerosLojas%5B%5D=65105' "$W/bling/qs-vendas.txt")" 1
+check 'nenhuma query com índice'      "$(grep -cF 'numerosLojas%5B0%5D' "$W/bling/qs-vendas.txt" || true)" 0
+check 'site sem cópia -> 200'         "$(get "$CLI?detalhe_pedido=65106")" 200
+check 'site sem cópia: bling null'    "$(jv "$J" "d['detalhe']['bling']")" None
+check 'site sem cópia: a ficha da LI sai mesmo assim' "$(jv "$J" "d['detalhe']['entrega']['cidade']")" Osasco
+
+check 'membro no pedido do site -> 403' "$(post '{"action":"situacao","numero":"65105","situacao_id":6,"csrf":"csrf272"}' PAINELSID=membro272)" 403
+check 'situação no pedido do site -> 200' "$(post '{"action":"situacao","numero":"65105","situacao_id":6,"csrf":"csrf272"}')" 200
+check 'espelho aprendeu o bling_id da cópia' "$(sqlite3 "$W/clientes.sqlite" "SELECT bling_id FROM pedidos WHERE numero='65105'")" 26999000001
+check 'PATCH no id da cópia'          "$(grep -c '^PATCH /pedidos/vendas/26999000001/situacoes/6$' "$W/bling/log.txt")" 1
+check 'espelho NÃO foi regravado'     "$(jv "$J" "d['espelho_atualizado']")" False
+check 'resposta traz o bling_id'      "$(jv "$J" "d['bling_id']")" 26999000001
+# a linha do espelho é a do SITE ("65105", dona: a LI). Devolver o pedido do Bling faria a
+# tela sobrescrever a situação da LI pela do Bling na linha errada — por isso vem null.
+check 'resposta NÃO devolve pedido do Bling' "$(jv "$J" "d['pedido']")" None
+check 'NENHUMA linha B65105 nasceu'   "$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM pedidos WHERE numero='B65105'")" 0
+check 'COUNT(*) de pedidos não mudou' "$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM pedidos")" "$CNT0"
+check 'a linha do site continua do site' "$(sqlite3 "$W/clientes.sqlite" "SELECT origem FROM pedidos WHERE numero='65105'")" li
+
+check 'editar o pedido do site -> 200' "$(post '{"action":"editar","numero":"65105","desconto":"7,50","observacoes":"Trocar tamanho","csrf":"csrf272"}')" 200
+PS="$W/bling/put-pedido-26999000001.json"
+check 'PUT na cópia preserva numeroLoja' "$(jv "$PS" "d['numeroLoja']")" 65105
+check 'PUT com o desconto novo'       "$(jv "$PS" "str(float(d['desconto']['valor']))+'|'+d['desconto']['unidade']")" "7.5|REAL"
+check 'PUT com as observações novas'  "$(jv "$PS" "d['observacoes']")" "Trocar tamanho"
+check 'PUT NÃO contém total/id/numero' "$(jv "$PS" "('total' in d) or ('id' in d) or ('numero' in d)")" False
+check 'vendedor gera NF-e no site -> 200' "$(post '{"action":"nfe","numero":"65105","csrf":"csrf272"}' PAINELSID=vend272)" 200
+check 'POST da NF-e no id da cópia'   "$(grep -c '^POST /pedidos/vendas/26999000001/gerar-nfe$' "$W/bling/log.txt")" 1
+check 'li_situacao no MESMO pedido continua 200' "$(post '{"action":"li_situacao","numero":"65105","codigo":"pedido_enviado","csrf":"csrf272"}')" 200
+check 'PUT na LI, não no Bling'       "$(grep -c '^PUT /situacao/pedido/65105$' "$W/li/log.txt")" 1
+check 'COUNT(*) segue igual ao fim'   "$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM pedidos")" "$CNT0"
+check 'site sem cópia no Bling -> 404' "$(post '{"action":"nfe","numero":"65106","csrf":"csrf272"}')" 404
+check 'mensagem "ainda não chegou"'   "$(jv "$J" "d['message']")" "Este pedido ainda não chegou ao Bling."
+check 'bling_id do 65106 segue NULL'  "$(sqlite3 "$W/clientes.sqlite" "SELECT COALESCE(bling_id,'NULL') FROM pedidos WHERE numero='65106'")" NULL
 
 echo; if [ "$falhas" -eq 0 ]; then echo "PASS"; else echo "FALHAS: $falhas"; exit 1; fi
