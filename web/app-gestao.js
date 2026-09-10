@@ -695,6 +695,40 @@ async function fetchClientes() {
   drawClientesTable();
   // Plano 236: 1 chamada batch de "quem já chamou" pra página inteira — nunca 1 por linha.
   carregarStatusContato(CLI_ROWS.map((c) => c.cliente_id)).then((status) => { CLI_STATUS = status; drawClientesTable(); });
+  dispararReparoEnvio();   // Plano 276 — classifica balcão × link em segundo plano
+}
+
+/* Plano 276 — a fila de "envio desconhecido" (linhas gravadas pelo webhook magro, que não
+   traz `transporte`) é esvaziada AQUI, pela própria tela: sem cron e sem job no Mac, quem
+   paga os GETs do Bling é quem abriu "Vendas OFF" e quer o número certo.
+   UMA vez por carregamento de página (`ENVIO_REPARO_DISPARADO`), em até 8 rodadas curtas —
+   o backend tem lock e orçamento de tempo próprios (clientes_db_reparar_envio). Só para
+   quem já pode agir no Bling (PODE_ACOES_BLING): mídia/anúncios não dispara escrita.
+   `em_andamento` = outra aba está na fila; para e deixa com ela. */
+let ENVIO_REPARO_DISPARADO = false;
+async function dispararReparoEnvio() {
+  if (ENVIO_REPARO_DISPARADO || CLI_CANAL !== 'off' || !PODE_ACOES_BLING) return;
+  ENVIO_REPARO_DISPARADO = true;
+  const diz = (t) => { const el = $('cli-envio-status'); if (el) el.textContent = t; };
+  diz('classificando pedidos…');
+  let feitos = 0;
+  for (let rodada = 0; rodada < 8; rodada++) {
+    let j = null;
+    try {
+      const r = await fetch('api/pedido_acoes.php', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'reparar_envio', csrf: window.__CSRF }),
+      });
+      j = await r.json();
+    } catch (_) { j = null; }
+    if (!j || j.ok === false || j.em_andamento) break;
+    feitos += Number(j.feitos || 0);
+    const restantes = Number(j.restantes || 0);
+    if (restantes <= 0) break;
+    diz(`classificando pedidos… ${restantes} restantes`);
+  }
+  diz('');
+  if (feitos > 0) fetchClientes();   // a lista da tela foi montada com o dado velho
 }
 
 // Busca (e cacheia) os pedidos+itens de UM cliente — só quando o vendedor abre a linha.
@@ -799,6 +833,7 @@ function renderClientes() {
       <div id="cli-vendedor-row" class="flex flex-wrap gap-1.5 mb-2 hidden"></div>
       <div id="cli-letras" class="flex flex-wrap gap-1 mb-2"></div>
       <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
+      <span id="cli-envio-status" class="text-[11px] text-slate-500"></span>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
       <div id="cli-local-chip" class="mb-2"></div>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
@@ -896,22 +931,26 @@ function pintaCliFiltros() {
   if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
   // Plano 253: a legenda diz sempre em qual canal a lista está — são exclusivos.
-  if (CLI_CANAL === 'off')  partes.push('<b>Vendas OFF</b> = só quem comprou na loja física (Bling)' + (CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : '') + legendaTipo(CLI_OFF_TIPO));
-  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = só quem comprou pelo site (Loja Integrada) · ligue <b>Vendas OFF</b> para ver só a loja física');
+  // Plano 276: dentro de OFF, a legenda diz QUAL recorte está na tela — Geral, balcão ou
+  // link de pagamento — porque a regra ("houve envio?") não é óbvia olhando a lista.
+  if (CLI_CANAL === 'off') {
+    const porVend = CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : '';
+    const rot = CLI_OFF_TIPO === 'fisica' ? '<b>Vendas OFF</b> = só quem comprou na loja física, fechadas no balcão'
+              : CLI_OFF_TIPO === 'link'   ? '<b>Vendas OFF</b> = só quem comprou com algum vendedor, fechadas por link de pagamento'
+              : '<b>Vendas OFF</b> = Geral';
+    partes.push(rot + porVend);
+  }
+  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = só quem comprou pelo site (Loja Integrada) · ligue <b>Vendas OFF</b> para ver balcão e link de pagamento');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
 }
 
-/* Plano 272 — o recorte por local é por FORMA DE PAGAMENTO, e pedido sem forma registrada
-   cai em "Loja física". Dito na tela de propósito: só o payload completo do Bling traz
-   `parcelas`, então linha gravada pelo webhook magro fica sem forma até a autocura passar —
-   e um número que não bate sem explicação é pior que a explicação. */
-function legendaTipo(tipo) {
-  if (tipo === 'link')   return ', fechadas por <b>link de pagamento</b>';
-  if (tipo === 'fisica') return ', fechadas no <b>balcão</b> (pedido sem forma registrada entra aqui)';
-  return '';
-}
+/* Plano 276 — o recorte por local NÃO é mais só a forma de pagamento (plano 272): é
+   EVIDÊNCIA DE ENVIO no detalhe do Bling (volumes com serviço/rastreio, transportadora ou
+   frete > 0) OU forma "… Link de Pagamento …". Sem nenhuma das duas = balcão. O critério
+   mora inteiro no backend (api/clientes.php + bling_pedido_envio()); esta tela só rotula.
+   `legendaTipo()` do 272 morreu: a legenda agora é uma frase só, montada em pintaCliFiltros(). */
 
 // Plano 236 — chip do canal (mesmo idioma visual/pintura de pintaCliFiltros).
 function pintaCliCanal() {
