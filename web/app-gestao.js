@@ -1324,6 +1324,8 @@ function sitColor(situacao, cancelado) {
   if (cancelado) return C.red;
   const s = String(situacao || '').toLowerCase();
   if (s.includes('ancelad')) return C.red;
+  // Plano 273 — Troca/devolução/estorno em âmbar; o predicado de pago não muda.
+  if (['troca', 'devolu', 'estorn'].some((trecho) => s.includes(trecho))) return C.amber;
   if (s.includes('agamento')) return C.amber;   // "Aguardando pagamento", "Pagamento devolvido/em análise"
   return C.green;                                // o que sobra é o conjunto que o painel conta como pago
 }
@@ -1358,11 +1360,13 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
      · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}${
      VER_RECEITA ? ` · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}` : ''}</p>`;
   const rows = pedidos.map((p) => {
+    // Plano 273 — venda de balcão sem vendedor mostra apenas OFF.
+    const vendedor = String(p.vendedor || '').trim();
     const aberto = String(pedAberto) === String(p.numero);
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
       <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i> ${esc(p.numero)}</td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
-      <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}${p.origem === 'bling' ? ' ' + gesTag('OFF · ' + vendCurto(p.vendedor || '—'), C.violet) : ''}</td>
+      <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}${p.origem === 'bling' ? ' ' + gesTag(vendedor ? 'OFF · ' + vendCurto(vendedor) : 'OFF', C.violet) : ''}</td>
       ${VER_RECEITA ? `<td class="py-1.5 text-slate-300 tnum whitespace-nowrap">${brl(p.valor_total)}</td>` : ''}</tr>`;
     if (!aberto) return main;
     return main + `<tr class="bg-ink-800/40"><td colspan="${VER_RECEITA ? 4 : 3}" class="px-3 pb-2 pt-1">${itensDoPedidoHtml(p)}</td></tr>`;

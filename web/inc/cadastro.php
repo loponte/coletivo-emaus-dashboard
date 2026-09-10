@@ -124,14 +124,31 @@ function cadastro_ref(bool $forcar = false): array {
               bling_get('/vendedores', ['situacaoContato'=>'A'], 10) ?? []),
     fn($v) => $v['id'] > 0 && $v['nome'] !== '')));   // situacaoContato conferido na spec OpenAPI (28/08/2026)
   $formas = bling_cache_lembrar('formas', $ttl, fn() => array_map(fn($r) => ['id'=>(int)$r['id'],'descricao'=>(string)($r['descricao'] ?? '')], bling_get('/formas-pagamentos', ['situacao'=>1], 10) ?? []));
-  $situacoes = bling_cache_lembrar('situacoes', $ttl, function () {
+  $situacoes = _cad_situacoes($ttl);   // Plano 273 — cache compartilhado com os pedidos.
+  return ['vendedores'=>$vendedores, 'formas'=>$formas, 'situacoes'=>$situacoes,
+          'loja_id'=>(int)($GLOBALS['CFG']['BLING_LOJA_ID'] ?? 0)];
+}
+
+/* Plano 273 — uma única carga/cache para Cadastro, webhook e reparo dos pedidos. */
+function _cad_situacoes(int $ttl = 21600): array {
+  return bling_cache_lembrar('situacoes', $ttl, function () {
     $mods = bling_get('/situacoes/modulos', [], 10) ?? [];
     $mid = 0; foreach ($mods as $m) if (strcasecmp((string)($m['nome'] ?? $m['descricao'] ?? ''), 'Vendas') === 0) { $mid = (int)$m['id']; break; }
     if (!$mid) return [];
     return array_map(fn($r) => ['id'=>(int)$r['id'],'nome'=>(string)($r['nome'] ?? $r['descricao'] ?? '')], bling_get("/situacoes/modulos/$mid", [], 10) ?? []);
   });
-  return ['vendedores'=>$vendedores, 'formas'=>$formas, 'situacoes'=>$situacoes,
-          'loja_id'=>(int)($GLOBALS['CFG']['BLING_LOJA_ID'] ?? 0)];
+}
+
+/* Plano 273 — indisponibilidade do Bling com cache frio mantém o fallback do pedido. */
+function bling_situacoes_nomes(): array {
+  try {
+    $mapa = [];
+    foreach (_cad_situacoes() as $s) {
+      $id = (int)($s['id'] ?? 0); $nome = trim((string)($s['nome'] ?? ''));
+      if ($id > 0 && $nome !== '') $mapa[$id] = $nome;
+    }
+    return $mapa;
+  } catch (Throwable $e) { return []; }
 }
 
 function cadastro_buscar_produtos(string $q): array {

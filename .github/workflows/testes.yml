@@ -43,7 +43,7 @@ jobs:
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Rodar os 22 testes (uv run, um a um, sem parar no primeiro erro)
+      - name: Rodar os 23 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
         run: |
           set -euo pipefail
@@ -63,8 +63,10 @@ jobs:
           # tem de varrer venda de balcão sem vendedor atribuído).
           # 21 -> 22 no Plano 269 (test_ga4_sessoes.py, sessões/usuários por página e
           # compatibilidade com o RAW antigo que só traz views).
-          if [ "$count" -ne 22 ]; then
-            echo "::error::esperava exatamente 22 arquivos de teste (test_*.py), achou $count"
+          # 22 -> 23 no Plano 273 (test_bling_situacao_nome.py, situação customizada do
+          # Bling resolvida pelo catálogo de Vendas, com cache inclusive de falha).
+          if [ "$count" -ne 23 ]; then
+            echo "::error::esperava exatamente 23 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 

@@ -591,6 +591,31 @@ _BLING_SITUACOES = {6: "Em aberto", 9: "Atendido", 12: "Cancelado", 15: "Em anda
                     779387: "Pago"}
 
 
+# Plano 273 — None significa não tentado; {} também guarda uma tentativa que falhou.
+_SITUACOES_BLING_CACHE: dict[int, str] | None = None
+
+
+def _situacoes_do_bling() -> dict[int, str]:
+    global _SITUACOES_BLING_CACHE
+    if _SITUACOES_BLING_CACHE is not None:
+        return _SITUACOES_BLING_CACHE
+    _SITUACOES_BLING_CACHE = {}
+    try:
+        import bling_api
+        mods = bling_api.get('/situacoes/modulos').get('data') or []
+        mid = next((int(m['id']) for m in mods
+                    if str(m.get('nome') or m.get('descricao') or '').casefold() == 'vendas'), 0)
+        if mid:
+            rows = bling_api.get(f'/situacoes/modulos/{mid}').get('data') or []
+            _SITUACOES_BLING_CACHE = {
+                int(r['id']): str(r.get('nome') or r.get('descricao') or '').strip()
+                for r in rows if int(r.get('id') or 0) > 0
+                and str(r.get('nome') or r.get('descricao') or '').strip()}
+    except Exception:
+        _SITUACOES_BLING_CACHE = {}
+    return _SITUACOES_BLING_CACHE
+
+
 def _bling_situacao_nome(situacao) -> str | None:
     if not isinstance(situacao, dict):
         return str(situacao) if situacao not in (None, "") else None
@@ -599,7 +624,10 @@ def _bling_situacao_nome(situacao) -> str | None:
         return valor
     sid = situacao.get("id")
     if sid is not None:
-        return _BLING_SITUACOES.get(int(sid), f"Bling #{int(sid)}")
+        sid = int(sid)
+        if sid in _BLING_SITUACOES:
+            return _BLING_SITUACOES[sid]
+        return _situacoes_do_bling().get(sid, f"Bling #{sid}")
     return None
 
 
