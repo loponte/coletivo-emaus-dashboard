@@ -44,6 +44,13 @@ session_write_close();
 $pdo = clientes_db();
 if (!$pdo) { echo json_encode(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado']); exit; }
 
+/* Plano 273 — reparo no máximo uma vez por hora, após liberar a sessão.
+   O marcador não vazio também registra a execução que não alterou nenhuma linha. */
+require_once __DIR__ . '/../inc/bling_client.php';
+bling_cache_lembrar('situacoes_reparo', 3600, function () use ($pdo) {
+  return ['n' => clientes_db_reparar_situacoes($pdo)];
+});
+
 /* Plano 232 — "Vendas OFF": canal é dimensão INDEPENDENTE de `publico`. `origem='bling'` é
    como o banco distingue venda de loja física (vendedor lança no Bling) de venda do site
    (LI) — ver web/inc/clientes_db.php, upsert Bling. Whitelist -> seguro interpolar direto no

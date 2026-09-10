@@ -185,6 +185,10 @@ file_put_contents("$W/bling/router.php", '<?php
   if (preg_match("#^/pedidos/vendas/(\d+)$#", parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH), $m) && $m[1] === "26653706165") {
     exit(json_encode(["data" => ' . var_export(detalhe(64709, 26653706165, $LUCAS), true) . ']));
   }
+  // Plano 273 — catálogo sintético de Vendas com uma situação customizada.
+  $path = parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);
+  if ($path === "/situacoes/modulos") exit(json_encode(["data" => [["id"=>98310,"nome"=>"Vendas"]]]));
+  if ($path === "/situacoes/modulos/98310") exit(json_encode(["data" => [["id"=>778862,"nome"=>"Troca"]]]));
   http_response_code(404); exit("{}");');
 // clientes.sqlite com o schema de produção de antes do plano (a migração roda no webhook).
 $cli = new PDO("sqlite:$W/clientes.sqlite");
@@ -241,6 +245,28 @@ $antes = (int)db()->query("SELECT COUNT(*) FROM audit")->fetchColumn();
 [$code, $out] = hook($port, ['event' => 'virtual_stock.updated', 'data' => ['id' => 26787584312, 'estoque' => 3]], $secret);
 check('e2e: virtual_stock.updated -> 200 skip', [$code, $out['skip'] ?? null], [200, 'virtual_stock.updated']);
 check('e2e: virtual_stock.updated sem linha de audit', (int)db()->query("SELECT COUNT(*) FROM audit")->fetchColumn(), $antes);
+// Plano 273 — resolução real via HTTP, reparo das linhas antigas e fallback preservado.
+[$code, $out] = hook($port, $env('order.created', magro(65087, 888, 65087,
+  ['situacao' => ['id' => 778862, 'valor' => 1]])), $secret);
+check('273 (a): customizada gravada como Troca', [$code,
+  $cli->query("SELECT situacao FROM pedidos WHERE numero='B65087'")->fetchColumn()], [200, 'Troca']);
+$cli->exec("UPDATE pedidos SET situacao='Bling #778862' WHERE numero='B65087'");
+check('273 (b): reparo devolve 1', clientes_db_reparar_situacoes($cli), 1);
+check('273 (b): linha reparada como Troca',
+  $cli->query("SELECT situacao FROM pedidos WHERE numero='B65087'")->fetchColumn(), 'Troca');
+check('273: reparo auditado uma vez', (int)db()->query("SELECT COUNT(*) FROM audit WHERE action='situacoes_reparadas' AND detail='n=1'")->fetchColumn(), 1);
+check('273: reparo idempotente', clientes_db_reparar_situacoes($cli), 0);
+[$code, $out] = hook($port, $env('order.created', magro(65088, 888, 65088,
+  ['situacao' => ['id' => 123, 'valor' => 1]])), $secret);
+check('273 (c): desconhecida mantém fallback', [$code,
+  $cli->query("SELECT situacao FROM pedidos WHERE numero='B65088'")->fetchColumn()], [200, 'Bling #123']);
+check('273: reparo preserva id desconhecido', clientes_db_reparar_situacoes($cli), 0);
+// Cache frio e exceção de rede não podem impedir o pedido de ser gravado.
+db()->exec("DELETE FROM bling_cache WHERE chave='situacoes'");
+$GLOBALS['BLING_GET_STUB'] = function () { throw new RuntimeException('rede indisponível (Plano 273)'); };
+check('273: cache frio com falha retorna mapa vazio', bling_situacoes_nomes(), []);
+check('273: cache frio com falha mantém fallback', _bling_situacao_nome(['id'=>123]), 'Bling #123');
+unset($GLOBALS['BLING_GET_STUB']);
 $cli = null;
 
 if ($falhas) { echo "\n$falhas CHECK(S) FALHARAM\n"; exit(1); }

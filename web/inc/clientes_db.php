@@ -828,8 +828,31 @@ function _bling_situacao_nome($situacao): ?string {
   $id = $situacao['id'] ?? null;
   $valor = $situacao['valor'] ?? $situacao['nome'] ?? null;
   if (is_string($valor) && $valor !== '' && !ctype_digit($valor)) return $valor;  // texto de verdade
-  if ($id !== null) return $MAPA[(int)$id] ?? ('Bling #' . (int)$id);
+  if ($id !== null) {
+    if (isset($MAPA[(int)$id])) return $MAPA[(int)$id];
+    /* Plano 273 — mesmo carregamento tardio de bling_forma_nome(), sem rede para ids fixos. */
+    if (!function_exists('bling_situacoes_nomes')) require_once __DIR__ . '/cadastro.php';
+    $nomes = bling_situacoes_nomes();
+    return $nomes[(int)$id] ?? ('Bling #' . (int)$id);
+  }
   return null;
+}
+
+/* Plano 273 — corrige somente os nomes provisórios, sem alterar a regra de receita. */
+function clientes_db_reparar_situacoes(PDO $pdo): int {
+  $st = $pdo->query("SELECT DISTINCT situacao FROM pedidos WHERE situacao LIKE 'Bling #%'");
+  $velhos = $st->fetchAll(PDO::FETCH_COLUMN); $st->closeCursor();
+  if (!$velhos) return 0;
+  if (!function_exists('bling_situacoes_nomes')) require_once __DIR__ . '/cadastro.php';
+  $nomes = bling_situacoes_nomes(); $n = 0;
+  $update = $pdo->prepare('UPDATE pedidos SET situacao=:nome WHERE situacao=:velho');
+  foreach ($velhos as $velho) {
+    if (!preg_match('/^Bling #(\d+)$/', $velho, $m) || !isset($nomes[(int)$m[1]])) continue;
+    $update->execute([':nome' => $nomes[(int)$m[1]], ':velho' => $velho]);
+    $n += $update->rowCount();
+  }
+  if ($n > 0) audit('situacoes_reparadas', null, "n=$n");
+  return $n;
 }
 
 /* Casa por CPF/CNPJ primeiro, depois por e-mail (Plano 232, decisão 1) — NUNCA
