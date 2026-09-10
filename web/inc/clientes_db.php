@@ -221,10 +221,12 @@ function _migrar_banco(PDO $pdo): array {
   $comVendedor = _pedidos_tem_vendedor($pdo);      // Plano 232
   $numeroTexto = _pedidos_numero_e_texto($pdo);    // Plano 232 — precisa vir DEPOIS de _pedidos_tem_vendedor
   $comBling = _pedidos_tem_bling_cols($pdo);       // Plano 244 — precisa vir DEPOIS de _pedidos_numero_e_texto
+  $comEnvio = _pedidos_tem_envio($pdo);            // Plano 276 — depois de _pedidos_tem_bling_cols
   _normaliza_fuso_pedidos($pdo);
   return ['itens_preco' => $comPreco, 'pedidos_webhook_em' => $comWebhookEm,
           'pedidos_indice_geo' => $comIndiceGeo, 'pedidos_vendedor' => $comVendedor,
-          'pedidos_numero_texto' => $numeroTexto, 'pedidos_bling_cols' => $comBling];
+          'pedidos_numero_texto' => $numeroTexto, 'pedidos_bling_cols' => $comBling,
+          'pedidos_envio' => $comEnvio];
 }
 
 /* Garante as colunas de preço em `pedido_itens` e diz se estão disponíveis (Plano 153).
@@ -390,6 +392,30 @@ function _pedidos_tem_bling_cols(PDO $pdo): bool {
                          AND NOT EXISTS (SELECT 1 FROM pedido_itens i WHERE i.pedido_numero = pedidos.numero)");
       if ($n && function_exists('audit')) audit('bling_pendentes_marcados', null, "linhas=$n (esqueletos do webhook magro)");
     }
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
+/* Garante a coluna `envio` em `pedidos` (Plano 276).
+ *   NULL = desconhecido (a linha nunca viu o `transporte` do detalhe — webhook magro,
+ *          ou linha gravada antes desta entrega). É a FILA de clientes_db_reparar_envio().
+ *   0    = detalhe visto e SEM nenhuma evidência de transporte  -> venda de balcão.
+ *   1    = detalhe visto COM evidência de transporte            -> venda por link de pagamento.
+ * NULL de propósito, e não DEFAULT 0: assumir "balcão" para toda linha velha seria inventar
+ * um número que o operador não tem como conferir. Mesmo padrão de cache/falha das irmãs
+ * acima — falha de ALTER devolve false e o INSERT segue sem a coluna, nunca derruba o
+ * webhook. Espelho em collector/clientes_db.py::_COLUNAS_NOVAS. */
+function _pedidos_tem_envio(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info(pedidos)") as $c) $cols[] = $c['name'];
+    if (!$cols) return $cache[$k] = false;
+    if (!in_array('envio', $cols, true)) $pdo->exec("ALTER TABLE pedidos ADD COLUMN envio INTEGER");
     return $cache[$k] = true;
   } catch (Throwable $e) {
     return $cache[$k] = false;
@@ -838,6 +864,38 @@ function _bling_situacao_nome($situacao): ?string {
   return null;
 }
 
+/* Plano 276 — EVIDÊNCIA DE ENVIO num pedido de venda do Bling (shape de
+ * GET /pedidos/vendas/{id}). Função PURA: não toca banco nem rede.
+ *
+ * Devolve 1 (houve envio), 0 (não houve) ou null (não dá para saber: o payload nem traz a
+ * chave `transporte` — é o webhook magro).
+ *
+ * Por que isto existe: dentro de "Vendas OFF", quem separa a venda de BALCÃO da venda por
+ * LINK DE PAGAMENTO não é só a forma de pagamento (plano 272) — é o envio. Pedido atendido
+ * sem correio/etiqueta/rastreio = balcão; com correio = o cliente comprou "online" com um
+ * vendedor (WhatsApp, e-mail, Instagram) e a peça foi despachada.
+ *
+ * Fatos conferidos ao vivo na API do Bling em 10/09/2026, com o veredito do operador:
+ *   65018/65021 Consumidor Final — fretePorConta 9, frete 0, volumes []          -> balcão (0)
+ *   65022 Fábio                  — fretePorConta 0, frete 0, volumes []          -> balcão (0)
+ *   65011/65077 Joel, Abinael    — volumes [{servico:'PAC…', codigoRastreamento}] -> link  (1)
+ *   65074 Natália                — frete 10.94, volumes []                        -> link  (1)
+ * `fretePorConta` SOZINHO não decide nada: o Fábio tem 0 e é balcão, o Consumidor Final
+ * tem 9 e também é balcão. Por isso as três evidências abaixo — e só elas.
+ * "Pediu e saiu no mesmo dia" NÃO entra: `dataSaida` = `data` em TODOS os pedidos
+ * conferidos (o Bling preenche a saída no ato), logo não separa nada. */
+function bling_pedido_envio(array $p): ?int {
+  if (!array_key_exists('transporte', $p) || !is_array($p['transporte'])) return null;
+  $tr = $p['transporte'];
+  foreach ((array)($tr['volumes'] ?? []) as $v) {
+    if (!is_array($v)) continue;
+    if (trim((string)($v['servico'] ?? '')) !== '' || trim((string)($v['codigoRastreamento'] ?? '')) !== '') return 1;
+  }
+  if ((int)($tr['contato']['id'] ?? 0) > 0) return 1;        // transportadora escolhida
+  if ((float)($tr['frete'] ?? 0) > 0) return 1;              // frete cobrado = despacho
+  return 0;
+}
+
 /* Plano 273 — corrige somente os nomes provisórios, sem alterar a regra de receita. */
 function clientes_db_reparar_situacoes(PDO $pdo): int {
   $st = $pdo->query("SELECT DISTINCT situacao FROM pedidos WHERE situacao LIKE 'Bling #%'");
@@ -993,7 +1051,13 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
         if ($fid > 0 && function_exists('bling_forma_nome')) $formaNome = bling_forma_nome($fid);
       }
 
-      $vals = [$numero, $clienteId, $dataCriacao, $situTexto, $cancelado, $p['total'] ?? null, $vendedorNome, $formaNome];
+      /* Plano 276 — evidência de envio (balcão × link de pagamento). Só o payload COMPLETO
+         traz `transporte`, então o magro grava NULL e a linha fica na fila de
+         clientes_db_reparar_envio(); por isso é COALESCE no UPDATE, mesmo motivo da forma:
+         um `updated` magro posterior não apaga o que o detalhe já ensinou. */
+      $envio = bling_pedido_envio($p);
+
+      $vals = [$numero, $clienteId, $dataCriacao, $situTexto, $cancelado, $p['total'] ?? null, $vendedorNome, $formaNome, $envio];
       if ($comBling) {
         /* bling_id: COALESCE — um `updated` sem id (não deveria, mas a doc não jura) não
            apaga o que já se sabe. detalhe_ok: MAX — depois que a linha ficou completa, um
@@ -1003,13 +1067,14 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
         $vals[] = $completo ? 1 : 0;
         $pdo->prepare("
           INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
-            valor_total, vendedor, forma_pagamento, origem, updated_at, bling_id, detalhe_ok)
-          VALUES (?,?,?,?,?,?,?,?, 'bling', datetime('now'), ?, ?)
+            valor_total, vendedor, forma_pagamento, envio, origem, updated_at, bling_id, detalhe_ok)
+          VALUES (?,?,?,?,?,?,?,?,?, 'bling', datetime('now'), ?, ?)
           ON CONFLICT(numero) DO UPDATE SET
             cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
             situacao=excluded.situacao, cancelado=excluded.cancelado,
             valor_total=excluded.valor_total, vendedor=excluded.vendedor,
             forma_pagamento=COALESCE(excluded.forma_pagamento, forma_pagamento),
+            envio=COALESCE(excluded.envio, envio),
             origem='bling', updated_at=datetime('now'),
             bling_id=COALESCE(excluded.bling_id, bling_id),
             detalhe_ok=MAX(detalhe_ok, excluded.detalhe_ok)
@@ -1017,13 +1082,14 @@ function clientes_db_upsert_bling_lote(PDO $pdo, array $pedidos): array {
       } else {
         $pdo->prepare("
           INSERT INTO pedidos (numero, cliente_id, data_criacao, situacao, cancelado,
-            valor_total, vendedor, forma_pagamento, origem, updated_at)
-          VALUES (?,?,?,?,?,?,?,?, 'bling', datetime('now'))
+            valor_total, vendedor, forma_pagamento, envio, origem, updated_at)
+          VALUES (?,?,?,?,?,?,?,?,?, 'bling', datetime('now'))
           ON CONFLICT(numero) DO UPDATE SET
             cliente_id=excluded.cliente_id, data_criacao=excluded.data_criacao,
             situacao=excluded.situacao, cancelado=excluded.cancelado,
             valor_total=excluded.valor_total, vendedor=excluded.vendedor,
             forma_pagamento=COALESCE(excluded.forma_pagamento, forma_pagamento),
+            envio=COALESCE(excluded.envio, envio),
             origem='bling', updated_at=datetime('now')
         ")->execute($vals);
       }
@@ -1137,4 +1203,72 @@ function clientes_db_bling_curar_pendentes(PDO $pdo, int $max = 2): array {
     $curados++;
   }
   return ['curados' => $curados, 'falhou' => 0];
+}
+
+/* Plano 276 — REPARO DE ENVIO: preenche `pedidos.envio` das linhas que ainda não sabem
+ * (NULL), buscando o detalhe no Bling. É a mesma ideia da autocura acima, com outra fila:
+ * lá a pergunta é "esta linha tem itens?", aqui é "esta linha viu o `transporte`?".
+ *
+ * Sem cron e sem job no Mac: quem dispara é a própria tela de Clientes & Vendas quando o
+ * operador liga "Vendas OFF" (web/app-gestao.js), em rodadas de $orcamentoS segundos.
+ *
+ * Lock de 90 s em `bling_cache` (banco do painel, o mesmo de bling_cache_lembrar): duas abas
+ * abertas — ou o laço da própria tela chamando de novo antes da rodada anterior acabar —
+ * gastariam a cota de 3 req/s do Bling duas vezes na mesma fila. Quem chega com o lock
+ * quente recebe `em_andamento` e não faz nada. Liberado no fim, inclusive em exceção.
+ *
+ * 404 = o pedido sumiu do Bling: grava envio=0 e sai da fila; senão ele voltaria primeiro em
+ * TODA rodada (ORDER BY data_criacao DESC) e bloquearia a fila para sempre. Qualquer outra
+ * falha (token, 5xx, rede) para o laço: o Bling não está respondendo agora e insistir só
+ * queima o orçamento. */
+function clientes_db_reparar_envio(PDO $pdo, int $orcamentoS = 20): array {
+  require_once __DIR__ . '/bling_client.php';
+  $mig = _migrar_banco($pdo);
+  if (!$mig['pedidos_envio'] || !$mig['pedidos_bling_cols']) return ['ok' => true, 'feitos' => 0, 'restantes' => 0];
+
+  $inicio = time();
+  $painel = function_exists('db') ? db() : null;
+  $lerLock = function () use ($painel): int {
+    if (!$painel) return 0;
+    $st = $painel->prepare('SELECT json FROM bling_cache WHERE chave=?');
+    $st->execute(['envio_reparo_lock']);
+    $j = $st->fetchColumn(); $st->closeCursor();   // cursor aberto = read-txn presa (Plano 256)
+    $d = json_decode((string)$j, true);
+    return is_array($d) ? (int)($d['ate'] ?? 0) : 0;
+  };
+  $gravarLock = function (int $ate) use ($painel): void {
+    if (!$painel) return;
+    $painel->prepare('INSERT INTO bling_cache(chave,json,atualizado_em) VALUES(?,?,?)
+      ON CONFLICT(chave) DO UPDATE SET json=excluded.json,atualizado_em=excluded.atualizado_em')
+      ->execute(['envio_reparo_lock', json_encode(['ate' => $ate]), time()]);
+  };
+  if ($lerLock() > $inicio) return ['ok' => true, 'em_andamento' => true];
+  $gravarLock($inicio + 90);
+
+  $pendentes = "SELECT %s FROM pedidos WHERE origem = 'bling' AND envio IS NULL
+                  AND cancelado = 0 AND bling_id IS NOT NULL";
+  $feitos = 0;
+  try {
+    $rows = $pdo->query(sprintf($pendentes, 'numero, bling_id') . ' ORDER BY data_criacao DESC LIMIT 80')->fetchAll();
+    foreach ($rows as $r) {
+      if (time() >= $inicio + $orcamentoS) break;
+      $d = bling_pedido_detalhe((int)$r['bling_id']);
+      if ($d === null) {
+        if (bling_ultimo_status() !== 404) break;   // Bling fora: a próxima rodada tenta
+        $pdo->prepare('UPDATE pedidos SET envio = 0 WHERE numero = ?')->execute([$r['numero']]);
+        $feitos++;
+        continue;
+      }
+      // O upsert grava envio, forma de pagamento, situação e itens de uma vez só.
+      clientes_db_upsert_bling_lote($pdo, [bling_resolver_vendedor($d)]);
+      $feitos++;
+    }
+    $restantes = (int) $pdo->query(sprintf($pendentes, 'COUNT(*)'))->fetchColumn();
+  } catch (Throwable $e) {
+    $gravarLock(0);
+    throw $e;
+  }
+  $gravarLock(0);
+  if ($feitos > 0 && function_exists('audit')) audit('envio_reparado', null, "feitos=$feitos restantes=$restantes");
+  return ['ok' => true, 'feitos' => $feitos, 'restantes' => $restantes];
 }

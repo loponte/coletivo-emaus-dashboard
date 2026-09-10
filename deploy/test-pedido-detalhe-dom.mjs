@@ -7,7 +7,10 @@
      4. texto da API é escapado (nome com <script> vira &lt;script&gt;);
      5. o estado inicial + aviso quando a ficha ainda não chegou / falhou;
      6. a barra da Loja Integrada só existe para pedido do site com papel de ação, com o
-        envio_id do detalhe no data-envio-id; o botão Editar do Bling trava com nota emitida. */
+        envio_id do detalhe no data-envio-id; o botão Editar do Bling trava com nota emitida;
+     7. Plano 278 — o pedido do SITE usa o MESMO botão "Editar pedido": travado enquanto a
+        ficha não chegou, travado sem a cópia no Bling ("ainda não chegou"), travado com nota
+        na cópia, e SOLTO com d.bling.id sem nota; a ficha mostra "No Bling". */
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -116,7 +119,37 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   dB.nota = null;
   assert.doesNotMatch(c.pedidoEditarBtnHtml(pB), /disabled title=/);   // `disabled:opacity-50` é classe Tailwind, não o atributo
   assert.match(c.pedidoEditarBtnHtml({ numero: 'B1', origem: 'bling' }), /disabled title="Aguardando/);
-  assert.equal(c.pedidoEditarBtnHtml({ numero: '1', origem: 'seed' }), '');
+  // Plano 278: pedido do site sem ficha NÃO sai mais vazio — sai travado "Aguardando".
+  assert.match(c.pedidoEditarBtnHtml({ numero: '1', origem: 'seed' }), /disabled title="Aguardando/);
+  // sem papel de ação continua vazio nos dois canais
+  const cSem = contexto(true, false);
+  assert.equal(cSem.pedidoEditarBtnHtml(pB), '');
+  assert.equal(cSem.pedidoEditarBtnHtml({ numero: '65105', origem: 'li' }), '');
+}
+
+// 7 — Plano 278: pedido do SITE editável pela cópia no Bling
+{
+  const c = contexto(true);
+  const pS = { numero: '65105', origem: 'li', itens: [] };
+  assert.match(c.pedidoEditarBtnHtml(pS), /disabled title="Aguardando/, 'sem ficha: travado');
+
+  const dS = detalheSite(true);
+  dS.numero = '65105'; dS.bling = null;
+  c.__PED_DET.set('65105', dS);
+  assert.match(c.pedidoEditarBtnHtml(pS), /disabled title="Este pedido ainda não chegou ao Bling\."/, 'sem cópia no Bling: travado');
+  const semCopia = c.pedidoDetalheHtml(pS, 'X');
+  assert.doesNotMatch(semCopia, /shrink-0">No Bling<\/span>/, 'sem cópia, a linha "No Bling" some');
+
+  dS.bling = { id: 26999000001, numero: 'B65105', situacao: 'Atendido', nota: null, vendedor_id: 15596476923 };
+  assert.doesNotMatch(c.pedidoEditarBtnHtml(pS), /disabled title=/, 'com d.bling.id e sem nota: SOLTO');
+  const comCopia = c.pedidoDetalheHtml(pS, 'X');
+  assert.match(comCopia, /shrink-0">No Bling<\/span>/, 'linha "No Bling" na ficha');
+  assert.match(comCopia, /B65105 · Atendido/, 'número e situação da cópia');
+  assert.doesNotMatch(comCopia, /data-ped-sec="Nota fiscal"/, 'cópia sem nota: seção some');
+
+  dS.bling.nota = { id: 555 }; dS.nota = { id: 555 };
+  assert.match(c.pedidoEditarBtnHtml(pS), /disabled title="Pedido com nota fiscal emitida/, 'nota na cópia trava');
+  assert.match(c.pedidoDetalheHtml(pS, 'X'), /data-ped-sec="Nota fiscal"/, 'nota da cópia aparece na ficha do site');
 }
 
 console.log('test-pedido-detalhe-dom: TODOS OS CHECKS PASSARAM');

@@ -695,6 +695,40 @@ async function fetchClientes() {
   drawClientesTable();
   // Plano 236: 1 chamada batch de "quem já chamou" pra página inteira — nunca 1 por linha.
   carregarStatusContato(CLI_ROWS.map((c) => c.cliente_id)).then((status) => { CLI_STATUS = status; drawClientesTable(); });
+  dispararReparoEnvio();   // Plano 276 — classifica balcão × link em segundo plano
+}
+
+/* Plano 276 — a fila de "envio desconhecido" (linhas gravadas pelo webhook magro, que não
+   traz `transporte`) é esvaziada AQUI, pela própria tela: sem cron e sem job no Mac, quem
+   paga os GETs do Bling é quem abriu "Vendas OFF" e quer o número certo.
+   UMA vez por carregamento de página (`ENVIO_REPARO_DISPARADO`), em até 8 rodadas curtas —
+   o backend tem lock e orçamento de tempo próprios (clientes_db_reparar_envio). Só para
+   quem já pode agir no Bling (PODE_ACOES_BLING): mídia/anúncios não dispara escrita.
+   `em_andamento` = outra aba está na fila; para e deixa com ela. */
+let ENVIO_REPARO_DISPARADO = false;
+async function dispararReparoEnvio() {
+  if (ENVIO_REPARO_DISPARADO || CLI_CANAL !== 'off' || !PODE_ACOES_BLING) return;
+  ENVIO_REPARO_DISPARADO = true;
+  const diz = (t) => { const el = $('cli-envio-status'); if (el) el.textContent = t; };
+  diz('classificando pedidos…');
+  let feitos = 0;
+  for (let rodada = 0; rodada < 8; rodada++) {
+    let j = null;
+    try {
+      const r = await fetch('api/pedido_acoes.php', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'reparar_envio', csrf: window.__CSRF }),
+      });
+      j = await r.json();
+    } catch (_) { j = null; }
+    if (!j || j.ok === false || j.em_andamento) break;
+    feitos += Number(j.feitos || 0);
+    const restantes = Number(j.restantes || 0);
+    if (restantes <= 0) break;
+    diz(`classificando pedidos… ${restantes} restantes`);
+  }
+  diz('');
+  if (feitos > 0) fetchClientes();   // a lista da tela foi montada com o dado velho
 }
 
 // Busca (e cacheia) os pedidos+itens de UM cliente — só quando o vendedor abre a linha.
@@ -799,6 +833,7 @@ function renderClientes() {
       <div id="cli-vendedor-row" class="flex flex-wrap gap-1.5 mb-2 hidden"></div>
       <div id="cli-letras" class="flex flex-wrap gap-1 mb-2"></div>
       <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
+      <span id="cli-envio-status" class="text-[11px] text-slate-500"></span>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
       <div id="cli-local-chip" class="mb-2"></div>
       <div class="overflow-x-auto"><div id="cli-table"></div></div>
@@ -896,22 +931,26 @@ function pintaCliFiltros() {
   if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
   // Plano 253: a legenda diz sempre em qual canal a lista está — são exclusivos.
-  if (CLI_CANAL === 'off')  partes.push('<b>Vendas OFF</b> = só quem comprou na loja física (Bling)' + (CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : '') + legendaTipo(CLI_OFF_TIPO));
-  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = só quem comprou pelo site (Loja Integrada) · ligue <b>Vendas OFF</b> para ver só a loja física');
+  // Plano 276: dentro de OFF, a legenda diz QUAL recorte está na tela — Geral, balcão ou
+  // link de pagamento — porque a regra ("houve envio?") não é óbvia olhando a lista.
+  if (CLI_CANAL === 'off') {
+    const porVend = CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : '';
+    const rot = CLI_OFF_TIPO === 'fisica' ? '<b>Vendas OFF</b> = só quem comprou na loja física, fechadas no balcão'
+              : CLI_OFF_TIPO === 'link'   ? '<b>Vendas OFF</b> = só quem comprou com algum vendedor, fechadas por link de pagamento'
+              : '<b>Vendas OFF</b> = Geral';
+    partes.push(rot + porVend);
+  }
+  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = só quem comprou pelo site (Loja Integrada) · ligue <b>Vendas OFF</b> para ver balcão e link de pagamento');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
 }
 
-/* Plano 272 — o recorte por local é por FORMA DE PAGAMENTO, e pedido sem forma registrada
-   cai em "Loja física". Dito na tela de propósito: só o payload completo do Bling traz
-   `parcelas`, então linha gravada pelo webhook magro fica sem forma até a autocura passar —
-   e um número que não bate sem explicação é pior que a explicação. */
-function legendaTipo(tipo) {
-  if (tipo === 'link')   return ', fechadas por <b>link de pagamento</b>';
-  if (tipo === 'fisica') return ', fechadas no <b>balcão</b> (pedido sem forma registrada entra aqui)';
-  return '';
-}
+/* Plano 276 — o recorte por local NÃO é mais só a forma de pagamento (plano 272): é
+   EVIDÊNCIA DE ENVIO no detalhe do Bling (volumes com serviço/rastreio, transportadora ou
+   frete > 0) OU forma "… Link de Pagamento …". Sem nenhuma das duas = balcão. O critério
+   mora inteiro no backend (api/clientes.php + bling_pedido_envio()); esta tela só rotula.
+   `legendaTipo()` do 272 morreu: a legenda agora é uma frase só, montada em pintaCliFiltros(). */
 
 // Plano 236 — chip do canal (mesmo idioma visual/pintura de pintaCliFiltros).
 function pintaCliCanal() {
@@ -1451,8 +1490,12 @@ function itensDoPedidoHtml(p) {
    amarrar em cada draw*() seria repetir o mesmo bind quatro vezes. */
 const PODE_ACOES_BLING = !!(window.temPapel && (temPapel('admin') || temPapel('gestor') || temPapel('vendedor')));
 let BLING_SITUACOES = null;   // [{id,nome}] de api/pedido_acoes.php?ref=1 — buscado uma vez, ao abrir o 1º pedido OFF
+/* Plano 278 — a barra vale para os DOIS canais: no OFF ela age no próprio pedido do Bling;
+   no site, na CÓPIA que a Loja Integrada empurrou para lá. Aqui não dá para saber se a cópia
+   já existe (só a ficha ao vivo sabe), então no pedido do site os controles NASCEM travados e
+   app-pedido-detalhe.js os solta — ou troca a barra pelo aviso — quando a ficha chega. */
 function acoesBlingHtml(p) {
-  if (!PODE_ACOES_BLING || p.origem !== 'bling') return '';
+  if (!PODE_ACOES_BLING) return '';
   if (BLING_SITUACOES === null) {
     BLING_SITUACOES = [];
     fetch('api/pedido_acoes.php?ref=1', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
@@ -1460,11 +1503,13 @@ function acoesBlingHtml(p) {
       document.querySelectorAll('select[data-ped-sit]').forEach((sel) => { sel.innerHTML = opcoesSituacao(); });
     }).catch(() => {});
   }
-  const btn = (acao, rot) => `<button type="button" data-ped-acao="${acao}" data-num="${esc(p.numero)}" class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs">${rot}</button>`;
-  return `<div class="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-line/40" data-ped-acoes="${esc(p.numero)}">
-    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">Bling</span>
+  const off = p.origem === 'bling';
+  const espera = off ? '' : ' disabled title="Aguardando a cópia deste pedido no Bling…"';
+  const btn = (acao, rot) => `<button type="button" data-ped-acao="${acao}" data-num="${esc(p.numero)}"${espera} class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs disabled:opacity-50">${rot}</button>`;
+  return `<div class="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-line/40" data-ped-acoes="${esc(p.numero)}"${off ? '' : ' data-ped-bling-espera="1"'}>
+    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">${off ? 'Bling' : 'Bling · cópia do pedido do site'}</span>
     ${btn('nfe', 'Gerar NF-e')}${btn('nfce', 'Gerar NFC-e')}${btn('estornar_estoque', 'Estornar estoque')}
-    <select data-ped-sit="${esc(p.numero)}" class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs">${opcoesSituacao()}</select>
+    <select data-ped-sit="${esc(p.numero)}"${espera} class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs disabled:opacity-50">${opcoesSituacao()}</select>
     ${btn('situacao', 'Mudar situação')}
     ${window.pedidoEditarBtnHtml ? window.pedidoEditarBtnHtml(p) : ''}
     <span class="text-xs text-slate-400" data-ped-msg="${esc(p.numero)}" role="status"></span>
@@ -1520,7 +1565,9 @@ document.addEventListener('click', async (e) => {
       drawClientesTable(); if (typeof drawContato === 'function') drawContato();
     }
     const nota = j.nota && (j.nota.numero || j.nota.id) ? ` Nota ${j.nota.numero || j.nota.id}.` : '';
-    const m = document.querySelector(`[data-ped-msg="${CSS.escape(numero)}"]`);
+    // Plano 278: o pedido do site tem DUAS barras com o mesmo data-ped-msg (LI e Bling) —
+    // a mensagem tem de cair na que foi clicada, e só se ela sobreviveu ao redesenho.
+    const m = (msg && msg.isConnected) ? msg : document.querySelector(`[data-ped-msg="${CSS.escape(numero)}"]`);
     if (m) { m.textContent = 'Feito.' + nota + (j.espelho_atualizado ? '' : ' A tela pode levar um instante para refletir.'); m.className = 'text-xs text-emerald-400'; }
   } catch (err) {
     msg.textContent = err.message; msg.className = 'text-xs text-brand-red';
