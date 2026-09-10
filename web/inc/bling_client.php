@@ -270,6 +270,45 @@ function bling_contato_atualizar(int $contatoId, array $mudancas): array {
   return $r;
 }
 
+/* Plano 275 — editar um pedido de venda. PUT /pedidos/vendas/{id} exige o pedido INTEIRO
+   (mesmo padrão de bling_contato_atualizar): lê o detalhe, sobrepõe SÓ os campos enviados
+   em $mud e devolve. Itens SUBSTITUEM a lista; parcelas, contato, loja, situacao, transporte
+   e notaFiscal ficam como estavam. Campos somente-leitura (id, numero, total, totalProdutos)
+   saem do corpo. Pedido com nota emitida (notaFiscal.id) é RECUSADO aqui — `recusado`=>true
+   para o chamador responder 400 em vez de 502.
+   Chaves aceitas em $mud: data, dataSaida, dataPrevista, vendedor_id, desconto (R$),
+   outras_despesas, observacoes, observacoes_internas, itens[{codigo,descricao,quantidade,
+   valor,desconto_pct,produto_id?}]. */
+function bling_pedido_atualizar(int $id, array $mud): array {
+  if ($id <= 0) return ['status' => 0, 'data' => null, 'erro' => 'Pedido inválido.'];
+  $atual = bling_pedido_detalhe($id);
+  if ($atual === null) return ['status' => bling_ultimo_status(), 'data' => null, 'erro' => 'Não consegui ler o pedido no Bling (HTTP ' . bling_ultimo_status() . ').'];
+  if (!empty($atual['notaFiscal']['id'])) return ['status' => 400, 'data' => null, 'erro' => 'Pedido com nota fiscal: edite no Bling.', 'recusado' => true];
+  $body = $atual;
+  foreach (['id', 'numero', 'total', 'totalProdutos'] as $k) unset($body[$k]);
+  foreach (['data' => 'data', 'dataSaida' => 'dataSaida', 'dataPrevista' => 'dataPrevista', 'observacoes' => 'observacoes',
+            'observacoes_internas' => 'observacoesInternas'] as $de => $para) {
+    if (array_key_exists($de, $mud)) $body[$para] = (string)$mud[$de];
+  }
+  if (array_key_exists('outras_despesas', $mud)) $body['outrasDespesas'] = round((float)$mud['outras_despesas'], 2);
+  if (array_key_exists('desconto', $mud)) $body['desconto'] = ['valor' => round((float)$mud['desconto'], 2), 'unidade' => 'REAL'];
+  if (array_key_exists('vendedor_id', $mud)) $body['vendedor'] = ['id' => (int)$mud['vendedor_id']];
+  if (is_array($mud['itens'] ?? null)) {
+    $itens = [];
+    foreach ($mud['itens'] as $it) {
+      $pi = ['codigo' => (string)($it['codigo'] ?? ''), 'descricao' => (string)($it['descricao'] ?? ''), 'unidade' => 'UN',
+             'quantidade' => (float)($it['quantidade'] ?? 0), 'valor' => round((float)($it['valor'] ?? 0), 2),
+             'desconto' => (float)($it['desconto_pct'] ?? 0)];
+      if (!empty($it['produto_id'])) $pi['produto'] = ['id' => (int)$it['produto_id']];
+      $itens[] = $pi;
+    }
+    $body['itens'] = $itens;
+  }
+  $r = bling_request('PUT', "pedidos/vendas/$id", $body, 15);
+  if ($r['erro'] === null) $r['data'] = $body;   // o 204 não devolve nada; o chamador quer o pedido resultante
+  return $r;
+}
+
 /* Planos 250 e 251 — cache genérico das referências do Bling. Falha transitória
    devolve o último valor conhecido e nunca substitui conteúdo útil por vazio. */
 function bling_cache_lembrar(string $chave, int $ttl, callable $carregar): array {

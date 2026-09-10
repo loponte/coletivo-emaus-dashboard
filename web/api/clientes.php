@@ -86,6 +86,35 @@ $off_tipo_sql = static function (string $alias) use ($offTipo): string {
 };
 if ($canal === 'off') $canalSql .= $off_tipo_sql('p');
 
+/* Plano 275 — ficha COMPLETA de UM pedido, ao vivo (inc/pedido_detalhe.php): LI para o
+   pedido do site, Bling para o OFF. Mesmos portões da lista (já passou por eles acima) e o
+   MESMO recorte de dinheiro: papel sem receita recebe valores zerados e o CPF sempre sai
+   mascarado. Falha de rede/cache responde 200 com motivo 'indisponivel' — o front mantém o
+   espelho, não é erro de quem chamou. A sessão já foi liberada (session_write_close acima). */
+$detalhePedido = trim((string)($_GET['detalhe_pedido'] ?? ''));
+if ($detalhePedido !== '') {
+  if (!preg_match('/^B?\d{1,12}$/', $detalhePedido)) json_out(['ok' => false, 'error' => 'pedido inválido'], 400);
+  require_once __DIR__ . '/../inc/pedido_detalhe.php';
+  _migrar_banco($pdo);   // espelho antigo sem `bling_id` (cópia de bancada) não pode virar 500 — a migração é idempotente
+  $st = $pdo->prepare("SELECT numero, origem, bling_id, utm_campaign, cupom, rastreamento FROM pedidos WHERE numero = ?");
+  $st->execute([$detalhePedido]); $row = $st->fetch(); $st->closeCursor();
+  if (!$row) json_out(['ok' => false, 'motivo' => 'nao_encontrado'], 404);
+  $detalhe = null;
+  if ($row['origem'] === 'bling') {
+    $bid = (int)($row['bling_id'] ?? 0);
+    if ($bid <= 0 && preg_match('/^B?(\d+)$/', (string)$row['numero'], $m)) {   // linha magra antiga: resolve pela lista filtrada por número
+      $lista = bling_get('pedidos/vendas', ['numero' => (int)$m[1]]);
+      $bid = (int)($lista[0]['id'] ?? 0);
+    }
+    if ($bid > 0) $detalhe = pedido_detalhe_bling($bid, $verReceita);
+  } else {
+    $detalhe = pedido_detalhe_site((string)$row['numero'], $verReceita);
+    if ($detalhe !== null && $detalhe['utm'] === null && !empty($row['utm_campaign'])) $detalhe['utm'] = (string)$row['utm_campaign'];
+  }
+  if ($detalhe === null) json_out(['ok' => false, 'motivo' => 'indisponivel']);
+  json_out(['ok' => true, 'detalhe' => $detalhe]);
+}
+
 // Modo drilldown (Plano 062, reunião 2026-07-08): pedidos+itens de UM cliente,
 // mais recente primeiro. Mutuamente exclusivo com o modo lista/recorte abaixo.
 // Plano 253: com `canal`, só os pedidos daquele canal — a linha da tabela e o drilldown

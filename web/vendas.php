@@ -53,5 +53,6 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("vendas"); ?>
   <script src="app-financeiro.js"></script>
   <script>window.__PAGE='vendas'</script>
   <script src="app-gestao.js"></script>
+  <script src="app-pedido-detalhe.js"></script>
 </body>
 </html>

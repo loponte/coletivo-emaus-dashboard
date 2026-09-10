@@ -5,12 +5,16 @@
    reversão ficaram FORA. Só POST com sessão + CSRF; papéis admin/gestor/vendedor (os mesmos
    do Cadastro, que já escreve no Bling). Depois de cada ação de pedido, re-lê o detalhe no
    Bling e regrava no espelho — a tela mostra a situação nova sem esperar o webhook.
-   GET ?ref=1 devolve as situações (cache de cadastro_ref) para o select da tela. */
+   GET ?ref=1 devolve as situações (cache de cadastro_ref) para o select da tela.
+   Plano 275: ações da LOJA INTEGRADA no pedido do site (li_situacao, li_rastreio), edição do
+   pedido do Bling (`editar`, PUT com o pedido inteiro) e ?ref=1 passa a trazer também os
+   vendedores e as situações da LI. */
 declare(strict_types=1);
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
 require_once __DIR__ . '/../inc/bling_client.php';
 require_once __DIR__ . '/../inc/cadastro.php';
+require_once __DIR__ . '/../inc/pedido_detalhe.php';
 header('Cache-Control: no-store');
 
 $u = current_user();
@@ -21,7 +25,8 @@ $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($metodo === 'GET') {
   if (!isset($_GET['ref'])) json_out(['ok' => false, 'message' => 'modo inválido'], 400);
   session_write_close();
-  json_out(['ok' => true, 'situacoes' => cadastro_ref()['situacoes']]);
+  $ref = cadastro_ref();
+  json_out(['ok' => true, 'situacoes' => $ref['situacoes'], 'vendedores' => $ref['vendedores'], 'li_situacoes' => li_situacoes()]);
 }
 if ($metodo !== 'POST') json_out(['ok' => false, 'message' => 'Método não permitido.'], 405);
 $b = body_json();
@@ -54,8 +59,56 @@ if ($acao === 'editar_cliente') {
   json_out(['ok' => true, 'cliente' => ['cliente_id' => $cid, 'nome' => $nome, 'email' => $mail, 'telefone' => $tel, 'cpf' => strlen($doc) === 11 ? $doc : null, 'cnpj' => strlen($doc) === 14 ? $doc : null]]);
 }
 
+/* ---------- Plano 275: ações da Loja Integrada no pedido do SITE ---------- */
+if ($acao === 'li_situacao' || $acao === 'li_rastreio') {
+  $numero = trim((string)($b['numero'] ?? ''));
+  if (!preg_match('/^\d{1,12}$/', $numero)) json_out(['ok' => false, 'message' => 'Pedido inválido.'], 400);
+  $st = $pdo->prepare("SELECT origem FROM pedidos WHERE numero = ?");
+  $st->execute([$numero]); $origem = $st->fetchColumn(); $st->closeCursor();
+  if ($origem === false || $origem === 'bling') json_out(['ok' => false, 'message' => 'Este pedido não é do site.'], 400);
+
+  if ($acao === 'li_situacao') {
+    $codigo = trim((string)($b['codigo'] ?? ''));
+    $escolhida = null;
+    foreach (li_situacoes() as $s) if ($s['codigo'] === $codigo) { $escolhida = $s; break; }
+    if ($codigo === '' || $escolhida === null) json_out(['ok' => false, 'message' => 'Escolha uma situação válida da Loja Integrada.'], 400);
+    [$hst, $hj] = loja_write_req('PUT', "situacao/pedido/$numero", ['codigo' => $codigo]);
+    loja_audit(['acao' => 'li_pedido_situacao', 'numero' => $numero, 'codigo' => $codigo, 'status' => $hst, 'por' => $email]);
+    if ($hst < 200 || $hst >= 300) {
+      audit('li_pedido_situacao_falhou', $email, "numero=$numero codigo=$codigo HTTP $hst");
+      json_out(['ok' => false, 'message' => $hst === 0 ? 'Loja Integrada indisponível.' : "A Loja Integrada recusou (HTTP $hst)."], 502);
+    }
+    $cancelado = $escolhida['cancelado'] ? 1 : 0;
+    $pdo->prepare("UPDATE pedidos SET situacao=?, cancelado=?, updated_at=datetime('now') WHERE numero=?")->execute([$escolhida['nome'], $cancelado, $numero]);
+    pedido_detalhe_invalidar("ped_li:$numero");
+    audit('li_pedido_situacao', $email, "numero=$numero codigo=$codigo");
+    json_out(['ok' => true, 'pedido' => ['numero' => $numero, 'situacao' => $escolhida['nome'], 'cancelado' => (bool)$cancelado], 'espelho_atualizado' => true]);
+  }
+
+  /* li_rastreio: PUT /v1/pedido_envio/{id do ENVIO} — o id é o de `envios[0].id` do detalhe
+     do pedido, NÃO o do pedido (doc da LI). Re-lê o pedido e confere: id que não é de um envio
+     DESTE pedido é recusado antes de qualquer PUT. */
+  $envioId = (int)($b['envio_id'] ?? 0);
+  $objeto = trim((string)($b['objeto'] ?? ''));
+  if ($objeto === '' || mb_strlen($objeto) > 60 || !preg_match('/^[A-Za-z0-9 .\-\/]+$/', $objeto)) json_out(['ok' => false, 'message' => 'Informe o código de rastreio (até 60 caracteres).', 'campo' => 'objeto'], 400);
+  pedido_detalhe_invalidar("ped_li:$numero");   // conferência sempre contra a LI de agora, não contra o cache
+  $bruto = pedido_li_bruto($numero);
+  $idsEnvio = array_map(fn($e) => (int)($e['id'] ?? 0), (array)($bruto['pedido']['envios'] ?? []));
+  if ($envioId <= 0 || !in_array($envioId, $idsEnvio, true)) json_out(['ok' => false, 'message' => 'Este envio não pertence ao pedido.'], 400);
+  [$hst, $hj] = loja_write_req('PUT', "pedido_envio/$envioId", ['objeto' => $objeto]);
+  loja_audit(['acao' => 'li_pedido_rastreio', 'numero' => $numero, 'envio_id' => $envioId, 'objeto' => $objeto, 'status' => $hst, 'por' => $email]);
+  if ($hst < 200 || $hst >= 300) {
+    audit('li_pedido_rastreio_falhou', $email, "numero=$numero envio=$envioId HTTP $hst");
+    json_out(['ok' => false, 'message' => $hst === 0 ? 'Loja Integrada indisponível.' : "A Loja Integrada recusou (HTTP $hst)."], 502);
+  }
+  $pdo->prepare("UPDATE pedidos SET rastreamento=?, updated_at=datetime('now') WHERE numero=?")->execute([$objeto, $numero]);
+  pedido_detalhe_invalidar("ped_li:$numero");
+  audit('li_pedido_rastreio', $email, "numero=$numero envio=$envioId objeto=$objeto");
+  json_out(['ok' => true, 'pedido' => ['numero' => $numero, 'rastreamento' => $objeto], 'espelho_atualizado' => true]);
+}
+
 /* ---------- ações de pedido ---------- */
-$MAPA = ['nfe' => 'gerar-nfe', 'nfce' => 'gerar-nfce', 'estornar_estoque' => 'estornar-estoque', 'situacao' => null];
+$MAPA = ['nfe' => 'gerar-nfe', 'nfce' => 'gerar-nfce', 'estornar_estoque' => 'estornar-estoque', 'situacao' => null, 'editar' => null];
 if (!array_key_exists($acao, $MAPA)) json_out(['ok' => false, 'message' => 'Ação inválida.'], 400);
 
 /* O pedido chega pelo NÚMERO da tela ("B60592") ou pelo id do Bling (o Cadastro acabou de
@@ -79,6 +132,56 @@ if ($acao === 'situacao') {
   $ids = array_map(fn($s) => (int)$s['id'], cadastro_ref()['situacoes']);
   if ($sid <= 0 || !in_array($sid, $ids, true)) json_out(['ok' => false, 'message' => 'Escolha uma situação válida.'], 400);
   $r = bling_pedido_situacao($blingId, $sid);
+} elseif ($acao === 'editar') {
+  /* Plano 275 — só os campos ENVIADOS mudam; validação no idioma de cadastro_validar()
+     (qtd 0-999, valor ≥ 0, desconto 0-100, vendedor na lista de cadastro_ref()). */
+  $mud = [];
+  foreach (['data', 'dataSaida', 'dataPrevista'] as $k) {
+    if (!array_key_exists($k, $b)) continue;
+    $v = trim((string)$b[$k]);
+    if ($v === '') continue;   // campo em branco não apaga a data do Bling
+    if (!_cad_data($v)) json_out(['ok' => false, 'message' => 'Informe uma data válida.', 'campo' => $k], 400);
+    $mud[$k] = $v;
+  }
+  if (array_key_exists('vendedor_id', $b)) {
+    $vid = (int)$b['vendedor_id'];
+    $ids = array_map('intval', array_column(cadastro_ref()['vendedores'], 'id'));
+    if ($vid <= 0 || !in_array($vid, $ids, true)) json_out(['ok' => false, 'message' => 'Escolha um vendedor válido.', 'campo' => 'vendedor_id'], 400);
+    $mud['vendedor_id'] = $vid;
+  }
+  foreach (['desconto', 'outras_despesas'] as $k) {
+    if (!array_key_exists($k, $b)) continue;
+    $c = _cad_centavos($b[$k]);
+    if ($c < 0 || $c > 9999999) json_out(['ok' => false, 'message' => $k === 'desconto' ? 'O desconto da venda é inválido.' : 'As outras despesas são inválidas.', 'campo' => $k], 400);
+    $mud[$k] = $c / 100;
+  }
+  foreach (['observacoes', 'observacoes_internas'] as $k) {
+    if (!array_key_exists($k, $b)) continue;
+    $t = trim((string)$b[$k]);
+    if (mb_strlen($t) > 2000) json_out(['ok' => false, 'message' => 'Observações com no máximo 2000 caracteres.', 'campo' => $k], 400);
+    $mud[$k] = $t;
+  }
+  if (array_key_exists('itens', $b)) {
+    $itens = is_array($b['itens']) ? $b['itens'] : [];
+    if (count($itens) < 1 || count($itens) > 50) json_out(['ok' => false, 'message' => 'O pedido deve ter de 1 a 50 itens.', 'campo' => 'itens'], 400);
+    $norm = [];
+    foreach ($itens as $i => $it) {
+      $cod = trim((string)($it['codigo'] ?? '')); $desc = trim((string)($it['descricao'] ?? ''));
+      if ($desc === '' && $cod !== '') $desc = $cod;
+      $qtd = round((float)($it['quantidade'] ?? 0), 3); $valorC = _cad_centavos($it['valor'] ?? 0); $pct = (float)($it['desconto_pct'] ?? 0);
+      if (mb_strlen($cod) > 60) json_out(['ok' => false, 'message' => 'O código deve ter no máximo 60 caracteres.', 'campo' => "itens.$i.codigo"], 400);
+      if ($desc === '' || mb_strlen($desc) > 120) json_out(['ok' => false, 'message' => 'Informe a descrição do item.', 'campo' => "itens.$i.descricao"], 400);
+      if ($qtd <= 0 || $qtd > 999) json_out(['ok' => false, 'message' => 'A quantidade deve ser maior que zero e até 999.', 'campo' => "itens.$i.quantidade"], 400);
+      if ($valorC < 0 || $valorC > 9999999) json_out(['ok' => false, 'message' => 'O valor do item é inválido.', 'campo' => "itens.$i.valor"], 400);
+      if ($pct < 0 || $pct > 100) json_out(['ok' => false, 'message' => 'O desconto do item deve ficar entre 0 e 100%.', 'campo' => "itens.$i.desconto_pct"], 400);
+      $norm[] = ['codigo' => $cod, 'descricao' => $desc, 'quantidade' => $qtd, 'valor' => $valorC / 100, 'desconto_pct' => $pct,
+                 'produto_id' => (int)($it['produto_id'] ?? 0)];
+    }
+    $mud['itens'] = $norm;
+  }
+  if (!$mud) json_out(['ok' => false, 'message' => 'Nada para alterar.'], 400);
+  $r = bling_pedido_atualizar($blingId, $mud);
+  if (!empty($r['recusado'])) json_out(['ok' => false, 'message' => $r['erro']], 400);
 } else {
   $r = bling_pedido_acao($blingId, $MAPA[$acao]);
 }
@@ -88,6 +191,7 @@ audit("bling_pedido_$acao", $email, "bling_id=$blingId" . ($acao === 'situacao' 
 /* Re-sync do espelho: melhor esforço — a ação JÁ entrou no Bling; se o detalhe falhar, o
    webhook cura depois e a resposta avisa que a tela pode estar atrasada. */
 $pedido = null; $espelho = false;
+pedido_detalhe_invalidar("ped_bling:$blingId");   // Plano 275: a ficha ao vivo não pode mostrar o pedido de antes da ação
 $d = bling_pedido_detalhe($blingId);
 if ($d !== null) {
   try { clientes_db_upsert_bling_lote($pdo, [bling_resolver_vendedor($d)]); $espelho = true; }

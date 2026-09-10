@@ -54,5 +54,6 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("trafego"); ?>
   <script src="app-shared.js"></script>
   <script>window.__PAGE='trafego'</script>
   <script src="app-gestao.js"></script>
+  <script src="app-pedido-detalhe.js"></script>
 </body>
 </html>

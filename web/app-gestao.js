@@ -1431,9 +1431,14 @@ function itensDoPedidoHtml(p) {
   if (p.rastreamento) meta.push(['Rastreamento', p.rastreamento]);
   if (p.cupom) meta.push(['Cupom', p.cupom]);
   const metaHtml = meta.map(([k, v]) => `<span class="text-[11px] text-slate-500 mr-3"><span class="text-slate-600">${k}:</span> ${esc(v)}</span>`).join('');
-  return `<div class="rounded-xl bg-ink-700/40 p-3">
-    <div class="mb-2">${linhas}</div>
-    ${metaHtml ? `<div class="flex flex-wrap">${metaHtml}</div>` : ''}
+  /* Plano 275 — o espelho é só o ESTADO INICIAL: app-pedido-detalhe.js busca a ficha ao vivo
+     (LI ou Bling) e troca o conteúdo de [data-ped-detalhe] pela ficha completa quando ela
+     chega. Sem o arquivo carregado (página que não o inclui), fica o espelho de sempre. */
+  const inicial = `<div class="mb-2">${linhas}</div>${metaHtml ? `<div class="flex flex-wrap">${metaHtml}</div>` : ''}`;
+  const corpo = window.pedidoDetalheHtml ? window.pedidoDetalheHtml(p, inicial) : inicial;
+  if (window.carregarDetalhe) window.carregarDetalhe(p);
+  return `<div class="rounded-xl bg-ink-700/40 p-3" data-ped-detalhe="${esc(p.numero)}">
+    ${corpo}
     ${acoesBlingHtml(p)}
   </div>`;
 }
@@ -1461,6 +1466,7 @@ function acoesBlingHtml(p) {
     ${btn('nfe', 'Gerar NF-e')}${btn('nfce', 'Gerar NFC-e')}${btn('estornar_estoque', 'Estornar estoque')}
     <select data-ped-sit="${esc(p.numero)}" class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs">${opcoesSituacao()}</select>
     ${btn('situacao', 'Mudar situação')}
+    ${window.pedidoEditarBtnHtml ? window.pedidoEditarBtnHtml(p) : ''}
     <span class="text-xs text-slate-400" data-ped-msg="${esc(p.numero)}" role="status"></span>
   </div>`;
 }
@@ -1469,7 +1475,10 @@ function opcoesSituacao() {
   return '<option value="">Situação…</option>' + lista.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
 }
 const ACAO_BLING_PERGUNTA = { nfe: 'Gerar NF-e para o pedido %s no Bling?', nfce: 'Gerar NFC-e para o pedido %s no Bling?',
-  estornar_estoque: 'Estornar o estoque do pedido %s? Os itens voltam para o estoque no Bling.', situacao: 'Mudar a situação do pedido %s para “%t”?' };
+  estornar_estoque: 'Estornar o estoque do pedido %s? Os itens voltam para o estoque no Bling.', situacao: 'Mudar a situação do pedido %s para “%t”?',
+  // Plano 275 — ações da Loja Integrada no pedido do site (mesmo listener, mesma barra [data-ped-acoes])
+  li_situacao: 'Mudar a situação do pedido %s na Loja Integrada para “%t”? A Loja Integrada pode avisar o cliente por e-mail.',
+  li_rastreio: 'Salvar o rastreio “%t” no pedido %s da Loja Integrada?' };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-ped-acao]');
   if (!b) return;
@@ -1483,16 +1492,31 @@ document.addEventListener('click', async (e) => {
     if (!sel.value) { msg.textContent = 'Escolha a situação primeiro.'; return; }
     body.situacao_id = Number(sel.value); rotuloSit = sel.options[sel.selectedIndex].textContent;
   }
+  if (acao === 'li_situacao') {   // Plano 275
+    const sel = barra.querySelector('select[data-ped-li-sit]');
+    if (!sel || !sel.value) { msg.textContent = 'Escolha a situação primeiro.'; return; }
+    body.codigo = sel.value; rotuloSit = sel.options[sel.selectedIndex].textContent;
+  }
+  if (acao === 'li_rastreio') {   // Plano 275 — envio_id vem da ficha ao vivo; o backend confere de novo
+    const inp = barra.querySelector('input[data-ped-li-rastreio]');
+    if (!inp || !inp.value.trim()) { msg.textContent = 'Informe o código de rastreio.'; return; }
+    body.envio_id = Number(barra.dataset.envioId || 0); body.objeto = inp.value.trim(); rotuloSit = body.objeto;
+  }
+  const rotuloServico = acao.startsWith('li_') ? 'Loja Integrada' : 'Bling';
   if (!confirm(ACAO_BLING_PERGUNTA[acao].replace('%s', numero).replace('%t', rotuloSit))) return;
   barra.querySelectorAll('button,select').forEach((x) => { x.disabled = true; });
-  msg.textContent = 'Enviando ao Bling…';
+  msg.textContent = `Enviando à ${rotuloServico}…`;
   try {
     const r = await fetch('api/pedido_acoes.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) return location.href = 'login.php';
     if (!r.ok || !j.ok) throw new Error(j.message || 'O Bling recusou a ação.');
+    if (window.pedidoDetalheInvalidar) window.pedidoDetalheInvalidar(numero);   // Plano 275: a ficha ao vivo recarrega
     if (j.pedido) {   // situação nova no cache local → redesenha sem refetch
-      for (const lista of CLI_PEDIDOS_CACHE.values()) for (const p of lista) if (String(p.numero) === String(j.pedido.numero)) { p.situacao = j.pedido.situacao; p.cancelado = j.pedido.cancelado; }
+      for (const lista of CLI_PEDIDOS_CACHE.values()) for (const p of lista) if (String(p.numero) === String(j.pedido.numero)) {
+        if ('situacao' in j.pedido) { p.situacao = j.pedido.situacao; p.cancelado = j.pedido.cancelado; }
+        if ('rastreamento' in j.pedido) p.rastreamento = j.pedido.rastreamento;   // Plano 275
+      }
       drawClientesTable(); if (typeof drawContato === 'function') drawContato();
     }
     const nota = j.nota && (j.nota.numero || j.nota.id) ? ` Nota ${j.nota.numero || j.nota.id}.` : '';
