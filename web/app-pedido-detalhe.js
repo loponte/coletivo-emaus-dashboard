@@ -13,6 +13,10 @@
    · Bling — botão "Editar pedido" (hook pedidoEditarBtnHtml na barra do Bling) abre modal
      (z-[60], Esc, foco preso — padrão do Plano 274 em app-cadastro.js abrirCliente()) e envia
      action:'editar'.
+   Plano 278: o pedido do SITE ganha o MESMO sistema do OFF — a barra do Bling (NF, situação,
+   estorno, editar) age sobre a CÓPIA dele no Bling (`d.bling`, que a Loja Integrada empurrou).
+   A barra nasce travada em app-gestao.js e pedBarraBlingAjustar() a solta quando a ficha chega;
+   sem cópia ela vira "Este pedido ainda não chegou ao Bling.".
    Depende dos globais de app-shared.js/app-gestao.js: esc, brl, nf, dmy, $, VER_RECEITA,
    PODE_ACOES_BLING, itensDoPedidoHtml. Todo texto vindo da API passa por esc(). */
 
@@ -107,7 +111,11 @@ function pedClienteHtml(d) {
 function pedOrigemHtml(d) {
   const cup = d.cupom && (d.cupom.codigo || d.cupom.descricao)
     ? [d.cupom.codigo, d.cupom.descricao, d.cupom.valor != null && VER_RECEITA ? (d.cupom.tipo === 'porcentagem' ? `${d.cupom.valor}%` : brl(Number(d.cupom.valor))) : ''].filter(Boolean).map(esc).join(' · ') : '';
+  // Plano 278 — pedido do site: a cópia dele no Bling (é lá que sai a nota e baixa o estoque).
+  const cop = d.canal === 'site' && d.bling && d.bling.id
+    ? [esc(d.bling.numero || ''), esc(d.bling.situacao || '')].filter(Boolean).join(' · ') : '';
   return pedPar('Canal', d.canal === 'bling' ? 'Bling (venda OFF)' : 'Site (Loja Integrada)') + pedPar('Loja', d.loja != null ? esc(d.loja) : '')
+    + pedPar('No Bling', cop)
     + pedPar('Vendedor', esc(d.vendedor)) + pedPar('Campanha (UTM)', esc(d.utm)) + pedPar('Cupom', cup)
     + pedPar('Nº na loja', esc(d.numero_loja)) + pedPar('Id externo', esc(d.id_externo));
 }
@@ -158,7 +166,13 @@ function pedidoDetalheHtml(p, inicial) {
 function carregarDetalhe(p) {
   const num = String(p.numero);
   PED_LINHA.set(num, p);
-  if (PED_DET.has(num) || PED_DET_PEND.has(num) || typeof fetch !== 'function') return;
+  if (PED_DET.has(num) || PED_DET_PEND.has(num) || typeof fetch !== 'function') {
+    /* Plano 278 — reabrir uma linha cuja ficha JÁ está em cache não passa por pedRedesenhar():
+       a barra do Bling nasceria travada em app-gestao.js e ficaria assim para sempre. O ajuste
+       roda no próximo tick, quando quem chamou itensDoPedidoHtml() já pôs o HTML no DOM. */
+    if (PED_DET.has(num) && typeof setTimeout === 'function') setTimeout(() => pedBarraBlingAjustar(num), 0);
+    return;
+  }
   PED_DET_PEND.add(num);
   fetch(`api/clientes.php?detalhe_pedido=${encodeURIComponent(num)}`, { cache: 'no-store' })
     .then((r) => { if (r.status === 401) { location.href = 'login.php'; return null; } return r.json(); })
@@ -171,14 +185,37 @@ function pedRedesenhar(num) {
   const p = PED_LINHA.get(num);
   if (!p || typeof itensDoPedidoHtml !== 'function') return;
   document.querySelectorAll(`[data-ped-detalhe="${CSS.escape(num)}"]`).forEach((el) => { el.outerHTML = itensDoPedidoHtml(p); });
+  pedBarraBlingAjustar(num);   // Plano 278 — o redesenho é quem reconstrói a barra travada
   if (window.lucide) lucide.createIcons();
 }
+/* Plano 278 — a barra do Bling de um pedido do SITE nasce travada em app-gestao.js
+   (acoesBlingHtml não sabe se a cópia existe). Só a ficha ao vivo sabe: com `d.bling.id` os
+   controles abrem; sem ela a barra inteira vira uma linha de aviso. Roda depois de cada
+   redesenho — é ele que reconstrói o HTML travado. */
+function pedBarraBlingAjustar(num) {
+  const d = PED_DET.get(num);
+  if (!d || d === 'erro' || d.canal !== 'site') return;
+  document.querySelectorAll(`[data-ped-detalhe="${CSS.escape(num)}"] [data-ped-bling-espera]`).forEach((barra) => {
+    if (d.bling && d.bling.id) {
+      barra.removeAttribute('data-ped-bling-espera');
+      barra.querySelectorAll('button[data-ped-acao],select[data-ped-sit]').forEach((el) => { el.disabled = false; el.removeAttribute('title'); });
+    } else {
+      barra.outerHTML = '<div class="mt-3 pt-2 border-t border-line/40"><span class="text-[11px] text-slate-500">Este pedido ainda não chegou ao Bling.</span></div>';
+    }
+  });
+}
+/* Plano 278 — vale para os DOIS canais. No OFF o que se edita é o próprio pedido do Bling
+   (`d.nota` trava); no site é a CÓPIA dele no Bling (`d.bling`), que só existe depois que a
+   Loja Integrada empurrou — sem cópia o botão fica travado dizendo isso. */
 function pedidoEditarBtnHtml(p) {
-  if (!PODE_ACOES_BLING || p.origem !== 'bling') return '';
+  if (!PODE_ACOES_BLING) return '';
   const num = String(p.numero), d = PED_DET.get(num);
   const pronto = d && d !== 'erro';
+  const site = pronto ? d.canal === 'site' : p.origem !== 'bling';
+  const copia = (pronto && site) ? (d.bling && d.bling.id ? d.bling : null) : null;
   const trava = !pronto ? 'disabled title="Aguardando a ficha ao vivo do Bling."'
-    : (d.nota ? 'disabled title="Pedido com nota fiscal emitida: edite no Bling."' : '');
+    : (site && !copia) ? 'disabled title="Este pedido ainda não chegou ao Bling."'
+    : ((site ? copia.nota : d.nota) ? 'disabled title="Pedido com nota fiscal emitida: edite no Bling."' : '');
   return `<button type="button" data-ped-editar="${esc(num)}" ${trava} class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs disabled:opacity-50">Editar pedido</button>`;
 }
 
@@ -187,10 +224,17 @@ let pedModalRetorno = null, pedModalSalvando = false;
 const pedInp = (id, value, attrs = '') => `<input id="${id}" class="inp" value="${esc(value)}" ${attrs}>`;
 function abrirEdicaoPedido(num) {
   const d = PED_DET.get(num);
-  if (!d || d === 'erro' || d.nota) return;
+  if (!d || d === 'erro') return;
+  /* Plano 278 — no pedido do SITE quem é editada é a CÓPIA no Bling: sem cópia, ou com nota
+     já emitida nela, não há o que abrir. Os valores iniciais vêm de `d` (a ficha do site já
+     tem itens, valores e observações no mesmo shape); só o vendedor mora na cópia. */
+  const site = d.canal === 'site', copia = site && d.bling && d.bling.id ? d.bling : null;
+  if (site ? (!copia || copia.nota) : d.nota) return;
   fecharEdicaoPedido();
   pedModalRetorno = document.activeElement;
-  const vend = ((PED_REF && PED_REF.vendedores) || []).map((v) => `<option value="${esc(v.id)}" ${Number(v.id) === Number(d.vendedor_id) ? 'selected' : ''}>${esc(v.nome)}</option>`).join('');
+  const vendAtual = site ? copia.vendedor_id : d.vendedor_id;
+  const aviso = site ? `<p class="text-[11px] text-slate-400">Edita a cópia deste pedido no Bling (nota fiscal, estoque, vendedor). O pedido no site (Loja Integrada) não muda.</p>` : '';
+  const vend = ((PED_REF && PED_REF.vendedores) || []).map((v) => `<option value="${esc(v.id)}" ${Number(v.id) === Number(vendAtual) ? 'selected' : ''}>${esc(v.nome)}</option>`).join('');
   const itens = (d.itens || []).map((i, k) => `<tr class="border-t border-line/40" data-item="${k}">
       <td class="py-1 pr-2 text-xs text-slate-400 tnum">${esc(i.sku || '')}</td>
       <td class="py-1 pr-2 text-xs text-slate-200 break-words">${esc(i.nome || '')}</td>
@@ -205,6 +249,7 @@ function abrirEdicaoPedido(num) {
     <form id="ped-modal-form" novalidate class="relative lg-strong rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 space-y-3">
       <div class="flex items-center justify-between gap-3"><h3 class="text-base font-semibold text-white">Editar pedido ${esc(num)} no Bling</h3>
         <button type="button" id="ped-modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar edição do pedido">Fechar</button></div>
+      ${aviso}
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label class="text-xs text-slate-400">Data<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), 'type="date"')}</label>
         <label class="text-xs text-slate-400">Data prevista<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), 'type="date"')}</label>

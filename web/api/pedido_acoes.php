@@ -8,7 +8,10 @@
    GET ?ref=1 devolve as situações (cache de cadastro_ref) para o select da tela.
    Plano 275: ações da LOJA INTEGRADA no pedido do site (li_situacao, li_rastreio), edição do
    pedido do Bling (`editar`, PUT com o pedido inteiro) e ?ref=1 passa a trazer também os
-   vendedores e as situações da LI. */
+   vendedores e as situações da LI.
+   Plano 278: as ações do Bling (NF, situação, estorno, editar) passam a valer também para o
+   pedido do SITE — sobre a CÓPIA dele no Bling, achada por `numerosLojas[]`. O espelho NÃO é
+   regravado nesse caso (a linha do site é da LI). */
 declare(strict_types=1);
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/clientes_db.php';
@@ -121,20 +124,46 @@ if ($acao === 'reparar_envio') {
 $MAPA = ['nfe' => 'gerar-nfe', 'nfce' => 'gerar-nfce', 'estornar_estoque' => 'estornar-estoque', 'situacao' => null, 'editar' => null];
 if (!array_key_exists($acao, $MAPA)) json_out(['ok' => false, 'message' => 'Ação inválida.'], 400);
 
-/* O pedido chega pelo NÚMERO da tela ("B60592") ou pelo id do Bling (o Cadastro acabou de
-   criar e o espelho ainda não tem a linha). O id do Bling ≠ número: a linha do espelho guarda
-   `bling_id`; as linhas magras antigas sem ele são resolvidas pela lista filtrada por número. */
+/* O pedido chega pelo NÚMERO da tela ("B60592" do OFF, "65105" do site) ou pelo id do Bling
+   (o Cadastro acabou de criar e o espelho ainda não tem a linha). O id do Bling ≠ número: a
+   linha do espelho guarda `bling_id`; as linhas magras antigas sem ele são resolvidas pela
+   lista filtrada por número.
+   Plano 278 — o pedido do SITE também vale aqui: a Loja Integrada empurra todo pedido do site
+   para o Bling, e é a CÓPIA de lá que tem nota, estoque e vendedor. Ela é achada por
+   `numerosLojas[]=<número da LI>` e o id aprendido é gravado na PRÓPRIA linha do site (a
+   autocura de clientes_db.php filtra `origem = 'bling'`, então um `bling_id` numa linha do
+   site não a arrasta para a fila do OFF). */
 $numero = trim((string)($b['numero'] ?? ''));
 $blingId = (int)($b['bling_id'] ?? 0);
+$origemSite = false; $numeroLi = '';
 if ($blingId <= 0) {
   if (!preg_match('/^B?(\d{1,12})$/', $numero, $m)) json_out(['ok' => false, 'message' => 'Pedido inválido.'], 400);
-  $st = $pdo->prepare("SELECT bling_id FROM pedidos WHERE numero = ? AND origem = 'bling'");
-  $st->execute(['B' . (int)$m[1]]); $blingId = (int)$st->fetchColumn(); $st->closeCursor();
+  /* Procura a linha pelo número COMO VEIO (o site é "65105") e, se não houver, pelo número
+     com "B" (a tela do OFF manda "B64999", mas "64999" solto também chega). */
+  $achar = function (string $n) use ($pdo) {
+    $st = $pdo->prepare("SELECT bling_id, origem FROM pedidos WHERE numero = ?");
+    $st->execute([$n]); $r = $st->fetch(); $st->closeCursor();
+    return is_array($r) ? $r : null;
+  };
+  $numeroEspelho = $numero;
+  $row = $achar($numeroEspelho);
+  if ($row === null) { $numeroEspelho = 'B' . (int)$m[1]; $row = $achar($numeroEspelho); }
+  $origemSite = ($row !== null && (string)$row['origem'] !== 'bling');
+  if ($origemSite) $numeroLi = (string)(int)$m[1];
+  $blingId = (int)($row['bling_id'] ?? 0);
   if ($blingId <= 0) {
-    $lista = bling_get('pedidos/vendas', ['numero' => (int)$m[1]]);
-    $blingId = (int)($lista[0]['id'] ?? 0);
+    if ($origemSite) {
+      $copia = bling_pedido_por_numero_loja($numeroLi);
+      $blingId = (int)($copia['id'] ?? 0);
+      // COALESCE: só grava quando ainda está NULL — nunca sobrescreve um id já aprendido.
+      if ($blingId > 0) $pdo->prepare("UPDATE pedidos SET bling_id = COALESCE(bling_id, ?), updated_at = datetime('now') WHERE numero = ?")
+                             ->execute([$blingId, $numeroEspelho]);
+    } else {
+      $lista = bling_get('pedidos/vendas', ['numero' => (int)$m[1]]);
+      $blingId = (int)($lista[0]['id'] ?? 0);
+    }
   }
-  if ($blingId <= 0) json_out(['ok' => false, 'message' => 'Não achei este pedido no Bling.'], 404);
+  if ($blingId <= 0) json_out(['ok' => false, 'message' => $origemSite ? 'Este pedido ainda não chegou ao Bling.' : 'Não achei este pedido no Bling.'], 404);
 }
 
 if ($acao === 'situacao') {
@@ -202,11 +231,20 @@ audit("bling_pedido_$acao", $email, "bling_id=$blingId" . ($acao === 'situacao' 
    webhook cura depois e a resposta avisa que a tela pode estar atrasada. */
 $pedido = null; $espelho = false;
 pedido_detalhe_invalidar("ped_bling:$blingId");   // Plano 275: a ficha ao vivo não pode mostrar o pedido de antes da ação
-$d = bling_pedido_detalhe($blingId);
-if ($d !== null) {
-  try { clientes_db_upsert_bling_lote($pdo, [bling_resolver_vendedor($d)]); $espelho = true; }
-  catch (Throwable $e) { audit('bling_pedido_acao_espelho_falhou', $email, substr($e->getMessage(), 0, 160)); }
-  $pedido = ['numero' => 'B' . (int)$d['numero'], 'situacao' => (string)($d['situacao']['valor'] ?? _bling_situacao_nome($d['situacao'] ?? null) ?? ''),
-             'cancelado' => _bling_situacao_cancelada($d['situacao'] ?? null)];
+if ($origemSite) {
+  /* Plano 278 — pedido do SITE: NADA de clientes_db_upsert_bling_lote() aqui. A linha desse
+     pedido no espelho é `<numero>` e quem é dono dela é a Loja Integrada; o upsert criaria
+     uma linha `B<numero>` DUPLICADA para a cópia do Bling. Só derrubamos os caches das duas
+     fichas (a da LI e a da cópia) para a tela recarregar já com a ação aplicada. */
+  pedido_detalhe_invalidar("ped_li:$numeroLi");
+  pedido_detalhe_invalidar("ped_li_bling:$numeroLi");
+} else {
+  $d = bling_pedido_detalhe($blingId);
+  if ($d !== null) {
+    try { clientes_db_upsert_bling_lote($pdo, [bling_resolver_vendedor($d)]); $espelho = true; }
+    catch (Throwable $e) { audit('bling_pedido_acao_espelho_falhou', $email, substr($e->getMessage(), 0, 160)); }
+    $pedido = ['numero' => 'B' . (int)$d['numero'], 'situacao' => (string)($d['situacao']['valor'] ?? _bling_situacao_nome($d['situacao'] ?? null) ?? ''),
+               'cancelado' => _bling_situacao_cancelada($d['situacao'] ?? null)];
+  }
 }
 json_out(['ok' => true, 'bling_id' => $blingId, 'nota' => $r['data'], 'pedido' => $pedido, 'espelho_atualizado' => $espelho]);

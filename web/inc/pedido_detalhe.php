@@ -10,6 +10,8 @@
    As duas funções devolvem o MESMO shape normalizado (o front não sabe de qual canal veio):
      {canal, numero, situacao, datas, cliente, entrega, envio, pagamento, itens, valores,
       cupom, observacoes, observacoes_internas, nota, vendedor, loja, historico, utm}
+   Plano 278: a ficha do SITE ganha `bling` => {id, numero, situacao, nota, vendedor_id} — a
+   cópia do pedido no Bling (ou null enquanto a LI não empurrou / o Bling estiver fora).
 
    Cache de 60 s em bling_cache (bling_cache_lembrar): o dado BRUTO é o que fica em cache —
    o cache é compartilhado entre papéis, então a máscara do CPF e a zeragem de dinheiro
@@ -129,7 +131,27 @@ function pedido_detalhe_site(string $numero, bool $verReceita): ?array {
     'nota' => null, 'vendedor' => null, 'loja' => null, 'historico' => $hist,
     'utm' => _ped_str($p['utm_campaign'] ?? null),
     'id_externo' => _ped_str($p['id_externo'] ?? null),
+    'bling' => null,
   ];
+  /* Plano 278 — a CÓPIA deste pedido no Bling. A Loja Integrada empurra todo pedido do site
+     para lá (é onde sai a nota fiscal e baixa o estoque), então "editar o pedido do site" é
+     editar essa cópia: ela é achada por numerosLojas[]=<número da LI>. Reaproveita o cache
+     `ped_bling:{id}` do ramo OFF (pedido_detalhe_bling), com $verReceita=true de propósito —
+     nada de R$ entra em `bling`, então _pedido_sem_dinheiro() não precisa saber deste bloco.
+     Bling fora do ar NUNCA derruba a ficha do site: `bling` fica null e a tela avisa. */
+  $copia = bling_pedido_por_numero_loja($numero);
+  $bid = (int)($copia['id'] ?? 0);
+  if ($bid > 0) {
+    $det = pedido_detalhe_bling($bid, true);
+    $d['bling'] = [
+      'id' => $bid,
+      'numero' => $det !== null ? (string)$det['numero'] : 'B' . (int)($copia['numero'] ?? 0),
+      'situacao' => $det !== null ? ($det['situacao']['nome'] ?? null) : _bling_situacao_nome($copia['situacao'] ?? null),
+      'nota' => $det !== null ? $det['nota'] : null,
+      'vendedor_id' => $det !== null ? ($det['vendedor_id'] ?? null) : null,
+    ];
+    $d['nota'] = $d['bling']['nota'];   // a NF de um pedido do site sai no Bling: é a nota da cópia
+  }
   return $verReceita ? $d : _pedido_sem_dinheiro($d);
 }
 

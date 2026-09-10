@@ -1490,8 +1490,12 @@ function itensDoPedidoHtml(p) {
    amarrar em cada draw*() seria repetir o mesmo bind quatro vezes. */
 const PODE_ACOES_BLING = !!(window.temPapel && (temPapel('admin') || temPapel('gestor') || temPapel('vendedor')));
 let BLING_SITUACOES = null;   // [{id,nome}] de api/pedido_acoes.php?ref=1 — buscado uma vez, ao abrir o 1º pedido OFF
+/* Plano 278 — a barra vale para os DOIS canais: no OFF ela age no próprio pedido do Bling;
+   no site, na CÓPIA que a Loja Integrada empurrou para lá. Aqui não dá para saber se a cópia
+   já existe (só a ficha ao vivo sabe), então no pedido do site os controles NASCEM travados e
+   app-pedido-detalhe.js os solta — ou troca a barra pelo aviso — quando a ficha chega. */
 function acoesBlingHtml(p) {
-  if (!PODE_ACOES_BLING || p.origem !== 'bling') return '';
+  if (!PODE_ACOES_BLING) return '';
   if (BLING_SITUACOES === null) {
     BLING_SITUACOES = [];
     fetch('api/pedido_acoes.php?ref=1', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
@@ -1499,11 +1503,13 @@ function acoesBlingHtml(p) {
       document.querySelectorAll('select[data-ped-sit]').forEach((sel) => { sel.innerHTML = opcoesSituacao(); });
     }).catch(() => {});
   }
-  const btn = (acao, rot) => `<button type="button" data-ped-acao="${acao}" data-num="${esc(p.numero)}" class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs">${rot}</button>`;
-  return `<div class="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-line/40" data-ped-acoes="${esc(p.numero)}">
-    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">Bling</span>
+  const off = p.origem === 'bling';
+  const espera = off ? '' : ' disabled title="Aguardando a cópia deste pedido no Bling…"';
+  const btn = (acao, rot) => `<button type="button" data-ped-acao="${acao}" data-num="${esc(p.numero)}"${espera} class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs disabled:opacity-50">${rot}</button>`;
+  return `<div class="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-line/40" data-ped-acoes="${esc(p.numero)}"${off ? '' : ' data-ped-bling-espera="1"'}>
+    <span class="text-[10px] uppercase tracking-wide text-slate-500 mr-1">${off ? 'Bling' : 'Bling · cópia do pedido do site'}</span>
     ${btn('nfe', 'Gerar NF-e')}${btn('nfce', 'Gerar NFC-e')}${btn('estornar_estoque', 'Estornar estoque')}
-    <select data-ped-sit="${esc(p.numero)}" class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs">${opcoesSituacao()}</select>
+    <select data-ped-sit="${esc(p.numero)}"${espera} class="px-2 py-1 rounded-lg bg-ink-800 text-slate-200 border border-line text-xs disabled:opacity-50">${opcoesSituacao()}</select>
     ${btn('situacao', 'Mudar situação')}
     ${window.pedidoEditarBtnHtml ? window.pedidoEditarBtnHtml(p) : ''}
     <span class="text-xs text-slate-400" data-ped-msg="${esc(p.numero)}" role="status"></span>
@@ -1559,7 +1565,9 @@ document.addEventListener('click', async (e) => {
       drawClientesTable(); if (typeof drawContato === 'function') drawContato();
     }
     const nota = j.nota && (j.nota.numero || j.nota.id) ? ` Nota ${j.nota.numero || j.nota.id}.` : '';
-    const m = document.querySelector(`[data-ped-msg="${CSS.escape(numero)}"]`);
+    // Plano 278: o pedido do site tem DUAS barras com o mesmo data-ped-msg (LI e Bling) —
+    // a mensagem tem de cair na que foi clicada, e só se ela sobreviveu ao redesenho.
+    const m = (msg && msg.isConnected) ? msg : document.querySelector(`[data-ped-msg="${CSS.escape(numero)}"]`);
     if (m) { m.textContent = 'Feito.' + nota + (j.espelho_atualizado ? '' : ' A tela pode levar um instante para refletir.'); m.className = 'text-xs text-emerald-400'; }
   } catch (err) {
     msg.textContent = err.message; msg.className = 'text-xs text-brand-red';

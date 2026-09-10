@@ -383,6 +383,24 @@ function bling_pedido_por_numero(int $numero): ?array {
   return $id > 0 ? bling_pedido_detalhe($id) : null;
 }
 
+/* Plano 278 — a CÓPIA no Bling de um pedido do SITE. A Loja Integrada empurra todo pedido
+   do site para o Bling (é lá que sai a nota e baixa o estoque) gravando o número da LI em
+   `numeroLoja`; o filtro real da spec do Bling é `numerosLojas[]`. http_build_query() com a
+   chave LITERAL 'numerosLojas[]' gera `numerosLojas%5B%5D=<n>` — SEM índice (medido em
+   10/09/2026; a forma `['numerosLojas' => [$n]]` geraria `numerosLojas%5B0%5D=`, que não é o
+   que a spec pede). Devolve o 1º item da lista (id, numero, situacao…) ou null. Cache de 60 s
+   com envelope, porque bling_cache_lembrar() não grava array vazio. */
+function bling_pedido_por_numero_loja(string $numeroLoja): ?array {
+  $n = trim($numeroLoja);
+  if (!preg_match('/^\d{1,12}$/', $n)) return null;
+  $env = bling_cache_lembrar("ped_li_bling:$n", 60, function () use ($n) {
+    $lista = bling_get('pedidos/vendas', ['numerosLojas[]' => $n]);
+    $p = is_array($lista[0] ?? null) ? $lista[0] : null;
+    return ($p !== null && (int)($p['id'] ?? 0) > 0) ? ['pedido' => $p] : [];
+  });
+  return is_array($env['pedido'] ?? null) ? $env['pedido'] : null;
+}
+
 /* Plano 272 — nome da forma de pagamento pelo cache de /formas-pagamentos.
    O canal da venda OFF (loja física × link de pagamento) NÃO tem campo próprio no Bling:
    quem separa os dois é a forma escolhida no balcão ("Dinheiro Loja Física", "Azulzinha…",
