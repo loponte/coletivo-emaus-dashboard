@@ -34,9 +34,9 @@ esp() { case "$1" in
   index|anuncios) echo "updated-at updated-at-m";;
   loja) echo "nav nav-mobile updated-at updated-at-m";;
   metas) echo "updated-at-m";;
-  painel) echo "updated-at updated-at-m modal-proc modal-etapa modal-concluir modal-ajuste modal-arquivo";;
+  painel) echo "updated-at updated-at-m modal-proc modal-etapa modal-ajuste modal-arquivo";;
   ficha) echo "ficha-status btn-new btn-save btn-pdf btn-new-m btn-save-m btn-pdf-m btn-fit modal-fichas modal-leave";;
-  producao) echo "prod-pane prod-count modal-peek modal-etapa modal-concluir modal-ajuste";;
+  producao) echo "prod-pane prod-count modal-peek modal-etapa modal-ajuste";;
   admin) echo "btn-add";;
   *) echo "";;
 esac; }
@@ -87,7 +87,7 @@ window.addEventListener("load", () => setTimeout(() => {
   const todos = ["hamburger","topnav","topnav-mobile","drawer","drawer-backdrop","drawer-close","nav","nav-mobile","updated-at","updated-at-m",
     "procnav","procnav-mobile","proc-voltar","saved-search","saved-search-m","saved-list","saved-list-m","btn-all-fichas","btn-all-fichas-m",
     "ficha-status","btn-new","btn-save","btn-pdf","btn-new-m","btn-save-m","btn-pdf-m","btn-fit","prod-pane","prod-count","modal-fichas",
-    "modal-leave","modal-peek","modal-etapa","modal-concluir","modal-ajuste","modal-proc","modal-arquivo","slide-strip","slide-strip-m",
+    "modal-leave","modal-peek","modal-etapa","modal-ajuste","modal-proc","modal-arquivo","slide-strip","slide-strip-m",
     "add-slide","add-slide-m","proj-nome","export-png","btn-add"];
   const aside = document.querySelector("aside.lg-strong:not(#drawer-panel)");
   const hb = document.getElementById("hamburger"), dr = document.getElementById("drawer");

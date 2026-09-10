@@ -78,9 +78,18 @@ if($method==='GET'&&$path==='/formas-pagamentos')out(['data'=>[['id'=>1568021,'d
 if($method==='GET'&&$path==='/situacoes/modulos')out(['data'=>[['id'=>98310,'nome'=>'Vendas']]]);
 if($method==='GET'&&$path==='/situacoes/modulos/98310')out(['data'=>[['id'=>6,'nome'=>'Em aberto'],['id'=>779387,'nome'=>'Pago']]]);
 if($method==='GET'&&$path==='/contatos'){
+  /* Plano 274 — busca nominal e falha controlada para provar o fallback local. */
+  if(isset($_GET['pesquisa'])) {
+    if(is_file("$w/bling/busca-fora"))out(['error'=>'offline'],503);
+    out(['data'=>str_starts_with(mb_strtolower($_GET['pesquisa']),'bianca')?
+      [['id'=>777,'nome'=>'Bianca Sofia de Souza Vilas Boas','celular'=>'11977776666']]:[]]);
+  }
   $tel=(string)($_GET['telefone']??'');
   out(['data'=>$tel==='11988887777'?[['id'=>501,'nome'=>'Já Existe']]:[]]);
 }
+/* Plano 274 — detalhe deve existir para aceitar o id escolhido. */
+if($method==='GET'&&$path==='/contatos/777')out(['data'=>['id'=>777,'nome'=>'Bianca Sofia de Souza Vilas Boas','celular'=>'11977776666','tipo'=>'F']]);
+if($method==='GET'&&$path==='/contatos/999')out(['error'=>'not found'],404);
 if($method==='POST'&&$path==='/contatos'){$raw=file_get_contents('php://input');$j=json_decode($raw,true);save_post('contatos',$w,$raw);
   if(empty($j['nome'])||!in_array($j['tipo']??'', ['F','J'],true)||($j['situacao']??'')!=='A')out(['error'=>['description'=>'contato obrigatório ausente']],422);
   out(['data'=>['id'=>777]],201);}
@@ -221,20 +230,16 @@ check 'contato reutilizado' "$(jv "$J" "d['contato']['reutilizado']")" True
 check 'existente não cria POST' "$(test -e "$W/bling/post-contatos-2.json"; echo $?)" 1
 check 'existente devolve o nome do Bling' "$(jv "$J" "d['contato']['nome']")" 'Já Existe'
 
-# Anti-spoof: `bling_contato_id` solto no body (chave nova, sem etapa de contato gravada) é
-# IGNORADO — o servidor procura/cria o contato normalmente (777), nunca pendura no 999.
-cat > "$W/spoof.json" <<'JSON'
-{"csrf":"csrf250","chave":"spoof-000000000001","modo":"simples","cliente":{"nome":"Maria Spoof","whatsapp":"11999990000","tipo":"F","bling_contato_id":999},"venda":null}
-JSON
-check 'spoof -> 200' "$(post "$W/spoof.json")" 200
-check 'spoof ignora id do body' "$(jv "$J" "d['contato']['id']")" 777
-
 # 2*4990*0,9=8982; +1000; -500 = 9482 centavos.
 cat > "$W/venda.json" <<'JSON'
 {"csrf":"csrf250","chave":"venda-000000000001","modo":"simples","cliente":{"nome":"Maria Venda","whatsapp":"11999990000","tipo":"F","bling_contato_id":777},"venda":{"data":"2026-08-28","vendedor_id":15596476923,"situacao_id":779387,"forma_id":1568021,"itens":[{"codigo":"ABC-m","descricao":"Camiseta M","quantidade":2,"valor":49.90,"desconto_pct":10},{"codigo":"XYZ","descricao":"Avulso","quantidade":1,"valor":10,"desconto_pct":0}],"desconto":5,"outras_despesas":0,"parcelas":[{"vencimento":"2026-08-28","valor":47.41},{"vencimento":"2026-09-28","valor":47.41}],"observacoes":"Balcão"}}
 JSON
-check 'venda -> 200' "$(post "$W/venda.json")" 200
-check 'pedido número 64999' "$(jv "$J" "d['pedido']['numero']")" 64999
+# Plano 274 — contato escolhido não cria um contato novo.
+CONT_274="$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')"
+check 'venda -> 200'  "$(post "$W/venda.json")" 200
+check '777 reutilizado' "$(jv "$J" "d['contato']['reutilizado']")" True
+check '777 não POSTa contato' "$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')" "$CONT_274"
+check 'pedido número 64999'  "$(jv "$J" "d['pedido']['numero']")" 64999
 P="$W/bling/post-pedidos-1.json"
 check 'pedido contato/vendedor/loja' "$(jv "$P" "[d['contato']['id'],d['vendedor']['id'],d['loja']['id']]")" '[777, 15596476923, 203136992]'
 check 'pedido sem numeroLoja' "$(jv "$P" "'numeroLoja' in d")" False
@@ -265,7 +270,7 @@ check 'status pedido_erro' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM cadast
 ANTES="$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')"
 python3 - "$W/falha.json" "$W/retry.json" <<'PY'
 import json,sys
-d=json.load(open(sys.argv[1]));d['cliente']['bling_contato_id']=777;d['venda']['itens'][0].update(codigo='ABC-m',descricao='Camiseta M',valor=49.9);d['venda']['parcelas'][0]['valor']=49.9
+d=json.load(open(sys.argv[1]));d['cliente']['bling_contato_id']=999;d['venda']['itens'][0].update(codigo='ABC-m',descricao='Camiseta M',valor=49.9);d['venda']['parcelas'][0]['valor']=49.9
 json.dump(d,open(sys.argv[2],'w'))
 PY
 check 'retry mesma chave -> 200' "$(post "$W/retry.json")" 200
@@ -324,6 +329,50 @@ check 'remover com csrf -> 200' "$(post "$W/remover-ok.json")" 200
 check 'remover devolve ok' "$(jv "$J" "d['ok']")" True
 get "$BASE?lista=1" 'PAINELSID=vend250' >/dev/null
 check 'linha removida some da lista' "$(jv "$J" "any(x['id']==$ID_REMOVER for x in d['cadastros'])")" False
+
+# Plano 274 — id inexistente, autoridade da linha no retry e busca mesclada.
+python3 - "$W/venda.json" "$W/inexistente.json" <<'PY274'
+import json,sys
+d=json.load(open(sys.argv[1]));d['chave']='inexistente-274-0001';d['cliente']['bling_contato_id']=999
+json.dump(d,open(sys.argv[2],'w'))
+PY274
+CONT_274="$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')"
+PED_274="$(find "$W/bling" -name 'post-pedidos-*.json' | wc -l | tr -d ' ')"
+check '999 -> erro' "$(post "$W/inexistente.json")" 400
+check '999 etapa contato' "$(jv "$J" "d.get('etapa')")" contato
+check '999 mensagem' "$(jv "$J" "d.get('message')")" 'Cliente não encontrado no Bling.'
+check '999 status contato_erro' "$(sqlite3 "$W/app.sqlite" "SELECT status FROM cadastros WHERE chave='inexistente-274-0001'")" contato_erro
+check '999 não POSTa contato' "$(find "$W/bling" -name 'post-contatos-*.json' | wc -l | tr -d ' ')" "$CONT_274"
+check '999 não POSTa pedido' "$(find "$W/bling" -name 'post-pedidos-*.json' | wc -l | tr -d ' ')" "$PED_274"
+check 'clientes sem sessão -> 401' "$(get "$BASE?clientes=bi")" 401
+check 'clientes membro -> 403' "$(get "$BASE?clientes=bi" 'PAINELSID=membro250')" 403
+# Telefones diferentes: só a guarda por bling_id pode eliminar a duplicata 777.
+sqlite3 "$W/clientes.sqlite" "UPDATE clientes SET nome='Bianca Sofia local',telefone='11900001111' WHERE id=900000777; UPDATE clientes SET nome='jáexiste' WHERE id=900000501; INSERT INTO clientes(id,nome,telefone,email,cpf,origem) VALUES(274,'Bianca Site','(11) 97777-6666','sofia@site.test','12345678901','li')"
+check 'busca bianca -> 200' "$(get "$BASE?clientes=bianca" 'PAINELSID=vend250')" 200
+check 'bianca fonte Bling' "$(jv "$J" "d['fonte']")" bling
+check 'busca tem 777 Bling' "$(jv "$J" "any(x['bling_id']==777 and x['origem']=='bling' for x in d['clientes'])")" True
+check '777 sem duplicata por bling_id' "$(jv "$J" "sum(x['bling_id']==777 for x in d['clientes'])")" 1
+check 'mesmo telefone sem duplicata Site' "$(jv "$J" "len(d['clientes'])")" 1
+check 'busca curta só local' "$(get "$BASE?clientes=bi" 'PAINELSID=vend250')" 200
+check 'busca curta fonte local' "$(jv "$J" "d['fonte']")" local
+check 'Site sem bling_id' "$(jv "$J" "any(x['origem']=='li' and x['bling_id'] is None for x in d['clientes'])")" True
+check 'jáexiste só no espelho -> 200' "$(get "$BASE?clientes=j%C3%A1existe" 'PAINELSID=vend250')" 200
+check 'jáexiste fonte válida' "$(jv "$J" "d['ok'] and d['fonte'] in ('local','bling')")" True
+check 'offset local 501' "$(jv "$J" "d['clientes'][0]['bling_id']")" 501
+check 'termos em AND' "$(get "$BASE?clientes=Sofia%20local" 'PAINELSID=vend250')" 200
+check 'AND encontra só os dois termos' "$(jv "$J" "len(d['clientes'])==1 and d['clientes'][0]['bling_id']==777")" True
+check 'busca por email local' "$(get "$BASE?clientes=sofia%40site.test" 'PAINELSID=vend250')" 200
+check 'email encontra Site' "$(jv "$J" "any(x['id']==274 for x in d['clientes'])")" True
+check 'busca telefone normalizado' "$(get "$BASE?clientes=1197777" 'PAINELSID=vend250')" 200
+check 'telefone encontra Site' "$(jv "$J" "d['clientes'][0]['id']")" 274
+check 'contato 777 -> 200' "$(get "$BASE?contato=777" 'PAINELSID=vend250')" 200
+check 'contato 777 nome' "$(jv "$J" "d['cliente']['nome']")" 'Bianca Sofia de Souza Vilas Boas'
+check 'contato 999 -> 404' "$(get "$BASE?contato=999" 'PAINELSID=vend250')" 404
+touch "$W/bling/busca-fora"
+check 'Bling fora busca -> 200' "$(get "$BASE?clientes=Bianca%20local" 'PAINELSID=vend250')" 200
+check 'Bling fora fonte local' "$(jv "$J" "d['fonte']")" local
+check 'Bling fora preserva local' "$(jv "$J" "d['clientes'][0]['bling_id']")" 777
+rm "$W/bling/busca-fora"
 
 if [ "$falhas" -gt 0 ]; then echo "test-cadastro: $falhas FALHA(S)"; tail -100 "$W/srv.log"; exit 1; fi
 echo 'test-cadastro: TODOS OS CHECKS PASSARAM'

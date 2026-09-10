@@ -1,6 +1,9 @@
 /* app-cadastro.js — formulário de cliente e venda física (Planos 250 e 265). */
 'use strict';
-const MODO = new URLSearchParams(location.search).get('modo') === 'completo';
+let MODO = new URLSearchParams(location.search).get('modo') === 'completo';
+/* Plano 274 — duas telas e um único formulário de cliente, também usado no modal. */
+const PEDIDO = new URLSearchParams(location.search).get('tela') === 'pedido';
+let selecionado = null;
 let CHAVE = crypto.randomUUID(), REF = { vendedores: [], formas: [], situacoes: [] };
 const PROD_LISTA = {}, PROD_SEL = {}, buscaTimer = {};
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
@@ -52,20 +55,25 @@ function completoHtml() {
   </div>`;
 }
 
-function renderForm() {
-  const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC);
-  $('content').innerHTML = `<form id="cad-form" class="space-y-6" novalidate>
-    <section class="lg-strong rounded-2xl p-5 sm:p-6 space-y-5">
+function clienteHtml() {
+  return `    <section class="lg-strong rounded-2xl p-5 sm:p-6 space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-display text-lg font-bold text-white">Cliente</h2><p class="text-sm text-slate-400">Nome e WhatsApp bastam para começar.</p></div>
-      <a class="text-sm font-medium text-brand-blue min-h-11 inline-flex items-center" href="cadastro.php${MODO?'':'?modo=completo'}">${MODO?'← Cadastro simples':'Cadastro completo'}</a></div>
+      <button type="button" id="cliente-modo" class="text-sm font-medium text-brand-blue min-h-11 inline-flex items-center" >${MODO?'← Cadastro simples':'Cadastro completo'}</button></div>
       <div class="grid sm:grid-cols-2 gap-4">
         ${lab('cliente-nome','Nome *',inp('cliente-nome',F.cliente.nome,'required maxlength="120" autocomplete="name"'))}
         ${lab('cliente-whatsapp','WhatsApp *',inp('cliente-whatsapp',F.cliente.whatsapp,'required type="tel" inputmode="tel" autocomplete="tel"'))}
       </div>${completoHtml()}
-    </section>
+    </section>`;
+}
+
+function renderForm() {
+  const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC);
+  $('content').innerHTML = `<form id="cad-form" class="space-y-6" novalidate>
+    ${PEDIDO ? buscaClienteHtml() : clienteHtml()}
+    ${PEDIDO ? `
 
     <section class="lg-strong rounded-2xl p-5 sm:p-6 space-y-5">
-      <div><h2 class="font-display text-lg font-bold text-white">Venda <span class="text-sm font-normal text-slate-400">(opcional)</span></h2><p class="text-sm text-slate-400">Sem itens, somente o cliente será cadastrado.</p></div>
+      <div><h2 class="font-display text-lg font-bold text-white">Pedido</h2><p class="text-sm text-slate-400">Adicione pelo menos um item para cadastrar o pedido.</p></div>
       <div class="grid sm:grid-cols-3 gap-4">
         ${lab('venda-vendedor','Vendedor',`<select id="venda-vendedor" class="inp min-h-11"><option value="">Escolha</option>${opt(REF.vendedores,'nome')}</select>`)}
         ${lab('venda-data','Data',inp('venda-data',F.venda.data,'type="date"'))}
@@ -96,25 +104,33 @@ function renderForm() {
       </div>
       ${lab('venda-observacoes','Observações',`<textarea id="venda-observacoes" class="inp min-h-24" maxlength="1000">${esc(F.venda.observacoes)}</textarea>`,false)}
     </section>
-    <div class="sticky bottom-0 z-20 lg-strong rounded-2xl p-3 flex items-center gap-3">
+    ` : ''}
+    <div class="sticky bottom-0 z-20 lg-strong rounded-2xl p-3 flex flex-wrap items-center gap-3">
       <button type="button" id="limpar" class="min-h-11 rounded-xl glass px-4 text-sm">Limpar</button>
       <p id="save-error" class="ml-auto text-sm text-brand-red" role="alert"></p>
-      <button type="submit" id="salvar" class="min-h-11 rounded-xl bg-brand-blue px-5 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-50"><i data-lucide="check" class="w-4 h-4"></i>Salvar</button>
+      <button type="submit" id="salvar" class="min-h-11 rounded-xl bg-brand-blue px-5 text-sm font-semibold text-white inline-flex items-center gap-2 shrink-0 disabled:opacity-50"><i data-lucide="check" class="w-4 h-4"></i>${PEDIDO ? 'Salvar pedido' : 'Salvar cliente'}</button>
     </div></form><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"><p class="text-sm text-slate-400">Carregando últimos cadastros…</p></section>`;
-  $('venda-vendedor').value=String(F.venda.vendedor_id||''); $('venda-situacao').value=String(F.venda.situacao_id||''); $('venda-local').value=F.venda.local; $('venda-forma').value=String(F.venda.forma_id||'');
+  if (PEDIDO) { $('venda-vendedor').value=String(F.venda.vendedor_id||''); $('venda-situacao').value=String(F.venda.situacao_id||''); $('venda-local').value=F.venda.local; $('venda-forma').value=String(F.venda.forma_id||'');
+  }
   bindForm(); atualizarFonte(REF.sync); recalcular(); loadLista(); lucide.createIcons();
 }
 
-function syncBase() {
+function syncCliente() {
+  if (!$('cliente-nome')) return;
   F.cliente.nome=$('cliente-nome').value.trim(); F.cliente.whatsapp=$('cliente-whatsapp').value;
   if(MODO){ F.cliente.cpf=$('cliente-cpf').value; F.cliente.email=$('cliente-email').value; F.cliente.nascimento=$('cliente-nascimento').value; F.cliente.tipo=$('cliente-tipo').value;
     [['cep','cep'],['uf','uf'],['cidade','cidade'],['bairro','bairro'],['logradouro','logradouro'],['numero','numero'],['complemento','complemento']].forEach(([id,k])=>F.cliente.endereco[k]=$(`end-${id}`).value); }
+}
+function syncBase() {
+  syncCliente(); if (!PEDIDO) return;
   F.venda.vendedor_id=$('venda-vendedor').value; F.venda.data=$('venda-data').value; F.venda.situacao_id=$('venda-situacao').value;
   F.venda.local=$('venda-local').value; F.venda.forma_id=$('venda-forma').value; F.venda.descontoC=CadVenda.centavos($('venda-desconto').value); F.venda.outrasC=CadVenda.centavos($('venda-outras').value); F.venda.observacoes=$('venda-observacoes').value;
 }
 
 function bindForm() {
   $('cad-form').addEventListener('submit', salvar); $('limpar').onclick=()=>location.reload();
+  bindCliente(); if (!PEDIDO) return;
+  bindBuscaCliente();
   $('add-item').onclick=()=>{ syncBase(); F.venda.itens.push({produto:'',codigo:'',descricao:'',qtd:1,valorC:0,desc:0}); renderForm(); };
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{syncBase();F.venda.itens.splice(Number(b.dataset.del),1);renderForm();});
   document.querySelectorAll('[data-item]').forEach(x=>x.addEventListener('input', itemChange));
@@ -132,8 +148,8 @@ function bindForm() {
     x.addEventListener('keydown',produtoTecla);
     x.addEventListener('blur',()=>setTimeout(()=>fecharProdutos(Number(x.dataset.i)),150));
   });
-  if(MODO)bindCep();
 }
+
 
 function itemChange(e) {
   const i=Number(e.target.dataset.i), k=e.target.dataset.item, it=F.venda.itens[i];
@@ -174,13 +190,15 @@ let ultimoCep='';
 function bindCep(){const cep=$('end-cep');if(!cep)return;cep.addEventListener('input',async()=>{const dig=cep.value.replace(/\D/g,'').slice(0,8);$('err-end-cep').textContent='';if(dig.length!==8||dig===ultimoCep)return;ultimoCep=dig;try{const r=await fetch(`https://viacep.com.br/ws/${dig}/json/`),d=await r.json();if(d.erro){$('err-end-cep').textContent='CEP não encontrado';return;}cep.value=`${dig.slice(0,5)}-${dig.slice(5)}`;[['uf','uf'],['cidade','localidade'],['bairro','bairro'],['logradouro','logradouro']].forEach(([id,k])=>{const x=$(`end-${id}`);if(x&&!x.value)x.value=d[k]||'';});$('end-numero').focus();}catch(_){/* Falha de rede: o preenchimento manual continua disponível. */}});}
 
 function validarFront(){document.querySelectorAll('[id^="err-"]').forEach(x=>x.textContent='');let first=null;const err=(id,msg)=>{const e=$(`err-${id}`);if(e)e.textContent=msg;if(!first)first=$(id);};
-  if(F.cliente.nome.length<2)err('cliente-nome','Informe o nome.');const dig=F.cliente.whatsapp.replace(/\D/g,'');if(dig.length<10||dig.length>13)err('cliente-whatsapp','Informe 10 a 13 dígitos.');
+  if(PEDIDO && !selecionado){$('save-error').textContent='Escolha ou cadastre o cliente';return false;}
+  if(PEDIDO && !F.venda.itens.length){$('err-venda-itens').textContent='Adicione pelo menos um item.';$('add-item').focus();return false;}
+  if(!PEDIDO && F.cliente.nome.length<2)err('cliente-nome','Informe o nome.');const dig=F.cliente.whatsapp.replace(/\D/g,'');if(!PEDIDO && (dig.length<10||dig.length>13))err('cliente-whatsapp','Informe 10 a 13 dígitos.');
   F.venda.itens.forEach((it,i)=>{if(!it.codigo.trim()&&!it.descricao.trim())err(`item-codigo-${i}`,'Informe código ou produto.');if(!(it.qtd>0))err(`item-qtd-${i}`,'Quantidade inválida.');});
   const t=CadVenda.calcTotais(F.venda.itens,F.venda.descontoC,F.venda.outrasC),s=F.venda.parcelas.reduce((a,p)=>a+p.valorC,0);if(F.venda.itens.length&&s!==t.totalC)err('venda-parcelas','A soma das parcelas não bate com o total.');if(first)first.focus();return !first;}
 function campoId(c){const m=String(c||'').match(/^venda\.itens\.(\d+)\.(codigo|descricao|quantidade|valor|desconto_pct)$/);if(m)return `item-${({codigo:'codigo',descricao:'prod',quantidade:'qtd',valor:'valor',desconto_pct:'desc'})[m[2]]}-${m[1]}`;return ({'cliente.nome':'cliente-nome','cliente.whatsapp':'cliente-whatsapp','cliente.cpf':'cliente-cpf','cliente.email':'cliente-email','cliente.nascimento':'cliente-nascimento','venda.parcelas':'venda-parcelas','venda.vendedor_id':'venda-vendedor','venda.forma_id':'venda-forma','venda.situacao_id':'venda-situacao','venda.data':'venda-data'})[c]||'';}
 
-async function salvar(e){e.preventDefault();syncBase();if(!validarFront())return;const btn=$('salvar');btn.disabled=true;$('save-error').textContent='';try{localStorage.setItem('cad.forma',F.venda.forma_id);localStorage.setItem('cad.vendedor',F.venda.vendedor_id);}catch(_){}
-  try{const body=CadVenda.montarBody(F);body.csrf=window.__CSRF;const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json();}catch(_){}if(r.status===401)return location.href='login.php';
+async function salvar(e){e.preventDefault();syncBase();if(!validarFront())return;const btn=$('salvar');btn.disabled=true;$('save-error').textContent='';try{if(PEDIDO){localStorage.setItem('cad.forma',F.venda.forma_id);localStorage.setItem('cad.vendedor',F.venda.vendedor_id);}}catch(_){}
+  try{const body=CadVenda.montarBody({...F, venda:PEDIDO ? F.venda : null});body.csrf=window.__CSRF;const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d={};try{d=await r.json();}catch(_){}if(r.status===401)return location.href='login.php';
     if(r.ok)return renderResultado(d);if(r.status===502&&d.contato_id){$('save-error').textContent=`Cliente salvo; a venda falhou: ${d.message||'erro no Bling'}. Corrija e tente de novo.`;}
     else{$('save-error').textContent=d.message||'Não foi possível salvar.';const id=campoId(d.campo),x=$(id);if(x){const er=$(`err-${id}`);if(er)er.textContent=d.message||'';x.focus();}}
   }catch(_){$('save-error').textContent='Falha de conexão. Tente novamente.';}finally{if($('salvar'))$('salvar').disabled=false;}}
@@ -189,7 +207,7 @@ function waLink(t){let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.len
 function renderResultado(d){const p=d.pedido,c=d.contato,v=REF.vendedores.find(x=>String(x.id)===String(F.venda.vendedor_id));$('content').innerHTML=`<section class="lg-strong rounded-2xl p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
   <div class="w-12 h-12 rounded-2xl bg-brand-green/10 text-brand-green grid place-items-center"><i data-lucide="check" class="w-6 h-6"></i></div><div><h2 class="font-display text-2xl font-bold text-white">Cadastro concluído</h2><p class="text-slate-400">Os dados já estão no Bling.</p></div>
   <div class="space-y-3 text-sm"><p class="flex gap-2"><i data-lucide="check-circle" class="w-5 h-5 text-brand-green"></i>Cliente no Bling (#${c.id}${c.reutilizado?` · já existia como “${esc(c.nome||'')}”`:''})</p>${p?`<p class="flex gap-2"><i data-lucide="check-circle" class="w-5 h-5 text-brand-green"></i>Pedido B${p.numero} · ${CadVenda.fmtBRL(Math.round(p.total*100))} · ${esc(v?.nome||'')}</p>`:''}</div>
-  <div class="flex flex-wrap gap-3"><a href="${waLink(F.cliente.whatsapp)}" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center gap-2 rounded-xl glass px-4 text-sm font-medium"><i data-lucide="message-circle" class="w-4 h-4"></i>Abrir WhatsApp</a><button id="novo" class="min-h-11 rounded-xl bg-brand-blue px-4 text-sm font-semibold text-white">Novo cadastro</button></div>${p?`<div class="flex flex-wrap items-center gap-3 pt-3 border-t border-line"><span class="text-xs uppercase tracking-wide text-slate-500">Bling</span><button type="button" data-nf="nfe" class="min-h-11 rounded-xl glass px-4 text-sm font-medium">Gerar NF-e</button><button type="button" data-nf="nfce" class="min-h-11 rounded-xl glass px-4 text-sm font-medium">Gerar NFC-e</button><span id="nf-msg" class="text-sm text-slate-400" role="status"></span></div>`:''}</section><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"></section>`;$('novo').onclick=()=>location.reload();if(p)document.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>gerarNota(p,b.dataset.nf));loadLista();lucide.createIcons();}
+  <div class="flex flex-wrap gap-3"><a href="${waLink(F.cliente.whatsapp)}" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center gap-2 rounded-xl glass px-4 text-sm font-medium"><i data-lucide="message-circle" class="w-4 h-4"></i>Abrir WhatsApp</a><button id="novo" class="min-h-11 rounded-xl bg-brand-blue px-4 text-sm font-semibold text-white">${PEDIDO?'Novo pedido':'Novo cliente'}</button>${!p?`<a class="min-h-11 inline-flex items-center rounded-xl glass px-4 text-sm" href="cadastro.php?tela=pedido&contato=${c.id}">Cadastrar pedido para este cliente</a>`:''}</div>${p?`<div class="flex flex-wrap items-center gap-3 pt-3 border-t border-line"><span class="text-xs uppercase tracking-wide text-slate-500">Bling</span><button type="button" data-nf="nfe" class="min-h-11 rounded-xl glass px-4 text-sm font-medium">Gerar NF-e</button><button type="button" data-nf="nfce" class="min-h-11 rounded-xl glass px-4 text-sm font-medium">Gerar NFC-e</button><span id="nf-msg" class="text-sm text-slate-400" role="status"></span></div>`:''}</section><section id="ultimos" class="lg-strong rounded-2xl p-5 sm:p-6"></section>`;$('novo').onclick=()=>location.href=PEDIDO?'cadastro.php?tela=pedido':'cadastro.php';if(p)document.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>gerarNota(p,b.dataset.nf));loadLista();lucide.createIcons();}
 
 /* Plano 272 — "Avançar → gerar NF" logo depois da venda (api/pedido_acoes.php). Passa o id do
    Bling que o POST acabou de devolver: o espelho pode ainda não ter a linha (webhook assíncrono). */
@@ -210,7 +228,7 @@ function linhaLista(x){return `<tr class="border-b border-line" data-id="${x.id}
 async function removerCadastro(id){if(!confirm('Remover este cadastro da lista?'))return;const box=$('ultimos');const err=box?.querySelector('#err-lista');if(err)err.textContent='';try{const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remover',id:Number(id),csrf:window.__CSRF})});const d=await r.json().catch(()=>({}));if(r.status===401)return location.href='login.php';if(!r.ok||!d.ok)throw new Error(d.message||'Não foi possível remover.');loadLista();}catch(e){if(err)err.textContent=e.message||'Não foi possível remover.';}}
 async function loadLista(){const box=$('ultimos');if(!box)return;try{const r=await fetch('api/cadastro.php?lista=1');if(r.status===401)return location.href='login.php';const d=await r.json();const rows=d.cadastros||[];box.innerHTML=`<h2 class="font-display text-lg font-bold text-white mb-4">Últimos cadastros</h2>${rows.length?`<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b border-line"><th class="py-2.5 px-2 text-sm whitespace-nowrap font-medium text-slate-400">Quando</th><th class="py-2.5 px-2 text-sm whitespace-nowrap font-medium text-slate-400">Nome</th><th class="py-2.5 px-2 text-sm whitespace-nowrap font-medium text-slate-400">WhatsApp</th><th class="py-2.5 px-2 text-sm whitespace-nowrap font-medium text-slate-400">Pedido</th><th class="py-2.5 px-2 text-sm whitespace-nowrap font-medium text-slate-400">Total</th><th class="py-2.5 px-2 text-sm whitespace-nowrap font-medium text-slate-400">Por</th><th class="py-2.5 px-2 text-sm whitespace-nowrap"></th></tr></thead><tbody>${rows.map(linhaLista).join('')}</tbody></table></div><p id="err-lista" class="mt-2 text-xs text-brand-red" role="alert"></p>`:'<p class="text-sm text-slate-400">Nenhum cadastro ainda.</p>'}`;box.querySelectorAll('[data-remover]').forEach(btn=>btn.onclick=()=>removerCadastro(btn.dataset.remover));lucide.createIcons();}catch(_){box.innerHTML='<p class="text-sm text-brand-red">Não foi possível carregar os últimos cadastros.</p>';}}
 
-async function boot(){buildTopNav('cadastro');bindShellControls();applyTheme(currentTheme(),false);$('content').innerHTML='<div class="card rounded-2xl p-8 text-sm text-slate-400">Carregando referências do Bling…</div>';try{const r=await fetch('api/cadastro.php?ref=1');if(r.status===401)return location.href='login.php';const d=await r.json();REF=d;
+async function boot(){buildTopNav('cadastro');bindShellControls();applyTheme(currentTheme(),false);if(!PEDIDO){renderForm();return;}$('content').innerHTML='<div class="card rounded-2xl p-8 text-sm text-slate-400">Carregando referências do Bling…</div>';try{const r=await fetch('api/cadastro.php?ref=1');if(r.status===401)return location.href='login.php';const d=await r.json();REF=d;
   const pago=REF.situacoes.find(x=>/pago/i.test(x.nome))||REF.situacoes.find(x=>/atendido/i.test(x.nome))||REF.situacoes[0];F.venda.situacao_id=pago?.id||'';
   let formaSalva=null, vendSalvo=null; try{formaSalva=localStorage.getItem('cad.forma');vendSalvo=localStorage.getItem('cad.vendedor');}catch(_){}
   F.venda.forma_id=REF.formas.find(x=>String(x.id)===formaSalva)?.id||REF.formas.find(x=>/dinheiro/i.test(x.descricao))?.id||REF.formas[0]?.id||'';
@@ -219,4 +237,48 @@ async function boot(){buildTopNav('cadastro');bindShellControls();applyTheme(cur
      um conjunto que não contém a forma escolhida, e o campo apareceria em branco). */
   F.venda.local=CadVenda.canalDaForma(REF.formas.find(x=>String(x.id)===String(F.venda.forma_id))?.descricao);
   F.venda.vendedor_id=REF.vendedores.find(x=>String(x.id)===String(d.sugestao_vendedor_id))?.id||REF.vendedores.find(x=>String(x.id)===vendSalvo)?.id||'';renderForm();}catch(_){$('content').innerHTML='<div class="card rounded-2xl p-8 text-brand-red" role="alert">Não foi possível carregar as referências do Bling.</div>';}}
-document.addEventListener('DOMContentLoaded',boot);
+document.addEventListener('DOMContentLoaded',async()=>{await boot();if(PEDIDO && $('cliente-busca'))await preSelecionar();});
+
+/* Plano 274 — seleção acessível com o mesmo padrão do dropdown de produtos. */
+let clienteTimer, clienteSeq=0, clienteRows=[], clienteAtivo=-1, modalChave='', modalSalvando=false, modalRetorno=null;
+const clienteVazio = (nome='') => ({nome,whatsapp:'',cpf:'',email:'',nascimento:'',tipo:'F',endereco:{cep:'',uf:'',cidade:'',bairro:'',logradouro:'',numero:'',complemento:''}});
+function bindCliente(){
+  const toggle=$('cliente-modo'); if(toggle)toggle.onclick=()=>{syncCliente();MODO=!MODO;F.modo=MODO?'completo':'simples';
+    if($('cliente-modal')){ $('modal-campos').innerHTML=clienteHtml();bindCliente();$('cliente-modo').focus(); }else renderForm();};
+  if(MODO)bindCep();
+}
+function detalheCliente(c){return `${esc(c.telefone||'')} ${c.cpf?' · '+esc(c.cpf):''} · <span class="text-brand-blue">${c.origem==='bling'?'Bling':'Site'}</span>`;}
+function buscaClienteHtml(){return `<section class="lg-strong rounded-2xl p-5 sm:p-6 space-y-3"><h2 class="font-display text-lg font-bold text-white">Cliente *</h2>
+  ${selecionado?`<div class="flex items-center gap-3"><div class="min-w-0 flex-1 break-words"><strong>${esc(selecionado.nome)}</strong><p class="text-sm text-slate-400">${detalheCliente(selecionado)}</p></div><button type="button" id="cliente-trocar" class="glass rounded-xl px-4 min-h-11">Trocar</button></div>`:
+  `<div class="flex items-start gap-2"><div class="relative min-w-0 flex-1"><label for="cliente-busca" class="sr-only">Pesquisar cliente</label><div class="relative"><i data-lucide="search" class="absolute left-3 top-3 w-5 h-5 text-slate-400"></i>${inp('cliente-busca','','style="padding-left:2.5rem" placeholder="Nome, WhatsApp, CPF ou e-mail" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="cliente-dd" aria-expanded="false"')}</div><div id="cliente-dd" role="listbox" class="prod-dd hidden absolute top-full left-0 z-40 mt-1 w-full max-h-[min(60vh,420px)] overflow-y-auto rounded-xl border border-line bg-white text-slate-700 shadow-lg"></div></div><button type="button" id="cliente-mais" aria-label="Cadastrar novo cliente" class="glass rounded-xl min-w-11 min-h-11 text-xl">+</button></div>`}</section>`;}
+function fecharClientes(){clienteSeq++;clearTimeout(clienteTimer);$('cliente-dd')?.classList.add('hidden');$('cliente-busca')?.setAttribute('aria-expanded','false');$('cliente-busca')?.removeAttribute('aria-activedescendant');clienteAtivo=-1;}
+function escolherCliente(c){fecharClientes();syncBase();selecionado=c;F.cliente={...clienteVazio(),nome:c.nome,whatsapp:c.telefone||'',cpf:c.cpf||'',email:c.email||'',tipo:c.tipo||'F',bling_contato_id:c.bling_id||0};renderForm();$('cliente-trocar')?.focus();}
+function renderClientes(q){const dd=$('cliente-dd');if(!dd)return;clienteAtivo=-1;
+  dd.innerHTML=clienteRows.map((c,i)=>`<button type="button" id="cliente-opt-${i}" role="option" aria-selected="false" data-cli="${i}" class="prod-opt block w-full border-b border-line px-3 py-3 text-left break-words"><strong>${esc(c.nome)}</strong><span class="block text-xs text-slate-500">${detalheCliente(c)}</span></button>`).join('')+
+    (!clienteRows.length?`<button type="button" id="cliente-opt-0" role="option" aria-selected="false" data-cli="novo" class="prod-opt block w-full px-3 py-3 text-left break-words text-brand-blue">+ Cadastrar novo cliente «${esc(q)}»</button>`:'');
+  dd.querySelectorAll('[data-cli]').forEach(b=>b.onclick=()=>b.dataset.cli==='novo'?abrirCliente(q):escolherCliente(clienteRows[Number(b.dataset.cli)]));
+  dd.classList.remove('hidden');$('cliente-busca').setAttribute('aria-expanded','true');
+}
+function bindBuscaCliente(){
+  $('salvar').disabled=!selecionado;$('save-error').textContent=selecionado?'':'Escolha ou cadastre o cliente';
+  if(selecionado){$('cliente-trocar').onclick=()=>{syncBase();selecionado=null;F.cliente=clienteVazio();renderForm();$('cliente-busca').focus();};return;}
+  const x=$('cliente-busca');$('cliente-mais').onclick=()=>abrirCliente(x.value.trim());
+  x.oninput=()=>{fecharClientes();const q=x.value.trim(),seq=clienteSeq;if(q.length<2)return;
+    clienteTimer=setTimeout(async()=>{try{const r=await fetch(`api/cadastro.php?clientes=${encodeURIComponent(q)}`);if(r.status===401)return location.href='login.php';const d=await r.json();if(seq!==clienteSeq||!x.isConnected)return;if(!r.ok)throw new Error(d.message);clienteRows=d.clientes||[];renderClientes(q);}catch(_){if(seq===clienteSeq)$('save-error').textContent='Não foi possível buscar clientes. Tente novamente.';}},250);};
+  x.onkeydown=e=>{if(e.key==='Escape'){fecharClientes();return;}const dd=$('cliente-dd');if(dd.classList.contains('hidden')||!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;e.preventDefault();const opts=[...dd.querySelectorAll('[role="option"]')];if(e.key==='Enter'){opts[clienteAtivo]?.click();return;}clienteAtivo=(clienteAtivo+(e.key==='ArrowDown'?1:-1)+opts.length)%opts.length;opts.forEach((b,i)=>b.setAttribute('aria-selected',String(i===clienteAtivo)));opts[clienteAtivo]?.scrollIntoView({block:'nearest'});x.setAttribute('aria-activedescendant',opts[clienteAtivo].id);};
+}
+document.addEventListener('click',e=>{if(!e.target.closest('#cliente-dd') && e.target.id!=='cliente-busca')fecharClientes();});
+async function preSelecionar(){const id=new URLSearchParams(location.search).get('contato');if(!id)return;try{const r=await fetch(`api/cadastro.php?contato=${encodeURIComponent(id)}`);if(r.status===401)return location.href='login.php';const d=await r.json();if(!r.ok)throw new Error(d.message);escolherCliente(d.cliente);}catch(e){$('save-error').textContent=e.message||'Não foi possível carregar o cliente.';}}
+function abrirCliente(nome=''){
+  syncBase();fecharClientes();modalRetorno=document.activeElement;F.cliente=clienteVazio(nome);modalChave=crypto.randomUUID();ultimoCep='';
+  const box=document.createElement('div');box.id='cliente-modal';box.className='fixed inset-0 z-[60] grid place-items-center px-4 py-6';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Cadastrar cliente');
+  box.innerHTML=`<div id="modal-cliente-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div><form id="modal-cliente-form" novalidate class="relative lg-strong rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 space-y-4"><div class="flex justify-end"><button type="button" id="modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar cadastro de cliente">Fechar</button></div><div id="modal-campos">${clienteHtml()}</div><p id="modal-erro" class="text-sm text-brand-red" role="alert"></p><button id="modal-salvar" class="bg-brand-blue text-white min-h-11 rounded-xl px-5 disabled:opacity-50">Salvar cliente</button></form>`;
+  document.body.appendChild(box);$('cad-form').inert=true;bindCliente();$('modal-fechar').onclick=fecharClienteModal;$('modal-cliente-bg').onclick=fecharClienteModal;$('modal-cliente-form').onsubmit=salvarClienteModal;
+  box.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();fecharClienteModal();}if(e.key==='Tab'){const els=[...box.querySelectorAll('button:not(:disabled),input,select,textarea,a[href]')];const first=els[0],last=els.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};$('cliente-nome').focus();
+}
+function fecharClienteModal(){if(modalSalvando)return;$('cliente-modal')?.remove();if($('cad-form'))$('cad-form').inert=false;F.cliente=selecionado?{...clienteVazio(),nome:selecionado.nome,whatsapp:selecionado.telefone||'',cpf:selecionado.cpf||'',email:selecionado.email||'',tipo:selecionado.tipo||'F',bling_contato_id:selecionado.bling_id||0}:clienteVazio();modalRetorno?.focus();}
+async function salvarClienteModal(e){e.preventDefault();if(modalSalvando)return;syncCliente();const cliente={...F.cliente};modalSalvando=true;$('modal-salvar').disabled=true;$('modal-erro').textContent='';document.querySelectorAll('#cliente-modal [id^="err-"]').forEach(x=>x.textContent='');
+  try{const r=await fetch('api/cadastro.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chave:modalChave,modo:F.modo,cliente,venda:null,csrf:window.__CSRF})});if(r.status===401)return location.href='login.php';const d=await r.json();if(!r.ok){const id=campoId(d.campo);if($(`err-${id}`))$(`err-${id}`).textContent=d.message;$(id)?.focus();throw new Error(d.message||'Não foi possível salvar.');}
+    modalSalvando=false;fecharClienteModal();escolherCliente({nome:d.contato.nome||cliente.nome,telefone:cliente.whatsapp,cpf:cliente.cpf,email:cliente.email,tipo:cliente.tipo,origem:'bling',bling_id:d.contato.id});
+  }catch(e){$('modal-erro').textContent=e.message||'Falha de conexão. Tente novamente.';}finally{modalSalvando=false;if($('modal-salvar'))$('modal-salvar').disabled=false;}
+}
