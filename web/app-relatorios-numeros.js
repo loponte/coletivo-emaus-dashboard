@@ -238,15 +238,20 @@ function desenhaTrafegoTotal(j) {
     verbo: 'Ver os pedidos',
   })).join('');
 
+  const canalOk = !!(j.canal_sessao && j.canal_sessao.detalhe_disponivel);
   const sessoes = (j.canal_sessao && j.canal_sessao.linhas || []).map((r) => ttCard({
     rotulo: r.rotulo, valor: nf(r.sessoes), sub: `${ttPct(r.percentual)} das sessões`,
     extra: ttBarra(r.percentual),
+    acao: canalOk && r.sessoes > 0 ? `data-tt-canal="${esc(r.id)}"` : '',
+    verbo: 'Ver as páginas',
   })).join('');
 
   $('rel-corpo').innerHTML = `
     <section><div class="mb-2"><h2 class="font-display font-semibold text-white">Origem do pedido</h2><p class="text-[12px] text-slate-500">Pedidos finalizados e receita do nosso banco, consultados agora. Clique num card para ver de quais pedidos o número é feito.</p></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">${origem}</div></section>
     <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Canal de sessão</h2><p class="text-[12px] text-slate-500">Tráfego em sessões do GA4 — não são vendas; este dado não traz evento de compra.</p></div><div class="grid grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">${sessoes}</div>
-      <p class="text-[12px] text-brand-amber mt-2 max-w-3xl">Estes cards não abrem: o snapshot do GA4 traz o total de sessões por canal, e não quais pedidos vieram de cada um. Detalhe por canal ainda não disponível — é limite do dado coletado, não da tela.</p></section>
+      ${canalOk
+        ? '<p class="text-[12px] text-slate-500 mt-2 max-w-3xl">Clique num canal para ver as páginas e produtos que ele visitou. Continua sendo tráfego: o GA4 não diz quais pedidos vieram de cada canal.</p>'
+        : '<p class="text-[12px] text-brand-amber mt-2 max-w-3xl">Estes cards não abrem: o snapshot do GA4 ainda não traz as páginas por canal. Depois da próxima coleta diária o detalhe aparece aqui.</p>'}</section>
     <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Divergência entre fontes</h2><p class="text-[12px] text-slate-500">Mesma janela, métricas de naturezas diferentes. A comparação expõe a diferença; não escolhe uma fonte como “a certa”.</p></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
       ${ttCard({ rotulo: 'Receita com UTM', valor: brl(d.utm_receita || 0), sub: `${nf(d.utm_pedidos || 0)} pedido${d.utm_pedidos === 1 ? '' : 's'} no nosso banco`,
         acao: (d.utm_pedidos || 0) > 0 ? 'data-tt-origem="utm"' : '', verbo: 'Ver os pedidos' })}
@@ -258,6 +263,8 @@ function desenhaTrafegoTotal(j) {
 
   $('rel-corpo').querySelectorAll('[data-tt-origem]').forEach((b) =>
     b.addEventListener('click', () => ttAbrirOrigem(b.dataset.ttOrigem)));
+  $('rel-corpo').querySelectorAll('[data-tt-canal]').forEach((b) =>
+    b.addEventListener('click', () => ttAbrirCanal(b.dataset.ttCanal)));
   const meta = $('rel-corpo').querySelector('[data-tt-meta]');
   if (meta) meta.addEventListener('click', ttAbrirMeta);
 }
@@ -429,6 +436,47 @@ function ttTabelaAds(linhas, comCampanha) {
       <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         ${th(comCampanha ? 'Anúncio' : 'Campanha')}${comCampanha ? '' : th('Status')}${th('Investido', 'text-right')}${th('Result.', 'text-right')}
         ${th('ROAS', 'text-right')}${th('CPA', 'text-right')}${th('CTR', 'text-right')}${th('CPC', 'text-right')}</tr></thead>
+      <tbody>${corpo}</tbody>
+    </table></div>`;
+}
+
+/* Bloco B — páginas por canal GA4 (Plano 280). Um grupo por canal GA4 do macro: "Busca-direto"
+   abre Organic Search e Direct em seções separadas, cada uma com "top N de M páginas".
+   NÃO há linha de total: sessões por página não somam o total do canal (uma sessão passa por
+   várias páginas — medido: 24.821 somadas contra 11.236 reais em Paid Social). */
+async function ttAbrirCanal(id) {
+  const j = REL_DADOS || {};
+  const item = ((j.canal_sessao || {}).linhas || []).find((c) => c.id === id) || {};
+  ttAbrir(item.rotulo || 'Canal', `${dmy(j.de)} a ${dmy(j.ate)} · ${nf(item.sessoes || 0)} sessões · ${ttPct(item.percentual)} do tráfego`,
+    '<p class="text-sm text-slate-500 py-4">Carregando as páginas…</p>');
+  const seq = ++TT_SEQ;
+  const r = await fetch(`api/relatorios_trafego.php?janela=${encodeURIComponent(REL_JAN)}&detalhe=canal&canal=${encodeURIComponent(id)}`, { cache: 'no-store' })
+    .then((x) => x.json()).catch(() => null);
+  if (seq !== TT_SEQ) return;
+  const alvo = $('trafego-drawer-corpo'); if (!alvo) return;
+  if (!r || r.ok === false) {
+    alvo.innerHTML = `<p class="text-sm text-brand-red py-4">${esc((r && r.error) || 'Não consegui carregar as páginas deste canal.')}</p>`;
+    return;
+  }
+  const grupos = r.grupos || [];
+  if (!grupos.length) { alvo.innerHTML = '<p class="text-sm text-slate-500 py-4">O GA4 não registrou página nenhuma neste canal na janela.</p>'; return; }
+  alvo.innerHTML = grupos.map((g) => ttSecao(
+    `${g.canal_ga4} · ${nf(g.sessoes_canal)} sessões · top ${nf(g.linhas.length)} de ${nf(g.paginas_total)} página${g.paginas_total === 1 ? '' : 's'}`,
+    ttTabelaPaginas(g.linhas || []))).join('')
+    + '<p class="text-[12px] text-slate-500 mt-4"><b>Sessões</b> aqui é “sessões que passaram por esta página”: uma sessão visita várias páginas, então a coluna não soma o total do canal — o total é o do título da seção. <b>Produto</b> aparece quando a página é a de um produto da loja; busca, carrinho e categorias ficam só com o endereço. Ordenado por sessões.</p>';
+}
+
+function ttTabelaPaginas(linhas) {
+  if (!linhas.length) return '<p class="text-sm text-slate-500 py-2">Nenhuma página registrada.</p>';
+  const corpo = linhas.map((l) => `<tr class="border-t border-line">
+    <td class="py-2 px-3 min-w-0">${l.produto
+      ? `<div class="text-slate-200 break-words">${esc(l.produto.nome)}</div><div class="text-[11px] text-slate-500 break-words">${esc(l.page)} · ${esc(l.produto.sku)}</div>`
+      : `<div class="text-slate-300 break-words">${esc(l.page)}</div>`}</td>
+    <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${nf(l.views || 0)}</td>
+    <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${nf(l.sessoes || 0)}</td></tr>`).join('');
+  return `<div class="overflow-x-auto"><table class="w-full text-sm">
+      <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <th class="pb-2 px-3 font-medium">Página</th><th class="pb-2 px-3 font-medium text-right">Views</th><th class="pb-2 px-3 font-medium text-right">Sessões</th></tr></thead>
       <tbody>${corpo}</tbody>
     </table></div>`;
 }
