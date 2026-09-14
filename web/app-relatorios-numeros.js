@@ -11,7 +11,7 @@
    Regra que governa esta tela: NENHUM número é calculado aqui. O servidor manda
    pronto; o JS só desenha e soma a linha de total das colunas que já vieram. */
 
-let REL_TIPO = 'vendas_por_data';
+let REL_TIPO = 'trafego_total';
 let REL_JAN = '30d';                 // preset do componente de período (plano 155)
 let REL_DE = null, REL_ATE = null;
 let REL_DADOS = null;
@@ -23,6 +23,7 @@ let REL_SEQ = 0;                     // descarta resposta velha (idioma de CLI_F
 let REL_SORT = { key: null, dir: -1 };
 
 const REL_TIPOS = [
+  ['trafego_total',   'Tráfego total'],
   ['vendas_por_data', 'Vendas por data'],
   ['resumo',          'Resumo'],
   ['produtos',        'Produtos'],
@@ -98,6 +99,16 @@ function pintaTipos() {
 
 function desenhaPeriodo() {
   const box = $('rel-periodo'); if (!box) return;
+  if (REL_TIPO === 'trafego_total') {
+    const janelas = [['7d', '7 dias'], ['14d', '14 dias'], ['30d', '30 dias'], ['60d', '60 dias'], ['90d', '90 dias']];
+    box.innerHTML = `<div class="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0"><div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="tablist" aria-label="Período">${janelas.map(([v, r]) => `<button type="button" data-trafego-per="${v}" role="tab" aria-selected="${v === REL_JAN}" class="min-h-11 px-3.5 text-sm rounded-lg cursor-pointer transition-colors shrink-0 whitespace-nowrap ${v === REL_JAN ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${r}</button>`).join('')}</div><p class="text-[12px] text-slate-500">Janelas pré-calculadas do GA4 e da Meta.</p></div>`;
+    box.querySelectorAll('[data-trafego-per]').forEach((b) => b.addEventListener('click', () => {
+      REL_JAN = b.dataset.trafegoPer;
+      const [d1, d2] = ultimosNDias(parseInt(REL_JAN, 10)); REL_DE = d1; REL_ATE = d2;
+      desenhaPeriodo(); carregar();
+    }));
+    return;
+  }
   box.innerHTML = periodoControl({ id: 'rel', valor: REL_JAN, de: REL_DE, ate: REL_ATE, modo: 'exato' });
   periodoBind(box, { id: 'rel', de: REL_DE, ate: REL_ATE, onChange: (v, r) => {
     REL_JAN = v;
@@ -112,8 +123,10 @@ function desenhaPeriodo() {
 async function carregar() {
   const seq = ++REL_SEQ;
   $('rel-corpo').innerHTML = '<p class="text-sm text-slate-500 py-6">Carregando…</p>';
-  const qs = `tipo=${encodeURIComponent(REL_TIPO)}&de=${encodeURIComponent(REL_DE)}&ate=${encodeURIComponent(REL_ATE)}`;
-  const j = await fetch('api/relatorios_loja.php?' + qs, { cache: 'no-store' })
+  const url = REL_TIPO === 'trafego_total'
+    ? `api/relatorios_trafego.php?janela=${encodeURIComponent(REL_JAN)}`
+    : `api/relatorios_loja.php?tipo=${encodeURIComponent(REL_TIPO)}&de=${encodeURIComponent(REL_DE)}&ate=${encodeURIComponent(REL_ATE)}`;
+  const j = await fetch(url, { cache: 'no-store' })
     .then((r) => r.json()).catch(() => null);
   if (seq !== REL_SEQ) return;   // uma busca mais nova já saiu — descarta esta
   if (!j || j.ok === false) {
@@ -147,6 +160,7 @@ function desenha() {
     ${REL_TIPO === 'resumo' ? '' : `· ${nf(linhas.length)} linha${linhas.length === 1 ? '' : 's'}`}</p>`;
 
   if (REL_TIPO === 'resumo') return desenhaResumo(j.resumo || {});
+  if (REL_TIPO === 'trafego_total') return desenhaTrafegoTotal(j);
 
   if (!linhas.length) {
     $('rel-corpo').innerHTML = '<div class="card rounded-2xl p-6"><p class="text-sm text-slate-500">Nada neste período.</p></div>';
@@ -191,6 +205,22 @@ function desenha() {
     </div>`;
   $('rel-csv').addEventListener('click', baixarCSV);
   bindSort($('rel-corpo'), REL_SORT, desenha);   // plano 218: só redesenha, sem request
+}
+
+function desenhaTrafegoTotal(j) {
+  const kpi = (rot, val, sub = '') => `<div class="card rounded-2xl p-4 min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div><div class="text-2xl font-display font-semibold text-white tnum mt-0.5 break-words">${val}</div>${sub ? `<div class="text-[12px] text-slate-500 mt-0.5">${esc(sub)}</div>` : ''}</div>`;
+  const origem = (j.origem_pedido || []).map((r) => kpi(r.rotulo, brl(r.receita), `${nf(r.pedidos)} pedido${r.pedidos === 1 ? '' : 's'} finalizado${r.pedidos === 1 ? '' : 's'}`)).join('');
+  const sessoes = (j.canal_sessao && j.canal_sessao.linhas || []).map((r) => kpi(r.rotulo, nf(r.sessoes), `${String(r.percentual).replace('.', ',')}% das sessões`)).join('');
+  const d = j.divergencia || {};
+  $('rel-corpo').innerHTML = `
+    <section><div class="mb-2"><h2 class="font-display font-semibold text-white">Origem do pedido</h2><p class="text-[12px] text-slate-500">Pedidos finalizados e receita do SQLite, consultados agora.</p></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${origem}</div></section>
+    <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Canal de sessão</h2><p class="text-[12px] text-slate-500">Tráfego em sessões do GA4 — não são vendas; este dado não traz evento de compra.</p></div><div class="grid grid-cols-2 lg:grid-cols-5 gap-3">${sessoes}</div></section>
+    <section class="card rounded-2xl p-4 mt-5"><div class="mb-3"><h2 class="font-display font-semibold text-white">Divergência entre fontes</h2><p class="text-[12px] text-slate-500">Mesma janela, métricas de naturezas diferentes. A comparação expõe a diferença; não escolhe uma fonte como “a certa”.</p></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      ${kpi('Receita com UTM', brl(d.utm_receita || 0), `${nf(d.utm_pedidos || 0)} pedido${d.utm_pedidos === 1 ? '' : 's'} no SQLite`)}
+      ${kpi('Meta Ads', nf(d.meta_resultados || 0) + ' resultados', `${brl(d.meta_gasto || 0)} investidos${d.meta_roas == null ? '' : ` · ROAS ${String(d.meta_roas).replace('.', ',')}`}`)}
+      ${kpi('Paid Social no GA4', nf(d.paid_social_sessoes || 0) + ' sessões', `${String(d.paid_social_percentual || 0).replace('.', ',')}% do tráfego`)}
+    </div></section>
+    <p class="text-[12px] text-slate-500 mt-3">${esc((j.fontes || {}).sqlite || '')} ${esc((j.fontes || {}).ga4 || '')} ${esc((j.fontes || {}).ads || '')}</p>`;
 }
 
 function desenhaResumo(r) {
