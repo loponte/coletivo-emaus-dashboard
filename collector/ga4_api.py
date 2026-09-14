@@ -122,11 +122,16 @@ def _date_range(days: int) -> dict:
     return {"startDate": f"{max(days - 1, 0)}daysAgo", "endDate": "today"}
 
 
-def _rows(dims: list[str], metrics: list[str], dr: dict, limit: int) -> list[tuple]:
-    """Roda um runReport e devolve [(dimensionValues[], metricValues[])]. Levanta em erro."""
+def _rows(dims: list[str], metrics: list[str], dr: dict, limit: int,
+          order_by: str | None = None) -> list[tuple]:
+    """Roda um runReport e devolve [(dimensionValues[], metricValues[])]. Levanta em erro.
+    `order_by`: nome de MÉTRICA para ordenar desc — garante que um `limit` corta a cauda,
+    nunca o topo (rodada 3 do Plano 279: canal × página tem ~3.800 linhas em 30d)."""
     body = {"dimensions": [{"name": n} for n in dims],
             "metrics": [{"name": n} for n in metrics],
             "dateRanges": [dr], "limit": str(limit)}
+    if order_by:
+        body["orderBys"] = [{"metric": {"metricName": order_by}, "desc": True}]
     data = _run_report(body)
     if data.get("error"):
         raise RuntimeError(data["error"])
@@ -157,6 +162,17 @@ def _channels(dr: dict, limit: int = 50) -> list[dict]:
     return [{"channel": dv[0], "sessions": _int(mv[0]), "views": _int(mv[1])} for dv, mv in rows]
 
 
+def _channel_pages(dr: dict, limit: int = 10000) -> list[dict]:
+    """Canal × página (Plano 280). Sondado em 14/09/2026: 3.792 linhas em 30d por 2 tokens
+    de quota. ATENÇÃO: `sessoes` aqui é "sessões que passaram por esta página" — uma sessão
+    visita várias páginas, então a soma por canal NÃO fecha com `_channels` (24.821 vs 11.236
+    em Paid Social, medido). Quem consome não pode somar esta coluna."""
+    rows = _rows(["sessionDefaultChannelGroup", "pagePath"],
+                 ["screenPageViews", "sessions", "activeUsers"], dr, limit, order_by="sessions")
+    return [{"channel": dv[0], "page_path": dv[1], "views": _int(mv[0]),
+             "sessoes": _int(mv[1]), "usuarios": _int(mv[2])} for dv, mv in rows]
+
+
 def collect_all(windows: dict | None = None) -> dict:
     """Views por página + por canal, por janela. Tolerante: sem credencial → awaiting;
     erro → error."""
@@ -168,7 +184,8 @@ def collect_all(windows: dict | None = None) -> dict:
     try:
         for label, days in windows.items():
             dr = _date_range(days)
-            out["windows"][label] = {"pages": _pages(dr), "channels": _channels(dr)}
+            out["windows"][label] = {"pages": _pages(dr), "channels": _channels(dr),
+                                     "channel_pages": _channel_pages(dr)}
     except RuntimeError as exc:
         return {"status": "error", "reason": str(exc)}
     return out
