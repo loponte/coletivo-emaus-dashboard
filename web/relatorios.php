@@ -204,7 +204,12 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
 
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
-  <?php if ($vista === 'loja' && !$atual): ?><script src="app-relatorios-numeros.js"></script><?php endif; ?>
+  <?php if ($vista === 'loja' && !$atual): ?>
+    <!-- o drawer vem ANTES: app-relatorios-numeros.js chama boot() na última linha, e boot()
+         já usa ttFechar(); hoisting de função não atravessa <script>. -->
+    <script src="app-trafego-drawer.js"></script>
+    <script src="app-relatorios-numeros.js"></script>
+  <?php endif; ?>
   <script>
     // O conteúdo vem do PHP; o JS aqui é só o que a lista deixa o operador fazer.
     applyTheme(currentTheme());
