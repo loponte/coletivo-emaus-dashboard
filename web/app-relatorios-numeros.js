@@ -122,6 +122,7 @@ function desenhaPeriodo() {
 
 async function carregar() {
   const seq = ++REL_SEQ;
+  ttFechar();                        // drawer de detalhe não sobrevive à troca de janela/aba
   $('rel-corpo').innerHTML = '<p class="text-sm text-slate-500 py-6">Carregando…</p>';
   const url = REL_TIPO === 'trafego_total'
     ? `api/relatorios_trafego.php?janela=${encodeURIComponent(REL_JAN)}`
@@ -150,9 +151,18 @@ function acessoresDe(cols) {
   ]));
 }
 
+const rotuloRel = (t) => (REL_TIPOS.find(([k]) => k === t) || [, t])[1];
+
 function desenha() {
   const j = REL_DADOS;
-  const rot = (REL_TIPOS.find(([k]) => k === REL_TIPO) || [, REL_TIPO])[1];
+
+  /* Tráfego total desvia ANTES do cabeçalho genérico. O payload dele não tem `linhas`
+     — montar o cabeçalho comum primeiro imprimia "0 linhas" no topo da tela, um número
+     sem referente que o operador leu como "não veio dado". Quem não é tabela escreve
+     o próprio cabeçalho. */
+  if (REL_TIPO === 'trafego_total') return desenhaTrafegoTotal(j);
+
+  const rot = rotuloRel(REL_TIPO);
   const linhas = j.linhas || [];
 
   $('rel-cabecalho').innerHTML = `<p class="text-sm text-slate-400">
@@ -160,7 +170,6 @@ function desenha() {
     ${REL_TIPO === 'resumo' ? '' : `· ${nf(linhas.length)} linha${linhas.length === 1 ? '' : 's'}`}</p>`;
 
   if (REL_TIPO === 'resumo') return desenhaResumo(j.resumo || {});
-  if (REL_TIPO === 'trafego_total') return desenhaTrafegoTotal(j);
 
   if (!linhas.length) {
     $('rel-corpo').innerHTML = '<div class="card rounded-2xl p-6"><p class="text-sm text-slate-500">Nada neste período.</p></div>';
@@ -208,19 +217,220 @@ function desenha() {
 }
 
 function desenhaTrafegoTotal(j) {
-  const kpi = (rot, val, sub = '') => `<div class="card rounded-2xl p-4 min-w-0"><div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(rot)}</div><div class="text-2xl font-display font-semibold text-white tnum mt-0.5 break-words">${val}</div>${sub ? `<div class="text-[12px] text-slate-500 mt-0.5">${esc(sub)}</div>` : ''}</div>`;
-  const origem = (j.origem_pedido || []).map((r) => kpi(r.rotulo, brl(r.receita), `${nf(r.pedidos)} pedido${r.pedidos === 1 ? '' : 's'} finalizado${r.pedidos === 1 ? '' : 's'}`)).join('');
-  const sessoes = (j.canal_sessao && j.canal_sessao.linhas || []).map((r) => kpi(r.rotulo, nf(r.sessoes), `${String(r.percentual).replace('.', ',')}% das sessões`)).join('');
+  /* Cabeçalho próprio: período + o que os três blocos querem dizer. Sem contagem de
+     linhas — aqui não há tabela, e o dado das três fontes chega em formatos diferentes. */
+  $('rel-cabecalho').innerHTML = `<p class="text-sm text-slate-400">
+      <b class="text-white">${esc(rotuloRel('trafego_total'))}</b> · ${dmy(j.de)} a ${dmy(j.ate)}</p>
+    <p class="text-[12px] text-slate-500 mt-1 max-w-3xl">Três fontes na mesma janela, medindo coisas diferentes:
+      <b class="text-slate-400">de onde veio a venda</b> (pedidos pagos do nosso banco),
+      <b class="text-slate-400">de onde veio a visita</b> (sessões do GA4, que não trazem compra) e
+      <b class="text-slate-400">o que a Meta cobrou e reportou</b>. Um bloco não vira o outro: a leitura é por comparação.</p>`;
+
   const d = j.divergencia || {};
+  const temMeta = (d.meta_gasto || 0) > 0 || (d.meta_resultados || 0) > 0;
+
+  /* Card sem pedido nenhum não vira botão: abrir uma lista vazia é clique que não leva
+     a lugar nenhum, e o operador aprende a não confiar no resto dos cliques. */
+  const origem = (j.origem_pedido || []).map((r) => ttCard({
+    rotulo: r.rotulo, valor: brl(r.receita),
+    sub: `${nf(r.pedidos)} pedido${r.pedidos === 1 ? '' : 's'} · ticket ${brl(r.ticket || 0)}`,
+    acao: r.pedidos > 0 ? `data-tt-origem="${esc(r.id)}"` : '',
+    verbo: 'Ver os pedidos',
+  })).join('');
+
+  const sessoes = (j.canal_sessao && j.canal_sessao.linhas || []).map((r) => ttCard({
+    rotulo: r.rotulo, valor: nf(r.sessoes), sub: `${ttPct(r.percentual)} das sessões`,
+    extra: ttBarra(r.percentual),
+  })).join('');
+
   $('rel-corpo').innerHTML = `
-    <section><div class="mb-2"><h2 class="font-display font-semibold text-white">Origem do pedido</h2><p class="text-[12px] text-slate-500">Pedidos finalizados e receita do SQLite, consultados agora.</p></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${origem}</div></section>
-    <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Canal de sessão</h2><p class="text-[12px] text-slate-500">Tráfego em sessões do GA4 — não são vendas; este dado não traz evento de compra.</p></div><div class="grid grid-cols-2 lg:grid-cols-5 gap-3">${sessoes}</div></section>
-    <section class="card rounded-2xl p-4 mt-5"><div class="mb-3"><h2 class="font-display font-semibold text-white">Divergência entre fontes</h2><p class="text-[12px] text-slate-500">Mesma janela, métricas de naturezas diferentes. A comparação expõe a diferença; não escolhe uma fonte como “a certa”.</p></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      ${kpi('Receita com UTM', brl(d.utm_receita || 0), `${nf(d.utm_pedidos || 0)} pedido${d.utm_pedidos === 1 ? '' : 's'} no SQLite`)}
-      ${kpi('Meta Ads', nf(d.meta_resultados || 0) + ' resultados', `${brl(d.meta_gasto || 0)} investidos${d.meta_roas == null ? '' : ` · ROAS ${String(d.meta_roas).replace('.', ',')}`}`)}
-      ${kpi('Paid Social no GA4', nf(d.paid_social_sessoes || 0) + ' sessões', `${String(d.paid_social_percentual || 0).replace('.', ',')}% do tráfego`)}
+    <section><div class="mb-2"><h2 class="font-display font-semibold text-white">Origem do pedido</h2><p class="text-[12px] text-slate-500">Pedidos finalizados e receita do nosso banco, consultados agora. Clique num card para ver de quais pedidos o número é feito.</p></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">${origem}</div></section>
+    <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Canal de sessão</h2><p class="text-[12px] text-slate-500">Tráfego em sessões do GA4 — não são vendas; este dado não traz evento de compra.</p></div><div class="grid grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">${sessoes}</div>
+      <p class="text-[12px] text-brand-amber mt-2 max-w-3xl">Estes cards não abrem: o snapshot do GA4 traz o total de sessões por canal, e não quais pedidos vieram de cada um. Detalhe por canal ainda não disponível — é limite do dado coletado, não da tela.</p></section>
+    <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Divergência entre fontes</h2><p class="text-[12px] text-slate-500">Mesma janela, métricas de naturezas diferentes. A comparação expõe a diferença; não escolhe uma fonte como “a certa”.</p></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
+      ${ttCard({ rotulo: 'Receita com UTM', valor: brl(d.utm_receita || 0), sub: `${nf(d.utm_pedidos || 0)} pedido${d.utm_pedidos === 1 ? '' : 's'} no nosso banco`,
+        acao: (d.utm_pedidos || 0) > 0 ? 'data-tt-origem="utm"' : '', verbo: 'Ver os pedidos' })}
+      ${ttCard({ rotulo: 'Pago Meta', valor: nf(d.meta_resultados || 0) + ' resultados', sub: `${brl(d.meta_gasto || 0)} investidos${d.meta_roas == null ? '' : ` · ROAS ${ttNum(d.meta_roas)}`}`,
+        acao: temMeta ? 'data-tt-meta="1"' : '', verbo: 'Ver campanhas e anúncios' })}
+      ${ttCard({ rotulo: 'Paid Social no GA4', valor: nf(d.paid_social_sessoes || 0) + ' sessões', sub: `${ttPct(d.paid_social_percentual)} do tráfego`, extra: ttBarra(d.paid_social_percentual) })}
     </div></section>
     <p class="text-[12px] text-slate-500 mt-3">${esc((j.fontes || {}).sqlite || '')} ${esc((j.fontes || {}).ga4 || '')} ${esc((j.fontes || {}).ads || '')}</p>`;
+
+  $('rel-corpo').querySelectorAll('[data-tt-origem]').forEach((b) =>
+    b.addEventListener('click', () => ttAbrirOrigem(b.dataset.ttOrigem)));
+  const meta = $('rel-corpo').querySelector('[data-tt-meta]');
+  if (meta) meta.addEventListener('click', ttAbrirMeta);
+}
+
+/* ---------- Tráfego total: drill-down ----------
+   O padrão aqui é o da ficha lateral do Financeiro (app-financeiro-ficha.js:157):
+   host próprio no body, backdrop, Esc, foco preso e devolução do foco ao fechar.
+   Host com id PRÓPRIO (`trafego-drawer-*`) para nunca colidir com o `fin-drawer`.
+   `openDrawer()/closeDrawer()` de app-shared.js NÃO servem: são o menu do hambúrguer.
+
+   O painel é <div role="dialog">, e NÃO <aside> como o do Financeiro: theme.css:186
+   (`aside.lg-strong:not(#drawer-panel) { width:208px !important }`) mira a sidebar, mas
+   casa com qualquer aside dessa classe. Medido em Chrome headless: entre 1024 e 1440px
+   de viewport — o Mac 1280×800 do operador — o <aside> vira 208px e o <div> fica nos
+   630px corretos. A mesma regra também zera sombra e borda (theme.css:81). */
+let TT_SEQ = 0;            // descarta resposta velha do detalhe (mesmo idioma de REL_SEQ)
+let TT_FOCO = null;        // quem abriu o drawer, para devolver o foco no fim
+
+const ttNum = (v) => (v == null ? '—' : String(v).replace('.', ','));
+const ttPct = (v) => `${String(v ?? 0).replace('.', ',')}%`;
+const ttBarra = (p) => `<div class="mt-2 h-1.5 rounded-full overflow-hidden" style="background:var(--hairline)" aria-hidden="true"><div class="h-full rounded-full bg-brand-blue" style="width:${Math.max(0, Math.min(100, Number(p) || 0))}%"></div></div>`;
+const ttSecao = (titulo, corpo) => `<section class="mt-5 first:mt-0"><h4 class="text-[11px] uppercase tracking-wide text-slate-500 mb-2">${esc(titulo)}</h4>${corpo}</section>`;
+const ttStatus = (s) => {
+  const t = String(s || '—');
+  const cor = t === 'ACTIVE' ? 'text-brand-green' : t === 'PAUSED' ? 'text-slate-500' : 'text-slate-400';
+  return `<span class="${cor} text-[11px] uppercase tracking-wide">${esc(t)}</span>`;
+};
+
+/* Card que abre detalhe nasce <button>, não <div role="button">: o que muda a tela tem
+   de responder a Enter e Espaço, e só o elemento de verdade traz isso de graça. */
+function ttCard(o) {
+  const miolo = `<div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(o.rotulo)}</div>
+    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5 break-words">${o.valor}</div>
+    ${o.sub ? `<div class="text-[12px] text-slate-500 mt-0.5">${esc(o.sub)}</div>` : ''}${o.extra || ''}`;
+  if (!o.acao) return `<div class="card rounded-2xl p-4 min-w-0">${miolo}</div>`;
+  return `<button type="button" ${o.acao} class="card rounded-2xl p-4 min-w-0 w-full h-full text-left cursor-pointer transition-shadow hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue">
+    ${miolo}<div class="text-[12px] text-brand-blue mt-2 font-medium">${esc(o.verbo || 'Ver detalhe')} →</div></button>`;
+}
+
+function ttHost() {
+  let h = $('trafego-drawer-host');
+  if (!h) { h = document.createElement('div'); h.id = 'trafego-drawer-host'; document.body.appendChild(h); }
+  return h;
+}
+
+function ttFechar() {
+  TT_SEQ++;                                  // resposta em voo não escreve em drawer fechado
+  const h = $('trafego-drawer-host');
+  if (!h || !h.innerHTML) return;
+  h.innerHTML = '';
+  if (TT_FOCO && TT_FOCO.focus) TT_FOCO.focus();
+  TT_FOCO = null;
+}
+
+function ttAbrir(titulo, sub, corpo) {
+  TT_FOCO = document.activeElement;
+  ttHost().innerHTML = `<div id="trafego-drawer" class="fixed inset-0 z-[60] flex">
+    <div id="trafego-drawer-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div role="dialog" aria-modal="true" aria-label="${esc(titulo)}" class="relative ml-auto h-full w-full max-w-2xl overflow-y-auto lg-strong p-5">
+      <div class="flex items-start gap-3">
+        <div class="min-w-0"><h3 class="text-xl text-white font-semibold break-words">${esc(titulo)}</h3>
+          ${sub ? `<p class="text-[12px] text-slate-500 mt-0.5 break-words">${esc(sub)}</p>` : ''}</div>
+        <button type="button" id="trafego-fechar-x" aria-label="Fechar" class="ml-auto shrink-0 min-w-11 min-h-11 text-slate-300">✕</button>
+      </div>
+      <div id="trafego-drawer-corpo" class="mt-4">${corpo}</div>
+    </div></div>`;
+  const box = $('trafego-drawer');
+  $('trafego-fechar-x').addEventListener('click', ttFechar);
+  $('trafego-drawer-bg').addEventListener('click', ttFechar);
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); ttFechar(); return; }
+    if (e.key !== 'Tab') return;
+    const els = [...box.querySelectorAll('button:not(:disabled),input,select,textarea,a[href]')];
+    if (!els.length) return;
+    const first = els[0], last = els.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  $('trafego-fechar-x').focus();
+}
+
+/* Bloco A — a lista de pedidos que compõe o card. A janela vai junto: o servidor
+   responde com o MESMO recorte do agregado, e por isso o total do rodapé fecha
+   com o número do card. */
+async function ttAbrirOrigem(id) {
+  const j = REL_DADOS || {};
+  const item = (j.origem_pedido || []).find((o) => o.id === id)
+    || (id === 'utm' ? { rotulo: 'Site com UTM de campanha', pedidos: (j.divergencia || {}).utm_pedidos, receita: (j.divergencia || {}).utm_receita } : {});
+  ttAbrir(item.rotulo || 'Pedidos',
+    `${dmy(j.de)} a ${dmy(j.ate)} · ${nf(item.pedidos || 0)} pedido${item.pedidos === 1 ? '' : 's'} · ${brl(item.receita || 0)}`,
+    '<p class="text-sm text-slate-500 py-4">Carregando os pedidos…</p>');
+  const seq = ++TT_SEQ;
+  const r = await fetch(`api/relatorios_trafego.php?janela=${encodeURIComponent(REL_JAN)}&detalhe=origem&origem=${encodeURIComponent(id)}`, { cache: 'no-store' })
+    .then((x) => x.json()).catch(() => null);
+  if (seq !== TT_SEQ) return;                       // fechou ou trocou de card no meio
+  const alvo = $('trafego-drawer-corpo'); if (!alvo) return;
+  if (!r || r.ok === false) {
+    alvo.innerHTML = `<p class="text-sm text-brand-red py-4">${esc((r && r.error) || 'Não consegui carregar os pedidos desta origem.')}</p>`;
+    return;
+  }
+  alvo.innerHTML = ttTabelaPedidos(r.linhas || []);
+}
+
+function ttTabelaPedidos(linhas) {
+  if (!linhas.length) return '<p class="text-sm text-slate-500 py-4">Nenhum pedido pago nesta janela.</p>';
+  /* A coluna Campanha só nasce quando ALGUMA linha tem UTM: coluna inteira de travessão
+     é ruído, e nas origens de balcão ela nunca teria valor nenhum. */
+  const temUtm = linhas.some((l) => l.utm_campaign);
+  /* `numero` é TEXTO: pedido de balcão é "B60592". Nada de Number() aqui. */
+  const total = linhas.reduce((a, l) => a + (Number(l.valor) || 0), 0);
+  const corpo = linhas.map((l) => `<tr class="border-t border-line">
+    <td class="py-2 px-3 text-slate-200 whitespace-nowrap">${esc(l.numero)}</td>
+    <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${dmy(l.data)}</td>
+    <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${esc(l.situacao || '—')}</td>
+    ${temUtm ? `<td class="py-2 px-3 text-slate-300 min-w-0"><span class="break-words">${esc(l.utm_campaign || '—')}</span></td>` : ''}
+    <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${l.cliente_id == null ? '—' : nf(l.cliente_id)}</td>
+    <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${brl(l.valor)}</td></tr>`).join('');
+  return `<div class="overflow-x-auto"><table class="w-full text-sm">
+      <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <th class="pb-2 px-3 font-medium">Pedido</th><th class="pb-2 px-3 font-medium">Data</th>
+        <th class="pb-2 px-3 font-medium">Situação</th>${temUtm ? '<th class="pb-2 px-3 font-medium">Campanha</th>' : ''}
+        <th class="pb-2 px-3 font-medium text-right">Cliente</th><th class="pb-2 px-3 font-medium text-right">Valor</th></tr></thead>
+      <tbody>${corpo}</tbody>
+      <tfoot><tr class="border-t-2 border-line">
+        <td class="py-2 px-3 font-semibold text-white" colspan="${temUtm ? 5 : 4}">Total · ${nf(linhas.length)} pedido${linhas.length === 1 ? '' : 's'}</td>
+        <td class="py-2 px-3 text-right font-semibold text-white tnum">${brl(total)}</td></tr></tfoot>
+    </table></div>
+    <p class="text-[12px] text-slate-500 mt-3">A coluna <b>Cliente</b> mostra o id do cadastro, não o nome: a tabela de pedidos do nosso banco guarda só o id, e inventar um nome aqui seria pior que o travessão. O total fecha com o card que você clicou.</p>`;
+}
+
+/* Bloco C — campanha e anúncio chegam no MESMO array, separados pelo campo `nivel`.
+   Este detalhe se resolve só com o ads.json: responde mesmo com o banco de pedidos fora. */
+async function ttAbrirMeta() {
+  const j = REL_DADOS || {}, d = j.divergencia || {};
+  ttAbrir('Meta Ads', `${dmy(j.de)} a ${dmy(j.ate)} · ${brl(d.meta_gasto || 0)} investidos · ${nf(d.meta_resultados || 0)} resultados`,
+    '<p class="text-sm text-slate-500 py-4">Carregando campanhas e anúncios…</p>');
+  const seq = ++TT_SEQ;
+  const r = await fetch(`api/relatorios_trafego.php?janela=${encodeURIComponent(REL_JAN)}&detalhe=meta`, { cache: 'no-store' })
+    .then((x) => x.json()).catch(() => null);
+  if (seq !== TT_SEQ) return;
+  const alvo = $('trafego-drawer-corpo'); if (!alvo) return;
+  if (!r || r.ok === false) {
+    alvo.innerHTML = `<p class="text-sm text-brand-red py-4">${esc((r && r.error) || 'Não consegui carregar as campanhas da Meta.')}</p>`;
+    return;
+  }
+  const porGasto = (a, b) => (Number(b.spend) || 0) - (Number(a.spend) || 0);
+  const camp = (r.linhas || []).filter((l) => l.nivel === 'campanha').sort(porGasto);
+  const anun = (r.linhas || []).filter((l) => l.nivel === 'anuncio').sort(porGasto);
+  alvo.innerHTML = ttSecao(`Campanhas (${nf(camp.length)})`, ttTabelaAds(camp, false))
+    + ttSecao(`Anúncios (${nf(anun.length)})`, ttTabelaAds(anun, true))
+    + '<p class="text-[12px] text-slate-500 mt-4">Resultado e ROAS são os que a <b>Meta</b> reporta, pela janela de atribuição dela — não é a receita do nosso banco, e é por isso que os dois números não fecham. ROAS e CPA saem como “—” em quem não teve resultado nenhum no período: é ausência de dado, não zero. Ordenado por investimento.</p>';
+}
+
+function ttTabelaAds(linhas, comCampanha) {
+  if (!linhas.length) return '<p class="text-sm text-slate-500 py-2">A Meta não reportou nada nesta janela.</p>';
+  const th = (rot, alin = '') => `<th class="pb-2 px-3 font-medium whitespace-nowrap ${alin}">${rot}</th>`;
+  const td = (v, alin = '') => `<td class="py-2 px-3 whitespace-nowrap ${alin} ${alin ? 'text-slate-300 tnum' : 'text-slate-300'}">${v}</td>`;
+  const corpo = linhas.map((l) => `<tr class="border-t border-line">
+    <td class="py-2 px-3 text-slate-200 min-w-0"><div class="break-words">${esc(l.nome)}</div>${
+      comCampanha ? `<div class="text-[11px] text-slate-500 break-words">${esc(l.campanha || '—')}</div>` : ''}</td>
+    ${comCampanha ? '' : td(ttStatus(l.status))}
+    ${td(brl(l.spend || 0), 'text-right')}
+    ${td(nf(l.results || 0), 'text-right')}
+    ${td(ttNum(l.roas), 'text-right')}
+    ${td(l.cpa == null ? '—' : brl(l.cpa), 'text-right')}
+    ${td(ttPct(l.ctr), 'text-right')}
+    ${td(brl(l.cpc || 0), 'text-right')}</tr>`).join('');
+  return `<div class="overflow-x-auto"><table class="w-full text-sm">
+      <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        ${th(comCampanha ? 'Anúncio' : 'Campanha')}${comCampanha ? '' : th('Status')}${th('Investido', 'text-right')}${th('Result.', 'text-right')}
+        ${th('ROAS', 'text-right')}${th('CPA', 'text-right')}${th('CTR', 'text-right')}${th('CPC', 'text-right')}</tr></thead>
+      <tbody>${corpo}</tbody>
+    </table></div>`;
 }
 
 function desenhaResumo(r) {

@@ -27,17 +27,20 @@ JSON
 # O endpoint usa America/Sao_Paulo; o runner pode estar em UTC entre 00h e 03h.
 HOJE="$(sqlite3 :memory: "SELECT date('now','-3 hours')")"
 cat > "$W/data/ads.json" <<JSON
-{"windows":{"30d":{"period":"últimos 30 dias ($HOJE – $HOJE)","overview":{"results":7,"spend":123.45,"roas":2.5}}}}
+{"windows":{"30d":{"period":"últimos 30 dias ($HOJE – $HOJE)","overview":{"results":7,"spend":123.45,"roas":2.5},
+  "by_campaign":[{"nome":"Campanha A","status":"ACTIVE","spend":100.5,"results":5,"roas":2.5,"cpr":20.1,"ctr":1.23,"cpc":0.87}],
+  "by_ad":[{"nome":"Anúncio A1","campanha":"Campanha A","spend":60.3,"results":3,"roas":2.1,"cpr":20.1,"ctr":1.5,"cpc":0.9}]}}}
 JSON
 sqlite3 "$W/clientes.sqlite" <<'SQL'
 CREATE TABLE pedidos(numero TEXT PRIMARY KEY, data_criacao TEXT, situacao TEXT, cancelado INTEGER,
-  origem TEXT, envio INTEGER, forma_pagamento TEXT, utm_campaign TEXT, valor_total REAL);
+  origem TEXT, envio INTEGER, forma_pagamento TEXT, utm_campaign TEXT, valor_total REAL, cliente_id INTEGER);
 INSERT INTO pedidos VALUES
- ('Balcao',date('now','-3 hours')||'T10:00:00','Atendido',0,'bling',0,'Dinheiro Loja Física',NULL,30),
- ('Link',date('now','-3 hours')||'T10:00:00','Atendido',0,'bling',1,NULL,NULL,40),
- ('Utm',date('now','-3 hours')||'T10:00:00','Pedido Pago',0,'webhook',NULL,NULL,'campanha',100),
- ('Direto',date('now','-3 hours')||'T10:00:00','Pedido Pago',0,'webhook',NULL,NULL,NULL,50),
- ('Pendente',date('now','-3 hours')||'T10:00:00','Aguardando pagamento',0,'webhook',NULL,NULL,'campanha',999);
+ ('Balcao',date('now','-3 hours')||'T10:00:00','Atendido',0,'bling',0,'Dinheiro Loja Física',NULL,30,NULL),
+ ('Link',date('now','-3 hours')||'T10:00:00','Atendido',0,'bling',1,NULL,NULL,40,NULL),
+ ('Utm',date('now','-3 hours')||'T09:00:00','Pedido Pago',0,'webhook',NULL,NULL,'campanha',100,501),
+ ('Utm2',date('now','-3 hours')||'T11:00:00','Pedido Pago',0,'webhook',NULL,NULL,'campanha2',60,502),
+ ('Direto',date('now','-3 hours')||'T10:00:00','Pedido Pago',0,'webhook',NULL,NULL,NULL,50,NULL),
+ ('Pendente',date('now','-3 hours')||'T10:00:00','Aguardando pagamento',0,'webhook',NULL,NULL,'campanha',999,NULL);
 SQL
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
 SRV_PID=$!; sleep 1
@@ -55,12 +58,46 @@ check '30d responde' "$(get 'janela=30d')" '200'
 check 'SQLite usa o intervalo fechado do snapshot' "$(q "(d['de'], d['ate'])")" "('$HOJE', '$HOJE')"
 check 'origem separa balcão' "$(q "next(x['receita'] for x in d['origem_pedido'] if x['id']=='balcao')")" '30'
 check 'origem separa link por envio' "$(q "next(x['receita'] for x in d['origem_pedido'] if x['id']=='link')")" '40'
-check 'UTM só inclui pago' "$(q "d['divergencia']['utm_receita']")" '100'
+check 'UTM soma os dois pedidos pagos' "$(q "d['divergencia']['utm_receita']")" '160'
+check 'ticket é derivado (receita/pedidos), não fixo — nome de campo igual ao de resumo.ticket' "$(q "next(x['ticket'] for x in d['origem_pedido'] if x['id']=='utm')")" '80'
+check 'ticket de categoria com 1 pedido é a própria receita' "$(q "next(x['ticket'] for x in d['origem_pedido'] if x['id']=='balcao')")" '30'
+check 'ticket de categoria vazia não divide por zero' "$(q "next(x['ticket'] for x in d['origem_pedido'] if x['id']=='link')")" '40'
 check 'Busca-direto soma orgânico e direto' "$(q "next(x['sessoes'] for x in d['canal_sessao']['linhas'] if x['id']=='busca_direto')")" '30'
 check 'Sem atribuição recebe o resto' "$(q "next(x['sessoes'] for x in d['canal_sessao']['linhas'] if x['id']=='sem_atribuicao')")" '4'
 check 'Meta preserva resultado reportado' "$(q "d['divergencia']['meta_resultados']")" '7'
 check 'Paid Social fica como sessão' "$(q "d['divergencia']['paid_social_sessoes']")" '40'
+check 'payload principal NÃO carrega campanha/anúncio (foi pro detalhe=meta)' "$(q "'campanhas' in d['divergencia']")" 'False'
 check 'janela inválida' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=custom")" '400'
 check 'vendedor sem relatorios' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=vend' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d")" '403'
 check 'sem sessão' "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d")" '401'
+
+# ---- drill-down do Bloco A: lista de pedidos por categoria (Rodada 2) ----
+check 'drill-down utm responde' "$(get 'janela=30d&detalhe=origem&origem=utm')" '200'
+check 'drill-down utm traz os 2 pedidos' "$(q "len(d['linhas'])")" '2'
+check 'drill-down utm expõe total_pedidos e rótulo no envelope' "$(q "(d['total_pedidos'], d['rotulo'])")" "(2, 'Site com UTM de campanha')"
+check 'drill-down utm soma o mesmo total do agregado' "$(q "sum(x['valor'] for x in d['linhas'])")" '160'
+check 'drill-down ordena por data DESC (mais recente primeiro)' "$(q "d['linhas'][0]['numero']")" 'Utm2'
+check 'drill-down numero é STRING, não number (pedido OFF tipo B60592 não pode virar NaN)' "$(q "type(d['linhas'][0]['numero']).__name__")" 'str'
+check 'drill-down carrega cliente_id quando existe' "$(q "d['linhas'][0]['cliente_id']")" '502'
+check 'drill-down carrega utm_campaign do pedido' "$(q "d['linhas'][0]['utm_campaign']")" 'campanha2'
+check 'drill-down carrega situacao do pedido' "$(q "d['linhas'][0]['situacao']")" 'Pedido Pago'
+check 'drill-down balcão tem cliente_id nulo, não inventado' "$(get 'janela=30d&detalhe=origem&origem=balcao')" '200'
+check 'drill-down balcão devolve None, não 0' "$(q "d['linhas'][0]['cliente_id']")" 'None'
+check 'drill-down balcão tem utm_campaign None (sem UTM, sem string vazia)' "$(q "d['linhas'][0]['utm_campaign']")" 'None'
+check 'drill-down origem inválida' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=origem&origem=xis")" '400'
+check 'drill-down detalhe inválido' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=xis")" '400'
+check 'drill-down origem respeita o mesmo RBAC do relatório' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=vend' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=origem&origem=utm")" '403'
+
+# ---- drill-down do Bloco C: campanhas + anúncios num só array (Rodada 2) ----
+check 'drill-down meta responde' "$(get 'janela=30d&detalhe=meta')" '200'
+check 'drill-down meta traz campanha e anúncio juntos' "$(q "len(d['linhas'])")" '2'
+check 'drill-down meta marca nível campanha' "$(q "d['linhas'][0]['nivel']")" 'campanha'
+check 'drill-down meta campanha traz CPA renomeado de cpr' "$(q "d['linhas'][0]['cpa']")" '20.1'
+check 'drill-down meta campanha preserva ROAS' "$(q "d['linhas'][0]['roas']")" '2.5'
+check 'drill-down meta marca nível anúncio' "$(q "d['linhas'][1]['nivel']")" 'anuncio'
+check 'drill-down meta anúncio traz o nome da campanha-mãe' "$(q "d['linhas'][1]['campanha']")" 'Campanha A'
+check 'drill-down meta anúncio não tem status (só campanha tem)' "$(q "d['linhas'][1]['status']")" 'None'
+check 'drill-down meta NÃO exige o SQLite (funciona mesmo sem clientes.sqlite)' "$(rm -f "$W/clientes.sqlite"; get 'janela=30d&detalhe=meta')" '200'
+check 'drill-down meta respeita o mesmo RBAC do relatório' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=vend' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=meta")" '403'
+
 if [ "$falhas" = 0 ]; then echo 'test-relatorios-trafego: TODOS OS CHECKS PASSARAM'; else exit 1; fi

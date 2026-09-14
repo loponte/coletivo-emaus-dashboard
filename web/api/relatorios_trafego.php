@@ -18,6 +18,11 @@ session_write_close();
 $janelas = ['7d' => 7, '14d' => 14, '30d' => 30, '60d' => 60, '90d' => 90];
 $janela = (string)($_GET['janela'] ?? '30d');
 if (!isset($janelas[$janela])) json_out(['ok' => false, 'error' => 'janela inválida'], 400);
+/* Rodada 2: drill-down. 'origem' pede a LISTA de pedidos de uma categoria do
+ * Bloco A em vez do agregado (SQLite); 'meta' pede a lista de campanhas +
+ * anúncios do Bloco C (ads.json, sem tocar no SQLite). */
+$detalhe = (string)($_GET['detalhe'] ?? '');
+if ($detalhe !== '' && $detalhe !== 'origem' && $detalhe !== 'meta') json_out(['ok' => false, 'error' => 'detalhe inválido'], 400);
 
 $hoje = new DateTimeImmutable('today', new DateTimeZone('America/Sao_Paulo'));
 $ate = $hoje->format('Y-m-d');
@@ -46,12 +51,74 @@ if (preg_match('~(\d{4}-\d{2}-\d{2})\s*[–-]\s*(\d{4}-\d{2}-\d{2})~u', (string)
   $de = $m[1]; $ate = $m[2];
 }
 
+/* Bloco C: campanhas + anúncios da janela num só array (campo 'nivel' distingue),
+ * pedido do FrontEnd Designer pra não duplicar a tabela em dois formatos. Não
+ * precisa do SQLite — só ads.json — por isso resolve ANTES de abrir o clientes_db,
+ * assim o Bloco C continua de pé mesmo se o banco de pedidos estiver indisponível. */
+if ($detalhe === 'meta') {
+  $linha = static function (array $c, string $nivel): array {
+    return [
+      'nome' => (string)($c['nome'] ?? ($nivel === 'campanha' ? '(campanha)' : '(anúncio)')),
+      'nivel' => $nivel,
+      'campanha' => $nivel === 'anuncio' ? (string)($c['campanha'] ?? '—') : null,
+      'status' => $nivel === 'campanha' ? (string)($c['status'] ?? '—') : null,
+      'spend' => (float)($c['spend'] ?? 0),
+      'results' => (int)($c['results'] ?? 0),
+      'roas' => isset($c['roas']) ? (float)$c['roas'] : null,
+      'cpa' => isset($c['cpr']) ? (float)$c['cpr'] : null,
+      'ctr' => isset($c['ctr']) ? (float)$c['ctr'] : null,
+      'cpc' => isset($c['cpc']) ? (float)$c['cpc'] : null,
+    ];
+  };
+  $linhas = [
+    ...array_map(static fn($c) => $linha($c, 'campanha'), $adsJanela['by_campaign'] ?? []),
+    ...array_map(static fn($c) => $linha($c, 'anuncio'), $adsJanela['by_ad'] ?? []),
+  ];
+  json_out(['ok' => true, 'janela' => $janela, 'de' => $de, 'ate' => $ate, 'linhas' => $linhas]);
+}
+
 $pdo = clientes_db();
 if (!$pdo) json_out(['ok' => false, 'status' => 'awaiting', 'error' => 'banco de clientes ainda não publicado'], 503);
 $pago = str_replace(['cancelado', 'situacao'], ['p.cancelado', 'p.situacao'], PEDIDO_PAGO_SQL);
 /* Regra OFF validada no plano 276: há link com evidência de envio OU com a forma de
    pagamento; NULL cai em balcão provisoriamente e jamais desaparece por SQL ternário. */
 $eLink = "( COALESCE(p.envio, -1) = 1 OR COALESCE(p.forma_pagamento,'') LIKE '%Link de Pagamento%' )";
+
+if ($detalhe === 'origem') {
+  $origemId = (string)($_GET['origem'] ?? '');
+  $rotulos = [
+    'balcao' => 'Loja física / balcão',
+    'link' => 'Loja física / link de pagamento',
+    'utm' => 'Site com UTM de campanha',
+    'site_sem_utm' => 'Site sem UTM',
+  ];
+  $wheres = [
+    'balcao' => "p.origem = 'bling' AND NOT $eLink",
+    'link' => "p.origem = 'bling' AND $eLink",
+    'utm' => "p.origem <> 'bling' AND p.utm_campaign IS NOT NULL AND trim(p.utm_campaign) <> ''",
+    'site_sem_utm' => "p.origem <> 'bling' AND (p.utm_campaign IS NULL OR trim(p.utm_campaign) = '')",
+  ];
+  if (!isset($wheres[$origemId])) json_out(['ok' => false, 'error' => 'origem inválida'], 400);
+  // numero é TEXTO no banco (pedido OFF tipo "B60592") — nunca passa por Number() no front.
+  $st = $pdo->prepare("SELECT p.numero, substr(p.data_criacao,1,10) AS data, p.cliente_id,
+    COALESCE(p.valor_total,0) AS valor_total, p.situacao, p.utm_campaign
+    FROM pedidos p WHERE ($pago) AND ({$wheres[$origemId]}) AND substr(p.data_criacao,1,10) BETWEEN :de AND :ate
+    ORDER BY p.data_criacao DESC, p.numero ASC");
+  $st->execute([':de' => $de, ':ate' => $ate]);
+  $linhas = array_map(static fn($r) => [
+    'numero' => (string)$r['numero'],
+    'data' => (string)$r['data'],
+    // Não existe tabela de clientes com NOME hoje — só o id que o webhook grava.
+    // Não inventa nome: quem consome decide como rotular "cliente_id".
+    'cliente_id' => $r['cliente_id'] !== null ? (int)$r['cliente_id'] : null,
+    'valor' => (float)$r['valor_total'],
+    'situacao' => (string)($r['situacao'] ?? ''),
+    'utm_campaign' => ($r['utm_campaign'] !== null && trim((string)$r['utm_campaign']) !== '') ? (string)$r['utm_campaign'] : null,
+  ], $st->fetchAll());
+  json_out(['ok' => true, 'janela' => $janela, 'de' => $de, 'ate' => $ate, 'origem' => $origemId,
+    'rotulo' => $rotulos[$origemId], 'total_pedidos' => count($linhas), 'linhas' => $linhas]);
+}
+
 $st = $pdo->prepare("SELECT
   SUM(CASE WHEN p.origem = 'bling' AND NOT $eLink THEN 1 ELSE 0 END) AS balcao_pedidos,
   SUM(CASE WHEN p.origem = 'bling' AND NOT $eLink THEN COALESCE(p.valor_total,0) ELSE 0 END) AS balcao_receita,
@@ -65,11 +132,20 @@ $st = $pdo->prepare("SELECT
   WHERE ($pago) AND substr(p.data_criacao,1,10) BETWEEN :de AND :ate");
 $st->execute([':de' => $de, ':ate' => $ate]);
 $a = $st->fetch() ?: [];
+/* 'ticket' é DERIVADO aqui (receita/pedidos), não vem pronto de lugar nenhum — mesma
+ * regra do resto do arquivo: nunca inventar dado, mas uma divisão simples dos dois
+ * números que o SQL já devolveu não é estimativa. Nome do campo por consistência
+ * com resumo.ticket (mesmo arquivo, endpoint relatorios_loja.php). */
+$comTicket = static function (string $id, string $rotulo, $pedidos, $receita): array {
+  $pedidos = (int)$pedidos; $receita = (float)$receita;
+  return ['id' => $id, 'rotulo' => $rotulo, 'pedidos' => $pedidos, 'receita' => $receita,
+    'ticket' => $pedidos > 0 ? round($receita / $pedidos, 2) : 0.0];
+};
 $origem = [
-  ['id' => 'balcao', 'rotulo' => 'Loja física / balcão', 'pedidos' => (int)($a['balcao_pedidos'] ?? 0), 'receita' => (float)($a['balcao_receita'] ?? 0)],
-  ['id' => 'link', 'rotulo' => 'Loja física / link de pagamento', 'pedidos' => (int)($a['link_pedidos'] ?? 0), 'receita' => (float)($a['link_receita'] ?? 0)],
-  ['id' => 'utm', 'rotulo' => 'Site com UTM de campanha', 'pedidos' => (int)($a['utm_pedidos'] ?? 0), 'receita' => (float)($a['utm_receita'] ?? 0)],
-  ['id' => 'site_sem_utm', 'rotulo' => 'Site sem UTM', 'pedidos' => (int)($a['site_sem_utm_pedidos'] ?? 0), 'receita' => (float)($a['site_sem_utm_receita'] ?? 0)],
+  $comTicket('balcao', 'Loja física / balcão', $a['balcao_pedidos'] ?? 0, $a['balcao_receita'] ?? 0),
+  $comTicket('link', 'Loja física / link de pagamento', $a['link_pedidos'] ?? 0, $a['link_receita'] ?? 0),
+  $comTicket('utm', 'Site com UTM de campanha', $a['utm_pedidos'] ?? 0, $a['utm_receita'] ?? 0),
+  $comTicket('site_sem_utm', 'Site sem UTM', $a['site_sem_utm_pedidos'] ?? 0, $a['site_sem_utm_receita'] ?? 0),
 ];
 
 $macro = [
