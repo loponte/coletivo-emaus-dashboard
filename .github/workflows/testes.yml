@@ -43,7 +43,7 @@ jobs:
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Rodar os 23 testes (uv run, um a um, sem parar no primeiro erro)
+      - name: Rodar os 24 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
         run: |
           set -euo pipefail
