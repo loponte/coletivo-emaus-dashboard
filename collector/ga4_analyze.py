@@ -35,6 +35,7 @@ PC_LO = 0.40         # "pouco vendido": rank de conv <= isto (inclui zero-seller
 MIN_SOLD_IMPULSIONAR = 2  # "converte bem" exige >= 2 vendas (1 venda = conv alta mas ruído)
 TOP_QUADRANT = 20    # cap de cada lista de quadrante (curadoria — o front mostra o topo)
 MIN_VIEWS = 30       # piso de ruído: página de produto com menos views que isto não entra
+TOP_PAGINAS_POR_CANAL = 30  # Plano 280: cauda de ~760 páginas/canal não cabe no ga4.json nem no drawer
 
 # Buckets do Jacob (2026-07-06, verbatim). NÃO-exclusivos: um produto pode cair em vários
 # (ex. "Oversized feminino" conta em oversized E feminino). Substring case-insensitive sobre
@@ -206,6 +207,37 @@ def _arvore_categorias(rows: list, categorias: dict) -> list:
     return sorted(por_no.values(), key=lambda a: -a["views"])
 
 
+def _canais_paginas(ga4_win: dict, page_to_prod: dict) -> dict:
+    """Plano 280: {canal GA4: {paginas_total, paginas[top N por sessões]}}. Normaliza a página
+    (query/âncora/barra final fora — mesma régua do cross) e casa produto pela mesma
+    `page_to_prod`. `sessoes` é por página e NÃO soma o total do canal (uma sessão vê várias
+    páginas); `paginas_total` conta as páginas distintas ANTES do corte, para a tela dizer
+    "top 30 de 761" em vez de fingir que a lista é tudo."""
+    por_canal: dict = {}
+    for r in ga4_win.get("channel_pages", []) or []:
+        canal = str(r.get("channel") or "")
+        bruto = str(r.get("page_path") or "")
+        # `_norm_page` tira a barra final, então a home ("/", "/?utm=x") sai como "". No cross
+        # isso é inócuo (home não é produto), aqui NÃO: "/" é a página nº 1 de Direct e de
+        # Organic Search (992 sessões em 7d, medido 14/09). Devolvemos a barra.
+        pg = _norm_page(bruto) or ("/" if bruto.strip() else "")
+        if not canal or not pg:
+            continue
+        m = por_canal.setdefault(canal, {}).setdefault(pg, {"page": pg, "views": 0, "sessoes": 0, "usuarios": 0})
+        m["views"] += int(r.get("views") or 0)
+        m["sessoes"] += int(r.get("sessoes") or 0)
+        m["usuarios"] += int(r.get("usuarios") or 0)
+    out: dict = {}
+    for canal, paginas in por_canal.items():
+        rows = sorted(paginas.values(), key=lambda m: (-m["sessoes"], -m["views"], m["page"]))
+        top = rows[:TOP_PAGINAS_POR_CANAL]
+        for m in top:
+            p = page_to_prod.get(m["page"])
+            m["produto"] = None if not p else {"produto_id": p["produto_id"], "nome": p["nome"], "sku": p["sku"]}
+        out[canal] = {"paginas_total": len(rows), "paginas": top}
+    return out
+
+
 def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_page: dict,
                   stock_by_page: dict, categorias: dict | None = None) -> dict:
     # 1) métricas por página normalizada (Plano 269: RAW antigo cai em zero nas novas)
@@ -306,7 +338,8 @@ def _cross_window(ga4_win: dict, sold_win: dict, page_to_prod: dict, basesku_to_
             "soma_supera_total": {
                 "produtos_no_cross": len(rows),
                 "soma_produtos_nas_raizes": sum(a["produtos"] for a in arvore if not a["pai"])},
-            "channels": ga4_win.get("channels", [])}
+            "channels": ga4_win.get("channels", []),
+            "canais_paginas": _canais_paginas(ga4_win, page_to_prod)}
 
 
 def analyze(ga4_raw: dict, loja_raw: dict) -> dict:

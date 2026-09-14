@@ -65,8 +65,10 @@ jobs:
           # compatibilidade com o RAW antigo que só traz views).
           # 22 -> 23 no Plano 273 (test_bling_situacao_nome.py, situação customizada do
           # Bling resolvida pelo catálogo de Vendas, com cache inclusive de falha).
-          if [ "$count" -ne 23 ]; then
-            echo "::error::esperava exatamente 23 arquivos de teste (test_*.py), achou $count"
+          # 23 -> 24 no Plano 280 (test_ga4_canais_paginas.py, canal × página do GA4
+          # reduzido a top-N com produto casado; RAW antigo sem a chave não quebra).
+          if [ "$count" -ne 24 ]; then
+            echo "::error::esperava exatamente 24 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 
