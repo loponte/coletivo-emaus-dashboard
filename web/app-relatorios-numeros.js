@@ -250,7 +250,7 @@ function desenhaTrafegoTotal(j) {
     <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Divergência entre fontes</h2><p class="text-[12px] text-slate-500">Mesma janela, métricas de naturezas diferentes. A comparação expõe a diferença; não escolhe uma fonte como “a certa”.</p></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
       ${ttCard({ rotulo: 'Receita com UTM', valor: brl(d.utm_receita || 0), sub: `${nf(d.utm_pedidos || 0)} pedido${d.utm_pedidos === 1 ? '' : 's'} no nosso banco`,
         acao: (d.utm_pedidos || 0) > 0 ? 'data-tt-origem="utm"' : '', verbo: 'Ver os pedidos' })}
-      ${ttCard({ rotulo: 'Pago Meta', valor: nf(d.meta_resultados || 0) + ' resultados', sub: `${brl(d.meta_gasto || 0)} investidos${d.meta_roas == null ? '' : ` · ROAS ${ttNum(d.meta_roas)}`}`,
+      ${ttCard({ rotulo: 'Meta Ads', valor: nf(d.meta_resultados || 0) + ' resultados', sub: `${brl(d.meta_gasto || 0)} investidos${d.meta_roas == null ? '' : ` · ROAS ${ttNum(d.meta_roas)}`}`,
         acao: temMeta ? 'data-tt-meta="1"' : '', verbo: 'Ver campanhas e anúncios' })}
       ${ttCard({ rotulo: 'Paid Social no GA4', valor: nf(d.paid_social_sessoes || 0) + ' sessões', sub: `${ttPct(d.paid_social_percentual)} do tráfego`, extra: ttBarra(d.paid_social_percentual) })}
     </div></section>
