@@ -22,8 +22,16 @@ cat > "$W/painel-config.php" <<PHP
 ];
 PHP
 cat > "$W/data/ga4.json" <<'JSON'
-{"status":"ok","windows":{"30d":{"channels":[{"channel":"Paid Social","sessions":40},{"channel":"Paid Search","sessions":10},{"channel":"Organic Social","sessions":5},{"channel":"Organic Search","sessions":20},{"channel":"Direct","sessions":10},{"channel":"Referral","sessions":4}]}}}
+{"status":"ok","windows":{"30d":{"channels":[{"channel":"Paid Social","sessions":40},{"channel":"Paid Search","sessions":10},{"channel":"Organic Social","sessions":5},{"channel":"Organic Search","sessions":20},{"channel":"Direct","sessions":10},{"channel":"Referral","sessions":4}],
+ "canais_paginas":{
+  "Paid Social":{"paginas_total":3,"paginas":[{"page":"/buscar","views":30,"sessoes":25,"usuarios":20,"produto":null},{"page":"/camiseta-alva","views":12,"sessoes":9,"usuarios":8,"produto":{"produto_id":"1","nome":"Camiseta Alva","sku":"ALVA"}}]},
+  "Organic Search":{"paginas_total":1,"paginas":[{"page":"/","views":7,"sessoes":6,"usuarios":6,"produto":null}]},
+  "Direct":{"paginas_total":1,"paginas":[{"page":"/outlet","views":9,"sessoes":8,"usuarios":7,"produto":null}]},
+  "Referral":{"paginas_total":1,"paginas":[{"page":"/x","views":1,"sessoes":1,"usuarios":1,"produto":null}]}}}}}
 JSON
+# Os dois últimos checks do Bloco B trocam este snapshot pelo formato ANTIGO (sem
+# canais_paginas) e depois devolvem esta cópia — nenhum check herda a fixture do vizinho.
+cp "$W/data/ga4.json" "$W/ga4-completo.json"
 # O endpoint usa America/Sao_Paulo; o runner pode estar em UTC entre 00h e 03h.
 HOJE="$(sqlite3 :memory: "SELECT date('now','-3 hours')")"
 cat > "$W/data/ads.json" <<JSON
@@ -87,6 +95,26 @@ check 'drill-down balcão tem utm_campaign None (sem UTM, sem string vazia)' "$(
 check 'drill-down origem inválida' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=origem&origem=xis")" '400'
 check 'drill-down detalhe inválido' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=xis")" '400'
 check 'drill-down origem respeita o mesmo RBAC do relatório' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=vend' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=origem&origem=utm")" '403'
+
+# ---- drill-down do Bloco B: páginas por canal GA4 (Plano 280) ----
+# Vem ANTES do Bloco C de propósito: o check "meta NÃO exige o SQLite" apaga o
+# clientes.sqlite, e o primeiro check daqui pede o payload principal, que precisa dele.
+check 'payload principal diz que o detalhe por canal existe' "$(get 'janela=30d')$(q "d['canal_sessao']['detalhe_disponivel']")" '200True'
+check 'detalhe=canal pago_meta responde' "$(get 'janela=30d&detalhe=canal&canal=pago_meta')" '200'
+check 'pago_meta traz 1 grupo (Paid Social) com o total de sessões do canal' "$(q "[(g['canal_ga4'], g['sessoes_canal'], g['paginas_total'], len(g['linhas'])) for g in d['grupos']]")" "[('Paid Social', 40, 3, 2)]"
+check 'linha de produto passa o produto inteiro; /buscar fica null' "$(q "(d['grupos'][0]['linhas'][1]['produto']['sku'], d['grupos'][0]['linhas'][0]['produto'])")" "('ALVA', None)"
+check 'busca_direto junta Organic Search + Direct, um grupo cada, ordenado por sessões do canal' "$(get 'janela=30d&detalhe=canal&canal=busca_direto')$(q "[g['canal_ga4'] for g in d['grupos']]")" "200['Organic Search', 'Direct']"
+check 'sem_atribuicao recebe o canal desconhecido (Referral)' "$(get 'janela=30d&detalhe=canal&canal=sem_atribuicao')$(q "[g['canal_ga4'] for g in d['grupos']]")" "200['Referral']"
+check 'canal macro sem página coletada devolve grupos vazios, não erro' "$(get 'janela=30d&detalhe=canal&canal=pago_google')$(q "d['grupos']")" '200[]'
+check 'canal inválido' "$(get 'janela=30d&detalhe=canal&canal=xpto')" '400'
+check 'detalhe=canal exige papel relatorios' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=vend' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=canal&canal=pago_meta")" '403'
+# snapshot ANTIGO (sem canais_paginas): a tela não pode fingir que dá pra clicar
+cat > "$W/data/ga4.json" <<'JSON'
+{"status":"ok","windows":{"30d":{"channels":[{"channel":"Paid Social","sessions":40}]}}}
+JSON
+check 'snapshot antigo: detalhe_disponivel=false' "$(get 'janela=30d')$(q "d['canal_sessao']['detalhe_disponivel']")" '200False'
+check 'snapshot antigo: detalhe=canal responde 503 explícito' "$(get 'janela=30d&detalhe=canal&canal=pago_meta')$(q "d['error']")" '503detalhe por canal ainda não coletado'
+cp "$W/ga4-completo.json" "$W/data/ga4.json"
 
 # ---- drill-down do Bloco C: campanhas + anúncios num só array (Rodada 2) ----
 check 'drill-down meta responde' "$(get 'janela=30d&detalhe=meta')" '200'
