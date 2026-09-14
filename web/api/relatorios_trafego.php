@@ -22,7 +22,7 @@ if (!isset($janelas[$janela])) json_out(['ok' => false, 'error' => 'janela invá
  * Bloco A em vez do agregado (SQLite); 'meta' pede a lista de campanhas +
  * anúncios do Bloco C (ads.json, sem tocar no SQLite). */
 $detalhe = (string)($_GET['detalhe'] ?? '');
-if ($detalhe !== '' && $detalhe !== 'origem' && $detalhe !== 'meta') json_out(['ok' => false, 'error' => 'detalhe inválido'], 400);
+if ($detalhe !== '' && !in_array($detalhe, ['origem', 'meta', 'canal'], true)) json_out(['ok' => false, 'error' => 'detalhe inválido'], 400);
 
 $hoje = new DateTimeImmutable('today', new DateTimeZone('America/Sao_Paulo'));
 $ate = $hoje->format('Y-m-d');
@@ -51,6 +51,18 @@ if (preg_match('~(\d{4}-\d{2}-\d{2})\s*[–-]\s*(\d{4}-\d{2}-\d{2})~u', (string)
   $de = $m[1]; $ate = $m[2];
 }
 
+/* Mapa macro → canais GA4. Vive aqui em cima porque o drill-down por canal (Plano 280)
+ * e o agregado do Bloco B usam o MESMO mapa — duas cópias divergiriam na primeira edição. */
+$macro = [
+  'pago_meta' => ['rotulo' => 'Pago Meta', 'canais' => ['Paid Social']],
+  'pago_google' => ['rotulo' => 'Pago Google', 'canais' => ['Paid Search']],
+  'organico_redes' => ['rotulo' => 'Orgânico redes', 'canais' => ['Organic Social']],
+  'busca_direto' => ['rotulo' => 'Busca-direto', 'canais' => ['Organic Search', 'Direct']],
+  'sem_atribuicao' => ['rotulo' => 'Sem atribuição', 'canais' => []],
+];
+$conhecidos = [];
+foreach ($macro as $m) foreach ($m['canais'] as $canal) $conhecidos[$canal] = true;
+
 /* Bloco C: campanhas + anúncios da janela num só array (campo 'nivel' distingue),
  * pedido do FrontEnd Designer pra não duplicar a tabela em dois formatos. Não
  * precisa do SQLite — só ads.json — por isso resolve ANTES de abrir o clientes_db,
@@ -75,6 +87,45 @@ if ($detalhe === 'meta') {
     ...array_map(static fn($c) => $linha($c, 'anuncio'), $adsJanela['by_ad'] ?? []),
   ];
   json_out(['ok' => true, 'janela' => $janela, 'de' => $de, 'ate' => $ate, 'linhas' => $linhas]);
+}
+
+/* Bloco B (Plano 280): páginas que cada canal GA4 visitou, do snapshot ga4.json. Um grupo
+ * por canal GA4 do macro (Busca-direto = Organic Search + Direct, cada um com a sua lista):
+ * somar as duas listas numa só mentiria em `paginas_total` (a mesma página aparece nas duas).
+ * `sessoes` é por página e NÃO soma o total do canal — o total vem de `channels`. */
+if ($detalhe === 'canal') {
+  $canalId = (string)($_GET['canal'] ?? '');
+  if (!isset($macro[$canalId])) json_out(['ok' => false, 'error' => 'canal inválido'], 400);
+  $cp = $ga4Janela['canais_paginas'] ?? null;
+  if (!is_array($cp) || !$cp) json_out(['ok' => false, 'error' => 'detalhe por canal ainda não coletado'], 503);
+  $sessoesPorCanal = [];
+  foreach (($ga4Janela['channels'] ?? []) as $l) $sessoesPorCanal[(string)($l['channel'] ?? '')] = (int)($l['sessions'] ?? 0);
+  /* 'sem_atribuicao' nasce com `canais` vazio no mapa — quem o preenche é o agregado lá
+   * embaixo, que não rodou ainda. Aqui o conjunto sai das chaves de canais_paginas que
+   * não estão em $conhecidos: é a mesma regra, aplicada à fonte que este bloco tem. */
+  $alvo = $canalId === 'sem_atribuicao'
+    ? array_values(array_filter(array_keys($cp), fn($c) => !isset($conhecidos[$c])))
+    : $macro[$canalId]['canais'];
+  $grupos = [];
+  foreach ($alvo as $canalGa4) {
+    if (!isset($cp[$canalGa4])) continue;
+    $grupos[] = [
+      'canal_ga4' => $canalGa4,
+      'sessoes_canal' => $sessoesPorCanal[$canalGa4] ?? 0,
+      'paginas_total' => (int)($cp[$canalGa4]['paginas_total'] ?? 0),
+      'linhas' => array_map(static fn($p) => [
+        'page' => (string)($p['page'] ?? ''),
+        'produto' => is_array($p['produto'] ?? null) ? [
+          'produto_id' => (string)($p['produto']['produto_id'] ?? ''),
+          'nome' => (string)($p['produto']['nome'] ?? ''),
+          'sku' => (string)($p['produto']['sku'] ?? '')] : null,
+        'views' => (int)($p['views'] ?? 0), 'sessoes' => (int)($p['sessoes'] ?? 0), 'usuarios' => (int)($p['usuarios'] ?? 0),
+      ], $cp[$canalGa4]['paginas'] ?? []),
+    ];
+  }
+  usort($grupos, static fn($a, $b) => $b['sessoes_canal'] <=> $a['sessoes_canal']);
+  json_out(['ok' => true, 'janela' => $janela, 'de' => $de, 'ate' => $ate, 'canal' => $canalId,
+    'rotulo' => $macro[$canalId]['rotulo'], 'grupos' => $grupos]);
 }
 
 $pdo = clientes_db();
@@ -148,15 +199,6 @@ $origem = [
   $comTicket('site_sem_utm', 'Site sem UTM', $a['site_sem_utm_pedidos'] ?? 0, $a['site_sem_utm_receita'] ?? 0),
 ];
 
-$macro = [
-  'pago_meta' => ['rotulo' => 'Pago Meta', 'canais' => ['Paid Social']],
-  'pago_google' => ['rotulo' => 'Pago Google', 'canais' => ['Paid Search']],
-  'organico_redes' => ['rotulo' => 'Orgânico redes', 'canais' => ['Organic Social']],
-  'busca_direto' => ['rotulo' => 'Busca-direto', 'canais' => ['Organic Search', 'Direct']],
-  'sem_atribuicao' => ['rotulo' => 'Sem atribuição', 'canais' => []],
-];
-$conhecidos = [];
-foreach ($macro as $m) foreach ($m['canais'] as $canal) $conhecidos[$canal] = true;
 foreach (($ga4Janela['channels'] ?? []) as $linha) {
   $canal = (string)($linha['channel'] ?? '');
   $chave = isset($conhecidos[$canal]) ? array_key_first(array_filter($macro, fn($m) => in_array($canal, $m['canais'], true))) : 'sem_atribuicao';
@@ -173,7 +215,8 @@ $meta = $adsJanela['overview'] ?? [];
 $pagoMeta = current(array_filter($canais, fn($c) => $c['id'] === 'pago_meta')) ?: [];
 json_out(['ok' => true, 'janela' => $janela, 'de' => $de, 'ate' => $ate,
   'origem_pedido' => $origem,
-  'canal_sessao' => ['total_sessoes' => $totalSessoes, 'linhas' => $canais],
+  'canal_sessao' => ['total_sessoes' => $totalSessoes, 'linhas' => $canais,
+    'detalhe_disponivel' => !empty($ga4Janela['canais_paginas'])],
   'divergencia' => ['utm_receita' => (float)($a['utm_receita'] ?? 0), 'utm_pedidos' => (int)($a['utm_pedidos'] ?? 0),
     'meta_resultados' => (int)($meta['results'] ?? 0), 'meta_gasto' => (float)($meta['spend'] ?? 0),
     'meta_roas' => isset($meta['roas']) ? (float)$meta['roas'] : null,
