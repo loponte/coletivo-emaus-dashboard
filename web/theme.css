@@ -77,8 +77,11 @@ body { min-height: 100vh; background: var(--bg); color: #14122b; }
 header.lg-strong { box-shadow: none; border: 0; border-bottom: 1px solid var(--hairline); }
 /* Plano 263: com Páginas + ações + lista, a sidebar passava dos 710px úteis de um
    Mac 1280×800 e o que ficava embaixo era inalcançável — o aside é h-screen sticky
-   sem rolagem própria. */
-aside.lg-strong:not(#drawer-panel) { box-shadow: none; border: 0; border-right: 1px solid var(--hairline); overflow-y:auto; }
+   sem rolagem própria.
+   Plano 281: `:not([role="dialog"])` — o `:not(#id)` dá especificidade de id a esta regra e
+   ela casava com QUALQUER aside.lg-strong, inclusive a ficha lateral do Financeiro
+   (app-financeiro-ficha.js), que perdia borda e sombra. Diálogo acessível sempre tem role. */
+aside.lg-strong:not(#drawer-panel):not([role="dialog"]) { box-shadow: none; border: 0; border-right: 1px solid var(--hairline); overflow-y:auto; }
 /* O drawer mobile mantém sombra — ele flutua sobre o conteúdo. */
 #drawer-panel { box-shadow: 0 24px 60px -20px rgba(20,18,43,.35); overflow-y:auto; }
 
@@ -183,7 +186,9 @@ input::placeholder, textarea::placeholder { color: #9aa0ba !important; }
 @media (min-width: 1024px) and (max-width: 1440px) {
   html { font-size: 15px; }
   :root { --hdr-h: 64px; }   /* em px: 4rem com html 15px daria 60, e o sticky do preview usa o mesmo token */
-  aside.lg-strong:not(#drawer-panel) { width: 208px !important; }
+  /* Plano 281: sem o :not([role="dialog"]), o !important esmagava a ficha do Financeiro a 208px
+     nesta faixa (medido: 209px a 1280, contra os 632 de max-w-2xl). */
+  aside.lg-strong:not(#drawer-panel):not([role="dialog"]) { width: 208px !important; }
   header.lg-strong .lg\:h-20 { height: var(--hdr-h) !important; }
   .card.p-5, .lg.p-5, .glass.p-5 { padding: 1rem !important; }
   .sm\:px-8 { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
