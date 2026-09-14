@@ -268,11 +268,10 @@ function desenhaTrafegoTotal(j) {
    Host com id PRÓPRIO (`trafego-drawer-*`) para nunca colidir com o `fin-drawer`.
    `openDrawer()/closeDrawer()` de app-shared.js NÃO servem: são o menu do hambúrguer.
 
-   O painel é <div role="dialog">, e NÃO <aside> como o do Financeiro: theme.css:186
-   (`aside.lg-strong:not(#drawer-panel) { width:208px !important }`) mira a sidebar, mas
-   casa com qualquer aside dessa classe. Medido em Chrome headless: entre 1024 e 1440px
-   de viewport — o Mac 1280×800 do operador — o <aside> vira 208px e o <div> fica nos
-   630px corretos. A mesma regra também zera sombra e borda (theme.css:81). */
+   O painel é <div role="dialog">. Até o Plano 281, theme.css:81/186 (`aside.lg-strong:not(#drawer-panel)`)
+   casava com qualquer aside dessa classe e esmagava um <aside> a 208px entre 1024 e 1440px;
+   hoje a regra exclui [role="dialog"], então <aside> também serviria — o <div> fica por já
+   estar testado, não por necessidade. */
 let TT_SEQ = 0;            // descarta resposta velha do detalhe (mesmo idioma de REL_SEQ)
 let TT_FOCO = null;        // quem abriu o drawer, para devolver o foco no fim
 
