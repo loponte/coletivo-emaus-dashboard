@@ -51,8 +51,10 @@ function relatorios_carrega(): array {
   return $out;
 }
 
-/** Faixa de abas do topo. Os rótulos separam o que as duas coisas SÃO: "Relatórios
- *  gerais" é número, consultado ao vivo; "Análises" é texto, escrito a pedido. */
+/** Faixa de abas do topo. Os rótulos separam o que as três coisas SÃO: "Relatórios
+ *  gerais" é número da LI, consultado ao vivo; "Tráfego total" é a ferramenta mais
+ *  usada (rodadas 1-4), por isso subiu pro mesmo nível em vez de competir por espaço
+ *  como sub-aba (plano 283, Rodada 5); "Análises" é texto, escrito a pedido. */
 function abas_relatorios(string $vista): string {
   $ab = function (string $href, string $rot, bool $on): string {
     return '<a href="' . h($href) . '" role="tab" aria-selected="' . ($on ? 'true' : 'false') . '"'
@@ -63,6 +65,7 @@ function abas_relatorios(string $vista): string {
   return '<div class="glass inline-flex p-1 rounded-xl gap-1 mb-6" role="tablist">'
        . $ab('relatorios.php', 'Relatórios gerais', $vista === 'loja')
        . $ab('relatorios.php?v=analises', 'Análises', $vista === 'analises')
+       . $ab('relatorios.php?v=trafego', 'Tráfego total', $vista === 'trafego')
        . '</div>';
 }
 
@@ -75,7 +78,7 @@ $lista = relatorios_carrega();
    O rótulo "Publicados" saiu porque descrevia só metade da página. `?v=analises`
    abre a lista escrita; `?v=numeros` continua aceito para não quebrar link antigo. */
 $vparam = (string) ($_GET['v'] ?? '');
-$vista  = ($vparam === 'analises' || $vparam === 'lista') ? 'analises' : 'loja';
+$vista  = $vparam === 'trafego' ? 'trafego' : (($vparam === 'analises' || $vparam === 'lista') ? 'analises' : 'loja');
 $sel   = is_string($_GET['r'] ?? null) ? $_GET['r'] : '';   // ?r[]=x chega como array; cast direto só geraria warning
 $atual = $lista[$sel] ?? null;                              // slug desconhecido (ou apagado) ⇒ cai no índice
 ?>
@@ -127,7 +130,14 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
         <!-- ===== RELATÓRIOS GERAIS — vista PADRÃO (plano 161) ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[1200px] mx-auto">
           <?= abas_relatorios($vista) ?>
-          <div id="rel-numeros"></div>
+          <div id="rel-numeros" data-vista="loja"></div>
+        </div>
+
+      <?php elseif ($vista === 'trafego'): ?>
+        <!-- ===== TRÁFEGO TOTAL — aba própria, sem passar pela pílula de sub-relatório (plano 283) ===== -->
+        <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[1200px] mx-auto">
+          <?= abas_relatorios($vista) ?>
+          <div id="rel-numeros" data-vista="trafego"></div>
         </div>
 
       <?php else: ?>
@@ -192,7 +202,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
       <?php endif; ?>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1000px] mx-auto">
-        <p class="max-w-3xl mx-auto leading-relaxed"><b>Relatórios gerais</b> são consultados ao vivo no banco, sempre no período que você escolher. <b>Análises</b> são textos escritos a pedido: não se atualizam sozinhas — cada uma é um retrato do período que declara.</p>
+        <p class="max-w-3xl mx-auto leading-relaxed"><b>Relatórios gerais</b> são consultados ao vivo no banco, sempre no período que você escolher. <b>Tráfego total</b> cruza vendas, sessões do site e Meta Ads na mesma janela — é aba irmã das outras duas, não um sub-item de Relatórios gerais. <b>Análises</b> são textos escritos a pedido: não se atualizam sozinhas — cada uma é um retrato do período que declara.</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
@@ -204,7 +214,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
 
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
-  <?php if ($vista === 'loja' && !$atual): ?>
+  <?php if (($vista === 'loja' || $vista === 'trafego') && !$atual): ?>
     <!-- o drawer vem ANTES: app-relatorios-numeros.js chama boot() na última linha, e boot()
          já usa ttFechar(); hoisting de função não atravessa <script>. -->
     <script src="app-trafego-drawer.js"></script>

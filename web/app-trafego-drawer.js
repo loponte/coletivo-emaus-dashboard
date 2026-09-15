@@ -31,6 +31,29 @@ let TT_FOCO = null;        // quem abriu o drawer, para devolver o foco no fim
 
 const ttNum = (v) => (v == null ? '—' : String(v).replace('.', ','));
 const ttPct = (v) => `${String(v ?? 0).replace('.', ',')}%`;
+/* Busca client-side do popup (Tarefa 3b, plano 283): mesmo padrão de relatorios.php
+   ("busca e ordenação rodam no cliente") — filtra as linhas que a API já mandou,
+   sem request novo. Sem acento e sem caixa: "camiseta" acha "Camiseta". */
+const ttSimplifica = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function ttFiltrar(termo) {
+  const corpo = $('trafego-drawer-corpo'); if (!corpo) return;
+  const linhas = [...corpo.querySelectorAll('tbody tr')];
+  const alvo = ttSimplifica((termo || '').trim());
+  let achados = 0;
+  linhas.forEach((tr) => {
+    const bate = !alvo || ttSimplifica(tr.textContent).includes(alvo);
+    tr.classList.toggle('hidden', !bate);
+    if (bate) achados++;
+  });
+  let vazio = $('trafego-busca-vazio');
+  if (alvo && linhas.length && achados === 0) {
+    if (!vazio) {
+      corpo.insertAdjacentHTML('beforeend', '<p id="trafego-busca-vazio" class="text-sm text-slate-500 py-4">Nenhum resultado para esse termo.</p>');
+    }
+  } else if (vazio) {
+    vazio.remove();
+  }
+}
 const ttBarra = (p) => `<div class="mt-2 h-1.5 rounded-full overflow-hidden" style="background:var(--hairline)" aria-hidden="true"><div class="h-full rounded-full bg-brand-blue" style="width:${Math.max(0, Math.min(100, Number(p) || 0))}%"></div></div>`;
 const ttSecao = (titulo, corpo) => `<section class="mt-5 first:mt-0"><h4 class="text-[11px] uppercase tracking-wide text-slate-500 mb-2">${esc(titulo)}</h4>${corpo}</section>`;
 const ttStatus = (s) => {
@@ -67,19 +90,34 @@ function ttFechar() {
 
 function ttAbrir(titulo, sub, corpo) {
   TT_FOCO = document.activeElement;
-  ttHost().innerHTML = `<div id="trafego-drawer" class="fixed inset-0 z-[60] flex">
-    <div id="trafego-drawer-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div role="dialog" aria-modal="true" aria-label="${esc(titulo)}" class="relative ml-auto h-full w-full max-w-2xl overflow-y-auto lg-strong p-5">
+  /* Plano 283 (Rodada 5, Tarefa 3): virou popup central — mesmo padrão do
+     #cli-ficha-modal (app-gestao.js:301-351), não mais drawer lateral. O
+     <div id="trafego-drawer-bg"> continua existindo À PARTE do <div role="dialog">
+     de propósito: é ele (não e.target===shell) quem escuta o clique-fora, e essa
+     lógica de foco/Esc/clique-fora NÃO muda neste plano — só o CSS do container.
+     #trafego-busca nasce aqui SEM listener: a Tarefa 3b (ttFiltrar) pluga o
+     'input' nela depois, sem precisar tocar neste markup de novo. */
+  ttHost().innerHTML = `<div id="trafego-drawer" class="fixed inset-0 z-[60] flex items-center justify-center px-4">
+    <div id="trafego-drawer-bg" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div role="dialog" aria-modal="true" aria-label="${esc(titulo)}" class="relative w-full max-w-3xl max-h-[85vh] overflow-y-auto lg-strong rounded-2xl p-5">
       <div class="flex items-start gap-3">
         <div class="min-w-0"><h3 class="text-xl text-white font-semibold break-words">${esc(titulo)}</h3>
           ${sub ? `<p class="text-[12px] text-slate-500 mt-0.5 break-words">${esc(sub)}</p>` : ''}</div>
         <button type="button" id="trafego-fechar-x" aria-label="Fechar" class="ml-auto shrink-0 min-w-11 min-h-11 text-slate-300">✕</button>
       </div>
+      <div class="relative mt-4">
+        <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"></i>
+        <input id="trafego-busca" type="search" autocomplete="off" spellcheck="false"
+               placeholder="Buscar por página ou produto" aria-label="Buscar nas páginas deste canal"
+               class="w-full rounded-xl bg-ink-800/60 border border-line pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-brand-blue/40 transition" />
+      </div>
       <div id="trafego-drawer-corpo" class="mt-4">${corpo}</div>
     </div></div>`;
+  if (window.lucide) lucide.createIcons();
   const box = $('trafego-drawer');
   $('trafego-fechar-x').addEventListener('click', ttFechar);
   $('trafego-drawer-bg').addEventListener('click', ttFechar);
+  $('trafego-busca').addEventListener('input', (e) => ttFiltrar(e.target.value));
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); ttFechar(); return; }
     if (e.key !== 'Tab') return;
@@ -112,6 +150,7 @@ async function ttAbrirOrigem(id) {
     return;
   }
   alvo.innerHTML = ttTabelaPedidos(r.linhas || []);
+  ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
 function ttTabelaPedidos(linhas) {
@@ -162,6 +201,7 @@ async function ttAbrirMeta() {
   alvo.innerHTML = ttSecao(`Campanhas (${nf(camp.length)})`, ttTabelaAds(camp, false))
     + ttSecao(`Anúncios (${nf(anun.length)})`, ttTabelaAds(anun, true))
     + '<p class="text-[12px] text-slate-500 mt-4">Resultado e ROAS são os que a <b>Meta</b> reporta, pela janela de atribuição dela — não é a receita do nosso banco, e é por isso que os dois números não fecham. ROAS e CPA saem como “—” em quem não teve resultado nenhum no período: é ausência de dado, não zero. Ordenado por investimento.</p>';
+  ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
 function ttTabelaAds(linhas, comCampanha) {
@@ -186,6 +226,17 @@ function ttTabelaAds(linhas, comCampanha) {
     </table></div>`;
 }
 
+/* Explicação fixa por canal macro (Tarefa 5, plano 283): texto de produto, não vem do
+   backend — mesmas 5 chaves do mapa $macro em api/relatorios_trafego.php. Sempre visível
+   no popup, nunca tooltip (mouse-only não serve em touch). */
+const TT_CANAL_EXPLICA = {
+  pago_meta: 'Sessões que chegaram por anúncio no Instagram ou Facebook (Meta Ads).',
+  pago_google: 'Sessões que chegaram por anúncio na busca do Google (Google Ads).',
+  organico_redes: 'Sessões vindas de post ou link em rede social, sem ser anúncio pago.',
+  busca_direto: 'Busca orgânica no Google (sem anúncio) mais quem digitou o endereço direto ou usou um link salvo — o GA4 não separa as duas.',
+  sem_atribuicao: 'Todo canal que o GA4 não classificou num dos anteriores — inclui referência de outro site (Referral) e o que sobrar.',
+};
+
 /* Bloco B — páginas por canal GA4 (Plano 280). Um grupo por canal GA4 do macro: "Busca-direto"
    abre Organic Search e Direct em seções separadas, cada uma com "top N de M páginas".
    NÃO há linha de total: sessões por página não somam o total do canal (uma sessão passa por
@@ -205,11 +256,14 @@ async function ttAbrirCanal(id) {
     return;
   }
   const grupos = r.grupos || [];
-  if (!grupos.length) { alvo.innerHTML = '<p class="text-sm text-slate-500 py-4">O GA4 não registrou página nenhuma neste canal na janela.</p>'; return; }
-  alvo.innerHTML = grupos.map((g) => ttSecao(
+  const oQueE = TT_CANAL_EXPLICA[id]
+    ? ttSecao('O que é isto', `<p class="text-sm text-slate-300">${esc(TT_CANAL_EXPLICA[id])}</p>`) : '';
+  if (!grupos.length) { alvo.innerHTML = oQueE + '<p class="text-sm text-slate-500 py-4">O GA4 não registrou página nenhuma neste canal na janela.</p>'; return; }
+  alvo.innerHTML = oQueE + grupos.map((g) => ttSecao(
     `${g.canal_ga4} · ${nf(g.sessoes_canal)} sessões · top ${nf(g.linhas.length)} de ${nf(g.paginas_total)} página${g.paginas_total === 1 ? '' : 's'}`,
     ttTabelaPaginas(g.linhas || []))).join('')
     + '<p class="text-[12px] text-slate-500 mt-4"><b>Sessões</b> aqui é “sessões que passaram por esta página”: uma sessão visita várias páginas, então a coluna não soma o total do canal — o total é o do título da seção. <b>Produto</b> aparece quando a página é a de um produto da loja; busca, carrinho e categorias ficam só com o endereço. Ordenado por sessões.</p>';
+  ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
 function ttTabelaPaginas(linhas) {
