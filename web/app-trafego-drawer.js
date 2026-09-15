@@ -201,6 +201,7 @@ async function ttAbrirMeta() {
   alvo.innerHTML = ttSecao(`Campanhas (${nf(camp.length)})`, ttTabelaAds(camp, false))
     + ttSecao(`Anúncios (${nf(anun.length)})`, ttTabelaAds(anun, true))
     + '<p class="text-[12px] text-slate-500 mt-4">Resultado e ROAS são os que a <b>Meta</b> reporta, pela janela de atribuição dela — não é a receita do nosso banco, e é por isso que os dois números não fecham. ROAS e CPA saem como “—” em quem não teve resultado nenhum no período: é ausência de dado, não zero. Ordenado por investimento.</p>';
+  ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
 function ttTabelaAds(linhas, comCampanha) {
