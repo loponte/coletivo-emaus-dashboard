@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Deploy manual de web/ para a HostGator — mesma lógica do .github/workflows/deploy.yml
-# (SSH+lftp como primário, FTPS como fallback), rodando local no Mac enquanto o
-# GitHub Actions estiver bloqueado por billing (GitHub Education em análise).
+# (SFTP via lftp, única via de publicação — o fallback FTPS puro foi removido:
+# a conta só aceita SFTP mesmo, FTP nunca foi mais que um plano B que não pegava),
+# rodando local no Mac enquanto o GitHub Actions estiver bloqueado por billing
+# (GitHub Education em análise).
 #
 # Credenciais NÃO ficam no repo: lidas de ~/.emaus-deploy/secrets.env (fora do git).
 # Uso: ./deploy/deploy-manual.sh
@@ -13,7 +15,7 @@ SECRETS_FILE="$HOME/.emaus-deploy/secrets.env"
 KEY_FILE="$HOME/.emaus-deploy/id_deploy"
 
 if [ ! -f "$SECRETS_FILE" ]; then
-  echo "Erro: $SECRETS_FILE não existe. Crie-o com SSH_HOST/SSH_USER/SSH_PORT/SSH_PASSPHRASE e/ou FTP_SERVER/FTP_USERNAME/FTP_PASSWORD/FTP_DIR." >&2
+  echo "Erro: $SECRETS_FILE não existe. Crie-o com SSH_HOST/SSH_USER/SSH_PORT/SSH_PASSPHRASE." >&2
   exit 1
 fi
 # shellcheck disable=SC1090
@@ -22,7 +24,7 @@ source "$SECRETS_FILE"
 cd "$REPO_ROOT"
 
 if [ -n "${SSH_HOST:-}" ] && [ -f "$KEY_FILE" ]; then
-  echo "==> Deploy via SSH/SFTP (lftp) para $SSH_HOST..."
+  echo "==> Deploy via SFTP (lftp) para $SSH_HOST..."
   TMP_KEY="$(mktemp)"
   cleanup() { rm -f "$TMP_KEY"; }
   trap cleanup EXIT
@@ -48,21 +50,9 @@ if [ -n "${SSH_HOST:-}" ] && [ -f "$KEY_FILE" ]; then
     mirror -R --verbose --ignore-time --transfer-all --no-perms --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/;
     bye
   "
-  echo "==> Deploy via SSH concluído."
-
-elif [ -n "${FTP_SERVER:-}" ]; then
-  echo "==> SSH_HOST/chave ausentes — usando fallback FTPS (lftp) para $FTP_SERVER..."
-  # Mesmo motivo do mirror acima: canal de CÓDIGO não carrega DADO. (140)
-  lftp -u "${FTP_USERNAME},${FTP_PASSWORD}" "ftp://${FTP_SERVER}:21" -e "
-    set ftp:ssl-force true;
-    set ftp:ssl-protect-data true;
-    set net:timeout 20;
-    mirror -R --verbose --no-perms --ignore-time --transfer-all --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/};
-    bye
-  "
-  echo "==> Deploy via FTPS concluído."
+  echo "==> Deploy via SFTP concluído."
 
 else
-  echo "Erro: nem SSH_HOST+chave nem FTP_SERVER configurados em $SECRETS_FILE." >&2
+  echo "Erro: SSH_HOST/SSH_USER/chave (${KEY_FILE}) não configurados em $SECRETS_FILE." >&2
   exit 1
 fi

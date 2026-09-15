@@ -1,8 +1,9 @@
 name: Deploy do site para a HostGator
 
 # Sobe a pasta web/ (front-end estático + JSON de dados) para a HostGator sempre que
-# algo em web/ mudar no main, ou manualmente. Caminho primário = SSH+rsync (chave, não
-# dispara o cPHulk); se SSH_HOST não estiver configurado, cai no FTPS (lftp).
+# algo em web/ mudar no main, ou manualmente. Única via = SFTP por chave SSH (lftp).
+# O fallback FTPS puro foi removido (15/09): a conta só aceita SFTP mesmo, FTP nunca
+# foi mais que um plano B que não pegava.
 on:
   push:
     branches: [main]
@@ -25,7 +26,6 @@ jobs:
     timeout-minutes: 15
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
-      FTP_SERVER: ${{ secrets.FTP_SERVER }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,7 +59,6 @@ jobs:
           fi
           exit $erros
 
-      # ---- Primário: rsync por SSH (chave) ----
       - name: Deploy web/ via SFTP (lftp + chave SSH)
         if: ${{ env.SSH_HOST != '' }}
         env:
@@ -83,29 +82,6 @@ jobs:
           # de CÓDIGO carrega DADO e um deploy de CSS publica JSON velho por cima do fresco.
           lftp -u "$SSH_USER," "sftp://$SSH_HOST" -e "set sftp:connect-program 'ssh -a -x -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${SSH_PORT:-22}'; set sftp:auto-confirm yes; set net:timeout 25; mirror -R --verbose --ignore-time --transfer-all --no-perms --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ public_html/; bye"
 
-      # ---- Fallback: FTPS (lftp) — usado só se SSH_HOST não estiver setado ----
-      - name: Subir web/ por FTPS (lftp)
-        if: ${{ env.SSH_HOST == '' && env.FTP_SERVER != '' }}
-        env:
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_DIR: ${{ secrets.FTP_DIR }}
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_SERVER:21" <<LFTP
-          set ssl:verify-certificate no
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set net:timeout 20
-          # Alinhado ao deploy/deploy-manual.sh (plano 170): mesmas opções de mirror nas
-          # duas invocações lftp deste arquivo. Sem comparar por conteúdo (não só
-          # tamanho), o --ignore-time faz o lftp pular em silêncio um arquivo alterado
-          # que manteve o mesmo tamanho; sem excluir a pasta de dado do mirror, o canal
-          # de CÓDIGO carrega DADO e um deploy de CSS publica JSON velho por cima do fresco.
-          mirror -R --verbose --no-perms --ignore-time --transfer-all --exclude-glob data/ --exclude-glob .git* --exclude-glob .DS_Store --exclude-glob .claude* --exclude-glob *.psd --exclude-glob *.pdf --exclude-glob *-preview.html --exclude-glob *plateV* ./web/ ${FTP_DIR:-/}
-          bye
-          LFTP
-
-      - name: Aviso (nenhum deploy configurado)
-        if: ${{ env.SSH_HOST == '' && env.FTP_SERVER == '' }}
-        run: echo "::notice::Sem SSH_HOST nem FTP_SERVER — deploy pulado. Configure os secrets de SSH (recomendado) ou FTP."
+      - name: Aviso (SSH_HOST não configurado)
+        if: ${{ env.SSH_HOST == '' }}
+        run: echo "::error::SSH_HOST não configurado nos secrets — deploy pulado. Só SFTP é suportado, configure SSH_HOST/SSH_USER/SSH_PORT/SSH_PRIVATE_KEY/SSH_PASSPHRASE."
