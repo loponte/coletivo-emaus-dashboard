@@ -126,19 +126,19 @@ function ttTabelaPedidos(linhas) {
     <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${dmy(l.data)}</td>
     <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${esc(l.situacao || '—')}</td>
     ${temUtm ? `<td class="py-2 px-3 text-slate-300 min-w-0"><span class="break-words">${esc(l.utm_campaign || '—')}</span></td>` : ''}
-    <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${l.cliente_id == null ? '—' : nf(l.cliente_id)}</td>
+    <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${esc(l.cliente_nome || (l.cliente_id == null ? '—' : ('#' + nf(l.cliente_id))))}</td>
     <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${brl(l.valor)}</td></tr>`).join('');
   return `<div class="overflow-x-auto"><table class="w-full text-sm">
       <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-2 px-3 font-medium">Pedido</th><th class="pb-2 px-3 font-medium">Data</th>
         <th class="pb-2 px-3 font-medium">Situação</th>${temUtm ? '<th class="pb-2 px-3 font-medium">Campanha</th>' : ''}
-        <th class="pb-2 px-3 font-medium text-right">Cliente</th><th class="pb-2 px-3 font-medium text-right">Valor</th></tr></thead>
+        <th class="pb-2 px-3 font-medium">Cliente</th><th class="pb-2 px-3 font-medium text-right">Valor</th></tr></thead>
       <tbody>${corpo}</tbody>
       <tfoot><tr class="border-t-2 border-line">
         <td class="py-2 px-3 font-semibold text-white" colspan="${temUtm ? 5 : 4}">Total · ${nf(linhas.length)} pedido${linhas.length === 1 ? '' : 's'}</td>
         <td class="py-2 px-3 text-right font-semibold text-white tnum">${brl(total)}</td></tr></tfoot>
     </table></div>
-    <p class="text-[12px] text-slate-500 mt-3">A coluna <b>Cliente</b> mostra o id do cadastro, não o nome: a tabela de pedidos do nosso banco guarda só o id, e inventar um nome aqui seria pior que o travessão. O total fecha com o card que você clicou.</p>`;
+    <p class="text-[12px] text-slate-500 mt-3">O total fecha com o card que você clicou.</p>`;
 }
 
 /* Bloco C — campanha e anúncio chegam no MESMO array, separados pelo campo `nivel`.

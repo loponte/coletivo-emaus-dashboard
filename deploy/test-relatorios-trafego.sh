@@ -49,6 +49,9 @@ INSERT INTO pedidos VALUES
  ('Utm2',date('now','-3 hours')||'T11:00:00','Pedido Pago',0,'webhook',NULL,NULL,'campanha2',60,502),
  ('Direto',date('now','-3 hours')||'T10:00:00','Pedido Pago',0,'webhook',NULL,NULL,NULL,50,NULL),
  ('Pendente',date('now','-3 hours')||'T10:00:00','Aguardando pagamento',0,'webhook',NULL,NULL,'campanha',999,NULL);
+CREATE TABLE clientes(id INTEGER PRIMARY KEY, nome TEXT);
+INSERT INTO clientes VALUES (502,'Maria Teste');
+-- 501 fica sem linha em clientes: LEFT JOIN não pode virar INNER (pedido sem cadastro casado continua na lista).
 SQL
 PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" > "$W/srv.log" 2>&1 &
 SRV_PID=$!; sleep 1
@@ -87,10 +90,13 @@ check 'drill-down utm soma o mesmo total do agregado' "$(q "sum(x['valor'] for x
 check 'drill-down ordena por data DESC (mais recente primeiro)' "$(q "d['linhas'][0]['numero']")" 'Utm2'
 check 'drill-down numero é STRING, não number (pedido OFF tipo B60592 não pode virar NaN)' "$(q "type(d['linhas'][0]['numero']).__name__")" 'str'
 check 'drill-down carrega cliente_id quando existe' "$(q "d['linhas'][0]['cliente_id']")" '502'
+check 'drill-down carrega o nome do cliente via LEFT JOIN' "$(q "d['linhas'][0]['cliente_nome']")" 'Maria Teste'
 check 'drill-down carrega utm_campaign do pedido' "$(q "d['linhas'][0]['utm_campaign']")" 'campanha2'
 check 'drill-down carrega situacao do pedido' "$(q "d['linhas'][0]['situacao']")" 'Pedido Pago'
+check 'drill-down pedido com cliente_id sem cadastro casado (501) não inventa nome' "$(q "d['linhas'][1]['cliente_nome']")" 'None'
 check 'drill-down balcão tem cliente_id nulo, não inventado' "$(get 'janela=30d&detalhe=origem&origem=balcao')" '200'
 check 'drill-down balcão devolve None, não 0' "$(q "d['linhas'][0]['cliente_id']")" 'None'
+check 'drill-down balcão devolve cliente_nome None' "$(q "d['linhas'][0]['cliente_nome']")" 'None'
 check 'drill-down balcão tem utm_campaign None (sem UTM, sem string vazia)' "$(q "d['linhas'][0]['utm_campaign']")" 'None'
 check 'drill-down origem inválida' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=origem&origem=xis")" '400'
 check 'drill-down detalhe inválido' "$(curl -s -o /dev/null -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT/api/relatorios_trafego.php?janela=30d&detalhe=xis")" '400'
