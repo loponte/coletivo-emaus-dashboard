@@ -61,7 +61,10 @@
         : `<td>${esc(r.contato_nome || '—')}</td><td>${esc(r.historico || r.numero_documento || '—')}</td><td>${esc(forma)}</td><td>${esc(dmy(r.vencimento))}</td><td>${brl(r.valor)}</td><td>${situacao(r)}</td>`;
       return `<tr class="fin-row border-t border-line cursor-pointer hover:bg-ink-700/30" tabindex="0" data-id="${esc(String(r.id))}">${cols}${chevron}</tr>`;
     }).join('');
-    alvo.innerHTML = `<div class="overflow-x-auto"><table class="w-full min-w-[900px] text-sm"><thead><tr class="text-left text-[11px] uppercase text-slate-500">${head}</tr></thead><tbody>${linhas}</tbody></table></div>`;
+    // md:hidden (Rodada 7, achado 7 da auditoria): min-w-[900px] escondia até 68% da
+    // tabela em 375px (Valor/Situação 100% fora da tela) sem indício nenhum além da
+    // barra de scroll fina — mesmo defeito e mesmo fix do Achado 1 (popup do Tráfego).
+    alvo.innerHTML = `<p class="md:hidden text-[11px] text-slate-500 mb-1.5">Role a tabela pro lado para ver todas as colunas.</p><div class="overflow-x-auto"><table class="w-full min-w-[900px] text-sm"><thead><tr class="text-left text-[11px] uppercase text-slate-500">${head}</tr></thead><tbody>${linhas}</tbody></table></div>`;
     alvo.querySelectorAll('th').forEach((x) => x.className = 'pb-2 pr-4 font-medium');
     alvo.querySelectorAll('td').forEach((x) => x.className = 'py-3 pr-4 text-slate-300');
     alvo.querySelectorAll('.fin-row').forEach((tr) => {
