@@ -51,10 +51,10 @@ function relatorios_carrega(): array {
   return $out;
 }
 
-/** Faixa de abas do topo. Os rótulos separam o que as três coisas SÃO: "Relatórios
- *  gerais" é número da LI, consultado ao vivo; "Tráfego total" é a ferramenta mais
- *  usada (rodadas 1-4), por isso subiu pro mesmo nível em vez de competir por espaço
- *  como sub-aba (plano 283, Rodada 5); "Análises" é texto, escrito a pedido. */
+/** Faixa de abas do topo. Os rótulos separam o que as três coisas SÃO: "Tráfego
+ *  total" é a ferramenta mais usada (rodadas 1-4) e virou a vista PADRÃO na Rodada
+ *  6 — por isso vem primeiro; "Relatórios gerais" é número da LI, consultado ao
+ *  vivo; "Análises" é texto, escrito a pedido. */
 function abas_relatorios(string $vista): string {
   $ab = function (string $href, string $rot, bool $on): string {
     return '<a href="' . h($href) . '" role="tab" aria-selected="' . ($on ? 'true' : 'false') . '"'
@@ -63,22 +63,26 @@ function abas_relatorios(string $vista): string {
          . h($rot) . '</a>';
   };
   return '<div class="glass inline-flex p-1 rounded-xl gap-1 mb-6" role="tablist">'
-       . $ab('relatorios.php', 'Relatórios gerais', $vista === 'loja')
-       . $ab('relatorios.php?v=analises', 'Análises', $vista === 'analises')
        . $ab('relatorios.php?v=trafego', 'Tráfego total', $vista === 'trafego')
+       // ?v=loja explícito (Rodada 6): 'loja' perdeu o status de vista padrão do
+       // bare "relatorios.php", que agora cai em 'trafego' — sem o parâmetro este
+       // link voltaria a abrir Tráfego total em vez de Relatórios gerais.
+       . $ab('relatorios.php?v=loja', 'Relatórios gerais', $vista === 'loja')
+       . $ab('relatorios.php?v=analises', 'Análises', $vista === 'analises')
        . '</div>';
 }
 
 $lista = relatorios_carrega();
-/* Duas coisas diferentes no mesmo lugar, e a ORDEM importa (operador, 03/08/2026):
-   os RELATÓRIOS GERAIS são consulta ao vivo, o uso do dia a dia — são o padrão.
-   As ANÁLISES são textos escritos a pedido, para quando se precisa de um dado
-   específico; ficam na segunda aba.
+/* Três vistas no mesmo lugar. TRÁFEGO TOTAL é a vista PADRÃO desde a Rodada 6
+   (o link da sidebar aponta pro "relatorios.php" cru, sem ?v=): é a ferramenta
+   mais usada, o uso do dia a dia. RELATÓRIOS GERAIS são os números tipo export
+   da LI, consulta ao vivo mas de uso mais pontual. ANÁLISES são textos escritos
+   a pedido, para quando se precisa de um dado específico.
 
    O rótulo "Publicados" saiu porque descrevia só metade da página. `?v=analises`
    abre a lista escrita; `?v=numeros` continua aceito para não quebrar link antigo. */
 $vparam = (string) ($_GET['v'] ?? '');
-$vista  = $vparam === 'trafego' ? 'trafego' : (($vparam === 'analises' || $vparam === 'lista') ? 'analises' : 'loja');
+$vista  = ($vparam === 'analises' || $vparam === 'lista') ? 'analises' : ($vparam === 'loja' ? 'loja' : 'trafego');
 $sel   = is_string($_GET['r'] ?? null) ? $_GET['r'] : '';   // ?r[]=x chega como array; cast direto só geraria warning
 $atual = $lista[$sel] ?? null;                              // slug desconhecido (ou apagado) ⇒ cai no índice
 ?>
@@ -127,14 +131,15 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
         </div>
 
       <?php elseif ($vista === 'loja'): ?>
-        <!-- ===== RELATÓRIOS GERAIS — vista PADRÃO (plano 161) ===== -->
+        <!-- ===== RELATÓRIOS GERAIS — números tipo export da LI (plano 161) ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[1200px] mx-auto">
           <?= abas_relatorios($vista) ?>
           <div id="rel-numeros" data-vista="loja"></div>
         </div>
 
       <?php elseif ($vista === 'trafego'): ?>
-        <!-- ===== TRÁFEGO TOTAL — aba própria, sem passar pela pílula de sub-relatório (plano 283) ===== -->
+        <!-- ===== TRÁFEGO TOTAL — vista PADRÃO desde a Rodada 6 (plano 283/plano 284), aba
+             própria, sem passar pela pílula de sub-relatório ===== -->
         <div class="px-5 sm:px-8 py-8 sm:py-10 max-w-[1200px] mx-auto">
           <?= abas_relatorios($vista) ?>
           <div id="rel-numeros" data-vista="trafego"></div>
@@ -202,7 +207,7 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
       <?php endif; ?>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1000px] mx-auto">
-        <p class="max-w-3xl mx-auto leading-relaxed"><b>Relatórios gerais</b> são consultados ao vivo no banco, sempre no período que você escolher. <b>Tráfego total</b> cruza vendas, sessões do site e Meta Ads na mesma janela — é aba irmã das outras duas, não um sub-item de Relatórios gerais. <b>Análises</b> são textos escritos a pedido: não se atualizam sozinhas — cada uma é um retrato do período que declara.</p>
+        <p class="max-w-3xl mx-auto leading-relaxed"><b>Tráfego total</b> cruza vendas, sessões do site e Meta Ads na mesma janela — é a vista padrão, aba irmã das outras duas. <b>Relatórios gerais</b> são consultados ao vivo no banco, sempre no período que você escolher. <b>Análises</b> são textos escritos a pedido: não se atualizam sozinhas — cada uma é um retrato do período que declara.</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
