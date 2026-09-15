@@ -29,6 +29,49 @@
 let TT_SEQ = 0;            // descarta resposta velha do detalhe (mesmo idioma de REL_SEQ)
 let TT_FOCO = null;        // quem abriu o drawer, para devolver o foco no fim
 
+/* Ordenação clicável nos cabeçalhos do popup (Rodada 6, plano 284): reusa
+   sortRows/sortableTh/bindSort de app-shared.js — mesmo trio que já ordena
+   Clientes/Gestão e os Relatórios gerais. 1º clique decrescente, 2º
+   crescente, 3º desliga (padrão de bindSort, não o do briefing — decisão
+   registrada: inverter só aqui desalinharia do resto do painel).
+
+   Bloco A abre 1 tabela por vez → 1 estado global chega. Bloco B abre VÁRIAS
+   tabelas (uma por grupo canal_ga4 dentro do mesmo canal macro) → precisa de
+   1 estado POR ÍNDICE de grupo, senão ordenar uma reordena as outras juntas.
+   Os dois arrays de estado são resetados a cada abertura de popup (mesma
+   regra que REL_SORT reseta ao trocar de aba). As linhas cruas ficam
+   guardadas em memória pra reordenar sem pedir de novo ao servidor. */
+let TT_SORT_PEDIDOS = { key: null, dir: -1 };
+let TT_LINHAS_PEDIDOS = [];
+let TT_SORT_PAGINAS = [];
+let TT_GRUPOS_PAGINAS = [];
+let TT_CANAL_ATUAL = null;   // id do canal macro aberto, pro "O que é isto" sobreviver ao re-render
+
+const TT_ACESSORES_PEDIDOS = {
+  numero: (l) => l.numero,
+  data: (l) => l.data,
+  situacao: (l) => l.situacao || '',
+  cliente: (l) => l.cliente_nome || (l.cliente_id != null ? `#${l.cliente_id}` : ''),
+  valor: (l) => Number(l.valor) || 0,
+};
+const TT_ACESSORES_PAGINAS = {
+  // texto visível da 1ª coluna: nome do produto quando tem, senão o endereço da página
+  pagina: (l) => (l.produto && l.produto.nome) || l.page || '',
+  views: (l) => Number(l.views) || 0,
+  sessoes: (l) => Number(l.sessoes) || 0,
+};
+
+/* aria-sort não vem de graça de sortableTh (as outras telas que já usam o
+   helper também não setam) — acrescentar aqui é barato e não mexe no
+   helper compartilhado, então não é regressão pra ninguém. */
+function ttMarcaAriaSort(container, state) {
+  if (!container) return;
+  container.querySelectorAll('th[data-sort]').forEach((th) => {
+    if (!state.key || th.dataset.sort !== state.key) { th.removeAttribute('aria-sort'); return; }
+    th.setAttribute('aria-sort', state.dir === 1 ? 'ascending' : 'descending');
+  });
+}
+
 const ttNum = (v) => (v == null ? '—' : String(v).replace('.', ','));
 const ttPct = (v) => `${String(v ?? 0).replace('.', ',')}%`;
 /* Busca client-side do popup (Tarefa 3b, plano 283): mesmo padrão de relatorios.php
@@ -137,6 +180,7 @@ async function ttAbrirOrigem(id) {
   const j = REL_DADOS || {};
   const item = (j.origem_pedido || []).find((o) => o.id === id)
     || (id === 'utm' ? { rotulo: 'Site com UTM de campanha', pedidos: (j.divergencia || {}).utm_pedidos, receita: (j.divergencia || {}).utm_receita } : {});
+  TT_SORT_PEDIDOS = { key: null, dir: -1 };   // Rodada 6: ordenação reseta a cada abertura
   ttAbrir(item.rotulo || 'Pedidos',
     `${dmy(j.de)} a ${dmy(j.ate)} · ${nf(item.pedidos || 0)} pedido${item.pedidos === 1 ? '' : 's'} · ${brl(item.receita || 0)}`,
     '<p class="text-sm text-slate-500 py-4">Carregando os pedidos…</p>');
@@ -149,14 +193,27 @@ async function ttAbrirOrigem(id) {
     alvo.innerHTML = `<p class="text-sm text-brand-red py-4">${esc((r && r.error) || 'Não consegui carregar os pedidos desta origem.')}</p>`;
     return;
   }
-  alvo.innerHTML = ttTabelaPedidos(r.linhas || []);
+  TT_LINHAS_PEDIDOS = r.linhas || [];
+  ttRenderPedidos();
+}
+
+/* Redesenha só a partir do array já em memória — nunca busca de novo no
+   servidor. Reaplica a busca ativa no final (mesma regra que toda função
+   que redesenha trafego-drawer-corpo já seguia antes da Rodada 6). */
+function ttRenderPedidos() {
+  const alvo = $('trafego-drawer-corpo'); if (!alvo) return;
+  const ordenado = sortRows(TT_LINHAS_PEDIDOS, TT_SORT_PEDIDOS, TT_ACESSORES_PEDIDOS);
+  alvo.innerHTML = ttTabelaPedidos(ordenado, TT_SORT_PEDIDOS);
+  const tbl = alvo.querySelector('table');
+  if (tbl) { bindSort(tbl, TT_SORT_PEDIDOS, ttRenderPedidos); ttMarcaAriaSort(tbl, TT_SORT_PEDIDOS); }
   ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
-function ttTabelaPedidos(linhas) {
+function ttTabelaPedidos(linhas, state) {
   if (!linhas.length) return '<p class="text-sm text-slate-500 py-4">Nenhum pedido pago nesta janela.</p>';
   /* A coluna Campanha só nasce quando ALGUMA linha tem UTM: coluna inteira de travessão
-     é ruído, e nas origens de balcão ela nunca teria valor nenhum. */
+     é ruído, e nas origens de balcão ela nunca teria valor nenhum. Fica sem ordenação:
+     não foi pedida e a coluna nem sempre existe. */
   const temUtm = linhas.some((l) => l.utm_campaign);
   /* `numero` é TEXTO: pedido de balcão é "B60592". Nada de Number() aqui. */
   const total = linhas.reduce((a, l) => a + (Number(l.valor) || 0), 0);
@@ -169,9 +226,9 @@ function ttTabelaPedidos(linhas) {
     <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${brl(l.valor)}</td></tr>`).join('');
   return `<div class="overflow-x-auto"><table class="w-full text-sm">
       <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-        <th class="pb-2 px-3 font-medium">Pedido</th><th class="pb-2 px-3 font-medium">Data</th>
-        <th class="pb-2 px-3 font-medium">Situação</th>${temUtm ? '<th class="pb-2 px-3 font-medium">Campanha</th>' : ''}
-        <th class="pb-2 px-3 font-medium">Cliente</th><th class="pb-2 px-3 font-medium text-right">Valor</th></tr></thead>
+        ${sortableTh('Pedido', 'numero', state, 'pl-3')}${sortableTh('Data', 'data', state)}
+        ${sortableTh('Situação', 'situacao', state)}${temUtm ? '<th class="pb-2 px-3 font-medium">Campanha</th>' : ''}
+        ${sortableTh('Cliente', 'cliente', state)}${sortableTh('Valor', 'valor', state, 'text-right')}</tr></thead>
       <tbody>${corpo}</tbody>
       <tfoot><tr class="border-t-2 border-line">
         <td class="py-2 px-3 font-semibold text-white" colspan="${temUtm ? 5 : 4}">Total · ${nf(linhas.length)} pedido${linhas.length === 1 ? '' : 's'}</td>
@@ -244,6 +301,9 @@ const TT_CANAL_EXPLICA = {
 async function ttAbrirCanal(id) {
   const j = REL_DADOS || {};
   const item = ((j.canal_sessao || {}).linhas || []).find((c) => c.id === id) || {};
+  TT_CANAL_ATUAL = id;
+  TT_GRUPOS_PAGINAS = [];
+  TT_SORT_PAGINAS = [];       // Rodada 6: ordenação reseta a cada abertura
   ttAbrir(item.rotulo || 'Canal', `${dmy(j.de)} a ${dmy(j.ate)} · ${nf(item.sessoes || 0)} sessões · ${ttPct(item.percentual)} do tráfego`,
     '<p class="text-sm text-slate-500 py-4">Carregando as páginas…</p>');
   const seq = ++TT_SEQ;
@@ -255,18 +315,39 @@ async function ttAbrirCanal(id) {
     alvo.innerHTML = `<p class="text-sm text-brand-red py-4">${esc((r && r.error) || 'Não consegui carregar as páginas deste canal.')}</p>`;
     return;
   }
-  const grupos = r.grupos || [];
-  const oQueE = TT_CANAL_EXPLICA[id]
-    ? ttSecao('O que é isto', `<p class="text-sm text-slate-300">${esc(TT_CANAL_EXPLICA[id])}</p>`) : '';
-  if (!grupos.length) { alvo.innerHTML = oQueE + '<p class="text-sm text-slate-500 py-4">O GA4 não registrou página nenhuma neste canal na janela.</p>'; return; }
-  alvo.innerHTML = oQueE + grupos.map((g) => ttSecao(
-    `${g.canal_ga4} · ${nf(g.sessoes_canal)} sessões · top ${nf(g.linhas.length)} de ${nf(g.paginas_total)} página${g.paginas_total === 1 ? '' : 's'}`,
-    ttTabelaPaginas(g.linhas || []))).join('')
-    + '<p class="text-[12px] text-slate-500 mt-4"><b>Sessões</b> aqui é “sessões que passaram por esta página”: uma sessão visita várias páginas, então a coluna não soma o total do canal — o total é o do título da seção. <b>Produto</b> aparece quando a página é a de um produto da loja; busca, carrinho e categorias ficam só com o endereço. Ordenado por sessões.</p>';
+  TT_GRUPOS_PAGINAS = r.grupos || [];
+  TT_SORT_PAGINAS = TT_GRUPOS_PAGINAS.map(() => ({ key: null, dir: -1 }));  // 1 estado por grupo
+  ttRenderGruposPaginas();
+}
+
+/* Redesenha os grupos a partir do array já em memória (nunca busca de novo). Cada
+   grupo (canal_ga4 dentro do canal macro) tem sua PRÓPRIA tabela e seu PRÓPRIO
+   estado em TT_SORT_PAGINAS[i] — ordenar uma não pode reordenar as outras. Depois
+   de montar o HTML, os <table> nascem na MESMA ordem dos grupos (a seção "O que é
+   isto" e o rodapé não têm <table>), então casar por índice é seguro. */
+function ttRenderGruposPaginas() {
+  const alvo = $('trafego-drawer-corpo'); if (!alvo) return;
+  const oQueE = TT_CANAL_ATUAL && TT_CANAL_EXPLICA[TT_CANAL_ATUAL]
+    ? ttSecao('O que é isto', `<p class="text-sm text-slate-300">${esc(TT_CANAL_EXPLICA[TT_CANAL_ATUAL])}</p>`) : '';
+  if (!TT_GRUPOS_PAGINAS.length) {
+    alvo.innerHTML = oQueE + '<p class="text-sm text-slate-500 py-4">O GA4 não registrou página nenhuma neste canal na janela.</p>';
+    return;
+  }
+  alvo.innerHTML = oQueE + TT_GRUPOS_PAGINAS.map((g, i) => {
+    const ordenado = sortRows(g.linhas || [], TT_SORT_PAGINAS[i], TT_ACESSORES_PAGINAS);
+    return ttSecao(
+      `${g.canal_ga4} · ${nf(g.sessoes_canal)} sessões · top ${nf(g.linhas.length)} de ${nf(g.paginas_total)} página${g.paginas_total === 1 ? '' : 's'}`,
+      ttTabelaPaginas(ordenado, TT_SORT_PAGINAS[i]));
+  }).join('')
+    + '<p class="text-[12px] text-slate-500 mt-4"><b>Sessões</b> aqui é “sessões que passaram por esta página”: uma sessão visita várias páginas, então a coluna não soma o total do canal — o total é o do título da seção. <b>Produto</b> aparece quando a página é a de um produto da loja; busca, carrinho e categorias ficam só com o endereço.</p>';
+  [...alvo.querySelectorAll('table')].forEach((tbl, i) => {
+    bindSort(tbl, TT_SORT_PAGINAS[i], ttRenderGruposPaginas);
+    ttMarcaAriaSort(tbl, TT_SORT_PAGINAS[i]);
+  });
   ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
-function ttTabelaPaginas(linhas) {
+function ttTabelaPaginas(linhas, state) {
   if (!linhas.length) return '<p class="text-sm text-slate-500 py-2">Nenhuma página registrada.</p>';
   const corpo = linhas.map((l) => `<tr class="border-t border-line">
     <td class="py-2 px-3 min-w-0">${l.produto
@@ -276,7 +357,7 @@ function ttTabelaPaginas(linhas) {
     <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${nf(l.sessoes || 0)}</td></tr>`).join('');
   return `<div class="overflow-x-auto"><table class="w-full text-sm">
       <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-        <th class="pb-2 px-3 font-medium">Página</th><th class="pb-2 px-3 font-medium text-right">Views</th><th class="pb-2 px-3 font-medium text-right">Sessões</th></tr></thead>
+        ${sortableTh('Página', 'pagina', state, 'pl-3')}${sortableTh('Views', 'views', state, 'text-right')}${sortableTh('Sessões', 'sessoes', state, 'text-right')}</tr></thead>
       <tbody>${corpo}</tbody>
     </table></div>`;
 }
