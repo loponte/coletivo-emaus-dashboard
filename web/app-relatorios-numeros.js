@@ -15,7 +15,7 @@
    app-trafego-drawer.js, carregado ANTES deste em relatorios.php. Aqui ficou quem monta
    os cards e liga os `data-tt-*` aos handlers: `desenhaTrafegoTotal`. */
 
-let REL_TIPO = 'trafego_total';
+let REL_TIPO = 'vendas_por_data';
 let REL_JAN = '30d';                 // preset do componente de período (plano 155)
 let REL_DE = null, REL_ATE = null;
 let REL_DADOS = null;
@@ -26,8 +26,10 @@ let REL_SEQ = 0;                     // descarta resposta velha (idioma de CLI_F
    à ordem que o servidor mandou. */
 let REL_SORT = { key: null, dir: -1 };
 
+/* trafego_total saiu daqui na Rodada 5 (plano 283): virou aba irmã no topo
+   (relatorios.php?v=trafego), não compete mais por espaço com os relatórios
+   tipo export da LI que sobraram nesta lista. */
 const REL_TIPOS = [
-  ['trafego_total',   'Tráfego total'],
   ['vendas_por_data', 'Vendas por data'],
   ['resumo',          'Resumo'],
   ['produtos',        'Produtos'],
@@ -67,17 +69,22 @@ function boot() {
   loadIdentity();
   const [d1, d2] = ultimosNDias(30);
   REL_DE = d1; REL_ATE = d2;
-  scaffold();
+  // vista='trafego' vem de relatorios.php via data-vista (plano 283): aba própria,
+  // sem pílula de sub-relatório, sempre em trafego_total.
+  const vista = $('rel-numeros')?.dataset.vista || 'loja';
+  if (vista === 'trafego') REL_TIPO = 'trafego_total';
+  scaffold(vista);
   carregar();
 }
 
-function scaffold() {
-  $('rel-numeros').innerHTML = `
-    <div class="card rounded-2xl p-4 mb-4">
-      <div class="glass inline-flex p-1 rounded-xl gap-1 flex-wrap mb-3" role="tablist" aria-label="Relatório">
+function scaffold(vista) {
+  const pillsRel = vista === 'trafego' ? '' : `<div class="glass inline-flex p-1 rounded-xl gap-1 flex-wrap mb-3" role="tablist" aria-label="Relatório">
         ${REL_TIPOS.map(([k, rot]) => `<button type="button" data-rel="${esc(k)}"
           class="rel-btn min-h-11 px-3.5 text-sm rounded-lg cursor-pointer">${esc(rot)}</button>`).join('')}
-      </div>
+      </div>`;
+  $('rel-numeros').innerHTML = `
+    <div class="card rounded-2xl p-4 mb-4">
+      ${pillsRel}
       <div id="rel-periodo"></div>
     </div>
     <div id="rel-cabecalho" class="mb-3"></div>
@@ -224,7 +231,7 @@ function desenhaTrafegoTotal(j) {
   /* Cabeçalho próprio: período + o que os três blocos querem dizer. Sem contagem de
      linhas — aqui não há tabela, e o dado das três fontes chega em formatos diferentes. */
   $('rel-cabecalho').innerHTML = `<p class="text-sm text-slate-400">
-      <b class="text-white">${esc(rotuloRel('trafego_total'))}</b> · ${dmy(j.de)} a ${dmy(j.ate)}</p>
+      <b class="text-white">Tráfego total</b> · ${dmy(j.de)} a ${dmy(j.ate)}</p>
     <p class="text-[12px] text-slate-500 mt-1 max-w-3xl">Três fontes na mesma janela, medindo coisas diferentes:
       <b class="text-slate-400">de onde veio a venda</b> (pedidos pagos do nosso banco),
       <b class="text-slate-400">de onde veio a visita</b> (sessões do GA4, que não trazem compra) e
