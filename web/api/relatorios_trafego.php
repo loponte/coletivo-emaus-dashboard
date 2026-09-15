@@ -151,17 +151,17 @@ if ($detalhe === 'origem') {
   ];
   if (!isset($wheres[$origemId])) json_out(['ok' => false, 'error' => 'origem inválida'], 400);
   // numero é TEXTO no banco (pedido OFF tipo "B60592") — nunca passa por Number() no front.
-  $st = $pdo->prepare("SELECT p.numero, substr(p.data_criacao,1,10) AS data, p.cliente_id,
+  $st = $pdo->prepare("SELECT p.numero, substr(p.data_criacao,1,10) AS data, p.cliente_id, cl.nome AS cliente_nome,
     COALESCE(p.valor_total,0) AS valor_total, p.situacao, p.utm_campaign
-    FROM pedidos p WHERE ($pago) AND ({$wheres[$origemId]}) AND substr(p.data_criacao,1,10) BETWEEN :de AND :ate
+    FROM pedidos p LEFT JOIN clientes cl ON cl.id = p.cliente_id
+    WHERE ($pago) AND ({$wheres[$origemId]}) AND substr(p.data_criacao,1,10) BETWEEN :de AND :ate
     ORDER BY p.data_criacao DESC, p.numero ASC");
   $st->execute([':de' => $de, ':ate' => $ate]);
   $linhas = array_map(static fn($r) => [
     'numero' => (string)$r['numero'],
     'data' => (string)$r['data'],
-    // Não existe tabela de clientes com NOME hoje — só o id que o webhook grava.
-    // Não inventa nome: quem consome decide como rotular "cliente_id".
     'cliente_id' => $r['cliente_id'] !== null ? (int)$r['cliente_id'] : null,
+    'cliente_nome' => ($r['cliente_nome'] !== null && trim((string)$r['cliente_nome']) !== '') ? (string)$r['cliente_nome'] : null,
     'valor' => (float)$r['valor_total'],
     'situacao' => (string)($r['situacao'] ?? ''),
     'utm_campaign' => ($r['utm_campaign'] !== null && trim((string)$r['utm_campaign']) !== '') ? (string)$r['utm_campaign'] : null,
