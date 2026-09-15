@@ -258,7 +258,7 @@ function desenhaTrafegoTotal(j) {
   })).join('');
 
   $('rel-corpo').innerHTML = `
-    <section><div class="mb-2"><h2 class="font-display font-semibold text-white">Origem do pedido</h2><p class="text-[12px] text-slate-500">Pedidos finalizados e receita do nosso banco, consultados agora. Clique num card para ver de quais pedidos o número é feito.</p></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">${origem}</div></section>
+    <section><div class="mb-2"><h2 class="font-display font-semibold text-white">Origem do pedido</h2><p class="text-[12px] text-slate-500">Pedidos finalizados e receita do nosso banco, consultados agora. Clique num card para ver de quais pedidos o número é feito. <b class="text-slate-400">Site com UTM de campanha</b> conta o pedido que chegou com <code>utm_campaign</code> preenchido; <b class="text-slate-400">Site sem UTM</b> é o mesmo site, mas sem esse parâmetro na URL de entrada.</p></div><div class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">${origem}</div></section>
     <section class="mt-5"><div class="mb-2"><h2 class="font-display font-semibold text-white">Canal de sessão</h2><p class="text-[12px] text-slate-500">Tráfego em sessões do GA4 — não são vendas; este dado não traz evento de compra.</p></div><div class="grid grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">${sessoes}</div>
       ${canalOk
         ? '<p class="text-[12px] text-slate-500 mt-2 max-w-3xl">Clique num canal para ver as páginas e produtos que ele visitou. Continua sendo tráfego: o GA4 não diz quais pedidos vieram de cada canal.</p>'
