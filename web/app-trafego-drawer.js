@@ -67,16 +67,30 @@ function ttFechar() {
 
 function ttAbrir(titulo, sub, corpo) {
   TT_FOCO = document.activeElement;
-  ttHost().innerHTML = `<div id="trafego-drawer" class="fixed inset-0 z-[60] flex">
-    <div id="trafego-drawer-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div role="dialog" aria-modal="true" aria-label="${esc(titulo)}" class="relative ml-auto h-full w-full max-w-2xl overflow-y-auto lg-strong p-5">
+  /* Plano 283 (Rodada 5, Tarefa 3): virou popup central — mesmo padrão do
+     #cli-ficha-modal (app-gestao.js:301-351), não mais drawer lateral. O
+     <div id="trafego-drawer-bg"> continua existindo À PARTE do <div role="dialog">
+     de propósito: é ele (não e.target===shell) quem escuta o clique-fora, e essa
+     lógica de foco/Esc/clique-fora NÃO muda neste plano — só o CSS do container.
+     #trafego-busca nasce aqui SEM listener: a Tarefa 3b (ttFiltrar) pluga o
+     'input' nela depois, sem precisar tocar neste markup de novo. */
+  ttHost().innerHTML = `<div id="trafego-drawer" class="fixed inset-0 z-[60] flex items-center justify-center px-4">
+    <div id="trafego-drawer-bg" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div role="dialog" aria-modal="true" aria-label="${esc(titulo)}" class="relative w-full max-w-3xl max-h-[85vh] overflow-y-auto lg-strong rounded-2xl p-5">
       <div class="flex items-start gap-3">
         <div class="min-w-0"><h3 class="text-xl text-white font-semibold break-words">${esc(titulo)}</h3>
           ${sub ? `<p class="text-[12px] text-slate-500 mt-0.5 break-words">${esc(sub)}</p>` : ''}</div>
         <button type="button" id="trafego-fechar-x" aria-label="Fechar" class="ml-auto shrink-0 min-w-11 min-h-11 text-slate-300">✕</button>
       </div>
+      <div class="relative mt-4">
+        <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"></i>
+        <input id="trafego-busca" type="search" autocomplete="off" spellcheck="false"
+               placeholder="Buscar por página ou produto" aria-label="Buscar nas páginas deste canal"
+               class="w-full rounded-xl bg-ink-800/60 border border-line pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-brand-blue/40 transition" />
+      </div>
       <div id="trafego-drawer-corpo" class="mt-4">${corpo}</div>
     </div></div>`;
+  if (window.lucide) lucide.createIcons();
   const box = $('trafego-drawer');
   $('trafego-fechar-x').addEventListener('click', ttFechar);
   $('trafego-drawer-bg').addEventListener('click', ttFechar);
