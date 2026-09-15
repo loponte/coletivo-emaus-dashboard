@@ -85,6 +85,12 @@ $vparam = (string) ($_GET['v'] ?? '');
 $vista  = ($vparam === 'analises' || $vparam === 'lista') ? 'analises' : ($vparam === 'loja' ? 'loja' : 'trafego');
 $sel   = is_string($_GET['r'] ?? null) ? $_GET['r'] : '';   // ?r[]=x chega como array; cast direto só geraria warning
 $atual = $lista[$sel] ?? null;                              // slug desconhecido (ou apagado) ⇒ cai no índice
+/* Único ponto de verdade pra "esta carga de página vai incluir app-relatorios-numeros.js"
+   (Rodada 7, correção do botão de tema): usado tanto pra decidir os <script> quanto pra
+   decidir o bootstrap inline no fim do arquivo — as duas cópias da MESMA expressão booleana
+   é que causavam o bug (bindShellControls() rodando duas vezes, cada clique de tema
+   cancelando o anterior). Uma variável só não desalinha no futuro. */
+$carregaNumeros = ($vista === 'loja' || $vista === 'trafego') && !$atual;
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -219,18 +225,25 @@ $atual = $lista[$sel] ?? null;                              // slug desconhecido
 
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
-  <?php if (($vista === 'loja' || $vista === 'trafego') && !$atual): ?>
+  <?php if ($carregaNumeros): ?>
     <!-- o drawer vem ANTES: app-relatorios-numeros.js chama boot() na última linha, e boot()
-         já usa ttFechar(); hoisting de função não atravessa <script>. -->
+         já usa ttFechar(); hoisting de função não atravessa script. boot() faz o próprio
+         bootstrap (applyTheme/bindShellControls/buildTopNav/loadIdentity) — por isso o
+         script inline logo abaixo NÃO repete essas chamadas quando carregaNumeros é
+         verdadeiro (Rodada 7): duas chamadas de bindShellControls() na mesma carga
+         duplicavam o listener de clique do botão de tema, e cada clique desfazia o
+         anterior — 1 clique parecia não fazer nada. -->
     <script src="app-trafego-drawer.js"></script>
     <script src="app-relatorios-numeros.js"></script>
   <?php endif; ?>
   <script>
     // O conteúdo vem do PHP; o JS aqui é só o que a lista deixa o operador fazer.
+    <?php if (!$carregaNumeros): ?>
     applyTheme(currentTheme());
     bindShellControls();
     buildTopNav('relatorios');
     loadIdentity();
+    <?php endif; ?>
 
     const lista = document.getElementById('lista');
 
