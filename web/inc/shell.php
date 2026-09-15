@@ -69,7 +69,14 @@ function shell_header(array $me, array $o = []): void {
   ?>
   <header class="<?= h($classes) ?>">
     <div class="px-4 sm:px-8">
-      <div class="flex items-center gap-2 sm:gap-3 h-16 lg:h-20">
+      <!-- min-h-16 (Rodada 7, achado 8 da auditoria): h-16 fixo cortava o título+subtítulo
+           quando o texto quebrava em 2 linhas em 375px (ex.: "Produção (20)" em Processos) —
+           a altura FIXA não cresce com o conteúdo, então o excesso vazava pra fora da faixa
+           sticky, pra cima do topo do viewport. min-h ainda mantém 64px no caso normal (1
+           linha), só cresce quando precisa. lg:h-20 fica intacto: o override de faixa
+           compacta (Plano 263, theme.css ~192) força height:var(--hdr-h) só nesse breakpoint,
+           e min-height ali competiria com o encolhimento proposital pra 64px. -->
+      <div class="flex items-center gap-2 sm:gap-3 min-h-16 lg:h-20">
         <button id="hamburger" class="lg:hidden glass rounded-xl p-2 min-h-11 min-w-11 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>

@@ -245,18 +245,22 @@ function fichaClienteHtml(c) {
       ${campo('Última compra', dmy(c.ultima_compra))}
       ${campo('Sem comprar', diasTxt(c))}
     </div>
+    <!-- min-h-11 (Rodada 7, achado 6 da auditoria): px-3 py-2 sozinho dava ~38px de
+         altura, abaixo do alvo de toque de 44px do resto do app. Os 4 botões desta
+         fileira compartilham o mesmo padrão de classe — corrigir só 2 deixaria a
+         fileira com alturas inconsistentes entre si. -->
     <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-line">
       ${wa
-        ? `<a href="${wa}" id="cli-ficha-wa" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>`
-        : `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed" title="sem telefone cadastrado"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp indisponível</span>`}
+        ? `<a href="${wa}" id="cli-ficha-wa" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-600/40 hover:bg-emerald-600/30 text-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp</a>`
+        : `<span class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed" title="sem telefone cadastrado"><i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp indisponível</span>`}
       ${/* Plano 228: o botão "E-mail" (mailto:) saiu a pedido do operador — ninguém
             atende cliente por e-mail aqui, o canal é WhatsApp. O endereço continua
             LEGÍVEL no campo "E-mail" logo acima, então nada de informação se perdeu. */ ''}
       ${c.telefone
-        ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
+        ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
         : ''}
       ${PODE_ACOES_BLING && Number(c.cliente_id) > 900000000
-        ? `<button type="button" id="cli-ficha-editar" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Editar cadastro</button>`
+        ? `<button type="button" id="cli-ficha-editar" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Editar cadastro</button>`
         : ''}
     </div>
     <div id="cli-ficha-contato-status"></div>`;
@@ -998,7 +1002,10 @@ function tipoChips(cls, atual) {
 const LETRAS_AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 function drawCliLetras() {
   const el = $('cli-letras'); if (!el) return;
-  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cli-letra min-h-8 px-2.5 text-[12px] rounded-md cursor-pointer ${CLI_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
+  // min-h-11 (Rodada 7, achado 5 da auditoria): min-h-8 (32px) ficava abaixo do alvo de
+  // toque de 44px usado no resto do app. Largura fica como está — 27 chips de 44px cada
+  // exigiria muito mais linhas de wrap; a altura já resolve a maior parte da imprecisão.
+  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cli-letra min-h-11 px-2.5 text-[12px] rounded-md cursor-pointer ${CLI_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
   el.innerHTML = chip('', 'Todas') + LETRAS_AZ.map((l) => chip(l, l)).join('');
   el.querySelectorAll('.cli-letra').forEach((b) => b.addEventListener('click', () => {
     CLI_LETRA = b.dataset.letra || null;
