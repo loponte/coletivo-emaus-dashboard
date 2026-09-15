@@ -131,7 +131,10 @@ function ttFechar() {
   TT_FOCO = null;
 }
 
-function ttAbrir(titulo, sub, corpo) {
+/* buscaPlaceholder/buscaAria (Rodada 7, achado 3 da auditoria): o texto da busca era
+   fixo ("Buscar por página ou produto") mesmo nos popups de Pedidos e Campanhas, onde
+   não fazia sentido — cada chamador passa o texto do que ele de fato busca. */
+function ttAbrir(titulo, sub, corpo, buscaPlaceholder = 'Buscar por página ou produto', buscaAria = 'Buscar nas páginas deste canal') {
   TT_FOCO = document.activeElement;
   /* Plano 283 (Rodada 5, Tarefa 3): virou popup central — mesmo padrão do
      #cli-ficha-modal (app-gestao.js:301-351), não mais drawer lateral. O
@@ -151,9 +154,17 @@ function ttAbrir(titulo, sub, corpo) {
       <div class="relative mt-4">
         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"></i>
         <input id="trafego-busca" type="search" autocomplete="off" spellcheck="false"
-               placeholder="Buscar por página ou produto" aria-label="Buscar nas páginas deste canal"
+               placeholder="${esc(buscaPlaceholder)}" aria-label="${esc(buscaAria)}"
                class="w-full rounded-xl bg-ink-800/60 border border-line pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-brand-blue/40 transition" />
       </div>
+      <!-- Achado 1 da auditoria (Rodada 7): overflow-x-auto sozinho não avisa que há mais
+           coluna pra ver — em 375px chegava a esconder 72% da tabela sem indício nenhum
+           além de uma barra de scroll fina. UMA legenda aqui (não uma por tabela: o popup
+           de Meta Ads e o de Canal podem renderizar 2-3 tabelas juntas, repetir viraria
+           ruído) cobre todas as tabelas de #trafego-drawer-corpo de uma vez. md:hidden
+           porque a auditoria confirmou que a partir de 768px nenhuma tabela tem overflow —
+           mostrar sempre seria ruído sem propósito no desktop. -->
+      <p class="md:hidden text-[11px] text-slate-500 mt-2">Role a tabela pro lado para ver todas as colunas.</p>
       <div id="trafego-drawer-corpo" class="mt-4">${corpo}</div>
     </div></div>`;
   if (window.lucide) lucide.createIcons();
@@ -183,7 +194,8 @@ async function ttAbrirOrigem(id) {
   TT_SORT_PEDIDOS = { key: null, dir: -1 };   // Rodada 6: ordenação reseta a cada abertura
   ttAbrir(item.rotulo || 'Pedidos',
     `${dmy(j.de)} a ${dmy(j.ate)} · ${nf(item.pedidos || 0)} pedido${item.pedidos === 1 ? '' : 's'} · ${brl(item.receita || 0)}`,
-    '<p class="text-sm text-slate-500 py-4">Carregando os pedidos…</p>');
+    '<p class="text-sm text-slate-500 py-4">Carregando os pedidos…</p>',
+    'Buscar por pedido, situação ou campanha', 'Buscar pedidos');
   const seq = ++TT_SEQ;
   const r = await fetch(`api/relatorios_trafego.php?janela=${encodeURIComponent(REL_JAN)}&detalhe=origem&origem=${encodeURIComponent(id)}`, { cache: 'no-store' })
     .then((x) => x.json()).catch(() => null);
@@ -242,7 +254,8 @@ function ttTabelaPedidos(linhas, state) {
 async function ttAbrirMeta() {
   const j = REL_DADOS || {}, d = j.divergencia || {};
   ttAbrir('Meta Ads', `${dmy(j.de)} a ${dmy(j.ate)} · ${brl(d.meta_gasto || 0)} investidos · ${nf(d.meta_resultados || 0)} resultados`,
-    '<p class="text-sm text-slate-500 py-4">Carregando campanhas e anúncios…</p>');
+    '<p class="text-sm text-slate-500 py-4">Carregando campanhas e anúncios…</p>',
+    'Buscar por campanha ou anúncio', 'Buscar campanhas e anúncios da Meta');
   const seq = ++TT_SEQ;
   const r = await fetch(`api/relatorios_trafego.php?janela=${encodeURIComponent(REL_JAN)}&detalhe=meta`, { cache: 'no-store' })
     .then((x) => x.json()).catch(() => null);

@@ -56,13 +56,18 @@ function relatorios_carrega(): array {
  *  6 — por isso vem primeiro; "Relatórios gerais" é número da LI, consultado ao
  *  vivo; "Análises" é texto, escrito a pedido. */
 function abas_relatorios(string $vista): string {
+  // shrink-0 whitespace-nowrap + max-w-full overflow-x-auto no container: mesmo padrão
+  // já usado nas pílulas de período/relatório (app-relatorios-numeros.js desenhaPeriodo()/
+  // scaffold(), plano 228). Cabia com 2 pílulas; a 3ª (Rodada 6) quebrava o texto em 2
+  // linhas em 375px (achado 2 da auditoria da Rodada 7) — agora rola por dentro em vez
+  // de espremer o texto.
   $ab = function (string $href, string $rot, bool $on): string {
     return '<a href="' . h($href) . '" role="tab" aria-selected="' . ($on ? 'true' : 'false') . '"'
-         . ' class="min-h-11 inline-flex items-center px-4 text-sm rounded-lg '
+         . ' class="min-h-11 inline-flex items-center px-4 text-sm rounded-lg shrink-0 whitespace-nowrap '
          . ($on ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white') . '">'
          . h($rot) . '</a>';
   };
-  return '<div class="glass inline-flex p-1 rounded-xl gap-1 mb-6" role="tablist">'
+  return '<div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1 mb-6" role="tablist">'
        . $ab('relatorios.php?v=trafego', 'Tráfego total', $vista === 'trafego')
        // ?v=loja explícito (Rodada 6): 'loja' perdeu o status de vista padrão do
        // bare "relatorios.php", que agora cai em 'trafego' — sem o parâmetro este

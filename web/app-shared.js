@@ -280,20 +280,33 @@ function sortRows(rows, state, accessors) {
    borda esquerda e o número na direita, e aí o cabeçalho parece pertencer à coluna
    vizinha (era o caso da tabela do Tráfego). Quem alinha tudo à esquerda — as demais
    tabelas — não passa nada e nada muda. */
+/* role="button" + tabindex (Rodada 7, achado 4 da auditoria): um <th> sozinho não é
+   focável — Tab pulava por cima dele e quem navega só por teclado não conseguia
+   ordenar nenhuma tabela do app. O tamanho do alvo de toque (~29.5px, abaixo do
+   padrão de 44px) fica de fora desta correção: aumentar o cabeçalho mudaria a
+   densidade de Clientes/Gestão/Contatos também — decisão registrada, não esquecida. */
 function sortableTh(label, key, state, extra) {
   const active = state.key === key;
   const arrow = active ? (state.dir === -1 ? ' ↓' : ' ↑') : '';
-  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white ${extra || ''}" data-sort="${key}">${esc(label)}${arrow}</th>`;
+  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white ${extra || ''}" data-sort="${key}" role="button" tabindex="0" aria-label="Ordenar por ${esc(label)}">${esc(label)}${arrow}</th>`;
 }
 function bindSort(container, state, onChange) {
   if (!container) return;
-  container.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+  const alterna = (th) => {
     const k = th.dataset.sort;
     if (state.key !== k) { state.key = k; state.dir = -1; }        // 1º clique: decrescente
     else if (state.dir === -1) state.dir = 1;                       // 2º: crescente
     else { state.key = null; state.dir = -1; }                      // 3º: limpa
     onChange();
-  }));
+  };
+  container.querySelectorAll('th[data-sort]').forEach((th) => {
+    th.addEventListener('click', () => alterna(th));
+    th.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();   // Espaço não pode rolar a página quando o foco está no th
+      alterna(th);
+    });
+  });
 }
 
 /* Paginação numerada — ‹ 1 … 5 6 7 … 20 › (plano 228).
