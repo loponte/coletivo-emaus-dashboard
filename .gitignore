@@ -163,3 +163,6 @@ shopify-app/.shopify/
 
 # Codex local configuration
 .codex/
+
+# Metadado de sessão do Maestri (papéis dos terminais do canvas) — local, não é código.
+.maestri/
