@@ -41,7 +41,12 @@ if($method==='GET'&&$path==='/formas-pagamentos/4139559')out(['data'=>['id'=>413
 if($method==='GET'&&$path==='/categorias/receitas-despesas')out(['data'=>[['id'=>81,'descricao'=>'Despesas gerais','tipo'=>1],['id'=>92,'descricao'=>'Vendas','tipo'=>2]]]);
 if($method==='GET'&&$path==='/contas-contabeis')out(['data'=>[['id'=>71,'descricao'=>'Bradesco']]]);
 if($method==='GET'&&$path==='/contas/receber'){$p=(int)($_GET['pagina']??1);$rows=[];$ini=$p===1?0:100;$n=$p===1?100:3;
- for($i=0;$i<$n;$i++){$k=$ini+$i;$rows[]=['id'=>1000+$k,'situacao'=>$k===0?1:($k%4===0?2:1),'vencimento'=>$k===0?'2026-08-01':'2026-09-20','valor'=>$k===0?105.65:10,
+ /* Date-drift (22/09/2026): era '2026-09-20' fixo — a partir dessa data virava passado de
+    verdade e TODAS as contas k>=1 (situacao=1, não paga) contavam como "atrasada" no teste
+    de baixo (linha ~106), não só a k===0 (2026-08-01, a ÚNICA atrasada esperada, que continua
+    fixa de propósito: já é passado hoje e só fica mais passado). +30 dias a partir de AGORA
+    nunca vence — a janela ATE (também relativa agora, ver abaixo) sempre cobre esses 30 dias. */
+ for($i=0;$i<$n;$i++){$k=$ini+$i;$rows[]=['id'=>1000+$k,'situacao'=>$k===0?1:($k%4===0?2:1),'vencimento'=>$k===0?'2026-08-01':date('Y-m-d', strtotime('+30 days')),'valor'=>$k===0?105.65:10,
   'dataEmissao'=>'2026-07-01','contato'=>['id'=>2000+$k,'nome'=>$k===0?'Manuela Manzioli':"Cliente $k",'numeroDocumento'=>"DOC-$k"],
   'formaPagamento'=>['id'=>4139559],'contaContabil'=>['id'=>71,'descricao'=>'Bradesco'],'origem'=>['numero'=>"NF-$k",'url'=>"https://example.test/$k",'tipoOrigem'=>'Venda']];}out(['data'=>$rows]);}
 if($method==='GET'&&$path==='/contas/pagar'&&isset($_GET['idContato'])){
@@ -85,13 +90,23 @@ PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT" -t "$WEB" >>"$W/sr
 for pt in "$PORT" "$BLING_PORT";do for _ in $(seq 1 50);do if(echo >/dev/tcp/127.0.0.1/"$pt")2>/dev/null;then break;fi;sleep .1;done;done
 if [ "${FIN_KEEP_ALIVE:-0}" = 1 ];then echo "BANCADA_FINANCEIRO=$W";while :;do sleep 30;done;fi
 
-BASE="http://127.0.0.1:$PORT/api/financeiro.php";J="$W/out.json";COOKIE='PAINELSID=admin251';DE='2026-07-01';ATE='2026-09-30'
+# Date-drift (22/09/2026): ATE era '2026-09-30' fixo — a partir de outubro a janela parava de
+# cobrir o vencimento "+30 dias" acima e os totais (linha ~99) quebravam junto. +60 dias a
+# partir de AGORA sempre sobra folga. DE fica fixo: passado só cresce, nunca sai da janela.
+# php (não `date -v`/`date -d`): portável entre macOS (BSD date) e o Linux do CI.
+BASE="http://127.0.0.1:$PORT/api/financeiro.php";J="$W/out.json";COOKIE='PAINELSID=admin251';DE='2026-07-01'
+ATE="$(php -r 'echo date("Y-m-d", strtotime("+60 days"));')"
+# Achado ao simular data futura (ver commit): esta fixture também dependia de ATE fixo — com
+# vencimento fixo '2026-12-31' ela ficava FORA da janela só até ATE virar relativo e crescer
+# até alcançá-la (a partir de ~1º/11, ATE=+60d já passa de 31/12). +150 dias mantém 90 dias de
+# folga além de ATE pra sempre, sem depender de qual "hoje" o teste rodar.
+FORA_JANELA="$(php -r 'echo date("Y-m-d", strtotime("+150 days"));')"
 hits(){ wc -l < "$W/bling/hits.txt" | tr -d ' '; }
 get(){ curl -s -o "$J" -w '%{http_code}|%{time_total}' -b "${2:-$COOKIE}" "$1"; }
 post(){ curl -s -o "$J" -w '%{http_code}' -b "${2:-$COOKIE}" -H 'Content-Type: application/json' --data-binary "$1" "$BASE"; }
 
 R="$(get "$BASE?tipo=receber&de=$DE&ate=$ATE")";check 'GET inicial -> 200' "${R%%|*}" 200;check 'GET inicial vazio' "$(jv "$J" "[len(d['rows']),d['sync']['concluido_em']]")" '[0, None]';check 'GET inicial sem Bling' "$(hits)" 0
-SYNC_R='{"action":"sync","tipo":"receber","de":"2026-07-01","ate":"2026-09-30","csrf":"csrf251"}'
+SYNC_R="{\"action\":\"sync\",\"tipo\":\"receber\",\"de\":\"$DE\",\"ate\":\"$ATE\",\"csrf\":\"csrf251\"}"
 check 'sync receber -> 200' "$(post "$SYNC_R")" 200;check 'sync completo e 103 linhas' "$(jv "$J" "[d['parcial'],d['linhas']]")" '[False, 103]';check 'espelho receber tem 103' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='receber'")" 103
 # Plano 254: receber também ganha o detalhe (histórico) no mesmo sync.
 check 'receber com histórico do detalhe (103)' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='receber' AND historico LIKE 'Hist R %'")" 103
@@ -106,8 +121,8 @@ check 'pesquisa Manuela' "$(get "$BASE?tipo=receber&de=$DE&ate=$ATE&q=Manuela" >
 check 'filtro atrasada' "$(get "$BASE?tipo=receber&de=$DE&ate=$ATE&situacao=atrasada" >/dev/null;jv "$J" "d['totais']['n']")" 1
 check 'filtro forma' "$(get "$BASE?tipo=receber&de=$DE&ate=$ATE&forma=4139559&per=200" >/dev/null;jv "$J" "d['totais']['n']")" 103
 
-sqlite3 "$W/app.sqlite" "INSERT INTO bling_contas(tipo,id,vencimento,valor,situacao,visto_em,atualizado_em) VALUES('pagar',999,'2026-12-31',1,1,'2000-01-01T00:00:00+00:00','2000-01-01T00:00:00+00:00')"
-SYNC_P='{"action":"sync","tipo":"pagar","de":"2026-07-01","ate":"2026-09-30","csrf":"csrf251"}'
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_contas(tipo,id,vencimento,valor,situacao,visto_em,atualizado_em) VALUES('pagar',999,'$FORA_JANELA',1,1,'2000-01-01T00:00:00+00:00','2000-01-01T00:00:00+00:00')"
+SYNC_P="{\"action\":\"sync\",\"tipo\":\"pagar\",\"de\":\"$DE\",\"ate\":\"$ATE\",\"csrf\":\"csrf251\"}"
 check 'sync pagar -> 200' "$(post "$SYNC_P")" 200;check 'pagar com histórico e nome' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_contas WHERE tipo='pagar' AND historico IS NOT NULL AND contato_nome IS NOT NULL")" 4;check 'cache de contatos tem 2' "$(sqlite3 "$W/app.sqlite" 'SELECT COUNT(*) FROM bling_contatos WHERE id IN (601,602)')" 2
 # Plano 262: o lote omite 603/604; fallback resolve o excluído e encerra o ausente com ''.
 check 'contato excluído 603 resolvido no GET individual' "$(sqlite3 "$W/app.sqlite" "SELECT contato_nome FROM bling_contas WHERE tipo='pagar' AND id=503")" 'Fornecedor Excluido'
