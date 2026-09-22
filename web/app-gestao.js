@@ -615,10 +615,12 @@ let CLI_CIDADE = null;
    Público/Inativo, mesmo idioma do backend (api/clientes.php). Com canal='off',
    `CLI_VENDEDOR` filtra por quem vendeu — nomes fixos porque o endpoint de lista
    não devolve um catálogo de vendedores (só os dois hoje: Alan e Larissa).
-   Plano 253 — 'todos' SAIU desta aba: site e loja física são exclusivos. Chip desligado
-   = só o site; ligado = só a loja física. O backend continua aceitando 'todos' (Sugestões/
-   Leads usam). */
-let CLI_CANAL = 'site';     // 'site' | 'off' — nunca 'todos' aqui (Plano 253)
+   Correção Todos+OFF (22/09/2026) — o Plano 253 tinha tornado site/loja física
+   EXCLUSIVOS aqui ('todos' nunca aparecia), e isso escondia cliente só-OFF da lista
+   e apagava os pedidos OFF do histórico de cliente misto (site+loja física): o
+   chip desligado mostrava só o site, nunca os dois juntos. Chip desligado agora é
+   'todos' (site + loja física juntos); ligado continua sendo só a loja física. */
+let CLI_CANAL = 'todos';    // 'todos' | 'off' — 'site' sozinho não é mais alcançável desta aba
 let CLI_VENDEDOR = null;    // nome exato do Bling — só tem efeito com canal='off'
 let CLI_OFF_TIPO = '';      // '' | 'fisica' | 'link' — Plano 272, só tem efeito com canal='off'
 const VENDEDORES_OFF = ['Larissa Cardozo', 'Alan Vinicius Pereira Silva'];
@@ -644,7 +646,7 @@ async function fetchClientes() {
   if (CLI_ATE) qs.set('ate', CLI_ATE);
   if (CLI_UF) qs.set('uf', CLI_UF);
   if (CLI_CIDADE) qs.set('cidade', CLI_CIDADE);
-  qs.set('canal', CLI_CANAL);                                      // Plano 236/253: sempre site ou off
+  qs.set('canal', CLI_CANAL);                                      // Correção Todos+OFF: sempre todos ou off
   if (CLI_CANAL === 'off' && CLI_VENDEDOR) qs.set('vendedor', CLI_VENDEDOR);
   if (CLI_CANAL === 'off' && CLI_OFF_TIPO) qs.set('off_tipo', CLI_OFF_TIPO);
   if (CLI_LETRA) qs.set('letra', CLI_LETRA);
@@ -736,10 +738,11 @@ async function dispararReparoEnvio() {
 }
 
 // Busca (e cacheia) os pedidos+itens de UM cliente — só quando o vendedor abre a linha.
-// Plano 253: `canal` ('site'|'off') restringe ao canal da aba Clientes & Vendas, para o
+// `canal` ('todos'|'off') restringe ao canal da aba Clientes & Vendas, para o
 // drilldown falar do mesmo recorte que a linha; Sugestões/Leads não passam (histórico
-// completo). O cache é por cid e é ESVAZIADO ao trocar de canal ou de aba (ver os
-// `CLI_PEDIDOS_CACHE.clear()`), senão o site mostraria a lista cacheada da loja física.
+// completo). O cache é por cid, NÃO por canal — é ESVAZIADO ao trocar de canal ou de
+// aba (ver os `CLI_PEDIDOS_CACHE.clear()`), senão o histórico ficaria preso no canal
+// anterior (ex.: só site) até fechar e reabrir a linha do cliente.
 async function fetchPedidosDeCliente(cid, canal = null) {
   if (CLI_PEDIDOS_CACHE.has(cid)) return CLI_PEDIDOS_CACHE.get(cid);
   CLI_PEDIDOS_ERRO.delete(cid);   // tentativa nova começa limpa
@@ -775,8 +778,9 @@ function renderClientes() {
   // Plano 236: filtros novos somem/resetam ao trocar de aba — mesmo idioma do
   // CONT_FILTRO em renderContato(). Trocar de aba e voltar não deve carregar
   // "Vendas OFF" ligado escondido atrás de um filtro que ninguém está vendo.
-  // Plano 253: volta para 'site' (o padrão desligado); o cache do drilldown é por canal.
-  CLI_CANAL = 'site'; CLI_VENDEDOR = null; CLI_OFF_TIPO = ''; CLI_LETRA = null; CLI_PEDIDOS_CACHE.clear();
+  // Correção Todos+OFF: volta para 'todos' (o padrão desligado, site+loja física juntos);
+  // o cache do drilldown é por canal.
+  CLI_CANAL = 'todos'; CLI_VENDEDOR = null; CLI_OFF_TIPO = ''; CLI_LETRA = null; CLI_PEDIDOS_CACHE.clear();
   chamReset('clientes');
   $('ges-body').innerHTML = `
     <div class="card rounded-2xl p-4 mb-3">
@@ -825,9 +829,12 @@ function renderClientes() {
         </div>
         ${/* Plano 236 — canal é dimensão INDEPENDENTE do grupo Público acima, mesmo
               padrão visual (glass + chips), mesmo idioma do backend (?canal=).
-              Plano 238b — virou um chip SÓ ("Vendas OFF" liga/desliga): "Todos" e "Site"
-              saíram da UI a pedido do operador. O backend continua aceitando canal=site
-              (api/clientes.php intocado) — só não tem mais botão que chegue lá. */ ''}
+              Plano 238b — virou um chip SÓ ("Vendas OFF" liga/desliga): não tem botão
+              próprio de "Todos"/"Site" nesta fileira, é o mesmo chip único.
+              Correção Todos+OFF: desligado = canal='todos' (site + loja física juntos,
+              não mais só o site). O backend continua aceitando canal=site
+              (api/clientes.php intocado) — só não tem mais NENHUM botão desta aba que
+              chegue lá; quem ainda manda 'site' é Sugestões/Leads. */ ''}
         <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Canal">
           <button type="button" class="cli-canal min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Vendas OFF</button>
         </div>
@@ -861,20 +868,26 @@ function renderClientes() {
     else if (f === 'todos') {
       /* Plano 207: "Todos" limpa TUDO, inclusive o chip de cidade. Antes o botão
          acendia e continuava devolvendo só a cidade filtrada — um botão escrito
-         "Todos" que não devolve todos. */
+         "Todos" que não devolve todos.
+         Correção Todos+OFF: o botão PRINCIPAL "Todos" também é o botão que reabre
+         TODOS OS CANAIS — sem isto, clicar em "Todos" limpava público/geografia mas
+         deixava o operador preso dentro de "Vendas OFF" sem jeito de sair clicando
+         aqui. Reset é idempotente quando o canal já era 'todos'. */
       CLI_PUBLICO = 'todos'; CLI_INATIVO = false; CLI_UF = null; CLI_CIDADE = null;
+      CLI_CANAL = 'todos'; CLI_VENDEDOR = null; CLI_OFF_TIPO = ''; CLI_PEDIDOS_CACHE.clear();
     }
     else CLI_PUBLICO = (CLI_PUBLICO === f) ? 'todos' : f;   // reclicar desliga
-    CLI_PAGE = 1; pintaCliFiltros(); fetchClientes();
+    CLI_PAGE = 1; pintaCliCanal(); drawCliVendedor(); fetchClientes();
   }));
   pintaCliFiltros();
 
   // Plano 238b — chip único "Vendas OFF": clica liga (canal=off), clica de novo desliga.
-  // Plano 253: desligado = 'site' (não mais 'todos') — os dois canais são exclusivos.
+  // Correção Todos+OFF: desligado volta pra 'todos' (site + loja física juntos), não mais
+  // 'site' sozinho — 'todos' é o padrão real da aba agora, 'off' é o único recorte restrito.
   // Desligar sempre limpa o sub-filtro de vendedor (só faz sentido com OFF ligado); o
   // cache do drilldown esvazia porque a lista de pedidos de cada cliente muda com o canal.
   document.querySelectorAll('.cli-canal').forEach((b) => b.addEventListener('click', () => {
-    CLI_CANAL = (CLI_CANAL === 'off') ? 'site' : 'off';
+    CLI_CANAL = (CLI_CANAL === 'off') ? 'todos' : 'off';
     CLI_VENDEDOR = null; CLI_OFF_TIPO = ''; CLI_PEDIDOS_CACHE.clear();
     CLI_PAGE = 1; pintaCliCanal(); drawCliVendedor(); fetchClientes();
   }));
@@ -934,9 +947,10 @@ function pintaCliFiltros() {
   if (CLI_PUBLICO === 'atacado') partes.push('<b>Atacado</b> = levou 10 peças ou mais em um único pedido');
   if (CLI_PUBLICO === 'varejo')  partes.push('<b>Varejo</b> = nunca levou 10 peças num único pedido');
   if (CLI_INATIVO) partes.push('<b>Sem comprar há tempo</b> = 60 dias ou mais sem nenhuma compra (ignora o período escolhido, porque "inativo" é justamente a ausência de compra)');
-  // Plano 253: a legenda diz sempre em qual canal a lista está — são exclusivos.
-  // Plano 276: dentro de OFF, a legenda diz QUAL recorte está na tela — Geral, balcão ou
-  // link de pagamento — porque a regra ("houve envio?") não é óbvia olhando a lista.
+  // Correção Todos+OFF: a legenda diz sempre em qual canal a lista está. 'todos' é o
+  // padrão (site + loja física juntos); dentro de OFF, a legenda diz QUAL recorte está
+  // na tela — Geral, balcão ou link de pagamento (Plano 276) — porque a regra ("houve
+  // envio?") não é óbvia olhando a lista.
   if (CLI_CANAL === 'off') {
     const porVend = CLI_VENDEDOR ? `, vendido por <b>${esc(vendCurto(CLI_VENDEDOR))}</b>` : '';
     const rot = CLI_OFF_TIPO === 'fisica' ? '<b>Vendas OFF</b> = só quem comprou na loja física, fechadas no balcão'
@@ -944,7 +958,7 @@ function pintaCliFiltros() {
               : '<b>Vendas OFF</b> = Geral';
     partes.push(rot + porVend);
   }
-  if (CLI_CANAL === 'site') partes.push('<b>Site</b> = só quem comprou pelo site (Loja Integrada) · ligue <b>Vendas OFF</b> para ver balcão e link de pagamento');
+  if (CLI_CANAL === 'todos') partes.push('<b>Todos os canais</b> = site (Loja Integrada) e loja física juntos · ligue <b>Vendas OFF</b> para ver só a loja física');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
@@ -1394,12 +1408,13 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
      histórico COMPLETO do cliente — enquanto a linha da tabela mostra o período
      filtrado. Dois números diferentes sem explicação é mais um motivo de confusão,
      então a frase diz qual é qual.
-     Plano 253: em Clientes & Vendas a lista é do CANAL da aba (site ou loja física) —
-     ainda sem período — e a frase diz isso; Sugestões/Leads não passam `canal` e
-     continuam com o histórico completo. */
+     Correção Todos+OFF: em Clientes & Vendas a lista é do CANAL da aba (todos os
+     canais, ou só a loja física dentro de OFF) — ainda sem período. canal='todos'
+     cai no rótulo genérico de baixo (é literalmente o histórico completo); só o
+     recorte de OFF precisa de rótulo próprio. Sugestões/Leads não passam `canal`
+     e caem no mesmo genérico. */
   const naoCancelados = pedidos.filter((p) => !p.cancelado);
   const rotulo = canal === 'off' ? 'Pedidos deste cliente na loja física (OFF), sem período:'
-               : canal === 'site' ? 'Pedidos deste cliente no site, sem período:'
                : 'Histórico completo deste cliente:';
   const cabecalho = `<p class="text-[12px] text-slate-400 mb-1.5">${rotulo}
      ${nf(pedidos.length)} pedido${pedidos.length === 1 ? '' : 's'}

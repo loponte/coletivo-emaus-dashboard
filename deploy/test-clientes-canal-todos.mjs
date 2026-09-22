@@ -1,0 +1,337 @@
+/* Correção Todos+OFF (22/09/2026) — teste de DOM interativo (sem navegador, sem
+   dependência externa) da aba Clientes & Vendas: carrega web/app-gestao.js de verdade
+   num contexto node:vm, com um mini-DOM PRÓPRIO (parser de HTML + querySelector +
+   addEventListener/dispatchEvent) — os outros testes *-dom.mjs do repo (ex.:
+   test-financeiro-ficha-dom.mjs) stubam querySelectorAll pra devolver sempre [], o que
+   basta pra eles mas aqui NÃO bastaria: o defeito é justamente o clique real num botão
+   reconfigurando estado (CLI_CANAL) errado, então o teste precisa simular o clique de
+   verdade, não só inspecionar HTML estático. Continua "sem framework, sem npm install"
+   (mesmo espírito do resto do deploy/): zero dependência além de node:fs/node:vm.
+
+   O que este teste prova (o defeito real, achado em produção em 22/09/2026 — pedido
+   B65226 de Raissa Micaela da Silva sumia de "Todos" com Vendas OFF desligado, e o
+   pedido B65265 de Sabrina Gomes Penha sumia do histórico dela quando OFF era
+   desligado, mesmo ela tendo comprado nos dois canais):
+     1. Carga inicial da aba manda canal=todos pro backend (não mais canal=site).
+     2. Ligar "Vendas OFF" manda canal=off; escolher um vendedor manda vendedor= junto.
+     3. O botão PRINCIPAL "Todos" (filtro de público) TAMBÉM tira do OFF: canal volta a
+        'todos', vendedor/tipo somem do próximo fetch, a linha de vendedores esconde, o
+        chip "Vendas OFF" apaga e a legenda volta a falar em "Todos os canais".
+     4. O cache de pedidos por cliente (CLI_PEDIDOS_CACHE) NÃO sobrevive a uma troca de
+        canal: abrir a linha de um cliente misto em OFF cacheia só o pedido OFF; trocar
+        pra "todos" e reabrir a MESMA linha busca de novo (não reaproveita o cache velho)
+        e mostra os pedidos dos dois canais juntos — o Caso B da investigação real
+        (Sabrina: 1 pedido OFF R$158,94 + 3 pedidos do site = os 4 pedidos que deveriam
+        aparecer em Todos). */
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const VOID_TAGS = new Set(['input', 'br', 'hr', 'img', 'meta', 'link']);
+
+class Ev {
+  constructor(type, opts = {}) {
+    this.type = type;
+    this.target = opts.target || null;
+    this.key = opts.key;
+    this._defaultPrevented = false;
+  }
+  preventDefault() { this._defaultPrevented = true; }
+  stopPropagation() {}
+}
+
+// Mini-DOM: só o suficiente pro que web/app-gestao.js usa na aba Clientes (sem
+// combinadores de seletor — o próprio arquivo só usa seletores compostos simples,
+// conferido com grep antes de escrever isto).
+class El {
+  constructor(tag) {
+    this.tagName = tag ? tag.toUpperCase() : '#text';
+    this.attrs = new Map();
+    this.children = [];
+    this.parent = null;
+    this._text = tag ? null : '';
+    this._listeners = {};
+    this._value = '';
+    this.style = {};
+  }
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+  setAttribute(k, v) { this.attrs.set(k, String(v)); }
+  removeAttribute(k) { this.attrs.delete(k); }
+  hasAttribute(k) { return this.attrs.has(k); }
+  get className() { return this.attrs.get('class') || ''; }
+  set className(v) { this.attrs.set('class', v); }
+  get classList() {
+    const self = this;
+    return {
+      add: (...cs) => { const s = new Set(self.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => s.add(c)); self.attrs.set('class', [...s].join(' ')); },
+      remove: (...cs) => { const s = new Set(self.className.split(/\s+/).filter(Boolean)); cs.forEach((c) => s.delete(c)); self.attrs.set('class', [...s].join(' ')); },
+      toggle(c, force) { const has = this.contains(c); const want = force === undefined ? !has : !!force; if (want) this.add(c); else this.remove(c); return want; },
+      contains: (c) => self.className.split(/\s+/).filter(Boolean).includes(c),
+    };
+  }
+  get dataset() {
+    const d = {};
+    for (const [k, v] of this.attrs) if (k.startsWith('data-')) {
+      const camel = k.slice(5).replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+      d[camel] = v;
+    }
+    return d;
+  }
+  get value() { return this._value; }
+  set value(v) { this._value = v; }
+  addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
+  dispatchEvent(ev) {
+    ev.target = ev.target || this;
+    (this._listeners[ev.type] || []).slice().forEach((fn) => fn(ev));
+    return !ev._defaultPrevented;
+  }
+  closest(sel) {
+    let node = this;
+    while (node) { if (node.tagName !== '#text' && matches(node, sel)) return node; node = node.parent; }
+    return null;
+  }
+  querySelectorAll(sel) {
+    const out = [];
+    const walk = (n) => { for (const c of n.children) { if (c.tagName !== '#text') { if (matches(c, sel)) out.push(c); walk(c); } } };
+    walk(this);
+    return out;
+  }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  get textContent() {
+    if (this.tagName === '#text') return this._text;
+    return this.children.map((c) => c.textContent).join('');
+  }
+  set textContent(v) { this.children = [textNode(v)]; }
+  set innerHTML(html) { this.children = parseChildren(html); this.children.forEach((c) => { c.parent = this; }); }
+  appendChild(c) { c.parent = this; this.children.push(c); return c; }
+}
+
+function textNode(s) { const t = new El(null); t._text = s; return t; }
+
+// seletor simples: tag?, #id?, .classe*, [attr] ou [attr="valor"]* — sem combinadores
+function parseSelector(sel) {
+  const parts = sel.match(/(^[a-zA-Z][a-zA-Z0-9]*)|(#[\w-]+)|(\.[\w-]+)|(\[[^\]]+\])/g) || [];
+  const out = { tag: null, id: null, classes: [], attrs: [] };
+  for (const p of parts) {
+    if (p.startsWith('#')) out.id = p.slice(1);
+    else if (p.startsWith('.')) out.classes.push(p.slice(1));
+    else if (p.startsWith('[')) {
+      const inner = p.slice(1, -1);
+      const m = inner.match(/^([\w-]+)(?:=["']?([^"'\]]*)["']?)?$/);
+      if (m) out.attrs.push([m[1], m[2] === undefined ? null : m[2]]);
+    } else out.tag = p;
+  }
+  return out;
+}
+function matchesOne(el, parsed) {
+  if (parsed.tag && el.tagName !== parsed.tag.toUpperCase()) return false;
+  if (parsed.id && el.getAttribute('id') !== parsed.id) return false;
+  for (const c of parsed.classes) if (!el.classList.contains(c)) return false;
+  for (const [k, v] of parsed.attrs) {
+    if (!el.hasAttribute(k)) return false;
+    if (v !== null && el.getAttribute(k) !== v) return false;
+  }
+  return true;
+}
+function matches(el, sel) {
+  return sel.split(',').map((s) => s.trim()).some((s) => matchesOne(el, parseSelector(s)));
+}
+
+// parser de HTML tolerante — tags bem-formadas, atributos entre aspas (o suficiente
+// pro HTML que os templates deste arquivo geram; não é um parser HTML5 completo).
+function parseChildren(html) {
+  let i = 0;
+  const n = html.length;
+  function parseNodes(stopTag) {
+    const nodes = [];
+    while (i < n) {
+      if (html.startsWith('<!--', i)) { const end = html.indexOf('-->', i); i = end < 0 ? n : end + 3; continue; }
+      if (html[i] === '<') {
+        if (html[i + 1] === '/') {
+          const end = html.indexOf('>', i);
+          const closeTag = html.slice(i + 2, end).trim().toLowerCase();
+          i = end + 1;
+          if (closeTag === stopTag) return nodes;
+          continue; // fecha desalinhado: ignora (tolerante)
+        }
+        const end = html.indexOf('>', i);
+        let tagSrc = html.slice(i + 1, end);
+        const selfClose = /\/\s*$/.test(tagSrc);
+        if (selfClose) tagSrc = tagSrc.replace(/\/\s*$/, '');
+        const tagName = tagSrc.match(/^[a-zA-Z][a-zA-Z0-9-]*/)[0];
+        const el = new El(tagName);
+        const attrRe = /([a-zA-Z_:][\w:.-]*)\s*(?:=\s*("([^"]*)"|'([^']*)'|[^\s>]+))?/g;
+        let m; attrRe.lastIndex = tagName.length;
+        while ((m = attrRe.exec(tagSrc))) {
+          const key = m[1];
+          const val = m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : (m[2] || '');
+          el.setAttribute(key, val);
+        }
+        i = end + 1;
+        if (!selfClose && !VOID_TAGS.has(tagName.toLowerCase())) {
+          el.children = parseNodes(tagName.toLowerCase());
+          el.children.forEach((c) => { c.parent = el; });
+        }
+        nodes.push(el);
+        continue;
+      }
+      const next = html.indexOf('<', i);
+      const raw = next < 0 ? html.slice(i) : html.slice(i, next);
+      i = next < 0 ? n : next;
+      if (raw.trim() !== '') nodes.push(textNode(decodeEntities(raw)));
+    }
+    return nodes;
+  }
+  return parseNodes(null);
+}
+function decodeEntities(s) {
+  return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+
+// ---------------- fixtures + fetch sintético ----------------
+const sharedSrc = fs.readFileSync(new URL('../web/app-shared.js', import.meta.url), 'utf8');
+const gestaoSrc = fs.readFileSync(new URL('../web/app-gestao.js', import.meta.url), 'utf8');
+
+const fetchCalls = [];
+// Fixture equivalente ao Caso B da investigação real (Sabrina Gomes Penha): 1 pedido
+// OFF + 3 pedidos do site = 4 pedidos que devem aparecer juntos em "Todos".
+const CLIENTE_MISTO = {
+  cliente_id: 999, nome: 'Cliente Misto Teste', local_cidade: 'Cidade Teste', local_estado: 'TT',
+  dias_sem_comprar: 1, ultima_compra: '2026-09-21', total_pedidos: 4, total_gasto: 968.45,
+  atacado: 0, pessoa_juridica: 0, max_pecas_pedido: 1,
+};
+function respostaPara(u) {
+  if (u.includes('recorte=lista')) {
+    return {
+      ok: true, rows: [CLIENTE_MISTO], total: 1,
+      totais: { receita: 968.45, pedidos: 4, clientes: 1, ticket: 242.11 },
+      range: { min: '2026-01-01', max: '2026-09-22' }, webhook: { ultimo: null, total: 0 },
+    };
+  }
+  if (u.includes('pedidos_de=999')) {
+    const canal = new URL(u, 'http://localhost/').searchParams.get('canal');
+    const off = [{ numero: 'B65265', data_criacao: '2026-09-21T10:00:00', situacao: 'Pago', cancelado: 0, valor_total: 158.94, origem: 'bling', vendedor: 'Alan Vinicius Pereira Silva' }];
+    const site = [
+      { numero: '64076', data_criacao: '2025-06-11T10:00:00', situacao: 'Pedido Entregue', cancelado: 0, valor_total: 448.20, origem: 'api', vendedor: null },
+      { numero: '61111', data_criacao: '2024-12-20T10:00:00', situacao: 'Pedido Entregue', cancelado: 0, valor_total: 93.10, origem: 'api', vendedor: null },
+      { numero: '55416', data_criacao: '2024-05-27T10:00:00', situacao: 'Pedido Entregue', cancelado: 0, valor_total: 268.21, origem: 'api', vendedor: null },
+    ];
+    return { ok: true, pedidos: canal === 'off' ? off : [...off, ...site] };
+  }
+  if (u.includes('api/produtos.php')) return { ok: true, produtos: [] };
+  return { ok: true };
+}
+
+// ---------------- contexto vm + mini-DOM ----------------
+const ctx = {
+  console,
+  window: {},
+  location: { search: '' },
+  localStorage: { getItem() { return null; }, setItem() {} },
+  URLSearchParams,
+  setTimeout, clearTimeout,
+  Intl, Date, Math, JSON, Number, String, Array, Object, Map, Set, Promise, RegExp,
+  fetch: async (url) => {
+    const u = String(url);
+    fetchCalls.push(u);
+    return { ok: true, headers: { get: () => null }, json: async () => respostaPara(u) };
+  },
+};
+ctx.window = ctx;
+ctx.window.__PAGE = 'clientes';
+ctx.window.__CHAMADOS = false;   // sem o caderno de chamados: menos fetch pra simular
+ctx.window.__RECEITA = true;
+ctx.window.__CSRF = 'x';
+ctx.window.__NAV = [];
+ctx.window.temPapel = (p) => p === 'admin';
+ctx.window.lucide = { createIcons() {} };
+ctx.window.charts = {};
+ctx.charts = ctx.window.charts;
+
+const root = new El('html');
+const body = new El('body');
+root.appendChild(body);
+const contentDiv = new El('div'); contentDiv.setAttribute('id', 'content'); body.appendChild(contentDiv);
+const logoutBtn = new El('a'); logoutBtn.setAttribute('id', 'logout-btn'); body.appendChild(logoutBtn);
+const byId = new Map();
+function registerIds(node) {
+  if (node.tagName !== '#text') {
+    const id = node.getAttribute('id');
+    if (id) byId.set(id, node);
+    node.children.forEach(registerIds);
+  }
+}
+registerIds(root);
+// innerHTML precisa re-registrar ids toda vez que o app redesenha um pedaço da árvore.
+const origSetInnerHTML = Object.getOwnPropertyDescriptor(El.prototype, 'innerHTML').set;
+Object.defineProperty(El.prototype, 'innerHTML', {
+  set(html) { origSetInnerHTML.call(this, html); registerIds(this); },
+});
+
+ctx.document = {
+  getElementById: (id) => byId.get(id) || null,
+  querySelectorAll: (sel) => root.querySelectorAll(sel),
+  querySelector: (sel) => root.querySelector(sel),
+  createElement: (tag) => new El(tag),
+  documentElement: new El('html'),
+  addEventListener() {},
+  body,
+  activeElement: null,
+};
+ctx.window.document = ctx.document;
+
+vm.createContext(ctx);
+vm.runInContext(sharedSrc, ctx, { filename: 'app-shared.js' });
+vm.runInContext(gestaoSrc, ctx, { filename: 'app-gestao.js' }); // boot() roda sozinho no fim do arquivo
+
+// ---------------- checks ----------------
+const flush = async () => { for (let k = 0; k < 5; k++) await new Promise((r) => setImmediate(r)); };
+const canalDe = (u) => new URL(u, 'http://localhost/').searchParams.get('canal');
+const chamadasLista = () => fetchCalls.filter((u) => u.includes('recorte=lista'));
+const chamadasPedidos = () => fetchCalls.filter((u) => u.includes('pedidos_de=999'));
+const ultimoCanal = () => canalDe(chamadasLista().at(-1));
+const click = (el) => el.dispatchEvent(new Ev('click'));
+
+await flush();
+assert.equal(ultimoCanal(), 'todos', 'carga inicial deveria mandar canal=todos');
+assert.match(byId.get('cli-legenda').textContent, /Todos os canais/, 'legenda inicial deveria falar em todos os canais');
+
+click(root.querySelector('.cli-canal'));
+await flush();
+assert.equal(ultimoCanal(), 'off', 'ligar Vendas OFF deveria mandar canal=off');
+
+const chipAlan = root.querySelectorAll('.cli-vend').find((b) => (b.dataset.vend || '').includes('Alan'));
+click(chipAlan);
+await flush();
+assert.equal(canalDe(chamadasLista().at(-1)), 'off');
+assert.ok(chamadasLista().at(-1).includes('vendedor='), 'deveria mandar vendedor= com Alan selecionado');
+
+const btnTodos = root.querySelectorAll('.cli-fil').find((b) => b.dataset.fil === 'todos');
+click(btnTodos);
+await flush();
+assert.equal(ultimoCanal(), 'todos', 'botão principal Todos deveria voltar canal=todos');
+assert.ok(!chamadasLista().at(-1).includes('vendedor='), 'vendedor não deveria vazar depois do botão Todos');
+assert.ok(byId.get('cli-vendedor-row').classList.contains('hidden'), 'linha de vendedores deveria sumir');
+assert.equal(root.querySelector('.cli-canal').getAttribute('aria-pressed'), 'false', 'chip Vendas OFF não deveria ficar aceso');
+assert.match(byId.get('cli-legenda').textContent, /Todos os canais/, 'legenda deveria voltar a falar em todos os canais');
+
+// abre a linha do cliente misto em OFF -> cacheia só o pedido OFF (Caso B, isolado)
+click(root.querySelector('.cli-canal')); await flush();               // liga OFF
+assert.equal(ultimoCanal(), 'off');
+click(root.querySelector('.cli-row')); await flush();
+assert.equal(canalDe(chamadasPedidos().at(-1)), 'off');
+assert.match(byId.get('cli-table').textContent, /B65265/);
+assert.doesNotMatch(byId.get('cli-table').textContent, /64076/, 'em OFF não deveria mostrar pedido do site');
+
+click(root.querySelector('.cli-row')); await flush();                 // fecha a linha
+click(root.querySelector('.cli-canal')); await flush();               // desliga OFF -> todos
+assert.equal(ultimoCanal(), 'todos');
+const antesPedidos = chamadasPedidos().length;
+click(root.querySelector('.cli-row')); await flush();                 // reabre a MESMA linha
+assert.ok(chamadasPedidos().length > antesPedidos, 'reabrir depois de trocar canal não pode reusar o cache antigo (CLI_PEDIDOS_CACHE)');
+assert.equal(canalDe(chamadasPedidos().at(-1)), 'todos');
+for (const num of ['B65265', '64076', '61111', '55416']) {
+  assert.match(byId.get('cli-table').textContent, new RegExp(num), `deveria mostrar o pedido ${num} em Todos, unindo os dois canais`);
+}
+
+console.log('test-clientes-canal-todos: TODOS OS CHECKS PASSARAM');
