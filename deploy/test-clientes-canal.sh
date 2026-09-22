@@ -12,6 +12,11 @@
 #   · `pedidos_de` e `locais` honram o canal.
 #   · Plano 253b: Sugestões/Leads têm o MESMO site↔off (em Leads, site = nenhum pedido
 #     bling — o lead de cadastro-puro mora no site).
+#   · Correção Todos+OFF (22/09/2026): canal=todos UNE os dois canais por cliente (não
+#     duplica linha nem pedido) — a API já suportava isto antes do bug existir; o defeito
+#     real era o FRONTEND nunca mandar 'todos' (só site/off). Quem prova o conserto de
+#     verdade é deploy/test-clientes-canal-todos.mjs, que simula o clique real em
+#     app-gestao.js — um teste só de API, como os daqui, não pegaria esse bug.
 # Sem framework: config, banco e sessão sintéticos (mesmo esqueleto de test-clientes-compradores.sh).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -120,6 +125,17 @@ check 'canal=off: 201 tem 2 pedidos, R$ 1200, atacado' "$(row_of "$J" 201 total_
 check 'canal=off: 203 conta só o pedido da loja (1 pedido, R$ 80)' "$(row_of "$J" 203 total_pedidos)|$(row_of "$J" 203 total_gasto)" '1|80'
 check 'canal=off: 204 (cancelado) fica fora' "$(grep -c '"cliente_id":204' "$J" || true)" '0'
 
+# --- Correção Todos+OFF (22/09/2026): canal=todos une os dois canais por cliente ------
+# A API já suportava 'todos' antes deste plano (confere-se aqui pra não regredir) — o
+# defeito real era o FRONTEND nunca mandar 'todos' (ver deploy/test-clientes-canal-todos.mjs,
+# que testa o clique de verdade em app-gestao.js e é o que de fato prova o conserto).
+J="$W/todos.json"; get 'recorte=lista&canal=todos&per=200' "$J"
+check 'canal=todos -> [201, 202, 203, 205, 206] (união de site+off, 204 cancelado fora)' "$(ids_of "$J")" '[201, 202, 203, 205, 206]'
+check 'canal=todos: 203 (Os Dois) une os 2 pedidos NUM SÓ cliente (2 pedidos, R$ 130 = 50+80)' "$(row_of "$J" 203 total_pedidos)|$(row_of "$J" 203 total_gasto)" '2|130'
+check 'canal=todos: 201 (só OFF) mantém os números do OFF (2 pedidos, R$ 1200)' "$(row_of "$J" 201 total_pedidos)|$(row_of "$J" 201 total_gasto)" '2|1200'
+check 'canal=todos: 202 (só site) mantém os números do site (1 pedido, R$ 300)' "$(row_of "$J" 202 total_pedidos)|$(row_of "$J" 202 total_gasto)" '1|300'
+check 'canal=todos: totais.receita = 1840 (soma de todo mundo, os dois canais)' "$(tot_of "$J" receita)" '1840.0'
+
 # --- o defeito do operador: Atacado + OFF + vendedor ------------------------------------
 J="$W/off_atacado_lari.json"; get "recorte=lista&canal=off&publico=atacado&vendedor=$LARI_Q&per=200" "$J"
 check 'OFF + Atacado + Larissa -> [201] (o tipo é do cliente, não do vendedor)' "$(ids_of "$J")" '[201]'
@@ -141,6 +157,8 @@ J="$W/ped_off.json"; get 'pedidos_de=203&canal=off' "$J"
 check 'pedidos_de=203&canal=off -> só o pedido da loja' "$(n_ped "$J")" "1 ['bling']"
 J="$W/ped_todos.json"; get 'pedidos_de=203' "$J"
 check 'pedidos_de=203 sem canal -> histórico completo (Sugestões/Leads)' "$(n_ped "$J")" "2 ['api', 'bling']"
+J="$W/ped_todos_canal.json"; get 'pedidos_de=203&canal=todos' "$J"
+check 'pedidos_de=203&canal=todos -> os 2 pedidos (site + loja), igual ao histórico completo (Correção Todos+OFF)' "$(n_ped "$J")" "2 ['api', 'bling']"
 
 # --- mapa por canal ---------------------------------------------------------------------
 cli_tt() { python3 -c "import json; d=json.load(open('$1')); print([l['clientes'] for l in d['linhas'] if l['chave']=='TT'])"; }

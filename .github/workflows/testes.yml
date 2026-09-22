@@ -160,6 +160,11 @@ jobs:
           # Plano 253: canal site/off exclusivo, Atacado por cliente (não por vendedor),
           # pedidos_de e locais por canal.
           bash deploy/test-clientes-canal.sh
+          # Correção Todos+OFF (22/09/2026): API canal=todos (JSON) + DOM interativo real
+          # de Clientes & Vendas (clique de verdade em app-gestao.js) — o segundo pega o
+          # defeito que só o primeiro nunca pegaria, porque o backend já aceitava
+          # canal=todos antes do bug existir.
+          node deploy/test-clientes-canal-todos.mjs
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh
