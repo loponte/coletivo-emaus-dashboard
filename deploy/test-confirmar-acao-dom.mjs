@@ -36,6 +36,7 @@ const key = (k, shiftKey = false) => { let prevented = false, stopped = false;
 let p = ctx.confirmarAcao({ titulo: '<Perigo>', texto: 'Emite nota', perigo: true });
 assert.equal(box.attrs.role, 'dialog'); assert.equal(box.attrs['aria-modal'], 'true');
 assert.match(box.innerHTML, /lg-strong rounded-2xl/);
+assert.match(box.innerHTML, /max-h-\[calc\(100dvh-3rem\)\] overflow-y-auto/, 'diálogo cabe no viewport móvel com rolagem');
 assert.match(box.innerHTML, /bg-black\/55 backdrop-blur-sm/);
 assert.match(box.innerHTML, /bg-brand-red/);
 assert.match(box.innerHTML, /&lt;Perigo&gt;/); assert.doesNotMatch(box.innerHTML, /<Perigo>/);

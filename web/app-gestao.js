@@ -811,18 +811,13 @@ function renderClientes() {
       </div>
       <p class="text-[12px] text-slate-500 mb-3">Quem já comprou ao menos uma vez. Quem nunca comprou está em Leads.</p>
       <div class="flex flex-wrap gap-2 items-center mb-2">
-        ${/* Plano 228 — mesma correção da régua de período: `max-w-full overflow-x-auto`
-              no grupo e `shrink-0 whitespace-nowrap` nos botões. Medido em 350px de
-              largura útil: "Sem comprar há tempo" terminava em 359 — CORTADO e sem
-              jeito de clicar, porque `html,body{overflow-x:clip}` (theme.css:27) impede
-              a página de rolar. Ou seja, o filtro mais comprido — e o mais útil — era o
-              que sumia. A 380px ainda cabia, e foi por isso que a primeira medição
-              deste plano não o pegou. */ ''}
-        <div class="glass inline-flex max-w-full overflow-x-auto p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
-          <button type="button" data-fil="todos"   class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Todos</button>
-          <button type="button" data-fil="varejo"  class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Varejo</button>
-          <button type="button" data-fil="atacado" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Atacado</button>
-          <button type="button" data-fil="inativo" class="cli-fil min-h-11 px-3.5 text-sm rounded-lg cursor-pointer shrink-0 whitespace-nowrap">Sem comprar há tempo</button>
+        ${/* Plano 291: quatro filtros em duas colunas no celular. O último botão
+              ficava parcialmente cortado a 390px, sem indicação de rolagem. */ ''}
+        <div class="glass grid grid-cols-2 sm:inline-flex w-full sm:w-auto max-w-full p-1 rounded-xl gap-1" role="group" aria-label="Filtros">
+          <button type="button" data-fil="todos"   class="cli-fil min-h-11 min-w-0 px-2 sm:px-3.5 text-sm rounded-lg cursor-pointer sm:shrink-0">Todos</button>
+          <button type="button" data-fil="varejo"  class="cli-fil min-h-11 min-w-0 px-2 sm:px-3.5 text-sm rounded-lg cursor-pointer sm:shrink-0">Varejo</button>
+          <button type="button" data-fil="atacado" class="cli-fil min-h-11 min-w-0 px-2 sm:px-3.5 text-sm rounded-lg cursor-pointer sm:shrink-0">Atacado</button>
+          <button type="button" data-fil="inativo" class="cli-fil min-h-11 min-w-0 px-2 sm:px-3.5 text-sm rounded-lg cursor-pointer sm:shrink-0">Sem comprar há tempo</button>
         </div>
         ${/* Plano 236 — canal é dimensão INDEPENDENTE do grupo Público acima, mesmo
               padrão visual (glass + chips), mesmo idioma do backend (?canal=).
@@ -839,7 +834,7 @@ function renderClientes() {
         <button id="cli-export" class="min-h-11 cursor-pointer px-3.5 rounded-lg bg-brand-blue text-white hover:bg-brand-blue/90 text-sm">Exportar (CSV)</button>
       </div>
       <div id="cli-vendedor-row" class="flex flex-wrap gap-1.5 mb-2 hidden"></div>
-      <div id="cli-letras" class="flex flex-wrap gap-1 mb-2"></div>
+      <div id="cli-letras" class="flex flex-nowrap overflow-x-auto max-w-full gap-1 mb-2" aria-label="Filtrar pela inicial do cliente"></div>
       <p id="cli-legenda" class="text-[12px] text-slate-500 mb-3"></p>
       <span id="cli-envio-status" class="text-[11px] text-slate-500"></span>
       <p id="cli-webhook-badge" class="text-[11px] text-slate-500 mb-2"></p>
@@ -1013,10 +1008,8 @@ function tipoChips(cls, atual) {
 const LETRAS_AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 function drawCliLetras() {
   const el = $('cli-letras'); if (!el) return;
-  // min-h-11 (Rodada 7, achado 5 da auditoria): min-h-8 (32px) ficava abaixo do alvo de
-  // toque de 44px usado no resto do app. Largura fica como está — 27 chips de 44px cada
-  // exigiria muito mais linhas de wrap; a altura já resolve a maior parte da imprecisão.
-  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cli-letra min-h-11 px-2.5 text-[12px] rounded-md cursor-pointer ${CLI_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
+  // A faixa horizontal preserva os alvos de 44px sem gastar cinco linhas no celular.
+  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cli-letra shrink-0 min-h-11 px-2.5 text-[12px] rounded-md cursor-pointer ${CLI_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
   el.innerHTML = chip('', 'Todas') + LETRAS_AZ.map((l) => chip(l, l)).join('');
   el.querySelectorAll('.cli-letra').forEach((b) => b.addEventListener('click', () => {
     CLI_LETRA = b.dataset.letra || null;
@@ -1346,7 +1339,7 @@ function drawClientesTable(estado) {
   }));
   tbl.querySelectorAll('.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();   // não fecha o cliente pai (a linha do pedido está DENTRO da linha do cliente)
-    if (window.getSelection && window.getSelection()?.toString()) return; // seleção por arraste não alterna a ficha
+    if (selecaoDentroDaLinha(tr)) return; // seleção nesta linha não alterna a ficha
     /* String, NÃO Number: pedido do Bling tem número TEXTO com prefixo "B" ("B60592",
        ver collector/clientes_db.py:53-63 — a numeração do Bling colide com a da LI).
        Number("B60592") é NaN, e a comparação de `pedidosDoClienteHtml` (String(pedAberto)
@@ -1394,6 +1387,11 @@ function sitColor(situacao, cancelado) {
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
 // `fetchPedidosDeCliente` já populou (ou está populando) o cache no clique.
 const PED_COPIA_TIMER = new WeakMap();
+function selecaoDentroDaLinha(linha) {
+  const selecao = window.getSelection?.();
+  return !!(selecao?.toString() && selecao.anchorNode && selecao.focusNode
+    && linha.contains(selecao.anchorNode) && linha.contains(selecao.focusNode));
+}
 async function copiarNumeroPedido(numero) {
   const valor = String(numero);
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -1454,7 +1452,7 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
       <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
         <span data-ped-copia-grupo class="inline-flex items-center gap-1 align-middle">
           <span data-ped-numero class="select-text cursor-text">${esc(p.numero)}</span>
-          <button type="button" data-ped-copiar="${esc(p.numero)}" class="inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg hover:bg-ink-700/70" aria-label="Copiar número do pedido" title="Copiar número do pedido"><i data-lucide="copy" class="w-4 h-4"></i></button>
+          <button type="button" data-ped-copiar="${esc(p.numero)}" class="inline-flex items-center justify-center min-w-11 min-h-11 md:min-w-8 md:min-h-8 rounded-lg hover:bg-ink-700/70" aria-label="Copiar número do pedido" title="Copiar número do pedido"><i data-lucide="copy" class="w-4 h-4"></i></button>
           <span data-ped-feedback role="status" class="hidden text-[11px] text-emerald-400"></span>
         </span></td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
@@ -1638,7 +1636,7 @@ function drawCliPager() {
   const pages = Math.max(1, Math.ceil(CLI_TOTAL / CLI_PER));   // 'top20' saiu: nunca era atribuído (plano 066)
   if (pages <= 1) { wrap.innerHTML = ''; return; }
   const btn = (label, page, on, dis) =>
-    `<button class="cli-page cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
+    `<button class="cli-page cursor-pointer min-h-11 sm:min-h-8 px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${page}"`}>${label}</button>`;
   const span = 9;
   let start = Math.max(1, CLI_PAGE - Math.floor(span / 2));
   let end = Math.min(pages, start + span);
@@ -1648,7 +1646,11 @@ function drawCliPager() {
   for (let p = start; p <= end; p++) html += btn(String(p), p, p === CLI_PAGE, false);
   if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, CLI_PAGE === pages, false);
   html += btn('›', CLI_PAGE + 1, false, CLI_PAGE === pages);
-  wrap.innerHTML = html;
+  const vizinhos = [CLI_PAGE - 1, CLI_PAGE, CLI_PAGE + 1].filter((p) => p >= 1 && p <= pages);
+  const mobile = btn('‹', CLI_PAGE - 1, false, CLI_PAGE === 1)
+    + vizinhos.map((p) => btn(String(p), p, p === CLI_PAGE, false)).join('')
+    + btn('›', CLI_PAGE + 1, false, CLI_PAGE === pages);
+  wrap.innerHTML = `<span class="flex sm:hidden flex-wrap items-center gap-1">${mobile}</span><span class="hidden sm:flex flex-wrap items-center gap-1">${html}</span>`;
   wrap.querySelectorAll('.cli-page[data-page]').forEach((b) =>
     b.addEventListener('click', () => { CLI_PAGE = parseInt(b.dataset.page, 10); fetchClientes(); }));
 }
@@ -2308,7 +2310,22 @@ function drawContato() {
       + sortableTh('Tentativas', 'pedidos_cancelados', CONT_SORT)
       + sortableTh('Última tentativa', 'ultima_tentativa', CONT_SORT);
 
-  el.innerHTML = `<div class="overflow-x-auto"><table id="cont-table" class="w-full text-sm min-w-[720px]">
+  // Mesmo recorte da tabela, em cartões para que a lista de Vendas caiba no telefone.
+  const par = (rot, val) => `<div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">${rot}</div><div class="text-slate-300 break-words">${val}</div></div>`;
+  const cards = CONT_ROWS.map((c) => {
+    const aberto = CONT_EXPANDED === Number(c.cliente_id);
+    const card = `<div class="cont-row cursor-pointer rounded-xl border p-3 ${aberto ? 'border-brand-blue/40 bg-ink-700/20 rounded-b-none' : 'border-line'}" data-cid="${c.cliente_id}">
+      <div class="min-w-0">${nomeCel(c, aberto)}</div>
+      <div class="mt-1">${ehSug ? tipoTag(c) : c.grupo === 'cancelados' ? gesTag('Cancelado', C.amber) : gesTag('Só cadastro', C.slate)}</div>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
+        ${par('Local', local(c))}
+        ${ehSug ? `${par('Sem comprar', diasTxt(c))}${par('Última compra', dmy(c.ultima_compra))}${par('Pedidos', nf(c.total_pedidos))}${par('Total gasto', brl(c.total_gasto))}`
+          : `${par('Cadastrado em', dmy(c.data_criacao))}${par('Tentativas', c.grupo === 'cancelados' ? nf(c.pedidos_cancelados) : '—')}${par('Última tentativa', c.ultima_tentativa ? dmy(c.ultima_tentativa) : '—')}`}
+      </div></div>`;
+    const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id, CONT_PED_EXPANDED)}</div>` : '';
+    return `<div class="mb-2">${card}${drill}</div>`;
+  }).join('');
+  el.innerHTML = `<div class="md:hidden">${cards}</div><div class="hidden md:block overflow-x-auto"><table id="cont-table" class="w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
     <tbody>${body}</tbody></table></div>`;
 
@@ -2317,7 +2334,7 @@ function drawContato() {
     e.stopPropagation();
     abreFichaCliente(b.dataset.cid, CONT_TAB);
   }));
-  el.querySelectorAll('tr.cont-row').forEach((tr) => tr.addEventListener('click', (e) => {
+  el.querySelectorAll('.cont-row').forEach((tr) => tr.addEventListener('click', (e) => {
     if (e.target.closest('a') || e.target.closest('.cont-ficha')) return;
     /* Number(), não a string do dataset: CLI_PEDIDOS_CACHE é um Map chaveado pelo
        cliente_id NUMÉRICO que fetchPedidosDeCliente() grava. Com a string, `has()`
@@ -2332,7 +2349,7 @@ function drawContato() {
   }));
   el.querySelectorAll('tr.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (window.getSelection && window.getSelection()?.toString()) return;
+    if (selecaoDentroDaLinha(tr)) return;
     const num = tr.dataset.num;
     const abrindo = String(CONT_PED_EXPANDED) !== String(num);
     if (abrindo && window.pedidoDetalheTentarNovamente) window.pedidoDetalheTentarNovamente(num);
@@ -2350,7 +2367,7 @@ function drawContPager() {
   // Plano 228: o cálculo da janela foi para pagerHtml() (app-shared.js) — era o mesmo
   // que renderPedidosPager() já fazia em app-loja.js, e mais duas telas passaram a
   // precisar dele neste plano.
-  wrap.innerHTML = pagerHtml(CONT_PAGE, Math.max(1, Math.ceil(CONT_TOTAL / CONT_PER)), 'cont-page');
+  wrap.innerHTML = pagerHtml(CONT_PAGE, Math.max(1, Math.ceil(CONT_TOTAL / CONT_PER)), 'cont-page', true);
   wrap.querySelectorAll('.cont-page[data-page]').forEach((b) =>
     b.addEventListener('click', () => { CONT_PAGE = parseInt(b.dataset.page, 10); fetchContato(); }));
 }
@@ -2391,7 +2408,7 @@ function renderContato(tab) {
         </div>
       </div>
       <div id="cont-vendedor-row" class="flex flex-wrap gap-1.5 mb-2 hidden"></div>
-      <div id="cont-letras" class="flex flex-wrap gap-1 mb-3"></div>
+      <div id="cont-letras" class="flex flex-nowrap overflow-x-auto max-w-full gap-1 mb-3" aria-label="Filtrar pela inicial do contato"></div>
       <div id="cont-body"></div>
       <div id="cont-pager" class="flex flex-wrap gap-1 mt-3"></div>
     </div>`;
@@ -2450,7 +2467,7 @@ function drawContVendedor() {
 }
 function drawContLetras() {
   const el = $('cont-letras'); if (!el) return;
-  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cont-letra min-h-8 px-2.5 text-[12px] rounded-md cursor-pointer ${CONT_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
+  const chip = (letra, rot) => `<button type="button" data-letra="${letra}" class="cont-letra shrink-0 min-h-11 px-2.5 text-[12px] rounded-md cursor-pointer ${CONT_LETRA === letra ? 'bg-brand-blue text-white font-medium' : 'text-slate-400 hover:text-white'}">${rot}</button>`;
   el.innerHTML = chip('', 'Todas') + LETRAS_AZ.map((l) => chip(l, l)).join('');
   el.querySelectorAll('.cont-letra').forEach((b) => b.addEventListener('click', () => {
     CONT_LETRA = b.dataset.letra || null;

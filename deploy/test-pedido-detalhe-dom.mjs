@@ -153,8 +153,9 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
     focus() {}, addEventListener() {}, querySelectorAll() { return []; } });
   for (const id of ['ped-modal-fechar','ped-modal-bg','ped-modal-form','ped-prod-busca','ped-prod-area','ped-modal-erro',
     'ped-data','ped-prevista','ped-vendedor','ped-desconto','ped-outras','ped-obs','ped-obs-int','ped-rastreio','ped-modal-salvar']) els.set(id, fake(id));
-  const tbody = fake('ped-itens-corpo');
+  const tbody = fake('ped-itens-corpo'); let insertedHtml = '';
   tbody.insertAdjacentHTML = (_, html) => {
+    insertedHtml = html;
     const k = Number(html.match(/data-ped-item="(\d+)"/)[1]);
     const row = { dataset: { pedItem: String(k) }, remove() { rows.splice(rows.indexOf(row), 1); } }; rows.push(row);
     for (const [field, value] of [['qtd','1'],['valor','15.00'],['desc','0']]) els.set(`ped-it-${field}-${k}`, fake('', value));
@@ -178,9 +179,13 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
     envio: { tem_volume: false }, itens: [{ sku: 'ABC', nome: 'Camiseta', produto_id: 31, qtd: 1, unitario: 94.82 }] };
   c.__PED_DET.set('B65070', d);
   c.abrirEdicaoPedido('B65070');
+  assert.match(box.innerHTML, /max-h-\[calc\(100dvh-3rem\)\] overflow-y-auto/, 'modal cabe no viewport móvel com rolagem');
+  assert.match(box.innerHTML, /id="ped-itens-tabela"/, 'itens têm layout móvel próprio');
   assert.match(box.innerHTML, /\+ Adicionar produto/);
   assert.match(box.innerHTML, /Este pedido não tem volume de transporte no Bling/);
+  assert.match(box.innerHTML, /Código de rastreio <span[^>]*>\(sem volume no Bling\)<\/span>/);
   assert.match(box.innerHTML, /id="ped-rastreio"[^>]*disabled/);
+  assert.doesNotMatch(box.innerHTML, /\(travado pela nota\)/, 'sem nota os campos seguem editáveis');
   rows.push({ dataset: { pedItem: '0' }, remove() { rows.shift(); } });
   for (const [field, value] of [['qtd','1'],['valor','94.82'],['desc','0']]) els.set(`ped-it-${field}-0`, fake('', value));
   await c.pedBuscarProdutos('nov');
@@ -188,6 +193,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   // O HTML de resultados instala o handler na opção devolvida pelo mini-DOM.
   assert.equal(typeof opt.onclick, 'function'); opt.onclick();
   assert.equal(rows.length, 2, 'produto novo entra no modal');
+  assert.match(insertedHtml, /data-label="Qtd"/, 'linha nova recebe rótulo no cartão móvel');
   const lidos = c.pedItensDoFormulario();
   assert.equal(lidos[1].produto_id, 44); assert.equal(lidos[1].codigo, 'NOVO');
   const remover = { closest: (sel) => sel === '[data-ped-remover]' ? remover : rows[0] };
@@ -205,6 +211,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   d.situacao.nome = 'Em aberto'; d.nota = { id: 555 };
   c.abrirEdicaoPedido('B65070');
   assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui/);
+  assert.equal((box.innerHTML.match(/\(travado pela nota\)/g) || []).length, 5, 'cinco rótulos explicam o bloqueio pela nota');
   for (const id of ['ped-data','ped-prevista','ped-desconto','ped-outras'])
     assert.match(box.innerHTML, new RegExp(`id="${id}"[^>]*disabled`), `${id} travado com nota`);
   assert.match(box.innerHTML, /id="ped-vendedor"[^>]*disabled/, 'vendedor travado com nota');

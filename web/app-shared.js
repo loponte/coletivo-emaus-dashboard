@@ -61,7 +61,7 @@ function confirmarAcao({ titulo, texto, continuar = 'Continuar', cancelar = 'Can
     box.setAttribute('aria-labelledby', 'confirmar-acao-titulo');
     box.setAttribute('aria-describedby', 'confirmar-acao-texto');
     box.innerHTML = `<div data-confirmar-fundo class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-      <div class="relative lg-strong rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4">
+      <div class="relative lg-strong rounded-2xl w-full max-w-md max-h-[calc(100dvh-3rem)] overflow-y-auto p-5 space-y-4">
         <h3 id="confirmar-acao-titulo" class="text-base font-semibold text-white">${esc(titulo)}</h3>
         <p id="confirmar-acao-texto" class="text-sm text-slate-300 leading-relaxed">${esc(texto)}</p>
         <div class="flex flex-wrap justify-end gap-2">
@@ -355,10 +355,10 @@ function bindSort(container, state, onChange) {
    Devolve só HTML — quem chama liga o listener nos `button[data-page]`, porque cada
    tela recarrega de um jeito (fetch novo x refatiar array em memória).
    Devolve '' quando há uma página só: um pager de um botão é ruído. */
-function pagerHtml(page, pages, classe) {
+function pagerHtml(page, pages, classe, compactoMobile = false) {
   if (pages <= 1) return '';
   const btn = (label, p, on, dis) =>
-    `<button class="${classe} cursor-pointer px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${p}"`}>${label}</button>`;
+    `<button class="${classe} cursor-pointer ${compactoMobile ? 'min-h-11 sm:min-h-8 ' : ''}px-2.5 py-1 text-sm rounded-lg ${on ? 'bg-brand-blue text-white' : dis ? 'text-slate-600' : 'text-slate-400 hover:text-white'}" ${dis ? 'disabled' : `data-page="${p}"`}>${label}</button>`;
   const span = 9;
   let start = Math.max(1, page - Math.floor(span / 2));
   const end = Math.min(pages, start + span);
@@ -367,7 +367,12 @@ function pagerHtml(page, pages, classe) {
   for (let p = start; p <= end; p++) html += btn(String(p), p, p === page, false);
   if (end < pages) html += '<span class="text-slate-600 px-1">…</span>' + btn(String(pages), pages, page === pages, false);
   html += btn('›', page + 1, false, page === pages);
-  return html;
+  if (!compactoMobile) return html;
+  const vizinhos = [page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages);
+  const mobile = btn('‹', page - 1, false, page === 1)
+    + vizinhos.map((p) => btn(String(p), p, p === page, false)).join('')
+    + btn('›', page + 1, false, page === pages);
+  return `<span class="flex sm:hidden flex-wrap items-center gap-1">${mobile}</span><span class="hidden sm:flex flex-wrap items-center gap-1">${html}</span>`;
 }
 
 /* Chip de estado. O preenchimento é MUITO leve de propósito (plano 154): a 13% de
