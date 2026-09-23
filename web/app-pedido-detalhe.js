@@ -283,6 +283,7 @@ function abrirEdicaoPedido(num) {
   const temNota = !!(site ? copia.nota : d.nota);
   const itensSoLeitura = temNota || /atendid|entregu/i.test(situacao);
   const travaNota = temNota ? 'disabled' : '';
+  const rotuloTravaNota = temNota ? ' <span class="text-[10px]">(travado pela nota)</span>' : '';
   fecharEdicaoPedido();
   pedModalRetorno = document.activeElement;
   const vendAtual = site ? copia.vendedor_id : d.vendedor_id;
@@ -306,15 +307,15 @@ function abrirEdicaoPedido(num) {
       ${aviso}
       ${temNota ? '<p class="text-xs text-slate-200" role="note">Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui</p>' : ''}
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label class="text-xs text-slate-400">Data<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
-        <label class="text-xs text-slate-400">Data prevista<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
-        <label class="text-xs text-slate-400">Vendedor<br><select id="ped-vendedor" class="inp" ${travaNota}><option value="">—</option>${vend}</select></label>
-        <label class="text-xs text-slate-400">Desconto (R$)<br>${pedInp('ped-desconto', v.desconto != null && v.desconto_unidade !== 'PERCENTUAL' ? Number(v.desconto).toFixed(2) : '0.00', `inputmode="decimal" ${travaNota}`)}</label>
-        <label class="text-xs text-slate-400">Outras despesas (R$)<br>${pedInp('ped-outras', v.outras != null ? Number(v.outras).toFixed(2) : '0.00', `inputmode="decimal" ${travaNota}`)}</label>
+        <label class="text-xs text-slate-400">Data${rotuloTravaNota}<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
+        <label class="text-xs text-slate-400">Data prevista${rotuloTravaNota}<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
+        <label class="text-xs text-slate-400">Vendedor${rotuloTravaNota}<br><select id="ped-vendedor" class="inp" ${travaNota}><option value="">—</option>${vend}</select></label>
+        <label class="text-xs text-slate-400">Desconto (R$)${rotuloTravaNota}<br>${pedInp('ped-desconto', v.desconto != null && v.desconto_unidade !== 'PERCENTUAL' ? Number(v.desconto).toFixed(2) : '0.00', `inputmode="decimal" ${travaNota}`)}</label>
+        <label class="text-xs text-slate-400">Outras despesas (R$)${rotuloTravaNota}<br>${pedInp('ped-outras', v.outras != null ? Number(v.outras).toFixed(2) : '0.00', `inputmode="decimal" ${travaNota}`)}</label>
       </div>
       <label class="block text-xs text-slate-400">Observações<br><textarea id="ped-obs" class="inp" rows="2" maxlength="2000">${esc(d.observacoes || '')}</textarea></label>
       <label class="block text-xs text-slate-400">Observações internas<br><textarea id="ped-obs-int" class="inp" rows="2" maxlength="2000">${esc(d.observacoes_internas || '')}</textarea></label>
-      <label class="block text-xs text-slate-400">Código de rastreio<br>${pedInp('ped-rastreio', envio.rastreio || '', `maxlength="60" ${temVolume ? '' : 'disabled'}`)}</label>
+      <label class="block text-xs text-slate-400">Código de rastreio${temVolume ? '' : ' <span class="text-[10px]">(sem volume no Bling)</span>'}<br>${pedInp('ped-rastreio', envio.rastreio || '', `maxlength="60" ${temVolume ? '' : 'disabled'}`)}</label>
       ${temVolume ? '' : '<p class="text-xs text-slate-400">Este pedido não tem volume de transporte no Bling — cadastre a logística lá.</p>'}
       <div class="overflow-x-auto"><table id="ped-itens-tabela" class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-1 pr-2 font-medium">Código</th><th class="pb-1 pr-2 font-medium">Produto</th><th class="pb-1 pr-2 font-medium">Qtd</th><th class="pb-1 pr-2 font-medium">Valor</th><th class="pb-1 font-medium">Desc. %</th><th></th></tr></thead>

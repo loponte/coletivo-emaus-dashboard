@@ -183,7 +183,9 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   assert.match(box.innerHTML, /id="ped-itens-tabela"/, 'itens têm layout móvel próprio');
   assert.match(box.innerHTML, /\+ Adicionar produto/);
   assert.match(box.innerHTML, /Este pedido não tem volume de transporte no Bling/);
+  assert.match(box.innerHTML, /Código de rastreio <span[^>]*>\(sem volume no Bling\)<\/span>/);
   assert.match(box.innerHTML, /id="ped-rastreio"[^>]*disabled/);
+  assert.doesNotMatch(box.innerHTML, /\(travado pela nota\)/, 'sem nota os campos seguem editáveis');
   rows.push({ dataset: { pedItem: '0' }, remove() { rows.shift(); } });
   for (const [field, value] of [['qtd','1'],['valor','94.82'],['desc','0']]) els.set(`ped-it-${field}-0`, fake('', value));
   await c.pedBuscarProdutos('nov');
@@ -209,6 +211,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   d.situacao.nome = 'Em aberto'; d.nota = { id: 555 };
   c.abrirEdicaoPedido('B65070');
   assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui/);
+  assert.equal((box.innerHTML.match(/\(travado pela nota\)/g) || []).length, 5, 'cinco rótulos explicam o bloqueio pela nota');
   for (const id of ['ped-data','ped-prevista','ped-desconto','ped-outras'])
     assert.match(box.innerHTML, new RegExp(`id="${id}"[^>]*disabled`), `${id} travado com nota`);
   assert.match(box.innerHTML, /id="ped-vendedor"[^>]*disabled/, 'vendedor travado com nota');

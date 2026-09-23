@@ -42,6 +42,7 @@ body { min-height: 100vh; background: var(--bg); color: #14122b; }
       border-radius:10px; padding:9px 12px; font-size:14px; color:#14122b; outline:none; }
 .inp:not(textarea){ height:2.75rem; }
 .inp:focus{ border-color:#5b4be0; }
+.inp:disabled { opacity:.55; cursor:not-allowed; }
 
 /* NUNCA usar scrollbar-width/scrollbar-color em elemento nenhum: no Chrome ≥121 qualquer
    um dos dois faz o navegador IGNORAR estes ::-webkit-scrollbar e desenhar a barra nativa
