@@ -1,4 +1,4 @@
-# Planos 282 + 283 — Clientes & Vendas: busca B, edição do OFF, confirmação própria, tema claro, mobile
+# Planos 289 + 290 (Rodada 8; nasceram como 282/283, números já usados na Rodada 5) — Clientes & Vendas: busca B, edição do OFF, confirmação própria, tema claro, mobile
 
 Briefing: nota Maestri `BriefingClientesVendas` (Loponte, 23/09/2026). Base: `main` @ 2acf7c9.
 
@@ -112,3 +112,13 @@ sem estouro. Bancada: receita da memória `bancada-local-para-verificar-em-naveg
 (conflito provável só se o 283 tocar em markup JS — por isso é proibido). Depois disso, uma
 passada de mobile nos modais novos do 282 (confirmação + edição). Cada um fecha em PR draft com CI verde.
 Verificação final minha: testes no worktree, prints de mobile/tema, busca B65071 na bancada.
+
+## Plano 291 — etapa 2 do FrontEnd (pós-merge de #148/#149) · branch `plano-291-mobile-pos-289`
+Lista "ajustes pendentes pós-282" do relatório do 290 + passada mobile nos modais novos do 289:
+1. Barra de segmentos Todos/Varejo/Atacado/Sem comprar estoura à direita em 390px (`app-gestao.js` ~824).
+2. Paginação (Clientes ~1605 e Vendas ~2413): só vizinhas ±1 abaixo de 640px; `min-h-8` → `min-h-11`.
+3. Régua A–Z (~1022 e ~2413): faixa única `flex-nowrap overflow-x-auto` em vez de 5 linhas.
+4. `#cont-table` de Vendas no celular vira cartão, como Clientes.
+5. Modais: `max-h-[92vh]` → `max-h-[calc(100dvh-3rem)]` (`app-pedido-detalhe.js`, `app-cadastro.js`, `confirmarAcao` em `app-shared.js`).
+6. Botão copiar do T7: `min-h-11` só no mobile (no desktop alonga a linha); guarda de `getSelection` só vale se a seleção estiver DENTRO da linha clicada.
+7. Passada 360/390 nos modais `confirmarAcao` e "Editar pedido" (com e sem nota, com item novo).
