@@ -387,3 +387,21 @@ html.dark .bg-slate-500\/10, html.dark .bg-slate-500\/12, html.dark .bg-slate-50
 /* ponytail: bg-emerald-500/bg-emerald-600/bg-amber-500 (status "concluído"/"já
    chamado") ficaram sem irmã — são cor saturada + texto branco, contraste já OK nos
    dois fundos pelas capturas; se alguma leitura ficar ruim, adicionar aqui. */
+
+/* Plano 291: no modal de edição, seis colunas espremiam Qtd/Valor/Desconto a ~30px
+   em 360px. Cada item vira um bloco legível no telefone, nos dois temas. */
+@media (max-width: 639.98px) {
+  #ped-itens-tabela, #ped-itens-tabela tbody { display: block; width: 100%; }
+  #ped-itens-tabela thead { display: none; }
+  #ped-itens-tabela tr[data-ped-item] {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    padding: 12px 0;
+  }
+  #ped-itens-tabela td { display: block; min-width: 0; padding: 0; }
+  #ped-itens-tabela td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 4px;
+    color: var(--tx-4, #63698a); font-size: 10px; font-weight: 600;
+    letter-spacing: .04em; text-transform: uppercase;
+  }
+  #ped-itens-tabela td:nth-child(6) { display: flex; align-items: end; justify-content: end; }
+}

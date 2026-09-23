@@ -233,11 +233,11 @@ const pedInp = (id, value, attrs = '') => `<input id="${id}" class="inp" value="
 function pedItemLinha(i, k, soLeitura) {
   const bloqueio = soLeitura ? 'disabled' : '';
   return `<tr class="border-t border-line/40" data-ped-item="${k}">
-    <td class="py-1 pr-2 text-xs text-slate-400 tnum">${esc(i.codigo || '')}</td>
-    <td class="py-1 pr-2 text-xs text-slate-200 break-words">${esc(i.descricao || '')}</td>
-    <td class="py-1 pr-2">${pedInp(`ped-it-qtd-${k}`, i.quantidade ?? 1, `type="number" min="0.001" max="999" step="0.001" inputmode="decimal" aria-label="Quantidade" ${bloqueio}`)}</td>
-    <td class="py-1 pr-2">${pedInp(`ped-it-valor-${k}`, i.valor ?? '', `inputmode="decimal" aria-label="Valor unitário" ${bloqueio}`)}</td>
-    <td class="py-1 pr-2">${pedInp(`ped-it-desc-${k}`, i.desconto_pct ?? 0, `type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-label="Desconto %" ${bloqueio}`)}</td>
+    <td data-label="Código" class="py-1 pr-2 text-xs text-slate-400 tnum">${esc(i.codigo || '')}</td>
+    <td data-label="Produto" class="py-1 pr-2 text-xs text-slate-200 break-words">${esc(i.descricao || '')}</td>
+    <td data-label="Qtd" class="py-1 pr-2">${pedInp(`ped-it-qtd-${k}`, i.quantidade ?? 1, `type="number" min="0.001" max="999" step="0.001" inputmode="decimal" aria-label="Quantidade" ${bloqueio}`)}</td>
+    <td data-label="Valor" class="py-1 pr-2">${pedInp(`ped-it-valor-${k}`, i.valor ?? '', `inputmode="decimal" aria-label="Valor unitário" ${bloqueio}`)}</td>
+    <td data-label="Desc. %" class="py-1 pr-2">${pedInp(`ped-it-desc-${k}`, i.desconto_pct ?? 0, `type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-label="Desconto %" ${bloqueio}`)}</td>
     <td class="py-1"><button type="button" data-ped-remover="${k}" class="glass rounded-lg px-2 min-h-11 text-xs" aria-label="Remover ${esc(i.descricao || 'produto')}" ${bloqueio}>Remover</button></td></tr>`;
 }
 function pedItensDoFormulario() {
@@ -259,7 +259,7 @@ async function pedBuscarProdutos(q) {
     if (seq !== pedBuscaSeq || !$('ped-prod-resultados')) return;
     if (j.fonte !== 'bling') { area.textContent = 'Produtos do Bling indisponíveis neste momento.'; return; }
     const produtos = (j.produtos || []).filter((p) => Number(p.id) > 0);
-    area.innerHTML = produtos.length ? produtos.map((p, n) => `<button type="button" data-ped-prod="${n}" class="block w-full text-left px-3 py-2 border-b border-line text-xs hover:bg-brand-blue/10">${esc(p.nome)} · ${esc(p.sku)} · ${p.preco == null ? 'sem preço' : brl(Number(p.preco))}</button>`).join('')
+    area.innerHTML = produtos.length ? produtos.map((p, n) => `<button type="button" data-ped-prod="${n}" class="block w-full min-h-11 text-left px-3 py-2 border-b border-line text-xs hover:bg-brand-blue/10">${esc(p.nome)} · ${esc(p.sku)} · ${p.preco == null ? 'sem preço' : brl(Number(p.preco))}</button>`).join('')
       : '<p class="text-xs text-slate-400">Nenhum produto encontrado.</p>';
     area.querySelectorAll('[data-ped-prod]').forEach((b) => { b.onclick = () => {
       const p = produtos[Number(b.dataset.pedProd)], k = pedItemSeq++;
@@ -300,7 +300,7 @@ function abrirEdicaoPedido(num) {
   box.id = 'ped-modal'; box.className = 'fixed inset-0 z-[60] grid place-items-center px-4 py-6';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', `Editar pedido ${num}`);
   box.innerHTML = `<div id="ped-modal-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <form id="ped-modal-form" novalidate class="relative lg-strong rounded-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 space-y-3">
+    <form id="ped-modal-form" novalidate class="relative lg-strong rounded-2xl w-full max-w-3xl max-h-[calc(100dvh-3rem)] overflow-y-auto p-4 space-y-3">
       <div class="flex items-center justify-between gap-3"><h3 class="text-base font-semibold text-white">Editar pedido ${esc(num)} no Bling</h3>
         <button type="button" id="ped-modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar edição do pedido">Fechar</button></div>
       ${aviso}
@@ -316,7 +316,7 @@ function abrirEdicaoPedido(num) {
       <label class="block text-xs text-slate-400">Observações internas<br><textarea id="ped-obs-int" class="inp" rows="2" maxlength="2000">${esc(d.observacoes_internas || '')}</textarea></label>
       <label class="block text-xs text-slate-400">Código de rastreio<br>${pedInp('ped-rastreio', envio.rastreio || '', `maxlength="60" ${temVolume ? '' : 'disabled'}`)}</label>
       ${temVolume ? '' : '<p class="text-xs text-slate-400">Este pedido não tem volume de transporte no Bling — cadastre a logística lá.</p>'}
-      <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+      <div class="overflow-x-auto"><table id="ped-itens-tabela" class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-1 pr-2 font-medium">Código</th><th class="pb-1 pr-2 font-medium">Produto</th><th class="pb-1 pr-2 font-medium">Qtd</th><th class="pb-1 pr-2 font-medium">Valor</th><th class="pb-1 font-medium">Desc. %</th><th></th></tr></thead>
         <tbody id="ped-itens-corpo">${itens}</tbody></table></div>
       ${itensSoLeitura ? (temNota ? '' : '<p class="text-xs text-slate-400">Pedido atendido ou entregue: os itens não podem ser alterados.</p>')

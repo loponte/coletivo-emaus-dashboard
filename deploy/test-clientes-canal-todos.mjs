@@ -106,6 +106,7 @@ class El {
   set textContent(v) { this.children = [textNode(v)]; }
   set innerHTML(html) { this.children = parseChildren(html); this.children.forEach((c) => { c.parent = this; }); }
   appendChild(c) { c.parent = this; this.children.push(c); return c; }
+  contains(c) { for (let n = c; n; n = n.parent) if (n === this) return true; return false; }
   remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; }
 }
 
@@ -193,7 +194,7 @@ function decodeEntities(s) {
 
 // ---------------- fixtures + fetch sintético ----------------
 const sharedSrc = fs.readFileSync(new URL('../web/app-shared.js', import.meta.url), 'utf8');
-const gestaoSrc = fs.readFileSync(new URL('../web/app-gestao.js', import.meta.url), 'utf8');
+const gestaoSrc = fs.readFileSync(process.env.TEST_GESTAO_SOURCE || new URL('../web/app-gestao.js', import.meta.url), 'utf8');
 
 const fetchCalls = [];
 // Fixture equivalente ao Caso B da investigação real (Sabrina Gomes Penha): 1 pedido
@@ -255,8 +256,8 @@ ctx.window.__CSRF = 'x';
 ctx.window.__NAV = [];
 ctx.window.temPapel = (p) => p === 'admin';
 ctx.window.lucide = { createIcons() {} };
-let selectionText = '';
-ctx.window.getSelection = () => ({ toString: () => selectionText });
+let selectionText = '', selectionNodes = [];
+ctx.window.getSelection = () => ({ toString: () => selectionText, anchorNode: selectionNodes[0], focusNode: selectionNodes[1] });
 const copied = [];
 ctx.navigator = { clipboard: { writeText: async (s) => { copied.push(s); } } };
 ctx.window.charts = {};
@@ -308,6 +309,10 @@ const click = (el) => el.dispatchEvent(new Ev('click'));
 
 await flush();
 assert.equal(ultimoCanal(), 'todos', 'carga inicial deveria mandar canal=todos');
+assert.equal(root.querySelector('.cli-fil').parent.classList.contains('grid-cols-2'), true,
+  'os quatro segmentos ocupam duas colunas no celular');
+assert.equal(byId.get('cli-letras').classList.contains('flex-nowrap'), true, 'A–Z dos clientes fica numa faixa');
+assert.equal(byId.get('cli-letras').classList.contains('overflow-x-auto'), true, 'A–Z dos clientes rola dentro da faixa');
 assert.match(byId.get('cli-legenda').textContent, /Todos os canais/, 'legenda inicial deveria falar em todos os canais');
 assert.match(byId.get('cli-legenda').textContent, /site \(Loja Integrada\), Bling e loja física juntos · ligue o Vendas OFF para ver somente vendas de balcão ou links de pagamento/,
   'legenda deve explicar Todos e o filtro OFF');
@@ -364,7 +369,8 @@ assert.match(root.querySelector('.ped-row').textContent, /B65071/);
 let row = root.querySelector('.ped-row');
 const botaoCopiar = row.querySelector('[data-ped-copiar]');
 assert.equal(botaoCopiar.getAttribute('aria-label'), 'Copiar número do pedido');
-assert.ok(botaoCopiar.classList.contains('min-h-11') && botaoCopiar.classList.contains('min-w-11'), 'alvo de 44px');
+assert.ok(botaoCopiar.classList.contains('min-h-11') && botaoCopiar.classList.contains('min-w-11'), 'alvo de 44px no celular');
+assert.ok(botaoCopiar.classList.contains('md:min-h-8') && botaoCopiar.classList.contains('md:min-w-8'), 'linha desktop não cresce pelo botão');
 assert.equal(botaoCopiar.querySelector('[data-lucide]').getAttribute('data-lucide'), 'copy');
 click(row.querySelector('[data-ped-numero]')); await flush();
 assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), null, 'clique no texto preserva a linha');
@@ -377,8 +383,12 @@ click(root.querySelectorAll('.ped-row').at(-1).querySelector('[data-ped-copiar]'
 assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), null, 'card mobile também não alterna');
 row = root.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
 assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), 'B65071', 'clique fora do número alterna');
-selectionText = 'B65071'; row = root.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+selectionText = 'B65071'; row = root.querySelector('.ped-row');
+selectionNodes = [row.querySelector('[data-ped-numero]'), row.querySelector('[data-ped-numero]')];
+click(row.querySelector('td')); await flush();
 assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), 'B65071', 'seleção por arraste não recolhe');
+selectionNodes = [root, root]; row = root.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), null, 'seleção fora da linha não bloqueia o clique');
 selectionText = '';
 
 // Fallback sem Clipboard API: textarea temporário e execCommand.
@@ -395,6 +405,10 @@ const contBody = new El('div'); contBody.setAttribute('id', 'cont-body'); body.a
 const contPager = new El('div'); contPager.setAttribute('id', 'cont-pager'); body.appendChild(contPager);
 registerIds(contBody); registerIds(contPager);
 vm.runInContext("CONT_ROWS = [{ ...CLI_ROWS[0], ultima_compra: '2026-09-21', total_pedidos: 2, total_gasto: 200 }]; CONT_TOTAL = 1; CONT_TAB = 'sugestoes'; CONT_LOADING = false; CONT_EXPANDED = 1001; CONT_PED_EXPANDED = null; drawContato()", ctx);
+assert.equal(contBody.querySelector('.cont-row').parent.parent.classList.contains('md:hidden'), true, 'Vendas usa cartão no celular');
+assert.ok(contBody.querySelector('#cont-table'), 'Vendas conserva tabela no desktop');
+assert.ok(contBody.querySelectorAll('.cont-row').length >= 2, 'cartão e tabela recebem os mesmos clientes');
+assert.match(contBody.querySelector('.cont-row').textContent, /Sem comprar/, 'cartão exibe os dados do recorte');
 row = contBody.querySelector('.ped-row');
 assert.ok(row, 'lista de contato mostra pedidos');
 click(row.querySelector('[data-ped-numero]')); await flush();
@@ -403,8 +417,26 @@ click(row.querySelector('[data-ped-copiar]')); await flush();
 assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), null, 'botão não alterna em Sugestões');
 row = contBody.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
 assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), 'B65071', 'clique fora alterna em Sugestões');
-selectionText = 'B65071'; row = contBody.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+selectionText = 'B65071'; row = contBody.querySelector('.ped-row');
+selectionNodes = [row.querySelector('[data-ped-numero]'), row.querySelector('[data-ped-numero]')];
+click(row.querySelector('td')); await flush();
 assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), 'B65071', 'seleção não recolhe em Sugestões');
+selectionNodes = [root, root]; row = contBody.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), null, 'seleção fora da linha não bloqueia Sugestões');
+selectionText = '';
+vm.runInContext('CLI_TOTAL = 300; CLI_PAGE = 5; drawCliPager(); CONT_TOTAL = 300; CONT_PAGE = 5; drawContPager()', ctx);
+for (const [pager, rotulo] of [[byId.get('cli-pager'), 'Clientes'], [contPager, 'Vendas']]) {
+  const mobile = pager.querySelectorAll('span').find((x) => x.classList.contains('sm:hidden'));
+  assert.ok(mobile, `${rotulo}: janela móvel existe`);
+  const paginas = mobile.querySelectorAll('button[data-page]').map((b) => Number(b.dataset.page));
+  assert.deepEqual(paginas, [4, 4, 5, 6, 6], `${rotulo}: só vizinhas e setas no mobile`);
+  assert.ok(mobile.querySelector('button').classList.contains('min-h-11'), `${rotulo}: alvo móvel de 44px`);
+}
+vm.runInContext("CONT_TAB = 'leads'; CONT_ROWS = [{ ...CLI_ROWS[0], grupo: 'cancelados', data_criacao: '2026-09-20', pedidos_cancelados: 1, ultima_tentativa: '2026-09-21' }]; CONT_EXPANDED = null; drawContato()", ctx);
+assert.match(contBody.querySelector('.cont-row').textContent, /Cadastrado em/, 'Leads também usa cartão com seus campos');
+assert.match(contBody.querySelector('.cont-row').textContent, /Tentativas/, 'Leads mantém o número de tentativas');
+click(contBody.querySelector('.cont-row')); await flush();
+assert.equal(vm.runInContext('CONT_EXPANDED', ctx), 1001, 'cartão de Leads abre o histórico');
 await new Promise((r) => setTimeout(r, 1600));
 assert.equal(feedbackCopiar.textContent, '', 'feedback some depois de cerca de 1,5s');
 
