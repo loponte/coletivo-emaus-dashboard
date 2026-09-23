@@ -36,7 +36,7 @@ com `produto_id`, e `bling_pedido_atualizar` (`web/inc/bling_client.php:282`) re
   `^[A-Za-z0-9 .\-/]{1,60}$`). Sem volume: campo desabilitado com aviso "Este pedido não tem
   volume de transporte no Bling — cadastre a logística lá". Confira o shape com GET real ANTES.
   Atualizar `pedidos.rastreamento` no espelho após sucesso.
-- T2d Trava por situação: Cancelado → edição inteira travada; Atendido/Entregue → itens
+- T2d Trava por situação (APROVADA pelo Loponte em 23/09): Cancelado → edição inteira travada; Atendido/Entregue → itens
   só-leitura (sem adicionar/remover/alterar), demais campos editáveis. Nota emitida continua
   travando tudo (regra atual). Implementar no front E no backend (backend recusa `itens` se
   situação atendida/cancelada).
@@ -74,7 +74,15 @@ com `produto_id`, e `bling_pedido_atualizar` (`web/inc/bling_client.php:282`) re
 `web/app-gestao.js:961` →
 `<b>Todos os canais</b> = site (Loja Integrada), Bling e loja física juntos · ligue o <b>Vendas OFF</b>
 para ver somente vendas de balcão ou links de pagamento`
-(a frase do Loponte terminava em "..." — fechamos sem reticências; o Orquestrador confirma com ele.)
+(APROVADO pelo Loponte em 23/09 exatamente assim, sem reticências.)
+
+### T7 — Copiar o número do pedido sem fechar o card
+Hoje clicar/selecionar o número (ex.: B65071) na lista dispara o toggle de expandir/recolher e perde a
+seleção. Fazer: botão "copiar" (ícone lucide `copy`, alvo ≥ 44px no mobile) ao lado do número, usando
+`navigator.clipboard.writeText` com retorno "Copiado" por ~1,5 s; e o clique/arraste no PRÓPRIO texto do
+número não dispara o toggle (`e.stopPropagation()` no span/botão + ignorar o clique quando
+`getSelection().toString()` não estiver vazio). Vale para a tabela e para o card mobile.
+Teste DOM: clicar no número/botão não muda `CLI_PED_EXPANDED`; clicar fora dele muda.
 
 ## Plano 283 — visual (FrontEnd) · branch `plano-283-tema-claro-mobile`
 Arquivos: `web/theme.css`, `web/tailwind-config.js`, `web/inc/shell.php`, `web/*.php`. NÃO editar
