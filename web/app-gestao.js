@@ -955,7 +955,7 @@ function pintaCliFiltros() {
               : '<b>Vendas OFF</b> = Geral';
     partes.push(rot + porVend);
   }
-  if (CLI_CANAL === 'todos') partes.push('<b>Todos os canais</b> = site (Loja Integrada) e loja física juntos · ligue <b>Vendas OFF</b> para ver só a loja física');
+  if (CLI_CANAL === 'todos') partes.push('<b>Todos os canais</b> = site (Loja Integrada), Bling e loja física juntos · ligue o <b>Vendas OFF</b> para ver somente vendas de balcão ou links de pagamento');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';

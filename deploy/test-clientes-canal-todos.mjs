@@ -302,6 +302,8 @@ const click = (el) => el.dispatchEvent(new Ev('click'));
 await flush();
 assert.equal(ultimoCanal(), 'todos', 'carga inicial deveria mandar canal=todos');
 assert.match(byId.get('cli-legenda').textContent, /Todos os canais/, 'legenda inicial deveria falar em todos os canais');
+assert.match(byId.get('cli-legenda').textContent, /site \(Loja Integrada\), Bling e loja física juntos · ligue o Vendas OFF para ver somente vendas de balcão ou links de pagamento/,
+  'legenda deve explicar Todos e o filtro OFF');
 
 click(root.querySelector('.cli-canal'));
 await flush();
