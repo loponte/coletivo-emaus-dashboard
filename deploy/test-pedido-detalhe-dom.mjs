@@ -7,10 +7,10 @@
      4. texto da API é escapado (nome com <script> vira &lt;script&gt;);
      5. o estado inicial + aviso quando a ficha ainda não chegou / falhou;
      6. a barra da Loja Integrada só existe para pedido do site com papel de ação, com o
-        envio_id do detalhe no data-envio-id; o botão Editar do Bling trava com nota emitida;
+        envio_id do detalhe no data-envio-id; o botão Editar abre com nota emitida;
      7. Plano 278 — o pedido do SITE usa o MESMO botão "Editar pedido": travado enquanto a
-        ficha não chegou, travado sem a cópia no Bling ("ainda não chegou"), travado com nota
-        na cópia, e SOLTO com d.bling.id sem nota; a ficha mostra "No Bling". */
+        ficha não chegou, travado sem a cópia no Bling ("ainda não chegou") e aberto com nota
+        na cópia; a ficha mostra "No Bling". */
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -98,7 +98,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   assert.match(html, /Camiseta/); assert.match(html, /Osasco/);   // o resto da ficha continua
 }
 
-// 6 — Bling: parcelas com nome da forma e botão Editar travado por nota
+// 6 — Bling: parcelas com nome da forma e botão Editar aberto para nota
 {
   const c = contexto(true);
   const dB = { canal: 'bling', numero: 'B64999', situacao: { nome: 'Pago', cancelado: false }, datas: { criacao: '2026-08-28' },
@@ -115,7 +115,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   assert.doesNotMatch(html, /data-ped-acoes/, 'pedido do Bling não ganha a barra da LI');
   assert.doesNotMatch(html, /Internas/, 'observação interna vazia some');
   const btn = c.pedidoEditarBtnHtml(pB);
-  assert.match(btn, /disabled title="Pedido com nota fiscal emitida/);
+  assert.doesNotMatch(btn, /disabled title=/, 'nota permite abrir edição parcial');
   dB.nota = null;
   assert.doesNotMatch(c.pedidoEditarBtnHtml(pB), /disabled title=/);   // `disabled:opacity-50` é classe Tailwind, não o atributo
   assert.match(c.pedidoEditarBtnHtml({ numero: 'B1', origem: 'bling' }), /disabled title="Aguardando/);
@@ -202,6 +202,28 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   assert.doesNotMatch(box.innerHTML, /\+ Adicionar produto/, 'atendido não pode adicionar');
   assert.match(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'atendido não pode remover');
   assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'com volume o rastreio é editável');
+  d.situacao.nome = 'Em aberto'; d.nota = { id: 555 };
+  c.abrirEdicaoPedido('B65070');
+  assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui/);
+  for (const id of ['ped-data','ped-prevista','ped-desconto','ped-outras'])
+    assert.match(box.innerHTML, new RegExp(`id="${id}"[^>]*disabled`), `${id} travado com nota`);
+  assert.match(box.innerHTML, /id="ped-vendedor"[^>]*disabled/, 'vendedor travado com nota');
+  for (const id of ['ped-it-qtd-0','ped-it-valor-0','ped-it-desc-0'])
+    assert.match(box.innerHTML, new RegExp(`id="${id}"[^>]*disabled`), `${id} travado com nota`);
+  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'remoção travada com nota');
+  assert.doesNotMatch(box.innerHTML, /\+ Adicionar produto/, 'adição travada com nota');
+  assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'rastreio livre com nota e volume');
+  assert.doesNotMatch(box.innerHTML, /id="ped-obs"[^>]*disabled/, 'observações livres com nota');
+  assert.doesNotMatch(box.innerHTML, /id="ped-obs-int"[^>]*disabled/, 'observações internas livres com nota');
+
+  const site = detalheSite(true);
+  site.numero = '65105'; site.bling = { id: 26999000001, nota: { id: 555 }, situacao: 'Em aberto', vendedor_id: 15596476923,
+    tem_volume: true, rastreio: 'AA1BR' };
+  c.__PED_DET.set('65105', site);
+  c.abrirEdicaoPedido('65105');
+  assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui/, 'cópia do site usa a mesma trava');
+  assert.match(box.innerHTML, /id="ped-vendedor"[^>]*disabled/, 'vendedor da cópia travado');
+  assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'rastreio da cópia livre');
 }
 
 // 7 — Plano 278: pedido do SITE editável pela cópia no Bling
@@ -225,7 +247,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   assert.doesNotMatch(comCopia, /data-ped-sec="Nota fiscal"/, 'cópia sem nota: seção some');
 
   dS.bling.nota = { id: 555 }; dS.nota = { id: 555 };
-  assert.match(c.pedidoEditarBtnHtml(pS), /disabled title="Pedido com nota fiscal emitida/, 'nota na cópia trava');
+  assert.doesNotMatch(c.pedidoEditarBtnHtml(pS), /disabled title=/, 'nota na cópia permite edição parcial');
   assert.match(c.pedidoDetalheHtml(pS, 'X'), /data-ped-sec="Nota fiscal"/, 'nota da cópia aparece na ficha do site');
 }
 

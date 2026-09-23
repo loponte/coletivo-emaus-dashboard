@@ -19,7 +19,7 @@
 #  8. li_situacao: código fora de GET /v1/situacao/ → 400 sem PUT; válido → PUT {codigo} e espelho;
 #  9. li_rastreio: envio_id que não é do pedido → 400 sem PUT; válido → PUT e rastreamento no espelho;
 # 10. editar (Bling): PUT com o pedido INTEIRO — preserva parcelas/contato/loja do GET, sem `total`;
-#     pedido com notaFiscal.id → 400 sem PUT; vendedor fora da lista → 400.
+#     pedido com notaFiscal.id → só rastreio/observações; vendedor fora da lista → 400.
 # Plano 278 (pedido do SITE no mesmo padrão do OFF), sobre a CÓPIA dele no Bling:
 # 11. a ficha do site traz `bling.id`/`bling.numero` da cópia achada por `numerosLojas[]` — e a
 #     query sai com a chave LITERAL `numerosLojas%5B%5D=`, sem índice;
@@ -119,7 +119,7 @@ if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];
    'transporte'=>array_merge(['fretePorConta'=>1,'frete'=>0,'contato'=>['nome'=>'Maria Venda'],'etiqueta'=>['endereco'=>'Rua B','numero'=>'5','municipio'=>'Osasco','uf'=>'SP','cep'=>'06000000','bairro'=>'Centro']],
      in_array($id,[8000,8002],true)?['volumes'=>[['id'=>123,'servico'=>'SEDEX','codigoRastreamento'=>'AA1BR']]]:[]),
    'numeroLoja'=>$id===26999000001?'65105':null,
-   'notaFiscal'=>$id===8002?['id'=>555]:null]]);}
+   'notaFiscal'=>($id===8002||($id===26999000001&&is_file("$w/bling/site-nota")))?['id'=>555]:null]]);}
 if($m==='PUT'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){file_put_contents("$w/bling/put-pedido-{$x[1]}.json",file_get_contents('php://input'));out(null,204);}
 if($m==='POST'&&preg_match('#^/pedidos/vendas/(\d+)/(gerar-nfe|gerar-nfce|estornar-estoque)$#',$path,$x)){
   if((int)$x[1]===9999)out(['error'=>['description'=>'Pedido não encontrado']],404);
@@ -306,9 +306,12 @@ check 'PUT NÃO contém total'       "$(jv "$PP" "'total' in d")" False
 check 'PUT NÃO contém totalProdutos/id/numero' "$(jv "$PP" "('totalProdutos' in d) or ('id' in d) or ('numero' in d)")" False
 check 'audit bling_pedido_editar'  "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='bling_pedido_editar'")" 1
 check 'resposta re-sincroniza o pedido' "$(jv "$J" "d['pedido']['numero']")" B64000
-check 'pedido com nota -> 400'     "$(post '{"action":"editar","numero":"B64998","observacoes":"x","csrf":"csrf272"}')" 400
-check 'mensagem manda editar no Bling' "$(jv "$J" "d['message']")" "Pedido com nota fiscal: edite no Bling."
-check 'nenhum PUT no pedido com nota' "$([ -f "$W/bling/put-pedido-8002.json" ] && echo sim || echo nao)" nao
+check 'nota trava desconto -> 400' "$(post '{"action":"editar","numero":"B64998","desconto":"1,00","csrf":"csrf272"}')" 400
+check 'nota explica trava parcial' "$(jv "$J" "d['message']")" "Pedido com nota fiscal: só rastreio e observações podem ser alterados."
+check 'nota trava data -> 400' "$(post '{"action":"editar","numero":"B64998","data":"2026-09-01","csrf":"csrf272"}')" 400
+check 'nota trava vendedor -> 400' "$(post '{"action":"editar","numero":"B64998","vendedor_id":15596476923,"csrf":"csrf272"}')" 400
+check 'nota trava itens -> 400' "$(post '{"action":"editar","numero":"B64998","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":2,"valor":"94,82"}],"csrf":"csrf272"}')" 400
+check 'nota sem PUT para campos vedados' "$([ -f "$W/bling/put-pedido-8002.json" ] && echo sim || echo nao)" nao
 check 'rastreio invalido -> 400' "$(post '{"action":"editar","numero":"B64000","rastreamento":"<invalido>","csrf":"csrf272"}')" 400
 check 'sem volume -> 400' "$(post '{"action":"editar","numero":"B64999","rastreamento":"BR123","csrf":"csrf272"}')" 400
 check 'sem volume: nenhum PUT' "$([ -f "$W/bling/put-pedido-8001.json" ] && echo sim || echo nao)" nao
@@ -358,6 +361,12 @@ check 'PUT na cópia preserva numeroLoja' "$(jv "$PS" "d['numeroLoja']")" 65105
 check 'PUT com o desconto novo'       "$(jv "$PS" "str(float(d['desconto']['valor']))+'|'+d['desconto']['unidade']")" "7.5|REAL"
 check 'PUT com as observações novas'  "$(jv "$PS" "d['observacoes']")" "Trocar tamanho"
 check 'PUT NÃO contém total/id/numero' "$(jv "$PS" "('total' in d) or ('id' in d) or ('numero' in d)")" False
+touch "$W/bling/site-nota"
+rm -f "$PS"
+check 'site com nota trava desconto -> 400' "$(post '{"action":"editar","numero":"65105","desconto":"2,00","csrf":"csrf272"}')" 400
+check 'site com nota não faz PUT vedado' "$([ -f "$PS" ] && echo sim || echo nao)" nao
+check 'site com nota permite obs -> 200' "$(post '{"action":"editar","numero":"65105","observacoes_internas":"Nota interna","csrf":"csrf272"}')" 200
+check 'site com nota PUT na cópia' "$(jv "$PS" "d['observacoesInternas']+'|'+str(d['notaFiscal']['id'])")" 'Nota interna|555'
 check 'vendedor gera NF-e no site -> 200' "$(post '{"action":"nfe","numero":"65105","csrf":"csrf272"}' PAINELSID=vend272)" 200
 check 'POST da NF-e no id da cópia'   "$(grep -c '^POST /pedidos/vendas/26999000001/gerar-nfe$' "$W/bling/log.txt")" 1
 check 'li_situacao no MESMO pedido continua 200' "$(post '{"action":"li_situacao","numero":"65105","codigo":"pedido_enviado","csrf":"csrf272"}')" 200
@@ -384,5 +393,13 @@ check 'B63000 (sem bling_id) ficou fora da fila' "$(sqlite3 "$W/clientes.sqlite"
 check 'audit envio_reparado'       "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='envio_reparado'")" 1
 check 'segunda chamada -> 200'     "$(post '{"action":"reparar_envio","csrf":"csrf272"}' PAINELSID=vend272)" 200
 check 'segunda chamada nao faz nada' "$(jv "$J" "d['feitos']")" 0
+
+echo "-- nota fiscal: campos permitidos após classificar envio"
+check 'nota permite observações -> 200' "$(post '{"action":"editar","numero":"B64998","observacoes":"Cliente avisado","observacoes_internas":"Conferido","csrf":"csrf272"}')" 200
+check 'PUT nota: observações novas' "$(jv "$W/bling/put-pedido-8002.json" "d['observacoes']+'|'+d['observacoesInternas']")" 'Cliente avisado|Conferido'
+check 'PUT nota preserva itens/nota' "$(jv "$W/bling/put-pedido-8002.json" "str(d['itens'][0]['quantidade'])+'|'+str(d['notaFiscal']['id'])")" '1|555'
+check 'nota permite rastreio -> 200' "$(post '{"action":"editar","numero":"B64998","rastreamento":"BR123456","csrf":"csrf272"}')" 200
+check 'PUT nota preserva servico' "$(jv "$W/bling/put-pedido-8002.json" "d['transporte']['volumes'][0]['servico']")" SEDEX
+check 'PUT nota muda rastreio' "$(jv "$W/bling/put-pedido-8002.json" "d['transporte']['volumes'][0]['codigoRastreamento']")" BR123456
 
 echo; if [ "$falhas" -eq 0 ]; then echo "PASS"; else echo "FALHAS: $falhas"; exit 1; fi

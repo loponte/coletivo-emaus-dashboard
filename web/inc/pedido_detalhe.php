@@ -208,7 +208,7 @@ function pedido_detalhe_bling(int $blingId, bool $verReceita): ?array {
                   'complemento' => _ped_str($et['complemento'] ?? null), 'bairro' => _ped_str($et['bairro'] ?? null), 'cidade' => _ped_str($et['municipio'] ?? null),
                   'uf' => _ped_str($et['uf'] ?? null), 'cep' => _ped_str($et['cep'] ?? null), 'referencia' => null],
     'envio' => ['forma' => _ped_str($vol['servico'] ?? null) ?? _ped_frete_por_conta($tr['fretePorConta'] ?? null), 'valor' => _ped_num($tr['frete'] ?? null),
-                'prazo' => null, 'rastreio' => _ped_str($vol['codigoRastreamento'] ?? null), 'tem_volume' => count((array)($tr['volumes'] ?? [])) > 0,
+                'prazo' => null, 'rastreio' => _ped_str($vol['codigoRastreamento'] ?? null), 'tem_volume' => trim((string)($vol['servico'] ?? '')) !== '',
                 'link' => null, 'envio_id' => null],
     'pagamento' => ['forma' => $parcelas[0]['forma'] ?? null, 'tipo' => null, 'parcelamento' => count($parcelas) ?: null,
                     'parcelas' => $parcelas, 'pix' => false, 'boleto' => false],

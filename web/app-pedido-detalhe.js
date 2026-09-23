@@ -208,8 +208,8 @@ function pedBarraBlingAjustar(num) {
     }
   });
 }
-/* Plano 278 — vale para os DOIS canais. No OFF o que se edita é o próprio pedido do Bling
-   (`d.nota` trava); no site é a CÓPIA dele no Bling (`d.bling`), que só existe depois que a
+/* Plano 278 — vale para os DOIS canais. No OFF o que se edita é o próprio pedido do Bling;
+   no site é a CÓPIA dele no Bling (`d.bling`), que só existe depois que a
    Loja Integrada empurrou — sem cópia o botão fica travado dizendo isso. */
 function pedidoEditarBtnHtml(p) {
   if (!PODE_ACOES_BLING) return '';
@@ -222,8 +222,7 @@ function pedidoEditarBtnHtml(p) {
   const trava = d === 'erro' ? 'disabled title="Detalhe ao vivo indisponível — tente reabrir."'
     : !pronto ? 'disabled title="Aguardando a ficha ao vivo do Bling."'
     : (site && !copia) ? 'disabled title="Este pedido ainda não chegou ao Bling."'
-    : ((site ? copia.nota : d.nota) ? 'disabled title="Pedido com nota fiscal emitida: edite no Bling."'
-    : cancelado ? 'disabled title="Pedido cancelado não pode ser editado."' : '');
+    : cancelado ? 'disabled title="Pedido cancelado não pode ser editado."' : '';
   return `<button type="button" data-ped-editar="${esc(num)}" ${trava} class="px-2.5 py-1 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-xs disabled:opacity-50">Editar pedido</button>`;
 }
 
@@ -275,13 +274,15 @@ async function pedBuscarProdutos(q) {
 function abrirEdicaoPedido(num) {
   const d = PED_DET.get(num);
   if (!d || d === 'erro') return;
-  /* Plano 278 — no pedido do SITE quem é editada é a CÓPIA no Bling: sem cópia, ou com nota
-     já emitida nela, não há o que abrir. Os valores iniciais vêm de `d` (a ficha do site já
+  /* Plano 278 — no pedido do SITE quem é editada é a CÓPIA no Bling: sem cópia não há o que
+     abrir. Os valores iniciais vêm de `d` (a ficha do site já
      tem itens, valores e observações no mesmo shape); só o vendedor mora na cópia. */
   const site = d.canal === 'site', copia = site && d.bling && d.bling.id ? d.bling : null;
   const situacao = site ? (copia?.situacao || '') : (d.situacao?.nome || '');
-  if (site ? (!copia || copia.nota || /cancelad/i.test(situacao)) : (d.nota || d.situacao?.cancelado)) return;
-  const itensSoLeitura = /atendid|entregu/i.test(situacao);
+  if (site ? (!copia || /cancelad/i.test(situacao)) : d.situacao?.cancelado) return;
+  const temNota = !!(site ? copia.nota : d.nota);
+  const itensSoLeitura = temNota || /atendid|entregu/i.test(situacao);
+  const travaNota = temNota ? 'disabled' : '';
   fecharEdicaoPedido();
   pedModalRetorno = document.activeElement;
   const vendAtual = site ? copia.vendedor_id : d.vendedor_id;
@@ -303,12 +304,13 @@ function abrirEdicaoPedido(num) {
       <div class="flex items-center justify-between gap-3"><h3 class="text-base font-semibold text-white">Editar pedido ${esc(num)} no Bling</h3>
         <button type="button" id="ped-modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar edição do pedido">Fechar</button></div>
       ${aviso}
+      ${temNota ? '<p class="text-xs text-slate-200" role="note">Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui</p>' : ''}
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label class="text-xs text-slate-400">Data<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), 'type="date"')}</label>
-        <label class="text-xs text-slate-400">Data prevista<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), 'type="date"')}</label>
-        <label class="text-xs text-slate-400">Vendedor<br><select id="ped-vendedor" class="inp"><option value="">—</option>${vend}</select></label>
-        <label class="text-xs text-slate-400">Desconto (R$)<br>${pedInp('ped-desconto', v.desconto != null && v.desconto_unidade !== 'PERCENTUAL' ? Number(v.desconto).toFixed(2) : '0.00', 'inputmode="decimal"')}</label>
-        <label class="text-xs text-slate-400">Outras despesas (R$)<br>${pedInp('ped-outras', v.outras != null ? Number(v.outras).toFixed(2) : '0.00', 'inputmode="decimal"')}</label>
+        <label class="text-xs text-slate-400">Data<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
+        <label class="text-xs text-slate-400">Data prevista<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
+        <label class="text-xs text-slate-400">Vendedor<br><select id="ped-vendedor" class="inp" ${travaNota}><option value="">—</option>${vend}</select></label>
+        <label class="text-xs text-slate-400">Desconto (R$)<br>${pedInp('ped-desconto', v.desconto != null && v.desconto_unidade !== 'PERCENTUAL' ? Number(v.desconto).toFixed(2) : '0.00', `inputmode="decimal" ${travaNota}`)}</label>
+        <label class="text-xs text-slate-400">Outras despesas (R$)<br>${pedInp('ped-outras', v.outras != null ? Number(v.outras).toFixed(2) : '0.00', `inputmode="decimal" ${travaNota}`)}</label>
       </div>
       <label class="block text-xs text-slate-400">Observações<br><textarea id="ped-obs" class="inp" rows="2" maxlength="2000">${esc(d.observacoes || '')}</textarea></label>
       <label class="block text-xs text-slate-400">Observações internas<br><textarea id="ped-obs-int" class="inp" rows="2" maxlength="2000">${esc(d.observacoes_internas || '')}</textarea></label>
@@ -317,7 +319,7 @@ function abrirEdicaoPedido(num) {
       <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-1 pr-2 font-medium">Código</th><th class="pb-1 pr-2 font-medium">Produto</th><th class="pb-1 pr-2 font-medium">Qtd</th><th class="pb-1 pr-2 font-medium">Valor</th><th class="pb-1 font-medium">Desc. %</th><th></th></tr></thead>
         <tbody id="ped-itens-corpo">${itens}</tbody></table></div>
-      ${itensSoLeitura ? '<p class="text-xs text-slate-400">Pedido atendido ou entregue: os itens não podem ser alterados.</p>'
+      ${itensSoLeitura ? (temNota ? '' : '<p class="text-xs text-slate-400">Pedido atendido ou entregue: os itens não podem ser alterados.</p>')
         : '<div><button type="button" id="ped-add-prod" class="glass rounded-xl min-h-11 px-4 text-xs">+ Adicionar produto</button><div id="ped-prod-area" hidden><label class="block text-xs text-slate-400">Buscar produto<br><input id="ped-prod-busca" class="inp" placeholder="Nome ou código" autocomplete="off"></label><div id="ped-prod-resultados" class="max-h-48 overflow-y-auto"></div></div></div>'}
       <p id="ped-modal-erro" class="text-sm text-brand-red" role="alert"></p>
       <button id="ped-modal-salvar" class="bg-brand-blue text-white min-h-11 rounded-xl px-5 disabled:opacity-50">Salvar no Bling</button>
@@ -342,7 +344,7 @@ function abrirEdicaoPedido(num) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   };
-  $('ped-data').focus();
+  $(temNota ? 'ped-obs' : 'ped-data').focus();
 }
 function fecharEdicaoPedido() {
   if (pedModalSalvando) return;
