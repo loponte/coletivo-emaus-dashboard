@@ -114,9 +114,9 @@ HTML,
   <?php shell_drawer($me, 'Painel'); ?>
 
   <!-- modal add/editar -->
-  <div id="modal" class="fixed inset-0 z-50 hidden grid place-items-center px-4">
+  <div id="modal" class="fixed inset-0 z-50 hidden grid place-items-center px-4 py-6">
     <div id="modal-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="lg-strong relative rounded-2xl w-full max-w-md p-6 space-y-4">
+    <div class="lg-strong relative rounded-2xl w-full max-w-md max-h-[calc(100dvh-3rem)] overflow-y-auto p-5 sm:p-6 space-y-4">
       <h3 id="modal-title" class="font-display text-lg font-bold text-white">Adicionar usuário</h3>
       <input type="hidden" id="u-id" />
       <label class="block"><span class="text-xs font-semibold text-slate-400">E-mail</span><input id="u-email" type="email" class="inp mt-1" placeholder="pessoa@exemplo.com" /></label>

@@ -194,6 +194,94 @@ input::placeholder, textarea::placeholder { color: #9aa0ba !important; }
   .sm\:px-8 { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
 }
 
+/* ===== Plano 283 (T5) — acabamento do tema CLARO, paridade com o escuro =====
+   O escuro (html.dark, abaixo) tem degradê no botão roxo e no item ativo do menu; o claro
+   era chapado. Tudo aqui é `html:not(.dark)` — nenhuma regra alcança o escuro — e nada
+   mira `aside`, `[role=dialog]` nem `#drawer-panel` (o plano 281 mostrou o estrago de um
+   seletor amplo em cima da ficha do Financeiro). */
+html:not(.dark) {
+  --card-shadow: 0 1px 2px rgba(20,18,43,.06), 0 10px 28px -16px rgba(20,18,43,.24);
+  --card-shadow-hover: 0 2px 4px rgba(20,18,43,.07), 0 16px 34px -16px rgba(20,18,43,.30);
+  --card-border: rgba(20,18,43,.11);
+  --grad-brand: linear-gradient(135deg, #6d5de0 0%, #4a36c9 100%);   /* branco: 4,9:1 no canto claro */
+}
+/* borda do card um tom mais firme: a .09 sumia sobre o canvas lavanda em tela de celular */
+html:not(.dark) .card, html:not(.dark) .glass, html:not(.dark) .lg { border-color: var(--card-border); }
+
+/* Botão/chip roxo sólido — mesmo papel do degradê do escuro, com a sombra colorida que
+   dá o "relevo" que o escuro tira do brilho. Cobre o estático, o /90 e o hover que pinta. */
+html:not(.dark) .bg-brand-blue, html:not(.dark) .bg-brand-blue\/90,
+html:not(.dark) .hover\:bg-brand-blue:hover, html:not(.dark) .hover\:bg-brand-blue\/90:hover {
+  background-image: var(--grad-brand) !important;
+}
+html:not(.dark) button.bg-brand-blue, html:not(.dark) a.bg-brand-blue, html:not(.dark) button.bg-brand-blue\/90 {
+  box-shadow: 0 1px 2px rgba(20,18,43,.14), 0 6px 14px -6px rgba(91,75,224,.55);
+}
+@media (hover: hover) {
+  html:not(.dark) button.bg-brand-blue:not(:disabled):hover, html:not(.dark) a.bg-brand-blue:hover {
+    filter: brightness(1.07);
+    box-shadow: 0 2px 4px rgba(20,18,43,.14), 0 10px 20px -8px rgba(91,75,224,.60);
+  }
+}
+
+/* item ativo do menu: degradê que esmaece para a direita + filete de marca à esquerda */
+html:not(.dark) .nav-link.active {
+  background: linear-gradient(90deg, rgba(91,75,224,.16), rgba(91,75,224,.03));
+  box-shadow: inset 3px 0 0 #5b4be0;
+}
+
+/* elevação no hover: só sombra (o translateY saiu no plano 154 — em fundo claro lê como
+   tremida). Só em dispositivo com mouse: no toque o hover gruda. */
+@media (hover: hover) {
+  html:not(.dark) .card { transition: box-shadow .18s ease, border-color .18s ease; }
+  html:not(.dark) .card:hover { box-shadow: var(--card-shadow-hover); border-color: rgba(91,75,224,.20); }
+  html:not(.dark) .glass:hover { box-shadow: var(--card-shadow-hover); }
+}
+
+/* título de seção (os "1 · Visão geral…" do Orgânico/Anúncios/Loja e o h2 de card):
+   filete curto em degradê de marca embaixo — o "highlight" da marca em versão de painel.
+   background-image não mexe em flex nem em filho; fora de diálogo/drawer por garantia. */
+html:not(.dark) :is(.card h2.font-display, h2.font-display.text-lg):not(:is([role="dialog"], #drawer) *) {
+  background: linear-gradient(90deg, #5b4be0, #a78bfa) no-repeat left bottom / 28px 2px;
+  padding-bottom: 6px;
+}
+
+/* transições de hover/focus 150-200ms. Só em quem NÃO declara transição própria (o
+   `transition-*` do Tailwind e o transform do heat-cell continuam mandando). */
+html:not(.dark) :is(button, a, select, .inp, .nav-link, .saved-item):not([class*="transition"]):not(.heat-cell) {
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .18s ease, filter .18s ease;
+}
+html:not(.dark) input:not([type=checkbox]):not([type=radio]):focus,
+html:not(.dark) textarea:focus, html:not(.dark) select:focus, html:not(.dark) .inp:focus {
+  border-color: #5b4be0 !important; box-shadow: 0 0 0 3px rgba(91,75,224,.16);
+}
+
+/* ===== Plano 283 (T6) — alvo de toque ≥ 44px abaixo do desktop (<1024, sem sidebar) =====
+   Vale para os DOIS temas (é tamanho, não cor). Lista fechada de propósito: um
+   `button { min-height }` genérico deformaria interruptores e células densas. Os que
+   nascem no JS dos arquivos do plano 282 (app-gestao.js etc.) são corrigidos AQUI, por
+   classe, sem tocar no markup. O !important é o mesmo motivo do bloco "Retinte": o
+   Tailwind do Play CDN injeta o <style> DEPOIS deste arquivo e o `min-h-8` do markup
+   venceria por ordem. */
+@media (max-width: 1023.98px) {
+  #logout-btn { min-height: 44px !important; min-width: 44px !important; justify-content: center; }
+  .cli-letra, .cont-letra { min-width: 44px !important; min-height: 44px !important; justify-content: center; }
+  .cli-ficha, .cont-ficha, [id^="cham-btn-"],
+  .pf-btn, .cli-btn, .pan-aba, .prod-filter-btn, .cli-vend, .cont-vend, .cham-fil,
+  .cli-page, .ped-page, .fin-page, .cont-page,
+  #ped-clear, #export-pedidos, #export-clientes, #prod-recarregar, #meta-mes-salvar,
+  #prod-busca, #prod-per, #ped-per, #cli-per, #meta-mes-in,
+  [id^="pf-"]:is(input, select) { min-height: 44px !important; }
+  .cli-page, .ped-page, .fin-page, .cont-page { min-width: 44px !important; }
+  .prio-btn, .brand-btn, .modelo-btn, #btn-fit, .img-pick, #btn-new-m, #btn-save-m, #btn-pdf-m { min-height: 44px !important; }
+  #btn-add, #user-rows .edit, #user-rows .del { min-height: 44px !important; min-width: 44px !important; }
+  details > summary { min-height: 44px !important; }
+  /* botão de ícone 24px dentro de linha de tabela: aumentar o box empurraria a linha;
+     a área de toque cresce por um pseudo-elemento invisível (10px para cada lado: 24 → 44). */
+  .gtraf-exp { position: relative; }
+  .gtraf-exp::after { content: ""; position: absolute; inset: -10px; }
+}
+
 @media (max-width: 640px) {
   .glass:hover { box-shadow: var(--card-shadow); }   /* no toque, hover gruda: não anima */
 }
