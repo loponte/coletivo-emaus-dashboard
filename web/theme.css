@@ -256,6 +256,32 @@ html:not(.dark) textarea:focus, html:not(.dark) select:focus, html:not(.dark) .i
   border-color: #5b4be0 !important; box-shadow: 0 0 0 3px rgba(91,75,224,.16);
 }
 
+/* ===== Plano 283 (T6) — alvo de toque ≥ 44px abaixo do desktop (<1024, sem sidebar) =====
+   Vale para os DOIS temas (é tamanho, não cor). Lista fechada de propósito: um
+   `button { min-height }` genérico deformaria interruptores e células densas. Os que
+   nascem no JS dos arquivos do plano 282 (app-gestao.js etc.) são corrigidos AQUI, por
+   classe, sem tocar no markup. O !important é o mesmo motivo do bloco "Retinte": o
+   Tailwind do Play CDN injeta o <style> DEPOIS deste arquivo e o `min-h-8` do markup
+   venceria por ordem. */
+@media (max-width: 1023.98px) {
+  #logout-btn { min-height: 44px !important; min-width: 44px !important; justify-content: center; }
+  .cli-letra, .cont-letra { min-width: 44px !important; min-height: 44px !important; justify-content: center; }
+  .cli-ficha, .cont-ficha, [id^="cham-btn-"],
+  .pf-btn, .cli-btn, .pan-aba, .prod-filter-btn, .cli-vend, .cont-vend, .cham-fil,
+  .cli-page, .ped-page, .fin-page, .cont-page,
+  #ped-clear, #export-pedidos, #export-clientes, #prod-recarregar, #meta-mes-salvar,
+  #prod-busca, #prod-per, #ped-per, #cli-per, #meta-mes-in,
+  [id^="pf-"]:is(input, select) { min-height: 44px !important; }
+  .cli-page, .ped-page, .fin-page, .cont-page { min-width: 44px !important; }
+  .prio-btn, .brand-btn, .modelo-btn, #btn-fit, .img-pick, #btn-new-m, #btn-save-m, #btn-pdf-m { min-height: 44px !important; }
+  #btn-add, #user-rows .edit, #user-rows .del { min-height: 44px !important; min-width: 44px !important; }
+  details > summary { min-height: 44px !important; }
+  /* botão de ícone 24px dentro de linha de tabela: aumentar o box empurraria a linha;
+     a área de toque cresce por um pseudo-elemento invisível (10px para cada lado: 24 → 44). */
+  .gtraf-exp { position: relative; }
+  .gtraf-exp::after { content: ""; position: absolute; inset: -10px; }
+}
+
 @media (max-width: 640px) {
   .glass:hover { box-shadow: var(--card-shadow); }   /* no toque, hover gruda: não anima */
 }

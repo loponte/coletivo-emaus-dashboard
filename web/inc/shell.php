@@ -81,7 +81,7 @@ function shell_header(array $me, array $o = []): void {
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
         <?php if ($o['marca_mobile']): ?>
-          <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="lg:hidden flex items-center gap-2 min-w-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
+          <a href="<?= h(default_page_for($me['role'])) ?>" title="Voltar ao início" class="lg:hidden flex items-center gap-2 min-w-0 min-h-11 focus:outline-none focus:ring-2 focus:ring-brand-blue/40">
             <img src="assets/emaus-icon-white.png" alt="Logo Coletivo Emaús" class="brand-logo w-7 h-7 object-contain shrink-0" />
             <div class="leading-tight min-w-0">
               <p class="font-display font-bold text-white text-sm leading-tight truncate">Emaús</p>
@@ -104,7 +104,7 @@ function shell_header(array $me, array $o = []): void {
           <?= $o['right'] ?>
           <div class="hidden sm:block"><?= user_chip($me) ?></div>
           <?php if ($o['sair']): ?>
-            <a href="api/logout.php" id="logout-btn" class="glass inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40" title="Encerrar sessão">
+            <a href="api/logout.php" id="logout-btn" class="glass inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 rounded-xl px-2.5 sm:px-3 py-2 text-sm text-slate-300 hover:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-red/40" title="Encerrar sessão">
               <i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden md:inline">Sair</span>
             </a>
           <?php endif; ?>
