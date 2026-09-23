@@ -51,6 +51,44 @@ const PAGES = [
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
+// Confirmações de ações que escrevem em serviços externos.
+function confirmarAcao({ titulo, texto, continuar = 'Continuar', cancelar = 'Cancelar', perigo = false }) {
+  return new Promise((resolve) => {
+    const retorno = document.activeElement;
+    const box = document.createElement('div');
+    box.className = 'fixed inset-0 z-[60] grid place-items-center px-4 py-6';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'confirmar-acao-titulo');
+    box.setAttribute('aria-describedby', 'confirmar-acao-texto');
+    box.innerHTML = `<div data-confirmar-fundo class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
+      <div class="relative lg-strong rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4">
+        <h3 id="confirmar-acao-titulo" class="text-base font-semibold text-white">${esc(titulo)}</h3>
+        <p id="confirmar-acao-texto" class="text-sm text-slate-300 leading-relaxed">${esc(texto)}</p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" data-confirmar-cancelar class="glass rounded-xl min-h-11 px-4">${esc(cancelar)}</button>
+          <button type="button" data-confirmar-continuar class="${perigo ? 'bg-brand-red' : 'bg-brand-blue'} text-white rounded-xl min-h-11 px-4">${esc(continuar)}</button>
+        </div>
+      </div>`;
+    const terminar = (valor) => { box.remove(); document.removeEventListener('keydown', tecla, true);
+      if (retorno && retorno.focus) retorno.focus(); resolve(valor); };
+    const tecla = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); terminar(false); return; }
+      if (e.key !== 'Tab') return;
+      const botoes = [...box.querySelectorAll('button:not(:disabled)')];
+      const primeiro = botoes[0], ultimo = botoes.at(-1);
+      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+    };
+    box.addEventListener('click', (e) => { e.stopPropagation();
+      if (e.target.hasAttribute('data-confirmar-fundo')) terminar(false);
+      else if (e.target.closest('[data-confirmar-cancelar]')) terminar(false);
+      else if (e.target.closest('[data-confirmar-continuar]')) terminar(true);
+    });
+    document.body.appendChild(box); document.addEventListener('keydown', tecla, true);
+    box.querySelector('[data-confirmar-cancelar]').focus();
+  });
+}
+window.confirmarAcao = confirmarAcao;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const nf = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR').format(Math.round(n)));
 const compact = (n) => (n == null ? '—' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(n));

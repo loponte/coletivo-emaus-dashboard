@@ -150,7 +150,7 @@ function chipsContatoHtml(status, clienteId) {
 }
 
 /* Plano 238 — "desfazer" um "já chamou" clicado errado. Confirmação por CLIQUE DUPLO
-   intencional (alert()/confirm() nativos são proibidos no projeto): 1º clique arma o
+   intencional (diálogos nativos são proibidos no projeto): 1º clique arma o
    botão ("confirmar?"), 2º clique dispara o POST. Desarma sozinho depois de 4s (evita
    um clique tardio, dias depois, disparar a remoção sem querer). `vendedorUid`: omitido
    quando o alvo é o PRÓPRIO contato do logado (o backend usa a sessão nesse caso); só
@@ -288,7 +288,7 @@ function abreEdicaoFicha(c, tela) {
     e.preventDefault();
     const body = { action: 'editar_cliente', cliente_id: c.cliente_id, nome: $('fe-nome').value.trim(), telefone: $('fe-telefone').value.trim(),
                    email: $('fe-email').value.trim(), cpf: $('fe-cpf').value.trim(), csrf: window.__CSRF };
-    if (!confirm(`Salvar as alterações de “${body.nome}” no Bling?`)) return;
+    if (!await confirmarAcao({ titulo: 'Salvar cliente no Bling?', texto: `Salva as alterações de “${body.nome}” no cadastro do Bling.` })) return;
     const erro = $('fe-erro'); erro.textContent = '';
     try {
       const r = await fetch('api/pedido_acoes.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -303,7 +303,7 @@ function abreEdicaoFicha(c, tela) {
 }
 
 /* Abre a ficha do cliente `id` num modal (fecha com ✕, clique no fundo ou Esc —
-   nunca alert()/confirm()). Chamada pelo ícone da tabela (Passo 4) e, nos
+   nunca diálogos nativos). Chamada pelo ícone da tabela (Passo 4) e, nos
    próximos planos, pelas abas de Sugestões/Leads. */
 async function abreFichaCliente(id, tela) {
   const cid = Number(id);
@@ -1540,11 +1540,14 @@ function opcoesSituacao() {
   const lista = BLING_SITUACOES || [];
   return '<option value="">Situação…</option>' + lista.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
 }
-const ACAO_BLING_PERGUNTA = { nfe: 'Gerar NF-e para o pedido %s no Bling?', nfce: 'Gerar NFC-e para o pedido %s no Bling?',
-  estornar_estoque: 'Estornar o estoque do pedido %s? Os itens voltam para o estoque no Bling.', situacao: 'Mudar a situação do pedido %s para “%t”?',
-  // Plano 275 — ações da Loja Integrada no pedido do site (mesmo listener, mesma barra [data-ped-acoes])
-  li_situacao: 'Mudar a situação do pedido %s na Loja Integrada para “%t”? A Loja Integrada pode avisar o cliente por e-mail.',
-  li_rastreio: 'Salvar o rastreio “%t” no pedido %s da Loja Integrada?' };
+const ACAO_BLING_PERGUNTA = {
+  nfe: { titulo: 'Emitir NF-e?', texto: 'Emite a nota fiscal eletrônica (NF-e) do pedido %s no Bling e manda para a SEFAZ. Use em venda com entrega ou para CNPJ. Depois de emitida, o pedido não pode mais ser editado por aqui, e cancelar a nota só pelo Bling.', perigo: true },
+  nfce: { titulo: 'Emitir NFC-e?', texto: 'Emite a nota do consumidor (NFC-e), a nota de balcão da loja física, para o pedido %s. Depois de emitida, o pedido não pode mais ser editado por aqui, e cancelar a nota só pelo Bling.', perigo: true },
+  estornar_estoque: { titulo: 'Estornar estoque?', texto: 'Devolve ao estoque do Bling as peças do pedido %s. Use em troca, devolução ou cancelamento. Se o estoque já foi estornado antes, não repita.', perigo: true },
+  situacao: { titulo: 'Mudar situação no Bling?', texto: 'Muda a situação do pedido %s no Bling para “%t”. Dependendo da configuração do Bling, isso pode lançar ou devolver estoque e contas.' },
+  li_situacao: { titulo: 'Mudar situação na Loja Integrada?', texto: 'Muda a situação do pedido %s na Loja Integrada para “%t”. A Loja Integrada pode mandar e-mail para o cliente avisando.' },
+  li_rastreio: { titulo: 'Salvar rastreio na Loja Integrada?', texto: 'Salva o código de rastreio “%t” no pedido %s da Loja Integrada. O cliente passa a ver esse código no acompanhamento do pedido.' },
+};
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-ped-acao]');
   if (!b) return;
@@ -1569,7 +1572,9 @@ document.addEventListener('click', async (e) => {
     body.envio_id = Number(barra.dataset.envioId || 0); body.objeto = inp.value.trim(); rotuloSit = body.objeto;
   }
   const rotuloServico = acao.startsWith('li_') ? 'Loja Integrada' : 'Bling';
-  if (!confirm(ACAO_BLING_PERGUNTA[acao].replace('%s', numero).replace('%t', rotuloSit))) return;
+  const pergunta = ACAO_BLING_PERGUNTA[acao];
+  if (!pergunta) return;
+  if (!await confirmarAcao({ titulo: pergunta.titulo, texto: pergunta.texto.replace('%s', numero).replace('%t', rotuloSit), perigo: !!pergunta.perigo })) return;
   barra.querySelectorAll('button,select').forEach((x) => { x.disabled = true; });
   msg.textContent = `Enviando à ${rotuloServico}…`;
   try {
