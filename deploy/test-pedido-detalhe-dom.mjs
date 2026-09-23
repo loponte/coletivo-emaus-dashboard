@@ -26,7 +26,7 @@ function contexto(verReceita, podeAcoes = true) {
     brl: (n) => (n == null ? '—' : 'R$ ' + Number(n).toFixed(2).replace('.', ',')),
     nf: (n) => (n == null ? '—' : String(Math.round(n))),
     dmy: (iso) => { if (!iso) return '—'; const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso; },
-    $: () => null,
+    $: () => null, setTimeout, clearTimeout,
   };
   ctx.window = ctx;
   vm.createContext(ctx);
@@ -119,12 +119,89 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   dB.nota = null;
   assert.doesNotMatch(c.pedidoEditarBtnHtml(pB), /disabled title=/);   // `disabled:opacity-50` é classe Tailwind, não o atributo
   assert.match(c.pedidoEditarBtnHtml({ numero: 'B1', origem: 'bling' }), /disabled title="Aguardando/);
+  c.__PED_DET.set('B1', 'erro');
+  assert.match(c.pedidoEditarBtnHtml({ numero: 'B1', origem: 'bling' }), /Detalhe ao vivo indisponível — tente reabrir/);
+  dB.situacao = { nome: 'Cancelado', cancelado: true };
+  assert.match(c.pedidoEditarBtnHtml(pB), /Pedido cancelado não pode ser editado/);
+  dB.situacao = { nome: 'Atendido', cancelado: false };
   // Plano 278: pedido do site sem ficha NÃO sai mais vazio — sai travado "Aguardando".
   assert.match(c.pedidoEditarBtnHtml({ numero: '1', origem: 'seed' }), /disabled title="Aguardando/);
   // sem papel de ação continua vazio nos dois canais
   const cSem = contexto(true, false);
   assert.equal(cSem.pedidoEditarBtnHtml(pB), '');
   assert.equal(cSem.pedidoEditarBtnHtml({ numero: '65105', origem: 'li' }), '');
+}
+
+// Plano 282: erro de ficha vira nova tentativa ao reabrir a linha.
+{
+  const c = contexto(true); let chamadas = 0;
+  c.fetch = async () => { chamadas++; return { status: 200, json: async () => ({ ok: true, detalhe: { canal: 'bling', numero: 'B65070' } }) }; };
+  c.__PED_DET.set('B65070', 'erro');
+  c.carregarDetalhe({ numero: 'B65070', origem: 'bling' });
+  assert.equal(chamadas, 0, 'erro em cache não repete GET durante redraw');
+  c.pedidoDetalheTentarNovamente('B65070');
+  c.carregarDetalhe({ numero: 'B65070', origem: 'bling' });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(chamadas, 1, 'reabrir erro faz novo GET');
+  assert.equal(c.__PED_DET.get('B65070').numero, 'B65070', 'novo GET substitui erro');
+}
+
+// Mini-DOM do modal: exercita abertura, escolha na busca e remoção sem depender de navegador.
+{
+  const c = contexto(true), els = new Map(), rows = [];
+  const fake = (id, value = '') => ({ id, value, disabled: false, hidden: true, innerHTML: '', textContent: '',
+    focus() {}, addEventListener() {}, querySelectorAll() { return []; } });
+  for (const id of ['ped-modal-fechar','ped-modal-bg','ped-modal-form','ped-prod-busca','ped-prod-area','ped-modal-erro',
+    'ped-data','ped-prevista','ped-vendedor','ped-desconto','ped-outras','ped-obs','ped-obs-int','ped-rastreio','ped-modal-salvar']) els.set(id, fake(id));
+  const tbody = fake('ped-itens-corpo');
+  tbody.insertAdjacentHTML = (_, html) => {
+    const k = Number(html.match(/data-ped-item="(\d+)"/)[1]);
+    const row = { dataset: { pedItem: String(k) }, remove() { rows.splice(rows.indexOf(row), 1); } }; rows.push(row);
+    for (const [field, value] of [['qtd','1'],['valor','15.00'],['desc','0']]) els.set(`ped-it-${field}-${k}`, fake('', value));
+  };
+  els.set('ped-itens-corpo', tbody);
+  const results = fake('ped-prod-resultados');
+  const opcao = { dataset: { pedProd: '0' }, onclick: null };
+  results.querySelectorAll = (sel) => sel === '[data-ped-prod]' ? [opcao] : [];
+  els.set('ped-prod-resultados', results);
+  let box;
+  c.document = { activeElement: fake('retorno'), body: { appendChild(b) { box = b; } },
+    getElementById: (id) => id === 'ped-modal' ? box : els.get(id),
+    querySelectorAll: (sel) => sel === '#ped-modal [data-ped-item]' ? rows : [],
+    createElement: () => ({ setAttribute() {}, addEventListener(type, fn) { this[type] = fn; },
+      querySelectorAll: (sel) => sel === '[data-ped-item]' ? rows : [], remove() { box = null; } }) };
+  c.$ = c.document.getElementById;
+  c.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, fonte: 'bling', produtos: [
+    { id: 44, sku: 'NOVO', nome: 'Produto Novo', preco: 15 },
+  ] }) });
+  const d = { canal: 'bling', numero: 'B65070', situacao: { nome: 'Em aberto', cancelado: false }, nota: null,
+    envio: { tem_volume: false }, itens: [{ sku: 'ABC', nome: 'Camiseta', produto_id: 31, qtd: 1, unitario: 94.82 }] };
+  c.__PED_DET.set('B65070', d);
+  c.abrirEdicaoPedido('B65070');
+  assert.match(box.innerHTML, /\+ Adicionar produto/);
+  assert.match(box.innerHTML, /Este pedido não tem volume de transporte no Bling/);
+  assert.match(box.innerHTML, /id="ped-rastreio"[^>]*disabled/);
+  rows.push({ dataset: { pedItem: '0' }, remove() { rows.shift(); } });
+  for (const [field, value] of [['qtd','1'],['valor','94.82'],['desc','0']]) els.set(`ped-it-${field}-0`, fake('', value));
+  await c.pedBuscarProdutos('nov');
+  const opt = results.querySelectorAll('[data-ped-prod]')[0];
+  // O HTML de resultados instala o handler na opção devolvida pelo mini-DOM.
+  assert.equal(typeof opt.onclick, 'function'); opt.onclick();
+  assert.equal(rows.length, 2, 'produto novo entra no modal');
+  const lidos = c.pedItensDoFormulario();
+  assert.equal(lidos[1].produto_id, 44); assert.equal(lidos[1].codigo, 'NOVO');
+  const remover = { closest: (sel) => sel === '[data-ped-remover]' ? remover : rows[0] };
+  box.click({ target: remover });
+  assert.equal(rows.length, 1, 'remove a linha antiga');
+  box.click({ target: remover });
+  assert.match(els.get('ped-modal-erro').textContent, /pelo menos um item/, 'não remove o último');
+  c.fecharEdicaoPedido();
+
+  d.situacao.nome = 'Atendido'; d.envio.tem_volume = true; d.envio.rastreio = 'AA1BR';
+  c.abrirEdicaoPedido('B65070');
+  assert.doesNotMatch(box.innerHTML, /\+ Adicionar produto/, 'atendido não pode adicionar');
+  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'atendido não pode remover');
+  assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'com volume o rastreio é editável');
 }
 
 // 7 — Plano 278: pedido do SITE editável pela cópia no Bling

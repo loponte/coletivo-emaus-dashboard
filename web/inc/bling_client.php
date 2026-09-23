@@ -284,6 +284,15 @@ function bling_pedido_atualizar(int $id, array $mud): array {
   $atual = bling_pedido_detalhe($id);
   if ($atual === null) return ['status' => bling_ultimo_status(), 'data' => null, 'erro' => 'Não consegui ler o pedido no Bling (HTTP ' . bling_ultimo_status() . ').'];
   if (!empty($atual['notaFiscal']['id'])) return ['status' => 400, 'data' => null, 'erro' => 'Pedido com nota fiscal: edite no Bling.', 'recusado' => true];
+  $situacao = _bling_situacao_nome($atual['situacao'] ?? null) ?? '';
+  if (_bling_situacao_cancelada($atual['situacao'] ?? null)) return ['status' => 400, 'data' => null, 'erro' => 'Pedido cancelado não pode ser editado.', 'recusado' => true];
+  if (isset($mud['itens']) && preg_match('/atendid|entregu/i', $situacao))
+    return ['status' => 400, 'data' => null, 'erro' => 'Itens de pedido atendido ou entregue não podem ser editados.', 'recusado' => true];
+  if (array_key_exists('rastreamento', $mud)) {
+    $vol = $atual['transporte']['volumes'][0] ?? null;
+    if (!is_array($vol) || trim((string)($vol['servico'] ?? '')) === '')
+      return ['status' => 400, 'data' => null, 'erro' => 'Este pedido não tem volume de transporte com serviço no Bling.', 'recusado' => true];
+  }
   $body = $atual;
   foreach (['id', 'numero', 'total', 'totalProdutos'] as $k) unset($body[$k]);
   foreach (['data' => 'data', 'dataSaida' => 'dataSaida', 'dataPrevista' => 'dataPrevista', 'observacoes' => 'observacoes',
@@ -293,6 +302,7 @@ function bling_pedido_atualizar(int $id, array $mud): array {
   if (array_key_exists('outras_despesas', $mud)) $body['outrasDespesas'] = round((float)$mud['outras_despesas'], 2);
   if (array_key_exists('desconto', $mud)) $body['desconto'] = ['valor' => round((float)$mud['desconto'], 2), 'unidade' => 'REAL'];
   if (array_key_exists('vendedor_id', $mud)) $body['vendedor'] = ['id' => (int)$mud['vendedor_id']];
+  if (array_key_exists('rastreamento', $mud)) $body['transporte']['volumes'][0]['codigoRastreamento'] = $mud['rastreamento'];
   if (is_array($mud['itens'] ?? null)) {
     $itens = [];
     foreach ($mud['itens'] as $it) {

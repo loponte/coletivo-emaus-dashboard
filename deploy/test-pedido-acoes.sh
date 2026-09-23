@@ -74,12 +74,13 @@ CREATE TABLE pedido_itens(id INTEGER PRIMARY KEY AUTOINCREMENT,pedido_numero TEX
  nome_produto TEXT,quantidade REAL,preco_venda REAL,preco_subtotal REAL,produto_id INTEGER);
 INSERT INTO clientes(id,nome,email,telefone,origem) VALUES (900000777,'Maria Venda','maria@x.com','11999990000','bling'),(42,'Cliente Site',NULL,NULL,'seed');
 INSERT INTO pedidos(numero,cliente_id,data_criacao,situacao,valor_total,origem) VALUES ('B64999',900000777,'2026-08-28','Em aberto',94.82,'bling'),('B64000',900000777,'2026-08-01','Em aberto',10,'bling'),
- ('B64998',900000777,'2026-08-02','Em aberto',50,'bling'),('72156',42,'2026-09-09','Pedido Pago',199.15,'seed'),('72157',42,'2026-09-08','Pedido Pago',10,'seed'),
+ ('B64998',900000777,'2026-08-02','Em aberto',50,'bling'),('B64004',900000777,'2026-08-03','Cancelado',50,'bling'),('72156',42,'2026-09-09','Pedido Pago',199.15,'seed'),('72157',42,'2026-09-08','Pedido Pago',10,'seed'),
  -- Plano 278: pedidos do SITE (cliente 42, id < 900000000). 65105 tem cópia no Bling falso; 65106 não tem.
  ('65105',42,'2026-09-10','Pedido Pago',179.80,'li'),('65106',42,'2026-09-10','Pedido Pago',50,'webhook');
 SQL
 PAINEL_CONFIG="$W/painel-config.php" php -r 'require $argv[1]; db(); require $argv[2]; _migrar_banco(clientes_db());' "$WEB/inc/bootstrap.php" "$WEB/inc/clientes_db.php"
-sqlite3 "$W/clientes.sqlite" "UPDATE pedidos SET bling_id=8001 WHERE numero='B64999'; UPDATE pedidos SET bling_id=8002 WHERE numero='B64998'"   # B64000 fica SEM bling_id (linha magra)
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(44,'NOVO','Produto Novo','produto novo',15,'A','S')"
+sqlite3 "$W/clientes.sqlite" "UPDATE pedidos SET bling_id=8001 WHERE numero='B64999'; UPDATE pedidos SET bling_id=8002 WHERE numero='B64998'; UPDATE pedidos SET bling_id=8004 WHERE numero='B64004'"   # B64000 fica SEM bling_id (linha magra)
 sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES('vend@teste.local','Larissa','vendedor',1),('membro@teste.local','Membro','membro',1),('ficha@teste.local','Ficha','ficha',1)"
 mk_session(){ local now; now="$(date +%s)"; printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;csrf|s:7:"csrf272";' "$2" "$now" "$now" > "$1"; }
 mk_session "$W/sessions/sess_admin272" "$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE role='admin'")"
@@ -103,20 +104,20 @@ if($m==='GET'&&$path==='/pedidos/vendas'){
   $nl=$_GET['numerosLojas']??null; if(is_array($nl))$nl=(string)($nl[0]??'');
   if($nl!==null&&$nl!=='')out(['data'=>((string)$nl==='65105')?[['id'=>26999000001,'numero'=>65105,'situacao'=>['id'=>9]]]:[]]);
   $n=(int)($_GET['numero']??0);out(['data'=>$n===64000?[['id'=>8000,'numero'=>64000]]:[]]);}
-if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];if(!in_array($id,[8000,8001,8002,26999000001],true))out(['error'=>['description'=>'nao existe']],404);
-  $sit=is_file("$w/bling/sit-$id")?(int)file_get_contents("$w/bling/sit-$id"):($id===26999000001?9:6);
+if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];if(!in_array($id,[8000,8001,8002,8004,26999000001],true))out(['error'=>['description'=>'nao existe']],404);
+  $sit=is_file("$w/bling/sit-$id")?(int)file_get_contents("$w/bling/sit-$id"):($id===26999000001?9:($id===8004?12:6));
   // Plano 275: detalhe COMPLETO (parcelas, transporte, loja, observações) — 8002 tem nota emitida
   // Plano 278: 26999000001 é a CÓPIA no Bling do pedido 65105 do site (numeroLoja preenchido, sem nota)
-  $nums=[8000=>64000,8001=>64999,8002=>64998,26999000001=>65105];
+  $nums=[8000=>64000,8001=>64999,8002=>64998,8004=>64004,26999000001=>65105];
   out(['data'=>['id'=>$id,'numero'=>$nums[$id],'data'=>'2026-08-28','dataPrevista'=>'2026-09-05','contato'=>['id'=>777,'nome'=>'Maria Venda','numeroDocumento'=>'12345678901'],
-   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>[779387=>'Pago',9=>'Atendido'][$sit]??'Em aberto'],'vendedor'=>['id'=>15596476923],
+   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>[779387=>'Pago',9=>'Atendido',12=>'Cancelado'][$sit]??'Em aberto'],'vendedor'=>['id'=>15596476923],
    'total'=>94.82,'totalProdutos'=>94.82,'outrasDespesas'=>0,'desconto'=>['valor'=>0,'unidade'=>'REAL'],'observacoes'=>'','observacoesInternas'=>'',
    'parcelas'=>[['dataVencimento'=>'2026-08-28','valor'=>94.82,'formaPagamento'=>['id'=>1]]],'loja'=>['id'=>203136992],
    // Plano 276: só o 8002 (B64998) tem VOLUME com serviço/rastreio — é a evidência de envio
    // que faz `reparar_envio` gravar envio=1. Os outros ficam sem transportadora e sem frete
    // (contato SEM id, frete 0) = envio 0, exatamente o balcão medido no Bling real.
    'transporte'=>array_merge(['fretePorConta'=>1,'frete'=>0,'contato'=>['nome'=>'Maria Venda'],'etiqueta'=>['endereco'=>'Rua B','numero'=>'5','municipio'=>'Osasco','uf'=>'SP','cep'=>'06000000','bairro'=>'Centro']],
-     $id===8002?['volumes'=>[['servico'=>'SEDEX','codigoRastreamento'=>'AA1BR']]]:[]),
+     in_array($id,[8000,8002],true)?['volumes'=>[['id'=>123,'servico'=>'SEDEX','codigoRastreamento'=>'AA1BR']]]:[]),
    'numeroLoja'=>$id===26999000001?'65105':null,
    'notaFiscal'=>$id===8002?['id'=>555]:null]]);}
 if($m==='PUT'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){file_put_contents("$w/bling/put-pedido-{$x[1]}.json",file_get_contents('php://input'));out(null,204);}
@@ -183,6 +184,9 @@ check 'membro -> 403'            "$(post '{"action":"nfe","numero":"B64999","csr
 check 'csrf errado -> 403'       "$(post '{"action":"nfe","numero":"B64999","csrf":"x"}')" 403
 check 'ação desconhecida -> 400' "$(post '{"action":"clonar","numero":"B64999","csrf":"csrf272"}')" 400
 get "$BASE?ref=1" PAINELSID=vend272 >/dev/null; check 'ref lista situações'      "$(jv "$J" "d['situacoes'][1]['nome']")" Pago
+check 'busca de produtos do Cadastro aceita vendedor' "$(get "http://127.0.0.1:$PORT/api/cadastro.php?produtos=Novo" PAINELSID=vend272)" 200
+check 'busca traz produto do Bling' "$(jv "$J" "str(d['produtos'][0]['id'])+'|'+d['fonte']")" '44|bling'
+check 'busca de produtos do Cadastro barra membro' "$(get "http://127.0.0.1:$PORT/api/cadastro.php?produtos=ABC" PAINELSID=membro272)" 403
 
 echo "-- gerar NF-e pelo número (bling_id no espelho) + re-sync"
 check 'vendedor pode: 200'       "$(post '{"action":"nfe","numero":"B64999","csrf":"csrf272"}' PAINELSID=vend272)" 200
@@ -246,12 +250,14 @@ check 'midia: CPF mascarado'       "$(jv "$J" "d['detalhe']['cliente']['document
 check 'midia: cidade continua'     "$(jv "$J" "d['detalhe']['entrega']['cidade']")" Osasco
 check 'LI foi chamada UMA vez p/ o pedido (cache 60 s entre papéis)' "$(grep -c '^GET /pedido/72156$' "$W/li/log.txt")" 1
 check 'Bling -> 200'               "$(get "$CLI?detalhe_pedido=B64999")" 200
+check 'Bling sem volume: modal deve desabilitar rastreio' "$(jv "$J" "d['detalhe']['envio']['tem_volume']")" False
 check 'Bling: parcela com nome da forma' "$(jv "$J" "d['detalhe']['pagamento']['parcelas'][0]['forma']")" "C6 PIX"
 check 'Bling: vendedor'            "$(jv "$J" "d['detalhe']['vendedor']")" "Larissa Cardozo"
 check 'Bling: entrega da etiqueta' "$(jv "$J" "d['detalhe']['entrega']['cidade']")" Osasco
 check 'Bling: CPF mascarado'       "$(jv "$J" "d['detalhe']['cliente']['documento_mascarado']")" '***.456.789-**'
 check 'Bling: sem nota'            "$(jv "$J" "d['detalhe']['nota']")" None
 get "$CLI?detalhe_pedido=B64998" >/dev/null; check 'Bling com nota: nota.id' "$(jv "$J" "d['detalhe']['nota']['id']")" 555
+check 'Bling com volume: modal pode mostrar rastreio' "$(jv "$J" "d['detalhe']['envio']['tem_volume']")" True
 touch "$W/li/li-fora"
 check 'LI fora -> 200 com motivo'  "$(get "$CLI?detalhe_pedido=72157")" 200
 check 'motivo indisponivel'        "$(jv "$J" "d['motivo']")" indisponivel
@@ -303,6 +309,21 @@ check 'resposta re-sincroniza o pedido' "$(jv "$J" "d['pedido']['numero']")" B64
 check 'pedido com nota -> 400'     "$(post '{"action":"editar","numero":"B64998","observacoes":"x","csrf":"csrf272"}')" 400
 check 'mensagem manda editar no Bling' "$(jv "$J" "d['message']")" "Pedido com nota fiscal: edite no Bling."
 check 'nenhum PUT no pedido com nota' "$([ -f "$W/bling/put-pedido-8002.json" ] && echo sim || echo nao)" nao
+check 'rastreio invalido -> 400' "$(post '{"action":"editar","numero":"B64000","rastreamento":"<invalido>","csrf":"csrf272"}')" 400
+check 'sem volume -> 400' "$(post '{"action":"editar","numero":"B64999","rastreamento":"BR123","csrf":"csrf272"}')" 400
+check 'sem volume: nenhum PUT' "$([ -f "$W/bling/put-pedido-8001.json" ] && echo sim || echo nao)" nao
+check 'rastreio com volume -> 200' "$(post '{"action":"editar","numero":"B64000","rastreamento":"BR123456","csrf":"csrf272"}')" 200
+check 'PUT preserva servico do volume' "$(jv "$PP" "d['transporte']['volumes'][0]['servico']")" SEDEX
+check 'PUT leva codigoRastreamento' "$(jv "$PP" "d['transporte']['volumes'][0]['codigoRastreamento']")" BR123456
+check 'espelho guarda rastreio novo' "$(sqlite3 "$W/clientes.sqlite" "SELECT rastreamento FROM pedidos WHERE numero='B64000'")" BR123456
+check 'adicionar item -> 200' "$(post '{"action":"editar","numero":"B64000","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":1,"valor":"94,82","produto_id":31},{"codigo":"NOVO","descricao":"Produto Novo","quantidade":1,"valor":"15,00","produto_id":44}],"csrf":"csrf272"}')" 200
+check 'PUT inclui produto novo' "$(jv "$PP" "str(len(d['itens']))+'|'+str(d['itens'][1]['produto']['id'])")" '2|44'
+check 'remover item -> 200' "$(post '{"action":"editar","numero":"B64000","itens":[{"codigo":"NOVO","descricao":"Produto Novo","quantidade":1,"valor":"15,00","produto_id":44}],"csrf":"csrf272"}')" 200
+check 'PUT so item restante' "$(jv "$PP" "str(len(d['itens']))+'|'+d['itens'][0]['codigo']")" '1|NOVO'
+check 'cancelado trava edicao -> 400' "$(post '{"action":"editar","numero":"B64004","observacoes":"x","csrf":"csrf272"}')" 400
+check 'cancelado: nenhum PUT' "$([ -f "$W/bling/put-pedido-8004.json" ] && echo sim || echo nao)" nao
+check 'atendido trava itens -> 400' "$(post '{"action":"editar","numero":"65105","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":1,"valor":"1"}],"csrf":"csrf272"}')" 400
+check 'atendido: nenhum PUT antes da edicao simples' "$([ -f "$W/bling/put-pedido-26999000001.json" ] && echo sim || echo nao)" nao
 
 echo "-- Plano 278: pedido do SITE com as ações do Bling (na CÓPIA de lá)"
 CNT0="$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM pedidos")"

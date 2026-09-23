@@ -136,6 +136,11 @@ if (!array_key_exists($acao, $MAPA)) json_out(['ok' => false, 'message' => 'Aç�
 $numero = trim((string)($b['numero'] ?? ''));
 $blingId = (int)($b['bling_id'] ?? 0);
 $origemSite = false; $numeroLi = '';
+if ($blingId > 0 && preg_match('/^\d{1,12}$/', $numero)) {
+  $st = $pdo->prepare("SELECT origem FROM pedidos WHERE numero=?"); $st->execute([$numero]);
+  $origem = $st->fetchColumn(); $st->closeCursor();
+  if ($origem !== false && $origem !== 'bling') { $origemSite = true; $numeroLi = $numero; }
+}
 if ($blingId <= 0) {
   if (!preg_match('/^B?(\d{1,12})$/', $numero, $m)) json_out(['ok' => false, 'message' => 'Pedido inválido.'], 400);
   /* Procura a linha pelo número COMO VEIO (o site é "65105") e, se não houver, pelo número
@@ -147,9 +152,9 @@ if ($blingId <= 0) {
   };
   $numeroEspelho = $numero;
   $row = $achar($numeroEspelho);
-  if ($row === null) { $numeroEspelho = 'B' . (int)$m[1]; $row = $achar($numeroEspelho); }
+  if ($row === null) { $numeroEspelho = 'B' . $m[1]; $row = $achar($numeroEspelho); }
   $origemSite = ($row !== null && (string)$row['origem'] !== 'bling');
-  if ($origemSite) $numeroLi = (string)(int)$m[1];
+  if ($origemSite) $numeroLi = $m[1];
   $blingId = (int)($row['bling_id'] ?? 0);
   if ($blingId <= 0) {
     if ($origemSite) {
@@ -159,7 +164,7 @@ if ($blingId <= 0) {
       if ($blingId > 0) $pdo->prepare("UPDATE pedidos SET bling_id = COALESCE(bling_id, ?), updated_at = datetime('now') WHERE numero = ?")
                              ->execute([$blingId, $numeroEspelho]);
     } else {
-      $lista = bling_get('pedidos/vendas', ['numero' => (int)$m[1]]);
+      $lista = bling_get('pedidos/vendas', ['numero' => $m[1]]);
       $blingId = (int)($lista[0]['id'] ?? 0);
     }
   }
@@ -199,6 +204,12 @@ if ($acao === 'situacao') {
     $t = trim((string)$b[$k]);
     if (mb_strlen($t) > 2000) json_out(['ok' => false, 'message' => 'Observações com no máximo 2000 caracteres.', 'campo' => $k], 400);
     $mud[$k] = $t;
+  }
+  if (array_key_exists('rastreamento', $b)) {
+    $t = trim((string)$b['rastreamento']);
+    if ($t === '' || mb_strlen($t) > 60 || !preg_match('/^[A-Za-z0-9 .\-\/]+$/', $t))
+      json_out(['ok' => false, 'message' => 'Informe o código de rastreio (até 60 caracteres).', 'campo' => 'rastreamento'], 400);
+    $mud['rastreamento'] = $t;
   }
   if (array_key_exists('itens', $b)) {
     $itens = is_array($b['itens']) ? $b['itens'] : [];
@@ -243,8 +254,13 @@ if ($origemSite) {
   if ($d !== null) {
     try { clientes_db_upsert_bling_lote($pdo, [bling_resolver_vendedor($d)]); $espelho = true; }
     catch (Throwable $e) { audit('bling_pedido_acao_espelho_falhou', $email, substr($e->getMessage(), 0, 160)); }
-    $pedido = ['numero' => 'B' . (int)$d['numero'], 'situacao' => (string)($d['situacao']['valor'] ?? _bling_situacao_nome($d['situacao'] ?? null) ?? ''),
+    $pedido = ['numero' => 'B' . (string)$d['numero'], 'situacao' => (string)($d['situacao']['valor'] ?? _bling_situacao_nome($d['situacao'] ?? null) ?? ''),
                'cancelado' => _bling_situacao_cancelada($d['situacao'] ?? null)];
   }
+}
+if ($acao === 'editar' && isset($mud['rastreamento'])) {
+  $numeroEspelho = $origemSite ? $numeroLi : ($pedido['numero'] ?? $numero);
+  $pdo->prepare("UPDATE pedidos SET rastreamento=?, updated_at=datetime('now') WHERE numero=?")->execute([$mud['rastreamento'], $numeroEspelho]);
+  if ($pedido !== null) $pedido['rastreamento'] = $mud['rastreamento'];
 }
 json_out(['ok' => true, 'bling_id' => $blingId, 'nota' => $r['data'], 'pedido' => $pedido, 'espelho_atualizado' => $espelho]);

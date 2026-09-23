@@ -1352,7 +1352,9 @@ function drawClientesTable(estado) {
        === String(p.numero)) nunca batia: os itens de TODA venda OFF nunca abriam. A aba
        Sugestões/Leads sempre funcionou porque não faz este cast (ver ~linha 1966). */
     const num = tr.dataset.num;
-    CLI_PED_EXPANDED = (String(CLI_PED_EXPANDED) === String(num)) ? null : num;
+    const abrindo = String(CLI_PED_EXPANDED) !== String(num);
+    if (abrindo && window.pedidoDetalheTentarNovamente) window.pedidoDetalheTentarNovamente(num);
+    CLI_PED_EXPANDED = abrindo ? num : null;
     drawClientesTable();
   }));
   // bindSort chama onChange a cada clique — redireciona pra buscar no SERVIDOR
@@ -2294,7 +2296,9 @@ function drawContato() {
   el.querySelectorAll('tr.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();
     const num = tr.dataset.num;
-    CONT_PED_EXPANDED = (String(CONT_PED_EXPANDED) === String(num)) ? null : num;
+    const abrindo = String(CONT_PED_EXPANDED) !== String(num);
+    if (abrindo && window.pedidoDetalheTentarNovamente) window.pedidoDetalheTentarNovamente(num);
+    CONT_PED_EXPANDED = abrindo ? num : null;
     drawContato();
   }));
   bindSort($('cont-table'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
