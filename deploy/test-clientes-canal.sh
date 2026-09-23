@@ -180,6 +180,22 @@ check 'leads canal=off -> [204] (só pedido bling cancelado)' "$(ids_of "$J")" '
 J="$W/leads_todos.json"; get 'recorte=leads&grupo=todos&per=200' "$J"
 check 'leads sem canal -> [204, 207, 208]' "$(ids_of "$J")" '[204, 207, 208]'
 
+# Plano 282: numero de pedido e TEXTO; B maiusculo/minusculo e digitos sem B.
+sqlite3 "$W/clientes.sqlite" <<'SQL'
+INSERT INTO clientes (id,nome,email,tipo,origem) VALUES
+ (209,'Cliente Bling Busca',NULL,'PF','bling'),(210,'Cliente Site Busca',NULL,'PF','seed');
+INSERT INTO pedidos (numero,cliente_id,data_criacao,situacao,cancelado,valor_total,origem) VALUES
+ ('B65071',209,date('now')||'T10:00:00','Pago',0,100,'bling'),
+ ('B57152',209,date('now')||'T10:00:00','Pago',0,100,'bling'),
+ ('57152',210,date('now')||'T10:00:00','Pedido Pago',0,100,'api');
+SQL
+J="$W/busca-b.json"; get 'recorte=lista&canal=todos&busca=B65071' "$J"
+check 'busca B65071 acha pedido Bling' "$(ids_of "$J")" '[209]'
+J="$W/busca-b-min.json"; get 'recorte=lista&canal=todos&busca=b65071' "$J"
+check 'busca b65071 e canonica' "$(ids_of "$J")" '[209]'
+J="$W/busca-num.json"; get 'recorte=lista&canal=todos&busca=57152' "$J"
+check 'busca 57152 acha numero LI e B do Bling' "$(ids_of "$J")" '[209, 210]'
+
 if [ "$falhas" -gt 0 ]; then
   echo "test-clientes-canal: $falhas FALHA(S)"; exit 1
 fi

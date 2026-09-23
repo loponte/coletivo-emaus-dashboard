@@ -201,7 +201,14 @@ const CLIENTE_MISTO = {
   atacado: 0, pessoa_juridica: 0, max_pecas_pedido: 1,
 };
 function respostaPara(u) {
+  const busca = new URL(u, 'http://localhost/').searchParams.get('busca');
+  if (u.includes('pedidos_de=1001')) return { ok: true, pedidos: [
+    { numero: 'B65071', origem: 'bling', situacao: 'Pago', cancelado: 0, valor_total: 100 },
+    { numero: '57152', origem: 'api', situacao: 'Pedido Pago', cancelado: 0, valor_total: 100 },
+  ] };
   if (u.includes('recorte=lista')) {
+    if (busca) return { ok: true, rows: [{ ...CLIENTE_MISTO, cliente_id: 1001 }], total: 1,
+      totais: { receita: 200, pedidos: 2, clientes: 1, ticket: 100 }, range: { min: '2026-01-01', max: '2026-09-22' } };
     return {
       ok: true, rows: [CLIENTE_MISTO], total: 1,
       totais: { receita: 968.45, pedidos: 4, clientes: 1, ticket: 242.11 },
@@ -332,6 +339,13 @@ assert.ok(chamadasPedidos().length > antesPedidos, 'reabrir depois de trocar can
 assert.equal(canalDe(chamadasPedidos().at(-1)), 'todos');
 for (const num of ['B65265', '64076', '61111', '55416']) {
   assert.match(byId.get('cli-table').textContent, new RegExp(num), `deveria mostrar o pedido ${num} em Todos, unindo os dois canais`);
+}
+
+// Plano 282: autoabre o numero textual canonico, inclusive B minusculo e digitos.
+for (const [busca, esperado] of [['B65071', 'B65071'], ['b65071', 'B65071'], ['65071', 'B65071'], ['57152', '57152']]) {
+  vm.runInContext(`CLI_BUSCA = ${JSON.stringify(busca)}; CLI_PED_EXPANDED = null; CLI_EXPANDED = null; CLI_PEDIDOS_CACHE.clear(); fetchClientes()`, ctx);
+  await flush();
+  assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), esperado, `busca ${busca} deve abrir ${esperado}`);
 }
 
 console.log('test-clientes-canal-todos: TODOS OS CHECKS PASSARAM');

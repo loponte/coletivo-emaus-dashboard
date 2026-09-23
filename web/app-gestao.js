@@ -678,22 +678,19 @@ async function fetchClientes() {
   // Os limites reais do banco chegam no 1º fetch e viram o valor inicial do
   // Personalizado — sem eles o calendário abriria em branco.
   if (CLI_RANGE.min == null && j.range) { CLI_RANGE = j.range; desenhaCliPeriodo(); }
-  // Busca por número de pedido (reunião 2026-07-08): se o termo é só dígitos e
+  // Busca por número de pedido (reunião 2026-07-08): aceita B ou só dígitos; se
   // achou exatamente 1 cliente, abre ele direto e mira no pedido que bateu —
   // "buscar o número do pedido, o nome da pessoa, porque aí vai juntar".
-  if (/^\d+$/.test(CLI_BUSCA) && CLI_ROWS.length === 1) {
+  if (/^[Bb]?\d+$/.test(CLI_BUSCA) && CLI_ROWS.length === 1) {
     const cid = CLI_ROWS[0].cliente_id;
-    /* Plano 242 — STRING, não Number. Irmão do bug do Plano 241, noutro caminho: aqui
-       `numeroAlvo` virava número e `p.numero` chega do JSON como texto (a coluna é
-       `TEXT PRIMARY KEY`), então o `===` comparava tipos diferentes e era SEMPRE falso —
-       `CLI_PED_EXPANDED` nunca era setado e o pedido buscado nunca vinha destacado.
-       Falhava para TODO pedido, não só os "B..." do Bling: o guard `^\d+$` da linha acima
-       já barra os do Bling antes de chegar aqui, e mesmo os números puros da Loja
-       Integrada não batiam. A feature é da reunião de 08/07 e nunca funcionou. */
-    const numeroAlvo = CLI_BUSCA;
+    /* Número do pedido continua STRING: a coluna pedidos.numero é TEXT PRIMARY KEY.
+       O termo sem B também acha o pedido OFF com B, e o destaque usa o número real. */
+    const numeroAlvo = CLI_BUSCA.toUpperCase();
     CLI_EXPANDED = cid;
     fetchPedidosDeCliente(cid, CLI_CANAL).then((pedidos) => {
-      if (pedidos.some((p) => String(p.numero) === String(numeroAlvo))) CLI_PED_EXPANDED = numeroAlvo;
+      const achado = pedidos.find((p) => String(p.numero).toUpperCase() === numeroAlvo
+        || (/^\d+$/.test(numeroAlvo) && String(p.numero).toUpperCase() === 'B' + numeroAlvo));
+      if (achado) CLI_PED_EXPANDED = String(achado.numero);
       drawClientesTable();
     });
     fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
