@@ -145,10 +145,12 @@ function pedido_detalhe_site(string $numero, bool $verReceita): ?array {
     $det = pedido_detalhe_bling($bid, true);
     $d['bling'] = [
       'id' => $bid,
-      'numero' => $det !== null ? (string)$det['numero'] : 'B' . (int)($copia['numero'] ?? 0),
+      'numero' => $det !== null ? (string)$det['numero'] : 'B' . (string)($copia['numero'] ?? ''),
       'situacao' => $det !== null ? ($det['situacao']['nome'] ?? null) : _bling_situacao_nome($copia['situacao'] ?? null),
       'nota' => $det !== null ? $det['nota'] : null,
       'vendedor_id' => $det !== null ? ($det['vendedor_id'] ?? null) : null,
+      'tem_volume' => $det !== null ? ($det['envio']['tem_volume'] ?? false) : false,
+      'rastreio' => $det !== null ? ($det['envio']['rastreio'] ?? null) : null,
     ];
     $d['nota'] = $d['bling']['nota'];   // a NF de um pedido do site sai no Bling: é a nota da cópia
   }
@@ -196,7 +198,7 @@ function pedido_detalhe_bling(int $blingId, bool $verReceita): ?array {
   }
   $desc = is_array($p['desconto'] ?? null) ? $p['desconto'] : [];
   $d = [
-    'canal' => 'bling', 'numero' => 'B' . (int)$p['numero'], 'bling_id' => (int)($p['id'] ?? $blingId),
+    'canal' => 'bling', 'numero' => 'B' . (string)$p['numero'], 'bling_id' => (int)($p['id'] ?? $blingId),
     'situacao' => ['nome' => _bling_situacao_nome($p['situacao'] ?? null), 'codigo' => null, 'id' => isset($p['situacao']['id']) ? (int)$p['situacao']['id'] : null,
                    'cancelado' => _bling_situacao_cancelada($p['situacao'] ?? null)],
     'datas' => ['criacao' => _ped_str($p['data'] ?? null), 'saida' => _ped_str($p['dataSaida'] ?? null), 'prevista' => _ped_str($p['dataPrevista'] ?? null)],
@@ -206,7 +208,8 @@ function pedido_detalhe_bling(int $blingId, bool $verReceita): ?array {
                   'complemento' => _ped_str($et['complemento'] ?? null), 'bairro' => _ped_str($et['bairro'] ?? null), 'cidade' => _ped_str($et['municipio'] ?? null),
                   'uf' => _ped_str($et['uf'] ?? null), 'cep' => _ped_str($et['cep'] ?? null), 'referencia' => null],
     'envio' => ['forma' => _ped_str($vol['servico'] ?? null) ?? _ped_frete_por_conta($tr['fretePorConta'] ?? null), 'valor' => _ped_num($tr['frete'] ?? null),
-                'prazo' => null, 'rastreio' => _ped_str($vol['codigoRastreamento'] ?? null), 'link' => null, 'envio_id' => null],
+                'prazo' => null, 'rastreio' => _ped_str($vol['codigoRastreamento'] ?? null), 'tem_volume' => trim((string)($vol['servico'] ?? '')) !== '',
+                'link' => null, 'envio_id' => null],
     'pagamento' => ['forma' => $parcelas[0]['forma'] ?? null, 'tipo' => null, 'parcelamento' => count($parcelas) ?: null,
                     'parcelas' => $parcelas, 'pix' => false, 'boleto' => false],
     'itens' => $itens,

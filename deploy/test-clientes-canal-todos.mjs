@@ -35,9 +35,10 @@ class Ev {
     this.target = opts.target || null;
     this.key = opts.key;
     this._defaultPrevented = false;
+    this._stopped = false;
   }
   preventDefault() { this._defaultPrevented = true; }
-  stopPropagation() {}
+  stopPropagation() { this._stopped = true; }
 }
 
 // Mini-DOM: só o suficiente pro que web/app-gestao.js usa na aba Clientes (sem
@@ -83,6 +84,7 @@ class El {
   dispatchEvent(ev) {
     ev.target = ev.target || this;
     (this._listeners[ev.type] || []).slice().forEach((fn) => fn(ev));
+    if (!ev._stopped && this.parent) this.parent.dispatchEvent(ev);
     return !ev._defaultPrevented;
   }
   closest(sel) {
@@ -104,6 +106,7 @@ class El {
   set textContent(v) { this.children = [textNode(v)]; }
   set innerHTML(html) { this.children = parseChildren(html); this.children.forEach((c) => { c.parent = this; }); }
   appendChild(c) { c.parent = this; this.children.push(c); return c; }
+  remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; }
 }
 
 function textNode(s) { const t = new El(null); t._text = s; return t; }
@@ -201,7 +204,14 @@ const CLIENTE_MISTO = {
   atacado: 0, pessoa_juridica: 0, max_pecas_pedido: 1,
 };
 function respostaPara(u) {
+  const busca = new URL(u, 'http://localhost/').searchParams.get('busca');
+  if (u.includes('pedidos_de=1001')) return { ok: true, pedidos: [
+    { numero: 'B65071', origem: 'bling', situacao: 'Pago', cancelado: 0, valor_total: 100 },
+    { numero: '57152', origem: 'api', situacao: 'Pedido Pago', cancelado: 0, valor_total: 100 },
+  ] };
   if (u.includes('recorte=lista')) {
+    if (busca) return { ok: true, rows: [{ ...CLIENTE_MISTO, cliente_id: 1001 }], total: 1,
+      totais: { receita: 200, pedidos: 2, clientes: 1, ticket: 100 }, range: { min: '2026-01-01', max: '2026-09-22' } };
     return {
       ok: true, rows: [CLIENTE_MISTO], total: 1,
       totais: { receita: 968.45, pedidos: 4, clientes: 1, ticket: 242.11 },
@@ -245,6 +255,10 @@ ctx.window.__CSRF = 'x';
 ctx.window.__NAV = [];
 ctx.window.temPapel = (p) => p === 'admin';
 ctx.window.lucide = { createIcons() {} };
+let selectionText = '';
+ctx.window.getSelection = () => ({ toString: () => selectionText });
+const copied = [];
+ctx.navigator = { clipboard: { writeText: async (s) => { copied.push(s); } } };
 ctx.window.charts = {};
 ctx.charts = ctx.window.charts;
 
@@ -295,6 +309,8 @@ const click = (el) => el.dispatchEvent(new Ev('click'));
 await flush();
 assert.equal(ultimoCanal(), 'todos', 'carga inicial deveria mandar canal=todos');
 assert.match(byId.get('cli-legenda').textContent, /Todos os canais/, 'legenda inicial deveria falar em todos os canais');
+assert.match(byId.get('cli-legenda').textContent, /site \(Loja Integrada\), Bling e loja física juntos · ligue o Vendas OFF para ver somente vendas de balcão ou links de pagamento/,
+  'legenda deve explicar Todos e o filtro OFF');
 
 click(root.querySelector('.cli-canal'));
 await flush();
@@ -333,5 +349,63 @@ assert.equal(canalDe(chamadasPedidos().at(-1)), 'todos');
 for (const num of ['B65265', '64076', '61111', '55416']) {
   assert.match(byId.get('cli-table').textContent, new RegExp(num), `deveria mostrar o pedido ${num} em Todos, unindo os dois canais`);
 }
+
+// Plano 282: autoabre o numero textual canonico, inclusive B minusculo e digitos.
+for (const [busca, esperado] of [['B65071', 'B65071'], ['b65071', 'B65071'], ['65071', 'B65071'], ['57152', '57152']]) {
+  vm.runInContext(`CLI_BUSCA = ${JSON.stringify(busca)}; CLI_PED_EXPANDED = null; CLI_EXPANDED = null; CLI_PEDIDOS_CACHE.clear(); fetchClientes()`, ctx);
+  await flush();
+  assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), esperado, `busca ${busca} deve abrir ${esperado}`);
+}
+
+// T7: o número e o botão de cópia não alternam a linha; a célula fora deles alterna.
+vm.runInContext("CLI_PED_EXPANDED = null; CLI_EXPANDED = 1001; drawClientesTable()", ctx);
+assert.ok(root.querySelectorAll('[data-ped-copiar]').length >= 4, 'desktop e card mobile recebem o botão');
+assert.match(root.querySelector('.ped-row').textContent, /B65071/);
+let row = root.querySelector('.ped-row');
+const botaoCopiar = row.querySelector('[data-ped-copiar]');
+assert.equal(botaoCopiar.getAttribute('aria-label'), 'Copiar número do pedido');
+assert.ok(botaoCopiar.classList.contains('min-h-11') && botaoCopiar.classList.contains('min-w-11'), 'alvo de 44px');
+assert.equal(botaoCopiar.querySelector('[data-lucide]').getAttribute('data-lucide'), 'copy');
+click(row.querySelector('[data-ped-numero]')); await flush();
+assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), null, 'clique no texto preserva a linha');
+click(row.querySelector('[data-ped-copiar]')); await flush();
+assert.equal(copied.at(-1), 'B65071');
+assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), null, 'copiar não alterna a linha');
+assert.match(row.querySelector('[data-ped-feedback]').textContent, /Copiado/);
+const feedbackCopiar = row.querySelector('[data-ped-feedback]');
+click(root.querySelectorAll('.ped-row').at(-1).querySelector('[data-ped-copiar]')); await flush();
+assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), null, 'card mobile também não alterna');
+row = root.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), 'B65071', 'clique fora do número alterna');
+selectionText = 'B65071'; row = root.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+assert.equal(vm.runInContext('CLI_PED_EXPANDED', ctx), 'B65071', 'seleção por arraste não recolhe');
+selectionText = '';
+
+// Fallback sem Clipboard API: textarea temporário e execCommand.
+ctx.navigator.clipboard = null; let fallbackValor = null;
+const createElement = ctx.document.createElement;
+ctx.document.createElement = (tag) => { const e = createElement(tag); if (tag === 'textarea') e.select = () => { fallbackValor = e.value; }; return e; };
+ctx.document.execCommand = (cmd) => cmd === 'copy';
+click(root.querySelector('.ped-row').querySelector('[data-ped-copiar]')); await flush();
+assert.equal(fallbackValor, 'B65071', 'fallback copia o mesmo número');
+assert.match(root.querySelector('.ped-row').querySelector('[data-ped-feedback]').textContent, /Copiado/, 'fallback confirma sucesso');
+
+// Sugestões/Leads usam drawContato() e o mesmo HTML de pedidos.
+const contBody = new El('div'); contBody.setAttribute('id', 'cont-body'); body.appendChild(contBody);
+const contPager = new El('div'); contPager.setAttribute('id', 'cont-pager'); body.appendChild(contPager);
+registerIds(contBody); registerIds(contPager);
+vm.runInContext("CONT_ROWS = [{ ...CLI_ROWS[0], ultima_compra: '2026-09-21', total_pedidos: 2, total_gasto: 200 }]; CONT_TOTAL = 1; CONT_TAB = 'sugestoes'; CONT_LOADING = false; CONT_EXPANDED = 1001; CONT_PED_EXPANDED = null; drawContato()", ctx);
+row = contBody.querySelector('.ped-row');
+assert.ok(row, 'lista de contato mostra pedidos');
+click(row.querySelector('[data-ped-numero]')); await flush();
+assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), null, 'texto não alterna em Sugestões');
+click(row.querySelector('[data-ped-copiar]')); await flush();
+assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), null, 'botão não alterna em Sugestões');
+row = contBody.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), 'B65071', 'clique fora alterna em Sugestões');
+selectionText = 'B65071'; row = contBody.querySelector('.ped-row'); click(row.querySelector('td')); await flush();
+assert.equal(vm.runInContext('CONT_PED_EXPANDED', ctx), 'B65071', 'seleção não recolhe em Sugestões');
+await new Promise((r) => setTimeout(r, 1600));
+assert.equal(feedbackCopiar.textContent, '', 'feedback some depois de cerca de 1,5s');
 
 console.log('test-clientes-canal-todos: TODOS OS CHECKS PASSARAM');

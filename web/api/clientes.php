@@ -114,7 +114,7 @@ if ($detalhePedido !== '') {
   if ($row['origem'] === 'bling') {
     $bid = (int)($row['bling_id'] ?? 0);
     if ($bid <= 0 && preg_match('/^B?(\d+)$/', (string)$row['numero'], $m)) {   // linha magra antiga: resolve pela lista filtrada por número
-      $lista = bling_get('pedidos/vendas', ['numero' => (int)$m[1]]);
+      $lista = bling_get('pedidos/vendas', ['numero' => $m[1]]);
       $bid = (int)($lista[0]['id'] ?? 0);
     }
     if ($bid > 0) $detalhe = pedido_detalhe_bling($bid, $verReceita);
@@ -682,11 +682,13 @@ $whereExtra = " WHERE 1=1 ";
 $whereExtra .= " AND EXISTS (SELECT 1 FROM pedidos pv WHERE pv.cliente_id = c.id AND pv.cancelado = 0) ";
 $whereExtra .= " AND " . clientes_nao_internos_sql('c') . " ";
 if ($busca !== '') {
-  if (ctype_digit($busca)) {
+  if (preg_match('/^[Bb]?\d{1,12}$/', $busca)) {
     // reunião 2026-07-08: busca única casa nome/email OU número de pedido exato
+    $soDigitos = ctype_digit($busca);
     $whereExtra .= " AND (c.nome LIKE :busca OR c.email LIKE :busca
-                          OR EXISTS (SELECT 1 FROM pedidos pb WHERE pb.cliente_id = c.id AND pb.numero = :buscaNum)) ";
-    $params[':buscaNum'] = (int) $busca;
+                          OR EXISTS (SELECT 1 FROM pedidos pb WHERE pb.cliente_id = c.id AND pb.numero "
+      . ($soDigitos ? "IN (:buscaNum, 'B' || :buscaNum)" : "= :buscaNum") . ")) ";
+    $params[':buscaNum'] = strtoupper($busca);
   } else {
     $whereExtra .= " AND (c.nome LIKE :busca OR c.email LIKE :busca) ";
   }

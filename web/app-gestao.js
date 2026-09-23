@@ -150,7 +150,7 @@ function chipsContatoHtml(status, clienteId) {
 }
 
 /* Plano 238 — "desfazer" um "já chamou" clicado errado. Confirmação por CLIQUE DUPLO
-   intencional (alert()/confirm() nativos são proibidos no projeto): 1º clique arma o
+   intencional (diálogos nativos são proibidos no projeto): 1º clique arma o
    botão ("confirmar?"), 2º clique dispara o POST. Desarma sozinho depois de 4s (evita
    um clique tardio, dias depois, disparar a remoção sem querer). `vendedorUid`: omitido
    quando o alvo é o PRÓPRIO contato do logado (o backend usa a sessão nesse caso); só
@@ -288,7 +288,7 @@ function abreEdicaoFicha(c, tela) {
     e.preventDefault();
     const body = { action: 'editar_cliente', cliente_id: c.cliente_id, nome: $('fe-nome').value.trim(), telefone: $('fe-telefone').value.trim(),
                    email: $('fe-email').value.trim(), cpf: $('fe-cpf').value.trim(), csrf: window.__CSRF };
-    if (!confirm(`Salvar as alterações de “${body.nome}” no Bling?`)) return;
+    if (!await confirmarAcao({ titulo: 'Salvar cliente no Bling?', texto: `Salva as alterações de “${body.nome}” no cadastro do Bling.` })) return;
     const erro = $('fe-erro'); erro.textContent = '';
     try {
       const r = await fetch('api/pedido_acoes.php', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -303,7 +303,7 @@ function abreEdicaoFicha(c, tela) {
 }
 
 /* Abre a ficha do cliente `id` num modal (fecha com ✕, clique no fundo ou Esc —
-   nunca alert()/confirm()). Chamada pelo ícone da tabela (Passo 4) e, nos
+   nunca diálogos nativos). Chamada pelo ícone da tabela (Passo 4) e, nos
    próximos planos, pelas abas de Sugestões/Leads. */
 async function abreFichaCliente(id, tela) {
   const cid = Number(id);
@@ -678,22 +678,19 @@ async function fetchClientes() {
   // Os limites reais do banco chegam no 1º fetch e viram o valor inicial do
   // Personalizado — sem eles o calendário abriria em branco.
   if (CLI_RANGE.min == null && j.range) { CLI_RANGE = j.range; desenhaCliPeriodo(); }
-  // Busca por número de pedido (reunião 2026-07-08): se o termo é só dígitos e
+  // Busca por número de pedido (reunião 2026-07-08): aceita B ou só dígitos; se
   // achou exatamente 1 cliente, abre ele direto e mira no pedido que bateu —
   // "buscar o número do pedido, o nome da pessoa, porque aí vai juntar".
-  if (/^\d+$/.test(CLI_BUSCA) && CLI_ROWS.length === 1) {
+  if (/^[Bb]?\d+$/.test(CLI_BUSCA) && CLI_ROWS.length === 1) {
     const cid = CLI_ROWS[0].cliente_id;
-    /* Plano 242 — STRING, não Number. Irmão do bug do Plano 241, noutro caminho: aqui
-       `numeroAlvo` virava número e `p.numero` chega do JSON como texto (a coluna é
-       `TEXT PRIMARY KEY`), então o `===` comparava tipos diferentes e era SEMPRE falso —
-       `CLI_PED_EXPANDED` nunca era setado e o pedido buscado nunca vinha destacado.
-       Falhava para TODO pedido, não só os "B..." do Bling: o guard `^\d+$` da linha acima
-       já barra os do Bling antes de chegar aqui, e mesmo os números puros da Loja
-       Integrada não batiam. A feature é da reunião de 08/07 e nunca funcionou. */
-    const numeroAlvo = CLI_BUSCA;
+    /* Número do pedido continua STRING: a coluna pedidos.numero é TEXT PRIMARY KEY.
+       O termo sem B também acha o pedido OFF com B, e o destaque usa o número real. */
+    const numeroAlvo = CLI_BUSCA.toUpperCase();
     CLI_EXPANDED = cid;
     fetchPedidosDeCliente(cid, CLI_CANAL).then((pedidos) => {
-      if (pedidos.some((p) => String(p.numero) === String(numeroAlvo))) CLI_PED_EXPANDED = numeroAlvo;
+      const achado = pedidos.find((p) => String(p.numero).toUpperCase() === numeroAlvo
+        || (/^\d+$/.test(numeroAlvo) && String(p.numero).toUpperCase() === 'B' + numeroAlvo));
+      if (achado) CLI_PED_EXPANDED = String(achado.numero);
       drawClientesTable();
     });
     fetchSugestoesDeCliente(cid).then(() => drawClientesTable());   // Plano 189
@@ -958,7 +955,7 @@ function pintaCliFiltros() {
               : '<b>Vendas OFF</b> = Geral';
     partes.push(rot + porVend);
   }
-  if (CLI_CANAL === 'todos') partes.push('<b>Todos os canais</b> = site (Loja Integrada) e loja física juntos · ligue <b>Vendas OFF</b> para ver só a loja física');
+  if (CLI_CANAL === 'todos') partes.push('<b>Todos os canais</b> = site (Loja Integrada), Bling e loja física juntos · ligue o <b>Vendas OFF</b> para ver somente vendas de balcão ou links de pagamento');
   const el = $('cli-legenda');
   if (el) el.innerHTML = partes.length ? partes.join(' · ')
     : 'Clique num cliente para abrir os pedidos dele, e num pedido para ver os produtos.';
@@ -1349,15 +1346,19 @@ function drawClientesTable(estado) {
   }));
   tbl.querySelectorAll('.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();   // não fecha o cliente pai (a linha do pedido está DENTRO da linha do cliente)
+    if (window.getSelection && window.getSelection()?.toString()) return; // seleção por arraste não alterna a ficha
     /* String, NÃO Number: pedido do Bling tem número TEXTO com prefixo "B" ("B60592",
        ver collector/clientes_db.py:53-63 — a numeração do Bling colide com a da LI).
        Number("B60592") é NaN, e a comparação de `pedidosDoClienteHtml` (String(pedAberto)
        === String(p.numero)) nunca batia: os itens de TODA venda OFF nunca abriam. A aba
        Sugestões/Leads sempre funcionou porque não faz este cast (ver ~linha 1966). */
     const num = tr.dataset.num;
-    CLI_PED_EXPANDED = (String(CLI_PED_EXPANDED) === String(num)) ? null : num;
+    const abrindo = String(CLI_PED_EXPANDED) !== String(num);
+    if (abrindo && window.pedidoDetalheTentarNovamente) window.pedidoDetalheTentarNovamente(num);
+    CLI_PED_EXPANDED = abrindo ? num : null;
     drawClientesTable();
   }));
+  vincularCopiaNumeroPedido(tbl);
   // bindSort chama onChange a cada clique — redireciona pra buscar no SERVIDOR
   // (não reordena localmente).
   bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
@@ -1392,6 +1393,31 @@ function sitColor(situacao, cancelado) {
 
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
 // `fetchPedidosDeCliente` já populou (ou está populando) o cache no clique.
+const PED_COPIA_TIMER = new WeakMap();
+async function copiarNumeroPedido(numero) {
+  const valor = String(numero);
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(valor); return true; } catch (_) { /* usa o fallback */ }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = valor; ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.setAttribute('readonly', '');
+  document.body.appendChild(ta);
+  try { ta.select(); return !!document.execCommand('copy'); }
+  catch (_) { return false; }
+  finally { ta.remove(); }
+}
+function vincularCopiaNumeroPedido(root) {
+  root.querySelectorAll('[data-ped-numero]').forEach((span) => span.addEventListener('click', (e) => e.stopPropagation()));
+  root.querySelectorAll('[data-ped-copiar]').forEach((botao) => botao.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const ok = await copiarNumeroPedido(botao.dataset.pedCopiar);
+    const feedback = botao.closest('[data-ped-copia-grupo]')?.querySelector('[data-ped-feedback]');
+    if (!feedback) return;
+    if (PED_COPIA_TIMER.has(feedback)) clearTimeout(PED_COPIA_TIMER.get(feedback));
+    feedback.textContent = ok ? 'Copiado' : 'Não foi possível copiar'; feedback.classList.remove('hidden');
+    PED_COPIA_TIMER.set(feedback, setTimeout(() => { feedback.textContent = ''; feedback.classList.add('hidden'); }, 1500));
+  }));
+}
 /* Plano 228 — `pedExpandido` entra como PARÂMETRO (padrão: o estado de Clientes &
    Vendas, para as chamadas antigas seguirem idênticas). Sugestões de WhatsApp e Leads
    passam o estado delas: as três telas vivem no mesmo arquivo e, lendo CLI_PED_EXPANDED
@@ -1424,8 +1450,13 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
     // Plano 273 — venda de balcão sem vendedor mostra apenas OFF.
     const vendedor = String(p.vendedor || '').trim();
     const aberto = String(pedAberto) === String(p.numero);
-    const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
-      <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i> ${esc(p.numero)}</td>
+    const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${esc(p.numero)}">
+      <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
+        <span data-ped-copia-grupo class="inline-flex items-center gap-1 align-middle">
+          <span data-ped-numero class="select-text cursor-text">${esc(p.numero)}</span>
+          <button type="button" data-ped-copiar="${esc(p.numero)}" class="inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg hover:bg-ink-700/70" aria-label="Copiar número do pedido" title="Copiar número do pedido"><i data-lucide="copy" class="w-4 h-4"></i></button>
+          <span data-ped-feedback role="status" class="hidden text-[11px] text-emerald-400"></span>
+        </span></td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
       <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}${p.origem === 'bling' ? ' ' + gesTag(vendedor ? 'OFF · ' + vendCurto(vendedor) : 'OFF', C.violet) : ''}</td>
       ${VER_RECEITA ? `<td class="py-1.5 text-slate-300 tnum whitespace-nowrap">${brl(p.valor_total)}</td>` : ''}</tr>`;
@@ -1541,11 +1572,14 @@ function opcoesSituacao() {
   const lista = BLING_SITUACOES || [];
   return '<option value="">Situação…</option>' + lista.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
 }
-const ACAO_BLING_PERGUNTA = { nfe: 'Gerar NF-e para o pedido %s no Bling?', nfce: 'Gerar NFC-e para o pedido %s no Bling?',
-  estornar_estoque: 'Estornar o estoque do pedido %s? Os itens voltam para o estoque no Bling.', situacao: 'Mudar a situação do pedido %s para “%t”?',
-  // Plano 275 — ações da Loja Integrada no pedido do site (mesmo listener, mesma barra [data-ped-acoes])
-  li_situacao: 'Mudar a situação do pedido %s na Loja Integrada para “%t”? A Loja Integrada pode avisar o cliente por e-mail.',
-  li_rastreio: 'Salvar o rastreio “%t” no pedido %s da Loja Integrada?' };
+const ACAO_BLING_PERGUNTA = {
+  nfe: { titulo: 'Emitir NF-e?', texto: 'Emite a nota fiscal eletrônica (NF-e) do pedido %s no Bling e manda para a SEFAZ. Use em venda com entrega ou para CNPJ. Depois de emitida, o pedido não pode mais ser editado por aqui, e cancelar a nota só pelo Bling.', perigo: true },
+  nfce: { titulo: 'Emitir NFC-e?', texto: 'Emite a nota do consumidor (NFC-e), a nota de balcão da loja física, para o pedido %s. Depois de emitida, o pedido não pode mais ser editado por aqui, e cancelar a nota só pelo Bling.', perigo: true },
+  estornar_estoque: { titulo: 'Estornar estoque?', texto: 'Devolve ao estoque do Bling as peças do pedido %s. Use em troca, devolução ou cancelamento. Se o estoque já foi estornado antes, não repita.', perigo: true },
+  situacao: { titulo: 'Mudar situação no Bling?', texto: 'Muda a situação do pedido %s no Bling para “%t”. Dependendo da configuração do Bling, isso pode lançar ou devolver estoque e contas.' },
+  li_situacao: { titulo: 'Mudar situação na Loja Integrada?', texto: 'Muda a situação do pedido %s na Loja Integrada para “%t”. A Loja Integrada pode mandar e-mail para o cliente avisando.' },
+  li_rastreio: { titulo: 'Salvar rastreio na Loja Integrada?', texto: 'Salva o código de rastreio “%t” no pedido %s da Loja Integrada. O cliente passa a ver esse código no acompanhamento do pedido.' },
+};
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-ped-acao]');
   if (!b) return;
@@ -1570,7 +1604,9 @@ document.addEventListener('click', async (e) => {
     body.envio_id = Number(barra.dataset.envioId || 0); body.objeto = inp.value.trim(); rotuloSit = body.objeto;
   }
   const rotuloServico = acao.startsWith('li_') ? 'Loja Integrada' : 'Bling';
-  if (!confirm(ACAO_BLING_PERGUNTA[acao].replace('%s', numero).replace('%t', rotuloSit))) return;
+  const pergunta = ACAO_BLING_PERGUNTA[acao];
+  if (!pergunta) return;
+  if (!await confirmarAcao({ titulo: pergunta.titulo, texto: pergunta.texto.replace('%s', numero).replace('%t', rotuloSit), perigo: !!pergunta.perigo })) return;
   barra.querySelectorAll('button,select').forEach((x) => { x.disabled = true; });
   msg.textContent = `Enviando à ${rotuloServico}…`;
   try {
@@ -2296,10 +2332,14 @@ function drawContato() {
   }));
   el.querySelectorAll('tr.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (window.getSelection && window.getSelection()?.toString()) return;
     const num = tr.dataset.num;
-    CONT_PED_EXPANDED = (String(CONT_PED_EXPANDED) === String(num)) ? null : num;
+    const abrindo = String(CONT_PED_EXPANDED) !== String(num);
+    if (abrindo && window.pedidoDetalheTentarNovamente) window.pedidoDetalheTentarNovamente(num);
+    CONT_PED_EXPANDED = abrindo ? num : null;
     drawContato();
   }));
+  vincularCopiaNumeroPedido(el);
   bindSort($('cont-table'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
   if (window.lucide) lucide.createIcons();
   drawContPager();
