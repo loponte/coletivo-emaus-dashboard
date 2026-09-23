@@ -1346,6 +1346,7 @@ function drawClientesTable(estado) {
   }));
   tbl.querySelectorAll('.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();   // não fecha o cliente pai (a linha do pedido está DENTRO da linha do cliente)
+    if (window.getSelection && window.getSelection()?.toString()) return; // seleção por arraste não alterna a ficha
     /* String, NÃO Number: pedido do Bling tem número TEXTO com prefixo "B" ("B60592",
        ver collector/clientes_db.py:53-63 — a numeração do Bling colide com a da LI).
        Number("B60592") é NaN, e a comparação de `pedidosDoClienteHtml` (String(pedAberto)
@@ -1357,6 +1358,7 @@ function drawClientesTable(estado) {
     CLI_PED_EXPANDED = abrindo ? num : null;
     drawClientesTable();
   }));
+  vincularCopiaNumeroPedido(tbl);
   // bindSort chama onChange a cada clique — redireciona pra buscar no SERVIDOR
   // (não reordena localmente).
   bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
@@ -1391,6 +1393,31 @@ function sitColor(situacao, cancelado) {
 
 // Nível 2: pedidos (número + data) de UM cliente — lê do cache (síncrono);
 // `fetchPedidosDeCliente` já populou (ou está populando) o cache no clique.
+const PED_COPIA_TIMER = new WeakMap();
+async function copiarNumeroPedido(numero) {
+  const valor = String(numero);
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(valor); return true; } catch (_) { /* usa o fallback */ }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = valor; ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.setAttribute('readonly', '');
+  document.body.appendChild(ta);
+  try { ta.select(); return !!document.execCommand('copy'); }
+  catch (_) { return false; }
+  finally { ta.remove(); }
+}
+function vincularCopiaNumeroPedido(root) {
+  root.querySelectorAll('[data-ped-numero]').forEach((span) => span.addEventListener('click', (e) => e.stopPropagation()));
+  root.querySelectorAll('[data-ped-copiar]').forEach((botao) => botao.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const ok = await copiarNumeroPedido(botao.dataset.pedCopiar);
+    const feedback = botao.closest('[data-ped-copia-grupo]')?.querySelector('[data-ped-feedback]');
+    if (!feedback) return;
+    if (PED_COPIA_TIMER.has(feedback)) clearTimeout(PED_COPIA_TIMER.get(feedback));
+    feedback.textContent = ok ? 'Copiado' : 'Não foi possível copiar'; feedback.classList.remove('hidden');
+    PED_COPIA_TIMER.set(feedback, setTimeout(() => { feedback.textContent = ''; feedback.classList.add('hidden'); }, 1500));
+  }));
+}
 /* Plano 228 — `pedExpandido` entra como PARÂMETRO (padrão: o estado de Clientes &
    Vendas, para as chamadas antigas seguirem idênticas). Sugestões de WhatsApp e Leads
    passam o estado delas: as três telas vivem no mesmo arquivo e, lendo CLI_PED_EXPANDED
@@ -1423,8 +1450,13 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
     // Plano 273 — venda de balcão sem vendedor mostra apenas OFF.
     const vendedor = String(p.vendedor || '').trim();
     const aberto = String(pedAberto) === String(p.numero);
-    const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${p.numero}">
-      <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i> ${esc(p.numero)}</td>
+    const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${esc(p.numero)}">
+      <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
+        <span data-ped-copia-grupo class="inline-flex items-center gap-1 align-middle">
+          <span data-ped-numero class="select-text cursor-text">${esc(p.numero)}</span>
+          <button type="button" data-ped-copiar="${esc(p.numero)}" class="inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg hover:bg-ink-700/70" aria-label="Copiar número do pedido" title="Copiar número do pedido"><i data-lucide="copy" class="w-4 h-4"></i></button>
+          <span data-ped-feedback role="status" class="hidden text-[11px] text-emerald-400"></span>
+        </span></td>
       <td class="py-1.5 pr-4 text-slate-400 whitespace-nowrap">${dmy(p.data_criacao)}</td>
       <td class="py-1.5 pr-4">${gesTag(p.situacao || '—', sitColor(p.situacao, p.cancelado))}${p.origem === 'bling' ? ' ' + gesTag(vendedor ? 'OFF · ' + vendCurto(vendedor) : 'OFF', C.violet) : ''}</td>
       ${VER_RECEITA ? `<td class="py-1.5 text-slate-300 tnum whitespace-nowrap">${brl(p.valor_total)}</td>` : ''}</tr>`;
@@ -2300,12 +2332,14 @@ function drawContato() {
   }));
   el.querySelectorAll('tr.ped-row').forEach((tr) => tr.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (window.getSelection && window.getSelection()?.toString()) return;
     const num = tr.dataset.num;
     const abrindo = String(CONT_PED_EXPANDED) !== String(num);
     if (abrindo && window.pedidoDetalheTentarNovamente) window.pedidoDetalheTentarNovamente(num);
     CONT_PED_EXPANDED = abrindo ? num : null;
     drawContato();
   }));
+  vincularCopiaNumeroPedido(el);
   bindSort($('cont-table'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
   if (window.lucide) lucide.createIcons();
   drawContPager();
