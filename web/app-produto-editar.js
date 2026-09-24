@@ -43,8 +43,13 @@ let PE_REABRIR = null;   // função que fecha+reabre a linha do produto na list
 
 /* Recarrega a ficha inteira: fecha o modal e chama o `reabrir` que abrirEdicaoProduto()
    recebeu — físico/virtual e preço ao vivo, nunca um número que a própria edição
-   inventou. */
+   inventou. Só é chamada depois de um salvamento COM ÊXITO — a trava de "salvando"
+   (PE_SALVANDO) ainda está ligada neste instante (o `finally` do handler que chamou
+   isto só desliga DEPOIS), então força-se ela para false aqui, senão
+   fecharEdicaoProduto() recusa fechar (mesma ordem de salvarEdicaoPedido() em
+   app-pedido-detalhe.js: desliga a trava ANTES de fechar). */
 function peRecarregarFicha() {
+  PE_SALVANDO = false;
   fecharEdicaoProduto();
   if (PE_REABRIR) PE_REABRIR();
 }
