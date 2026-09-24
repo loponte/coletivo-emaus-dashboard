@@ -238,7 +238,7 @@ function pedItemLinha(i, k, soLeitura) {
     <td data-label="Qtd" class="py-1 pr-2">${pedInp(`ped-it-qtd-${k}`, i.quantidade ?? 1, `type="number" min="0.001" max="999" step="0.001" inputmode="decimal" aria-label="Quantidade" ${bloqueio}`)}</td>
     <td data-label="Valor" class="py-1 pr-2">${pedInp(`ped-it-valor-${k}`, i.valor ?? '', `inputmode="decimal" aria-label="Valor unitário" ${bloqueio}`)}</td>
     <td data-label="Desc. %" class="py-1 pr-2">${pedInp(`ped-it-desc-${k}`, i.desconto_pct ?? 0, `type="number" min="0" max="100" step="0.01" inputmode="decimal" aria-label="Desconto %" ${bloqueio}`)}</td>
-    <td class="py-1"><button type="button" data-ped-remover="${k}" class="glass rounded-lg px-2 min-h-11 text-xs" aria-label="Remover ${esc(i.descricao || 'produto')}" ${bloqueio}>Remover</button></td></tr>`;
+    <td class="py-1"><button type="button" data-ped-remover="${k}" class="glass rounded-lg px-2 min-h-11 text-xs disabled:opacity-50 disabled:cursor-not-allowed" aria-label="Remover ${esc(i.descricao || 'produto')}" ${bloqueio}>Remover</button></td></tr>`;
 }
 function pedItensDoFormulario() {
   return [...document.querySelectorAll('#ped-modal [data-ped-item]')].map((row) => {
@@ -291,6 +291,10 @@ function abrirEdicaoPedido(num) {
   fecharEdicaoPedido();
   pedModalRetorno = document.activeElement;
   const vendAtual = site ? copia.vendedor_id : d.vendedor_id;
+  /* Plano 293 (passada visual do T6): a trava era texto comum — a de nota se lia como mais um
+     rótulo e a de Entregue ficava DEPOIS da tabela de itens, fora da tela no celular, enquanto
+     Qtd/Valor já apareciam apagados sem motivo à vista. As duas viram o mesmo aviso, no topo. */
+  const travaAviso = (txt) => `<p class="flex items-start gap-2 rounded-xl border border-brand-amber/30 bg-brand-amber/10 px-3 py-2 text-xs text-slate-200" role="note"><svg class="w-4 h-4 shrink-0 mt-px text-brand-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>${txt}</span></p>`;
   const aviso = site ? `<p class="text-[11px] text-slate-400">Edita este pedido no Bling, que é o dono de clientes e pedidos (nota fiscal, estoque, vendedor); a integração replica para a Loja Integrada.</p>` : '';
   const vend = ((PED_REF && PED_REF.vendedores) || []).map((v) => `<option value="${esc(v.id)}" ${Number(v.id) === Number(vendAtual) ? 'selected' : ''}>${esc(v.nome)}</option>`).join('');
   pedItemMeta.clear(); pedItemSeq = 0;
@@ -309,7 +313,8 @@ function abrirEdicaoPedido(num) {
       <div class="flex items-center justify-between gap-3"><h3 class="text-base font-semibold text-white">Editar pedido ${esc(num)} no Bling</h3>
         <button type="button" id="ped-modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar edição do pedido">Fechar</button></div>
       ${aviso}
-      ${temNota ? '<p class="text-xs text-slate-200" role="note">Pedido com nota fiscal emitida: só rastreio e observações podem mudar aqui.</p>' : ''}
+      ${temNota ? travaAviso('Pedido com nota fiscal emitida: só rastreio e observações podem mudar aqui.')
+        : entregue ? travaAviso('Pedido entregue: os itens não podem mais mudar.') : ''}
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label class="text-xs text-slate-400">Data${rotuloTravaNota}<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
         <label class="text-xs text-slate-400">Data prevista${rotuloTravaNota}<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
@@ -324,7 +329,7 @@ function abrirEdicaoPedido(num) {
       <div class="overflow-x-auto"><table id="ped-itens-tabela" class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-1 pr-2 font-medium">Código</th><th class="pb-1 pr-2 font-medium">Produto</th><th class="pb-1 pr-2 font-medium">Qtd</th><th class="pb-1 pr-2 font-medium">Valor</th><th class="pb-1 font-medium">Desc. %</th><th></th></tr></thead>
         <tbody id="ped-itens-corpo">${itens}</tbody></table></div>
-      ${itensSoLeitura ? (temNota ? '' : '<p class="text-xs text-slate-400">Pedido entregue: os itens não podem mais mudar.</p>')
+      ${itensSoLeitura ? ''
         : '<div><button type="button" id="ped-add-prod" class="glass rounded-xl min-h-11 px-4 text-xs">+ Adicionar produto</button><div id="ped-prod-area" hidden><label class="block text-xs text-slate-400">Buscar produto<br><input id="ped-prod-busca" class="inp" placeholder="Nome ou código" autocomplete="off"></label><div id="ped-prod-resultados" class="max-h-48 overflow-y-auto"></div></div></div>'}
       <p id="ped-modal-erro" class="text-sm text-brand-red" role="alert"></p>
       <button id="ped-modal-salvar" class="bg-brand-blue text-white min-h-11 rounded-xl px-5 disabled:opacity-50">Salvar no Bling</button>

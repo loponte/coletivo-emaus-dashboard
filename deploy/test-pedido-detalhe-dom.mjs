@@ -209,7 +209,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   d.situacao.nome = 'Atendido'; d.envio.tem_volume = true; d.envio.rastreio = 'AA1BR';
   c.abrirEdicaoPedido('B65070');
   assert.match(box.innerHTML, /\+ Adicionar produto/, 'atendido PODE adicionar (Plano 292 T6)');
-  assert.doesNotMatch(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'atendido PODE remover (Plano 292 T6)');
+  assert.doesNotMatch(box.innerHTML, /data-ped-remover="0"[^>]*\sdisabled(?=[\s>])/, 'atendido PODE remover (Plano 292 T6)');
   assert.doesNotMatch(box.innerHTML, /Pedido entregue: os itens não podem mais mudar\./, 'atendido não mostra o aviso de trava de itens');
   assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'com volume o rastreio é editável');
   c.fecharEdicaoPedido();
@@ -218,8 +218,10 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   d.situacao.nome = 'Entregue';
   c.abrirEdicaoPedido('B65070');
   assert.doesNotMatch(box.innerHTML, /\+ Adicionar produto/, 'entregue não pode adicionar');
-  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'entregue não pode remover');
+  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*\sdisabled(?=[\s>])/, 'entregue não pode remover');
   assert.match(box.innerHTML, /Pedido entregue: os itens não podem mais mudar\./, 'mensagem específica de Entregue, visível no modal');
+  // Plano 293: o motivo aparece ANTES dos itens (no celular, depois da tabela ficava fora da tela)
+  assert.ok(box.innerHTML.indexOf('Pedido entregue: os itens') < box.innerHTML.indexOf('id="ped-itens-tabela"'), 'aviso de Entregue vem antes da tabela de itens');
   assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'entregue com volume: rastreio segue editável (só itens travam)');
   assert.doesNotMatch(box.innerHTML, /id="ped-obs"[^>]*disabled/, 'entregue: observações seguem editáveis (só itens travam)');
   c.fecharEdicaoPedido();
@@ -233,7 +235,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   assert.match(box.innerHTML, /id="ped-vendedor"[^>]*disabled/, 'vendedor travado com nota');
   for (const id of ['ped-it-qtd-0','ped-it-valor-0','ped-it-desc-0'])
     assert.match(box.innerHTML, new RegExp(`id="${id}"[^>]*disabled`), `${id} travado com nota`);
-  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'remoção travada com nota');
+  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*\sdisabled(?=[\s>])/, 'remoção travada com nota');
   assert.doesNotMatch(box.innerHTML, /\+ Adicionar produto/, 'adição travada com nota');
   assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'rastreio livre com nota e volume');
   assert.doesNotMatch(box.innerHTML, /id="ped-obs"[^>]*disabled/, 'observações livres com nota');

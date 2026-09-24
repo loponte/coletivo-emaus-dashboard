@@ -61,16 +61,21 @@ const TT_ACESSORES_PAGINAS = {
   sessoes: (l) => Number(l.sessoes) || 0,
 };
 
-/* aria-sort não vem de graça de sortableTh (as outras telas que já usam o
-   helper também não setam) — acrescentar aqui é barato e não mexe no
-   helper compartilhado, então não é regressão pra ninguém. */
-function ttMarcaAriaSort(container, state) {
-  if (!container) return;
-  container.querySelectorAll('th[data-sort]').forEach((th) => {
-    if (!state.key || th.dataset.sort !== state.key) { th.removeAttribute('aria-sort'); return; }
-    th.setAttribute('aria-sort', state.dir === 1 ? 'ascending' : 'descending');
-  });
-}
+/* Bloco C (Plano 293): campanhas e anúncios da Meta também ordenam — duas tabelas no
+   mesmo popup, então um estado para cada. Nascem por investimento decrescente, a ordem
+   que o popup já usava; ROAS/CPA nulos (sem resultado) valem -1 e vão para o fim no ↓. */
+let TT_SORT_ADS = [];
+let TT_LINHAS_ADS = [];
+const TT_ACESSORES_ADS = {
+  nome: (l) => l.nome || '',
+  status: (l) => l.status || '',
+  spend: (l) => Number(l.spend) || 0,
+  results: (l) => Number(l.results) || 0,
+  roas: (l) => (l.roas == null ? -1 : Number(l.roas)),
+  cpa: (l) => (l.cpa == null ? -1 : Number(l.cpa)),
+  ctr: (l) => Number(l.ctr) || 0,
+  cpc: (l) => Number(l.cpc) || 0,
+};
 
 const ttNum = (v) => (v == null ? '—' : String(v).replace('.', ','));
 const ttPct = (v) => `${String(v ?? 0).replace('.', ',')}%`;
@@ -217,7 +222,7 @@ function ttRenderPedidos() {
   const ordenado = sortRows(TT_LINHAS_PEDIDOS, TT_SORT_PEDIDOS, TT_ACESSORES_PEDIDOS);
   alvo.innerHTML = ttTabelaPedidos(ordenado, TT_SORT_PEDIDOS);
   const tbl = alvo.querySelector('table');
-  if (tbl) { bindSort(tbl, TT_SORT_PEDIDOS, ttRenderPedidos); ttMarcaAriaSort(tbl, TT_SORT_PEDIDOS); }
+  if (tbl) bindSort(tbl, TT_SORT_PEDIDOS, ttRenderPedidos);
   ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
@@ -236,7 +241,7 @@ function ttTabelaPedidos(linhas, state) {
     ${temUtm ? `<td class="py-2 px-3 text-slate-300 min-w-0"><span class="break-words">${esc(l.utm_campaign || '—')}</span></td>` : ''}
     <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${esc(l.cliente_nome || (l.cliente_id == null ? '—' : ('#' + nf(l.cliente_id))))}</td>
     <td class="py-2 px-3 text-slate-300 tnum text-right whitespace-nowrap">${brl(l.valor)}</td></tr>`).join('');
-  return `<div class="overflow-x-auto"><table class="w-full text-sm">
+  return `${dicaOrdenarHtml()}<div class="overflow-x-auto"><table class="w-full text-sm">
       <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         ${sortableTh('Pedido', 'numero', state, 'pl-3')}${sortableTh('Data', 'data', state)}
         ${sortableTh('Situação', 'situacao', state)}${temUtm ? '<th class="pb-2 px-3 font-medium">Campanha</th>' : ''}
@@ -265,18 +270,29 @@ async function ttAbrirMeta() {
     alvo.innerHTML = `<p class="text-sm text-brand-red py-4">${esc((r && r.error) || 'Não consegui carregar as campanhas da Meta.')}</p>`;
     return;
   }
-  const porGasto = (a, b) => (Number(b.spend) || 0) - (Number(a.spend) || 0);
-  const camp = (r.linhas || []).filter((l) => l.nivel === 'campanha').sort(porGasto);
-  const anun = (r.linhas || []).filter((l) => l.nivel === 'anuncio').sort(porGasto);
-  alvo.innerHTML = ttSecao(`Campanhas (${nf(camp.length)})`, ttTabelaAds(camp, false))
-    + ttSecao(`Anúncios (${nf(anun.length)})`, ttTabelaAds(anun, true))
-    + '<p class="text-[12px] text-slate-500 mt-4">Resultado e ROAS são os que a <b>Meta</b> reporta, pela janela de atribuição dela — não é a receita do nosso banco, e é por isso que os dois números não fecham. ROAS e CPA saem como “—” em quem não teve resultado nenhum no período: é ausência de dado, não zero. Ordenado por investimento.</p>';
+  TT_LINHAS_ADS = [(r.linhas || []).filter((l) => l.nivel === 'campanha'), (r.linhas || []).filter((l) => l.nivel === 'anuncio')];
+  TT_SORT_ADS = [{ key: 'spend', dir: -1 }, { key: 'spend', dir: -1 }];
+  ttRenderMeta();
+}
+
+function ttRenderMeta() {
+  const alvo = $('trafego-drawer-corpo'); if (!alvo) return;
+  const [camp, anun] = TT_LINHAS_ADS.map((l, i) => sortRows(l, TT_SORT_ADS[i], TT_ACESSORES_ADS));
+  alvo.innerHTML = (camp.length || anun.length ? dicaOrdenarHtml() : '')
+    + ttSecao(`Campanhas (${nf(camp.length)})`, ttTabelaAds(camp, false, TT_SORT_ADS[0]))
+    + ttSecao(`Anúncios (${nf(anun.length)})`, ttTabelaAds(anun, true, TT_SORT_ADS[1]))
+    + '<p class="text-[12px] text-slate-500 mt-4">Resultado e ROAS são os que a <b>Meta</b> reporta, pela janela de atribuição dela — não é a receita do nosso banco, e é por isso que os dois números não fecham. ROAS e CPA saem como “—” em quem não teve resultado nenhum no período: é ausência de dado, não zero. Abre ordenado por investimento.</p>';
+  // uma tabela pode faltar (a Meta não reportou nada): casa pelo data-ads, não pelo índice
+  alvo.querySelectorAll('table[data-ads]').forEach((tbl) => {
+    const i = Number(tbl.dataset.ads);
+    bindSort(tbl, TT_SORT_ADS[i], ttRenderMeta);
+  });
   ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }
 
-function ttTabelaAds(linhas, comCampanha) {
+function ttTabelaAds(linhas, comCampanha, state) {
   if (!linhas.length) return '<p class="text-sm text-slate-500 py-2">A Meta não reportou nada nesta janela.</p>';
-  const th = (rot, alin = '') => `<th class="pb-2 px-3 font-medium whitespace-nowrap ${alin}">${rot}</th>`;
+  const th = (rot, key, alin = '') => sortableTh(rot, key, state, `pl-3 whitespace-nowrap ${alin}`);
   const td = (v, alin = '') => `<td class="py-2 px-3 whitespace-nowrap ${alin} ${alin ? 'text-slate-300 tnum' : 'text-slate-300'}">${v}</td>`;
   const corpo = linhas.map((l) => `<tr class="border-t border-line">
     <td class="py-2 px-3 text-slate-200 min-w-0"><div class="break-words">${esc(l.nome)}</div>${
@@ -288,10 +304,10 @@ function ttTabelaAds(linhas, comCampanha) {
     ${td(l.cpa == null ? '—' : brl(l.cpa), 'text-right')}
     ${td(ttPct(l.ctr), 'text-right')}
     ${td(brl(l.cpc || 0), 'text-right')}</tr>`).join('');
-  return `<div class="overflow-x-auto"><table class="w-full text-sm">
+  return `<div class="overflow-x-auto"><table class="w-full text-sm" data-ads="${comCampanha ? 1 : 0}">
       <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-        ${th(comCampanha ? 'Anúncio' : 'Campanha')}${comCampanha ? '' : th('Status')}${th('Investido', 'text-right')}${th('Result.', 'text-right')}
-        ${th('ROAS', 'text-right')}${th('CPA', 'text-right')}${th('CTR', 'text-right')}${th('CPC', 'text-right')}</tr></thead>
+        ${th(comCampanha ? 'Anúncio' : 'Campanha', 'nome')}${comCampanha ? '' : th('Status', 'status')}${th('Investido', 'spend', 'text-right')}${th('Result.', 'results', 'text-right')}
+        ${th('ROAS', 'roas', 'text-right')}${th('CPA', 'cpa', 'text-right')}${th('CTR', 'ctr', 'text-right')}${th('CPC', 'cpc', 'text-right')}</tr></thead>
       <tbody>${corpo}</tbody>
     </table></div>`;
 }
@@ -346,7 +362,7 @@ function ttRenderGruposPaginas() {
     alvo.innerHTML = oQueE + '<p class="text-sm text-slate-500 py-4">O GA4 não registrou página nenhuma neste canal na janela.</p>';
     return;
   }
-  alvo.innerHTML = oQueE + TT_GRUPOS_PAGINAS.map((g, i) => {
+  alvo.innerHTML = oQueE + dicaOrdenarHtml() + TT_GRUPOS_PAGINAS.map((g, i) => {
     const ordenado = sortRows(g.linhas || [], TT_SORT_PAGINAS[i], TT_ACESSORES_PAGINAS);
     return ttSecao(
       `${g.canal_ga4} · ${nf(g.sessoes_canal)} sessões · top ${nf(g.linhas.length)} de ${nf(g.paginas_total)} página${g.paginas_total === 1 ? '' : 's'}`,
@@ -355,7 +371,6 @@ function ttRenderGruposPaginas() {
     + '<p class="text-[12px] text-slate-500 mt-4"><b>Sessões</b> aqui é “sessões que passaram por esta página”: uma sessão visita várias páginas, então a coluna não soma o total do canal — o total é o do título da seção. <b>Produto</b> aparece quando a página é a de um produto da loja; busca, carrinho e categorias ficam só com o endereço.</p>';
   [...alvo.querySelectorAll('table')].forEach((tbl, i) => {
     bindSort(tbl, TT_SORT_PAGINAS[i], ttRenderGruposPaginas);
-    ttMarcaAriaSort(tbl, TT_SORT_PAGINAS[i]);
   });
   ttFiltrar($('trafego-busca')?.value);  // termo pode ter sido digitado antes da resposta chegar
 }

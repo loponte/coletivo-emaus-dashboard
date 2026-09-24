@@ -267,8 +267,19 @@ function renderTrend() {
 // ---------- 2 · performance por campanha ----------
 function _freqCol(f) { return f == null ? C.slate : (f >= 3.5 ? C.red : f >= 2.5 ? C.amber : C.slate); }
 
+/* Plano 293: ordenação local — by_campaign já está inteiro em memória. Ordena ANTES do
+   corte de 20, para "ROAS ↓" trazer as 20 melhores e não reordenar só as 20 de cima.
+   Sem chave ativa fica a ordem que o collector entregou. */
+let ADS_CAMP_SORT = { key: null, dir: -1 };
+const ADS_CAMP_ACESSORES = {
+  nome: (c) => c.nome || '', status: (c) => c.status || '',
+  spend: (c) => Number(c.spend) || 0, results: (c) => Number(c.results) || 0,
+  ctr: (c) => Number(c.ctr) || 0, cpc: (c) => Number(c.cpc) || 0,
+  roas: (c) => (c.roas == null ? -1 : Number(c.roas)), frequency: (c) => Number(c.frequency) || 0,
+  reach: (c) => Number(c.reach) || 0,
+};
 function renderCampaigns() {
-  const arr = ADSW.by_campaign || [];
+  const arr = sortRows(ADSW.by_campaign || [], ADS_CAMP_SORT, ADS_CAMP_ACESSORES);
   if (!arr.length) { $('ads-campaigns').innerHTML = '<p class="text-sm text-slate-500">Sem campanhas no período.</p>'; return; }
   const rows = arr.slice(0, 20).map((c) => `<tr class="border-t border-line">
     <td class="py-2 pr-4 text-white">${campUrl(c.campaign_id)
@@ -282,13 +293,15 @@ function renderCampaigns() {
     <td class="py-2 pr-4 text-slate-300 tnum">${c.roas != null ? c.roas.toFixed(2) + '×' : '—'}</td>
     <td class="py-2 pr-4 tnum" style="color:${_freqCol(c.frequency)}">${c.frequency != null ? c.frequency.toFixed(1) + '×' : '—'}</td>
     <td class="py-2 text-slate-300 tnum">${compact(c.reach)}</td></tr>`).join('');
-  $('ads-campaigns').innerHTML = `<table class="w-full text-sm min-w-[720px]">
+  const S = ADS_CAMP_SORT;
+  $('ads-campaigns').innerHTML = `${dicaOrdenarHtml()}<table class="w-full text-sm min-w-[720px]">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-2 pr-4 font-medium">Campanha</th><th class="pb-2 pr-4 font-medium">Status</th>
-      <th class="pb-2 pr-4 font-medium">Gasto</th><th class="pb-2 pr-4 font-medium">Result.</th>
-      <th class="pb-2 pr-4 font-medium">CTR</th><th class="pb-2 pr-4 font-medium">CPC</th>
-      <th class="pb-2 pr-4 font-medium">ROAS</th><th class="pb-2 pr-4 font-medium">Freq.</th>
-      <th class="pb-2 font-medium">Alcance</th></tr></thead><tbody>${rows}</tbody></table>`;
+      ${sortableTh('Campanha', 'nome', S)}${sortableTh('Status', 'status', S)}
+      ${sortableTh('Gasto', 'spend', S)}${sortableTh('Result.', 'results', S)}
+      ${sortableTh('CTR', 'ctr', S)}${sortableTh('CPC', 'cpc', S)}
+      ${sortableTh('ROAS', 'roas', S)}${sortableTh('Freq.', 'frequency', S)}
+      ${sortableTh('Alcance', 'reach', S)}</tr></thead><tbody>${rows}</tbody></table>`;
+  bindSort($('ads-campaigns'), ADS_CAMP_SORT, renderCampaigns);
 }
 
 // ---------- 3 · criativos ----------

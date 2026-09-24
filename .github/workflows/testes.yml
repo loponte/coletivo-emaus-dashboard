@@ -165,6 +165,9 @@ jobs:
           # defeito que só o primeiro nunca pegaria, porque o backend já aceitava
           # canal=todos antes do bug existir.
           node deploy/test-clientes-canal-todos.mjs
+          # Plano 293: cabeçalho ordenável visível (ícone, aria-sort, <button>, dica, 44px) em
+          # todas as tabelas ordenáveis + hambúrguer centrado — com mutantes que têm de cair.
+          node deploy/test-ordenacao-cabecalho-dom.mjs
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh
