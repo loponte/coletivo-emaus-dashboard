@@ -208,6 +208,21 @@ function produto_li_adicionar_imagem(int $liId, string $imagemUrl, bool $princip
   return ['status' => $ok ? 200 : 502, 'ok' => $ok, 'erro' => $ok ? null : "A Loja Integrada recusou (HTTP $wst).", 'depois' => $body, 'resposta' => $wj];
 }
 
+/* Plano 296 (T1b) — upload de foto: identifica o tipo pelos MAGIC BYTES do arquivo
+   (nunca pela extensão do nome, que o navegador manda sem checar nada), pra travar o
+   que de fato entra na pasta pública. Só jpg/png/webp. */
+function produto_imagem_tipo_por_magic_bytes(string $caminho): ?array {
+  $fh = @fopen($caminho, 'rb');
+  if (!$fh) return null;
+  $inicio = fread($fh, 12);
+  fclose($fh);
+  if ($inicio === false || strlen($inicio) < 4) return null;
+  if (substr($inicio, 0, 3) === "\xFF\xD8\xFF") return ['ext' => 'jpg', 'mime' => 'image/jpeg'];
+  if (substr($inicio, 0, 8) === "\x89PNG\r\n\x1a\n") return ['ext' => 'png', 'mime' => 'image/png'];
+  if (strlen($inicio) >= 12 && substr($inicio, 0, 4) === 'RIFF' && substr($inicio, 8, 4) === 'WEBP') return ['ext' => 'webp', 'mime' => 'image/webp'];
+  return null;
+}
+
 /** Ação 'imagem_remover' (LI): DELETE /produto_imagem/{imagem_id}. Sem body. */
 function produto_li_remover_imagem(int $liId, int $imagemId, bool $dryRun): array {
   $url = "produto_imagem/$imagemId";

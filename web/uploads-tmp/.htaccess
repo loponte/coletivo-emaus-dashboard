@@ -1,0 +1,21 @@
+# Plano 296 (T1b) — pasta pública só pra hospedar a imagem até a Loja Integrada baixar
+# (POST /produto_imagem lê de URL, não aceita upload direto). O arquivo é apagado pelo
+# próprio api/produto_imagem_upload.php assim que a LI confirma — o que sobra aqui é
+# lixo de falha, nunca o "banco de imagens" do site.
+#
+# Sem listagem, sem execução de PHP: mesmo que alguém consiga gravar um .php aqui (não
+# deveria — o upload só aceita jpg/png/webp por magic bytes), o Apache nunca executa.
+Options -Indexes -ExecCGI
+AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh
+
+<IfModule mod_authz_core.c>
+  <FilesMatch "\.(php\d?|phtml|pl|py|cgi|sh)$">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "\.(php\d?|phtml|pl|py|cgi|sh)$">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>
