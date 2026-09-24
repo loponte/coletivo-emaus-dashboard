@@ -1,0 +1,25 @@
+# Plano 300 — Produtos: preço por variação na ficha e no resumo
+
+Pedido do Loponte (24/09/2026). Fila: DEPOIS do 298 (no ar) e do 299 (miniaturas, em andamento).
+
+## Pedido
+- Na tabela expandida de cada produto (TAMANHO · FÍSICO · VIRTUAL · ativo), uma coluna **PREÇO** por variação.
+- No card fechado ("F8NR86J5P · 5 variações · R$ 178,00"), o preço continua visível — e tem de refletir
+  quando os tamanhos têm preços DIFERENTES (hoje mostra um valor só).
+
+## Decisões de desenho (propostas; confirmar com o Loponte se discordar)
+- **Qual preço:** o do SITE (LI `produto_preco.cheio` da variação; promocional riscado ao lado quando houver) — é o
+  que o cliente paga. Como o painel agora grava site + loja + balcão juntos (298), eles tendem a bater; mas o
+  relatório de SKUs achou 623 divergências históricas → quando o **balcão do Bling** for diferente do site, a
+  célula mostra um alerta discreto ("balcão R$ X") para ninguém ser pego de surpresa no caixa.
+- **Resumo fechado:** um valor quando todos os tamanhos batem ("R$ 178,00"); faixa quando diferem
+  ("R$ 148,00 – R$ 178,00"); promocional destacado se algum tamanho estiver em promoção.
+
+## Divisão
+- **Programador:** trazer, por variação, preço do site (LI) + preço de balcão (Bling) sem 1 chamada por item — em
+  lote e com cache (o endpoint de estoque da ficha já resolve os ids das variações; aproveitar a mesma rota ou
+  uma irmã). Respeitar throttle do Bling e o limite de 100 códigos. Teste + mutação, registrado no testes.yml.
+- **FrontEnd Designer:** coluna PREÇO na tabela expandida (360/390/768/1280, claro/escuro), faixa no resumo,
+  alerta de balcão divergente, promocional. Teste de layout registrado.
+- **Planejador:** validação com dado real (produto com tamanhos de preços iguais, um com preços diferentes, e um
+  com balcão divergente do relatório de SKUs).
