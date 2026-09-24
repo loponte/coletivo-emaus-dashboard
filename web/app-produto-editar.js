@@ -22,7 +22,12 @@ let PE_SALVANDO = false;
 let PE_RETORNO = null;
 let PE_REABRIR = null;   // função que fecha+reabre a linha do produto na listagem
 let PE_INICIAL = null;   // {nome, ativo} capturado ao carregar/recarregar o corpo — baseline do diff
-let PE_ABA_PRECO = 'todos';   // 'todos' | 'tamanho'
+/* Plano 298 (incidente de 24/09) — o padrão ERA 'todos'. O Loponte digitou ali achando
+   que era o campo do PP (a aba "Todos os tamanhos" nasce com placeholder "—", igual a
+   um campo vazio de verdade) e mudou o preço dos 5 tamanhos da FREEDOM de uma vez. Com
+   'tamanho' como padrão, TODO campo já mostra o preço ATUAL daquele tamanho — não tem
+   "—" pra confundir com "campo vazio, digite aqui". */
+let PE_ABA_PRECO = 'tamanho';   // 'todos' | 'tamanho' — Plano 298: padrão mudou de 'todos'
 
 function produtoEditarBtnHtml() {
   if (!window.__EDICAO_PRODUTO) return '';
@@ -82,7 +87,7 @@ function abrirEdicaoProduto(row, vars, estoqueBling, reabrir) {
   fecharEdicaoProduto();
   PE_REABRIR = reabrir || null;
   PE_RETORNO = document.activeElement;
-  PE_ABA_PRECO = 'todos';
+  PE_ABA_PRECO = 'tamanho';   // Plano 298: abre em "Por tamanho" (era 'todos' — ver o comentário na declaração)
   const box = document.createElement('div');
   box.id = 'produto-modal'; box.className = 'fixed inset-0 z-[60] grid place-items-center px-3 py-4 sm:px-4 sm:py-6';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', `Editar produto ${row.nome}`);
@@ -176,7 +181,13 @@ function peMarcarAlterados() {
     });
     marca(linha, mudou);
   });
-  const todos = ['pe-todos-cheio', 'pe-todos-promo'].some((id) => $(id) && $(id).value.trim() !== '');
+  // Plano 298 — a aba "todos" agora pode vir PRÉ-PREENCHIDA (preços iguais entre
+  // tamanhos): "tem valor" não é mais "mudou" — compara contra data-pe-atual, igual
+  // aos outros campos, senão o campo pré-preenchido nasceria marcado como alterado.
+  const todos = ['pe-todos-cheio', 'pe-todos-promo'].some((id) => {
+    const el = $(id); if (!el) return false;
+    return el.value.trim() !== (el.dataset.peAtual || '');
+  });
   marca(corpo.querySelector('[data-pe-aba-painel="todos"]'), todos);
   const n = corpo.querySelectorAll('[data-pe-alterado]').length;
   const cont = $('pe-contador');
@@ -223,16 +234,34 @@ function peSecaoPrecosAbas(vars) {
     <p class="text-[11px] text-slate-500 mt-2">Muda os três preços juntos: o do site (Loja Integrada), o da loja no Bling e o de balcão da loja física.</p>
   </div>`;
 }
+/* Plano 298 — a aba "Todos os tamanhos" pré-preenche com o preço atual QUANDO todos os
+   tamanhos concordam (mesmo cheio/promocional); se DIVERGEM, o campo fica vazio de
+   propósito (não dá pra "pré-preencher" um valor que não existe), mas com um AVISO
+   explícito — nunca só "—" solto, que foi o que pareceu "campo vazio, digite aqui" no
+   incidente. data-pe-atual acompanha o valor pré-preenchido: se o operador não tocar
+   no campo, o diff (peLerMudancas) não manda preco nenhum — só o dígito de verdade
+   conta como mudança. */
 function peAbaTodosHtml(vars) {
-  const n = (vars || []).filter((v) => v.sku).length;
+  const comSku = (vars || []).filter((v) => v.sku);
+  const n = comSku.length;
+  const cheios = comSku.map((v) => (v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : null));
+  const promos = comSku.map((v) => (v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : ''));
+  const cheioIgual = n > 0 && cheios.every((c) => c === cheios[0]) ? (cheios[0] || '') : null;
+  const promoIgual = n > 0 && promos.every((p) => p === promos[0]) ? promos[0] : '';
+  const divergem = cheioIgual === null;
+  const placeholderCheio = divergem ? 'preços diferentes entre tamanhos' : '—';
+  const aviso = divergem
+    ? `<p class="text-[11px] text-brand-amber mt-1.5" role="note">Os ${n} tamanhos têm preços cheios DIFERENTES entre si — o campo fica vazio de propósito. Só preencha se quiser IGUALAR todos a um valor só.</p>`
+    : '';
   return `<div class="pe-aba-todos rounded-xl">
     <div class="grid grid-cols-2 gap-2">
       <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Cheio (R$)</span>
-        <input id="pe-todos-cheio" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+        <input id="pe-todos-cheio" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="${esc(placeholderCheio)}" data-pe-atual="${cheioIgual || ''}" value="${cheioIgual || ''}"></label>
       <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Promocional (R$)</span>
-        <input id="pe-todos-promo" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+        <input id="pe-todos-promo" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—" data-pe-atual="${promoIgual}" value="${promoIgual}"></label>
     </div>
-    <p class="text-[11px] text-slate-500 mt-1.5">Vale para ${n ? `os ${n} tamanhos` : 'todos os tamanhos'} de uma vez. Em branco, nada muda.</p>
+    ${aviso}
+    <p class="text-[11px] text-slate-500 mt-1.5">Vale para ${n ? `os ${n} tamanhos` : 'todos os tamanhos'} de uma vez. Sem mudar o valor, nada muda.</p>
   </div>`;
 }
 function peAbaPorTamanhoHtml(vars) {
@@ -540,12 +569,29 @@ async function peRecarregarValoresAtuais(row, vars) {
   await peCarregarCorpo(row, vars, estoqueBling);
 }
 
+/* Plano 298 (incidente de 24/09) — a aba "Todos os tamanhos" pode mudar N variações
+   de um só golpe; a confirmação tem de GRITAR isso antes de qualquer POST, não
+   misturar no meio da lista igual a uma troca de um tamanho só. Com N=1 (o caso comum,
+   aba "Por tamanho"), fica exatamente como antes. */
+function peAvisoVariosTamanhos(mudancas, vars) {
+  const n = (mudancas.precos || []).length;
+  if (n <= 1) return null;
+  const tamanhos = mudancas.precos.map((p) => sizeLabel(vars.find((v) => v.sku === p.sku) || { sku: p.sku })).join(', ');
+  return { n, texto: `ATENÇÃO: isto muda o preço de ${n} tamanhos (${tamanhos}) de uma vez. `, rotulo: `Mudar ${n} tamanhos` };
+}
+
 async function peSalvarTudo(row, vars) {
   peErro('');
   const mudancas = peLerMudancas(vars);
   if (!peTemMudancas(mudancas)) { peErro('Nada foi alterado.'); return; }
   const resumo = peResumoMudancas(mudancas, vars);
-  const ok = await confirmarAcao({ titulo: 'Salvar tudo', texto: resumo, continuar: 'Salvar tudo' });
+  const aviso = peAvisoVariosTamanhos(mudancas, vars);
+  const ok = await confirmarAcao({
+    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',
+    texto: (aviso ? aviso.texto : '') + resumo,
+    continuar: aviso ? aviso.rotulo : 'Salvar tudo',
+    perigo: !!aviso,
+  });
   if (!ok) return;
   peTravar(true);
   try {

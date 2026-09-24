@@ -148,6 +148,7 @@ console.log('3. confirmarAcao ANTES do fetch; cancelar barra o fetch por complet
 console.log('4. aba "Todos os tamanhos": um preço pra TODAS as variações com sku');
 {
   const m = await abrirModal({ confirmar: true });
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();   // Plano 298: padrão agora é "tamanho"
   m.win.document.getElementById('pe-todos-cheio').value = '99.90';
   m.win.document.getElementById('pe-todos-promo').value = '89.90';
   m.win.document.getElementById('pe-salvar-tudo').click();
@@ -267,6 +268,69 @@ console.log('9. título distingue "parcial" (já mudou algo) de "não foi gravad
   check('sem gravado: continua "não foi gravada" (falha TOTAL de verdade)', /não foi gravada/.test(titulo), true);
 }
 
+// ---------- 10/11/12. Plano 298 (incidente de 24/09): aba padrão, pré-preenchimento e
+// aviso de "muda N tamanhos" — o Loponte digitou no campo vazio "—" da aba "Todos os
+// tamanhos" (que era o padrão) achando que era o PP, e mudou 5 tamanhos de uma vez. ----------
+console.log('10. aba padrão é "Por tamanho", com CADA campo pré-preenchido com o preço atual (nunca "—")');
+{
+  const m = await abrirModal({ confirmar: true });
+  const tabTamanho = m.win.document.querySelector('[data-pe-preco-aba="tamanho"]');
+  check('aba "Por tamanho" nasce SELECIONADA', tabTamanho.getAttribute('aria-selected'), 'true');
+  check('o painel "Por tamanho" nasce VISÍVEL (sem hidden)', m.win.document.querySelector('[data-pe-aba-painel="tamanho"]').hidden, false);
+  check('o painel "Todos os tamanhos" nasce ESCONDIDO', m.win.document.querySelector('[data-pe-aba-painel="todos"]').hidden, true);
+  const cheioG = m.win.document.querySelector('[data-pe-preco-i="0"] [data-pe-cheio]');
+  check('campo do tamanho G já vem com o preço ATUAL (79.90), nunca vazio/"—"', cheioG.value, '79.90');
+}
+console.log('11. aba "Todos os tamanhos": pré-preenche quando os tamanhos CONCORDAM; avisa (sem "—") quando DIVERGEM');
+{
+  // varsPadrao() tem G=79.9 e M=69.9 — DIVERGEM de propósito.
+  const m = await abrirModal({ confirmar: true });
+  const cheioTodos = m.win.document.getElementById('pe-todos-cheio');
+  check('preços DIVERGENTES: campo "todos" fica VAZIO (não pré-preenche um valor que não existe)', cheioTodos.value, '');
+  check('preços DIVERGENTES: NÃO usa "—" como placeholder (é isso que confundiu no incidente)', cheioTodos.placeholder, 'preços diferentes entre tamanhos');
+  const painelTodos = m.win.document.querySelector('[data-pe-aba-painel="todos"]').innerHTML;
+  check('preços DIVERGENTES: aviso explícito aparece no painel', /DIFERENTES entre si/.test(painelTodos), true);
+}
+{
+  const varsIguais = [
+    { id: 6001, sku: 'CAM-IGUAL-P', nome: 'Tamanho:P', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 3 },
+    { id: 6002, sku: 'CAM-IGUAL-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 4 },
+  ];
+  const m = await abrirModal({ confirmar: true, vars: varsIguais });
+  const cheioTodos = m.win.document.getElementById('pe-todos-cheio');
+  check('preços IGUAIS entre tamanhos: aba "todos" vem PRÉ-PREENCHIDA com o valor', cheioTodos.value, '59.90');
+  // sem tocar no campo pré-preenchido, "Salvar tudo" não pode mandar nada (é o MESMO valor).
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  check('pré-preenchido sem editar: NÃO conta como mudança (peTemMudancas)', m.win.document.getElementById('pe-modal-erro').textContent, 'Nada foi alterado.');
+}
+console.log('12. confirmação GRITA quando muda MAIS DE 1 tamanho; com 1 tamanho, fica normal');
+{
+  const varsIguais = [
+    { id: 6001, sku: 'CAM-IGUAL-P', nome: 'Tamanho:P', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 3 },
+    { id: 6002, sku: 'CAM-IGUAL-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 4 },
+  ];
+  const m = await abrirModal({ confirmar: true, vars: varsIguais });
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();
+  m.win.document.getElementById('pe-todos-cheio').value = '65.00';   // muda os 2 tamanhos de uma vez
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const conf = m.confirmarChamadas[0];
+  check('N>1: título/rótulo avisa quantos tamanhos', conf.continuar, 'Mudar 2 tamanhos');
+  check('N>1: texto nomeia os tamanhos', /muda o preço de 2 tamanhos \(P, M\)/.test(conf.texto), true);
+  check('N>1: confirmarAcao marcado como perigo (botão vermelho)', conf.perigo, true);
+}
+{
+  const m = await abrirModal({ confirmar: true });   // varsPadrao diverge — só edita 1 tamanho, "por tamanho"
+  m.win.document.querySelector('[data-pe-preco-i="0"] [data-pe-cheio]').value = '85.00';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const conf = m.confirmarChamadas[0];
+  check('N=1: continua "Salvar tudo" (sem grito)', conf.continuar, 'Salvar tudo');
+  check('N=1: sem o aviso de vários tamanhos no texto', /muda o preço de/.test(conf.texto), false);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
 if (falhas) process.exit(1);
 
@@ -287,7 +351,7 @@ console.log('\nMutação: tirar a checagem de "nada mudou" — POST sai mesmo se
 console.log('\nMutação: tirar o confirmarAcao de peSalvarTudo — POST sai sem confirmar');
 {
   const mutada = srcPe.replace(
-    "  const resumo = peResumoMudancas(mudancas, vars);\n  const ok = await confirmarAcao({ titulo: 'Salvar tudo', texto: resumo, continuar: 'Salvar tudo' });\n  if (!ok) return;\n",
+    "  const resumo = peResumoMudancas(mudancas, vars);\n  const aviso = peAvisoVariosTamanhos(mudancas, vars);\n  const ok = await confirmarAcao({\n    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',\n    texto: (aviso ? aviso.texto : '') + resumo,\n    continuar: aviso ? aviso.rotulo : 'Salvar tudo',\n    perigo: !!aviso,\n  });\n  if (!ok) return;\n",
     '  /* MUTAÇÃO: sem confirmarAcao */\n'
   );
   assert.notEqual(mutada, srcPe, 'mutação: não consegui tirar o confirmarAcao de peSalvarTudo (o código mudou de forma?)');
@@ -326,6 +390,38 @@ console.log('\nMutação: tirar o "antes" do resumo de estoque — a confirmaç�
   m.win.document.getElementById('pe-salvar-tudo').click();
   await flush();
   check('mutação: SEM o "antes", a confirmação some (o teste real pegaria)', m.confirmarChamadas[0].texto.includes('Estoque G: 10 → 15 un'), false);
+}
+
+console.log('\nMutação (Plano 298): aba padrão volta a ser "todos" — o defeito do incidente de 24/09');
+{
+  const mutada = srcPe.replace(
+    "PE_ABA_PRECO = 'tamanho';   // Plano 298: abre em \"Por tamanho\" (era 'todos' — ver o comentário na declaração)",
+    "PE_ABA_PRECO = 'todos';   /* MUTAÇÃO: volta pro padrão que causou o incidente */"
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui reverter PE_ABA_PRECO (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada });
+  check('mutação: SEM o fix, a aba "todos" volta a nascer selecionada (regressão do incidente)',
+    m.win.document.querySelector('[data-pe-preco-aba="todos"]').getAttribute('aria-selected'), 'true');
+}
+
+console.log('\nMutação (Plano 298): ignorar N>1 tamanhos — a confirmação para de gritar');
+{
+  const mutada = srcPe.replace(
+    'function peAvisoVariosTamanhos(mudancas, vars) {\n  const n = (mudancas.precos || []).length;\n  if (n <= 1) return null;',
+    'function peAvisoVariosTamanhos(mudancas, vars) {\n  return null;   /* MUTAÇÃO: nunca avisa, mesmo com N>1 */\n  const n = (mudancas.precos || []).length;\n  if (n <= 1) return null;'
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar peAvisoVariosTamanhos() (o código mudou de forma?)');
+  const varsIguais = [
+    { id: 6001, sku: 'CAM-IGUAL-P', nome: 'Tamanho:P', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 3 },
+    { id: 6002, sku: 'CAM-IGUAL-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 4 },
+  ];
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars: varsIguais });
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();
+  m.win.document.getElementById('pe-todos-cheio').value = '65.00';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  check('mutação: SEM o aviso, muda 2 tamanhos e o botão continua "Salvar tudo" (o grito sumiu)',
+    m.confirmarChamadas[0].continuar, 'Salvar tudo');
 }
 
 console.log('\nTudo certo (mutações confirmadas).');
