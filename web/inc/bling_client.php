@@ -354,6 +354,65 @@ function bling_produtos_por_codigos(array $codigos): array {
   return $out;
 }
 
+/* Plano 295 (T1) — saldo de estoque FÍSICO e VIRTUAL por produto (1 depósito). Chave
+   LITERAL `idsProdutos[]` no parâmetro (não `['idsProdutos' => $ids]`, que geraria
+   `idsProdutos[0]=`): é o nome exato do parâmetro na spec do Bling
+   (bling-openapi.json, GET /estoques/saldos), mesmo idioma de `numerosLojas[]`
+   (bling_pedido_por_numero_loja, acima). Lotes de até 50 ids — Bling não documenta um
+   teto explícito, mas é o mesmo tamanho usado no restante do painel para querystring
+   grande. Devolve id => ['fisico'=>float,'virtual'=>float]; produto sem saldo
+   devolvido simplesmente não entra no mapa — quem chama decide o "—". */
+function bling_estoques_saldos(array $idsProdutos): array {
+  $ids = array_values(array_unique(array_filter(array_map('intval', $idsProdutos), fn($v) => $v > 0)));
+  if (!$ids) return [];
+  $out = [];
+  foreach (array_chunk($ids, 50) as $lote) {
+    $rows = bling_get('/estoques/saldos', ['idsProdutos[]' => $lote], 10) ?? [];
+    foreach ($rows as $r) {
+      $pid = (int) ($r['produto']['id'] ?? 0);
+      if ($pid <= 0) continue;
+      $out[$pid] = ['fisico' => (float) ($r['saldoFisicoTotal'] ?? 0), 'virtual' => (float) ($r['saldoVirtualTotal'] ?? 0)];
+    }
+  }
+  return $out;
+}
+
+/* Plano 295 (T1) — resolve {fisico,virtual} por SKU: espelho local primeiro (sem GET),
+   só paga /produtos para o que faltar (bling_produtos_por_codigos), 1 chamada agregada
+   a /estoques/saldos com cache de 60 s. Função PURA (recebe o PDO) — api/
+   produtos_estoque_bling.php só faz auth/parse e chama isto; o teste chama direto, sem
+   servidor HTTP. */
+function produtos_estoque_bling_resolver(PDO $pdo, array $codigos): array {
+  $ph = implode(',', array_fill(0, count($codigos), '?'));
+  $st = $pdo->prepare("SELECT codigo, id FROM bling_produtos WHERE codigo IN ($ph) COLLATE NOCASE");
+  $st->execute($codigos);
+  $idPorCodigo = [];   // CÓDIGO em MAIÚSCULO => id do Bling
+  foreach ($st->fetchAll() as $r) $idPorCodigo[strtoupper((string) $r['codigo'])] = (int) $r['id'];
+
+  $faltando = array_values(array_filter($codigos, fn($c) => !isset($idPorCodigo[strtoupper($c)])));
+  if ($faltando) {
+    foreach (bling_produtos_por_codigos($faltando) as $codigo => $info) {
+      if ((int) ($info['id'] ?? 0) > 0) $idPorCodigo[$codigo] = (int) $info['id'];
+    }
+  }
+
+  $idsUnicos = array_values(array_unique(array_filter(array_values($idPorCodigo))));
+  $saldos = [];
+  if ($idsUnicos) {
+    sort($idsUnicos);   // a chave do cache não pode depender da ordem em que os códigos chegaram
+    $chave = 'estoques_saldos:' . implode(',', $idsUnicos);
+    $saldos = bling_cache_lembrar($chave, 60, fn() => bling_estoques_saldos($idsUnicos));
+  }
+
+  $out = [];
+  foreach ($codigos as $codigoOriginal) {
+    $id = $idPorCodigo[strtoupper($codigoOriginal)] ?? 0;
+    $s = $id > 0 ? ($saldos[$id] ?? null) : null;
+    $out[$codigoOriginal] = $s ? ['fisico' => $s['fisico'], 'virtual' => $s['virtual']] : null;
+  }
+  return ['ok' => true, 'estoques' => $out];
+}
+
 /* Plano 248 — contas são somente leitura e têm latência maior que pedidos. O smoke
    test de 28/08/2026 mediu até 2,3 s só na lista de receber, então estas chamadas
    ganham timeout próprio sem afrouxar os webhooks, que continuam no padrão de 3 s. */

@@ -2621,7 +2621,13 @@ function renderProdutos() {
         ${gesTag('somente leitura', C.cyan)}
         ${catalogoIdade(LOJA_MTIME, INDICE_VIVO)}
       </div>
-      <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel da própria LI. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca por <b>nome</b> no catálogo. Clique no produto para ver o estoque por tamanho. ⚠️ O estoque vem da Loja Integrada e só muda quando o produto é <b>editado lá</b> — ele <b>não desconta as vendas</b> desde a última edição. Para saber o que saiu, olhe os pedidos.</p>
+      <!-- Plano 295 (T2) — o texto antigo ("o estoque vem da Loja Integrada e só muda
+           quando o produto é editado lá") deixou de ser verdade: o T1 passou a mostrar
+           físico/virtual AO VIVO do Bling ao abrir o produto, e é o Bling quem manda o
+           virtual pra LI, não o contrário. "Para alterar" também mudou de "painel da
+           LI" pra "painel do Bling" pelo mesmo motivo — apontar pra LI seria mandar o
+           operador editar onde o dado não nasce. -->
+      <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel do Bling. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca no catálogo do Bling. Clique no produto para ver o estoque por tamanho — <b>Físico</b> = o que está no estoque · <b>Virtual</b> = o que ainda dá pra vender (desconta pedidos em aberto). Estoque ao vivo do Bling: físico e virtual por tamanho. A Loja Integrada recebe o virtual automaticamente.</p>
     </div>
     <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
     ${/* Plano 228: "Carregar mais" virou paginação numerada + itens por página, a pedido
@@ -2822,7 +2828,14 @@ async function toggleProdutoParent(node, row) {
     }
   }
   if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado ao vivo.</p>'; return; }
-  det.innerHTML = varTableRO(vars) + '<div class="prod-correl"></div>';
+  /* Plano 295 (T1) — físico/virtual AO VIVO do Bling, por SKU de variação. Falha
+     inteira (fetch caiu, 403, JSON quebrado etc.): `estoqueBling` fica null e
+     varTableRO() cai de volta no número da LI com a etiqueta "LI" — nunca trava a
+     tela por causa do Bling. */
+  const skus = vars.map((o) => o.sku).filter(Boolean);
+  const estoqueBling = skus.length ? await fetch('api/produtos_estoque_bling.php?codigos=' + encodeURIComponent(skus.join(',')), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.estoques : null)).catch(() => null) : null;
+  det.innerHTML = varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
   const tot = vars.reduce((s, o) => s + (o._qtd || 0), 0);
   const totEl = node.querySelector('.es-tot');
   totEl.textContent = tot <= 0 ? 'esgotado' : nf(tot) + ' un';
@@ -2868,20 +2881,50 @@ function correlacaoProdutoHtml(j) {
     <p class="text-[11px] text-slate-500 mt-2">${CORRELACAO_NOTA}</p>`;
 }
 
+/* Plano 295 (T1) — célula de estoque de UMA variação: Físico/Virtual ao vivo do Bling
+   lado a lado, quando `estoqueBling` (mapa sku => {fisico,virtual}|null, de
+   api/produtos_estoque_bling.php) tem a resposta pra este SKU. Quatro estados:
+     1. `estoqueBling === undefined` — chamador nem tentou o Bling (ex.: Tráfego ×
+        Vendas, que reusa varTableRO() sem o 2º argumento) -> número da LI de sempre,
+        SEM a etiqueta "LI" (ela só faz sentido quando o Bling foi tentado e falhou).
+     2. `estoqueBling === null` — a chamada ao Bling falhou inteira -> mesmo número da
+        LI, agora COM a etiqueta "LI" avisando que não é o dado ao vivo do Bling.
+     3. SKU não existe no Bling (`estoqueBling[sku] === null`) -> "—" com dica.
+     4. Resolvido -> "Físico N · Virtual N". Virtual NEGATIVO aparece como está (é
+        informação real: já vendeu mais do que tinha) — nunca vira 0. */
+function estoqueCelulaHtml(o, estoqueBling) {
+  if (estoqueBling === undefined || estoqueBling === null) {
+    const qtd = o._qtd || 0;
+    const liTag = estoqueBling === null ? '<span class="text-[10px] text-slate-500 ml-1" title="O Bling não respondeu agora; este número é da Loja Integrada.">LI</span>' : '';
+    return `<span class="tnum ${qtd <= 0 ? 'text-brand-red' : 'text-slate-200'}">${qtd <= 0 ? 'esgotado' : nf(qtd) + ' un'}</span>${liTag}`;
+  }
+  const s = estoqueBling[o.sku || ''];
+  if (s === undefined || s === null) {
+    return `<span class="text-slate-500" title="SKU não encontrado no Bling">—</span>`;
+  }
+  const cor = (n) => (n <= 0 ? 'text-brand-red' : 'text-slate-200');
+  return `<span class="tnum ${cor(s.fisico)}">Físico ${nf(s.fisico)}</span>
+    <span class="text-slate-600 mx-1">·</span>
+    <span class="tnum ${cor(s.virtual)}">Virtual ${nf(s.virtual)}</span>`;
+}
+
 // Tabela de variações SOMENTE LEITURA (Planos 051/050): tamanho · SKU · estoque · status.
 // Plano 240: overflow-x-auto embutido — um dos dois chamadores (toggleTrafDetail) tinha
 // o wrapper por fora, o outro (toggleProdutoParent) não tinha nenhum. Fix uma vez aqui,
 // pros dois lados.
-function varTableRO(vars) {
+// Plano 295 (T1): `estoqueBling` é opcional — toggleTrafDetail (Tráfego × Vendas) não
+// manda, e a tabela cai no comportamento de sempre (número da LI, sem a etiqueta "LI",
+// que só faz sentido quando o Bling FOI tentado e falhou).
+function varTableRO(vars, estoqueBling) {
   const tot = vars.reduce((s, o) => s + (o._qtd || 0), 0);
   return `<div class="overflow-x-auto"><table class="w-full text-sm min-w-[420px]"><tbody>
     ${vars.map((o) => `<tr class="border-t border-line/60">
       <td class="py-2 pr-3 w-16">${gesTag(sizeLabel(o), C.slate)}</td>
       <td class="py-2 pr-3 text-slate-400 text-[11px]">${esc(o.sku || '')}</td>
-      <td class="py-2 pr-3 text-right tnum ${(o._qtd || 0) <= 0 ? 'text-brand-red' : 'text-slate-200'}">${(o._qtd || 0) <= 0 ? 'esgotado' : nf(o._qtd) + ' un'}</td>
+      <td class="py-2 pr-3 text-right whitespace-nowrap">${estoqueCelulaHtml(o, estoqueBling)}</td>
       <td class="py-2 pl-3">${o.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</td>
     </tr>`).join('')}
-    <tr class="border-t border-line"><td class="py-2 pr-3 text-[11px] text-slate-500" colspan="2">total</td>
+    <tr class="border-t border-line"><td class="py-2 pr-3 text-[11px] text-slate-500" colspan="2">total (LI)</td>
       <td class="py-2 pr-3 text-right tnum font-semibold ${tot <= 0 ? 'text-brand-red' : 'text-white'}">${nf(tot)} un</td><td></td></tr>
   </tbody></table></div>`;
 }
