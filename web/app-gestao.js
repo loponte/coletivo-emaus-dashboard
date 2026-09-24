@@ -2249,22 +2249,11 @@ let PROD_BLING_SYNC = null;
 let PROD_BLING_BUSCA_SEQ = 0;   // descarta resposta velha se o operador digitar de novo antes dela voltar
 let PROD_BUSCA_DEBOUNCE = null;
 let PROD_MODO_BLING = false;    // true = a lista na tela é resultado de busca no Bling (sem paginação local)
-
-/* O selo de frescor genérico (frescorBadge) não serve aqui. Ele foi feito para fonte que
-   grava o tempo todo — 48h de silêncio ali é alarme. O webhook de produto só dispara quando
-   alguém EDITA o catálogo na LI: medido em produção 03/08/2026, 7 dias e 97 pedidos sem UMA
-   escrita de produto. Silêncio longo é NORMAL, e "catálogo ao vivo de 7d atrás" (o texto
-   antigo, ao lado de um chip dizendo "ao vivo") lia-se como contradição.
-   O que este selo diz é uma coisa só: quando o catálogo mudou pela última vez. */
-function catalogoIdade(tsMs, vivo) {
-  if (!vivo) return frescorBadge(tsMs, 'catálogo');   // snapshot: o alarme de 48h vale
-  if (!tsMs) return '';
-  const d = Math.floor((Date.now() - tsMs) / 86_400_000);
-  const quando = d < 1 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
-  // Sem vermelho: silêncio não é falha. Âmbar só a partir de 30d, aí já é estranho de verdade.
-  const cor = d >= 30 ? 'text-amber-400' : 'text-slate-500';
-  return `<span class="text-[11px] ${cor}">catálogo editado ${quando} na Loja Integrada</span>`;
-}
+let PROD_CARGA_SEQ = 0;   // Plano 295 — corrida achada pelo Planejador: a carga dos "principais
+                           // ao vivo" (carregarProdutos) podia chegar DEPOIS de uma busca no Bling
+                           // já ter desenhado a tela e sobrescrever o resultado da busca. Avança em
+                           // toda carga nova E ao começar uma busca — resposta com seq velha, ou com
+                           // busca já ativa, é descartada.
 
 /* Plano 295 (T3) — frescor do ESPELHO do Bling (bling_produtos_sync), fonte da busca por
    nome/SKU agora. `sync` é o mesmo objeto de bling_produtos_estado() (api/cadastro.php já
@@ -2614,16 +2603,15 @@ function renderProdutos() {
         <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue text-white hover:bg-brand-blue/90 text-sm">Recarregar</button>
         ${gesTag('somente leitura', C.cyan)}
-        ${catalogoIdade(LOJA_MTIME, INDICE_VIVO)}
         <span id="prod-bling-selo">${blingCatalogoIdade(PROD_BLING_SYNC)}</span>
       </div>
-      <!-- Plano 295 (T2) — o texto antigo ("o estoque vem da Loja Integrada e só muda
-           quando o produto é editado lá") deixou de ser verdade: o T1 passou a mostrar
-           físico/virtual AO VIVO do Bling ao abrir o produto, e é o Bling quem manda o
-           virtual pra LI, não o contrário. "Para alterar" também mudou de "painel da
-           LI" pra "painel do Bling" pelo mesmo motivo — apontar pra LI seria mandar o
-           operador editar onde o dado não nasce. -->
-      <p class="text-[11px] text-slate-500">Espelho da Loja Integrada. Para alterar estoque/produto, use o painel do Bling. Sem busca: principais ao vivo (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca no catálogo do Bling. Clique no produto para ver o estoque por tamanho. Estoque ao vivo do Bling: físico e virtual por tamanho. A Loja Integrada recebe o virtual automaticamente.</p>
+      <!-- Plano 295 (T2) — revisão do Planejador (texto ainda misturava fontes: dizia
+           "Espelho da Loja Integrada" logo de cara e trazia o selo de frescor da LI
+           (catalogoIdade/LOJA_MTIME) ao lado do "somente leitura"). Fonte do estoque e
+           da busca é o Bling; a LI só entra na listagem "sem busca" (principais ao
+           vivo) — o parágrafo abaixo diz isso na ordem certa, e o selo que sobra é só
+           o do Bling (blingCatalogoIdade, já existia). -->
+      <p class="text-[11px] text-slate-500">Estoque ao vivo do Bling: físico e virtual por tamanho — a Loja Integrada recebe o virtual automaticamente. Sem busca: principais ao vivo da Loja Integrada (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca no catálogo do Bling. Clique no produto para ver o estoque por tamanho. Para alterar produto, use o painel do Bling.</p>
     </div>
     <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
     ${/* Plano 228: "Carregar mais" virou paginação numerada + itens por página, a pedido
@@ -2641,9 +2629,12 @@ function renderProdutos() {
   document.querySelectorAll('.pf-btn').forEach((b) => b.addEventListener('click', () => {
     PROD_FILTRO = b.dataset.f;
     document.querySelectorAll('.pf-btn').forEach((x) => { const on = x.dataset.f === PROD_FILTRO; x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on); });
+    // filtro é do CATÁLOGO — sai do modo busca (senão carregarProdutos() descartaria a
+    // própria resposta por achar que uma busca ainda está ativa).
+    $('prod-busca').value = ''; PROD_MODO_BLING = false;
     carregarProdutos(true);
   }));
-  $('prod-recarregar').addEventListener('click', () => carregarProdutos(true));
+  $('prod-recarregar').addEventListener('click', () => { $('prod-busca').value = ''; PROD_MODO_BLING = false; carregarProdutos(true); });
   $('prod-per').addEventListener('change', (e) => {
     if (PROD_MODO_BLING) return;         // busca no Bling é lista curta, sem paginador local
     PROD_PER = parseInt(e.target.value, 10) || 20;
@@ -2658,14 +2649,14 @@ function renderProdutos() {
     const q = $('prod-busca').value.trim();
     PROD_PAGE = 1;
     clearTimeout(PROD_BUSCA_DEBOUNCE);
-    if (!q) { PROD_MODO_BLING = false; drawProdutos(PROD_ROWS); return; }
+    if (!q) { voltarAoCatalogo(); return; }
     PROD_BUSCA_DEBOUNCE = setTimeout(() => buscarBlingEspelho(q), 250);
   });
   $('prod-busca').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     clearTimeout(PROD_BUSCA_DEBOUNCE);
     const q = $('prod-busca').value.trim();
-    if (!q) { PROD_MODO_BLING = false; drawProdutos(PROD_ROWS); return; }
+    if (!q) { voltarAoCatalogo(); return; }
     buscarBlingEspelho(q);
   });
   atualizarSeloBling();   // frescor do espelho, independente de o operador já ter buscado
@@ -2685,8 +2676,20 @@ async function atualizarSeloBling() {
 /* Plano 295 (T3) — busca no ESPELHO do Bling (bling_produtos), agrupada por pai. Troca
    a antiga busca local (buscarIndice/idxToProdutoRow, índice da LI) — o catálogo de
    referência agora é o do Bling, mesma fonte do estoque físico/virtual do T1. */
+/* Campo de busca esvaziado: sai do modo Bling e volta pro catálogo ao vivo da LI. Se
+   PROD_ROWS já tem produto (carregarProdutos anterior terminou — ou não foi
+   descartado pela corrida acima), só redesenha; vazio (a corrida descartou a ÚNICA
+   carga que tinha rodado, ou a página nem chegou a carregar) busca de novo, em vez de
+   mostrar "Nenhum produto no filtro" sem nunca ter tentado. */
+function voltarAoCatalogo() {
+  PROD_MODO_BLING = false;
+  if (PROD_ROWS.length) drawProdutos(PROD_ROWS);
+  else carregarProdutos(true);
+}
+
 async function buscarBlingEspelho(q) {
   const seq = ++PROD_BLING_BUSCA_SEQ;
+  ++PROD_CARGA_SEQ;   // invalida qualquer carregarProdutos() em voo (a busca venceu a corrida)
   $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Buscando no Bling…</p>';
   const j = await fetch('api/produtos_busca_bling.php?q=' + encodeURIComponent(q), { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -2793,8 +2796,9 @@ function produtosTemMais() {
 
 // carrega principais ao vivo, paginando por offset. reset=true zera e busca a 1ª página.
 async function carregarProdutos(reset) {
+  const seq = ++PROD_CARGA_SEQ;
   if (reset) { PROD_ROWS = []; PROD_OFFSET = 0; PROD_TOTAL = null; PROD_PAGE = 1; PROD_ULTIMO_CHEIO = true; }
-  if (reset) $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
+  if (reset && !PROD_MODO_BLING) $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
   const limit = 80;
   let path = `produto/?limit=${limit}&offset=${PROD_OFFSET}`;
   if (PROD_FILTRO === 'ativos') path += '&ativo=true';
@@ -2809,6 +2813,18 @@ async function carregarProdutos(reset) {
   const novos = objs.filter((o) => o.tipo !== 'atributo_opcao' && !o.removido)
     .map((o) => ({ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }));
   PROD_ROWS = reset ? novos : PROD_ROWS.concat(novos);
+  /* Plano 295 — corrida achada pelo Planejador no navegador (dado real): se o operador
+     digita uma busca no Bling ANTES desta carga (os "principais ao vivo" da LI, mais
+     lenta) terminar, ela chegava DEPOIS e sobrescrevia o resultado da busca — "digitei
+     'camiseta oversized freedom' com a página recém-aberta e a lista voltou a ser a
+     dos principais". Descarta quando: (a) uma carga MAIS NOVA já começou (filtro,
+     recarregar, outra página) — `seq` mudou; (b) tem busca ativa — campo com termo OU
+     já em modo Bling (a busca venceu a corrida). PROD_ROWS/PROD_OFFSET/PROD_TOTAL
+     ficam atualizados mesmo descartando o desenho: quando a busca for limpa, o
+     catálogo já carregado aparece sem precisar buscar de novo. */
+  if (seq !== PROD_CARGA_SEQ) return;
+  const buscaAtiva = PROD_MODO_BLING || !!($('prod-busca') && $('prod-busca').value.trim());
+  if (buscaAtiva) return;
   drawProdutos(PROD_ROWS);
 }
 

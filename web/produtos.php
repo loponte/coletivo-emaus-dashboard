@@ -33,7 +33,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("produtos"); ?>
       <?php shell_header($me, [
         'sub' => 'Produtos',
         'title' => 'Produtos',
-        'subtitle' => 'Espelho do catálogo da Loja Integrada · estoque por tamanho · leitura',
+        'subtitle' => 'Catálogo e estoque ao vivo do Bling · físico e virtual por tamanho · leitura',
       ]); ?>
 
       <div class="px-5 sm:px-8 py-6 space-y-12 max-w-[1400px] mx-auto" id="content">
