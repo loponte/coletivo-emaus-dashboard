@@ -99,6 +99,79 @@ function bling_produtos_buscar(PDO $pdo, string $q, int $limite = 60): array {
     'pai_id'=>$r['id_pai']===null?null:(int)$r['id_pai']], $st->fetchAll());
 }
 
+/* Plano 295 (T3) — busca pra a página Produtos: AGRUPA variações pelo pai (diferente de
+   bling_produtos_buscar(), que é do Cadastro e devolve só produto/pai avulso — aqui o
+   termo pode bater numa VARIAÇÃO ("camiseta azul P") e o resultado tem de mostrar o
+   grupo inteiro, não a variação solta). Cada linha do retorno é uma RAIZ (o produto sem
+   pai — pode ser um pai de verdade com filhos, ou um produto simples sem variação).
+   `estoque_virtual_total` = soma do `estoque` das variações quando existem; senão, o
+   próprio estoque da raiz. */
+function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40): array {
+  $termos = array_values(array_filter(preg_split('/\s+/', _bp_normalizar($q)) ?: []));
+  if (!$termos) return [];
+  $where = ["situacao='A'"]; $vals = [];
+  foreach ($termos as $i => $termo) { $where[] = "busca LIKE :t$i"; $vals[":t$i"] = '%' . $termo . '%'; }
+  // varre até 10× o limite de possíveis ACERTOS antes de agrupar — várias variações do
+  // MESMO pai contam como 1 resultado agrupado, então precisa de folga pra não devolver
+  // menos grupos do que cabe na tela.
+  $vals[':varredura'] = max(1, min(1000, $limite * 10));
+  $st = $pdo->prepare('SELECT id,id_pai,codigo,nome,preco,estoque FROM bling_produtos WHERE ' . implode(' AND ', $where) . ' ORDER BY nome,codigo LIMIT :varredura');
+  foreach ($vals as $k => $v) $st->bindValue($k, $v, $k === ':varredura' ? PDO::PARAM_INT : PDO::PARAM_STR);
+  $st->execute();
+  $achados = $st->fetchAll();
+  if (!$achados) return [];
+
+  $raizIds = array_values(array_unique(array_map(fn($r) => (int) ($r['id_pai'] ?: $r['id']), $achados)));
+  $ph = implode(',', array_fill(0, count($raizIds), '?'));
+  $stRaiz = $pdo->prepare("SELECT id,codigo,nome,preco,imagem FROM bling_produtos WHERE id IN ($ph)");
+  $stRaiz->execute($raizIds);
+  $raizPorId = [];
+  foreach ($stRaiz->fetchAll() as $r) $raizPorId[(int) $r['id']] = $r;
+
+  $stVar = $pdo->prepare("SELECT id_pai, SUM(estoque) AS soma, COUNT(*) AS n FROM bling_produtos WHERE id_pai IN ($ph) AND situacao='A' GROUP BY id_pai");
+  $stVar->execute($raizIds);
+  $variacoesPorRaiz = [];
+  foreach ($stVar->fetchAll() as $r) $variacoesPorRaiz[(int) $r['id_pai']] = ['soma' => (float) $r['soma'], 'n' => (int) $r['n']];
+
+  $out = []; $vistos = [];
+  foreach ($achados as $a) {
+    $raizId = (int) ($a['id_pai'] ?: $a['id']);
+    if (isset($vistos[$raizId])) continue;
+    $vistos[$raizId] = true;
+    $raiz = $raizPorId[$raizId] ?? $a;
+    $var = $variacoesPorRaiz[$raizId] ?? null;
+    $out[] = [
+      'id' => $raizId,
+      'sku' => (string) ($raiz['codigo'] ?? ''),
+      'nome' => (string) ($raiz['nome'] ?? ''),
+      'preco' => $raiz['preco'] === null ? null : (float) $raiz['preco'],
+      'imagem' => !empty($raiz['imagem']) ? $raiz['imagem'] : null,
+      'estoque_virtual_total' => $var ? $var['soma'] : (float) ($raiz['estoque'] ?? $a['estoque'] ?? 0),
+      'variacoes' => $var ? $var['n'] : 0,
+    ];
+    if (count($out) >= $limite) break;
+  }
+  return $out;
+}
+
+/* Plano 295 (T3) — variações (filhos) de UMA raiz do espelho do Bling, pra quando "abrir
+   um resultado" não acha par na Loja Integrada. Produto SIMPLES (sem filho) devolve a
+   própria raiz como única "variação" — mesmo formato pro front não precisar de dois
+   caminhos de desenho. */
+function bling_produtos_variacoes(PDO $pdo, int $raizId): array {
+  $st = $pdo->prepare("SELECT id,codigo,nome,estoque FROM bling_produtos WHERE id_pai=? AND situacao='A' ORDER BY nome,codigo");
+  $st->execute([$raizId]);
+  $filhos = $st->fetchAll();
+  if ($filhos) return array_map(fn($r) => ['id' => (int) $r['id'], 'sku' => (string) $r['codigo'],
+    'nome' => (string) $r['nome'], 'estoque' => $r['estoque'] === null ? null : (float) $r['estoque']], $filhos);
+  $st = $pdo->prepare("SELECT id,codigo,nome,estoque FROM bling_produtos WHERE id=?");
+  $st->execute([$raizId]);
+  $r = $st->fetch();
+  if (!$r) return [];
+  return [['id' => (int) $r['id'], 'sku' => (string) $r['codigo'], 'nome' => (string) $r['nome'],
+    'estoque' => $r['estoque'] === null ? null : (float) $r['estoque']]];
+}
+
 function bling_produtos_cutucar(): void {
   try {
     $cfg = $GLOBALS['CFG'] ?? []; $token = (string)($cfg['FINANCEIRO_SYNC_TOKEN'] ?? '');

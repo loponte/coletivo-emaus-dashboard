@@ -329,8 +329,15 @@ function sortableTh(label, key, state, extra) {
   const estado = active ? (state.dir === -1 ? 'desc' : 'asc') : 'neutro';
   const aria = active ? ` aria-sort="${state.dir === -1 ? 'descending' : 'ascending'}"` : '';
   const ico = svgOrdem(estado, 'th-sort-ico');
-  const txt = `<span class="th-sort-txt">${esc(label)}${ico}</span>`;   // ícone ancorado no rótulo, não no botão de 44px
   const lado = /(^|\s)text-right(\s|$)/.test(extra || '') ? ' data-lado="esq"' : '';
+  /* O ícone vai COLADO à palavra da ponta (trecho sem quebra): quando o rótulo quebra em 2
+     linhas ("Última compra no balcão" a 768), ele acompanha o texto em vez de ficar na borda
+     da caixa — onde parecia ser da coluna vizinha. A margem negativa (theme.css) o pendura
+     no respiro do <th>, então a coluna não pede largura a mais. */
+  const pal = String(label).split(' ');
+  const txt = lado
+    ? `<span class="th-sort-txt"><span class="whitespace-nowrap">${ico}${esc(pal[0])}</span>${pal.length > 1 ? ' ' + esc(pal.slice(1).join(' ')) : ''}</span>`
+    : `<span class="th-sort-txt">${pal.length > 1 ? esc(pal.slice(0, -1).join(' ')) + ' ' : ''}<span class="whitespace-nowrap">${esc(pal.at(-1))}${ico}</span></span>`;
   return `<th class="th-sort${active ? ' is-sorted' : ''} pb-2 pr-4 font-medium ${extra || ''}" data-sort="${esc(key)}"${aria}><button type="button" class="th-sort-btn"${lado}>${txt}</button></th>`;
 }
 /* Declarada ENTRE sortableTh e bindSort de propósito: testes do repo extraem esse trecho

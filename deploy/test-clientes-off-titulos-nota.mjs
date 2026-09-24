@@ -93,5 +93,20 @@ console.log('\nMutação: trocar <= por < na comparação faz "mesmo instante" d
   check('mutação: "mesmo instante" passa a mostrar a nota por engano (deveria ficar vazio)', divergiu, true);
 }
 
+// FrontEnd 295 (passada do 294) — no card mobile em OFF os rótulos longos quebram em 2 linhas
+// e os curtos não: todo rótulo reserva 2 linhas (colado ao valor) para os valores alinharem.
+console.log('\nCard mobile em OFF: rótulos reservam 2 linhas');
+{
+  const mRot = src.match(/const rotCls = CLI_CANAL === 'off' \? '([^']*)' : '';/);
+  check('rotCls existe e só vale em OFF', !!mRot, true);
+  check('reserva 2 linhas colada ao valor', !!mRot && /min-h-\[2lh\]/.test(mRot[1]) && /items-end/.test(mRot[1]), true);
+  check('o rótulo do card usa rotCls', /tracking-wide text-slate-500\$\{rotCls\}">\$\{rot\}/.test(src), true);
+  // mutante (texto fixo): tirar a reserva
+  const mut = src.replace("const rotCls = CLI_CANAL === 'off' ? ' min-h-[2lh] flex items-end' : '';", "const rotCls = '';");
+  assert.notEqual(mut, src, 'mutação sem alvo');
+  const mRotMut = mut.match(/const rotCls = CLI_CANAL === 'off' \? '([^']*)' : '';/);
+  check('mutação: sem a reserva de 2 linhas é pega', !!mRotMut, false);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
 process.exit(falhas ? 1 : 0);

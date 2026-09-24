@@ -33,7 +33,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("produtos"); ?>
       <?php shell_header($me, [
         'sub' => 'Produtos',
         'title' => 'Produtos',
-        'subtitle' => 'Espelho do catálogo da Loja Integrada · estoque por tamanho · leitura',
+        'subtitle' => 'Catálogo e estoque ao vivo do Bling · físico e virtual por tamanho · leitura',
       ]); ?>
 
       <div class="px-5 sm:px-8 py-6 space-y-12 max-w-[1400px] mx-auto" id="content">
@@ -41,7 +41,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("produtos"); ?>
       </div>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
-        <p class="mt-3">Produtos · espelho da Loja Integrada, somente leitura</p>
+        <p class="mt-3">Produtos · catálogo e estoque ao vivo do Bling, somente leitura</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
