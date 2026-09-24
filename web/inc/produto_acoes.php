@@ -323,6 +323,19 @@ function produto_imagem_tipo_por_magic_bytes(string $caminho): ?array {
   return null;
 }
 
+/** Plano 296 (revisão do Planejador) — o upload SÓ apaga o arquivo em sucesso/dry_run;
+    uma falha da LI (rede fora, recusa) preserva de propósito pro operador tentar de
+    novo, e isso deixa lixo PÚBLICO em web/uploads-tmp/ se ninguém tentar de novo.
+    Chamada a cada upload: varre a pasta e apaga jpg/png/webp com mais de 1h (nunca o
+    .htaccess) — best-effort, nunca lança (limpeza não pode derrubar o upload atual). */
+function produto_uploads_tmp_limpar_antigos(string $pastaPublica, int $maxIdadeSegundos = 3600): void {
+  $agora = time();
+  foreach (glob("$pastaPublica/*.{jpg,jpeg,png,webp}", GLOB_BRACE) ?: [] as $arq) {
+    $m = @filemtime($arq);
+    if ($m !== false && ($agora - $m) > $maxIdadeSegundos) @unlink($arq);
+  }
+}
+
 /** Ação 'imagem_remover' (LI): DELETE /produto_imagem/{imagem_id}. Sem body. */
 function produto_li_remover_imagem(int $liId, int $imagemId, bool $dryRun): array {
   $url = "produto_imagem/$imagemId";

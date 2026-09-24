@@ -166,3 +166,8 @@ shopify-app/.shopify/
 
 # Metadado de sessão do Maestri (papéis dos terminais do canvas) — local, não é código.
 .maestri/
+
+# Plano 296 — pasta pública de upload transitório (a LI baixa e o endpoint apaga; o que
+# sobra é lixo de falha, nunca banco de imagens). NUNCA commitar imagem de teste aqui.
+web/uploads-tmp/*
+!web/uploads-tmp/.htaccess

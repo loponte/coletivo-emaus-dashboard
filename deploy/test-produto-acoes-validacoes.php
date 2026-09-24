@@ -84,6 +84,20 @@ check('campo só-leitura (seo) NUNCA entra no PUT', array_key_exists('seo', $put
 check('campo ausente no GET vira null (ex. pai)', $put['pai'], null);
 check('só os campos da whitelist saem no PUT', array_keys($put), PRODUTO_LI_PUT_CAMPOS);
 
+echo "\nproduto_uploads_tmp_limpar_antigos() — apaga imagem velha, preserva a nova e o .htaccess\n";
+$tmpUploads = sys_get_temp_dir() . '/produto-uploads-tmp-teste-' . getmypid();
+@mkdir($tmpUploads, 0700, true);
+$velha = "$tmpUploads/velha.jpg"; $nova = "$tmpUploads/nova.png"; $htaccess = "$tmpUploads/.htaccess";
+file_put_contents($velha, 'x'); file_put_contents($nova, 'x'); file_put_contents($htaccess, 'Options -Indexes');
+touch($velha, time() - 7200);   // 2h atrás — passa da idade máxima (1h no default)
+touch($nova, time() - 60);      // 1 min atrás — recente, tem de sobreviver
+touch($htaccess, time() - 7200);   // .htaccess velho também — NUNCA pode ser apagado
+produto_uploads_tmp_limpar_antigos($tmpUploads, 3600);
+check('imagem velha (>1h) foi apagada', file_exists($velha), false);
+check('imagem nova (<1h) sobreviveu', file_exists($nova), true);
+check('.htaccess NUNCA é apagado (não é jpg/png/webp)', file_exists($htaccess), true);
+exec('rm -rf ' . escapeshellarg($tmpUploads));
+
 echo $falhas ? "\n$falhas FALHA(S)\n" : "\nTudo certo.\n";
 if ($falhas) exit(1);
 
@@ -128,6 +142,37 @@ function checkMutacao(string $nome, $got, $esperado, &$acc): void {
 }
 checkMutacao('mutação: sem whitelist, preco_cheio VAZA pro PUT', is_array($rMutado) ? $rMutado['tem_preco_cheio'] : "SAÍDA INESPERADA: $saida", true, $falhasMutacao);
 checkMutacao('mutação: sem whitelist, id VAZA pro PUT', is_array($rMutado) ? $rMutado['tem_id'] : null, true, $falhasMutacao);
+
+/* MUTAÇÃO REAL #2 — se o filtro de idade "> maxIdadeSegundos" virar "sempre apaga"
+   (erro clássico: trocar a comparação por uma condição sempre-verdadeira), a limpeza
+   passa a apagar TAMBÉM o upload que acabou de chegar — perda de dado real, não só
+   lixo. Prova que o teste morde a condição, não só a existência da função. */
+echo "\nMutação real: produto_uploads_tmp_limpar_antigos() sem filtro de idade apaga tudo\n";
+$mFuncao2 = preg_match('/function produto_uploads_tmp_limpar_antigos\(string \$pastaPublica, int \$maxIdadeSegundos = 3600\): void \{.*?\n\}/s', $src, $mm2);
+if (!$mFuncao2) { echo "  FALHA  mutação: não achei produto_uploads_tmp_limpar_antigos() pra mutar (mudou de forma?)\n"; exit(1); }
+$original2 = $mm2[0];
+$mutada2 = str_replace('($agora - $m) > $maxIdadeSegundos', 'true /* MUTAÇÃO: idade ignorada */', $original2);
+if ($mutada2 === $original2) { echo "  FALHA  mutação: não consegui reescrever a função (o código mudou de forma?)\n"; exit(1); }
+$srcMutado2 = str_replace($original2, $mutada2, $src);
+$w2 = sys_get_temp_dir() . '/produto-acoes-mutante2-' . getmypid();
+@mkdir($w2, 0700, true);
+file_put_contents("$w2/produto_acoes.php", $srcMutado2);
+copy(__DIR__ . '/../web/inc/loja_client.php', "$w2/loja_client.php");
+copy(__DIR__ . '/../web/inc/bling_client.php', "$w2/bling_client.php");
+$pasta2 = sys_get_temp_dir() . '/produto-uploads-tmp-mutante-' . getmypid();
+@mkdir($pasta2, 0700, true);
+file_put_contents("$pasta2/recem-chegada.jpg", 'x');
+$script2 = "$w2/rodar.php";
+file_put_contents($script2, '<?php
+  require ' . var_export("$w2/produto_acoes.php", true) . ';
+  produto_uploads_tmp_limpar_antigos(' . var_export($pasta2, true) . ', 3600);
+  echo json_encode(["sobreviveu" => file_exists(' . var_export("$pasta2/recem-chegada.jpg", true) . ')]);
+');
+$saida2 = shell_exec('php ' . escapeshellarg($script2) . ' 2>&1');
+exec('rm -rf ' . escapeshellarg($w2) . ' ' . escapeshellarg($pasta2));
+$rMutado2 = json_decode((string) $saida2, true);
+checkMutacao('mutação: sem filtro de idade, upload RECÉM-CHEGADO é apagado (deveria sobreviver)',
+  is_array($rMutado2) ? $rMutado2['sobreviveu'] : "SAÍDA INESPERADA: $saida2", false, $falhasMutacao);
 
 echo $falhasMutacao ? "\n$falhasMutacao FALHA(S)\n" : "\nTudo certo.\n";
 exit($falhasMutacao ? 1 : 0);

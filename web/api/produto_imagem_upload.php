@@ -42,6 +42,7 @@ session_write_close();
 
 $pastaPublica = __DIR__ . '/../uploads-tmp';
 if (!is_dir($pastaPublica)) @mkdir($pastaPublica, 0755, true);
+produto_uploads_tmp_limpar_antigos($pastaPublica);   // lixo de falha antiga (>1h), antes de somar o de hoje
 $nome = bin2hex(random_bytes(16)) . '.' . $tipo['ext'];
 $destino = "$pastaPublica/$nome";
 if (!move_uploaded_file($arq['tmp_name'], $destino)) {
