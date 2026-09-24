@@ -424,6 +424,69 @@ function produtos_estoque_bling_resolver(PDO $pdo, array $codigos): array {
   return ['ok' => true, 'estoques' => $out];
 }
 
+/* Plano 300 — preço do SITE (LI) + de BALCÃO (Bling), por SKU de variação, pra coluna
+   PREÇO da tabela expandida da ficha de produto. Nenhuma chamada nova de rede para o
+   SITE: `clientes.sqlite.produtos` já é mantido em TEMPO REAL pelo Webhook Produtos da
+   LI (Plano 152) — é leitura local pura, sem throttle nenhum. BALCÃO segue exatamente o
+   mesmo caminho de produtos_estoque_bling_resolver() logo acima: espelho local primeiro
+   (bling_produtos.preco, já sincronizado por bling_produtos_sincronizar), só paga UM GET
+   agregado (bling_produtos_por_codigos) para os SKUs que faltarem no espelho — nunca 1
+   chamada por item. `diverge`: mesma folga de 1 centavo do relatório de SKUs
+   (deploy/relatorio-sku-li-bling.php — ponto flutuante nunca compara por ===), e só
+   acende quando os DOIS preços são conhecidos (site OU balcão ausente nunca "diverge",
+   pra não alarmar por falta de dado). `$cdb` é `clientes_db()`, pode ser null (banco
+   ainda não publicado) — sem ele, `site` fica null pra todo mundo, sem lançar. */
+function produtos_preco_resolver(PDO $pdo, ?PDO $cdb, array $codigos): array {
+  $sitePorSku = [];
+  if ($cdb) {
+    try {
+      $tem = $cdb->query("SELECT name FROM sqlite_master WHERE type='table' AND name='produtos'")->fetch();
+      if ($tem) {
+        $ph = implode(',', array_fill(0, count($codigos), '?'));
+        $st = $cdb->prepare("SELECT sku, preco_cheio, preco_promocional FROM produtos WHERE sku IN ($ph) COLLATE NOCASE");
+        $st->execute($codigos);
+        foreach ($st->fetchAll() as $r) {
+          $sitePorSku[strtoupper((string) $r['sku'])] = [
+            'cheio' => $r['preco_cheio'] === null ? null : (float) $r['preco_cheio'],
+            'promocional' => $r['preco_promocional'] === null ? null : (float) $r['preco_promocional'],
+          ];
+        }
+      }
+    } catch (Throwable $e) { /* clientes.sqlite indisponível — site fica null, não derruba a ficha */ }
+  }
+
+  $ph = implode(',', array_fill(0, count($codigos), '?'));
+  $st = $pdo->prepare("SELECT codigo, preco FROM bling_produtos WHERE codigo IN ($ph) COLLATE NOCASE");
+  $st->execute($codigos);
+  $balcaoPorSku = [];
+  foreach ($st->fetchAll() as $r) {
+    if ($r['preco'] !== null) $balcaoPorSku[strtoupper((string) $r['codigo'])] = (float) $r['preco'];
+  }
+  $faltando = array_values(array_filter($codigos, fn($c) => !isset($balcaoPorSku[strtoupper($c)])));
+  if ($faltando) {
+    foreach (bling_produtos_por_codigos($faltando) as $codigo => $info) {
+      if (isset($info['preco']) && $info['preco'] !== null) $balcaoPorSku[$codigo] = (float) $info['preco'];
+    }
+  }
+
+  $out = [];
+  foreach ($codigos as $codigoOriginal) {
+    $chave = strtoupper($codigoOriginal);
+    $site = $sitePorSku[$chave] ?? null;
+    $balcao = $balcaoPorSku[$chave] ?? null;
+    $siteCheio = $site['cheio'] ?? null;
+    // mesma folga de 1 centavo do relatório de SKUs — ponto flutuante nunca compara por ===.
+    $diverge = ($siteCheio !== null && $balcao !== null) ? abs($siteCheio - $balcao) >= 0.01 : false;
+    $out[$codigoOriginal] = [
+      'site_cheio' => $siteCheio,
+      'site_promocional' => $site['promocional'] ?? null,
+      'balcao' => $balcao,
+      'diverge' => $diverge,
+    ];
+  }
+  return ['ok' => true, 'precos' => $out];
+}
+
 /* Plano 248 — contas são somente leitura e têm latência maior que pedidos. O smoke
    test de 28/08/2026 mediu até 2,3 s só na lista de receber, então estas chamadas
    ganham timeout próprio sem afrouxar os webhooks, que continuam no padrão de 3 s. */
