@@ -30,6 +30,13 @@ relatório. Consequência: a ação `preco` grava a LI (site) E o preço da loja
 `PRECO_ATUALIZA_BALCAO` estiver ligada (decisão pendente do Loponte — padrão desligado). Falha em um lado depois de
 gravar o outro: responder erro explícito dizendo qual lado ficou gravado (sem desfazer às cegas) e registrar no audit.
 
+## Decisões do Loponte (24/09, depois do T0)
+1. Preço muda SEMPRE nos TRÊS juntos: site (LI `produto_preco`), preço da loja no vínculo do Bling
+   (`PUT /produtos/lojas/{id}`) E preço base/balcão do Bling (`PATCH /produtos/{idVariacao}` com `{preco}`) — o toggle
+   `PRECO_ATUALIZA_BALCAO` SAI. Ordem LI → vínculo → base; falha no meio = erro explícito dizendo o que ficou gravado.
+2. Quem edita: admin + gestor (vendedor não) — `PRODUTO_EDITORES` já está assim.
+3. Liberação nos 3 degraus (off → admin → on) como proposto.
+
 ## T1 — Backend `web/api/produto_acoes.php` (Programador)
 - Portão: `tem_papel($u['role'], PRODUTO_EDITORES)` com `const PRODUTO_EDITORES = ['admin','gestor']` em `inc/roles.php`
   (nunca `in_array` no CSV); CSRF; `session_write_close()` antes de rede; `json_out`.
