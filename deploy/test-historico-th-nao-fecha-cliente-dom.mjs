@@ -87,12 +87,12 @@ function montarHtmlCliente({ noCard }) {
 // eslint-disable-next-line no-var — hoisted de propósito: preenchido dentro de rodar()
 var sortableTh, bindSort, CLI_SORT, PED_HIST_SORT, ordenarPedidosHist;
 
-function rodar({ noCard, blocoDeBind }) {
+function rodar({ noCard, blocoDeBind, trechoShared = mBind[0] }) {
   const win = contextoJsdom('<!doctype html><html><body></body></html>');
   global.window = win; global.document = win.document;
   const tmpMod = path.join(os.tmpdir(), `test-th-nao-fecha-${process.pid}-${Date.now()}-${Math.random()}.cjs`);
   const ESC = "function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c])); }";
-  fs.writeFileSync(tmpMod, `${ESC}\n${mBind[0]}\n${mSort[0]}\nmodule.exports = { sortableTh, bindSort, ordenarPedidosHist };\n`);
+  fs.writeFileSync(tmpMod, `${ESC}\n${trechoShared}\n${mSort[0]}\nmodule.exports = { sortableTh, bindSort, ordenarPedidosHist };\n`);
   ({ sortableTh, bindSort, ordenarPedidosHist } = require(tmpMod));
   fs.unlinkSync(tmpMod);
   CLI_SORT = { key: 'ultima_compra', dir: -1 };
@@ -145,7 +145,7 @@ console.log('== desktop ==');
   const r = rodar({ noCard: false, blocoDeBind: bloco });
   assert.equal(r.estado.CLI_EXPANDED, 1, 'DESKTOP: cliente continua aberto depois de clicar no th do histórico');
   assert.equal(r.fetchClientesChamadas, 0, 'DESKTOP: nenhum fetchClientes() disparado pelo th do histórico');
-  assert.equal(r.alvo.closest('th').getAttribute('aria-label'), 'Ordenar por Pedido', 'clicou no th certo (Pedido)');
+  assert.equal(r.alvo.closest('th').dataset.sort, 'numero', 'clicou no th certo (Pedido)');   // Plano 293: aria-label saiu do th (o nome é o texto do <button>)
   console.log('  ok  th do histórico (desktop) não fecha o cliente nem dispara fetch externo');
 }
 
@@ -173,7 +173,11 @@ console.log('\nMutação: bind externo amplo (bindSort(tbl, ...)) derruba os che
     // a mutação também precisa fazer o onChange externo se comportar como o real
     // fetchClientes() de verdade: fechar o drilldown (é ISSO que reproduz o sintoma).
     .replace(/\(\) => \{ CLI_PAGE = 1; fetchClientes\(\); \}/, '() => { CLI_PAGE = 1; fetchClientes(); __CLI_EXPANDED = null; __CLI_PED_EXPANDED = null; }');
-  const r = rodar({ noCard: false, blocoDeBind: blocoMutado });
+  /* Plano 293: bindSort também pula th de tabela aninhada (segunda defesa, em app-shared.js).
+     Com ela, o bind amplo sozinho já não fecha o cliente — a mutação desliga as DUAS. */
+  const guarda = '    if (deFora && container.contains(deFora)) return;\n';
+  assert.equal(mBind[0].split(guarda).length, 2, 'mutação sem alvo: a guarda de tabela aninhada sumiu de bindSort');
+  const r = rodar({ noCard: false, blocoDeBind: blocoMutado, trechoShared: mBind[0].replace(guarda, '') });
   let falhouComoEsperado = 0;
   if (r.estado.CLI_EXPANDED !== 1) falhouComoEsperado++;
   if (r.fetchClientesChamadas !== 0) falhouComoEsperado++;

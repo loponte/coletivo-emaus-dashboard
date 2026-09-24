@@ -82,8 +82,9 @@ function thFalso(key) {
   let onClick = null;
   return {
     dataset: { sort: key },
+    closest: () => null,   // th solto, fora de tabela aninhada (Plano 293: bindSort pula th aninhado)
     addEventListener(tipo, fn) { if (tipo === 'click') onClick = fn; },
-    disparar() { onClick({ target: this }); },
+    disparar() { onClick({ target: this, stopPropagation() {} }); },
   };
 }
 const th = thFalso('data');
@@ -105,9 +106,10 @@ assert.deepEqual(state, { key: 'data', dir: -1 }, '3º clique: volta a decrescen
 assert.equal(chamadas, 3, 'onChange chamado a cada clique');
 
 // 6 — sortableTh mostra a seta certa na coluna ativa
-assert.match(sortableTh('Data', 'data', { key: 'data', dir: -1 }), /↓/, 'seta ↓ na coluna ativa decrescente');
-assert.match(sortableTh('Data', 'data', { key: 'data', dir: 1 }), /↑/, 'seta ↑ na coluna ativa crescente');
-assert.doesNotMatch(sortableTh('Pedido', 'numero', { key: 'data', dir: -1 }), /[↓↑]/, 'sem seta na coluna inativa');
+// Plano 293: o indicador virou ícone SVG + aria-sort (seta ↓/↑ na ativa, ⇅ neutro nas demais)
+assert.match(sortableTh('Data', 'data', { key: 'data', dir: -1 }), /aria-sort="descending"[^]*data-ordem="desc"/, 'seta ↓ na coluna ativa decrescente');
+assert.match(sortableTh('Data', 'data', { key: 'data', dir: 1 }), /aria-sort="ascending"[^]*data-ordem="asc"/, 'seta ↑ na coluna ativa crescente');
+assert.doesNotMatch(sortableTh('Pedido', 'numero', { key: 'data', dir: -1 }), /aria-sort|data-ordem="(desc|asc)"/, 'sem seta na coluna inativa');
 
 console.log('ok  ordenação local do histórico (T2) — Data/Pedido/Situação/Total + ciclo de 3 cliques');
 
