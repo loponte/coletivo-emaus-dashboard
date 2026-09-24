@@ -92,7 +92,10 @@ function bateria(fonte, folha) {
   ctx.document.getElementById('pe-lote-resultado').innerHTML = '';
   ctx.peMostrarResultadoParcial([{ tipo: 'nome', alvo: '1', ok: true }, { tipo: 'preco', alvo: 'X-M', ok: false, erro: 'O Bling recusou.' }]);
   const res = ctx.document.getElementById('pe-lote-resultado').innerHTML;
-  assert.match(res, /1 de 2 mudanças não foi gravada/, 'título conta as falhas');
+  // Plano 297 (revisão do Planejador, 24/09) — o título passou a distinguir falha
+  // TOTAL de falha PARCIAL de preço (gravado='li'/'li+vinculo' apesar de ok:false);
+  // o texto mudou de forma, mas ainda conta "2 mudanças" e "1 não foi gravada".
+  assert.match(res, /2 mudanças.*1 não foi gravada/, 'título conta as falhas');
   assert.ok(res.indexOf('O Bling recusou.') < res.indexOf('Nome</b> — gravado'), 'falha antes do que gravou');
 }
 

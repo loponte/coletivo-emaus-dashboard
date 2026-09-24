@@ -463,22 +463,56 @@ function peResumoMudancas(mudancas, vars) {
   return linhas.join(' · ');
 }
 
+/** O preço é a única ação de 3 degraus (LI → vínculo do Bling → balcão) — um item de
+    preço com ok=false pode MESMO ASSIM ter gravado 1 ou 2 dos 3 antes de falhar
+    (produto_lote_gravado_preco() no backend já devolve isso em `gravado`). Ignorar
+    esse campo faz a tela dizer "não foi gravada" quando o SITE JÁ MUDOU — o operador
+    não teria como saber que site e Bling ficaram com preços diferentes. Devolve o
+    texto certo pra cada combinação; item que nunca chegou a gravar nada (`gravado`
+    ausente/null — SKU sem vínculo, LI fora do ar) continua como falha comum. */
+function peMsgFalhaPreco(it) {
+  const erro = it.erro || 'falhou';
+  if (it.gravado === 'li') {
+    return `mudou só no site; o Bling recusou (${erro}): site e Bling estão com preços diferentes, salve de novo para igualar`;
+  }
+  if (it.gravado === 'li+vinculo') {
+    return `mudou no site e na loja do Bling, faltou o balcão (${erro})`;
+  }
+  return erro;
+}
+
 /** Lista o que gravou/falhou de um resultado PARCIAL (r.itens) em #pe-lote-resultado,
-    com a mensagem do servidor em cada falha. */
+    com a mensagem do servidor em cada falha — e, pro preço, o que JÁ gravou antes de
+    falhar (ver peMsgFalhaPreco). */
 function peMostrarResultadoParcial(itens) {
   const el = $('pe-lote-resultado'); if (!el) return;
   const rotulo = (it) => it.tipo === 'nome' ? 'Nome' : it.tipo === 'ativo' ? 'Ativo' : it.tipo === 'preco' ? `Preço ${it.alvo}` : `Estoque ${it.alvo}`;
-  /* FrontEnd 297 — o que falhou primeiro e em destaque, depois o que gravou; o aviso diz que
-     a tela já mostra os valores RELIDOS (o que está gravado de verdade agora). */
-  const falhou = itens.filter((it) => !it.ok), gravou = itens.filter((it) => it.ok);
-  const ico = (ok) => ok
+  /* Falha PARCIAL (preço que gravou 1-2 dos 3 degraus antes de recusar) é diferente
+     de falha TOTAL (nada gravou) — o título e a cor não podem tratar as duas igual;
+     "não foi gravada" numa que já mudou o site seria uma mensagem falsa. */
+  const ehParcial = (it) => !it.ok && it.tipo === 'preco' && (it.gravado === 'li' || it.gravado === 'li+vinculo');
+  const falhouTotal = itens.filter((it) => !it.ok && !ehParcial(it));
+  const falhouParcial = itens.filter((it) => ehParcial(it));
+  const gravou = itens.filter((it) => it.ok);
+  const ico = (ok, parcial) => ok
     ? '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
-    : '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-  const item = (it) => `<li class="flex items-start gap-1.5 ${it.ok ? 'text-slate-300' : 'text-slate-200'}">${ico(it.ok)}<span class="min-w-0"><b class="font-medium">${esc(rotulo(it))}</b>${it.ok ? ' — gravado' : ` — <span class="text-brand-red">${esc(it.erro || 'falhou')}</span>`}</span></li>`;
+    : parcial
+      ? '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>'
+      : '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  const item = (it) => {
+    const parcial = ehParcial(it);
+    const texto = it.ok ? 'gravado' : `<span class="${parcial ? 'text-brand-amber' : 'text-brand-red'}">${esc(parcial ? peMsgFalhaPreco(it) : (it.erro || 'falhou'))}</span>`;
+    return `<li class="flex items-start gap-1.5 ${it.ok ? 'text-slate-300' : 'text-slate-200'}">${ico(it.ok, parcial)}<span class="min-w-0"><b class="font-medium">${esc(rotulo(it))}</b> — ${texto}</span></li>`;
+  };
+  const partesTitulo = [];
+  if (falhouTotal.length) partesTitulo.push(`${falhouTotal.length} ${falhouTotal.length === 1 ? 'não foi gravada' : 'não foram gravadas'}`);
+  if (falhouParcial.length) partesTitulo.push(`${falhouParcial.length} ${falhouParcial.length === 1 ? 'ficou parcial' : 'ficaram parciais'}`);
+  const titulo = partesTitulo.length ? `${itens.length} ${itens.length === 1 ? 'mudança' : 'mudanças'}: ${partesTitulo.join(' · ')}` : 'Tudo gravado';
   el.innerHTML = `<div class="pe-resultado rounded-xl border p-3 text-xs space-y-2" role="status">
-    <p class="text-sm font-semibold text-white">${falhou.length ? `${falhou.length} de ${itens.length} ${itens.length === 1 ? 'mudança' : 'mudanças'} ${falhou.length === 1 ? 'não foi gravada' : 'não foram gravadas'}` : 'Tudo gravado'}</p>
-    ${falhou.length ? `<ul class="space-y-1">${falhou.map(item).join('')}</ul>` : ''}
-    ${gravou.length ? `<ul class="space-y-1 pt-1 ${falhou.length ? 'border-t border-line/60' : ''}">${gravou.map(item).join('')}</ul>` : ''}
+    <p class="text-sm font-semibold text-white">${esc(titulo)}</p>
+    ${falhouTotal.length ? `<ul class="space-y-1">${falhouTotal.map(item).join('')}</ul>` : ''}
+    ${falhouParcial.length ? `<ul class="space-y-1 pt-1 ${falhouTotal.length ? 'border-t border-line/60' : ''}">${falhouParcial.map(item).join('')}</ul>` : ''}
+    ${gravou.length ? `<ul class="space-y-1 pt-1 ${(falhouTotal.length || falhouParcial.length) ? 'border-t border-line/60' : ''}">${gravou.map(item).join('')}</ul>` : ''}
     <p class="text-[11px] text-slate-500">Os campos acima foram relidos do site e do Bling — mostram o que está gravado agora.</p>
   </div>`;
 }

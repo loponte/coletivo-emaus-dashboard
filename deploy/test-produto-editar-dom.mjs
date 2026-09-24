@@ -229,6 +229,41 @@ console.log('7. sucesso total fecha o modal e recarrega; falha PARCIAL mantém o
   check('falha parcial: valores atuais foram RELIDOS (lojaProxy chamado de novo)', m.lojaProxyChamadas.length > lojaProxyAntes, true);
 }
 
+// ---------- 8/9. falha parcial de preço (revisão do Planejador, 24/09): o backend
+// devolve `gravado` ('li'|'li+vinculo'|'li+vinculo+balcao') mesmo em item ok:false —
+// ignorar isso faz a tela dizer "não foi gravada" quando o SITE JÁ MUDOU. ----------
+console.log('8. falha parcial de preço: a mensagem conta o que JÁ mudou (gravado), não um genérico "falhou"');
+{
+  const m = await abrirModal({ confirmar: true });
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'M', ok: false, erro: 'O Bling recusou o vínculo.', gravado: 'li' }]);
+  const html = m.win.document.getElementById('pe-lote-resultado').innerHTML;
+  check('gravado=li: diz que mudou só no site', /mudou só no site/.test(html), true);
+  check('gravado=li: avisa que site e Bling ficaram DIFERENTES', /site e Bling estão com preços diferentes/.test(html), true);
+  check('gravado=li: NÃO usa o genérico "— falhou" pra este item', /Preço M<\/b> — <span[^>]*>falhou/.test(html), false);
+}
+{
+  const m = await abrirModal({ confirmar: true });
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'G', ok: false, erro: 'O balcão recusou.', gravado: 'li+vinculo' }]);
+  const html = m.win.document.getElementById('pe-lote-resultado').innerHTML;
+  check('gravado=li+vinculo: diz que mudou no site E na loja do Bling', /mudou no site e na loja do Bling/.test(html), true);
+  check('gravado=li+vinculo: diz que faltou o balcão', /faltou o balcão/.test(html), true);
+}
+console.log('9. título distingue "parcial" (já mudou algo) de "não foi gravada" (nada mudou)');
+{
+  const m = await abrirModal({ confirmar: true });
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'nome', alvo: '501', ok: true }, { tipo: 'preco', alvo: 'M', ok: false, erro: 'x', gravado: 'li' }]);
+  const titulo = m.win.document.querySelector('#pe-lote-resultado p').textContent;
+  check('título usa "parcial" pro item que já gravou algo', /parcial/.test(titulo), true);
+  check('título NÃO chama de "não foi gravada" um item PARCIAL', /não foi gravada/.test(titulo), false);
+}
+{
+  // sem `gravado` (SKU sem vínculo, LI fora do ar): continua "não foi gravada" de verdade.
+  const m = await abrirModal({ confirmar: true });
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'GG', ok: false, erro: 'SKU não encontrado no Bling.' }]);
+  const titulo = m.win.document.querySelector('#pe-lote-resultado p').textContent;
+  check('sem gravado: continua "não foi gravada" (falha TOTAL de verdade)', /não foi gravada/.test(titulo), true);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
 if (falhas) process.exit(1);
 
@@ -258,6 +293,21 @@ console.log('\nMutação: tirar o confirmarAcao de peSalvarTudo — POST sai sem
   m.win.document.getElementById('pe-salvar-tudo').click();
   await flush();
   check('mutação: SEM confirmarAcao, o fetch saiu mesmo com confirmar=false', m.fetchChamadas.length, 1);
+}
+
+console.log('\nMutação: ignorar `gravado` no resultado parcial — volta a dizer "não foi gravada" pro item que já mudou o site');
+{
+  const mutada = srcPe.replace(
+    "const ehParcial = (it) => !it.ok && it.tipo === 'preco' && (it.gravado === 'li' || it.gravado === 'li+vinculo');",
+    'const ehParcial = (it) => false;   /* MUTAÇÃO: ignora o campo `gravado` */'
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar ehParcial() (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada });
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'M', ok: false, erro: 'O Bling recusou o vínculo.', gravado: 'li' }]);
+  const html = m.win.document.getElementById('pe-lote-resultado').innerHTML;
+  const titulo = m.win.document.querySelector('#pe-lote-resultado p').textContent;
+  check('mutação: SEM checar `gravado`, some o aviso "mudou só no site"', /mudou só no site/.test(html), false);
+  check('mutação: SEM checar `gravado`, o título volta a chamar de "não foi gravada" (o defeito que o Planejador achou)', /não foi gravada/.test(titulo), true);
 }
 
 console.log('\nTudo certo (mutações confirmadas).');
