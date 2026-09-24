@@ -168,8 +168,21 @@ jobs:
           # Plano 293: cabeçalho ordenável visível (ícone, aria-sort, <button>, dica, 44px) em
           # todas as tabelas ordenáveis + hambúrguer centrado — com mutantes que têm de cair.
           node deploy/test-ordenacao-cabecalho-dom.mjs
-          # Plano 296 T3: modal "Editar produto" cabe no celular, teclado certo e estado por campo.
-          node deploy/test-produto-editar-layout.mjs
+          # Plano 296/297 — edição de produto (LI+Bling): portão, dual/triplo-write de
+          # preço, estoque, fotos, ação 'lote' ("Salvar tudo"). Plano 243 já documentou
+          # o defeito de testes shell/mjs existirem e nunca rodarem no CI por faltar
+          # aqui — os 5 abaixo (296/297) tinham esse MESMO defeito até agora.
+          bash deploy/test-produto-acoes.sh
+          php deploy/test-produto-acoes-validacoes.php
+          bash deploy/test-produto-imagem-upload.sh
+          bash deploy/test-produto-lote.sh
+          # test-produto-editar-layout.mjs (Plano 296 T3) testava o modal de UM botão
+          # por campo — Plano 297 substituiu esse desenho por "Salvar tudo" (abas de
+          # preço, estoque inline); o arquivo antigo foi REMOVIDO por testar uma
+          # interface que não existe mais. test-produto-editar-dom.mjs (abaixo, do
+          # fluxo "Salvar tudo") cobre o comportamento; o FrontEnd escreve um teste de
+          # LAYOUT novo pro T3 deste plano quando fizer as abas/inline/rodapé fixo.
+          node deploy/test-produto-editar-dom.mjs
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh
