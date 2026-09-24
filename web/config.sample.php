@@ -86,6 +86,14 @@ return [
   'LOJA_API_KEY' => '',   // = LOJA_API_KEY do collector/.env
   'LOJA_APP_KEY' => '',   // = LOJA_APP_KEY do collector/.env
 
+  // Plano 296 — edição de produto (preço/nome/ativo/foto pela LI; estoque pelo Bling).
+  // PADRÃO FECHADO: sem esta chave (ou qualquer valor fora de 'admin'/'on'), api/
+  // produto_acoes.php recusa TUDO com 403 — não é só o botão que some no front.
+  //   'off'   -> ninguém edita (padrão de deploy — nada muda pra ninguém).
+  //   'admin' -> só o papel admin (liberação controlada, 1ª etapa em produção).
+  //   'on'    -> PRODUTO_EDITORES (admin/gestor — ver inc/roles.php).
+  'EDICAO_PRODUTO' => 'off',
+
   // Login com Google — só o CLIENT ID (público). O client_secret NÃO é usado neste fluxo.
   // Origem JS autorizada no Google Cloud deve ser https://painelemaus.site
   'GOOGLE_CLIENT_ID' => '978074046802-ghim26c0p6u8bkh7vv7lvgovdiuqg91i.apps.googleusercontent.com',
