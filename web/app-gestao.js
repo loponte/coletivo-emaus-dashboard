@@ -1361,7 +1361,7 @@ function drawClientesTable(estado) {
   tbl.style.pointerEvents = CLI_LOADING ? 'none' : '';
   tbl.innerHTML = `<div class="md:hidden">${cards}</div>
     <table class="hidden md:table w-full text-sm min-w-[720px]">
-    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+    <thead class="cli-thead-ext"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
       <th class="pb-2 pr-4 font-medium">Local</th>${sortableTh('Sem comprar', 'dias_sem_comprar', CLI_SORT)}
       ${sortableTh('Última compra', 'ultima_compra', CLI_SORT)}${sortableTh('Pedidos', 'total_pedidos', CLI_SORT)}
@@ -1407,11 +1407,28 @@ function drawClientesTable(estado) {
   vincularCopiaNumeroPedido(tbl);
   // bindSort chama onChange a cada clique — redireciona pra buscar no SERVIDOR
   // (não reordena localmente).
-  bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
-  // Plano 292 (T2) — tabela interna do histórico: ordenação LOCAL, sem refetch (a lista
-  // já está no CLI_PEDIDOS_CACHE). Só existe uma `.ped-hist-table` por vez (um cliente
-  // aberto por vez), mas itera por segurança.
-  tbl.querySelectorAll('.ped-hist-table').forEach((t) => bindSort(t, PED_HIST_SORT, () => drawClientesTable()));
+  /* Plano 292 (T2) — BUG achado no navegador pelo Planejador: `bindSort(tbl, ...)` com
+     `tbl` (o container INTEIRO) fazia `tbl.querySelectorAll('th[data-sort]')` pegar
+     TAMBÉM os th da `.ped-hist-table` aninhada dentro da linha expandida — o clique num
+     th do histórico disparava as DUAS ordenações: a externa mudava CLI_SORT e chamava
+     fetchClientes() com sort=data/numero (chaves que nem existem no servidor), e
+     fetchClientes() ZERA CLI_EXPANDED/CLI_PED_EXPANDED (linha ~686, "toda busca/filtro
+     novo fecha qualquer drilldown aberto") — o cliente fechava na hora. Escopar o bind
+     externo à PRÓPRIA `<thead>` (`.cli-thead-ext`, direto filho da tabela externa)
+     resolve sem mexer em bindSort()/sortableTh() (Plano 293 mexe nelas em paralelo): a
+     `.ped-hist-table` vive dentro do `<tbody>`, fora dessa thead. */
+  bindSort(tbl.querySelector('.cli-thead-ext'), CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
+  // Tabela interna do histórico: ordenação LOCAL, sem refetch (a lista já está no
+  // CLI_PEDIDOS_CACHE). Pode haver DUAS instâncias ao mesmo tempo (desktop + card
+  // mobile do MESMO cliente expandido — só um CSS `md:hidden` separa as duas).
+  tbl.querySelectorAll('.ped-hist-table').forEach((t) => {
+    bindSort(t, PED_HIST_SORT, () => drawClientesTable());
+    // stopPropagation por cima do bindSort: mesmo já resolvido pelo escopo acima, um th
+    // aninhado nunca pode deixar o clique subir até o handler de `.cli-row` (pedido
+    // explícito do Planejador) — defesa que sobrevive a qualquer reorganização futura da
+    // marcação, sem depender só do escopo do bind externo.
+    t.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', (e) => e.stopPropagation()));
+  });
   drawCliPager();
   /* Plano 206: fetchTop20() SAIU daqui. drawClientesTable() é chamada 3× por clique de
      cliente (linhas ~713, ~715 e ~716) — eram 3 requests `recorte=top` completos para
@@ -2387,7 +2404,7 @@ function drawContato() {
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
   el.innerHTML = `<div class="md:hidden">${cards}</div><div class="hidden md:block overflow-x-auto"><table id="cont-table" class="w-full text-sm min-w-[720px]">
-    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
+    <thead class="cont-thead-ext"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
     <tbody>${body}</tbody></table></div>`;
 
   // stopPropagation: sem ele, clicar no atalho da ficha ALTERNARIA a linha atrás do modal.
@@ -2418,9 +2435,16 @@ function drawContato() {
     drawContato();
   }));
   vincularCopiaNumeroPedido(el);
-  bindSort($('cont-table'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
-  // Plano 292 (T2) — mesma tabela interna do histórico, agora em Sugestões/Leads.
-  el.querySelectorAll('.ped-hist-table').forEach((t) => bindSort(t, PED_HIST_SORT, () => drawContato()));
+  // Plano 292 (T2) — mesmo bug e mesmo conserto de drawClientesTable, achado pelo
+  // Planejador no navegador: `$('cont-table')` é o `<table>` INTEIRO, que também contém
+  // a `.ped-hist-table` aninhada na linha expandida; escopar à própria `<thead>`
+  // (`.cont-thead-ext`) evita que o bind externo pegue os th do histórico.
+  bindSort($('cont-table').querySelector('.cont-thead-ext'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
+  // Mesma tabela interna do histórico, agora em Sugestões/Leads — ordenação LOCAL.
+  el.querySelectorAll('.ped-hist-table').forEach((t) => {
+    bindSort(t, PED_HIST_SORT, () => drawContato());
+    t.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', (e) => e.stopPropagation()));
+  });
   if (window.lucide) lucide.createIcons();
   drawContPager();
 }
