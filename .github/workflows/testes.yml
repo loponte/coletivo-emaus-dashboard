@@ -275,6 +275,9 @@ jobs:
           echo "::endgroup::"
           echo "::group::test-produtos-imagens.sh"
           bash deploy/test-produtos-imagens.sh
+          # Plano 299 (FrontEnd): miniatura em todos os produtos — link do Bling vencido e foto que falha
+          # viram a marca, carga em lote ≤ 80 com cache, imagem_li primeiro (mutantes em texto fixo).
+          node deploy/test-produtos-miniatura.mjs
           echo "::endgroup::"
           echo "::group::test-produtos-corrida-busca-dom.mjs"
           node deploy/test-produtos-corrida-busca-dom.mjs

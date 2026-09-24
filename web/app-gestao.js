@@ -2720,7 +2720,7 @@ function drawProdutosBling(rows) {
       <div class="flex items-center gap-2 sm:gap-3 py-3 px-2">
         <button class="prod-exp-bling flex items-center gap-2 sm:gap-3 flex-1 min-w-0 text-left cursor-pointer hover:opacity-80">
           <i data-lucide="chevron-right" class="prod-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
-          ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" class="w-8 h-8 rounded object-cover shrink-0 bg-ink-700/60">` : '<span class="w-8 h-8 rounded shrink-0 bg-ink-700/60 border border-line grid place-items-center"><i data-lucide="image" class="w-4 h-4 text-slate-500"></i></span>'}
+          ${/* Plano 299: a imagem ESTÁVEL da LI (achada pelo SKU) antes do link assinado do Bling */ ''}${prodThumbHtml(p.imagem_li || p.imagem)}
           <span class="flex-1 min-w-0"><span class="text-white">${esc(p.nome)}</span>
             <span class="block text-[11px] text-slate-500">${esc(p.sku)}${p.variacoes ? ` · ${nf(p.variacoes)} variações` : ''}${p.preco != null ? ' · ' + brl(p.preco) : ''}</span></span>
         </button>
@@ -2784,6 +2784,11 @@ async function toggleProdutoBling(node, row) {
 
   const j = await fetch('api/produtos_busca_bling.php?pai=' + encodeURIComponent(row.id), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
   const variacoes = (j && j.ok && j.variacoes) || [];
+  // Plano 299 (d): só no Bling — o ramo ?pai= traz o link FRESCO; a miniatura da linha usa ele
+  if (j && j.imagem && !row.imagem_li) {
+    const slot = node.querySelector('.prod-exp-bling .prod-thumb');
+    if (slot) slot.outerHTML = prodThumbHtml(j.imagem);
+  }
   if (!variacoes.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado.</p>'; return; }
   const estoqueBling = await estoqueBlingDe(variacoes.map((v) => v.sku).filter(Boolean));
   const varsBling = variacoes.map((v) => ({ sku: v.sku, nome: v.nome, ativo: true, _qtd: v.estoque }));
@@ -2850,6 +2855,51 @@ async function garantirProdutosAte(page) {
 }
 
 
+/* === Plano 299: miniaturas de produto === (deploy/test-produtos-miniatura.mjs extrai este bloco)
+   Diagnóstico (24/09, produção): a listagem da LI não traz imagem — ela vem de
+   api/produtos_imagens.php (coluna `imagem` do pai, CDN estável da LI), em LOTE; e o link
+   do Bling é S3 assinado que vale 30 min. Regras: (1) link com `Expires=` vencido (ou a
+   menos de 1 min) conta como "sem imagem" — o servidor já não manda vencido, isto é a
+   segunda trava para o link que vence com a página aberta; (2) sem imagem → a marca, no
+   mesmo tamanho (a linha não pula quando a foto chega); (3) imagem que falha ao carregar
+   (onerror) vira a marca — nunca o ícone de imagem quebrada. */
+const PROD_IMG = new Map();   // id do pai (LI) -> url | null, cache da sessão (1 chamada por id)
+const PROD_THUMB_MARCA = '<img src="assets/emaus-icon-white.png" alt="" aria-hidden="true" class="brand-logo w-4 h-4 opacity-40" data-thumb-marca>';
+function prodImagemValida(url) {
+  if (!url) return null;
+  const m = /[?&]Expires=(\d+)/.exec(String(url));
+  if (m && Number(m[1]) * 1000 <= Date.now() + 60000) return null;
+  return String(url);
+}
+function prodThumbHtml(url, id) {
+  const u = prodImagemValida(url);
+  const attr = id != null ? ` data-thumb-id="${esc(String(id))}"` : '';
+  return `<span class="prod-thumb w-9 h-9 rounded-lg shrink-0 overflow-hidden grid place-items-center bg-ink-700/60 border border-line"${attr}>${
+    u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="prodThumbFalhou(this)">` : PROD_THUMB_MARCA}</span>`;
+}
+function prodThumbFalhou(img) {
+  const box = img.parentElement;
+  img.onerror = null; img.remove();
+  if (box && !box.querySelector('[data-thumb-marca]')) box.insertAdjacentHTML('beforeend', PROD_THUMB_MARCA);
+}
+/* Busca as miniaturas que faltam para as linhas desenhadas: só ids ainda não perguntados
+   (cache), em lotes de até 80 (limite do endpoint) — uma chamada por página na prática. */
+async function carregarMiniaturas(ids) {
+  const faltam = [...new Set(ids.map(String))].filter((id) => id && !PROD_IMG.has(id));
+  for (let i = 0; i < faltam.length; i += 80) {
+    const lote = faltam.slice(i, i + 80);
+    lote.forEach((id) => PROD_IMG.set(id, null));   // marca como perguntado: não repete se falhar
+    const j = await fetch('api/produtos_imagens.php?ids=' + lote.join(','), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (j && j.ok && j.imagens) lote.forEach((id) => PROD_IMG.set(id, j.imagens[id] || null));
+  }
+  ids.forEach((id) => {
+    const url = PROD_IMG.get(String(id)); if (!url) return;
+    document.querySelectorAll(`[data-thumb-id="${String(id)}"]`).forEach((slot) => { slot.outerHTML = prodThumbHtml(url, id); });
+  });
+}
+/* === fim miniaturas === */
+
 function drawProdutos(rows) {
   const list = $('prod-list');
   /* Plano 228: guarda a lista corrente para o seletor de "por página" e o pager
@@ -2893,14 +2943,17 @@ function drawProdutos(rows) {
   list.innerHTML = rows.map((p, i) => `
     <div class="prod-parent border-b border-line" data-sku="${esc(p.sku)}" data-id="${esc(p.produto_id)}" data-i="${i}">
       <div class="flex items-center gap-3 py-3 px-2">
-        <button class="prod-exp flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer hover:opacity-80">
+        <button class="prod-exp flex items-center gap-2 sm:gap-3 flex-1 min-w-0 text-left cursor-pointer hover:opacity-80">
           <i data-lucide="chevron-right" class="prod-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
-          <span class="flex-1 min-w-0"><span class="text-white">${esc(p.nome)}</span>
-            <span class="block text-[11px] text-slate-500">${esc(p.sku)}${p.comVariacao ? ' · com variações' : ''}</span></span>
+          ${prodThumbHtml(PROD_IMG.get(String(p.produto_id)), p.produto_id)}
+          <span class="flex-1 min-w-0"><span class="text-white break-words">${esc(p.nome)}</span>
+            <span class="block text-[11px] text-slate-500">${esc(p.sku)}${p.comVariacao ? ' · com variações' : ''}${
+              /* Plano 299: no telefone a situação desce para cá — com a miniatura, o crachá em coluna
+                 própria deixava ~90px para o nome e ficava POR CIMA dele */ ''}<span class="sm:hidden ${p.ativo ? 'text-brand-green' : 'text-brand-red'}"> · ${p.ativo ? 'ativo' : 'inativo'}</span></span></span>
         </button>
-        <span class="prod-status">${p.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</span>
+        <span class="prod-status hidden sm:inline">${p.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</span>
         ${prodLinkIcone(p)}
-        <span class="es-tot text-[11px] text-slate-500 tnum w-20 text-right shrink-0">…</span>
+        <span class="es-tot text-[11px] text-slate-500 tnum w-14 sm:w-20 text-right shrink-0">…</span>
       </div>
       <div class="prod-detail hidden pb-3 px-2"></div>
     </div>`).join('');
@@ -2910,6 +2963,7 @@ function drawProdutos(rows) {
   });
   lucide.createIcons();
   atualizarEstoqueTotaisVisiveis(rows);   // Plano 236: total de frente, 1 chamada batch pra página desenhada
+  carregarMiniaturas(rows.map((p) => p.produto_id));   // Plano 299: fotos da página, em lote
 }
 
 /* Plano 236 — estoque total na linha FECHADA: 1 chamada batch pros ids VISÍVEIS
