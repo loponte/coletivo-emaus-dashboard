@@ -164,6 +164,15 @@ function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40, ?
   $variacoesPorRaiz = [];
   foreach ($stVar->fetchAll() as $r) $variacoesPorRaiz[(int) $r['id_pai']] = ['soma' => (float) $r['soma'], 'n' => (int) $r['n']];
 
+  /* Plano 300 (pedido do FrontEnd) — os CÓDIGOS das variações de cada raiz, pra montar
+     a faixa de preço do card fechado ("R$ 148,00 – R$ 178,00") num lote só
+     (api/produtos_preco_bling.php?codigos=…, até 100 por chamada) — sem isto o front
+     cairia em 1 chamada por item pra descobrir os SKUs de cada grupo. */
+  $stVarCodigos = $pdo->prepare("SELECT id_pai, codigo FROM bling_produtos WHERE id_pai IN ($ph) AND situacao='A' ORDER BY id_pai, nome, codigo");
+  $stVarCodigos->execute($raizIds);
+  $codigosPorRaiz = [];
+  foreach ($stVarCodigos->fetchAll() as $r) $codigosPorRaiz[(int) $r['id_pai']][] = (string) $r['codigo'];
+
   $out = []; $vistos = [];
   foreach ($achados as $a) {
     $raizId = (int) ($a['id_pai'] ?: $a['id']);
@@ -180,6 +189,8 @@ function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40, ?
       'imagem' => bling_link_assinado_valido(!empty($raiz['imagem']) ? $raiz['imagem'] : null),
       'estoque_virtual_total' => $var ? $var['soma'] : (float) ($raiz['estoque'] ?? $a['estoque'] ?? 0),
       'variacoes' => $var ? $var['n'] : 0,
+      // produto SIMPLES (sem filho) -> o próprio código, único item da "faixa".
+      'codigos_variacoes' => $codigosPorRaiz[$raizId] ?? [(string) ($raiz['codigo'] ?? '')],
     ];
     if (count($out) >= $limite) break;
   }
