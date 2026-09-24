@@ -203,14 +203,30 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
   assert.match(els.get('ped-modal-erro').textContent, /pelo menos um item/, 'não remove o último');
   c.fecharEdicaoPedido();
 
+  // Plano 292 (T6, decisão do Loponte 24/09): "Atendido" nasce em toda venda de balcão e
+  // NÃO trava mais os itens — só nota emitida e Entregue (bling_pedido_atualizar,
+  // inc/bling_client.php, muda JUNTO — ver test-pedido-acoes.sh, "atendido libera itens").
   d.situacao.nome = 'Atendido'; d.envio.tem_volume = true; d.envio.rastreio = 'AA1BR';
   c.abrirEdicaoPedido('B65070');
-  assert.doesNotMatch(box.innerHTML, /\+ Adicionar produto/, 'atendido não pode adicionar');
-  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'atendido não pode remover');
+  assert.match(box.innerHTML, /\+ Adicionar produto/, 'atendido PODE adicionar (Plano 292 T6)');
+  assert.doesNotMatch(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'atendido PODE remover (Plano 292 T6)');
+  assert.doesNotMatch(box.innerHTML, /Pedido entregue: os itens não podem mais mudar\./, 'atendido não mostra o aviso de trava de itens');
   assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'com volume o rastreio é editável');
+  c.fecharEdicaoPedido();
+
+  // Entregue CONTINUA travando os itens — é a outra metade da mesma decisão.
+  d.situacao.nome = 'Entregue';
+  c.abrirEdicaoPedido('B65070');
+  assert.doesNotMatch(box.innerHTML, /\+ Adicionar produto/, 'entregue não pode adicionar');
+  assert.match(box.innerHTML, /data-ped-remover="0"[^>]*disabled/, 'entregue não pode remover');
+  assert.match(box.innerHTML, /Pedido entregue: os itens não podem mais mudar\./, 'mensagem específica de Entregue, visível no modal');
+  assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'entregue com volume: rastreio segue editável (só itens travam)');
+  assert.doesNotMatch(box.innerHTML, /id="ped-obs"[^>]*disabled/, 'entregue: observações seguem editáveis (só itens travam)');
+  c.fecharEdicaoPedido();
+
   d.situacao.nome = 'Em aberto'; d.nota = { id: 555 };
   c.abrirEdicaoPedido('B65070');
-  assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui/);
+  assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem mudar aqui\./);
   assert.equal((box.innerHTML.match(/\(travado pela nota\)/g) || []).length, 5, 'cinco rótulos explicam o bloqueio pela nota');
   for (const id of ['ped-data','ped-prevista','ped-desconto','ped-outras'])
     assert.match(box.innerHTML, new RegExp(`id="${id}"[^>]*disabled`), `${id} travado com nota`);
@@ -228,7 +244,7 @@ const linha = { numero: '72156', origem: 'seed', itens: [{ sku: 'CAM-01', nome_p
     tem_volume: true, rastreio: 'AA1BR' };
   c.__PED_DET.set('65105', site);
   c.abrirEdicaoPedido('65105');
-  assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui/, 'cópia do site usa a mesma trava');
+  assert.match(box.innerHTML, /Pedido com nota fiscal emitida: só rastreio e observações podem mudar aqui\./, 'cópia do site usa a mesma trava');
   assert.match(box.innerHTML, /id="ped-vendedor"[^>]*disabled/, 'vendedor da cópia travado');
   assert.doesNotMatch(box.innerHTML, /id="ped-rastreio"[^>]*disabled/, 'rastreio da cópia livre');
 }

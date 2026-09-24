@@ -110,7 +110,7 @@ if($m==='GET'&&preg_match('#^/pedidos/vendas/(\d+)$#',$path,$x)){$id=(int)$x[1];
   // Plano 278: 26999000001 é a CÓPIA no Bling do pedido 65105 do site (numeroLoja preenchido, sem nota)
   $nums=[8000=>64000,8001=>64999,8002=>64998,8004=>64004,26999000001=>65105];
   out(['data'=>['id'=>$id,'numero'=>$nums[$id],'data'=>'2026-08-28','dataPrevista'=>'2026-09-05','contato'=>['id'=>777,'nome'=>'Maria Venda','numeroDocumento'=>'12345678901'],
-   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>[779387=>'Pago',9=>'Atendido',12=>'Cancelado'][$sit]??'Em aberto'],'vendedor'=>['id'=>15596476923],
+   'itens'=>[['codigo'=>'ABC','descricao'=>'Camiseta','quantidade'=>1,'valor'=>94.82,'desconto'=>0,'produto'=>['id'=>31]]],'situacao'=>['id'=>$sit,'valor'=>[779387=>'Pago',9=>'Atendido',12=>'Cancelado',20=>'Entregue'][$sit]??'Em aberto'],'vendedor'=>['id'=>15596476923],
    'total'=>94.82,'totalProdutos'=>94.82,'outrasDespesas'=>0,'desconto'=>['valor'=>0,'unidade'=>'REAL'],'observacoes'=>'','observacoesInternas'=>'',
    'parcelas'=>[['dataVencimento'=>'2026-08-28','valor'=>94.82,'formaPagamento'=>['id'=>1]]],'loja'=>['id'=>203136992],
    // Plano 276: só o 8002 (B64998) tem VOLUME com serviço/rastreio — é a evidência de envio
@@ -307,7 +307,7 @@ check 'PUT NÃO contém totalProdutos/id/numero' "$(jv "$PP" "('totalProdutos' i
 check 'audit bling_pedido_editar'  "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='bling_pedido_editar'")" 1
 check 'resposta re-sincroniza o pedido' "$(jv "$J" "d['pedido']['numero']")" B64000
 check 'nota trava desconto -> 400' "$(post '{"action":"editar","numero":"B64998","desconto":"1,00","csrf":"csrf272"}')" 400
-check 'nota explica trava parcial' "$(jv "$J" "d['message']")" "Pedido com nota fiscal: só rastreio e observações podem ser alterados."
+check 'nota explica trava parcial' "$(jv "$J" "d['message']")" "Pedido com nota fiscal emitida: só rastreio e observações podem mudar aqui."
 check 'nota trava data -> 400' "$(post '{"action":"editar","numero":"B64998","data":"2026-09-01","csrf":"csrf272"}')" 400
 check 'nota trava vendedor -> 400' "$(post '{"action":"editar","numero":"B64998","vendedor_id":15596476923,"csrf":"csrf272"}')" 400
 check 'nota trava itens -> 400' "$(post '{"action":"editar","numero":"B64998","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":2,"valor":"94,82"}],"csrf":"csrf272"}')" 400
@@ -325,8 +325,16 @@ check 'remover item -> 200' "$(post '{"action":"editar","numero":"B64000","itens
 check 'PUT so item restante' "$(jv "$PP" "str(len(d['itens']))+'|'+d['itens'][0]['codigo']")" '1|NOVO'
 check 'cancelado trava edicao -> 400' "$(post '{"action":"editar","numero":"B64004","observacoes":"x","csrf":"csrf272"}')" 400
 check 'cancelado: nenhum PUT' "$([ -f "$W/bling/put-pedido-8004.json" ] && echo sim || echo nao)" nao
-check 'atendido trava itens -> 400' "$(post '{"action":"editar","numero":"65105","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":1,"valor":"1"}],"csrf":"csrf272"}')" 400
-check 'atendido: nenhum PUT antes da edicao simples' "$([ -f "$W/bling/put-pedido-26999000001.json" ] && echo sim || echo nao)" nao
+
+echo "-- Plano 292 (Rodada 9, T6, decisão do Loponte 24/09): Atendido LIBERA itens; só nota e Entregue travam"
+check 'atendido libera itens -> 200' "$(post '{"action":"editar","numero":"65105","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":1,"valor":"1"}],"csrf":"csrf272"}')" 200
+check 'atendido: PUT saiu de verdade' "$([ -f "$W/bling/put-pedido-26999000001.json" ] && echo sim || echo nao)" sim
+rm -f "$W/bling/put-pedido-8000.json"; echo 20 > "$W/bling/sit-8000"   # situacao 20 = Entregue (mapa acima)
+check 'entregue trava itens -> 400' "$(post '{"action":"editar","numero":"B64000","itens":[{"codigo":"ABC","descricao":"Camiseta","quantidade":1,"valor":"1"}],"csrf":"csrf272"}')" 400
+check 'entregue explica a trava' "$(jv "$J" "d['message']")" "Pedido entregue: os itens não podem mais mudar."
+check 'entregue: nenhum PUT' "$([ -f "$W/bling/put-pedido-8000.json" ] && echo sim || echo nao)" nao
+check 'entregue NÃO trava outros campos -> 200' "$(post '{"action":"editar","numero":"B64000","observacoes":"Retirado com o porteiro","csrf":"csrf272"}')" 200
+rm -f "$W/bling/sit-8000"   # devolve B64000 pro estado default (Em aberto) — nada mais usa este id depois
 
 echo "-- Plano 278: pedido do SITE com as ações do Bling (na CÓPIA de lá)"
 CNT0="$(sqlite3 "$W/clientes.sqlite" "SELECT COUNT(*) FROM pedidos")"
@@ -336,7 +344,12 @@ check 'cópia com número B<n>'         "$(jv "$J" "d['detalhe']['bling']['numer
 check 'cópia com situação do Bling'   "$(jv "$J" "d['detalhe']['bling']['situacao']")" Atendido
 check 'cópia sem nota -> nota null'   "$(jv "$J" "d['detalhe']['nota']")" None
 check 'canal continua site'           "$(jv "$J" "d['detalhe']['canal']")" site
-check 'numerosLojas[] SEM índice na query' "$(grep -cF 'numerosLojas%5B%5D=65105' "$W/bling/qs-vendas.txt")" 1
+# Plano 292 (T6): 2 chamadas reais, não 1 — desde que "atendido" deixou de travar itens, a
+# 1ª edição de 65105 (linha "atendido libera itens", acima) TEM SUCESSO e invalida o cache
+# de bling_pedido_por_numero_loja() (pedido_detalhe_invalidar("ped_li_bling:65105")); a
+# ficha logo abaixo busca de novo, com fome. Antes desta mudança o 400 saía cedo, nunca
+# chegava na invalidação, e a ficha ainda achava o cache de 60s quente — daí o "1" antigo.
+check 'numerosLojas[] SEM índice na query' "$(grep -cF 'numerosLojas%5B%5D=65105' "$W/bling/qs-vendas.txt")" 2
 check 'nenhuma query com índice'      "$(grep -cF 'numerosLojas%5B0%5D' "$W/bling/qs-vendas.txt" || true)" 0
 check 'site sem cópia -> 200'         "$(get "$CLI?detalhe_pedido=65106")" 200
 check 'site sem cópia: bling null'    "$(jv "$J" "d['detalhe']['bling']")" None

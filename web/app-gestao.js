@@ -259,9 +259,12 @@ function fichaClienteHtml(c) {
       ${c.telefone
         ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
         : ''}
-      ${PODE_ACOES_BLING && Number(c.cliente_id) > 900000000
+      ${!PODE_ACOES_BLING ? '' : Number(c.cliente_id) > 900000000
         ? `<button type="button" id="cli-ficha-editar" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Editar cadastro</button>`
-        : ''}
+        /* Plano 292 (T6, decisão do Loponte 24/09): antes o botão SUMIA para cliente do
+           site (parecia bug de papel — não era). Agora ele fica visível, DESABILITADO,
+           com o motivo em texto ao lado (não só `title`, que ninguém lê no toque). */
+        : `<span class="inline-flex items-center gap-1.5 flex-wrap"><button type="button" id="cli-ficha-editar" disabled aria-describedby="cli-ficha-editar-motivo" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed opacity-60"><i data-lucide="pencil" class="w-4 h-4"></i> Editar cadastro</button><span id="cli-ficha-editar-motivo" class="text-[11px] text-slate-500">Cliente do site: o cadastro vem da Loja Integrada — edite por lá.</span></span>`}
     </div>
     <div id="cli-ficha-contato-status"></div>`;
 }
@@ -573,6 +576,56 @@ let CLI_JAN = '';                 // preset ativo (plano 155). '' = nenhum = per
 let CLI_DE = null;                // 'YYYY-MM-DD' ou null (null = usa o mínimo disponível)
 let CLI_ATE = null;               // idem, teto
 let CLI_SORT = { key: 'ultima_compra', dir: -1 };   // default: mais recente primeiro (Plano 066); reusa a FORMA do helper de app-shared.js
+/* Plano 292 (T2) — ordenação LOCAL da tabela interna de pedidos (pedidosDoClienteHtml):
+   a lista já está inteira no CLI_PEDIDOS_CACHE (sem refetch), então um clique no th só
+   reordena em memória e redesenha. Estado GLOBAL (não um por cliente aberto): só existe
+   UM cliente expandido por vez no app inteiro — CLI_EXPANDED/CONT_EXPANDED e
+   CLI_PED_EXPANDED/CONT_PED_EXPANDED já são valores únicos, nunca um Set/Map — um
+   estado por tabela seguiria a mesma forma sem ganhar nada, e ainda precisaria ser
+   limpo toda vez que o cliente aberto trocasse. Compartilhado entre Clientes & Vendas
+   e Sugestões/Leads (drawContato) de propósito: as duas telas usam a MESMA função
+   pedidosDoClienteHtml e o mesmo cache. */
+let PED_HIST_SORT = { key: 'data', dir: -1 };
+/** chave numérica (ms) da data, normalizando os 4 formatos que `data_criacao` mistura
+    (ver o comentário do SQL em api/clientes.php `pedidos_de`): corta microssegundos e
+    trata "YYYY-MM-DD" sem hora como meia-noite daquele dia. NUNCA usa Date.parse direto
+    no valor cru — alguns motores rejeitam o formato com microssegundos. */
+function pedHistDataChave(iso) {
+  let s = String(iso || '').slice(0, 19);
+  if (s.length === 10) s += 'T00:00:00';
+  const t = Date.parse(s);
+  return Number.isNaN(t) ? 0 : t;
+}
+/** parte numérica do número do pedido, SÓ para ordenar (separa o prefixo "B" do OFF) —
+    o valor exibido nunca passa por isto. `numero` é TEXTO; nunca `Number(numero)` direto
+    (pedido do site sem prefixo já é número puro, mas "B60592" viraria NaN). */
+function pedHistNumeroChave(numero) {
+  const m = String(numero || '').match(/^[A-Za-z]?(\d+)$/);
+  return m ? Number(m[1]) : 0;
+}
+/** ordena uma cópia de `pedidos` pela chave de PED_HIST_SORT; nunca muta o array/cache.
+    key===null (3º clique, "limpa") devolve a ordem que chegou — a do servidor, já por
+    data real (T1). */
+function ordenarPedidosHist(pedidos, sort) {
+  const key = sort && sort.key;
+  if (!key) return pedidos;
+  const dir = sort.dir === 1 ? 1 : -1;
+  const CHAVES = {
+    data: (p) => pedHistDataChave(p.data_criacao),
+    numero: (p) => pedHistNumeroChave(p.numero),
+    situacao: (p) => String(p.situacao || ''),
+    total: (p) => Number(p.valor_total) || 0,
+  };
+  const chave = CHAVES[key];
+  if (!chave) return pedidos;
+  const out = pedidos.slice();
+  out.sort((a, b) => {
+    if (key === 'situacao') return dir * chave(a).localeCompare(chave(b), 'pt-BR');
+    const va = chave(a); const vb = chave(b);
+    return dir * (va < vb ? -1 : va > vb ? 1 : 0);
+  });
+  return out;
+}
 let CLI_PER = 25;
 let CLI_PAGE = 1;
 let CLI_RANGE = { min: null, max: null };   // preenchido pelo 1º fetch (limites reais do banco)
@@ -1308,7 +1361,7 @@ function drawClientesTable(estado) {
   tbl.style.pointerEvents = CLI_LOADING ? 'none' : '';
   tbl.innerHTML = `<div class="md:hidden">${cards}</div>
     <table class="hidden md:table w-full text-sm min-w-[720px]">
-    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+    <thead class="cli-thead-ext"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
       <th class="pb-2 pr-4 font-medium">Local</th>${sortableTh('Sem comprar', 'dias_sem_comprar', CLI_SORT)}
       ${sortableTh('Última compra', 'ultima_compra', CLI_SORT)}${sortableTh('Pedidos', 'total_pedidos', CLI_SORT)}
@@ -1354,7 +1407,28 @@ function drawClientesTable(estado) {
   vincularCopiaNumeroPedido(tbl);
   // bindSort chama onChange a cada clique — redireciona pra buscar no SERVIDOR
   // (não reordena localmente).
-  bindSort(tbl, CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
+  /* Plano 292 (T2) — BUG achado no navegador pelo Planejador: `bindSort(tbl, ...)` com
+     `tbl` (o container INTEIRO) fazia `tbl.querySelectorAll('th[data-sort]')` pegar
+     TAMBÉM os th da `.ped-hist-table` aninhada dentro da linha expandida — o clique num
+     th do histórico disparava as DUAS ordenações: a externa mudava CLI_SORT e chamava
+     fetchClientes() com sort=data/numero (chaves que nem existem no servidor), e
+     fetchClientes() ZERA CLI_EXPANDED/CLI_PED_EXPANDED (linha ~686, "toda busca/filtro
+     novo fecha qualquer drilldown aberto") — o cliente fechava na hora. Escopar o bind
+     externo à PRÓPRIA `<thead>` (`.cli-thead-ext`, direto filho da tabela externa)
+     resolve sem mexer em bindSort()/sortableTh() (Plano 293 mexe nelas em paralelo): a
+     `.ped-hist-table` vive dentro do `<tbody>`, fora dessa thead. */
+  bindSort(tbl.querySelector('.cli-thead-ext'), CLI_SORT, () => { CLI_PAGE = 1; fetchClientes(); });
+  // Tabela interna do histórico: ordenação LOCAL, sem refetch (a lista já está no
+  // CLI_PEDIDOS_CACHE). Pode haver DUAS instâncias ao mesmo tempo (desktop + card
+  // mobile do MESMO cliente expandido — só um CSS `md:hidden` separa as duas).
+  tbl.querySelectorAll('.ped-hist-table').forEach((t) => {
+    bindSort(t, PED_HIST_SORT, () => drawClientesTable());
+    // stopPropagation por cima do bindSort: mesmo já resolvido pelo escopo acima, um th
+    // aninhado nunca pode deixar o clique subir até o handler de `.cli-row` (pedido
+    // explícito do Planejador) — defesa que sobrevive a qualquer reorganização futura da
+    // marcação, sem depender só do escopo do bind externo.
+    t.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', (e) => e.stopPropagation()));
+  });
   drawCliPager();
   /* Plano 206: fetchTop20() SAIU daqui. drawClientesTable() é chamada 3× por clique de
      cliente (linhas ~713, ~715 e ~716) — eram 3 requests `recorte=top` completos para
@@ -1444,7 +1518,8 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
      ${nf(pedidos.length)} pedido${pedidos.length === 1 ? '' : 's'}
      · ${nf(naoCancelados.length)} não cancelado${naoCancelados.length === 1 ? '' : 's'}${
      VER_RECEITA ? ` · ${brl(naoCancelados.reduce((acc, p) => acc + (p.valor_total || 0), 0))}` : ''}</p>`;
-  const rows = pedidos.map((p) => {
+  // Plano 292 (T2) — ordenação local pelo th clicado; default Data ↓ (PED_HIST_SORT).
+  const rows = ordenarPedidosHist(pedidos, PED_HIST_SORT).map((p) => {
     // Plano 273 — venda de balcão sem vendedor mostra apenas OFF.
     const vendedor = String(p.vendedor || '').trim();
     const aberto = String(pedAberto) === String(p.numero);
@@ -1464,14 +1539,17 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
   // Plano 240: esta tabela também é usada no card mobile de Clientes & Vendas (fora de
   // qualquer table hidden-md), então precisa do próprio wrapper — não pode contar com o
   // scroll de um ancestral que só existe na versão desktop.
-  return cabecalho + `<div class="overflow-x-auto"><table class="w-full text-sm">
+  // Plano 292 (T2) — `ped-hist-table` identifica esta tabela para o bindSort() de fora
+  // (drawClientesTable/drawContato), sem confundir com a tabela EXTERNA que já tem o
+  // próprio bindSort(tbl, CLI_SORT/CONT_SORT, ...) no mesmo container.
+  return cabecalho + `<div class="overflow-x-auto"><table class="w-full text-sm ped-hist-table">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-1.5 pr-4 font-medium">Pedido</th><th class="pb-1.5 pr-4 font-medium">Data</th>
-      <th class="pb-1.5 pr-4 font-medium">Situação</th>${VER_RECEITA ? '<th class="pb-1.5 font-medium">Total</th>' : ''}</tr></thead>
+      ${sortableTh('Pedido', 'numero', PED_HIST_SORT)}${sortableTh('Data', 'data', PED_HIST_SORT)}
+      ${sortableTh('Situação', 'situacao', PED_HIST_SORT)}${VER_RECEITA ? sortableTh('Total', 'total', PED_HIST_SORT) : ''}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
-  // Bind do clique em .ped-row acontece em drawClientesTable via delegação —
-  // ver nota logo abaixo desta função sobre por que isso não pode ser feito
-  // aqui dentro (o HTML ainda não está no DOM neste ponto).
+  // Bind do clique em .ped-row e do bindSort() dos th acontece em drawClientesTable/
+  // drawContato via delegação — ver nota logo abaixo desta função sobre por que isso
+  // não pode ser feito aqui dentro (o HTML ainda não está no DOM neste ponto).
 }
 
 /* "Sugestões para este cliente" (Plano 189, 4b) — bloco fixo dentro do drilldown do
@@ -2326,7 +2404,7 @@ function drawContato() {
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
   el.innerHTML = `<div class="md:hidden">${cards}</div><div class="hidden md:block overflow-x-auto"><table id="cont-table" class="w-full text-sm min-w-[720px]">
-    <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
+    <thead class="cont-thead-ext"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
     <tbody>${body}</tbody></table></div>`;
 
   // stopPropagation: sem ele, clicar no atalho da ficha ALTERNARIA a linha atrás do modal.
@@ -2357,7 +2435,16 @@ function drawContato() {
     drawContato();
   }));
   vincularCopiaNumeroPedido(el);
-  bindSort($('cont-table'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
+  // Plano 292 (T2) — mesmo bug e mesmo conserto de drawClientesTable, achado pelo
+  // Planejador no navegador: `$('cont-table')` é o `<table>` INTEIRO, que também contém
+  // a `.ped-hist-table` aninhada na linha expandida; escopar à própria `<thead>`
+  // (`.cont-thead-ext`) evita que o bind externo pegue os th do histórico.
+  bindSort($('cont-table').querySelector('.cont-thead-ext'), CONT_SORT, () => { CONT_PAGE = 1; CONT_EXPANDED = null; fetchContato(); });
+  // Mesma tabela interna do histórico, agora em Sugestões/Leads — ordenação LOCAL.
+  el.querySelectorAll('.ped-hist-table').forEach((t) => {
+    bindSort(t, PED_HIST_SORT, () => drawContato());
+    t.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', (e) => e.stopPropagation()));
+  });
   if (window.lucide) lucide.createIcons();
   drawContPager();
 }
