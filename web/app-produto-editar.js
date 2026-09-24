@@ -458,7 +458,15 @@ function peResumoMudancas(mudancas, vars) {
     linhas.push(`Preço ${sizeLabel(v.sku ? v : { sku: p.sku })}: ${antes} → ${brl(p.cheio)}${p.promocional != null ? ` (promo ${brl(p.promocional)})` : ''} (site + Bling, na hora)`);
   });
   (mudancas.estoques || []).forEach((e) => {
-    linhas.push(`Estoque ${esc(e.sku)}: → ${nf(e.balanco)} un (Bling; chega ao site em minutos)`);
+    const idx = vars.findIndex((x) => x.sku === e.sku);
+    const v = idx >= 0 ? vars[idx] : { sku: e.sku };
+    // o "antes" mora em data-pe-atual do próprio campo (o estado já carregado,
+    // achado do Planejador na bancada: faltava o físico atual, só aparecia o "→ N").
+    const linha = idx >= 0 ? document.querySelector(`[data-pe-estoque-i="${idx}"]`) : null;
+    const inp = linha && linha.querySelector('[data-pe-balanco]');
+    const atualTxt = inp ? inp.dataset.peAtual : '';
+    const antes = atualTxt ? nf(Number(atualTxt)) : '—';
+    linhas.push(`Estoque ${sizeLabel(v)}: ${antes} → ${nf(e.balanco)} un (Bling; chega ao site em minutos)`);
   });
   return linhas.join(' · ');
 }

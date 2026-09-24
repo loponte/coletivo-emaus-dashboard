@@ -187,6 +187,9 @@ console.log('6. estoque inline (campo já mostra o atual); motivo só entra se p
   check('estoque mudou: 1 item', body.mudancas.estoques.length, 1);
   check('estoque: balanco novo', body.mudancas.estoques[0].balanco, 15);
   check('motivo preenchido entra no body', body.mudancas.motivo, 'contagem');
+  // Plano 297 (revisão do Planejador, bancada): a confirmação tem de mostrar o ANTES
+  // (o físico já carregado), não só "→ N" — e o rótulo do TAMANHO, não o SKU cru.
+  check('confirmação: estoque mostra "antes → depois" com o rótulo do tamanho', m.confirmarChamadas[0].texto.includes('Estoque G: 10 → 15 un'), true);
 }
 {
   const m = await abrirModal({ confirmar: true });
@@ -308,6 +311,21 @@ console.log('\nMutação: ignorar `gravado` no resultado parcial — volta a diz
   const titulo = m.win.document.querySelector('#pe-lote-resultado p').textContent;
   check('mutação: SEM checar `gravado`, some o aviso "mudou só no site"', /mudou só no site/.test(html), false);
   check('mutação: SEM checar `gravado`, o título volta a chamar de "não foi gravada" (o defeito que o Planejador achou)', /não foi gravada/.test(titulo), true);
+}
+
+console.log('\nMutação: tirar o "antes" do resumo de estoque — a confirmação volta a mostrar só "→ N"');
+{
+  const mutada = srcPe.replace(
+    "linhas.push(`Estoque ${sizeLabel(v)}: ${antes} → ${nf(e.balanco)} un (Bling; chega ao site em minutos)`);",
+    'linhas.push(`Estoque ${esc(e.sku)}: → ${nf(e.balanco)} un (Bling; chega ao site em minutos)`);   /* MUTAÇÃO: sem antes, com SKU cru */'
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui tirar o "antes" do resumo de estoque (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada });
+  const inp = m.win.document.querySelector('[data-pe-estoque-i="0"] [data-pe-balanco]');
+  inp.value = '15';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  check('mutação: SEM o "antes", a confirmação some (o teste real pegaria)', m.confirmarChamadas[0].texto.includes('Estoque G: 10 → 15 un'), false);
 }
 
 console.log('\nTudo certo (mutações confirmadas).');
