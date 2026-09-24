@@ -500,20 +500,24 @@ function peResumoMudancas(mudancas, vars) {
   return linhas.join(' · ');
 }
 
-/** O preço é a única ação de 3 degraus (LI → vínculo do Bling → balcão) — um item de
-    preço com ok=false pode MESMO ASSIM ter gravado 1 ou 2 dos 3 antes de falhar
-    (produto_lote_gravado_preco() no backend já devolve isso em `gravado`). Ignorar
-    esse campo faz a tela dizer "não foi gravada" quando o SITE JÁ MUDOU — o operador
-    não teria como saber que site e Bling ficaram com preços diferentes. Devolve o
-    texto certo pra cada combinação; item que nunca chegou a gravar nada (`gravado`
-    ausente/null — SKU sem vínculo, LI fora do ar) continua como falha comum. */
+/** O preço tem 3 degraus (Plano 298: balcão do Bling → site (LI) → loja/vínculo do
+    Bling, balcão SEMPRE primeiro e tudo-ou-nada) — um item com ok=false pode MESMO
+    ASSIM ter deixado algo diferente (produto_lote_gravado_preco() no backend já
+    devolve isso em `gravado`). Ignorar esse campo faz a tela dizer "não foi gravada"
+    quando na verdade ALGO mudou — o operador não saberia. Devolve o texto certo pra
+    cada combinação; item que nunca chegou a gravar nada (`gravado` ausente/null — SKU
+    sem vínculo, LI fora do ar, OU o balcão foi desfeito com sucesso) continua como
+    falha comum. */
 function peMsgFalhaPreco(it) {
   const erro = it.erro || 'falhou';
   if (it.gravado === 'li') {
-    return `mudou só no site; o Bling recusou (${erro}): site e Bling estão com preços diferentes, salve de novo para igualar`;
+    return `mudou só no site; o balcão do Bling foi desfeito com sucesso (${erro}): site e Bling estão com preços diferentes, salve de novo para igualar`;
   }
-  if (it.gravado === 'li+vinculo') {
-    return `mudou no site e na loja do Bling, faltou o balcão (${erro})`;
+  if (it.gravado === 'balcao') {
+    return `mudou SÓ o balcão do Bling e o desfazer FALHOU — confira e corrija manualmente no Bling (${erro})`;
+  }
+  if (it.gravado === 'balcao+li') {
+    return `mudou o balcão e o site, mas o desfazer do balcão FALHOU e a loja recusou — confira e corrija manualmente (${erro})`;
   }
   return erro;
 }
@@ -527,7 +531,7 @@ function peMostrarResultadoParcial(itens) {
   /* Falha PARCIAL (preço que gravou 1-2 dos 3 degraus antes de recusar) é diferente
      de falha TOTAL (nada gravou) — o título e a cor não podem tratar as duas igual;
      "não foi gravada" numa que já mudou o site seria uma mensagem falsa. */
-  const ehParcial = (it) => !it.ok && it.tipo === 'preco' && (it.gravado === 'li' || it.gravado === 'li+vinculo');
+  const ehParcial = (it) => !it.ok && it.tipo === 'preco' && !!it.gravado;
   const falhouTotal = itens.filter((it) => !it.ok && !ehParcial(it));
   const falhouParcial = itens.filter((it) => ehParcial(it));
   const gravou = itens.filter((it) => it.ok);

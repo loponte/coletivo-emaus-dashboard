@@ -246,11 +246,24 @@ console.log('8. falha parcial de preço: a mensagem conta o que JÁ mudou (grava
   check('gravado=li: NÃO usa o genérico "— falhou" pra este item', /Preço M<\/b> — <span[^>]*>falhou/.test(html), false);
 }
 {
+  // Plano 298: balcão SEMPRE primeiro — se ele gravou e o desfazer FALHOU depois de
+  // site+loja recusarem, o item fica com balcão E site diferentes (o pior caso).
   const m = await abrirModal({ confirmar: true });
-  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'G', ok: false, erro: 'O balcão recusou.', gravado: 'li+vinculo' }]);
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'G', ok: false, erro: 'O Bling recusou o vínculo.', gravado: 'balcao+li' }]);
   const html = m.win.document.getElementById('pe-lote-resultado').innerHTML;
-  check('gravado=li+vinculo: diz que mudou no site E na loja do Bling', /mudou no site e na loja do Bling/.test(html), true);
-  check('gravado=li+vinculo: diz que faltou o balcão', /faltou o balcão/.test(html), true);
+  check('gravado=balcao+li: diz que o balcão e o site mudaram', /mudou o balcão e o site/.test(html), true);
+  check('gravado=balcao+li: diz que o desfazer FALHOU', /desfazer do balcão FALHOU/.test(html), true);
+}
+{
+  // Plano 298: só o balcão ficou diferente (site nem chegou a ser tentado — o balcão
+  // gravou, mas o desfazer falhou antes mesmo de tentar o site... não, este caso é
+  // hipotético de defesa: o backend real só chega em 'balcao' quando o SITE falha e
+  // o desfazer também falha. Testa que a mensagem nomeia o risco mesmo assim.
+  const m = await abrirModal({ confirmar: true });
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'P', ok: false, erro: 'A Loja Integrada recusou.', gravado: 'balcao' }]);
+  const html = m.win.document.getElementById('pe-lote-resultado').innerHTML;
+  check('gravado=balcao: diz que SÓ o balcão mudou', /mudou SÓ o balcão/.test(html), true);
+  check('gravado=balcao: diz que o desfazer FALHOU', /desfazer FALHOU/.test(html), true);
 }
 console.log('9. título distingue "parcial" (já mudou algo) de "não foi gravada" (nada mudou)');
 {
@@ -365,7 +378,7 @@ console.log('\nMutação: tirar o confirmarAcao de peSalvarTudo — POST sai sem
 console.log('\nMutação: ignorar `gravado` no resultado parcial — volta a dizer "não foi gravada" pro item que já mudou o site');
 {
   const mutada = srcPe.replace(
-    "const ehParcial = (it) => !it.ok && it.tipo === 'preco' && (it.gravado === 'li' || it.gravado === 'li+vinculo');",
+    "const ehParcial = (it) => !it.ok && it.tipo === 'preco' && !!it.gravado;",
     'const ehParcial = (it) => false;   /* MUTAÇÃO: ignora o campo `gravado` */'
   );
   assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar ehParcial() (o código mudou de forma?)');

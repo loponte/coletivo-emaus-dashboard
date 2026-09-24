@@ -202,39 +202,62 @@ function produto_bling_vinculo_buscar(int $idBling, int $liId): ?array {
   return null;
 }
 
-/** PATCH /produtos/{idBling} — preço BASE (balcão) do Bling. A spec do endpoint diz
-    "altera parcialmente — só os campos informados": diferente do PUT (REPLACE) usado
-    no resto deste arquivo, aqui manda SÓ `{preco}` — nunca o produto inteiro (mandar
-    mais que isso arrisca um PATCH virar um PUT disfarçado, e é exatamente o formato
-    que o falso de teste rejeita de propósito). */
-function produto_bling_editar_preco_base(int $idBling, float $preco, bool $dryRun): array {
-  $url = "produtos/$idBling";
+/** GET /produtos/{idBling} — a variação BRUTA do Bling (tem `formato`, `estrutura`,
+    `preco`). Usada tanto pra montar o corpo do PATCH do preço base quanto pra saber o
+    preço ANTERIOR (pré-checagem do tudo-ou-nada, Plano 298) e o formato (composição,
+    item d). Nunca lança; null se a leitura falhar. */
+function produto_bling_variacao_ler(int $idBling): ?array {
+  $atual = bling_get("produtos/$idBling");
+  return is_array($atual) ? $atual : null;
+}
+
+/** Monta o corpo do PATCH /produtos/{idBling} — preço BASE/balcão. Achado do
+    Planejador em produção (24/09, Plano 298, produto de teste HEW8DPUST-xg): o Bling
+    REAL aceita `{preco}` sozinho SÓ em produto SIMPLES (formato 'S'). Em produto com
+    COMPOSIÇÃO (formato 'E' — a estampa é feita da camiseta LISA componente + estampa;
+    1.043 das 1.722 variações, inclusive a FREEDOM do incidente), o PATCH só-preço faz
+    o Bling validar a `estrutura` como VAZIA e recusar com VALIDATION_ERROR ("Tipo de
+    estoque inválido" / "produto id inserido na estrutura não foi encontrado") — tem
+    de ir junto a `estrutura` INTEIRA, copiada do próprio GET (nunca inventada aqui:
+    tipoEstoque/lancamentoEstoque/componentes ficam exatamente como estavam, só o
+    preço muda). O Bling devolve um warning "Lançamento de estoque ignorado… Virtual"
+    nesse caso — é ESPERADO, não é erro (este endpoint não é o dono do estoque
+    virtual). */
+function produto_bling_preco_base_corpo(array $atual, float $preco): array {
   $body = ['preco' => $preco];
+  if (($atual['formato'] ?? null) === 'E' && isset($atual['estrutura'])) {
+    $body['estrutura'] = $atual['estrutura'];
+  }
+  return $body;
+}
+
+/** PATCH /produtos/{idBling} — preço BASE (balcão) do Bling. `$atual` é o GET da
+    variação já lido na pré-checagem (produto_bling_variacao_ler) — nunca busca de
+    novo aqui, porque esta função também é usada pra DESFAZER (tudo-ou-nada abaixo),
+    e o "atual" nesse caso é o mesmo GET de antes (a estrutura não muda, só o preço). */
+function produto_bling_editar_preco_base(array $atual, int $idBling, float $preco, bool $dryRun): array {
+  $url = "produtos/$idBling";
+  $body = produto_bling_preco_base_corpo($atual, $preco);
   if ($dryRun) return ['ok' => true, 'preview' => ['method' => 'PATCH', 'url' => $url, 'body' => $body]];
   $r = bling_request('PATCH', $url, $body);
   return ['ok' => $r['erro'] === null, 'erro' => $r['erro'], 'depois' => $body];
 }
 
-/** Ação 'preco' (variação) — TRIPLO-WRITE (decisão do Loponte, 24/09, depois do T0): a
-    API não sincroniza preço entre LI e Bling em NENHUM sentido (medido em produção, 15
-    min) — então o preço muda SEMPRE nos TRÊS lugares juntos: (1) a LI (PUT
-    produto_preco/{liId}, o "site"); (2) o preço da LOJA no vínculo do Bling (PUT
-    produtos/lojas/{idVinculo}, achado por GET produtos/lojas?idProduto={idBling} — o
-    body é o vínculo INTEIRO sem 'id', com 'preco' novo); (3) o preço BASE/balcão do
-    Bling (PATCH produtos/{idBling}, só `{preco}`). Não existe mais um interruptor pro
-    passo 3 — antes existia (PRECO_ATUALIZA_BALCAO), o Loponte decidiu que não faz
-    sentido os três ficarem diferentes.
-
-    Ordem fixa — LI → vínculo → base — porque só assim dá pra dizer com certeza qual
-    degrau ficou gravado se outro falhar: NUNCA desfaz às cegas; devolve erro explícito
-    nomeando o que já foi salvo e o que recusou; quem chama audita com o `depois`
-    parcial (o que chegou a gravar antes da falha). */
+/** Ação 'preco' (variação) — TRIPLO-WRITE, agora TUDO-OU-NADA no balcão (Plano 298,
+    incidente de 24/09 — a FREEDOM mudou de preço nos 5 tamanhos e o balcão recusou,
+    deixando site/loja e balcão DIFERENTES sem aviso). Ordem NOVA: pré-checagem (só
+    leitura) → balcão do Bling PRIMEIRO → se falhar, NADA MAIS é tocado (site e loja
+    continuam exatamente como estavam) → site (LI) → loja (vínculo do Bling) → se
+    QUALQUER um desses dois falhar depois do balcão já ter gravado, DESFAZ o balcão
+    pro preço anterior (lido na pré-checagem) e reporta se o desfazer funcionou ou não.
+    Nunca fica em estado pela metade sem dizer isso explicitamente. */
 function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, bool $dryRun): array {
   $idBling = produto_bling_id_por_sku($pdo, $sku);
   if ($idBling <= 0) return ['status' => 404, 'ok' => false, 'erro' => 'SKU não encontrado no Bling — não dá pra gravar o preço do vínculo da loja.'];
 
-  /* GET do preço atual — SEMPRE, dry_run ou não: é leitura, e o corpo do PUT da LI
-     precisa dela pra não zerar custo/promocional (ver produto_li_preco_montar_put). */
+  /* Pré-checagem — TUDA leitura antes de qualquer escrita: preço atual da LI (corpo
+     do PUT do site), vínculo da loja (existe?) e a variação do Bling (formato,
+     estrutura e o preço ANTERIOR — pro desfazer, se precisar). */
   [$gst, $atualPreco] = loja_get("produto_preco/$liId");
   if ($gst !== 200 || !is_array($atualPreco)) {
     return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui ler o preço atual na Loja Integrada.'];
@@ -242,65 +265,67 @@ function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, 
   $liBody = produto_li_preco_montar_put($atualPreco, $valores);
   $liUrl = "produto_preco/$liId";
 
-  /* dry_run: a ordem de ESCRITA não se aplica (nada escreve) — os três GETs de leitura
-     acontecem juntos só pra montar o preview antes→depois. */
-  if ($dryRun) {
-    $vinculo = produto_bling_vinculo_buscar($idBling, $liId);
-    if ($vinculo === null || !isset($vinculo['id'])) {
-      return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui achar o vínculo da loja no Bling.'];
-    }
-    $idVinculo = (int) $vinculo['id'];
-    $blingBody = $vinculo;
-    unset($blingBody['id']);
-    $blingBody['preco'] = $valores['cheio'];
-    $blingUrl = "produtos/lojas/$idVinculo";
-    $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], true);
-    $preview = ['li' => ['method' => 'PUT', 'url' => $liUrl, 'body' => $liBody],
-                'bling_vinculo' => ['method' => 'PUT', 'url' => $blingUrl, 'body' => $blingBody],
-                'bling_base' => $base['preview']];
-    return ['status' => 200, 'ok' => true, 'preview' => $preview, 'antes' => ['li' => $atualPreco, 'bling_vinculo' => $vinculo]];
-  }
-
-  /* Degrau 1 — LI (site). SEMPRE primeiro: nenhuma chamada ao Bling acontece antes
-     disto, nem para ler o vínculo — só assim "o degrau 1 falhou" quer dizer de
-     verdade que nada do Bling foi tocado. */
-  [$liSt] = loja_write_req('PUT', $liUrl, $liBody);
-  if (!($liSt >= 200 && $liSt < 300)) {
-    return ['status' => 502, 'ok' => false, 'erro' => "A Loja Integrada recusou (HTTP $liSt). Nada foi gravado."];
-  }
-  produto_li_cache_invalidar($liId);
-
-  /* Degrau 2 — vínculo da loja no Bling. */
   $vinculo = produto_bling_vinculo_buscar($idBling, $liId);
   if ($vinculo === null || !isset($vinculo['id'])) {
-    return ['status' => 502, 'ok' => false,
-      'erro' => 'Preço gravado na Loja Integrada (site), mas não consegui achar o vínculo da loja no Bling. ' .
-                'O site já mudou e o Bling ficou DIFERENTE — confira e corrija manualmente.',
-      'depois' => ['li' => $liBody]];
+    return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui achar o vínculo da loja no Bling.'];
   }
   $idVinculo = (int) $vinculo['id'];
   $blingBody = $vinculo;
   unset($blingBody['id']);
   $blingBody['preco'] = $valores['cheio'];
   $blingUrl = "produtos/lojas/$idVinculo";
-  $blingR = bling_request('PUT', $blingUrl, $blingBody);
-  if ($blingR['erro'] !== null) {
-    return ['status' => 502, 'ok' => false,
-      'erro' => "Preço gravado na Loja Integrada (site), mas o Bling recusou o vínculo da loja: {$blingR['erro']}. " .
-                'O site já mudou e o Bling ficou DIFERENTE — confira e corrija manualmente.',
-      'depois' => ['li' => $liBody]];
+
+  $variacaoBling = produto_bling_variacao_ler($idBling);
+  if ($variacaoBling === null) {
+    return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui ler a variação no Bling (preço base/balcão).'];
+  }
+  $precoBaseAnterior = isset($variacaoBling['preco']) ? (float) $variacaoBling['preco'] : null;
+
+  if ($dryRun) {
+    $base = produto_bling_editar_preco_base($variacaoBling, $idBling, $valores['cheio'], true);
+    $preview = ['bling_base' => $base['preview'],
+                'li' => ['method' => 'PUT', 'url' => $liUrl, 'body' => $liBody],
+                'bling_vinculo' => ['method' => 'PUT', 'url' => $blingUrl, 'body' => $blingBody]];
+    return ['status' => 200, 'ok' => true, 'preview' => $preview,
+      'antes' => ['bling_base' => $precoBaseAnterior, 'li' => $atualPreco, 'bling_vinculo' => $vinculo]];
   }
 
-  /* Degrau 3 — preço BASE/balcão do Bling. */
-  $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], false);
+  /* Degrau 1 (Plano 298 — PRIMEIRO) — preço BASE/balcão do Bling. Se falhar, NADA
+     MAIS é tocado: site e loja continuam exatamente como estavam. */
+  $base = produto_bling_editar_preco_base($variacaoBling, $idBling, $valores['cheio'], false);
   if (!$base['ok']) {
     return ['status' => 502, 'ok' => false,
-      'erro' => "Preço gravado na LI e no vínculo do Bling; o preço BASE (balcão) recusou: {$base['erro']}. " .
-                'Site e loja já ficaram iguais; o balcão ficou DIFERENTE — confira manualmente.',
-      'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody]];
+      'erro' => "O preço BASE (balcão) do Bling recusou: {$base['erro']}. Nada foi gravado — site e loja continuam como estavam."];
   }
 
-  return ['status' => 200, 'ok' => true, 'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody, 'bling_base' => $base['depois']]];
+  /* Degrau 2 — LI (site). Falhou depois do balcão já ter gravado: DESFAZ o balcão. */
+  [$liSt] = loja_write_req('PUT', $liUrl, $liBody);
+  if (!($liSt >= 200 && $liSt < 300)) {
+    $desfeito = produto_bling_editar_preco_base($variacaoBling, $idBling, $precoBaseAnterior ?? 0.0, false);
+    $desfezOk = $precoBaseAnterior !== null && $desfeito['ok'];
+    return ['status' => 502, 'ok' => false,
+      'erro' => "O balcão (Bling) já tinha gravado; a Loja Integrada (site) recusou (HTTP $liSt). " .
+                ($desfezOk ? 'O balcão foi DESFEITO (voltou pro preço anterior).'
+                           : 'ATENÇÃO: não consegui desfazer o balcão — confira e corrija manualmente.'),
+      'depois' => ['bling_base' => $base['depois'], 'bling_base_desfeito' => $desfezOk]];
+  }
+  produto_li_cache_invalidar($liId);
+
+  /* Degrau 3 — vínculo (loja) do Bling. Falhou depois de balcão+site já gravados:
+     DESFAZ o balcão (o site já mudou e fica assim — não existe "desfazer a LI" aqui,
+     mesma regra de antes: nunca desfaz o que já é irreversível sem aviso). */
+  $blingR = bling_request('PUT', $blingUrl, $blingBody);
+  if ($blingR['erro'] !== null) {
+    $desfeito = produto_bling_editar_preco_base($variacaoBling, $idBling, $precoBaseAnterior ?? 0.0, false);
+    $desfezOk = $precoBaseAnterior !== null && $desfeito['ok'];
+    return ['status' => 502, 'ok' => false,
+      'erro' => "Balcão e site já tinham gravado; o Bling recusou o vínculo da loja: {$blingR['erro']}. " .
+                ($desfezOk ? 'O balcão foi DESFEITO. O site continua com o preço novo — confira e corrija manualmente.'
+                           : 'ATENÇÃO: não consegui desfazer o balcão — confira e corrija manualmente.'),
+      'depois' => ['bling_base' => $base['depois'], 'bling_base_desfeito' => $desfezOk, 'li' => $liBody]];
+  }
+
+  return ['status' => 200, 'ok' => true, 'depois' => ['bling_base' => $base['depois'], 'li' => $liBody, 'bling_vinculo' => $blingBody]];
 }
 
 /** Ação 'estoque' (variação, BLING): POST /estoques, balanço (operacao='B' fixa o
@@ -363,19 +388,31 @@ function produto_uploads_tmp_limpar_antigos(string $pastaPublica, int $maxIdadeS
 }
 
 /** Traduz o resultado de produto_preco_editar() pro rótulo curto 'gravado' de um item
-    do lote — qual degrau chegou a gravar antes de uma falha (o `depois` parcial que a
-    função devolve já carrega essa informação). */
+    do lote — Plano 298 (ordem NOVA: balcão → site → loja, com desfazer do balcão se
+    site/loja falharem depois):
+      null            — nada ficou diferente (falhou antes de escrever, OU o balcão
+                         foi gravado e DESFEITO com sucesso depois — net: sem mudança);
+      'li'            — site mudou, balcão voltou ao normal (desfazer funcionou);
+      'balcao'        — só o balcão ficou diferente e o desfazer FALHOU (precisa de
+                         atenção manual — é o estado mais perigoso: balcão errado);
+      'balcao+li'     — balcão E site ficaram diferentes, desfazer do balcão falhou;
+      'balcao+li+vinculo' — sucesso total (ok=true). */
 function produto_lote_gravado_preco(array $r): ?string {
-  if ($r['ok']) return 'li+vinculo+balcao';
+  if ($r['ok']) return 'balcao+li+vinculo';
   $depois = $r['depois'] ?? null;
   if (!is_array($depois)) return null;
-  if (array_key_exists('bling_vinculo', $depois)) return 'li+vinculo';
-  if (array_key_exists('li', $depois)) return 'li';
+  $desfeito = !empty($depois['bling_base_desfeito']);
+  $temBase = array_key_exists('bling_base', $depois) && !$desfeito;
+  $temLi = array_key_exists('li', $depois);
+  if ($temBase && $temLi) return 'balcao+li';
+  if ($temBase) return 'balcao';
+  if ($temLi) return 'li';
   return null;
 }
 
 /** Ação 'lote' (Plano 297, "Salvar tudo") — nome → ativo → preços (cada um no
-    triplo-write LI→vínculo→balcão) → estoques, na ORDEM fixa dessa lista. Cada item é
+    triplo-write balcão→LI→vínculo, Plano 298: balcão tudo-ou-nada primeiro) →
+    estoques, na ORDEM fixa dessa lista. Cada item é
     INDEPENDENTE: uma falha não trava os seguintes (o operador pediu 20 mudanças, 19
     boas não podem ficar reféns de 1 ruim). Devolve sempre HTTP 200 (mesmo com falha
     parcial — só erro de REQUISIÇÃO, tratado no dispatcher, vira 4xx) com

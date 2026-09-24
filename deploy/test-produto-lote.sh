@@ -5,7 +5,7 @@
 #
 # O que este teste prova:
 #  1. lote com nome+ativo+preços+estoques, tudo bem-sucedido: ok:true, um item por
-#     mudança, cada item aponta o que gravou (li / li+vinculo / li+vinculo+balcao /
+#     mudança, cada item aponta o que gravou (li / balcao / balcao+li /
 #     bling); motivo vazio vira "ajuste pelo painel" (Plano 297: motivo é opcional).
 #  2. FALHA PARCIAL: um preço falha (vínculo do Bling recusa), os OUTROS itens (nome,
 #     ativo, os demais preços, todos os estoques) continuam sendo tentados e gravam —
@@ -131,6 +131,12 @@ if ($m === 'PUT' && preg_match('#^/produtos/lojas/(\d+)$#', $path, $x)) {
   file_put_contents("$w/bling/put-vinculo-$idVinculo.json", json_encode($body));
   out(['data' => ['id' => $idVinculo] + $body], 200);
 }
+// Plano 298 — GET /produtos/{id}: a pré-checagem do tudo-ou-nada lê a variação
+// (formato + preço anterior) ANTES de qualquer escrita. Todo SKU deste teste é
+// formato SIMPLES ('S') — o de composição tem teste próprio em test-produto-acoes.sh.
+if ($m === 'GET' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
+  out(['data' => ['id' => (int) $x[1], 'formato' => 'S', 'preco' => 59.9]]);
+}
 if ($m === 'PATCH' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
   $id = (int) $x[1];
   $body = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -178,7 +184,7 @@ check 'ok:true (tudo gravou)' "$(jv "$J" "d['ok']")" True
 check '8 itens (nome+ativo+3 precos+3 estoques)' "$(jv "$J" "len(d['itens'])")" 8
 check 'item nome gravou' "$(jv "$J" "[i for i in d['itens'] if i['tipo']=='nome'][0]['gravado']")" li
 check 'item ativo gravou' "$(jv "$J" "[i for i in d['itens'] if i['tipo']=='ativo'][0]['gravado']")" li
-check 'item preco (CAM-T601) gravou os 3 degraus' "$(jv "$J" "[i for i in d['itens'] if i.get('alvo')=='CAM-T601'][0]['gravado']")" li+vinculo+balcao
+check 'item preco (CAM-T601) gravou os 3 degraus' "$(jv "$J" "[i for i in d['itens'] if i.get('alvo')=='CAM-T601'][0]['gravado']")" balcao+li+vinculo
 check 'PATCH da base aconteceu pros 3 preços' "$([ -f "$W/bling/patch-base-601.json" ] && [ -f "$W/bling/patch-base-602.json" ] && [ -f "$W/bling/patch-base-603.json" ] && echo sim || echo nao)" sim
 check 'motivo vazio virou "ajuste pelo painel"' "$(jv "$W/bling/post-estoques-601.json" "'ajuste pelo painel' in d['observacoes']")" True
 check 'audit gravou o lote' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='produto_editar_lote'")" 1
