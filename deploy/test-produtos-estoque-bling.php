@@ -64,7 +64,18 @@ $GLOBALS['BLING_GET_STUB'] = function (string $path, array $params) use (&$chama
   }
   if ($path === '/estoques/saldos') {
     $chamadasSaldos++;
-    $ids = $params['idsProdutos[]'] ?? [];
+    /* Correção do Planejador (24/09, testado contra o Bling REAL): BLING_GET_STUB
+       recebe o $params CRU, de ANTES do http_build_query() — inspecionar só as
+       chaves do array não pegaria o bug (ele só aparece na STRING codificada, onde
+       `idsProdutos[]` vira `idsProdutos%5B%5D%5B0%5D=`, colchete em dobro, e o
+       Bling real responde 400). Este stub codifica a query DE VERDADE e rejeita
+       (devolve null, como bling_get() faria com um 400 de verdade) qualquer coisa
+       que não seja `idsProdutos%5B<n>%5D=` — só assim a mutação de voltar a chave
+       para `idsProdutos[]` derruba o teste. */
+    $qs = http_build_query($params);
+    if (str_contains($qs, '%5B%5D%5B') || str_contains($qs, '[][')) return null;   // 400 de verdade
+    if (!preg_match('/idsProdutos%5B\d+%5D=/', $qs)) return null;   // formato inesperado — também não é 200
+    $ids = $params['idsProdutos'] ?? [];
     $todos = [
       100 => 5, 300 => -2, 400 => 8,   // fisico; 200 fica de fora de propósito (sem par)
     ];
@@ -104,14 +115,17 @@ check('SKU sem espelho e Bling fora do ar -> null', $r3['estoques']['SKU-OUTRO-C
 check('ok mesmo sem Bling', $r3['ok'], true);
 
 /* MUTAÇÃO REAL (não simulada) — prova de que o teste morde: gera uma cópia de
-   bling_client.php com o parâmetro literal `idsProdutos[]` trocado por `idsProdutos`
-   (índice numérico, formato ERRADO pro Bling — mesma pegadinha documentada em
-   numerosLojas[]) e roda ESTE MESMO cenário num SUBPROCESSO PHP apontando pra cópia
-   mutada. Um stub que só devolve saldo quando VÊ a chave certa prova a diferença. */
-echo "\nMutação real: trocar 'idsProdutos[]' por 'idsProdutos' quebra a resolução\n";
+   bling_client.php com o parâmetro CORRETO `idsProdutos` trocado de volta pra
+   `idsProdutos[]` (o bug real, achado pelo Planejador contra o Bling de produção —
+   http_build_query() soma o índice em cima do `[]` que já está na chave e sai
+   `idsProdutos%5B%5D%5B0%5D=`, colchete em dobro, 400) e roda ESTE MESMO cenário num
+   SUBPROCESSO PHP apontando pra cópia mutada. O stub, aqui TAMBÉM, valida a query
+   CODIFICADA (não as chaves cruas) — é só assim que a mutação é pega: inspecionar só
+   `array_key_exists` não veria a malformação, que só existe na string final. */
+echo "\nMutação real: voltar a chave pra 'idsProdutos[]' quebra a resolução (400 de verdade)\n";
 $pdo->exec('DELETE FROM bling_cache');   // sem isto o cache de 60s do teste anterior mascara a mutação
 $clienteSrc = file_get_contents(__DIR__ . '/../web/inc/bling_client.php');
-$clienteMutado = str_replace("'idsProdutos[]' => \$lote", "'idsProdutos' => \$lote", $clienteSrc);
+$clienteMutado = str_replace("'idsProdutos' => \$lote", "'idsProdutos[]' => \$lote", $clienteSrc);
 if ($clienteMutado === $clienteSrc) { echo "  FALHA  mutação: não consegui trocar a chave (o código mudou de forma?)\n"; $falhas++; }
 else {
   $dirMutante = "$w/mutante"; @mkdir($dirMutante, 0700, true);
@@ -123,7 +137,8 @@ else {
     require ' . var_export("$dirMutante/bling_client.php", true) . ';
     $GLOBALS["BLING_GET_STUB"] = function (string $path, array $params) {
       if ($path === "/estoques/saldos") {
-        if (!array_key_exists("idsProdutos[]", $params)) return [];   // é isto que a mutação quebra
+        $qs = http_build_query($params);
+        if (str_contains($qs, "%5B%5D%5B") || !preg_match("/idsProdutos%5B\d+%5D=/", $qs)) return null;   // 400 de verdade
         return [["produto" => ["id" => 100], "saldoFisicoTotal" => 5, "saldoVirtualTotal" => 4]];
       }
       return [];

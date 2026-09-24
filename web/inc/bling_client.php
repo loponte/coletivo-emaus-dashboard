@@ -354,20 +354,31 @@ function bling_produtos_por_codigos(array $codigos): array {
   return $out;
 }
 
-/* Plano 295 (T1) — saldo de estoque FÍSICO e VIRTUAL por produto (1 depósito). Chave
-   LITERAL `idsProdutos[]` no parâmetro (não `['idsProdutos' => $ids]`, que geraria
-   `idsProdutos[0]=`): é o nome exato do parâmetro na spec do Bling
-   (bling-openapi.json, GET /estoques/saldos), mesmo idioma de `numerosLojas[]`
-   (bling_pedido_por_numero_loja, acima). Lotes de até 50 ids — Bling não documenta um
-   teto explícito, mas é o mesmo tamanho usado no restante do painel para querystring
-   grande. Devolve id => ['fisico'=>float,'virtual'=>float]; produto sem saldo
-   devolvido simplesmente não entra no mapa — quem chama decide o "—". */
+/* Plano 295 (T1) — saldo de estoque FÍSICO e VIRTUAL por produto (1 depósito).
+
+   CORREÇÃO do Planejador (24/09, testado contra o Bling REAL com token de produção,
+   só leitura): a 1ª versão usava a chave LITERAL `idsProdutos[]` (copiando o nome do
+   parâmetro como a spec descreve, bling-openapi.json) — mas `idsProdutos[]` já É um
+   array em PHP, e http_build_query() SOMA o índice em cima do `[]` que já está na
+   chave: sai `idsProdutos%5B%5D%5B0%5D=` (colchete em DOBRO) e o Bling responde 400
+   pra TODO SKU real. Provado ao vivo: `['idsProdutos[]' => [id]]` → null/400;
+   `['idsProdutos' => [id]]` (SEM colchete na chave — mesmo idioma de
+   bling_produtos_por_codigos, `['codigos' => $codigos]`, acima) → 200 com
+   saldoFisicoTotal/saldoVirtualTotal de verdade. `numerosLojas[]`
+   (bling_pedido_por_numero_loja) é o oposto — cada endpoint do Bling tem a própria
+   convenção de querystring pra array, comprovada empiricamente, nunca por dedução da
+   spec. NÃO copie a chave de um endpoint pro outro sem testar.
+
+   Lotes de até 50 ids — Bling não documenta um teto explícito, mas é o mesmo tamanho
+   usado no restante do painel para querystring grande. Devolve id =>
+   ['fisico'=>float,'virtual'=>float]; produto sem saldo devolvido simplesmente não
+   entra no mapa — quem chama decide o "—". */
 function bling_estoques_saldos(array $idsProdutos): array {
   $ids = array_values(array_unique(array_filter(array_map('intval', $idsProdutos), fn($v) => $v > 0)));
   if (!$ids) return [];
   $out = [];
   foreach (array_chunk($ids, 50) as $lote) {
-    $rows = bling_get('/estoques/saldos', ['idsProdutos[]' => $lote], 10) ?? [];
+    $rows = bling_get('/estoques/saldos', ['idsProdutos' => $lote], 10) ?? [];
     foreach ($rows as $r) {
       $pid = (int) ($r['produto']['id'] ?? 0);
       if ($pid <= 0) continue;
