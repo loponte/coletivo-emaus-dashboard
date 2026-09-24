@@ -2738,6 +2738,9 @@ async function carregarPrecosResumo(rows) {
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (j && j.ok && j.precos) Object.assign(precos, j.precos);
   }
+  // Corrida (mesma classe do PROD_BLING_BUSCA_SEQ, Plano 295): se outra busca ou a lista da LI
+  // já foi desenhada enquanto o lote voltava, os slots por posição são de OUTRA lista — não toca.
+  if (PROD_VISTA !== rows) return;
   rows.forEach((p, i) => {
     const lista = (p.codigos_variacoes || []).map((c) => precos[c]);
     lista.forEach((x) => { if (x && x.site_atualizado_em && (!maisAntigo || x.site_atualizado_em < maisAntigo)) maisAntigo = x.site_atualizado_em; });

@@ -19,7 +19,8 @@ const func = (fonte, re) => { const m = fonte.match(re); assert.ok(m, `função 
 const HELPERS = "const esc = (s) => String(s == null ? '' : s).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n"
   + "const brl = (n) => 'R$ ' + Number(n).toFixed(2).replace('.', ',');\nconst nf = (n) => String(n);\n"
   + "const C = { slate: 's', green: 'g', red: 'r' }; const gesTag = (t) => '<span class=\"tag\">' + t + '</span>';\n"
-  + "const sizeLabel = (o) => String(o.sku || '').split('-').pop();\n";
+  + "const sizeLabel = (o) => String(o.sku || '').split('-').pop();\n"
+  + "let PROD_VISTA = null; globalThis.__vista = (v) => { PROD_VISTA = v; };\n";
 
 function carregar(fonte) {
   const chamadas = [];
@@ -27,24 +28,25 @@ function carregar(fonte) {
   const ctx = {
     console, window: {},
     lojaProxy: async (path) => { chamadas.push('loja:' + path); return { data: { cheio: '178.00', promocional: path.endsWith('/2') ? '148.00' : null } }; },
-    fetch: async (url) => { chamadas.push(url);
+    fetch: async (url) => { chamadas.push(url); if (ctx.__aoBuscar) ctx.__aoBuscar();
       if (url.includes('ao_vivo')) return { ok: true, json: async () => ({ ok: true, precos: { 'X-P': 178, 'X-M': 170, 'X-G': null } }) };
       const cods = decodeURIComponent(new URL(url, 'http://x/').searchParams.get('codigos')).split(',');
       return { ok: true, json: async () => ({ ok: true, precos: Object.fromEntries(cods.map((c) => [c, { site_cheio: 100, site_promocional: null, site_atualizado_em: '2026-09-24T12:00:00Z' }])) }) }; },
     document: { querySelector: (sel) => { const m = /data-preco-resumo="(\d+)"/.exec(sel); if (!m) return null; if (!slots.has(m[1])) slots.set(m[1], { innerHTML: '' }); return slots.get(m[1]); } },
-    $: () => null,
+    $: (id) => (id === 'prod-preco-frescor' ? frescor : null),
   };
+  const frescor = { textContent: '' };
   vm.createContext(ctx);
   vm.runInContext(HELPERS
     + bloco(fonte, '/* === Plano 300: preço por variação ===', '/* === fim preço por variação === */')
     + bloco(fonte, '/* === Plano 300: preço no resumo ===', '/* === fim preço no resumo === */')
     + func(fonte, /function estoqueCelulaHtml\(o, estoqueBling\) \{.*?\n\}/s) + '\n'
     + func(fonte, /function varTableRO\(vars, estoqueBling(?:, precos)?\) \{.*?\n\}/s), ctx);
-  return { ctx, chamadas, slots };
+  return { ctx, chamadas, slots, frescor };
 }
 
 async function bateria(fonte) {
-  const { ctx, chamadas, slots } = carregar(fonte);
+  const { ctx, chamadas, slots, frescor } = carregar(fonte);
   const cel = (p) => ctx.precoCelulaHtml({ sku: 'X-P' }, { 'X-P': p });
 
   // 1. célula da ficha (ao vivo)
@@ -82,10 +84,23 @@ async function bateria(fonte) {
 
   // 4. lote: 150 códigos em 2 chamadas (≤ 100); slots atualizados
   const rows = [{ codigos_variacoes: Array.from({ length: 100 }, (_, k) => `A-${k}`) }, { codigos_variacoes: Array.from({ length: 50 }, (_, k) => `B-${k}`) }];
+  ctx.__vista(rows);
   await ctx.carregarPrecosResumo(rows);
   assert.equal(chamadas.length, 2, '150 códigos -> 2 chamadas');
   assert.ok(chamadas.every((u) => decodeURIComponent(u.split('codigos=')[1]).split(',').length <= 100), 'nenhuma chamada com mais de 100');
   assert.match(slots.get('0').innerHTML, /R\$ 100,00/, 'slot do card recebe o valor');
+  assert.match(frescor.textContent, /catálogo do site de/, 'linha de frescor preenchida');
+
+  // 4b. corrida: outra lista desenhada enquanto o lote voltava -> nada é tocado
+  slots.clear(); frescor.textContent = ''; chamadas.length = 0;
+  const velha = [{ codigos_variacoes: ['FREEDOM-P'] }], nova = [{ codigos_variacoes: ['LIVRE-P'] }];
+  ctx.__vista(velha);
+  ctx.__aoBuscar = () => { ctx.__vista(nova); };   // o operador buscou "livre" antes do lote voltar
+  await ctx.carregarPrecosResumo(velha);
+  ctx.__aoBuscar = null;
+  assert.equal(chamadas.length, 1, 'o lote velho chegou a buscar');
+  assert.ok(!slots.has('0') || slots.get('0').innerHTML === '', 'lote velho NÃO escreve no card 0 da lista nova');
+  assert.equal(frescor.textContent, '', 'lote velho NÃO reescreve a linha de frescor que drawProdutos limpou');
 
   // 5. ficha aberta: site ao vivo por variação + balcão ao vivo numa chamada só
   chamadas.length = 0;
@@ -116,6 +131,7 @@ const mutantes = {
     "  for (let i = 0; i < codigos.length; i += 1000) {\n    const j = await fetch('api/produtos_preco_bling.php?codigos=' + encodeURIComponent(codigos.slice(i, i + 1000).join(','))"),
   'balcão ao vivo uma chamada por SKU': troca("    fetch('api/produtos_preco_bling_ao_vivo.php?codigos=' + encodeURIComponent(comSku.map((v) => v.sku).join(',')), { cache: 'no-store' })\n      .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.precos : null)).catch(() => null),",
     "    Promise.all(comSku.map((v) => fetch('api/produtos_preco_bling_ao_vivo.php?codigos=' + encodeURIComponent(v.sku), { cache: 'no-store' }).then((r) => r.json()).then((j) => j.precos))).then((ps) => Object.assign({}, ...ps)).catch(() => null),"),
+  'sem guarda de corrida no resumo': troca('  if (PROD_VISTA !== rows) return;\n', ''),
   'coluna sempre presente': troca("${precos !== undefined ? th('Preço', 'text-right') : ''}", "${th('Preço', 'text-right')}"),
   '"somente leitura" para quem edita': troca("${window.__EDICAO_PRODUTO ? '' : gesTag('somente leitura', C.cyan)}", "${gesTag('somente leitura', C.cyan)}"),
 };
