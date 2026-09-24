@@ -67,6 +67,22 @@ prompts-chat: 6 consultas (sortable table, data table UX, indicador de ordenaç�
 4. NADA de escrita no Bling real. Nada em produção. O Planejador valida no navegador logado como vendedor
    antes do merge.
 
+### T6 — (decisão do Loponte, 24/09) travas claras e itens em pedido "Atendido"
+Teste com a conta REAL da Julia (vendedor,midia,ficha) em produção: os cargos SOMAM, tudo habilitado. O que
+parece "cargo" é regra de negócio: balcão nasce "Atendido" e a regra da Rodada 8 travava os itens; e
+"Editar cadastro" não existia para cliente do site.
+- **Itens:** liberar adicionar/alterar/remover itens em pedido "Atendido" SEM nota. Trava de itens fica só
+  para: nota emitida, Cancelado (trava tudo, como hoje) e Entregue. Backend `bling_pedido_atualizar`
+  (`inc/bling_client.php`, hoje `preg_match('/atendid|entregu/i')`) e front (`app-pedido-detalhe.js`, `soLeitura`)
+  mudam JUNTOS. Testes existentes de "Atendido trava itens" passam a provar o contrário; mutação.
+- **Mensagem no modal**, sempre que houver trava, dizendo QUAL e o que fazer: nota ("Pedido com nota fiscal
+  emitida: só rastreio e observações podem mudar aqui."), Entregue ("Pedido entregue: os itens não podem
+  mais mudar."), sem volume para rastreio (já existe). Cancelado continua com o botão desabilitado + motivo.
+- **Cliente do site:** a ficha mostra "Editar cadastro" DESABILITADO com o motivo visível (texto ao lado ou
+  abaixo, não só `title`): "Cliente do site: o cadastro vem da Loja Integrada — edite por lá." Hoje o botão
+  some quando `cliente_id <= 900000000` (app-gestao.js ~262).
+- O FrontEnd Designer revisa o visual do estado desabilitado e das mensagens depois do merge.
+
 ## Plano 293 — UI (FrontEnd Designer) · branch `plano-293-colunas-clicaveis`
 
 ### T3 — Mostrar que os cabeçalhos são clicáveis, em TODAS as tabelas ordenáveis
