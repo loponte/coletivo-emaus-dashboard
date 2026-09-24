@@ -415,17 +415,6 @@ async function produtoPorSku(sku) {
   const j = await lojaProxy('produto/?sku=' + encodeURIComponent(sku) + '&limit=1');
   return (j && j.data && j.data.objects && j.data.objects[0]) || null;
 }
-// busca por NOME/sku no índice do snapshot (a API da LI não filtra por nome) — só principais
-function buscarIndice(q, limit) {
-  q = (q || '').trim().toLowerCase();
-  const idx = (LOJA && LOJA.produtos_index) || [];
-  if (!q) return [];
-  const out = [];
-  for (const e of idx) {
-    if (((e.nome || '') + ' ' + (e.sku || '')).toLowerCase().includes(q)) { out.push(e); if (out.length >= (limit || 60)) break; }
-  }
-  return out;
-}
 function idxToEstoqueParent(e) {
   return { baseSku: baseSku(e.sku) || e.sku, nome: e.nome, sku: e.sku, filhosSnap: [{ produto_id: String(e.id), sku: e.sku, nome: e.nome, estoque: null }] };
 }
@@ -442,25 +431,6 @@ function prodLinkIcone(p) {
   return `<a href="${href}" target="_blank" rel="noopener noreferrer" title="${titulo}"
     class="shrink-0 p-1 rounded hover:bg-ink-700/40" aria-label="${titulo}"
     ><i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-500 hover:text-brand-cyan"></i></a>`;
-}
-
-function idxToProdutoRow(e) {
-  // `link` vem do api/produtos.php (índice ao vivo); undefined quando a linha veio do snapshot.
-  return { produto_id: String(e.id), nome: e.nome, sku: e.sku, ativo: !!e.ativo,
-           link: e.link || null, comVariacao: true, filhos: [] };
-}
-// como idxToProdutoRow, mas confirma 'ativo' ao vivo — o índice (produtos_index) é
-// snapshot do catálogo cacheado por até 7 dias no collector (CATALOG_TTL_DAYS), e o
-// status pode ter mudado desde a última sincronização.
-// Plano 152: quando o índice JÁ vem da tabela mantida pelo Webhook Produtos, o 'ativo' é de
-// tempo real e a confirmação por SKU deixa de fazer sentido — é UMA chamada à API da LI POR
-// PRODUTO, o que também custava rate-limit. Só o caminho do snapshot ainda paga isso.
-async function idxToProdutoRowLive(e) {
-  const row = idxToProdutoRow(e);
-  if (INDICE_VIVO) return row;
-  const o = await produtoPorSku(e.sku).catch(() => null);
-  if (o) row.ativo = !!o.ativo;
-  return row;
 }
 
 /* Índice de produtos: prefere a tabela do host (Webhook Produtos, tempo real) ao
@@ -2269,6 +2239,12 @@ let PROD_PER   = 20;    // itens por página (o seletor oferece 20/50/100)
 let PROD_PAGE  = 1;
 let PROD_VISTA = [];    // lista que está na tela: PROD_ROWS, ou o resultado de uma busca
 let PROD_ULTIMO_CHEIO = true;   // último bloco da API veio cheio? (heurística do plano 051)
+// Plano 295 (T3) — busca por nome/SKU passa a consultar o espelho do Bling, não mais o
+// índice local da LI. PROD_BLING_SYNC guarda o frescor (bling_produtos_sync) pro selo.
+let PROD_BLING_SYNC = null;
+let PROD_BLING_BUSCA_SEQ = 0;   // descarta resposta velha se o operador digitar de novo antes dela voltar
+let PROD_BUSCA_DEBOUNCE = null;
+let PROD_MODO_BLING = false;    // true = a lista na tela é resultado de busca no Bling (sem paginação local)
 
 /* O selo de frescor genérico (frescorBadge) não serve aqui. Ele foi feito para fonte que
    grava o tempo todo — 48h de silêncio ali é alarme. O webhook de produto só dispara quando
@@ -2284,6 +2260,21 @@ function catalogoIdade(tsMs, vivo) {
   // Sem vermelho: silêncio não é falha. Âmbar só a partir de 30d, aí já é estranho de verdade.
   const cor = d >= 30 ? 'text-amber-400' : 'text-slate-500';
   return `<span class="text-[11px] ${cor}">catálogo editado ${quando} na Loja Integrada</span>`;
+}
+
+/* Plano 295 (T3) — frescor do ESPELHO do Bling (bling_produtos_sync), fonte da busca por
+   nome/SKU agora. `sync` é o mesmo objeto de bling_produtos_estado() (api/cadastro.php já
+   manda o idêntico): {concluido_em, total, em_andamento, erro, fresco}. Nunca sincronizou
+   ainda: fica vazio (nada de "há muito tempo" mentindo sobre um catálogo que nem existe). */
+function blingCatalogoIdade(sync) {
+  if (!sync || !sync.concluido_em) return sync && sync.em_andamento ? '<span class="text-[11px] text-slate-500">catálogo do Bling: sincronizando…</span>' : '';
+  const t = Date.parse(sync.concluido_em);
+  if (!t) return '';
+  const hhmm = new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const d = Math.floor((Date.now() - t) / 86_400_000);
+  const quando = d < 1 ? `atualizado às ${hhmm}` : d === 1 ? 'atualizado ontem' : `atualizado há ${d} dias`;
+  const cor = sync.fresco ? 'text-slate-500' : 'text-amber-400';
+  return `<span class="text-[11px] ${cor}">catálogo do Bling ${quando}</span>`;
 }
 
 /* ============ SUGESTÕES DE WHATSAPP (223) e LEADS (224) ============
@@ -2620,6 +2611,7 @@ function renderProdutos() {
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue text-white hover:bg-brand-blue/90 text-sm">Recarregar</button>
         ${gesTag('somente leitura', C.cyan)}
         ${catalogoIdade(LOJA_MTIME, INDICE_VIVO)}
+        <span id="prod-bling-selo">${blingCatalogoIdade(PROD_BLING_SYNC)}</span>
       </div>
       <!-- Plano 295 (T2) — o texto antigo ("o estoque vem da Loja Integrada e só muda
            quando o produto é editado lá") deixou de ser verdade: o T1 passou a mostrar
@@ -2649,17 +2641,135 @@ function renderProdutos() {
   }));
   $('prod-recarregar').addEventListener('click', () => carregarProdutos(true));
   $('prod-per').addEventListener('change', (e) => {
+    if (PROD_MODO_BLING) return;         // busca no Bling é lista curta, sem paginador local
     PROD_PER = parseInt(e.target.value, 10) || 20;
     PROD_PAGE = 1;                       // trocar o tamanho da página invalida o número dela
     drawProdutos(PROD_VISTA);
   });
+  /* Plano 295 (T3) — a busca por nome/SKU passou a consultar o espelho do Bling
+     (api/produtos_busca_bling.php), não mais o índice local da LI. Debounce de 250ms no
+     "digitando" pra não disparar 1 request por tecla; Enter pula a espera. Campo vazio
+     volta pro catálogo ao vivo da LI (PROD_ROWS), sem chamar o Bling à toa. */
   $('prod-busca').addEventListener('input', () => {
     const q = $('prod-busca').value.trim();
-    PROD_PAGE = 1;                       // busca nova começa da 1ª página
-    drawProdutos(q ? buscarIndice(q).map(idxToProdutoRow) : PROD_ROWS);
+    PROD_PAGE = 1;
+    clearTimeout(PROD_BUSCA_DEBOUNCE);
+    if (!q) { PROD_MODO_BLING = false; drawProdutos(PROD_ROWS); return; }
+    PROD_BUSCA_DEBOUNCE = setTimeout(() => buscarBlingEspelho(q), 250);
   });
-  $('prod-busca').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscaProdutoSku($('prod-busca').value.trim()); });
+  $('prod-busca').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    clearTimeout(PROD_BUSCA_DEBOUNCE);
+    const q = $('prod-busca').value.trim();
+    if (!q) { PROD_MODO_BLING = false; drawProdutos(PROD_ROWS); return; }
+    buscarBlingEspelho(q);
+  });
+  atualizarSeloBling();   // frescor do espelho, independente de o operador já ter buscado
   carregarProdutos(true);
+}
+
+/* Frescor do espelho do Bling, mostrado assim que a página abre — sem esperar a
+   primeira busca (o operador pode querer saber se vale a pena buscar antes de digitar). */
+async function atualizarSeloBling() {
+  const j = await fetch('api/produtos_busca_bling.php?q=', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  if (!j || !j.ok) return;
+  PROD_BLING_SYNC = j.sync || null;
+  const selo = $('prod-bling-selo');
+  if (selo) selo.innerHTML = blingCatalogoIdade(PROD_BLING_SYNC);
+}
+
+/* Plano 295 (T3) — busca no ESPELHO do Bling (bling_produtos), agrupada por pai. Troca
+   a antiga busca local (buscarIndice/idxToProdutoRow, índice da LI) — o catálogo de
+   referência agora é o do Bling, mesma fonte do estoque físico/virtual do T1. */
+async function buscarBlingEspelho(q) {
+  const seq = ++PROD_BLING_BUSCA_SEQ;
+  $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Buscando no Bling…</p>';
+  const j = await fetch('api/produtos_busca_bling.php?q=' + encodeURIComponent(q), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (seq !== PROD_BLING_BUSCA_SEQ) return;   // o operador já digitou de novo — descarta esta resposta
+  const selo = $('prod-bling-selo');
+  if (!j || !j.ok) {
+    $('prod-list').innerHTML = '<p class="text-sm text-brand-red p-3">Não consegui buscar no Bling agora.</p>';
+    return;
+  }
+  PROD_BLING_SYNC = j.sync || null;
+  if (selo) selo.innerHTML = blingCatalogoIdade(PROD_BLING_SYNC);
+  PROD_MODO_BLING = true;
+  drawProdutosBling(j.produtos || []);
+}
+
+/* Lista de resultados da busca no Bling: nome, preço, imagem e estoque VIRTUAL total do
+   espelho (soma das variações, ou o próprio produto quando é simples). Sem paginador
+   local — o servidor já limita (bling_produtos_buscar_agrupado, até 40). */
+function drawProdutosBling(rows) {
+  PROD_VISTA = rows;
+  PROD_MODO_BLING = true;
+  const list = $('prod-list');
+  const pager = $('prod-pager'); if (pager) pager.innerHTML = '';
+  const cont = $('prod-contagem'); if (cont) cont.textContent = rows.length ? `${nf(rows.length)} no Bling` : '';
+  if (!rows.length) { list.innerHTML = '<p class="text-sm text-slate-500 p-3">Nenhum produto no Bling com esse termo.</p>'; return; }
+  list.innerHTML = rows.map((p, i) => `
+    <div class="prod-parent-bling border-b border-line" data-i="${i}">
+      <div class="flex items-center gap-3 py-3 px-2">
+        <button class="prod-exp-bling flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer hover:opacity-80">
+          <i data-lucide="chevron-right" class="prod-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
+          ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" class="w-8 h-8 rounded object-cover shrink-0 bg-ink-700/60">` : '<span class="w-8 h-8 rounded shrink-0 bg-ink-700/60"></span>'}
+          <span class="flex-1 min-w-0"><span class="text-white">${esc(p.nome)}</span>
+            <span class="block text-[11px] text-slate-500">${esc(p.sku)}${p.variacoes ? ` · ${nf(p.variacoes)} variações` : ''}${p.preco != null ? ' · ' + brl(p.preco) : ''}</span></span>
+        </button>
+        <span class="text-[11px] tnum w-24 text-right shrink-0 ${(p.estoque_virtual_total || 0) <= 0 ? 'text-brand-red' : 'text-slate-400'}">${(p.estoque_virtual_total || 0) <= 0 ? 'esgotado' : nf(p.estoque_virtual_total) + ' un'}</span>
+      </div>
+      <div class="prod-detail hidden pb-3 px-2"></div>
+    </div>`).join('');
+  list.querySelectorAll('.prod-parent-bling').forEach((node) => {
+    const row = rows[+node.dataset.i];
+    node.querySelector('.prod-exp-bling').addEventListener('click', () => toggleProdutoBling(node, row));
+  });
+  lucide.createIcons();
+}
+
+/* Plano 295 (T3) — abrir um resultado da busca no Bling: 1) tenta a LI pelo SKU (a
+   ficha vira a de SEMPRE — fetchVariacoes/varTableRO com físico/virtual do T1, sem
+   marca nenhuma); 2) sem par na LI, mostra as variações do PRÓPRIO espelho do Bling
+   (bling_produtos_variacoes, via ?pai=), com a marca "só no Bling" — e o físico/virtual
+   AINDA vem do Bling (T1 não depende da LI, só do SKU). Nunca quebra "quem comprou
+   este também levou": carregarCorrelacaoProduto() é a MESMA dos dois caminhos, e ela
+   lê de pedido_itens — não tem nada a ver com LI nem Bling. */
+async function toggleProdutoBling(node, row) {
+  const det = node.querySelector('.prod-detail');
+  const chev = node.querySelector('.prod-chev');
+  if (!det.classList.contains('hidden')) { det.classList.add('hidden'); chev.style.transform = ''; return; }
+  chev.style.transform = 'rotate(90deg)'; det.classList.remove('hidden');
+  det.innerHTML = '<p class="text-xs text-slate-500 py-2">Carregando…</p>';
+
+  const estoqueBlingDe = async (skus) => (skus.length
+    ? fetch('api/produtos_estoque_bling.php?codigos=' + encodeURIComponent(skus.join(',')), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.estoques : null)).catch(() => null)
+    : null);
+
+  const pai = row.sku ? await produtoPorSku(row.sku).catch(() => null) : null;
+  if (pai) {
+    let vars = (pai.filhos && pai.filhos.length) ? await fetchVariacoes(pai) : [];
+    if (!vars.length) {
+      const e = await lojaProxy('produto_estoque/' + pai.id).then((j) => (j && j.data) || null).catch(() => null);
+      vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
+    }
+    if (vars.length) {
+      const estoqueBling = await estoqueBlingDe(vars.map((o) => o.sku).filter(Boolean));
+      det.innerHTML = varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
+      carregarCorrelacaoProduto(pai.nome || row.nome, det.querySelector('.prod-correl'));
+      return;
+    }
+  }
+
+  const j = await fetch('api/produtos_busca_bling.php?pai=' + encodeURIComponent(row.id), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  const variacoes = (j && j.ok && j.variacoes) || [];
+  if (!variacoes.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado.</p>'; return; }
+  const estoqueBling = await estoqueBlingDe(variacoes.map((v) => v.sku).filter(Boolean));
+  const varsBling = variacoes.map((v) => ({ sku: v.sku, nome: v.nome, ativo: true, _qtd: v.estoque }));
+  det.innerHTML = `<p class="text-[11px] mb-2">${gesTag('só no Bling', C.amber)} <span class="text-slate-500">este produto não tem par na Loja Integrada — sem imagem nem link do site.</span></p>`
+    + varTableRO(varsBling, estoqueBling) + '<div class="prod-correl"></div>';
+  carregarCorrelacaoProduto(row.nome, det.querySelector('.prod-correl'));
 }
 
 /* Plano 228 — true enquanto a API ainda tem produto para dar.
@@ -2706,18 +2816,6 @@ async function garantirProdutosAte(page) {
   }
 }
 
-async function buscaProdutoSku(q) {
-  if (!q) { drawProdutos(PROD_ROWS); return; }
-  const m = buscarIndice(q);                              // Enter por NOME (índice) primeiro
-  if (m.length) {
-    $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
-    drawProdutos(await Promise.all(m.map(idxToProdutoRowLive)));
-    return;
-  }
-  const o = await produtoPorSku(q);                       // senão, SKU exato ao vivo
-  if (!o) { $('prod-list').innerHTML = `<p class="text-sm text-slate-500 p-3">Nenhum produto com SKU exato “${esc(q)}”.</p>`; return; }
-  drawProdutos([{ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }]);
-}
 
 function drawProdutos(rows) {
   const list = $('prod-list');
@@ -2725,6 +2823,7 @@ function drawProdutos(rows) {
      poderem redesenhar sem refazer a busca — `rows` tanto pode ser o catálogo
      (PROD_ROWS) quanto o resultado de uma busca por nome. */
   PROD_VISTA = rows;
+  PROD_MODO_BLING = false;   // Plano 295 (T3) — esta função é sempre catálogo da LI (paginado)
   const pager = $('prod-pager'), cont = $('prod-contagem');
   if (!rows.length) {
     list.innerHTML = '<p class="text-sm text-slate-500 p-3">Nenhum produto no filtro.</p>';
