@@ -61,6 +61,8 @@ check('nome do resultado é o do pai', $r1[0]['nome'], 'Camiseta Emaús');
 check('imagem do pai', $r1[0]['imagem'], 'https://img/cam.jpg');
 check('estoque_virtual_total = soma das variações ATIVAS (5+3+0)', $r1[0]['estoque_virtual_total'], 8.0);
 check('variacoes = 3', $r1[0]['variacoes'], 3);
+check('codigos_variacoes (Plano 300): os 3 SKUs dos filhos, em ordem alfabética de nome (Azul G, Azul M, Azul P)',
+  $r1[0]['codigos_variacoes'], ['CAM-EMAUS-G', 'CAM-EMAUS-M', 'CAM-EMAUS-P']);
 
 echo "\nTermo que bate só numa VARIAÇÃO devolve o grupo (o pai), não a variação solta\n";
 $r2 = bling_produtos_buscar_agrupado($pdo, 'azul');
@@ -73,6 +75,7 @@ check('1 resultado', count($r3), 1);
 check('id do produto simples', $r3[0]['id'], 20);
 check('estoque_virtual_total é o PRÓPRIO (sem filhos)', $r3[0]['estoque_virtual_total'], 8.0);
 check('variacoes = 0 (produto simples)', $r3[0]['variacoes'], 0);
+check('codigos_variacoes (Plano 300): produto SIMPLES -> [o próprio código]', $r3[0]['codigos_variacoes'], ['BONE-EMAUS']);
 
 echo "\nInativo nunca aparece\n";
 check('busca não acha o inativo', bling_produtos_buscar_agrupado($pdo, 'velha'), []);
@@ -180,6 +183,26 @@ if (substr_count($syncSrc, $alvoExp) !== 1) {
   ");
   $saida2 = trim((string) shell_exec('php ' . escapeshellarg($scriptMutante2) . ' 2>&1'));
   check('MUTAÇÃO CONFIRMADA: sem a checagem, o link VENCIDO passa a vazar (era pra ser null)', $saida2, 'VAZOU');
+}
+
+echo "\nMutação real (Plano 300): tirar o fallback de codigos_variacoes deixa produto SIMPLES sem nenhum código\n";
+$alvoCod = "'codigos_variacoes' => \$codigosPorRaiz[\$raizId] ?? [(string) (\$raiz['codigo'] ?? '')],";
+if (substr_count($syncSrc, $alvoCod) !== 1) {
+  echo "  FALHA  mutação: não achei o fallback de codigos_variacoes pra tirar (mudou de forma?)\n";
+  $falhas++;
+} else {
+  $syncMutadoCod = str_replace($alvoCod, "'codigos_variacoes' => \$codigosPorRaiz[\$raizId] ?? [],   /* MUTAÇÃO: sem fallback */", $syncSrc);
+  $dirMutante3 = "$w/mutante3"; @mkdir($dirMutante3, 0700, true);
+  file_put_contents("$dirMutante3/bling_produtos_sync.php", $syncMutadoCod);
+  $scriptMutante3 = "$dirMutante3/rodar.php";
+  file_put_contents($scriptMutante3, '<?php
+    putenv(' . var_export('PAINEL_CONFIG=' . "$w/painel-config.php", true) . ');
+    require ' . var_export(__DIR__ . '/../web/inc/bootstrap.php', true) . ';
+    require ' . var_export("$dirMutante3/bling_produtos_sync.php", true) . ';
+    echo json_encode(bling_produtos_buscar_agrupado(db(), "bone")[0]["codigos_variacoes"]);
+  ');
+  $saida3 = trim((string) shell_exec('php ' . escapeshellarg($scriptMutante3) . ' 2>&1'));
+  check('MUTAÇÃO CONFIRMADA: sem o fallback, produto SIMPLES (Boné) fica com codigos_variacoes VAZIO', $saida3, '[]');
 }
 
 exec('rm -rf ' . escapeshellarg($w));

@@ -9,7 +9,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
 W="$(mktemp -d)"; PORT="${PROD_IMG_PORT:-8299}"
 if (echo >/dev/tcp/127.0.0.1/"$PORT") 2>/dev/null; then echo "porta $PORT ocupada — use PROD_IMG_PORT"; exit 1; fi
-trap 'kill "${SRV_PID:-0}" "${SRV_MUT_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}"' EXIT
+trap 'kill "${SRV_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV2_PID:-0}" "${SRV_MUT2_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${W2:-}" "${WM2:-}" "${W3:-}"' EXIT
 mkdir -p "$W/sessions" "$W/data"
 
 falhas=0
@@ -76,7 +76,41 @@ echo "-- defesa em profundidade: variação (pai_id != NULL) NUNCA sai com image
 get "$BASE?ids=503" 'PAINELSID=admin' > /dev/null
 check 'variação 503 -> null (filtrado por pai_id IS NULL, não pelo valor da coluna)' "$(jv "$J" "d['imagens']['503']")" 'None'
 
-echo "-- Mutação real: tirar 'AND pai_id IS NULL' deixa vazar imagem de VARIAÇÃO"
+echo "-- Conserto (Planejador, 24/09): banco de produção SEM a coluna imagem ainda -> 200 com null, nunca 500"
+# Reproduz o clientes.sqlite de produção ANTES do Plano 299: tabela `produtos` existe
+# (o webhook já rodou), mas a coluna `imagem` só nasce no PRÓXIMO webhook/seed — a
+# leitura tem de se proteger sozinha, não pode depender de alguém ter escrito primeiro.
+sqlite3 "$W/clientes-sem-coluna.sqlite" "CREATE TABLE produtos (id INTEGER PRIMARY KEY, pai_id INTEGER, nome TEXT, sku TEXT, ativo INTEGER, removido INTEGER NOT NULL DEFAULT 0, disponivel INTEGER, preco_cheio REAL, preco_promocional REAL, preco_venda REAL, estoque_quantidade INTEGER, canonical_path TEXT, data_modificacao TEXT, origem TEXT NOT NULL DEFAULT 'webhook', updated_at TEXT)"
+sqlite3 "$W/clientes-sem-coluna.sqlite" "INSERT INTO produtos(id,pai_id,nome) VALUES (700, NULL, 'Camiseta Sem Coluna Ainda')"
+check 'fixture: a coluna imagem de fato NÃO existe ainda' \
+  "$(sqlite3 "$W/clientes-sem-coluna.sqlite" "SELECT COUNT(*) FROM pragma_table_info('produtos') WHERE name='imagem'")" 0
+
+W2="$(mktemp -d)"; mkdir -p "$W2/sessions"; PORT2="${PROD_IMG_PORT2:-8297}"
+cat > "$W2/painel-config.php" <<PHP
+<?php return [
+ 'APP_NAME'=>'t','OWNER_EMAIL'=>'admin@teste.local','OWNER_NAME'=>'Admin Teste',
+ 'DB_PATH'=>'$W/app.sqlite','DATA_DIR'=>'$W/data','PRIV_DIR'=>'$W','FICHA_DIR'=>'$W',
+ 'CLIENTES_DB_PATH'=>'$W/clientes-sem-coluna.sqlite','LOJA_WEBHOOK_TOKEN'=>'t','OP_TOKEN_SECRET'=>'t',
+ 'OP_BASE_URL'=>'http://127.0.0.1:$PORT2/op.php','SESSION_NAME'=>'PAINELSID','SESSION_IDLE'=>86400,
+ 'SESSION_ABSOLUTE'=>86400,'SESSION_PATH'=>'$W/sessions','OTP_PEPPER'=>'p','OTP_TTL'=>600,
+ 'OTP_MAX_ATTEMPTS'=>5,'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'','LOJA_APP_KEY'=>'',
+ 'GOOGLE_CLIENT_ID'=>'x',
+ 'MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
+];
+PHP
+if (echo >/dev/tcp/127.0.0.1/"$PORT2") 2>/dev/null; then echo "porta $PORT2 ocupada — use PROD_IMG_PORT2"; falhas=$((falhas+1)); else
+  PAINEL_CONFIG="$W2/painel-config.php" php -S "127.0.0.1:$PORT2" -t "$WEB" >>"$W/srv.log" 2>&1 & SRV2_PID=$!
+  for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$PORT2) 2>/dev/null; then break; fi; sleep .1; done
+  R2="$(curl -s -o "$J" -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT2/api/produtos_imagens.php?ids=700")"
+  check 'banco sem a coluna -> 200 (nunca 500)' "$R2" 200
+  check 'banco sem a coluna -> imagens:{700:null}, ok:true' "$(jv "$J" "d")" "{'ok': True, 'imagens': {'700': None}}"
+  check 'a coluna passou a existir (o mesmo ALTER idempotente do webhook, disparado pela leitura)' \
+    "$(sqlite3 "$W/clientes-sem-coluna.sqlite" "SELECT COUNT(*) FROM pragma_table_info('produtos') WHERE name='imagem'")" 1
+  kill "$SRV2_PID" 2>/dev/null || true
+fi
+rm -rf "$W2"
+
+echo "-- Mutação real (Plano 299): tirar 'AND pai_id IS NULL' deixa vazar imagem de VARIAÇÃO"
 WM="$(mktemp -d)"; cp -R "$WEB" "$WM/web"
 cat > "$WM/mutar.php" <<'PHPMUT'
 <?php
@@ -97,6 +131,42 @@ if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT") 2>/dev/null; then echo "porta $PORT_MU
   kill "$SRV_MUT_PID" 2>/dev/null || true
 fi
 rm -rf "$WM"
+
+echo "-- Mutação real (conserto do Planejador): tirar a chamada de _produtos_tem_imagem() volta o 500"
+sqlite3 "$W/clientes-sem-coluna-2.sqlite" "CREATE TABLE produtos (id INTEGER PRIMARY KEY, pai_id INTEGER, nome TEXT, sku TEXT, ativo INTEGER, removido INTEGER NOT NULL DEFAULT 0, disponivel INTEGER, preco_cheio REAL, preco_promocional REAL, preco_venda REAL, estoque_quantidade INTEGER, canonical_path TEXT, data_modificacao TEXT, origem TEXT NOT NULL DEFAULT 'webhook', updated_at TEXT)"
+sqlite3 "$W/clientes-sem-coluna-2.sqlite" "INSERT INTO produtos(id,pai_id,nome) VALUES (701, NULL, 'Camiseta Mutação')"
+WM2="$(mktemp -d)"; cp -R "$WEB" "$WM2/web"
+cat > "$WM2/mutar.php" <<'PHPMUT'
+<?php
+$caminho = $argv[1];
+$src = file_get_contents($caminho);
+$alvo = 'if ($tem && _produtos_tem_imagem($pdo)) {';
+$mutado = 'if ($tem) {   /* MUTAÇÃO — tirou a checagem/ALTER antes do SELECT */';
+if (substr_count($src, $alvo) !== 1) { fwrite(STDERR, "mutação: não achei a checagem de _produtos_tem_imagem() pra tirar (mudou de forma?)\n"); exit(1); }
+file_put_contents($caminho, str_replace($alvo, $mutado, $src));
+PHPMUT
+php "$WM2/mutar.php" "$WM2/web/api/produtos_imagens.php"
+W3="$(mktemp -d)"; mkdir -p "$W3/sessions"; PORT_MUT2="${PROD_IMG_PORT_MUT2:-8296}"
+cat > "$W3/painel-config.php" <<PHP
+<?php return [
+ 'APP_NAME'=>'t','OWNER_EMAIL'=>'admin@teste.local','OWNER_NAME'=>'Admin Teste',
+ 'DB_PATH'=>'$W/app.sqlite','DATA_DIR'=>'$W/data','PRIV_DIR'=>'$W','FICHA_DIR'=>'$W',
+ 'CLIENTES_DB_PATH'=>'$W/clientes-sem-coluna-2.sqlite','LOJA_WEBHOOK_TOKEN'=>'t','OP_TOKEN_SECRET'=>'t',
+ 'OP_BASE_URL'=>'http://127.0.0.1:$PORT_MUT2/op.php','SESSION_NAME'=>'PAINELSID','SESSION_IDLE'=>86400,
+ 'SESSION_ABSOLUTE'=>86400,'SESSION_PATH'=>'$W/sessions','OTP_PEPPER'=>'p','OTP_TTL'=>600,
+ 'OTP_MAX_ATTEMPTS'=>5,'OTP_MAX_SENDS'=>5,'OTP_RESEND_WINDOW'=>3600,'LOJA_API_KEY'=>'','LOJA_APP_KEY'=>'',
+ 'GOOGLE_CLIENT_ID'=>'x',
+ 'MAIL'=>['PROVIDER'=>'log','FROM_EMAIL'=>'a@b.c','FROM_NAME'=>'x','RESEND_API_KEY'=>'','BREVO_API_KEY'=>''],
+];
+PHP
+if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT2") 2>/dev/null; then echo "porta $PORT_MUT2 ocupada — use PROD_IMG_PORT_MUT2"; falhas=$((falhas+1)); else
+  PAINEL_CONFIG="$W3/painel-config.php" php -S "127.0.0.1:$PORT_MUT2" -t "$WM2/web" >>"$W/srv.log" 2>&1 & SRV_MUT2_PID=$!
+  for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$PORT_MUT2) 2>/dev/null; then break; fi; sleep .1; done
+  R_MUT2="$(curl -s -o "$J" -w '%{http_code}' -b 'PAINELSID=admin' "http://127.0.0.1:$PORT_MUT2/api/produtos_imagens.php?ids=701")"
+  check 'MUTAÇÃO CONFIRMADA: sem _produtos_tem_imagem(), banco sem a coluna volta a dar 500' "$R_MUT2" 500
+  kill "$SRV_MUT2_PID" 2>/dev/null || true
+fi
+rm -rf "$WM2" "$W3"
 
 if [ "$falhas" -gt 0 ]; then
   echo "test-produtos-imagens: $falhas FALHA(S)"; echo "--- servidor ---"; tail -60 "$W/srv.log"; exit 1

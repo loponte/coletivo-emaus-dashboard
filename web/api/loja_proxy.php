@@ -50,8 +50,14 @@ $full = $path . ($qs ? ('?' . http_build_query($qs)) : '');
    do path COMPLETO com querystring (nunca a entrada crua como nome de arquivo). Só
    resposta 200 vira cache — erro/502 nunca gruda. Cache é do SERVIDOR: o cabeçalho
    de topo do arquivo (que proíbe cache no navegador) continua valendo — F5 sempre relê. */
-$TTL = ['produto_estoque' => 60, 'marca' => 3600, 'categoria' => 3600];
-$ttl = $TTL[$res] ?? 300; // produto e produto_preco caem aqui
+/* Plano 300 — `produto_preco` ganhou o MESMO TTL curto de `produto_estoque`: a ficha
+   aberta usa este proxy pra ler o preço AO VIVO por variação (o alerta de "balcão
+   diverge" só é confiável com dado fresco — o catálogo local pode ficar até 1 dia
+   velho, ver produtos_preco_resolver() em bling_client.php), e um preço com cara de
+   atual logo depois de uma edição enganaria o operador do mesmo jeito que estoque
+   velho já enganava (comentário acima). */
+$TTL = ['produto_estoque' => 60, 'produto_preco' => 60, 'marca' => 3600, 'categoria' => 3600];
+$ttl = $TTL[$res] ?? 300; // produto cai aqui
 
 $cacheDir  = loja_cache_dir();
 $cacheFile = $cacheDir . sha1($full) . '.json';

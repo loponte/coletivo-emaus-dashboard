@@ -424,6 +424,107 @@ function produtos_estoque_bling_resolver(PDO $pdo, array $codigos): array {
   return ['ok' => true, 'estoques' => $out];
 }
 
+/* Plano 300 — preço do SITE (LI) + de BALCÃO (Bling), por SKU de variação, pra coluna
+   PREÇO do RESUMO/LISTA (muitos produtos de uma vez — a ficha ABERTA usa a versão AO
+   VIVO logo abaixo, produtos_preco_balcao_ao_vivo() + loja_proxy?path=produto_preco).
+
+   CORREÇÃO do Planejador (24/09, contra a memória de produção): a premissa original
+   era "o site fica em tempo real no clientes.sqlite" — falsa. O Webhook Produtos da LI
+   NUNCA entregou nada em produção (audit: 0 hooks de produto contra milhares de
+   pedido); quem mantém a tabela é o SEED DIÁRIO (collector/semeia_produtos.py, rodado
+   pelo coleta-diaria.yml) — o catálogo local fica até 1 DIA velho. O espelho
+   bling_produtos também só atualiza entre syncs. Logo depois de editar um preço pelo
+   painel (produto_acoes.php, Plano 298), os dois espelhos ficariam com o valor NOVO só
+   depois de produto_precos_mirror_atualizar() (chamada de dentro de
+   produto_preco_editar() — ver inc/produto_acoes.php) escrever nos dois na hora; SEM
+   essa escrita, o resumo mostraria o valor VELHO até o próximo sync/seed.
+
+   Por isso: SEM `diverge` aqui — comparar dois preços que podem ter até 1 dia de
+   defasagem entre si dava alarme FALSO toda vez que alguém editava o preço (o site já
+   mudou, o espelho do Bling ainda não sincronizou, ou vice-versa). Em troca, cada lado
+   devolve `*_atualizado_em` (ISO, UTC) — o FrontEnd mostra o frescor ("preço do
+   catálogo de <data>") em vez de fingir uma certeza que os dados não têm.
+
+   BALCÃO continua espelho-primeiro (bling_produtos.preco), só paga 1 GET agregado
+   (bling_produtos_por_codigos) pro que faltar no espelho — nunca 1 chamada por item;
+   quem falta por esse caminho ganha `atualizado_em` = agora (acabou de ser lido).
+   `$cdb` é `clientes_db()`, pode ser null (banco ainda não publicado) — sem ele, `site`
+   fica null pra todo mundo, sem lançar. */
+function produtos_preco_resolver(PDO $pdo, ?PDO $cdb, array $codigos): array {
+  $sitePorSku = [];
+  if ($cdb) {
+    try {
+      $tem = $cdb->query("SELECT name FROM sqlite_master WHERE type='table' AND name='produtos'")->fetch();
+      if ($tem) {
+        $ph = implode(',', array_fill(0, count($codigos), '?'));
+        $st = $cdb->prepare("SELECT sku, preco_cheio, preco_promocional,
+          strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS atualizado_em
+          FROM produtos WHERE sku IN ($ph) COLLATE NOCASE");
+        $st->execute($codigos);
+        foreach ($st->fetchAll() as $r) {
+          $sitePorSku[strtoupper((string) $r['sku'])] = [
+            'cheio' => $r['preco_cheio'] === null ? null : (float) $r['preco_cheio'],
+            'promocional' => $r['preco_promocional'] === null ? null : (float) $r['preco_promocional'],
+            'atualizado_em' => $r['atualizado_em'],
+          ];
+        }
+      }
+    } catch (Throwable $e) { /* clientes.sqlite indisponível — site fica null, não derruba o resumo */ }
+  }
+
+  $ph = implode(',', array_fill(0, count($codigos), '?'));
+  $st = $pdo->prepare("SELECT codigo, preco, atualizado_em FROM bling_produtos WHERE codigo IN ($ph) COLLATE NOCASE");
+  $st->execute($codigos);
+  $balcaoPorSku = [];
+  foreach ($st->fetchAll() as $r) {
+    if ($r['preco'] !== null) {
+      $balcaoPorSku[strtoupper((string) $r['codigo'])] = ['preco' => (float) $r['preco'], 'atualizado_em' => $r['atualizado_em']];
+    }
+  }
+  $faltando = array_values(array_filter($codigos, fn($c) => !isset($balcaoPorSku[strtoupper($c)])));
+  if ($faltando) {
+    $agora = gmdate('Y-m-d\TH:i:s\Z');
+    foreach (bling_produtos_por_codigos($faltando) as $codigo => $info) {
+      if (isset($info['preco']) && $info['preco'] !== null) {
+        $balcaoPorSku[$codigo] = ['preco' => (float) $info['preco'], 'atualizado_em' => $agora];
+      }
+    }
+  }
+
+  $out = [];
+  foreach ($codigos as $codigoOriginal) {
+    $chave = strtoupper($codigoOriginal);
+    $site = $sitePorSku[$chave] ?? null;
+    $balcao = $balcaoPorSku[$chave] ?? null;
+    $out[$codigoOriginal] = [
+      'site_cheio' => $site['cheio'] ?? null,
+      'site_promocional' => $site['promocional'] ?? null,
+      'site_atualizado_em' => $site['atualizado_em'] ?? null,
+      'balcao' => $balcao['preco'] ?? null,
+      'balcao_atualizado_em' => $balcao['atualizado_em'] ?? null,
+    ];
+  }
+  return ['ok' => true, 'precos' => $out];
+}
+
+/* Plano 300 (item Planejador) — BALCÃO AO VIVO: a ficha ABERTA (poucas variações por
+   vez) pede o preço direto do Bling, 1 GET AGREGADO por códigos, SEM passar pelo
+   espelho — o espelho só sincroniza periodicamente e mostraria o valor VELHO logo
+   depois de uma edição (mesmo problema de produtos_preco_resolver(), acima, mas aqui
+   o "diverge" da ficha só é confiável com dado fresco dos dois lados: o SITE ao vivo é
+   lido pela FICHA via api/loja_proxy.php?path=produto_preco/{id} — TTL curto de 60s,
+   Plano 300 — e comparado com este balcão no FRONT). Nunca cacheia (não é lote
+   grande, é a ficha de UM produto aberta). */
+function produtos_preco_balcao_ao_vivo(array $codigos): array {
+  $porCodigo = bling_produtos_por_codigos($codigos);
+  $out = [];
+  foreach ($codigos as $codigoOriginal) {
+    $info = $porCodigo[strtoupper($codigoOriginal)] ?? null;
+    $out[$codigoOriginal] = ($info && isset($info['preco']) && $info['preco'] !== null) ? (float) $info['preco'] : null;
+  }
+  return ['ok' => true, 'precos' => $out];
+}
+
 /* Plano 248 — contas são somente leitura e têm latência maior que pedidos. O smoke
    test de 28/08/2026 mediu até 2,3 s só na lista de receber, então estas chamadas
    ganham timeout próprio sem afrouxar os webhooks, que continuam no padrão de 3 s. */

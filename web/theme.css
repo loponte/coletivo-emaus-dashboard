@@ -470,3 +470,9 @@ html.pe-modal-aberto, html.pe-modal-aberto body { overflow: hidden; }
   /* .inp tem 2,75rem (41px) fixos; no toque o campo precisa dos 44 */
   #produto-modal .inp:not(textarea) { height: 44px; }
 }
+
+/* ===== Plano 300 — preço por variação (app-gestao.js precoCelulaHtml / resumo da busca) =====
+   promoção em verde (é o que o cliente paga), balcão divergente em âmbar discreto. Tokens
+   --brand-* já trocam de tom no escuro. */
+.preco-promo { color: rgb(var(--brand-green)); }
+.preco-balcao-diverge { color: rgb(var(--brand-amber)); }

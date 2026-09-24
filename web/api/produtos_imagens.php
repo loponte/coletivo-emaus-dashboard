@@ -34,7 +34,13 @@ $imagens = array_fill_keys(array_map('strval', $ids), null);
 $pdo = clientes_db();
 if ($pdo) {
   $tem = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='produtos'")->fetch();
-  if ($tem) {
+  // Conserto (achado pelo Planejador contra o banco de produção, 24/09): a tabela
+  // `produtos` pode existir SEM a coluna `imagem` — ela só nasce por ALTER TABLE
+  // (_produtos_tem_imagem(), em clientes_db.php), disparado pelo PRÓXIMO webhook/seed.
+  // Sem chamar essa função aqui, o SELECT abaixo batia PDOException (500) em todo
+  // banco publicado ANTES do Plano 299 — reproduzido na bancada com o clientes.sqlite
+  // real de produção.
+  if ($tem && _produtos_tem_imagem($pdo)) {
     $ph = implode(',', array_fill(0, count($ids), '?'));
     // `pai_id IS NULL`: a coluna só é preenchida pro produto-PAI (item a do Plano 299) —
     // sem este filtro um id de VARIAÇÃO pedido por engano sairia com o que a coluna

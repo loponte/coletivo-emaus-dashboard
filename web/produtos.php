@@ -4,7 +4,9 @@
    (app-gestao.js) com uma aba só; nav_script a vira link direto, igual ao que o Plano 255
    fez com Clientes & Vendas e o 257 com a pagina de trafego. Papéis: os MESMOS de antes —
    admin, gestor, vendedor, mídia e anúncios (ACCESS['produtos'] em inc/roles.php). */
-require __DIR__ . "/inc/guard.php"; $me = require_role("produtos"); ?>
+require __DIR__ . "/inc/guard.php"; $me = require_role("produtos");
+/* Plano 300: quem edita produto (EDICAO_PRODUTO) não é mais "somente leitura" — mesma regra do window.__EDICAO_PRODUTO. */
+$edita = edicao_produto_liberada((string) $me['role']); ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -33,7 +35,8 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("produtos"); ?>
       <?php shell_header($me, [
         'sub' => 'Produtos',
         'title' => 'Produtos',
-        'subtitle' => 'Catálogo e estoque ao vivo do Bling · físico e virtual por tamanho · leitura',
+        'subtitle' => $edita ? 'Catálogo e estoque ao vivo do Bling · físico, virtual e preço por tamanho'
+                              : 'Catálogo e estoque ao vivo do Bling · físico e virtual por tamanho · leitura',
       ]); ?>
 
       <div class="px-5 sm:px-8 py-6 space-y-12 max-w-[1400px] mx-auto" id="content">
@@ -41,7 +44,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("produtos"); ?>
       </div>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
-        <p class="mt-3">Produtos · catálogo e estoque ao vivo do Bling, somente leitura</p>
+        <p class="mt-3">Produtos · catálogo e estoque ao vivo do Bling<?= $edita ? '' : ', somente leitura' ?></p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
