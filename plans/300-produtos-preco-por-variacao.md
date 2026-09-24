@@ -33,3 +33,8 @@ memória webhook-produto-no-ar-e-gotchas) e o espelho do Bling só muda no sync.
 - **Depois de editar preço pelo painel:** atualizar os espelhos locais da variação (produtos.preco_* e
   bling_produtos.preco) para a lista não voltar ao valor antigo.
 - Decisão aprovada: o balcão é comparado com o preço CHEIO do site; o promocional aparece à parte.
+
+## Acréscimo (Planejador, 24/09) — texto desatualizado na página Produtos
+O topo da página ainda diz "somente leitura" e "Para alterar produto, use o painel do Bling", mas desde o 296-298 admin/gestor
+editam pelo próprio painel (EDICAO_PRODUTO=on). FrontEnd: texto condicionado a window.__EDICAO_PRODUTO (quem edita vê
+"clique no produto e em Editar produto"; quem não edita continua vendo "somente leitura").
