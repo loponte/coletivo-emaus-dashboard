@@ -7,7 +7,6 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 
 const RAIZ = new URL('..', import.meta.url).pathname;
 const ler = (p) => fs.readFileSync(RAIZ + p, 'utf8');
@@ -144,11 +143,19 @@ bateria(real);
 console.log('  ok  bateria passa no código atual');
 
 const troca = (s, de, para) => { assert.equal(s.split(de).length - 1, 1, `mutante sem alvo único: ${de.slice(0, 50)}`); return s.replace(de, para); };
-let daMain = null;
-try { daMain = execFileSync('git', ['-C', RAIZ, 'show', 'origin/main:web/app-shared.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) {}
+/* sortableTh/bindSort de ANTES do Plano 293 (9b113ee:web/app-shared.js), congelados aqui.
+   Era `git show origin/main:…` — referência que se move: no merge do 293 a main virou o
+   código novo, o "mutante" passou a ser idêntico ao atual e o CI da main ficou vermelho. */
+const SORT_ANTIGO = "function sortableTh(label, key, state, extra) {\n  const active = state.key === key;\n  const arrow = active ? (state.dir === -1 ? ' ↓' : ' ↑') : '';\n  return `<th class=\"pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white ${extra || ''}\" data-sort=\"${key}\" role=\"button\" tabindex=\"0\" aria-label=\"Ordenar por ${esc(label)}\">${esc(label)}${arrow}</th>`;\n}\nfunction bindSort(container, state, onChange) {\n  if (!container) return;\n  const alterna = (th) => {\n    const k = th.dataset.sort;\n    if (state.key !== k) { state.key = k; state.dir = -1; }        // 1º clique: decrescente\n    else if (state.dir === -1) state.dir = 1;                       // 2º: crescente\n    else { state.key = null; state.dir = -1; }                      // 3º: limpa\n    onChange();\n  };\n  container.querySelectorAll('th[data-sort]').forEach((th) => {\n    th.addEventListener('click', () => alterna(th));\n    th.addEventListener('keydown', (e) => {\n      if (e.key !== 'Enter' && e.key !== ' ') return;\n      e.preventDefault();   // Espaço não pode rolar a página quando o foco está no th\n      alterna(th);\n    });\n  });\n}\n";
+const iTh = real.shared.indexOf('function sortableTh(label, key, state, extra) {');
+const iSvg = real.shared.indexOf('function svgOrdem(estado, classe) {');
+const iBind = real.shared.indexOf('function bindSort(container, state, onChange) {');
+const fimBind = real.shared.indexOf('\n}\n', iBind) + 3;
+assert.ok(iTh > 0 && iSvg > iTh && iBind > iSvg && fimBind > iBind, 'mutante sem alvo: sortableTh/svgOrdem/bindSort mudaram de forma');
+// troca só sortableTh e bindSort; svgOrdem fica, para o mutante cair pelo <th> antigo e não por falta de função
+const sharedAntigo = real.shared.slice(0, iTh) + SORT_ANTIGO + '\n' + real.shared.slice(iSvg, iBind) + real.shared.slice(fimBind);
 const mutantes = {
-  // a dica é emprestada do código atual: o mutante tem de cair pelo <th> antigo, não por faltar função
-  'app-shared.js da main (seta só na ativa, role=button)': daMain && { ...real, shared: daMain + '\n' + real.shared.slice(real.shared.indexOf('function dicaOrdenarHtml'), real.shared.indexOf('/* Paginação numerada')).replace(/svgOrdem\([^)]*\)/, "''") },
+  'sortableTh/bindSort de antes do 293 (seta só na ativa, role=button)': { ...real, shared: sharedAntigo },
   'sem aria-sort': { ...real, shared: troca(real.shared, 'const aria = active ?', 'const aria = false ?') },
   'ícone só na coluna ativa': { ...real, shared: troca(real.shared, "const ico = svgOrdem(estado, 'th-sort-ico');", "const ico = active ? svgOrdem(estado, 'th-sort-ico') : '';") },
   'clique vaza para a linha': { ...real, shared: troca(real.shared, '      e.stopPropagation();\n', '') },
@@ -160,12 +167,11 @@ const mutantes = {
 };
 let reprovados = 0;
 for (const [nome, m] of Object.entries(mutantes)) {
-  if (!m) { console.log(`  --  mutante "${nome}" pulado (sem origin/main local)`); continue; }
   let motivo = null;
   try { bateria(m); } catch (e) { motivo = String(e.message).split('\n')[0]; }
   assert.ok(motivo, `mutante "${nome}" PASSOU — o teste não pega essa regressão`);
   reprovados++;
   console.log(`  ok  mutante reprovado: ${nome} — ${motivo}`);
 }
-assert.ok(reprovados >= 7);
+assert.equal(reprovados, Object.keys(mutantes).length);
 console.log('test-ordenacao-cabecalho-dom: TODOS OS CHECKS PASSARAM');
