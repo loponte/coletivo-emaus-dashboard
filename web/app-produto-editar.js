@@ -18,7 +18,7 @@ let PE_RETORNO = null;
 
 function produtoEditarBtnHtml() {
   if (!window.__EDICAO_PRODUTO) return '';
-  return '<button type="button" data-produto-editar class="glass rounded-xl min-h-11 px-4 text-xs mb-2">Editar produto</button>';
+  return '<button type="button" data-produto-editar class="glass rounded-xl min-h-11 px-4 text-xs font-medium mb-2 inline-flex items-center gap-2"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>Editar produto</button>';
 }
 
 /* POST em api/produto_acoes.php — funil único de escrita do modal. Nunca dry_run (o
@@ -32,11 +32,40 @@ async function peAcao(body) {
   return j;
 }
 
-function peErro(msg) { const el = $('pe-modal-erro'); if (el) el.textContent = msg || ''; }
+/* FrontEnd 296 (T3) — estado de envio/erro POR CAMPO. PE_ALVO é o último botão
+   [data-pe-salvar] clicado (capturado no modal antes do handler rodar): o "Salvando…" e o
+   erro aparecem no [data-pe-msg] do mesmo [data-pe-bloco] — no celular o topo do modal
+   fica fora da tela quando o operador salva o estoque do GG. #pe-modal-erro continua
+   recebendo o texto (role=alert para o leitor de tela), só fica visual-oculto quando o
+   bloco mostra a mensagem. Nada disto muda o que é enviado. */
+let PE_ALVO = null;
+const peMsgDe = (alvo) => { const bl = alvo && alvo.closest('[data-pe-bloco]'); return bl ? bl.querySelector('[data-pe-msg]') : null; };
+/* o fetch que cai na rede rejeita com o texto cru do navegador ("Failed to fetch",
+   "Load failed" no Safari) — em inglês e sem dizer o que fazer. Não dá para afirmar que
+   nada gravou (o pedido pode ter chegado): o texto manda conferir antes de repetir. */
+const PE_ERRO_REDE = /failed to fetch|networkerror|load failed|network request failed/i;
+function peErro(msg) {
+  if (msg && PE_ERRO_REDE.test(msg)) msg = 'Sem resposta do servidor. Confira a conexão e reabra o produto para ver se a mudança entrou antes de tentar de novo.';
+  document.querySelectorAll('#produto-modal [data-pe-msg]').forEach((m) => { m.textContent = ''; m.dataset.peMsg = ''; });
+  const el = $('pe-modal-erro'); if (el) el.textContent = msg || '';
+  const m = msg ? peMsgDe(PE_ALVO) : null;
+  if (m) { m.textContent = msg; m.dataset.peMsg = 'erro'; }
+  if (el) el.classList.toggle('sr-only', !!m);
+}
 
 function peTravar(trava) {
   PE_SALVANDO = trava;
   document.querySelectorAll('#produto-modal [data-pe-salvar]').forEach((b) => { b.disabled = trava; });
+  const b = PE_ALVO; if (!b) return;
+  const m = peMsgDe(b);
+  if (trava) {
+    b.dataset.peRotulo = b.textContent; b.textContent = 'Salvando…'; b.setAttribute('aria-busy', 'true');
+    if (m) { m.textContent = 'Enviando…'; m.dataset.peMsg = 'enviando'; }
+  } else {
+    if (b.dataset.peRotulo) { b.textContent = b.dataset.peRotulo; delete b.dataset.peRotulo; }
+    b.removeAttribute('aria-busy');
+    if (m && m.dataset.peMsg === 'enviando') { m.textContent = ''; m.dataset.peMsg = ''; }
+  }
 }
 
 let PE_REABRIR = null;   // função que fecha+reabre a linha do produto na listagem (varia por origem — catálogo da LI ou busca do Bling)
@@ -63,19 +92,22 @@ function abrirEdicaoProduto(row, vars, estoqueBling, reabrir) {
   PE_REABRIR = reabrir || null;
   PE_RETORNO = document.activeElement;
   const box = document.createElement('div');
-  box.id = 'produto-modal'; box.className = 'fixed inset-0 z-[60] grid place-items-center px-4 py-6';
+  box.id = 'produto-modal'; box.className = 'fixed inset-0 z-[60] grid place-items-center px-3 py-4 sm:px-4 sm:py-6';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', `Editar produto ${row.nome}`);
   box.innerHTML = `<div id="produto-modal-bg" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
-    <div class="relative lg-strong rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-3rem)] overflow-y-auto p-4 space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <h3 class="text-base font-semibold text-white">Editar produto</h3>
-        <button type="button" id="produto-modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar edição do produto">Fechar</button>
+    <div data-pe-painel class="relative lg-strong rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto px-4 pb-4 sm:px-5 sm:pb-5">
+      <div class="pe-topo sticky top-0 z-10 -mx-4 sm:-mx-5 px-4 sm:px-5 pt-4 pb-3 mb-1 flex items-center justify-between gap-3 border-b border-line">
+        <div class="min-w-0"><h3 class="text-base font-semibold text-white">Editar produto</h3>
+          <p class="text-xs text-slate-400 truncate">${esc(row.nome || '')}</p></div>
+        <button type="button" id="produto-modal-fechar" class="glass rounded-xl min-h-11 px-4 shrink-0" aria-label="Fechar edição do produto">Fechar</button>
       </div>
-      <p id="pe-modal-erro" class="text-sm text-brand-red" role="alert"></p>
-      <div id="pe-corpo"><p class="text-xs text-slate-500 py-2">Carregando dados atuais…</p></div>
+      <p id="pe-modal-erro" class="text-sm text-brand-red empty:hidden mt-3" role="alert"></p>
+      <div id="pe-corpo" class="space-y-5 mt-3"><p class="text-xs text-slate-500 py-2">Carregando dados atuais…</p></div>
     </div>`;
   document.body.appendChild(box);
   box.addEventListener('click', (e) => e.stopPropagation());
+  // captura: roda ANTES do onclick do botão, então peTravar/peErro já sabem onde mostrar o estado
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-pe-salvar]'); if (b) PE_ALVO = b; }, true);
   $('produto-modal-fechar').onclick = fecharEdicaoProduto;
   $('produto-modal-bg').onclick = fecharEdicaoProduto;
   box.onkeydown = (e) => {
@@ -95,6 +127,7 @@ function fecharEdicaoProduto() {
   if (PE_SALVANDO) return;
   const box = $('produto-modal'); if (!box) return;
   box.remove();
+  PE_ALVO = null;
   if (PE_RETORNO && PE_RETORNO.focus) PE_RETORNO.focus();
   PE_RETORNO = null;
 }
@@ -105,7 +138,9 @@ async function peCarregarCorpo(row, vars, estoqueBling) {
   const pai = await lojaProxy('produto/' + row.produto_id).then((j) => (j && j.data) || null).catch(() => null);
   const box = $('produto-modal'); if (!box) return;   // fechado enquanto carregava
   if (!pai) { $('pe-corpo').innerHTML = '<p class="text-sm text-brand-red py-2">Não consegui ler o produto na Loja Integrada agora.</p>'; return; }
-  $('pe-corpo').innerHTML = peSecaoNomeAtivo(row, pai) + peSecaoPrecos(row, vars) + peSecaoEstoque(row, vars, estoqueBling) + peSecaoFotos(row, pai);
+  $('pe-corpo').innerHTML = peZona('catalogo', 'Catálogo', 'vai para o site (Loja Integrada)',
+      peSecaoNomeAtivo(row, pai) + peSecaoPrecos(row, vars) + peSecaoFotos(row, pai))
+    + peZona('estoque', 'Estoque', 'vai para o Bling · chega ao site em alguns minutos', peSecaoEstoque(row, vars, estoqueBling));
   peLigarNomeAtivo(row, pai);
   peLigarPrecos(row, vars);
   peLigarEstoque(row, vars);
@@ -113,18 +148,39 @@ async function peCarregarCorpo(row, vars, estoqueBling) {
   const foco = $('pe-nome'); if (foco) foco.focus();
 }
 
+/* FrontEnd 296 (T3) — duas zonas com cabeçalho próprio: o que muda o SITE na hora
+   (catálogo, na LI) e o que muda o ESTOQUE (Bling, chega ao site depois). Antes eram
+   quatro blocos iguais e nada dizia para onde cada salvar ia. */
+function peZona(tipo, titulo, destino, corpo) {
+  const cor = tipo === 'estoque' ? 'bg-brand-green' : 'bg-brand-blue';
+  return `<section class="pe-zona rounded-2xl border border-line p-3 sm:p-4 space-y-4" data-pe-zona="${tipo}" aria-label="${titulo}">
+    <header class="flex items-center gap-2"><span class="w-1.5 h-5 rounded-full ${cor}" aria-hidden="true"></span>
+      <h4 class="text-sm font-semibold text-white">${titulo}</h4><span class="text-[11px] text-slate-500">${destino}</span></header>
+    ${corpo}</section>`;
+}
+// espaço de mensagem do bloco (Enviando… / erro) — ver peErro/peTravar
+const peMsgHtml = () => '<p data-pe-msg class="pe-msg text-xs mt-1.5 empty:hidden" role="status" aria-live="polite"></p>';
+// crachá próprio (sem gesTag/C de app-gestao.js): o arquivo só depende de esc/sizeLabel
+const peTamHtml = (v) => `<span class="w-11 shrink-0"><span class="inline-flex items-center justify-center min-w-8 h-7 px-2 rounded-full border border-line text-[11px] font-semibold text-slate-300">${esc(sizeLabel(v))}</span></span><span class="text-[11px] text-slate-500 truncate">${esc(v.sku || '')}</span>`;
+
 /* ---------- nome / ativo (pai) ---------- */
 function peSecaoNomeAtivo(row, pai) {
-  return `<div class="space-y-2 border-b border-line pb-3">
-    <label class="block text-xs text-slate-400">Nome do produto<br>
-      <input id="pe-nome" class="inp" value="${esc(pai.nome || row.nome || '')}" maxlength="120">
-    </label>
-    <div class="flex flex-wrap items-center gap-2">
-      <button type="button" id="pe-nome-salvar" data-pe-salvar class="glass rounded-xl min-h-11 px-4 text-xs">Salvar nome</button>
-      <label class="flex items-center gap-2 text-xs text-slate-300 ml-auto">
-        <input type="checkbox" id="pe-ativo" ${pai.ativo ? 'checked' : ''}> Produto ativo (visível no site)
-      </label>
-      <button type="button" id="pe-ativo-salvar" data-pe-salvar class="glass rounded-xl min-h-11 px-4 text-xs">Salvar</button>
+  return `<div class="space-y-3">
+    <div data-pe-bloco>
+      <label for="pe-nome" class="block text-xs text-slate-400 mb-1">Nome do produto</label>
+      <div class="flex gap-2">
+        <input id="pe-nome" class="inp flex-1 min-w-0" value="${esc(pai.nome || row.nome || '')}" maxlength="120" autocomplete="off">
+        <button type="button" id="pe-nome-salvar" data-pe-salvar class="pe-btn glass rounded-xl min-h-11 px-4 text-xs font-medium shrink-0">Salvar nome</button>
+      </div>${peMsgHtml()}
+    </div>
+    <div data-pe-bloco>
+      <div class="flex items-center gap-2">
+        <label class="flex items-center gap-3 flex-1 min-w-0 min-h-11 cursor-pointer">
+          <input type="checkbox" id="pe-ativo" class="w-5 h-5 shrink-0" ${pai.ativo ? 'checked' : ''}>
+          <span class="min-w-0"><span class="block text-sm text-slate-200">Produto ativo</span><span class="block text-[11px] text-slate-500">visível e à venda no site</span></span>
+        </label>
+        <button type="button" id="pe-ativo-salvar" data-pe-salvar class="pe-btn glass rounded-xl min-h-11 px-4 text-xs font-medium shrink-0">Salvar</button>
+      </div>${peMsgHtml()}
     </div>
   </div>`;
 }
@@ -161,18 +217,26 @@ function peLigarNomeAtivo(row, pai) {
 
 /* ---------- preço por tamanho (variação, dual-write LI+Bling — adendo T0) ---------- */
 function peSecaoPrecos(row, vars) {
-  const linhas = vars.map((v, i) => `<tr class="border-t border-line/60" data-pe-preco-i="${i}">
-    <td class="py-1.5 pr-2 text-xs text-slate-300">${esc(sizeLabel(v))}<span class="block text-[10px] text-slate-500">${esc(v.sku || '')}</span></td>
-    <td class="py-1.5 pr-2"><input data-pe-cheio class="inp" inputmode="decimal" value="${v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : ''}"></td>
-    <td class="py-1.5 pr-2"><input data-pe-promo class="inp" inputmode="decimal" placeholder="—" value="${v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : ''}"></td>
-    <td class="py-1.5"><button type="button" data-pe-salvar data-pe-preco-salvar="${i}" class="glass rounded-xl min-h-11 px-3 text-xs">Salvar</button></td>
-  </tr>`).join('');
-  return `<div class="space-y-1 border-b border-line pb-3">
-    <p class="text-xs text-slate-400">Preço por tamanho</p>
-    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-1 pr-2 font-medium">Tamanho</th><th class="pb-1 pr-2 font-medium">Cheio (R$)</th><th class="pb-1 pr-2 font-medium">Promocional (R$)</th><th></th></tr></thead>
-      <tbody>${linhas}</tbody></table></div>
-    <p class="text-[11px] text-slate-500">Grava a Loja Integrada (site) e o vínculo da loja no Bling — os dois ficam iguais na hora.</p>
+  /* No telefone cada tamanho é um bloco (tamanho em cima, Cheio · Promocional · Salvar
+     embaixo, com rótulo em cada campo); do sm para cima vira grade com cabeçalho. Tabela
+     de 4 colunas espremia os campos a 40px em 360. */
+  const COLS = 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_auto]';
+  const linhas = vars.map((v, i) => `<div class="border-t border-line/60 py-2.5" data-pe-bloco data-pe-preco-i="${i}">
+    <div class="grid ${COLS} gap-x-2 gap-y-1.5 items-end">
+      <div class="col-span-3 sm:col-span-1 flex items-center gap-2 min-w-0 sm:self-center">${peTamHtml(v)}</div>
+      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1 sm:sr-only">Cheio (R$)</span>
+        <input data-pe-cheio class="inp tnum" inputmode="decimal" autocomplete="off" aria-label="Preço cheio ${esc(sizeLabel(v))}" value="${v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : ''}"></label>
+      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1 sm:sr-only">Promocional (R$)</span>
+        <input data-pe-promo class="inp tnum" inputmode="decimal" autocomplete="off" aria-label="Preço promocional ${esc(sizeLabel(v))}" placeholder="—" value="${v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : ''}"></label>
+      <button type="button" data-pe-salvar data-pe-preco-salvar="${i}" class="pe-btn glass rounded-xl min-h-11 px-4 text-xs font-medium">Salvar</button>
+    </div>${peMsgHtml()}
+  </div>`).join('');
+  return `<div>
+    <p class="text-xs font-medium text-slate-300 mb-1">Preço por tamanho</p>
+    <div class="hidden sm:grid ${COLS} gap-x-2 pb-1.5 text-[11px] uppercase tracking-wide text-slate-500" aria-hidden="true">
+      <span>Tamanho</span><span>Cheio (R$)</span><span>Promocional (R$)</span><span></span></div>
+    ${linhas}
+    <p class="text-[11px] text-slate-500 mt-1">Muda os três preços juntos: o do site (Loja Integrada), o da loja no Bling e o de balcão da loja física.</p>
   </div>`;
 }
 function peLigarPrecos(row, vars) {
@@ -189,7 +253,7 @@ function peLigarPrecos(row, vars) {
       const promo = promoTxt ? Number(promoTxt.replace(',', '.')) : null;
       const antes = v.preco_cheio != null ? brl(Number(v.preco_cheio)) : '—';
       const ok = await confirmarAcao({ titulo: `Mudar o preço — ${sizeLabel(v)}`,
-        texto: `${antes} → ${brl(cheio)}${promo != null ? ` (promocional ${brl(promo)})` : ''}. O preço muda no site na hora.`,
+        texto: `${antes} → ${brl(cheio)}${promo != null ? ` (promocional ${brl(promo)})` : ''}. O preço muda no site na hora e também no Bling (inclusive o preço de balcão da loja física).`,
         continuar: 'Salvar' });
       if (!ok) return;
       peTravar(true);
@@ -209,18 +273,27 @@ function peSecaoEstoque(row, vars, estoqueBling) {
     const e = estoqueBling && v.sku ? estoqueBling[v.sku] : null;
     return e ? nf(e.fisico) : (v._qtd != null ? nf(v._qtd) + ' (LI)' : '—');
   };
-  const linhas = vars.map((v, i) => `<tr class="border-t border-line/60" data-pe-estoque-i="${i}">
-    <td class="py-1.5 pr-2 text-xs text-slate-300">${esc(sizeLabel(v))}<span class="block text-[10px] text-slate-500">${esc(v.sku || '')}</span></td>
-    <td class="py-1.5 pr-2 text-xs text-slate-400 tnum">${atual(v)}</td>
-    <td class="py-1.5 pr-2"><input data-pe-balanco class="inp" type="number" min="0" step="1" placeholder="novo estoque"></td>
-    <td class="py-1.5 pr-2"><input data-pe-motivo class="inp" maxlength="120" placeholder="motivo (obrigatório)"></td>
-    <td class="py-1.5"><button type="button" data-pe-salvar data-pe-estoque-salvar="${i}" class="glass rounded-xl min-h-11 px-3 text-xs">Ajustar</button></td>
-  </tr>`).join('');
-  return `<div class="space-y-1 border-b border-line pb-3">
-    <p class="text-xs text-slate-400">Ajustar estoque por tamanho (Bling)</p>
-    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-      <th class="pb-1 pr-2 font-medium">Tamanho</th><th class="pb-1 pr-2 font-medium">Atual</th><th class="pb-1 pr-2 font-medium">Novo</th><th class="pb-1 pr-2 font-medium">Motivo</th><th></th></tr></thead>
-      <tbody>${linhas}</tbody></table></div>
+  /* Telefone: tamanho + "atual N" em cima; Novo · Motivo · Ajustar embaixo. sm+: grade
+     com a coluna Atual. `inputmode=numeric` abre o teclado numérico (type=number no iOS
+     abre o de pontuação); o valor continua sendo lido e validado do mesmo jeito. */
+  const COLS = 'grid-cols-[5rem_minmax(0,1fr)_auto] sm:grid-cols-[10rem_4.5rem_5.5rem_minmax(0,1fr)_auto]';
+  const linhas = vars.map((v, i) => `<div class="border-t border-line/60 py-2.5" data-pe-bloco data-pe-estoque-i="${i}">
+    <div class="grid ${COLS} gap-x-2 gap-y-1.5 items-end">
+      <div class="col-span-3 sm:col-span-1 flex items-center gap-2 min-w-0 sm:self-center">${peTamHtml(v)}<span class="sm:hidden ml-auto shrink-0 text-[11px] text-slate-400 tnum">atual ${atual(v)}</span></div>
+      <div class="hidden sm:block self-center text-sm text-slate-300 tnum">${atual(v)}</div>
+      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1 sm:sr-only">Novo</span>
+        <input data-pe-balanco class="inp tnum" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Novo estoque ${esc(sizeLabel(v))}" placeholder="N"></label>
+      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1 sm:sr-only">Motivo</span>
+        <input data-pe-motivo class="inp" maxlength="120" autocomplete="off" aria-label="Motivo do ajuste ${esc(sizeLabel(v))}" placeholder="contagem"></label>
+      <button type="button" data-pe-salvar data-pe-estoque-salvar="${i}" class="pe-btn glass rounded-xl min-h-11 px-4 text-xs font-medium">Ajustar</button>
+    </div>${peMsgHtml()}
+  </div>`).join('');
+  return `<div>
+    <p class="text-xs font-medium text-slate-300 mb-1">Ajustar estoque físico por tamanho</p>
+    <div class="hidden sm:grid ${COLS} gap-x-2 pb-1.5 text-[11px] uppercase tracking-wide text-slate-500" aria-hidden="true">
+      <span>Tamanho</span><span>Atual</span><span>Novo</span><span>Motivo (obrigatório)</span><span></span></div>
+    ${linhas}
+    <p class="text-[11px] text-slate-500 mt-1">"Novo" fixa o físico no Bling (balanço). O motivo vai para o histórico do Bling.</p>
   </div>`;
 }
 function peLigarEstoque(row, vars) {
@@ -251,23 +324,33 @@ function peLigarEstoque(row, vars) {
 /* ---------- fotos (pai, LI) ---------- */
 function peSecaoFotos(row, pai) {
   const imgs = pai.imagens || [];
-  const lista = imgs.length ? imgs.map((im) => `<div class="relative shrink-0" data-pe-img="${esc(im.id)}">
-      <img src="${esc(im.pequena || im.media || '')}" alt="" class="w-16 h-16 rounded-lg object-cover bg-ink-700/60 border border-line ${im.principal ? 'ring-2 ring-brand-blue' : ''}">
-      ${im.principal ? '<span class="absolute -top-1 -left-1 text-[9px] px-1 rounded bg-brand-blue text-white">principal</span>' : ''}
-      <button type="button" data-pe-img-remover="${esc(im.id)}" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand-red text-white text-[11px] leading-none" aria-label="Remover foto">×</button>
-    </div>`).join('') : '<p class="text-xs text-slate-500">Sem fotos.</p>';
-  return `<div class="space-y-2">
-    <p class="text-xs text-slate-400">Fotos</p>
-    <div class="flex flex-wrap gap-2">${lista}</div>
-    <div class="flex flex-wrap items-end gap-2">
-      <label class="text-xs text-slate-400">Adicionar por arquivo<br><input id="pe-img-arquivo" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs"></label>
-      <label class="text-xs text-slate-400 flex-1 min-w-[200px]">ou por URL pública (https)<br><input id="pe-img-url" class="inp" placeholder="https://…"></label>
-      <label class="flex items-center gap-1 text-xs text-slate-300"><input type="checkbox" id="pe-img-principal">principal</label>
-      <button type="button" id="pe-img-add" data-pe-salvar class="glass rounded-xl min-h-11 px-4 text-xs">Adicionar</button>
+  const lista = imgs.length ? imgs.map((im) => `<div class="relative" data-pe-img="${esc(im.id)}">
+      <img src="${esc(im.pequena || im.media || '')}" alt="" class="block w-full aspect-square rounded-xl object-cover bg-ink-700/60 border border-line ${im.principal ? 'ring-2 ring-brand-blue' : ''}">
+      ${im.principal ? '<span class="absolute left-1.5 bottom-1.5 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-brand-blue text-white">principal</span>' : ''}
+      <button type="button" data-pe-img-remover="${esc(im.id)}" class="pe-img-remover absolute top-1 right-1 w-8 h-8 grid place-items-center rounded-full bg-black/60 text-white hover:bg-brand-red" aria-label="Remover foto">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>`).join('') : '<p class="text-xs text-slate-500 col-span-full">Sem fotos.</p>';
+  return `<div data-pe-bloco>
+    <p class="text-xs font-medium text-slate-300 mb-2">Fotos</p>
+    <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">${lista}</div>${peMsgHtml()}
+    <div class="mt-3 space-y-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <label class="glass rounded-xl min-h-11 px-4 inline-flex items-center gap-2 text-xs font-medium cursor-pointer shrink-0 focus-within:ring-2 focus-within:ring-brand-blue">
+          <input id="pe-img-arquivo" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">Escolher arquivo</label>
+        <span id="pe-img-arquivo-nome" class="text-[11px] text-slate-500 truncate min-w-0">jpg, png ou webp · até 5 MB</span>
+      </div>
+      <label class="block text-[11px] text-slate-500">ou por URL pública (https)
+        <input id="pe-img-url" class="inp mt-1" inputmode="url" autocomplete="off" placeholder="https://…"></label>
+      <div class="flex items-center gap-2">
+        <label class="flex items-center gap-2 min-h-11 text-xs text-slate-300 cursor-pointer"><input type="checkbox" id="pe-img-principal" class="w-5 h-5 shrink-0">Usar como principal</label>
+        <button type="button" id="pe-img-add" data-pe-salvar class="pe-btn glass rounded-xl min-h-11 px-4 text-xs font-medium ml-auto">Adicionar foto</button>
+      </div>
     </div>
   </div>`;
 }
 function peLigarFotos(row, pai) {
+  const arq = $('pe-img-arquivo'), arqNome = $('pe-img-arquivo-nome');
+  if (arq && arqNome) arq.addEventListener('change', () => { const f = arq.files[0]; arqNome.textContent = f ? f.name : 'jpg, png ou webp · até 5 MB'; });
   document.querySelectorAll('[data-pe-img-remover]').forEach((b) => {
     b.onclick = async () => {
       peErro('');

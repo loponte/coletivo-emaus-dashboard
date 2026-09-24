@@ -123,9 +123,10 @@ function bateria({ shared, arquivos, css, shell }) {
   }
 
   // 8. CSS: alvo de 44px só abaixo de 1024, ícone fora do fluxo (não infla o desktop), dois temas
-  const media = css.lastIndexOf('@media (max-width: 1023.98px)');
+  // o @media que ENVOLVE a regra (não o último do arquivo: outros blocos <1024 vêm depois)
   const alvo = css.indexOf('.th-sort-btn { min-height: 44px; min-width: 44px; }');
-  assert.ok(alvo > media && media > 0, 'alvo de 44px dentro do corte <1024');
+  const media = alvo > 0 ? css.lastIndexOf('@media', alvo) : -1;
+  assert.ok(alvo > 0 && media > 0 && css.startsWith('@media (max-width: 1023.98px)', media), 'alvo de 44px dentro do corte <1024');
   assert.match(css, /\.th-sort-ico \{\s*display: inline-block; vertical-align: -1px; margin: 0 -15px 0 3px;/, 'ícone pendurado no respiro (margem -15px): coluna pede só a largura do rótulo');
   assert.match(css, /html:not\(\.dark\) \.th-sort\.is-sorted \.th-sort-btn/);
   assert.match(css, /html\.dark \.th-sort\.is-sorted \.th-sort-btn/);
