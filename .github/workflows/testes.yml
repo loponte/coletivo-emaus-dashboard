@@ -35,13 +35,23 @@ jobs:
     # Teto de tempo (plano 176): sem ele, servidor fora do ar consome as 6 h de
     # runner e — com cancel-in-progress: false — enfileira a execução do dia
     # seguinte atrás da travada. Duas manhãs ruins e a publicação para em silêncio.
-    timeout-minutes: 15
+    timeout-minutes: 20   # 24/09: +18 testes (296/297 + a auditoria dos 17 nunca-rodados) desde os 15 originais
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Instalar uv
         uses: astral-sh/setup-uv@v5
+
+      # jsdom (DOM real pra propagação de evento/click, sem navegador) — o repo não
+      # tem package.json (nenhuma dependência Node é declarada em lugar nenhum), então
+      # sem isto TODO deploy/test-*.mjs que faz `import { JSDOM } from 'jsdom'` falha
+      # com MODULE_NOT_FOUND no runner (localmente costuma resolver por acidente, via
+      # node_modules de outra ferramenta MAIS ACIMA no filesystem do desenvolvedor —
+      # o runner do CI não tem esse acaso). --no-save: não cria package.json/lock
+      # (não há convenção Node neste repo), só o node_modules efêmero da execução.
+      - name: Instalar jsdom (dependência Node dos testes de DOM)
+        run: npm install --no-save jsdom
 
       - name: Rodar os 24 testes (uv run, um a um, sem parar no primeiro erro)
         working-directory: collector
@@ -168,7 +178,23 @@ jobs:
           # Plano 293: cabeçalho ordenável visível (ícone, aria-sort, <button>, dica, 44px) em
           # todas as tabelas ordenáveis + hambúrguer centrado — com mutantes que têm de cair.
           node deploy/test-ordenacao-cabecalho-dom.mjs
-          # Plano 296 T3: modal "Editar produto" cabe no celular, teclado certo e estado por campo.
+          # Plano 296/297 — edição de produto (LI+Bling): portão, dual/triplo-write de
+          # preço, estoque, fotos, ação 'lote' ("Salvar tudo"). Plano 243 já documentou
+          # o defeito de testes shell/mjs existirem e nunca rodarem no CI por faltar
+          # aqui — os 5 abaixo (296/297) tinham esse MESMO defeito até agora.
+          bash deploy/test-produto-acoes.sh
+          php deploy/test-produto-acoes-validacoes.php
+          bash deploy/test-produto-imagem-upload.sh
+          bash deploy/test-produto-lote.sh
+          # test-produto-editar-layout.mjs (Plano 296 T3) testava o modal de UM botão
+          # por campo — Plano 297 substituiu esse desenho por "Salvar tudo" (abas de
+          # preço, estoque inline); o arquivo antigo foi REMOVIDO por testar uma
+          # interface que não existe mais. test-produto-editar-dom.mjs (abaixo, do
+          # fluxo "Salvar tudo") cobre o comportamento; o FrontEnd escreve um teste de
+          # LAYOUT novo pro T3 deste plano quando fizer as abas/inline/rodapé fixo.
+          node deploy/test-produto-editar-dom.mjs
+          # Plano 297 T3 (FrontEnd): o teste de LAYOUT novo — 1 botão de salvar, rodapé fixo, só o
+          # corpo rola, página de trás travada, resultado parcial no rodapé (mutantes em texto fixo).
           node deploy/test-produto-editar-layout.mjs
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
@@ -190,6 +216,72 @@ jobs:
           # veem Clientes & Vendas SEM receita (ticket médio fica). Este é o teste de
           # dinheiro — a tela esconder a coluna não impede ninguém de abrir a URL.
           bash deploy/test-clientes-receita.sh
+
+      # Auditoria do Planejador (24/09/2026): comparou TODO deploy/test-* criado desde
+      # 22/09 contra este arquivo — 17 nunca tinham entrado aqui, o MESMO defeito que
+      # o Plano 243 já tinha documentado (e corrigido só pros dez de então). Entre eles,
+      # test-edicao-produto-portao.php — o teste do PORTÃO da edição de produto — e os
+      # dois de test-papeis-uniao (pedido do Loponte). Cada ::group:: abaixo carrega o
+      # nome exato do arquivo de propósito: é o que permite confirmar no log do run
+      # (`gh run view --log | grep <nome>`) que cada um dos 17 rodou de verdade.
+      - name: Testes que nunca rodavam no CI (auditoria de 24/09 — 17 arquivos)
+        run: |
+          set -euo pipefail
+          echo "::group::test-edicao-produto-portao.php"
+          php deploy/test-edicao-produto-portao.php
+          echo "::endgroup::"
+
+          echo "::group::test-papeis-uniao.php"
+          php deploy/test-papeis-uniao.php
+          echo "::endgroup::"
+          echo "::group::test-papeis-uniao.js"
+          node deploy/test-papeis-uniao.js
+          echo "::endgroup::"
+          echo "::group::test-papel-vendedor.sh"
+          bash deploy/test-papel-vendedor.sh
+          echo "::endgroup::"
+
+          echo "::group::test-historico-ordem.php"
+          php deploy/test-historico-ordem.php
+          echo "::endgroup::"
+          echo "::group::test-historico-sort.mjs"
+          node deploy/test-historico-sort.mjs
+          echo "::endgroup::"
+          echo "::group::test-historico-th-nao-fecha-cliente-dom.mjs"
+          node deploy/test-historico-th-nao-fecha-cliente-dom.mjs
+          echo "::endgroup::"
+
+          echo "::group::test-clientes-off-titulos-nota.mjs"
+          node deploy/test-clientes-off-titulos-nota.mjs
+          echo "::endgroup::"
+          echo "::group::test-clientes-off-ultima-site.php"
+          php deploy/test-clientes-off-ultima-site.php
+          echo "::endgroup::"
+          echo "::group::test-ficha-cliente-editar-dom.mjs"
+          node deploy/test-ficha-cliente-editar-dom.mjs
+          echo "::endgroup::"
+          echo "::group::test-confirmar-acao-dom.mjs"
+          node deploy/test-confirmar-acao-dom.mjs
+          echo "::endgroup::"
+
+          echo "::group::test-produtos-bling-lista-dom.mjs"
+          node deploy/test-produtos-bling-lista-dom.mjs
+          echo "::endgroup::"
+          echo "::group::test-produtos-busca-bling.php"
+          php deploy/test-produtos-busca-bling.php
+          echo "::endgroup::"
+          echo "::group::test-produtos-corrida-busca-dom.mjs"
+          node deploy/test-produtos-corrida-busca-dom.mjs
+          echo "::endgroup::"
+          echo "::group::test-produtos-estoque-bling.php"
+          php deploy/test-produtos-estoque-bling.php
+          echo "::endgroup::"
+          echo "::group::test-produtos-estoque-celula-dom.mjs"
+          node deploy/test-produtos-estoque-celula-dom.mjs
+          echo "::endgroup::"
+          echo "::group::test-relatorio-sku-li-bling.php"
+          php deploy/test-relatorio-sku-li-bling.php
+          echo "::endgroup::"
 
       # test-webhook-tx.php, test-webhook-produto.php e test-item-preco.php EXISTIAM e nunca
       # rodavam no CI (Plano 194) — ninguém notaria uma regressão neles. test-webhook-ordem.php

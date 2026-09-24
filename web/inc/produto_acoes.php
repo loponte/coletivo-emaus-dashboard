@@ -87,14 +87,16 @@ function produto_validar_ativo($v): array {
   return ['erro' => null, 'campo' => null, 'valores' => ['ativo' => filter_var($v, FILTER_VALIDATE_BOOLEAN)]];
 }
 
-/** estoque (variação, pelo Bling): `balanco` inteiro >= 0, `motivo` 3–120 caracteres
-    (vira `observacoes` do lançamento — sem motivo não tem como auditar por que o
-    estoque mudou, e o Bling pede `observacoes` como texto livre, não estruturado). */
+/** estoque (variação, pelo Bling): `balanco` inteiro >= 0. `motivo` (Plano 297, pedido
+    do Loponte) virou OPCIONAL — 0–120 caracteres; vazio vira "ajuste pelo painel" (o
+    Bling exige `observacoes` como texto livre e não aceita vazio, então o painel
+    sempre manda ALGO, só que o operador não é mais obrigado a digitar). */
 function produto_validar_estoque(array $b): array {
   $balanco = filter_var($b['balanco'] ?? null, FILTER_VALIDATE_INT);
   if ($balanco === false || $balanco < 0) return ['erro' => 'Informe o novo estoque (número inteiro, 0 ou mais).', 'campo' => 'balanco'];
   $motivo = trim((string) ($b['motivo'] ?? ''));
-  if (mb_strlen($motivo) < 3 || mb_strlen($motivo) > 120) return ['erro' => 'Informe o motivo do ajuste (3 a 120 caracteres).', 'campo' => 'motivo'];
+  if (mb_strlen($motivo) > 120) return ['erro' => 'O motivo pode ter no máximo 120 caracteres.', 'campo' => 'motivo'];
+  if ($motivo === '') $motivo = 'ajuste pelo painel';
   return ['erro' => null, 'campo' => null, 'valores' => ['balanco' => $balanco, 'motivo' => $motivo]];
 }
 
@@ -358,6 +360,106 @@ function produto_uploads_tmp_limpar_antigos(string $pastaPublica, int $maxIdadeS
     $m = @filemtime($arq);
     if ($m !== false && ($agora - $m) > $maxIdadeSegundos) @unlink($arq);
   }
+}
+
+/** Traduz o resultado de produto_preco_editar() pro rótulo curto 'gravado' de um item
+    do lote — qual degrau chegou a gravar antes de uma falha (o `depois` parcial que a
+    função devolve já carrega essa informação). */
+function produto_lote_gravado_preco(array $r): ?string {
+  if ($r['ok']) return 'li+vinculo+balcao';
+  $depois = $r['depois'] ?? null;
+  if (!is_array($depois)) return null;
+  if (array_key_exists('bling_vinculo', $depois)) return 'li+vinculo';
+  if (array_key_exists('li', $depois)) return 'li';
+  return null;
+}
+
+/** Ação 'lote' (Plano 297, "Salvar tudo") — nome → ativo → preços (cada um no
+    triplo-write LI→vínculo→balcão) → estoques, na ORDEM fixa dessa lista. Cada item é
+    INDEPENDENTE: uma falha não trava os seguintes (o operador pediu 20 mudanças, 19
+    boas não podem ficar reféns de 1 ruim). Devolve sempre HTTP 200 (mesmo com falha
+    parcial — só erro de REQUISIÇÃO, tratado no dispatcher, vira 4xx) com
+    `{ok: todosOk, itens:[{tipo, alvo, ok, erro?, gravado?, preview?}]}`.
+
+    `motivo` é OPCIONAL pro lote inteiro (pedido do Loponte) — um valor só, aplicado a
+    TODOS os itens de estoque; vazio vira "ajuste pelo painel" (mesma regra agora da
+    ação unitária 'estoque', ver produto_validar_estoque()).
+
+    Tempo: N tamanhos com preço (3 chamadas de rede cada) + estoque (1 chamada) pode
+    passar de 20-30 chamadas facilmente — o `set_time_limit` afrouxa o timeout padrão
+    do PHP pra não a HostGator matar o processo no meio (o throttle do Bling, em
+    _bling_throttle()/bling_client.php, já espaça as chamadas sozinho; aqui só evita
+    que o PHP desista antes do Bling terminar de responder). */
+function produto_lote_executar(PDO $pdo, int $liIdPai, array $mudancas, string $email, bool $dryRun): array {
+  if (function_exists('set_time_limit')) @set_time_limit(120);
+  $itens = [];
+
+  $motivo = trim((string) ($mudancas['motivo'] ?? ''));
+  if (mb_strlen($motivo) > 120) $motivo = mb_substr($motivo, 0, 120);
+  if ($motivo === '') $motivo = 'ajuste pelo painel';
+
+  if (array_key_exists('nome', $mudancas)) {
+    $v = produto_validar_nome($mudancas['nome']);
+    if ($v['erro']) {
+      $itens[] = ['tipo' => 'nome', 'alvo' => (string) $liIdPai, 'ok' => false, 'erro' => $v['erro']];
+    } else {
+      $r = produto_li_editar_campo($liIdPai, $v['valores'], $dryRun);
+      $itens[] = ['tipo' => 'nome', 'alvo' => (string) $liIdPai, 'ok' => $r['ok'],
+        'erro' => $r['erro'] ?? null, 'gravado' => $r['ok'] ? 'li' : null, 'preview' => $r['preview'] ?? null];
+    }
+  }
+
+  if (array_key_exists('ativo', $mudancas)) {
+    $v = produto_validar_ativo($mudancas['ativo']);
+    $r = produto_li_editar_campo($liIdPai, $v['valores'], $dryRun);
+    $itens[] = ['tipo' => 'ativo', 'alvo' => (string) $liIdPai, 'ok' => $r['ok'],
+      'erro' => $r['erro'] ?? null, 'gravado' => $r['ok'] ? 'li' : null, 'preview' => $r['preview'] ?? null];
+  }
+
+  foreach ((array) ($mudancas['precos'] ?? []) as $p) {
+    $p = is_array($p) ? $p : [];
+    $liId = produto_id_valido($p['produto_id'] ?? null);
+    $sku = trim((string) ($p['sku'] ?? ''));
+    $alvo = $sku !== '' ? $sku : (string) ($p['produto_id'] ?? '?');
+    if (!$liId || $sku === '') {
+      $itens[] = ['tipo' => 'preco', 'alvo' => $alvo, 'ok' => false, 'erro' => 'produto_id/sku inválidos.'];
+      continue;
+    }
+    $v = produto_validar_preco($p);
+    if ($v['erro']) {
+      $itens[] = ['tipo' => 'preco', 'alvo' => $sku, 'ok' => false, 'erro' => $v['erro']];
+      continue;
+    }
+    $r = produto_preco_editar($pdo, $liId, $sku, $v['valores'], $dryRun);
+    $itens[] = ['tipo' => 'preco', 'alvo' => $sku, 'ok' => $r['ok'], 'erro' => $r['erro'] ?? null,
+      'gravado' => produto_lote_gravado_preco($r), 'preview' => $r['preview'] ?? null];
+  }
+
+  foreach ((array) ($mudancas['estoques'] ?? []) as $e) {
+    $e = is_array($e) ? $e : [];
+    $sku = trim((string) ($e['sku'] ?? ''));
+    if ($sku === '') {
+      $itens[] = ['tipo' => 'estoque', 'alvo' => '?', 'ok' => false, 'erro' => 'sku inválido.'];
+      continue;
+    }
+    $balanco = filter_var($e['balanco'] ?? null, FILTER_VALIDATE_INT);
+    if ($balanco === false || $balanco < 0) {
+      $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => 'Informe o novo estoque (número inteiro, 0 ou mais).'];
+      continue;
+    }
+    $idBling = produto_bling_id_por_sku($pdo, $sku);
+    if ($idBling <= 0) {
+      $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => 'SKU não encontrado no Bling.'];
+      continue;
+    }
+    $r = produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, $dryRun);
+    $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => $r['ok'], 'erro' => $r['erro'] ?? null,
+      'gravado' => $r['ok'] ? 'bling' : null, 'preview' => $r['preview'] ?? null];
+  }
+
+  $todosOk = true;
+  foreach ($itens as $it) if (!$it['ok']) { $todosOk = false; break; }
+  return ['status' => 200, 'ok' => $todosOk, 'itens' => $itens];
 }
 
 /** Ação 'imagem_remover' (LI): DELETE /produto_imagem/{imagem_id}. Sem body. */

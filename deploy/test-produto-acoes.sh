@@ -55,7 +55,7 @@ cat > "$W/painel-config.php" <<PHP
  'EDICAO_PRODUTO'=>'EDICAO_PRODUTO_PLACEHOLDER',
 ];
 PHP
-set_edicao(){ sed -i '' "s/'EDICAO_PRODUTO'=>'[a-zA-Z_]*'/'EDICAO_PRODUTO'=>'$1'/" "$W/painel-config.php"; }
+set_edicao(){ sed -i.bak "s/'EDICAO_PRODUTO'=>'[a-zA-Z_]*'/'EDICAO_PRODUTO'=>'$1'/" "$W/painel-config.php"; }
 set_edicao 'off'
 printf '%s' '{"access_token":"tok","refresh_token":"ref","expires_in":21600,"obtido_em":9999999999}' > "$W/bling_token.json"
 
@@ -339,7 +339,10 @@ check 'deposito.id certo' "$(jv "$W/bling/post-estoques.json" "d['deposito']['id
 check 'operacao B (balanço)' "$(jv "$W/bling/post-estoques.json" "d['operacao']")" B
 check 'quantidade' "$(jv "$W/bling/post-estoques.json" "d['quantidade']")" 12
 check 'observacoes tem o e-mail e o motivo' "$(jv "$W/bling/post-estoques.json" "'admin@t.local' in d['observacoes'] and 'contagem fisica' in d['observacoes']")" True
-check 'motivo curto (2 chars) -> 400 sem chamar o Bling' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":5,"motivo":"xx","csrf":"csrf296"}')" 400
+check 'motivo curto (2 chars) -> 200, é válido agora (Plano 297: motivo virou opcional)' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":5,"motivo":"xx","csrf":"csrf296"}')" 200
+check 'motivo VAZIO -> 200, vira "ajuste pelo painel"' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":6,"motivo":"","csrf":"csrf296"}')" 200
+check 'observacoes com motivo vazio usa o default' "$(jv "$W/bling/post-estoques.json" "'ajuste pelo painel' in d['observacoes']")" True
+check 'motivo com 121 chars -> 400 (limite máximo continua)' "$(post "{\"action\":\"estoque\",\"sku\":\"CAM-EMAUS-G\",\"balanco\":5,\"motivo\":\"$(python3 -c 'print("x"*121)')\",\"csrf\":\"csrf296\"}")" 400
 check 'balanco negativo -> 400' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":-1,"motivo":"contagem","csrf":"csrf296"}')" 400
 check 'sku que não existe no Bling -> 404' "$(post '{"action":"estoque","sku":"SKU-FANTASMA","balanco":5,"motivo":"contagem","csrf":"csrf296"}')" 404
 

@@ -51,11 +51,14 @@ check('null', produto_validar_ativo(null)['valores']['ativo'], false);
 echo "\nproduto_validar_estoque()\n";
 check('balanco negativo é inválido', produto_validar_estoque(['balanco' => -1, 'motivo' => 'x'.'x'.'x'])['erro'] !== null, true);
 check('balanco ausente é inválido', produto_validar_estoque(['motivo' => 'xxx'])['erro'] !== null, true);
-check('motivo curto (2 chars) é inválido', produto_validar_estoque(['balanco' => 5, 'motivo' => 'xx'])['erro'] !== null, true);
-check('motivo ausente é inválido', produto_validar_estoque(['balanco' => 5])['erro'] !== null, true);
+// Plano 297 (pedido do Loponte) — motivo virou OPCIONAL: curto ou ausente são válidos
+// agora, e viram "ajuste pelo painel" (só o limite MÁXIMO de 120 continua valendo).
+check('motivo curto (2 chars) é válido agora (motivo é opcional)', produto_validar_estoque(['balanco' => 5, 'motivo' => 'xx'])['erro'], null);
+check('motivo ausente é válido agora — vira "ajuste pelo painel"', produto_validar_estoque(['balanco' => 5])['valores']['motivo'], 'ajuste pelo painel');
+check('motivo vazio explícito também vira "ajuste pelo painel"', produto_validar_estoque(['balanco' => 5, 'motivo' => ''])['valores']['motivo'], 'ajuste pelo painel');
 check('balanco 0 é válido (>= 0)', produto_validar_estoque(['balanco' => 0, 'motivo' => 'zerou'])['valores']['balanco'], 0);
 check('motivo 120 chars é válido', produto_validar_estoque(['balanco' => 5, 'motivo' => str_repeat('a', 120)])['erro'], null);
-check('motivo 121 chars é inválido', produto_validar_estoque(['balanco' => 5, 'motivo' => str_repeat('a', 121)])['erro'] !== null, true);
+check('motivo 121 chars é inválido (limite máximo continua)', produto_validar_estoque(['balanco' => 5, 'motivo' => str_repeat('a', 121)])['erro'] !== null, true);
 
 echo "\nproduto_validar_imagem_url()\n";
 check('http (não https) é inválido', produto_validar_imagem_url('http://exemplo.com/x.jpg')['erro'] !== null, true);
