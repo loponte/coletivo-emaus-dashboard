@@ -164,23 +164,38 @@ function produto_li_editar_campo(int $liId, array $mudancas, bool $dryRun): arra
   return ['status' => $ok ? 200 : 502, 'ok' => $ok, 'erro' => $ok ? null : "A Loja Integrada recusou (HTTP $wst).", 'antes' => $atual, 'depois' => $body];
 }
 
-/** Ação 'preco' (variação): monta o corpo parcial do PUT /produto_preco/{id} da LI —
-    só a metade "site" do dual-write de produto_preco_editar(). */
-function produto_li_preco_corpo(array $valores): array {
-  $body = ['cheio' => $valores['cheio']];
-  if ($valores['promocional'] !== null) $body['promocional'] = $valores['promocional'];
-  if ($valores['custo'] !== null) $body['custo'] = $valores['custo'];
-  return $body;
+/** Ação 'preco' (variação) — monta o corpo do PUT /produto_preco/{id} da LI a partir do
+    GET real (`$atual`, a resposta de produto_preco/{id}): a spec devolve o objeto
+    INTEIRO (cheio, custo, promocional, sob_consulta), então o PUT também precisa ir
+    inteiro — mandar só {cheio} arrisca a LI tratar o resto como AUSENTE e ZERAR custo
+    e promocional (achado do Planejador na bancada de produção, 24/09, SKU com custo de
+    R$ 30 em risco). `$valores['custo']`/`['promocional']` só pisam no valor atual
+    quando o operador de fato informou algo (não são campos editáveis nesta tela hoje —
+    ficam aqui pra já aceitar se um dia entrarem); `cheio` é sempre o novo valor (é o
+    campo que a ação sempre muda) e `sob_consulta` sempre PRESERVA o que já estava. */
+function produto_li_preco_montar_put(array $atual, array $valores): array {
+  $custoAtual = array_key_exists('custo', $atual) && $atual['custo'] !== null ? (float) $atual['custo'] : null;
+  $promoAtual = array_key_exists('promocional', $atual) && $atual['promocional'] !== null ? (float) $atual['promocional'] : null;
+  return [
+    'cheio' => $valores['cheio'],
+    'custo' => $valores['custo'] ?? $custoAtual,
+    'promocional' => $valores['promocional'] ?? $promoAtual,
+    'sob_consulta' => (bool) ($atual['sob_consulta'] ?? false),
+  ];
 }
 
-/** GET /produtos/lojas?idProduto={idBling} no Bling, devolve o vínculo da loja
-    configurada (BLING_LOJA_ID) ou null se não achar — quem chama decide o erro. */
-function produto_bling_vinculo_buscar(int $idBling): ?array {
-  $lojaId = (int) ($GLOBALS['CFG']['BLING_LOJA_ID'] ?? 0);
+/** GET /produtos/lojas?idProduto={idBling} no Bling, devolve o vínculo cujo `codigo`
+    é o id da variação na LI (`$liId`) — achado do Planejador na bancada de produção
+    (24/09): BLING_LOJA_ID NÃO existe em produção, e não dá pra criar essa chave porque
+    ela já é usada por inc/cadastro.php como loja do PEDIDO de balcão (preenchê-la com o
+    id da loja do site atribuiria venda de balcão ao canal errado). O vínculo já carrega
+    o id da LI no próprio `codigo` — não precisa de config nenhuma. Sem match: null, quem
+    chama decide o erro (nada é escrito). */
+function produto_bling_vinculo_buscar(int $idBling, int $liId): ?array {
   $lista = bling_get('produtos/lojas', ['idProduto' => $idBling]);
   if (!is_array($lista)) return null;
   foreach ($lista as $v) {
-    if ((int) ($v['loja']['id'] ?? 0) === $lojaId) return $v;
+    if ((string) ($v['codigo'] ?? '') === (string) $liId) return $v;
   }
   return null;
 }
@@ -216,13 +231,19 @@ function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, 
   $idBling = produto_bling_id_por_sku($pdo, $sku);
   if ($idBling <= 0) return ['status' => 404, 'ok' => false, 'erro' => 'SKU não encontrado no Bling — não dá pra gravar o preço do vínculo da loja.'];
 
-  $liBody = produto_li_preco_corpo($valores);
+  /* GET do preço atual — SEMPRE, dry_run ou não: é leitura, e o corpo do PUT da LI
+     precisa dela pra não zerar custo/promocional (ver produto_li_preco_montar_put). */
+  [$gst, $atualPreco] = loja_get("produto_preco/$liId");
+  if ($gst !== 200 || !is_array($atualPreco)) {
+    return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui ler o preço atual na Loja Integrada.'];
+  }
+  $liBody = produto_li_preco_montar_put($atualPreco, $valores);
   $liUrl = "produto_preco/$liId";
 
   /* dry_run: a ordem de ESCRITA não se aplica (nada escreve) — os três GETs de leitura
      acontecem juntos só pra montar o preview antes→depois. */
   if ($dryRun) {
-    $vinculo = produto_bling_vinculo_buscar($idBling);
+    $vinculo = produto_bling_vinculo_buscar($idBling, $liId);
     if ($vinculo === null || !isset($vinculo['id'])) {
       return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui achar o vínculo da loja no Bling.'];
     }
@@ -235,7 +256,7 @@ function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, 
     $preview = ['li' => ['method' => 'PUT', 'url' => $liUrl, 'body' => $liBody],
                 'bling_vinculo' => ['method' => 'PUT', 'url' => $blingUrl, 'body' => $blingBody],
                 'bling_base' => $base['preview']];
-    return ['status' => 200, 'ok' => true, 'preview' => $preview, 'antes' => ['bling_vinculo' => $vinculo]];
+    return ['status' => 200, 'ok' => true, 'preview' => $preview, 'antes' => ['li' => $atualPreco, 'bling_vinculo' => $vinculo]];
   }
 
   /* Degrau 1 — LI (site). SEMPRE primeiro: nenhuma chamada ao Bling acontece antes
@@ -248,7 +269,7 @@ function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, 
   produto_li_cache_invalidar($liId);
 
   /* Degrau 2 — vínculo da loja no Bling. */
-  $vinculo = produto_bling_vinculo_buscar($idBling);
+  $vinculo = produto_bling_vinculo_buscar($idBling, $liId);
   if ($vinculo === null || !isset($vinculo['id'])) {
     return ['status' => 502, 'ok' => false,
       'erro' => 'Preço gravado na Loja Integrada (site), mas não consegui achar o vínculo da loja no Bling. ' .
