@@ -286,9 +286,13 @@ function bling_pedido_atualizar(int $id, array $mud): array {
   $situacao = _bling_situacao_nome($atual['situacao'] ?? null) ?? '';
   if (_bling_situacao_cancelada($atual['situacao'] ?? null)) return ['status' => 400, 'data' => null, 'erro' => 'Pedido cancelado não pode ser editado.', 'recusado' => true];
   if (!empty($atual['notaFiscal']['id']) && array_diff(array_keys($mud), ['rastreamento', 'observacoes', 'observacoes_internas']))
-    return ['status' => 400, 'data' => null, 'erro' => 'Pedido com nota fiscal: só rastreio e observações podem ser alterados.', 'recusado' => true];
-  if (isset($mud['itens']) && preg_match('/atendid|entregu/i', $situacao))
-    return ['status' => 400, 'data' => null, 'erro' => 'Itens de pedido atendido ou entregue não podem ser editados.', 'recusado' => true];
+    return ['status' => 400, 'data' => null, 'erro' => 'Pedido com nota fiscal emitida: só rastreio e observações podem mudar aqui.', 'recusado' => true];
+  /* Plano 292 (T6, decisão do Loponte 24/09): "Atendido" nasce em toda venda de balcão
+     (Rodada 8) e travar os itens ali fechava o Cadastro pra correção de erro de digitação
+     no mesmo dia — sem nenhuma nota emitida ainda. A trava fica só para quem de fato não
+     pode mais mudar: nota emitida (bloco acima) e Entregue (o pedido já saiu de mão). */
+  if (isset($mud['itens']) && preg_match('/entregu/i', $situacao))
+    return ['status' => 400, 'data' => null, 'erro' => 'Pedido entregue: os itens não podem mais mudar.', 'recusado' => true];
   if (array_key_exists('rastreamento', $mud)) {
     $vol = $atual['transporte']['volumes'][0] ?? null;
     if (!is_array($vol) || trim((string)($vol['servico'] ?? '')) === '')

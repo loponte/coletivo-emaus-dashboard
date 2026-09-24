@@ -259,9 +259,12 @@ function fichaClienteHtml(c) {
       ${c.telefone
         ? `<button type="button" id="cli-ficha-copiar" data-tel="${esc(c.telefone)}" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="copy" class="w-4 h-4"></i> Copiar telefone</button>`
         : ''}
-      ${PODE_ACOES_BLING && Number(c.cliente_id) > 900000000
+      ${!PODE_ACOES_BLING ? '' : Number(c.cliente_id) > 900000000
         ? `<button type="button" id="cli-ficha-editar" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/60 text-slate-200 border border-line hover:border-brand-cyan text-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Editar cadastro</button>`
-        : ''}
+        /* Plano 292 (T6, decisão do Loponte 24/09): antes o botão SUMIA para cliente do
+           site (parecia bug de papel — não era). Agora ele fica visível, DESABILITADO,
+           com o motivo em texto ao lado (não só `title`, que ninguém lê no toque). */
+        : `<span class="inline-flex items-center gap-1.5 flex-wrap"><button type="button" id="cli-ficha-editar" disabled aria-describedby="cli-ficha-editar-motivo" class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg bg-ink-700/40 text-slate-500 border border-line text-sm cursor-not-allowed opacity-60"><i data-lucide="pencil" class="w-4 h-4"></i> Editar cadastro</button><span id="cli-ficha-editar-motivo" class="text-[11px] text-slate-500">Cliente do site: o cadastro vem da Loja Integrada — edite por lá.</span></span>`}
     </div>
     <div id="cli-ficha-contato-status"></div>`;
 }

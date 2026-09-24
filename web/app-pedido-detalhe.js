@@ -281,7 +281,11 @@ function abrirEdicaoPedido(num) {
   const situacao = site ? (copia?.situacao || '') : (d.situacao?.nome || '');
   if (site ? (!copia || /cancelad/i.test(situacao)) : d.situacao?.cancelado) return;
   const temNota = !!(site ? copia.nota : d.nota);
-  const itensSoLeitura = temNota || /atendid|entregu/i.test(situacao);
+  // Plano 292 (T6): "Atendido" NÃO trava mais os itens — só nota emitida e Entregue
+  // (mesma regra de bling_pedido_atualizar, inc/bling_client.php, que também tem de mudar
+  // JUNTO: soLeitura aqui e a trava lá são as duas metades da mesma decisão).
+  const entregue = /entregu/i.test(situacao);
+  const itensSoLeitura = temNota || entregue;
   const travaNota = temNota ? 'disabled' : '';
   const rotuloTravaNota = temNota ? ' <span class="text-[10px]">(travado pela nota)</span>' : '';
   fecharEdicaoPedido();
@@ -305,7 +309,7 @@ function abrirEdicaoPedido(num) {
       <div class="flex items-center justify-between gap-3"><h3 class="text-base font-semibold text-white">Editar pedido ${esc(num)} no Bling</h3>
         <button type="button" id="ped-modal-fechar" class="glass rounded-xl min-h-11 px-4" aria-label="Fechar edição do pedido">Fechar</button></div>
       ${aviso}
-      ${temNota ? '<p class="text-xs text-slate-200" role="note">Pedido com nota fiscal emitida: só rastreio e observações podem ser alterados aqui</p>' : ''}
+      ${temNota ? '<p class="text-xs text-slate-200" role="note">Pedido com nota fiscal emitida: só rastreio e observações podem mudar aqui.</p>' : ''}
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label class="text-xs text-slate-400">Data${rotuloTravaNota}<br>${pedInp('ped-data', (dt.criacao || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
         <label class="text-xs text-slate-400">Data prevista${rotuloTravaNota}<br>${pedInp('ped-prevista', (dt.prevista || '').slice(0, 10), `type="date" ${travaNota}`)}</label>
@@ -320,7 +324,7 @@ function abrirEdicaoPedido(num) {
       <div class="overflow-x-auto"><table id="ped-itens-tabela" class="w-full text-sm"><thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
         <th class="pb-1 pr-2 font-medium">Código</th><th class="pb-1 pr-2 font-medium">Produto</th><th class="pb-1 pr-2 font-medium">Qtd</th><th class="pb-1 pr-2 font-medium">Valor</th><th class="pb-1 font-medium">Desc. %</th><th></th></tr></thead>
         <tbody id="ped-itens-corpo">${itens}</tbody></table></div>
-      ${itensSoLeitura ? (temNota ? '' : '<p class="text-xs text-slate-400">Pedido atendido ou entregue: os itens não podem ser alterados.</p>')
+      ${itensSoLeitura ? (temNota ? '' : '<p class="text-xs text-slate-400">Pedido entregue: os itens não podem mais mudar.</p>')
         : '<div><button type="button" id="ped-add-prod" class="glass rounded-xl min-h-11 px-4 text-xs">+ Adicionar produto</button><div id="ped-prod-area" hidden><label class="block text-xs text-slate-400">Buscar produto<br><input id="ped-prod-busca" class="inp" placeholder="Nome ou código" autocomplete="off"></label><div id="ped-prod-resultados" class="max-h-48 overflow-y-auto"></div></div></div>'}
       <p id="ped-modal-erro" class="text-sm text-brand-red" role="alert"></p>
       <button id="ped-modal-salvar" class="bg-brand-blue text-white min-h-11 rounded-xl px-5 disabled:opacity-50">Salvar no Bling</button>
