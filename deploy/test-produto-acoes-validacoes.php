@@ -123,10 +123,12 @@ $srcMutado = str_replace($original, $mutada, $src);
 $w = sys_get_temp_dir() . '/produto-acoes-mutante-' . getmypid();
 @mkdir($w, 0700, true);
 file_put_contents("$w/produto_acoes.php", $srcMutado);
-// a cópia mutada faz require_once __DIR__.'/loja_client.php' e '/bling_client.php' —
-// precisam existir ao lado dela, senão o require falha antes de chegar na mutação.
+// a cópia mutada faz require_once __DIR__.'/loja_client.php', '/bling_client.php' e
+// (Plano 300) '/clientes_db.php' — precisam existir ao lado dela, senão o require
+// falha antes de chegar na mutação.
 copy(__DIR__ . '/../web/inc/loja_client.php', "$w/loja_client.php");
 copy(__DIR__ . '/../web/inc/bling_client.php', "$w/bling_client.php");
+copy(__DIR__ . '/../web/inc/clientes_db.php', "$w/clientes_db.php");
 $script = "$w/rodar.php";
 file_put_contents($script, '<?php
   require ' . var_export("$w/produto_acoes.php", true) . ';
@@ -162,6 +164,7 @@ $w2 = sys_get_temp_dir() . '/produto-acoes-mutante2-' . getmypid();
 file_put_contents("$w2/produto_acoes.php", $srcMutado2);
 copy(__DIR__ . '/../web/inc/loja_client.php', "$w2/loja_client.php");
 copy(__DIR__ . '/../web/inc/bling_client.php', "$w2/bling_client.php");
+copy(__DIR__ . '/../web/inc/clientes_db.php', "$w2/clientes_db.php");
 $pasta2 = sys_get_temp_dir() . '/produto-uploads-tmp-mutante-' . getmypid();
 @mkdir($pasta2, 0700, true);
 file_put_contents("$pasta2/recem-chegada.jpg", 'x');
