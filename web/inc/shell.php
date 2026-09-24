@@ -77,7 +77,7 @@ function shell_header(array $me, array $o = []): void {
            compacta (Plano 263, theme.css ~192) força height:var(--hdr-h) só nesse breakpoint,
            e min-height ali competiria com o encolhimento proposital pra 64px. -->
       <div class="flex items-center gap-2 sm:gap-3 min-h-16 lg:h-20">
-        <button id="hamburger" class="lg:hidden glass rounded-xl p-2 min-h-11 min-w-11 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
+        <button id="hamburger" class="lg:hidden glass inline-flex items-center justify-center rounded-xl p-2 min-h-11 min-w-11 cursor-pointer text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-blue/40" aria-label="Abrir menu" aria-expanded="false">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
         <?php if ($o['marca_mobile']): ?>

@@ -1359,7 +1359,7 @@ function drawClientesTable(estado) {
      e travar o clique diz a verdade sem piscar. */
   tbl.style.opacity = CLI_LOADING ? '0.45' : '';
   tbl.style.pointerEvents = CLI_LOADING ? 'none' : '';
-  tbl.innerHTML = `<div class="md:hidden">${cards}</div>
+  tbl.innerHTML = `<div class="md:hidden">${cards}</div>${dicaOrdenarHtml(true)}
     <table class="hidden md:table w-full text-sm min-w-[720px]">
     <thead class="cli-thead-ext"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
@@ -2134,9 +2134,9 @@ function drawTrafego() {
     <details id="gtraf-tab-det" ${GA4_TAB_ABERTA ? 'open' : ''} class="card rounded-2xl p-4 mb-3">
       <summary class="cursor-pointer flex items-center gap-2 text-sm font-display font-semibold text-white select-none">
         <i data-lucide="table" class="w-4 h-4 text-brand-blue"></i>Todos os produtos com tráfego
-        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)}${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · a partir de 30 visitas na janela · clique no cabeçalho para ordenar${gtrafPaginas > 1 ? ` · página ${gtrafPage} de ${gtrafPaginas}` : ''}</span>
+        <span class="text-[11px] text-slate-500 font-normal ml-1">${nBR(crossOrd.length)}${GA4_CAT ? ' em ' + esc(nomeDe(GA4_CAT)) : ''} · a partir de 30 visitas na janela${gtrafPaginas > 1 ? ` · página ${gtrafPage} de ${gtrafPaginas}` : ''}</span>
       </summary>
-      <div class="mt-3 overflow-x-auto"><table id="gtraf-tab" class="w-full text-sm min-w-[640px]">
+      <div class="mt-3">${dicaOrdenarHtml()}<div class="overflow-x-auto"><table id="gtraf-tab" class="w-full text-sm min-w-[640px]">
         <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
           <th class="pb-2 pr-3 font-medium"></th>
           ${sortableTh('Produto', 'nome', GA4_SORT)}
@@ -2148,7 +2148,7 @@ function drawTrafego() {
           ${sortableTh('Estoque', 'estoque', GA4_SORT, 'text-right')}
         </tr></thead>
         <tbody>${gtrafPagina.map((r) => `<tr class="border-t border-line/40"><td class="py-1.5 pr-1"><button class="gtraf-exp p-1 rounded hover:bg-ink-700/40 cursor-pointer" data-sku="${esc(r.sku)}" data-pid="${esc(r.produto_id)}" aria-label="Ver estoque por tamanho" aria-expanded="false"><i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 transition-transform"></i></button></td><td class="py-1.5 pr-3"><a href="${LOJA_URL}${esc(r.page)}" target="_blank" rel="noopener noreferrer" class="text-slate-200 hover:text-brand-blue">${esc(r.nome)}</a></td><td class="py-1.5 pr-3 text-right tnum text-slate-300" title="views: ${nBR(r.views)} · usuários: ${nBR(r.usuarios)}">${nBR(r.visitas)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.sold)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.balcao)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-300">${nBR(r.clientes)}</td><td class="py-1.5 pr-3 text-right tnum text-slate-400">${r.conv_rate}</td><td class="py-1.5 pr-3 text-right tnum ${r.estoque <= 0 ? 'text-brand-red' : 'text-slate-400'}">${r.estoque <= 0 ? 'esgotado' : nBR(r.estoque)}</td></tr><tr><td colspan="8" class="gtraf-detail hidden px-3 pb-2"></td></tr>`).join('')}</tbody>
-      </table></div>
+      </table></div></div>
       <div id="gtraf-pager" class="flex flex-wrap items-center gap-1 mt-3">${pagerHtml(gtrafPage, gtrafPaginas, 'gtraf-page')}</div>
     </details>
     <details open class="card rounded-2xl p-4 mt-3">
@@ -2403,7 +2403,7 @@ function drawContato() {
     const drill = aberto ? `<div class="rounded-b-xl border border-t-0 border-brand-blue/40 bg-ink-700/20 px-3 pb-3 pt-1">${pedidosDoClienteHtml(c.cliente_id, CONT_PED_EXPANDED)}</div>` : '';
     return `<div class="mb-2">${card}${drill}</div>`;
   }).join('');
-  el.innerHTML = `<div class="md:hidden">${cards}</div><div class="hidden md:block overflow-x-auto"><table id="cont-table" class="w-full text-sm min-w-[720px]">
+  el.innerHTML = `<div class="md:hidden">${cards}</div>${dicaOrdenarHtml(true)}<div class="hidden md:block overflow-x-auto"><table id="cont-table" class="w-full text-sm min-w-[720px]">
     <thead class="cont-thead-ext"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>
     <tbody>${body}</tbody></table></div>`;
 

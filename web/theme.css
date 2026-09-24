@@ -406,3 +406,40 @@ html.dark .bg-slate-500\/10, html.dark .bg-slate-500\/12, html.dark .bg-slate-50
   }
   #ped-itens-tabela td:nth-child(6) { display: flex; align-items: end; justify-content: end; }
 }
+
+/* ===== Plano 293 — cabeçalho ordenável que PARECE clicável (sortableTh em app-shared.js) =====
+   Três sinais que não dependem só de cor: o ícone ⇅ em toda coluna ordenável, a troca
+   para ↓/↑ na ativa e o sublinhado pontilhado no hover/foco. Tokens --brand-blue/--tx-1
+   já trocam sozinhos entre os temas; só o texto da coluna ativa precisa de uma regra
+   por tema (o `text-white` do resto do app faz o mesmo acima). */
+/* O ícone é ABSOLUTO e mora no respiro que o <th> já tinha (pr-4 = 16px; ícone 12 + 3 de
+   folga): no fluxo, ele somava ~18px à largura mínima de cada coluna e, a 1280, o
+   Clientes quebrava "Sem comprar"/"Total gasto" em duas linhas. Assim a coluna pede só
+   a largura do rótulo, como antes. Coluna à direita (data-lado="esq") leva o ícone à
+   esquerda do rótulo, dentro do respiro da coluna vizinha. */
+.th-sort-btn {
+  display: inline-flex; align-items: center;
+  padding: 0; border: 0; background: none; border-radius: 6px;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit;
+  cursor: pointer; user-select: none; transition: color .15s ease;
+}
+.th-sort-ico {
+  position: absolute; top: 50%; left: calc(100% + 3px); transform: translateY(-50%);
+  width: 12px; height: 12px; opacity: .7; transition: opacity .15s ease;
+}
+.th-sort-btn[data-lado="esq"] .th-sort-ico { left: auto; right: calc(100% + 3px); }
+.th-sort-txt { position: relative; text-decoration: underline dotted transparent; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-color .15s ease; }
+.th-sort-btn:hover, .th-sort-btn:focus-visible { color: rgb(var(--brand-blue)); }
+.th-sort-btn:hover .th-sort-txt, .th-sort-btn:focus-visible .th-sort-txt { text-decoration-color: currentColor; }
+.th-sort-btn:hover .th-sort-ico, .th-sort-btn:focus-visible .th-sort-ico { opacity: 1; }
+.th-sort-btn:focus-visible { outline: 2px solid rgb(var(--brand-blue)); outline-offset: 3px; }
+.th-sort.is-sorted .th-sort-ico { opacity: 1; color: rgb(var(--brand-blue)); }
+html:not(.dark) .th-sort.is-sorted .th-sort-btn { color: #14122b; }
+html.dark .th-sort.is-sorted .th-sort-btn { color: var(--tx-1); }
+.th-sort.is-sorted .th-sort-btn:hover, .th-sort.is-sorted .th-sort-btn:focus-visible { color: rgb(var(--brand-blue)); }
+.dica-ordenar-ico { width: 12px; height: 12px; flex: none; opacity: .8; }
+/* Alvo de toque no mesmo corte do Plano 283 T6 (<1024, sem sidebar). No desktop o
+   cabeçalho não cresce: a densidade de Clientes/Gestão fica como era. */
+@media (max-width: 1023.98px) {
+  .th-sort-btn { min-height: 44px; min-width: 44px; }
+}

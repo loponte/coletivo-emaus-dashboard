@@ -193,11 +193,7 @@ function desenha() {
 
   const linhasOrd = sortRows(linhas, REL_SORT, acessoresDe(cols));
 
-  const cabec = cols.map(([k, rot2, f]) => {
-    const ativo = REL_SORT.key === k;
-    const seta = ativo ? (REL_SORT.dir === -1 ? ' ↓' : ' ↑') : '';
-    return `<th class="pb-2 px-3 font-medium whitespace-nowrap cursor-pointer select-none hover:text-white ${alin(f)}" data-sort="${esc(k)}">${esc(rot2)}${seta}</th>`;
-  }).join('');
+  const cabec = cols.map(([k, rot2, f]) => sortableTh(rot2, k, REL_SORT, `pl-3 whitespace-nowrap ${alin(f)}`)).join('');
   const corpo = linhasOrd.map((r) => `<tr class="border-t border-line">${
     cols.map(([k, , f]) => `<td class="py-2 px-3 whitespace-nowrap ${alin(f)} ${f === 'txt' ? 'text-slate-200' : 'text-slate-300 tnum'}">${fmt(r[k], f)}</td>`).join('')
   }</tr>`).join('');
@@ -213,6 +209,7 @@ function desenha() {
 
   $('rel-corpo').innerHTML = `
     <div class="card rounded-2xl p-4">
+      ${dicaOrdenarHtml()}
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${cabec}</tr></thead>

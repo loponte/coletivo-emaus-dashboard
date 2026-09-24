@@ -313,38 +313,52 @@ function sortRows(rows, state, accessors) {
     return cmp * state.dir;
   });
 }
-// th clicável: label + seta conforme o estado. onclick chama toggleSort + re-render (via bindSort).
+// th clicável: rótulo + ícone de ordenação; o clique chama toggleSort + re-render (via bindSort).
 /* `extra` só existe para quem alinha a COLUNA à direita: sem ele o rótulo fica na
    borda esquerda e o número na direita, e aí o cabeçalho parece pertencer à coluna
    vizinha (era o caso da tabela do Tráfego). Quem alinha tudo à esquerda — as demais
    tabelas — não passa nada e nada muda. */
-/* role="button" + tabindex (Rodada 7, achado 4 da auditoria): um <th> sozinho não é
-   focável — Tab pulava por cima dele e quem navega só por teclado não conseguia
-   ordenar nenhuma tabela do app. O tamanho do alvo de toque (~29.5px, abaixo do
-   padrão de 44px) fica de fora desta correção: aumentar o cabeçalho mudaria a
-   densidade de Clientes/Gestão/Contatos também — decisão registrada, não esquecida. */
+/* Plano 293: o <th> era clicável sem parecer — só a coluna ATIVA tinha seta. Agora toda
+   coluna ordenável traz o ícone ⇅ (lucide arrow-up-down) que vira ↓/↑ na ativa, e o
+   clique mora num <button> dentro do <th>: role="button" no próprio <th> apagava o papel
+   de cabeçalho e, com ele, o aria-sort (só vale em columnheader). O alvo de 44px no
+   celular e o hover/foco estão em theme.css (.th-sort-*). Coluna alinhada à direita leva
+   o ícone à ESQUERDA do rótulo (data-lado), para o texto seguir rente aos números. */
+const ICONE_ORDEM = {
+  neutro: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+  desc: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  asc: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+};
+const svgOrdem = (estado, classe) => `<svg class="${classe}" data-ordem="${estado}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONE_ORDEM[estado]}</svg>`;
 function sortableTh(label, key, state, extra) {
   const active = state.key === key;
-  const arrow = active ? (state.dir === -1 ? ' ↓' : ' ↑') : '';
-  return `<th class="pb-2 pr-4 font-medium cursor-pointer select-none hover:text-white ${extra || ''}" data-sort="${key}" role="button" tabindex="0" aria-label="Ordenar por ${esc(label)}">${esc(label)}${arrow}</th>`;
+  const estado = active ? (state.dir === -1 ? 'desc' : 'asc') : 'neutro';
+  const aria = active ? ` aria-sort="${state.dir === -1 ? 'descending' : 'ascending'}"` : '';
+  const ico = svgOrdem(estado, 'th-sort-ico');
+  const txt = `<span class="th-sort-txt">${esc(label)}${ico}</span>`;   // ícone ancorado no rótulo, não no botão de 44px
+  const lado = /(^|\s)text-right(\s|$)/.test(extra || '') ? ' data-lado="esq"' : '';
+  return `<th class="th-sort${active ? ' is-sorted' : ''} pb-2 pr-4 font-medium ${extra || ''}" data-sort="${esc(key)}"${aria}><button type="button" class="th-sort-btn"${lado}>${txt}</button></th>`;
 }
 function bindSort(container, state, onChange) {
   if (!container) return;
-  const alterna = (th) => {
-    const k = th.dataset.sort;
-    if (state.key !== k) { state.key = k; state.dir = -1; }        // 1º clique: decrescente
-    else if (state.dir === -1) state.dir = 1;                       // 2º: crescente
-    else { state.key = null; state.dir = -1; }                      // 3º: limpa
-    onChange();
-  };
   container.querySelectorAll('th[data-sort]').forEach((th) => {
-    th.addEventListener('click', () => alterna(th));
-    th.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();   // Espaço não pode rolar a página quando o foco está no th
-      alterna(th);
+    /* Enter/Espaço chegam aqui como click do <button> — não há keydown próprio (seria 2×).
+       stopPropagation: o <th> mora dentro de áreas com clique delegado (linha do cliente
+       que abre/fecha, drawers); ordenar não pode disparar o clique de fora. */
+    th.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const k = th.dataset.sort;
+      if (state.key !== k) { state.key = k; state.dir = -1; }        // 1º clique: decrescente
+      else if (state.dir === -1) state.dir = 1;                       // 2º: crescente
+      else { state.key = null; state.dir = -1; }                      // 3º: limpa
+      onChange();
     });
   });
+}
+/* Dica única acima de toda tabela ordenável (Plano 293). `soDesktop`: a tabela só existe
+   do md para cima (no celular a lista vira cartão sem cabeçalho) — a dica some junto. */
+function dicaOrdenarHtml(soDesktop = false) {
+  return `<p class="dica-ordenar ${soDesktop ? 'hidden md:flex' : 'flex'} items-center gap-1.5 text-[11px] text-slate-500 mb-1.5">${svgOrdem('neutro', 'dica-ordenar-ico')}Toque ou clique no nome da coluna para ordenar</p>`;
 }
 
 /* Paginação numerada — ‹ 1 … 5 6 7 … 20 › (plano 228).
