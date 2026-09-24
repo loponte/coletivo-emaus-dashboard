@@ -22,7 +22,12 @@ let PE_SALVANDO = false;
 let PE_RETORNO = null;
 let PE_REABRIR = null;   // função que fecha+reabre a linha do produto na listagem
 let PE_INICIAL = null;   // {nome, ativo} capturado ao carregar/recarregar o corpo — baseline do diff
-let PE_ABA_PRECO = 'todos';   // 'todos' | 'tamanho'
+/* Plano 298 (incidente de 24/09) — o padrão ERA 'todos'. O Loponte digitou ali achando
+   que era o campo do PP (a aba "Todos os tamanhos" nasce com placeholder "—", igual a
+   um campo vazio de verdade) e mudou o preço dos 5 tamanhos da FREEDOM de uma vez. Com
+   'tamanho' como padrão, TODO campo já mostra o preço ATUAL daquele tamanho — não tem
+   "—" pra confundir com "campo vazio, digite aqui". */
+let PE_ABA_PRECO = 'tamanho';   // 'todos' | 'tamanho' — Plano 298: padrão mudou de 'todos'
 
 function produtoEditarBtnHtml() {
   if (!window.__EDICAO_PRODUTO) return '';
@@ -82,7 +87,7 @@ function abrirEdicaoProduto(row, vars, estoqueBling, reabrir) {
   fecharEdicaoProduto();
   PE_REABRIR = reabrir || null;
   PE_RETORNO = document.activeElement;
-  PE_ABA_PRECO = 'todos';
+  PE_ABA_PRECO = 'tamanho';   // Plano 298: abre em "Por tamanho" (era 'todos' — ver o comentário na declaração)
   const box = document.createElement('div');
   box.id = 'produto-modal'; box.className = 'fixed inset-0 z-[60] grid place-items-center px-3 py-4 sm:px-4 sm:py-6';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', `Editar produto ${row.nome}`);
@@ -148,12 +153,21 @@ async function peCarregarCorpo(row, vars, estoqueBling) {
   const box = $('produto-modal'); if (!box) return;   // fechado enquanto carregava
   if (!pai) { $('pe-corpo').innerHTML = '<p class="text-sm text-brand-red py-2">Não consegui ler o produto na Loja Integrada agora.</p>'; return; }
   PE_INICIAL = { nome: pai.nome || row.nome || '', ativo: !!pai.ativo };
+  // Plano 298 (item d) — formato Bling + componente por SKU, pra travar o campo de
+  // estoque das variações com COMPOSIÇÃO (o estoque delas é o da camiseta lisa).
+  const skus = vars.map((v) => v.sku).filter(Boolean);
+  const origemPorSku = skus.length
+    ? await fetch('api/produto_estoque_origem.php?codigos=' + encodeURIComponent(skus.join(',')), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.origem : {})).catch(() => ({}))
+    : {};
+  const box2 = $('produto-modal'); if (!box2) return;   // fechado enquanto carregava a origem
   $('pe-corpo').innerHTML = peZona('catalogo', 'Catálogo', 'vai para o site (Loja Integrada)',
       peSecaoNomeAtivo(pai) + peSecaoPrecosAbas(vars))
-    + peZona('estoque', 'Estoque', 'vai para o Bling · chega ao site em alguns minutos', peSecaoEstoque(vars, estoqueBling))
+    + peZona('estoque', 'Estoque', 'vai para o Bling · chega ao site em alguns minutos', peSecaoEstoque(vars, estoqueBling, origemPorSku))
     + peSecaoFotos(row, pai);
   peLigarPrecosAbas();
   peLigarFotos(row, pai);
+  peLigarAtalhosComponente();
   peMarcarAlterados();
   const foco = $('pe-nome'); if (foco) foco.focus();
 }
@@ -176,7 +190,13 @@ function peMarcarAlterados() {
     });
     marca(linha, mudou);
   });
-  const todos = ['pe-todos-cheio', 'pe-todos-promo'].some((id) => $(id) && $(id).value.trim() !== '');
+  // Plano 298 — a aba "todos" agora pode vir PRÉ-PREENCHIDA (preços iguais entre
+  // tamanhos): "tem valor" não é mais "mudou" — compara contra data-pe-atual, igual
+  // aos outros campos, senão o campo pré-preenchido nasceria marcado como alterado.
+  const todos = ['pe-todos-cheio', 'pe-todos-promo'].some((id) => {
+    const el = $(id); if (!el) return false;
+    return el.value.trim() !== (el.dataset.peAtual || '');
+  });
   marca(corpo.querySelector('[data-pe-aba-painel="todos"]'), todos);
   const n = corpo.querySelectorAll('[data-pe-alterado]').length;
   const cont = $('pe-contador');
@@ -223,16 +243,34 @@ function peSecaoPrecosAbas(vars) {
     <p class="text-[11px] text-slate-500 mt-2">Muda os três preços juntos: o do site (Loja Integrada), o da loja no Bling e o de balcão da loja física.</p>
   </div>`;
 }
+/* Plano 298 — a aba "Todos os tamanhos" pré-preenche com o preço atual QUANDO todos os
+   tamanhos concordam (mesmo cheio/promocional); se DIVERGEM, o campo fica vazio de
+   propósito (não dá pra "pré-preencher" um valor que não existe), mas com um AVISO
+   explícito — nunca só "—" solto, que foi o que pareceu "campo vazio, digite aqui" no
+   incidente. data-pe-atual acompanha o valor pré-preenchido: se o operador não tocar
+   no campo, o diff (peLerMudancas) não manda preco nenhum — só o dígito de verdade
+   conta como mudança. */
 function peAbaTodosHtml(vars) {
-  const n = (vars || []).filter((v) => v.sku).length;
+  const comSku = (vars || []).filter((v) => v.sku);
+  const n = comSku.length;
+  const cheios = comSku.map((v) => (v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : null));
+  const promos = comSku.map((v) => (v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : ''));
+  const cheioIgual = n > 0 && cheios.every((c) => c === cheios[0]) ? (cheios[0] || '') : null;
+  const promoIgual = n > 0 && promos.every((p) => p === promos[0]) ? promos[0] : '';
+  const divergem = cheioIgual === null;
+  const placeholderCheio = divergem ? 'preços diferentes entre tamanhos' : '—';
+  const aviso = divergem
+    ? `<p class="text-[11px] text-brand-amber mt-1.5" role="note">Os ${n} tamanhos têm preços cheios DIFERENTES entre si — o campo fica vazio de propósito. Só preencha se quiser IGUALAR todos a um valor só.</p>`
+    : '';
   return `<div class="pe-aba-todos rounded-xl">
     <div class="grid grid-cols-2 gap-2">
       <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Cheio (R$)</span>
-        <input id="pe-todos-cheio" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+        <input id="pe-todos-cheio" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="${esc(placeholderCheio)}" data-pe-atual="${cheioIgual || ''}" value="${cheioIgual || ''}"></label>
       <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Promocional (R$)</span>
-        <input id="pe-todos-promo" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+        <input id="pe-todos-promo" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—" data-pe-atual="${promoIgual}" value="${promoIgual}"></label>
     </div>
-    <p class="text-[11px] text-slate-500 mt-1.5">Vale para ${n ? `os ${n} tamanhos` : 'todos os tamanhos'} de uma vez. Em branco, nada muda.</p>
+    ${aviso}
+    <p class="text-[11px] text-slate-500 mt-1.5">Vale para ${n ? `os ${n} tamanhos` : 'todos os tamanhos'} de uma vez. Sem mudar o valor, nada muda.</p>
   </div>`;
 }
 function peAbaPorTamanhoHtml(vars) {
@@ -286,13 +324,28 @@ function peEstoqueAtualNumero(v, estoqueBling) {
   if (e && e.fisico != null) return Number(e.fisico);
   return v._qtd != null ? Number(v._qtd) : null;
 }
-function peSecaoEstoque(vars, estoqueBling) {
+function peSecaoEstoque(vars, estoqueBling, origemPorSku) {
   /* FrontEnd 297 — uma linha por tamanho (crachá · SKU | campo com o físico atual), inclusive
-     no telefone; quando o número muda, a linha ganha data-pe-alterado (borda e "era N"). */
+     no telefone; quando o número muda, a linha ganha data-pe-alterado (borda e "era N").
+     Plano 298 (item d) — variação com COMPOSIÇÃO (formato 'E', origemPorSku[sku] truthy):
+     campo SÓ LEITURA — o estoque virtual dela É o da camiseta lisa componente, editar
+     aqui seria mentira. Mostra um aviso + atalho que abre a ficha da lisa. */
   const COLS = 'grid-cols-[minmax(0,1fr)_6.5rem] sm:grid-cols-[minmax(0,1fr)_8rem]';
   const linhas = vars.map((v, i) => {
     const atual = peEstoqueAtualNumero(v, estoqueBling);
     const atualTxt = atual != null ? String(atual) : '';
+    const origem = (origemPorSku && v.sku) ? origemPorSku[v.sku] : null;
+    if (origem && origem.formato === 'E') {
+      const c = origem.componente;
+      const nomeComp = c ? (c.nome || c.codigo) : 'outro produto';
+      return `<div class="pe-linha border-t border-line/60 py-2" data-pe-estoque-bloqueado data-pe-sku="${esc(v.sku || '')}">
+        <div class="grid ${COLS} gap-x-3 items-center">
+          <div class="flex items-center gap-2 min-w-0">${peTamHtml(v)}</div>
+          <input class="inp tnum text-right opacity-60" type="text" disabled aria-label="Estoque físico ${esc(sizeLabel(v))} (só leitura — vem do componente)" value="${atualTxt}" placeholder="${atual == null ? '—' : ''}">
+        </div>
+        <p class="text-[11px] text-brand-amber mt-1">O estoque desta estampa vem da camiseta lisa ${esc(nomeComp)} — ajuste lá.${c ? ` <button type="button" data-pe-abrir-componente="${esc(c.codigo)}" class="text-brand-cyan hover:underline">Abrir ficha →</button>` : ''}</p>
+      </div>`;
+    }
     return `<div class="pe-linha border-t border-line/60 py-2" data-pe-bloco data-pe-estoque-i="${i}" data-pe-sku="${esc(v.sku || '')}">
       <div class="grid ${COLS} gap-x-3 items-center">
         <div class="flex items-center gap-2 min-w-0">${peTamHtml(v)}</div>
@@ -338,6 +391,24 @@ function peSecaoFotos(row, pai) {
     </div>
   </div>`);
 }
+/* Plano 298 (item d) — "Abrir ficha →" de uma variação com COMPOSIÇÃO: fecha o modal
+   (não faz sentido editar estoque de uma estampa com a ficha da lisa aberta atrás) e
+   reaproveita a busca da própria página Produtos (app-gestao.js: #prod-busca dispara
+   buscarBlingEspelho() no 'input') — sem rota nova, sem duplicar lógica de busca. */
+function peLigarAtalhosComponente() {
+  document.querySelectorAll('[data-pe-abrir-componente]').forEach((b) => {
+    b.onclick = () => {
+      const codigo = b.dataset.peAbrirComponente;
+      fecharEdicaoProduto();
+      const busca = document.getElementById('prod-busca');
+      if (!busca) return;
+      busca.value = codigo;
+      busca.dispatchEvent(new Event('input', { bubbles: true }));
+      busca.focus();
+    };
+  });
+}
+
 function peLigarFotos(row, pai) {
   const arq = $('pe-img-arquivo'), arqNome = $('pe-img-arquivo-nome');
   if (arq && arqNome) arq.addEventListener('change', () => { const f = arq.files[0]; arqNome.textContent = f ? f.name : 'jpg, png ou webp · até 5 MB'; });
@@ -471,20 +542,24 @@ function peResumoMudancas(mudancas, vars) {
   return linhas.join(' · ');
 }
 
-/** O preço é a única ação de 3 degraus (LI → vínculo do Bling → balcão) — um item de
-    preço com ok=false pode MESMO ASSIM ter gravado 1 ou 2 dos 3 antes de falhar
-    (produto_lote_gravado_preco() no backend já devolve isso em `gravado`). Ignorar
-    esse campo faz a tela dizer "não foi gravada" quando o SITE JÁ MUDOU — o operador
-    não teria como saber que site e Bling ficaram com preços diferentes. Devolve o
-    texto certo pra cada combinação; item que nunca chegou a gravar nada (`gravado`
-    ausente/null — SKU sem vínculo, LI fora do ar) continua como falha comum. */
+/** O preço tem 3 degraus (Plano 298: balcão do Bling → site (LI) → loja/vínculo do
+    Bling, balcão SEMPRE primeiro e tudo-ou-nada) — um item com ok=false pode MESMO
+    ASSIM ter deixado algo diferente (produto_lote_gravado_preco() no backend já
+    devolve isso em `gravado`). Ignorar esse campo faz a tela dizer "não foi gravada"
+    quando na verdade ALGO mudou — o operador não saberia. Devolve o texto certo pra
+    cada combinação; item que nunca chegou a gravar nada (`gravado` ausente/null — SKU
+    sem vínculo, LI fora do ar, OU o balcão foi desfeito com sucesso) continua como
+    falha comum. */
 function peMsgFalhaPreco(it) {
   const erro = it.erro || 'falhou';
   if (it.gravado === 'li') {
-    return `mudou só no site; o Bling recusou (${erro}): site e Bling estão com preços diferentes, salve de novo para igualar`;
+    return `mudou só no site; o balcão do Bling foi desfeito com sucesso (${erro}): site e Bling estão com preços diferentes, salve de novo para igualar`;
   }
-  if (it.gravado === 'li+vinculo') {
-    return `mudou no site e na loja do Bling, faltou o balcão (${erro})`;
+  if (it.gravado === 'balcao') {
+    return `mudou SÓ o balcão do Bling e o desfazer FALHOU — confira e corrija manualmente no Bling (${erro})`;
+  }
+  if (it.gravado === 'balcao+li') {
+    return `mudou o balcão e o site, mas o desfazer do balcão FALHOU e a loja recusou — confira e corrija manualmente (${erro})`;
   }
   return erro;
 }
@@ -498,7 +573,7 @@ function peMostrarResultadoParcial(itens) {
   /* Falha PARCIAL (preço que gravou 1-2 dos 3 degraus antes de recusar) é diferente
      de falha TOTAL (nada gravou) — o título e a cor não podem tratar as duas igual;
      "não foi gravada" numa que já mudou o site seria uma mensagem falsa. */
-  const ehParcial = (it) => !it.ok && it.tipo === 'preco' && (it.gravado === 'li' || it.gravado === 'li+vinculo');
+  const ehParcial = (it) => !it.ok && it.tipo === 'preco' && !!it.gravado;
   const falhouTotal = itens.filter((it) => !it.ok && !ehParcial(it));
   const falhouParcial = itens.filter((it) => ehParcial(it));
   const gravou = itens.filter((it) => it.ok);
@@ -540,12 +615,29 @@ async function peRecarregarValoresAtuais(row, vars) {
   await peCarregarCorpo(row, vars, estoqueBling);
 }
 
+/* Plano 298 (incidente de 24/09) — a aba "Todos os tamanhos" pode mudar N variações
+   de um só golpe; a confirmação tem de GRITAR isso antes de qualquer POST, não
+   misturar no meio da lista igual a uma troca de um tamanho só. Com N=1 (o caso comum,
+   aba "Por tamanho"), fica exatamente como antes. */
+function peAvisoVariosTamanhos(mudancas, vars) {
+  const n = (mudancas.precos || []).length;
+  if (n <= 1) return null;
+  const tamanhos = mudancas.precos.map((p) => sizeLabel(vars.find((v) => v.sku === p.sku) || { sku: p.sku })).join(', ');
+  return { n, texto: `ATENÇÃO: isto muda o preço de ${n} tamanhos (${tamanhos}) de uma vez. `, rotulo: `Mudar ${n} tamanhos` };
+}
+
 async function peSalvarTudo(row, vars) {
   peErro('');
   const mudancas = peLerMudancas(vars);
   if (!peTemMudancas(mudancas)) { peErro('Nada foi alterado.'); return; }
   const resumo = peResumoMudancas(mudancas, vars);
-  const ok = await confirmarAcao({ titulo: 'Salvar tudo', texto: resumo, continuar: 'Salvar tudo' });
+  const aviso = peAvisoVariosTamanhos(mudancas, vars);
+  const ok = await confirmarAcao({
+    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',
+    texto: (aviso ? aviso.texto : '') + resumo,
+    continuar: aviso ? aviso.rotulo : 'Salvar tudo',
+    perigo: !!aviso,
+  });
   if (!ok) return;
   peTravar(true);
   try {

@@ -60,17 +60,22 @@ const PAI = { id: 501, nome: 'Camiseta Emaús G', ativo: true, imagens: [] };
 
 /** Monta um contexto vm com jsdom + mocks configuráveis, roda a fonte REAL (ou
     mutada, via `fonte`) e devolve o contexto + os registros dos mocks. */
-function montar({ fonte = srcPe, edicaoProduto = true, confirmar = true, loteResposta = null } = {}) {
+function montar({ fonte = srcPe, edicaoProduto = true, confirmar = true, loteResposta = null, origemResposta = {} } = {}) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
   const win = dom.window;
   const confirmarChamadas = [];
   const fetchChamadas = [];
   const lojaProxyChamadas = [];
   const ctx = {
-    console, window: win, document: win.document,
+    console, window: win, document: win.document, Event: win.Event,
     confirmarAcao: (opts) => { confirmarChamadas.push(opts); return Promise.resolve(typeof confirmar === 'function' ? confirmar(opts) : confirmar); },
     lojaProxy: async (path) => { lojaProxyChamadas.push(path); return { data: PAI }; },
     fetch: async (url, opts) => {
+      // Plano 298 (item d) — peCarregarCorpo() sempre consulta a origem do estoque
+      // (formato/componente) pra cada variação; é um GET de leitura à parte, alheio
+      // ao que estes testes de fluxo do "Salvar tudo" verificam — não entra na
+      // contagem de fetchChamadas (senão "0 fetch"/"1 fetch" quebrariam à toa).
+      if (url.startsWith('api/produto_estoque_origem.php')) return { ok: true, status: 200, json: async () => ({ ok: true, origem: origemResposta }) };
       fetchChamadas.push({ url, opts, body: opts && opts.body ? JSON.parse(opts.body) : null });
       if (url.startsWith('api/produto_acoes.php') && loteResposta) return loteResposta(url, opts);
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
@@ -91,8 +96,8 @@ console.log('1. botão "Editar produto" só existe com __EDICAO_PRODUTO=true');
   check('com a flag: botão existe', /data-produto-editar/.test(montar({ edicaoProduto: true }).ctx.produtoEditarBtnHtml()), true);
 }
 
-async function abrirModal({ confirmar = true, loteResposta = null, fonte = srcPe, vars = varsPadrao() } = {}) {
-  const m = montar({ confirmar, loteResposta, fonte });
+async function abrirModal({ confirmar = true, loteResposta = null, fonte = srcPe, vars = varsPadrao(), origemResposta = {} } = {}) {
+  const m = montar({ confirmar, loteResposta, fonte, origemResposta });
   let reabrirChamado = 0;
   m.ctx.abrirEdicaoProduto(ROW, vars, null, () => { reabrirChamado++; });
   await flush();
@@ -148,6 +153,7 @@ console.log('3. confirmarAcao ANTES do fetch; cancelar barra o fetch por complet
 console.log('4. aba "Todos os tamanhos": um preço pra TODAS as variações com sku');
 {
   const m = await abrirModal({ confirmar: true });
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();   // Plano 298: padrão agora é "tamanho"
   m.win.document.getElementById('pe-todos-cheio').value = '99.90';
   m.win.document.getElementById('pe-todos-promo').value = '89.90';
   m.win.document.getElementById('pe-salvar-tudo').click();
@@ -245,11 +251,24 @@ console.log('8. falha parcial de preço: a mensagem conta o que JÁ mudou (grava
   check('gravado=li: NÃO usa o genérico "— falhou" pra este item', /Preço M<\/b> — <span[^>]*>falhou/.test(html), false);
 }
 {
+  // Plano 298: balcão SEMPRE primeiro — se ele gravou e o desfazer FALHOU depois de
+  // site+loja recusarem, o item fica com balcão E site diferentes (o pior caso).
   const m = await abrirModal({ confirmar: true });
-  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'G', ok: false, erro: 'O balcão recusou.', gravado: 'li+vinculo' }]);
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'G', ok: false, erro: 'O Bling recusou o vínculo.', gravado: 'balcao+li' }]);
   const html = m.win.document.getElementById('pe-lote-resultado').innerHTML;
-  check('gravado=li+vinculo: diz que mudou no site E na loja do Bling', /mudou no site e na loja do Bling/.test(html), true);
-  check('gravado=li+vinculo: diz que faltou o balcão', /faltou o balcão/.test(html), true);
+  check('gravado=balcao+li: diz que o balcão e o site mudaram', /mudou o balcão e o site/.test(html), true);
+  check('gravado=balcao+li: diz que o desfazer FALHOU', /desfazer do balcão FALHOU/.test(html), true);
+}
+{
+  // Plano 298: só o balcão ficou diferente (site nem chegou a ser tentado — o balcão
+  // gravou, mas o desfazer falhou antes mesmo de tentar o site... não, este caso é
+  // hipotético de defesa: o backend real só chega em 'balcao' quando o SITE falha e
+  // o desfazer também falha. Testa que a mensagem nomeia o risco mesmo assim.
+  const m = await abrirModal({ confirmar: true });
+  m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'P', ok: false, erro: 'A Loja Integrada recusou.', gravado: 'balcao' }]);
+  const html = m.win.document.getElementById('pe-lote-resultado').innerHTML;
+  check('gravado=balcao: diz que SÓ o balcão mudou', /mudou SÓ o balcão/.test(html), true);
+  check('gravado=balcao: diz que o desfazer FALHOU', /desfazer FALHOU/.test(html), true);
 }
 console.log('9. título distingue "parcial" (já mudou algo) de "não foi gravada" (nada mudou)');
 {
@@ -265,6 +284,114 @@ console.log('9. título distingue "parcial" (já mudou algo) de "não foi gravad
   m.ctx.peMostrarResultadoParcial([{ tipo: 'preco', alvo: 'GG', ok: false, erro: 'SKU não encontrado no Bling.' }]);
   const titulo = m.win.document.querySelector('#pe-lote-resultado p').textContent;
   check('sem gravado: continua "não foi gravada" (falha TOTAL de verdade)', /não foi gravada/.test(titulo), true);
+}
+
+// ---------- 10/11/12. Plano 298 (incidente de 24/09): aba padrão, pré-preenchimento e
+// aviso de "muda N tamanhos" — o Loponte digitou no campo vazio "—" da aba "Todos os
+// tamanhos" (que era o padrão) achando que era o PP, e mudou 5 tamanhos de uma vez. ----------
+console.log('10. aba padrão é "Por tamanho", com CADA campo pré-preenchido com o preço atual (nunca "—")');
+{
+  const m = await abrirModal({ confirmar: true });
+  const tabTamanho = m.win.document.querySelector('[data-pe-preco-aba="tamanho"]');
+  check('aba "Por tamanho" nasce SELECIONADA', tabTamanho.getAttribute('aria-selected'), 'true');
+  check('o painel "Por tamanho" nasce VISÍVEL (sem hidden)', m.win.document.querySelector('[data-pe-aba-painel="tamanho"]').hidden, false);
+  check('o painel "Todos os tamanhos" nasce ESCONDIDO', m.win.document.querySelector('[data-pe-aba-painel="todos"]').hidden, true);
+  const cheioG = m.win.document.querySelector('[data-pe-preco-i="0"] [data-pe-cheio]');
+  check('campo do tamanho G já vem com o preço ATUAL (79.90), nunca vazio/"—"', cheioG.value, '79.90');
+}
+console.log('11. aba "Todos os tamanhos": pré-preenche quando os tamanhos CONCORDAM; avisa (sem "—") quando DIVERGEM');
+{
+  // varsPadrao() tem G=79.9 e M=69.9 — DIVERGEM de propósito.
+  const m = await abrirModal({ confirmar: true });
+  const cheioTodos = m.win.document.getElementById('pe-todos-cheio');
+  check('preços DIVERGENTES: campo "todos" fica VAZIO (não pré-preenche um valor que não existe)', cheioTodos.value, '');
+  check('preços DIVERGENTES: NÃO usa "—" como placeholder (é isso que confundiu no incidente)', cheioTodos.placeholder, 'preços diferentes entre tamanhos');
+  const painelTodos = m.win.document.querySelector('[data-pe-aba-painel="todos"]').innerHTML;
+  check('preços DIVERGENTES: aviso explícito aparece no painel', /DIFERENTES entre si/.test(painelTodos), true);
+}
+{
+  const varsIguais = [
+    { id: 6001, sku: 'CAM-IGUAL-P', nome: 'Tamanho:P', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 3 },
+    { id: 6002, sku: 'CAM-IGUAL-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 4 },
+  ];
+  const m = await abrirModal({ confirmar: true, vars: varsIguais });
+  const cheioTodos = m.win.document.getElementById('pe-todos-cheio');
+  check('preços IGUAIS entre tamanhos: aba "todos" vem PRÉ-PREENCHIDA com o valor', cheioTodos.value, '59.90');
+  // sem tocar no campo pré-preenchido, "Salvar tudo" não pode mandar nada (é o MESMO valor).
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  check('pré-preenchido sem editar: NÃO conta como mudança (peTemMudancas)', m.win.document.getElementById('pe-modal-erro').textContent, 'Nada foi alterado.');
+}
+console.log('12. confirmação GRITA quando muda MAIS DE 1 tamanho; com 1 tamanho, fica normal');
+{
+  const varsIguais = [
+    { id: 6001, sku: 'CAM-IGUAL-P', nome: 'Tamanho:P', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 3 },
+    { id: 6002, sku: 'CAM-IGUAL-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 4 },
+  ];
+  const m = await abrirModal({ confirmar: true, vars: varsIguais });
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();
+  m.win.document.getElementById('pe-todos-cheio').value = '65.00';   // muda os 2 tamanhos de uma vez
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const conf = m.confirmarChamadas[0];
+  check('N>1: título/rótulo avisa quantos tamanhos', conf.continuar, 'Mudar 2 tamanhos');
+  check('N>1: texto nomeia os tamanhos', /muda o preço de 2 tamanhos \(P, M\)/.test(conf.texto), true);
+  check('N>1: confirmarAcao marcado como perigo (botão vermelho)', conf.perigo, true);
+}
+{
+  const m = await abrirModal({ confirmar: true });   // varsPadrao diverge — só edita 1 tamanho, "por tamanho"
+  m.win.document.querySelector('[data-pe-preco-i="0"] [data-pe-cheio]').value = '85.00';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const conf = m.confirmarChamadas[0];
+  check('N=1: continua "Salvar tudo" (sem grito)', conf.continuar, 'Salvar tudo');
+  check('N=1: sem o aviso de vários tamanhos no texto', /muda o preço de/.test(conf.texto), false);
+}
+
+// ---------- 13. estoque de variação com COMPOSIÇÃO (item d): campo só leitura + atalho ----------
+console.log('13. variação com COMPOSIÇÃO (formato \'E\'): estoque só leitura, aviso e atalho pra ficha da lisa');
+{
+  const varsComposicao = () => [
+    { id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 },
+    { id: 7002, sku: 'CAM-COMPOSTO-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 7 },
+  ];
+  const origemResposta = {
+    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
+  };
+  const m = await abrirModal({ confirmar: true, vars: varsComposicao(), origemResposta });
+  const linhaBloqueada = m.win.document.querySelector('[data-pe-estoque-bloqueado][data-pe-sku="CAM-COMPOSTO-G"]');
+  check('variação \'E\': a linha vem marcada como bloqueada', !!linhaBloqueada, true);
+  check('variação \'E\': o campo de estoque vem DESABILITADO', linhaBloqueada && linhaBloqueada.querySelector('input').disabled, true);
+  check('variação \'E\': o aviso cita o nome da camiseta lisa', /Camiseta Lisa Branca PP/.test(linhaBloqueada ? linhaBloqueada.textContent : ''), true);
+  const atalho = linhaBloqueada ? linhaBloqueada.querySelector('[data-pe-abrir-componente]') : null;
+  check('variação \'E\': o atalho aponta pro código do componente', atalho && atalho.dataset.peAbrirComponente, 'COD2022-pp');
+  check('variação \'S\' (sem origem \'E\'): continua editável, sem bloqueio', !!m.win.document.querySelector('[data-pe-estoque-bloqueado][data-pe-sku="CAM-COMPOSTO-M"]'), false);
+  check('variação \'S\': tem o campo normal data-pe-estoque-i', !!m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-M"]'), true);
+
+  // "Salvar tudo": a linha bloqueada nunca entra no diff (nem que o disabled seja burlado)
+  const inpBloqueado = linhaBloqueada.querySelector('input');
+  inpBloqueado.value = '999';   // mesmo forçando o valor, a linha não tem data-pe-estoque-i
+  m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-M"] [data-pe-balanco]').value = '9';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const body = bodyDoLote(m);
+  check('diff do lote: só o item editável (M) entra, o bloqueado (G) fica de fora', body.mudancas.estoques.map((e) => e.sku), ['CAM-COMPOSTO-M']);
+}
+{
+  // atalho: fecha o modal e dispara a busca da página Produtos pelo código do componente
+  const origemResposta = {
+    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
+  };
+  const m = await abrirModal({ confirmar: true, vars: [{ id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 }], origemResposta });
+  const busca = m.win.document.createElement('input');
+  busca.id = 'prod-busca';
+  m.win.document.body.appendChild(busca);
+  let inputDisparado = null;
+  busca.addEventListener('input', () => { inputDisparado = busca.value; });
+  m.win.document.querySelector('[data-pe-abrir-componente]').click();
+  check('atalho: modal fecha', !!m.win.document.getElementById('produto-modal'), false);
+  check('atalho: #prod-busca recebe o código do componente e dispara "input"', inputDisparado, 'COD2022-pp');
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
@@ -287,7 +414,7 @@ console.log('\nMutação: tirar a checagem de "nada mudou" — POST sai mesmo se
 console.log('\nMutação: tirar o confirmarAcao de peSalvarTudo — POST sai sem confirmar');
 {
   const mutada = srcPe.replace(
-    "  const resumo = peResumoMudancas(mudancas, vars);\n  const ok = await confirmarAcao({ titulo: 'Salvar tudo', texto: resumo, continuar: 'Salvar tudo' });\n  if (!ok) return;\n",
+    "  const resumo = peResumoMudancas(mudancas, vars);\n  const aviso = peAvisoVariosTamanhos(mudancas, vars);\n  const ok = await confirmarAcao({\n    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',\n    texto: (aviso ? aviso.texto : '') + resumo,\n    continuar: aviso ? aviso.rotulo : 'Salvar tudo',\n    perigo: !!aviso,\n  });\n  if (!ok) return;\n",
     '  /* MUTAÇÃO: sem confirmarAcao */\n'
   );
   assert.notEqual(mutada, srcPe, 'mutação: não consegui tirar o confirmarAcao de peSalvarTudo (o código mudou de forma?)');
@@ -301,7 +428,7 @@ console.log('\nMutação: tirar o confirmarAcao de peSalvarTudo — POST sai sem
 console.log('\nMutação: ignorar `gravado` no resultado parcial — volta a dizer "não foi gravada" pro item que já mudou o site');
 {
   const mutada = srcPe.replace(
-    "const ehParcial = (it) => !it.ok && it.tipo === 'preco' && (it.gravado === 'li' || it.gravado === 'li+vinculo');",
+    "const ehParcial = (it) => !it.ok && it.tipo === 'preco' && !!it.gravado;",
     'const ehParcial = (it) => false;   /* MUTAÇÃO: ignora o campo `gravado` */'
   );
   assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar ehParcial() (o código mudou de forma?)');
@@ -326,6 +453,60 @@ console.log('\nMutação: tirar o "antes" do resumo de estoque — a confirmaç�
   m.win.document.getElementById('pe-salvar-tudo').click();
   await flush();
   check('mutação: SEM o "antes", a confirmação some (o teste real pegaria)', m.confirmarChamadas[0].texto.includes('Estoque G: 10 → 15 un'), false);
+}
+
+console.log('\nMutação (Plano 298): aba padrão volta a ser "todos" — o defeito do incidente de 24/09');
+{
+  const mutada = srcPe.replace(
+    "PE_ABA_PRECO = 'tamanho';   // Plano 298: abre em \"Por tamanho\" (era 'todos' — ver o comentário na declaração)",
+    "PE_ABA_PRECO = 'todos';   /* MUTAÇÃO: volta pro padrão que causou o incidente */"
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui reverter PE_ABA_PRECO (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada });
+  check('mutação: SEM o fix, a aba "todos" volta a nascer selecionada (regressão do incidente)',
+    m.win.document.querySelector('[data-pe-preco-aba="todos"]').getAttribute('aria-selected'), 'true');
+}
+
+console.log('\nMutação (Plano 298): ignorar N>1 tamanhos — a confirmação para de gritar');
+{
+  const mutada = srcPe.replace(
+    'function peAvisoVariosTamanhos(mudancas, vars) {\n  const n = (mudancas.precos || []).length;\n  if (n <= 1) return null;',
+    'function peAvisoVariosTamanhos(mudancas, vars) {\n  return null;   /* MUTAÇÃO: nunca avisa, mesmo com N>1 */\n  const n = (mudancas.precos || []).length;\n  if (n <= 1) return null;'
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar peAvisoVariosTamanhos() (o código mudou de forma?)');
+  const varsIguais = [
+    { id: 6001, sku: 'CAM-IGUAL-P', nome: 'Tamanho:P', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 3 },
+    { id: 6002, sku: 'CAM-IGUAL-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 59.9, preco_promocional: null, _qtd: 4 },
+  ];
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars: varsIguais });
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();
+  m.win.document.getElementById('pe-todos-cheio').value = '65.00';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  check('mutação: SEM o aviso, muda 2 tamanhos e o botão continua "Salvar tudo" (o grito sumiu)',
+    m.confirmarChamadas[0].continuar, 'Salvar tudo');
+}
+
+console.log('\nMutação (Plano 298, item d): ignorar formato \'E\' — o estoque da composição volta a ficar editável');
+{
+  const mutada = srcPe.replace(
+    "if (origem && origem.formato === 'E') {",
+    "if (false) {   /* MUTAÇÃO: nunca trata como composição */"
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar o bloqueio de estoque por composição (o código mudou de forma?)');
+  const origemResposta = {
+    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
+  };
+  const vars = [{ id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 }];
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars, origemResposta });
+  const inp = m.win.document.querySelector('[data-pe-estoque-i="0"] [data-pe-balanco]');
+  check('mutação: SEM o bloqueio, o campo da composição volta a vir EDITÁVEL', !!inp, true);
+  inp.value = '20';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const body = bodyDoLote(m);
+  check('mutação: SEM o bloqueio, o ajuste de estoque da composição SAI no lote (o defeito que a defesa em profundidade evita)',
+    (body && body.mudancas.estoques || []).some((e) => e.sku === 'CAM-COMPOSTO-G'), true);
 }
 
 console.log('\nTudo certo (mutações confirmadas).');

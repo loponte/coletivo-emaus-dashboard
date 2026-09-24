@@ -85,7 +85,10 @@ function bateria(fonte, folha) {
   assert.match(est, /Motivo do ajuste <span[^>]*>\(opcional\)/, 'motivo opcional');
   const precos = ctx.peSecaoPrecosAbas([{ sku: 'X-P', nome: 'X Tamanho: P' }]);
   assert.equal((precos.match(/role="tab"/g) || []).length, 2, 'duas abas com papel de aba');
-  assert.match(precos, /role="tab"[^>]*aria-selected="true"[^>]*data-pe-preco-aba="todos"[^>]*min-h-11/, 'aba ativa marcada e com 44px');
+  // Plano 298 (incidente de 24/09) — a aba padrão virou "Por tamanho" (era "todos": o
+  // Loponte digitou no campo vazio "—" da aba errada achando que era o PP, e mudou 5
+  // tamanhos de uma vez). O teste passa a exigir "tamanho" ativa, não "todos".
+  assert.match(precos, /role="tab"[^>]*aria-selected="true"[^>]*data-pe-preco-aba="tamanho"[^>]*min-h-11/, 'aba ativa marcada e com 44px (Plano 298: "Por tamanho" é o padrão)');
   assert.match(ctx.peSecaoFotos({ produto_id: 1 }, { imagens: [] }), /data-pe-zona="fotos"[^]*grava na hora/, 'fotos: zona própria que diz que grava na hora');
 
   // 7. resultado parcial: falhas primeiro, e cada falha com a mensagem do servidor
