@@ -2772,7 +2772,11 @@ async function toggleProdutoBling(node, row) {
     }
     if (vars.length) {
       const estoqueBling = await estoqueBlingDe(vars.map((o) => o.sku).filter(Boolean));
-      det.innerHTML = varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
+      // Plano 296 (T2) — mesmo botão "Editar produto" de toggleProdutoParent; o "pai" aqui
+      // vem de produtoPorSku (id, não produto_id) — normaliza pro shape que o modal espera.
+      const rowLI = { produto_id: String(pai.id), nome: pai.nome || row.nome };
+      det.innerHTML = produtoEditarBtnHtml() + varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
+      peLigarBotaoEditar(det, rowLI, vars, estoqueBling, () => { toggleProdutoBling(node, row); toggleProdutoBling(node, row); });
       carregarCorrelacaoProduto(pai.nome || row.nome, det.querySelector('.prod-correl'));
       return;
     }
@@ -2963,7 +2967,11 @@ async function toggleProdutoParent(node, row) {
   const skus = vars.map((o) => o.sku).filter(Boolean);
   const estoqueBling = skus.length ? await fetch('api/produtos_estoque_bling.php?codigos=' + encodeURIComponent(skus.join(',')), { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.estoques : null)).catch(() => null) : null;
-  det.innerHTML = varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
+  // Plano 296 (T2) — botão "Editar produto" só com window.__EDICAO_PRODUTO; o portão de
+  // verdade é no servidor (api/produto_acoes.php), isto só esconde o botão de quem nem
+  // deveria ver. peLigarBotaoEditar vem de app-produto-editar.js.
+  det.innerHTML = produtoEditarBtnHtml() + varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
+  peLigarBotaoEditar(det, row, vars, estoqueBling, () => { toggleProdutoParent(node, row); toggleProdutoParent(node, row); });
   const tot = vars.reduce((s, o) => s + (o._qtd || 0), 0);
   const totEl = node.querySelector('.es-tot');
   totEl.textContent = tot <= 0 ? 'esgotado' : nf(tot) + ' un';
