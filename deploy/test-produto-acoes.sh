@@ -55,7 +55,7 @@ cat > "$W/painel-config.php" <<PHP
  'EDICAO_PRODUTO'=>'EDICAO_PRODUTO_PLACEHOLDER',
 ];
 PHP
-set_edicao(){ sed -i '' "s/'EDICAO_PRODUTO'=>'[a-zA-Z_]*'/'EDICAO_PRODUTO'=>'$1'/" "$W/painel-config.php"; }
+set_edicao(){ sed -i.bak "s/'EDICAO_PRODUTO'=>'[a-zA-Z_]*'/'EDICAO_PRODUTO'=>'$1'/" "$W/painel-config.php"; }
 set_edicao 'off'
 printf '%s' '{"access_token":"tok","refresh_token":"ref","expires_in":21600,"obtido_em":9999999999}' > "$W/bling_token.json"
 
