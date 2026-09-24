@@ -119,13 +119,15 @@ function frescorBadge(tsMs, rotulo = 'dados') {
   return `<span class="text-[11px] ${cor}">${rotulo} de ${idade} atrás</span>`;
 }
 
+// decimal com vírgula (pt-BR) para número que chega cru do JSON (7.8 → "7,8")
+const decBR = (v) => String(v).replace('.', ',');
 function deltaBadge(v) {
   if (v == null) return '<span class="text-slate-500 text-xs">— sem base anterior</span>';
   const up = v >= 0;
   const col = up ? 'text-brand-green' : 'text-brand-red';
   const ico = up ? 'arrow-up-right' : 'arrow-down-right';
   return `<span class="inline-flex items-center gap-1 ${col} text-xs font-medium tnum">
-    <i data-lucide="${ico}" class="w-3.5 h-3.5"></i>${up ? '+' : ''}${v}%</span>`;
+    <i data-lucide="${ico}" class="w-3.5 h-3.5"></i>${up ? '+' : ''}${decBR(v)}%</span>`;
 }
 
 /* Espelho em JS do PEDIDO_PAGO_SQL de `inc/clientes_db.php` — a definição de venda

@@ -51,8 +51,8 @@ async function loadUsers() {
       <td class="px-4 py-3">${Number(u.active) ? '<span class="text-brand-green text-xs font-medium">● ativo</span>' : '<span class="text-slate-500 text-xs">○ inativo</span>'}</td>
       <td class="px-4 py-3 text-slate-400 text-xs hidden sm:table-cell">${fmtDate(u.last_login)}</td>
       <td class="px-4 py-3 text-right whitespace-nowrap">
-        <button class="edit glass rounded-lg p-1.5 text-slate-300 hover:text-white" title="Editar"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-        <button class="del glass rounded-lg p-1.5 text-slate-300 hover:text-brand-red ${isOwner ? 'opacity-30 pointer-events-none' : ''}" title="${isOwner ? 'O dono não pode ser removido' : 'Excluir'}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        <button class="edit glass inline-flex items-center justify-center rounded-lg p-1.5 text-slate-300 hover:text-white" title="Editar"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+        <button class="del glass inline-flex items-center justify-center rounded-lg p-1.5 text-slate-300 hover:text-brand-red ${isOwner ? 'opacity-30 pointer-events-none' : ''}" title="${isOwner ? 'O dono não pode ser removido' : 'Excluir'}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
       </td>`;
     tr.querySelector('.edit').addEventListener('click', () => openModal(u, isOwner));
     tr.querySelector('.del').addEventListener('click', () => delUser(u));

@@ -276,6 +276,11 @@ html:not(.dark) textarea:focus, html:not(.dark) select:focus, html:not(.dark) .i
   .cli-page, .ped-page, .fin-page, .cont-page, .pl-page { min-width: 44px !important; }
   .prio-btn, .brand-btn, .modelo-btn, #btn-fit, .img-pick, #btn-new-m, #btn-save-m, #btn-pdf-m { min-height: 44px !important; }
   #btn-add, #user-rows .edit, #user-rows .del { min-height: 44px !important; min-width: 44px !important; }
+  /* Varredura 24/09 (ficha no telefone): grade de tamanhos tinha 32px de altura e o seletor
+     de cor 28px. Só a ALTURA da grade cresce (7 colunas de 46px já enchem a largura); o
+     seletor vira 44 e casa com o campo "código da cor" ao lado, que já tem 44. */
+  #grade-form input { min-height: 44px; }
+  .cor-swatch { width: 44px !important; height: 44px !important; }
   details > summary { min-height: 44px !important; }
   /* botão de ícone 24px dentro de linha de tabela: aumentar o box empurraria a linha;
      a área de toque cresce por um pseudo-elemento invisível (10px para cada lado: 24 → 44). */
@@ -325,7 +330,15 @@ html.dark .bg-brand-blue:hover, html.dark .bg-brand-blue\/90:hover { filter: bri
 html.dark .inp { background: var(--field); color: var(--tx-1); }
 html.dark .inp:focus { border-color: rgb(var(--brand-blue)); }
 
-html.dark .on-accent { color: #fff !important; }
+/* Varredura 24/09: no escuro a paleta C (fundo destes círculos de ranking) é de tons CLAROS —
+   branco sobre #8b7cff dava 3,27:1. Texto escuro dá ~5,7:1. Único uso: o nº do ranking. */
+html.dark .on-accent { color: #0b0716 !important; }
+/* Varredura 24/09: --surface no escuro é 80% opaco e o backdrop-filter saiu do tema. Sobre o
+   fundo liso não se nota; mas o que fica POR CIMA de conteúdo que rola (header sticky, gaveta
+   do menu, drawers/modais, barras fixas da ficha) deixava o texto de baixo legível através
+   dele. #140e27 é a própria --surface já composta sobre --bg: o tom não muda, só fecha. */
+html.dark header.lg-strong, html.dark #drawer-panel, html.dark .lg-strong[role="dialog"],
+html.dark [role="dialog"] .lg-strong, html.dark .lg-strong.fixed, html.dark .lg-strong.sticky { background: #140e27; }
 html.dark .brand-logo { filter: none; }         /* logo branco: o canvas escuro já não precisa inverter */
 html.dark .nav-link.active { background: linear-gradient(90deg, rgba(139,124,255,.30), rgba(42,26,110,.45)); color: var(--nav-active); }
 html.dark .nav-link.active .nav-ico { color: rgb(var(--brand-blue)); }

@@ -123,16 +123,19 @@
     await carregar(false);
   }
 
+  /* Varredura 24/09: os campos herdavam o text-xs do rótulo (12px — o iOS dá zoom no toque)
+     e o botão a fonte base (15px), então "+ Incluir conta" parecia de outro tamanho; no
+     telefone cada campo encolhia até o texto e a grade ficava torta. Dois por linha lá. */
   function filtrosHtml() {
     return `<div class="card rounded-2xl p-4 mb-3 space-y-3"><div class="flex flex-wrap gap-3 items-end">
-      <div class="glass inline-flex p-1 rounded-xl">${['pagar', 'receber'].map((t) => `<button type="button" data-tipo="${t}" class="fin-tipo min-h-11 px-4 rounded-lg ${FIN.tipo === t ? 'bg-brand-blue text-white' : 'text-slate-400'}">${t === 'pagar' ? 'Pagar' : 'Receber'}</button>`).join('')}</div>
-      <label class="flex-1 min-w-[220px] text-xs text-slate-500">Pesquisar<input id="fin-q" value="${esc(FIN.q)}" placeholder="Nome, histórico ou nº documento" class="block w-full min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"></label>
-      <label class="text-xs text-slate-500">De<input id="fin-de" type="date" value="${FIN.de}" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"></label>
-      <label class="text-xs text-slate-500">Até<input id="fin-ate" type="date" value="${FIN.ate}" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"></label></div>
-      <div class="flex flex-wrap gap-3 items-end"><label class="text-xs text-slate-500">Situação<select id="fin-sit" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"><option value="">Todas</option><option value="1">Em aberto</option><option value="atrasada">Atrasada</option><option value="2">${FIN.tipo === 'receber' ? 'Recebido' : 'Pago'}</option></select></label>
-      <label class="text-xs text-slate-500">Categoria<select id="fin-cat" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"><option value="">Todas</option>${opcoes(FIN.refs.categorias, FIN.categoria)}</select></label>
-      <label class="text-xs text-slate-500">Forma de pagamento<select id="fin-forma" class="block min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-white"><option value="">Todas</option>${opcoes(FIN.refs.formas, FIN.forma)}</select></label>
-      <button id="fin-incluir" class="min-h-11 px-4 rounded-lg bg-brand-blue text-white ml-auto">+ Incluir conta</button></div></div>`;
+      <div class="glass inline-flex p-1 rounded-xl">${['pagar', 'receber'].map((t) => `<button type="button" data-tipo="${t}" class="fin-tipo min-h-11 px-4 rounded-lg text-sm ${FIN.tipo === t ? 'bg-brand-blue text-white' : 'text-slate-400'}">${t === 'pagar' ? 'Pagar' : 'Receber'}</button>`).join('')}</div>
+      <label class="flex-1 min-w-[220px] text-xs text-slate-500">Pesquisar<input id="fin-q" value="${esc(FIN.q)}" placeholder="Nome, histórico ou nº documento" class="block w-full min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white"></label>
+      <label class="w-[calc(50%-0.375rem)] sm:w-auto text-xs text-slate-500">De<input id="fin-de" type="date" value="${FIN.de}" class="block w-full min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white"></label>
+      <label class="w-[calc(50%-0.375rem)] sm:w-auto text-xs text-slate-500">Até<input id="fin-ate" type="date" value="${FIN.ate}" class="block w-full min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white"></label></div>
+      <div class="flex flex-wrap gap-3 items-end"><label class="w-[calc(50%-0.375rem)] sm:w-auto text-xs text-slate-500">Situação<select id="fin-sit" class="block w-full min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white"><option value="">Todas</option><option value="1">Em aberto</option><option value="atrasada">Atrasada</option><option value="2">${FIN.tipo === 'receber' ? 'Recebido' : 'Pago'}</option></select></label>
+      <label class="w-[calc(50%-0.375rem)] sm:w-auto text-xs text-slate-500">Categoria<select id="fin-cat" class="block w-full min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white"><option value="">Todas</option>${opcoes(FIN.refs.categorias, FIN.categoria)}</select></label>
+      <label class="w-[calc(50%-0.375rem)] sm:w-auto text-xs text-slate-500">Forma de pagamento<select id="fin-forma" class="block w-full min-h-11 mt-1 bg-ink-700/60 border border-line rounded-lg px-3 text-sm text-white"><option value="">Todas</option>${opcoes(FIN.refs.formas, FIN.forma)}</select></label>
+      <button id="fin-incluir" class="w-[calc(50%-0.375rem)] sm:w-auto min-h-11 px-4 rounded-lg bg-brand-blue text-white text-sm font-medium sm:ml-auto">+ Incluir conta</button></div></div>`;
   }
 
   function render() {

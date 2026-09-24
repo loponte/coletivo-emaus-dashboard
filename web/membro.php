@@ -22,7 +22,7 @@ $me = require_login();   // qualquer usuário logado
     </div>
     <h1 class="font-display text-xl font-bold text-white">Olá, <?= h($me['name'] ?: 'tudo bem') ?>!</h1>
     <p class="text-slate-400 mt-2">Seu acesso está ativo, mas ainda não há páginas liberadas para o seu perfil. Em breve.</p>
-    <a href="api/logout.php" class="inline-flex items-center gap-2 mt-6 glass rounded-xl px-4 py-2.5 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i> Sair</a>
+    <a href="api/logout.php" class="inline-flex items-center gap-2 mt-6 glass rounded-xl px-4 py-2.5 min-h-11 text-sm text-slate-300 hover:text-white"><i data-lucide="log-out" class="w-4 h-4"></i> Sair</a>
   </main>
   <script>lucide.createIcons();</script>
 </body>

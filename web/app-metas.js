@@ -209,13 +209,13 @@ function drawMetas() {
       ${isAdmin ? `
       <div class="flex flex-wrap items-center gap-2">
         <label class="text-sm text-slate-300">Meta de venda de</label>
-        <select id="meta-mes-sel" class="min-h-11 bg-ink-700 border border-line rounded-lg px-3 text-sm cursor-pointer">
+        <select id="meta-mes-sel" class="w-full sm:w-auto min-h-11 bg-ink-700 border border-line rounded-lg px-3 text-sm cursor-pointer">
           ${anosParaEditar().map((g) => `<optgroup label="${g.ano}">${
             g.meses.map((ym) => `<option value="${ym}"${ym === METAS_MES_EDITAR ? ' selected' : ''}>${esc(rotuloMesAno(ym))}${cad[ym] > 0 ? ' ✓' : ''}</option>`).join('')
           }</optgroup>`).join('')}
         </select>
-        <input id="meta-mes-in" type="number" min="0" step="1000" value="${valorEditar}" placeholder="R$" class="w-40 bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="meta-mes-salvar" class="cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue text-white text-sm font-medium">Salvar meta deste mês</button>
+        <input id="meta-mes-in" type="number" min="0" step="1000" value="${valorEditar}" placeholder="R$" class="w-full sm:w-40 bg-ink-700/60 border border-line rounded-lg px-2.5 py-1.5 text-sm text-white outline-none focus:border-brand-blue">
+        <button id="meta-mes-salvar" class="w-full sm:w-auto cursor-pointer px-3 py-1.5 rounded-lg bg-brand-blue text-white text-sm font-medium">Salvar meta deste mês</button>
         <span id="meta-mes-status" class="text-[12px] text-slate-500"></span>
       </div>
       ${/* Plano 228 — a frase passou a falar do mês SELECIONADO, não do corrente.

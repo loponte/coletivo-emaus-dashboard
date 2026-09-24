@@ -33,6 +33,15 @@ $me   = require_role('admin');
     .b-loja{ background:rgba(4,120,87,.12); color:#047857; }        /* usada pelo "sim" do diagnóstico */
     .b-ficha{ background:rgba(180,83,9,.12); color:#b45309; }
     .b-anuncios{ background:rgba(14,116,144,.12); color:#0e7490; }  /* Plano 257 */
+    /* Varredura 24/09: o tema escuro (271) nasceu depois deste bloco — no escuro o crachá
+       "Administrador" saía #6d28d9 sobre roxo-escuro (2,45:1). Os tokens --brand-* já
+       trocam para o tom claro no escuro; o fundo acompanha. */
+    html.dark .b-admin{ background:rgb(var(--brand-violet) / .16); color:rgb(var(--brand-violet)); }
+    html.dark .b-gestor{ background:rgb(var(--brand-blue) / .16); color:rgb(var(--brand-blue)); }
+    html.dark .b-vendedor, html.dark .b-loja{ background:rgb(var(--brand-green) / .14); color:rgb(var(--brand-green)); }
+    html.dark .b-midia{ background:rgb(var(--brand-pink) / .14); color:rgb(var(--brand-pink)); }
+    html.dark .b-ficha{ background:rgb(var(--brand-amber) / .14); color:rgb(var(--brand-amber)); }
+    html.dark .b-anuncios{ background:rgb(var(--brand-cyan) / .14); color:rgb(var(--brand-cyan)); }
   </style>
 </head>
 <body class="font-sans text-slate-200 antialiased">
@@ -128,11 +137,11 @@ HTML,
       <div class="block"><span class="text-xs font-semibold text-slate-400">Papéis (pode marcar mais de um)</span>
         <div id="u-roles" class="mt-1.5 space-y-1.5 text-sm text-slate-300">
           <?php foreach (ROLES as $r): ?>
-          <label class="flex items-center gap-2"><input type="checkbox" class="u-papel w-4 h-4" value="<?= h($r) ?>"> <?= h(ROLE_LABEL[$r]) ?> — <?= h(ROLE_DESC[$r] ?? '') ?></label>
+          <label class="flex items-start gap-2"><input type="checkbox" class="u-papel w-4 h-4 shrink-0 mt-0.5" value="<?= h($r) ?>"> <?= h(ROLE_LABEL[$r]) ?> — <?= h(ROLE_DESC[$r] ?? '') ?></label>
           <?php endforeach; ?>
         </div>
       </div>
-      <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="u-active" class="w-4 h-4" checked> Ativo (pode entrar)</label>
+      <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="u-active" class="w-4 h-4 shrink-0" checked> Ativo (pode entrar)</label>
       <div id="modal-msg" class="text-sm text-brand-red hidden"></div>
       <div class="flex gap-2 pt-1">
         <button id="u-save" class="flex-1 rounded-xl px-4 py-2.5 text-sm font-medium text-white bg-brand-blue hover:bg-brand-blue/90">Salvar</button>

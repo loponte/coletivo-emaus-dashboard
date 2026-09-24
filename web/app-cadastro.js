@@ -105,7 +105,7 @@ function renderForm() {
       ${lab('venda-observacoes','Observações',`<textarea id="venda-observacoes" class="inp min-h-24" maxlength="1000">${esc(F.venda.observacoes)}</textarea>`,false)}
     </section>
     ` : ''}
-    <div class="sticky bottom-0 z-20 lg-strong rounded-2xl p-3 flex flex-wrap items-center gap-3">
+    <div class="sticky bottom-0 z-20 lg-strong rounded-2xl py-3 px-5 sm:px-6 flex flex-wrap items-center gap-3">
       <button type="button" id="limpar" class="min-h-11 rounded-xl glass px-4 text-sm">Limpar</button>
       <p id="save-error" class="ml-auto text-sm text-brand-red" role="alert"></p>
       <button type="submit" id="salvar" class="min-h-11 rounded-xl bg-brand-blue px-5 text-sm font-semibold text-white inline-flex items-center gap-2 shrink-0 disabled:opacity-50"><i data-lucide="check" class="w-4 h-4"></i>${PEDIDO ? 'Salvar pedido' : 'Salvar cliente'}</button>

@@ -31,7 +31,7 @@ $me = require_role("ficha");
         'subtitle' => 'Etapas de cada ficha · clique no nome para ver a folha',
         'subtitle_id' => 'prod-sub',
         'middle' => <<<'HTML'
-          <div class="min-w-0">
+          <div class="min-w-0 hidden lg:block">
             <h1 class="font-display text-xl lg:text-2xl font-bold text-white">Produção <span id="prod-count" class="text-slate-400 font-normal"></span></h1>
             <p id="prod-sub" class="text-xs text-slate-400">Etapas de cada ficha · clique no nome para ver a folha</p>
           </div>

@@ -112,9 +112,11 @@ const ttStatus = (s) => {
 
 /* Card que abre detalhe nasce <button>, não <div role="button">: o que muda a tela tem
    de responder a Enter e Espaço, e só o elemento de verdade traz isso de graça. */
+/* Varredura 24/09: `break-words` partia o valor no meio ("R$ 1.405,5 / 4") nos cards de
+   ~140px do telefone. Sem ele a quebra só acontece em espaço; text-xl lá faz caber. */
 function ttCard(o) {
   const miolo = `<div class="text-[11px] uppercase tracking-wide text-slate-500">${esc(o.rotulo)}</div>
-    <div class="text-2xl font-display font-semibold text-white tnum mt-0.5 break-words">${o.valor}</div>
+    <div class="text-xl sm:text-2xl font-display font-semibold text-white tnum mt-0.5">${o.valor}</div>
     ${o.sub ? `<div class="text-[12px] text-slate-500 mt-0.5">${esc(o.sub)}</div>` : ''}${o.extra || ''}`;
   if (!o.acao) return `<div class="card rounded-2xl p-4 min-w-0">${miolo}</div>`;
   return `<button type="button" ${o.acao} class="card rounded-2xl p-4 min-w-0 w-full h-full text-left cursor-pointer transition-shadow hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue">

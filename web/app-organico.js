@@ -131,10 +131,10 @@ function renderGrowth(win) {
     ['Seguidores', nf((DATA.account || {}).followers), 'users', C.green],
     // LÍQUIDO: o que a conta realmente ganhou ou perdeu. Pode ser negativo.
     [jm ? `Crescimento (${jm.dias}d medidos)` : 'Crescimento',
-     por.liquido != null ? sinal(por.liquido) : 'medindo…',
+     por.liquido != null ? sinal(por.liquido) : 'Medindo…',
      'user-plus', (por.liquido ?? 0) >= 0 ? C.green : C.red],
     ['Taxa de crescimento',
-     por.taxa_mensal_pct != null ? `${por.taxa_mensal_pct > 0 ? '+' : ''}${por.taxa_mensal_pct}%/mês` : 'medindo…',
+     por.taxa_mensal_pct != null ? `${por.taxa_mensal_pct > 0 ? '+' : ''}${decBR(por.taxa_mensal_pct)}%/mês` : 'Medindo…',
      'activity', (por.taxa_mensal_pct ?? 0) >= 0 ? C.violet : C.red],
     // BRUTO: quantos passaram a seguir. NÃO é crescimento — não desconta unfollow.
     [`Novos follows (${brutoJanela})`, bruto != null ? '+' + nf(bruto) : '—',
@@ -145,7 +145,7 @@ function renderGrowth(win) {
     c.innerHTML = `<div class="grid place-items-center w-10 h-10 rounded-xl shrink-0" style="background:${col}0f">
         <i data-lucide="${ico}" class="w-5 h-5" style="color:${col}"></i></div>
       <div class="min-w-0"><p class="text-xs text-slate-400">${t}</p>
-      <p class="font-display text-xl font-bold text-white tnum capitalize">${v}</p></div>`;
+      <p class="font-display text-xl font-bold text-white tnum">${v}</p></div>`;
     k.appendChild(c);
   });
 
@@ -352,7 +352,7 @@ function renderKPIs(win) {
     ['Publicações', nf(o.posts), d.posts, 'image', C.blue],
     ['Alcance somado', compact(o.reach), d.reach, 'eye', C.violet],
     ['Views (impressões)', compact(o.views), d.views, 'play', C.amber],
-    ['Taxa de engajamento', o.eng_rate + '%', d.eng_rate, 'heart', C.pink],
+    ['Taxa de engajamento', decBR(o.eng_rate) + '%', d.eng_rate, 'heart', C.pink],
   ];
   const wrap = $('kpi-cards');
   wrap.innerHTML = '';
@@ -390,7 +390,7 @@ function renderEngagement(win) {
 
   const daily = win.daily || [];
   const avg = win.overview.eng_rate;
-  $('eng-bench').textContent = 'média da conta no período: ' + avg + '%';
+  $('eng-bench').textContent = 'média da conta no período: ' + decBR(avg) + '%';
   mkChart('chart-eng-trend', 'bar', {
     labels: daily.map((d) => dmd(d.date)),
     datasets: [
@@ -410,7 +410,7 @@ function postCard(p, metric) {
     ? `${nf(p.reach)} <span class="text-xs text-slate-400 font-normal">alcance</span>`
     : `${nf(p.engagement)} <span class="text-xs text-slate-400 font-normal">interações</span>`;
   const thumb = p.thumbnail
-    ? `<img src="${esc(p.thumbnail)}" alt="Miniatura do post de ${esc(p.date_label)}" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+    ? `<img src="${esc(p.thumbnail)}" alt="Miniatura do post de ${esc(p.date_label)}" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: this.className }))">`
     : `<div class="w-16 h-16 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
   const a = el('a', 'card rounded-xl p-3 flex gap-3 items-center hover:border-brand-blue/40 transition-colors cursor-pointer');
   if (p.permalink) { a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener'; }
@@ -453,12 +453,12 @@ function retentionCard(p, medianPct, medianWatch, scaleMaxWatch) {
     : Math.max(4, Math.min(100, Math.round((p.watch_s / (scaleMaxWatch || 1)) * 100)));
   const fmtCol = FMT_COLOR[p.format] || C.blue;
   const thumb = p.thumbnail
-    ? `<img src="${esc(p.thumbnail)}" alt="Reel de ${esc(p.date_label || '')}" class="w-14 h-14 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+    ? `<img src="${esc(p.thumbnail)}" alt="Reel de ${esc(p.date_label || '')}" class="w-14 h-14 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: this.className }))">`
     : `<div class="w-14 h-14 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
   const metricLabel = hasPct ? 'assistido em média' : 'pararam em média no seg.';
-  const metricVal = hasPct ? p.pct_watched + '%' : p.watch_s + 's';
+  const metricVal = hasPct ? decBR(p.pct_watched) + '%' : decBR(p.watch_s) + 's';
   const sub = hasPct
-    ? `${p.watch_s}s de ${p.duration_s}s · mediana da conta ${medianPct != null ? medianPct + '%' : '—'}`
+    ? `${decBR(p.watch_s)}s de ${decBR(p.duration_s)}s · mediana da conta ${medianPct != null ? decBR(medianPct) + '%' : '—'}`
     : `mediana da conta ${medianWatch != null ? medianWatch + 's' : '—'}`;
   const a = el('a', 'card rounded-xl p-3 space-y-2 block hover:border-brand-blue/40 transition-colors cursor-pointer');
   if (p.permalink) { a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener'; }

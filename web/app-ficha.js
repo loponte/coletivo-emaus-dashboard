@@ -804,7 +804,7 @@ function ensureProdShell() {
         <button type="button" data-filter="producao" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Em produção</button>
         <button type="button" data-filter="concluidas" class="prod-filter-btn px-3 py-1.5 text-xs rounded-lg">Concluídas</button>
       </div>
-      <input id="prod-search" class="inp flex-1 min-w-[160px] max-w-xs" placeholder="Buscar por cliente, nome ou referência..." />
+      <input id="prod-search" class="inp flex-1 min-w-[160px] sm:max-w-xs" placeholder="Buscar por cliente, nome ou referência..." />
     </div>
     <div id="prod-list" class="space-y-3 mt-3"></div>
   `;

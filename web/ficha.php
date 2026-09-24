@@ -38,7 +38,7 @@ $me = require_role("ficha");
           border-radius:10px; padding:6px 9px; font-size:13px; color:#14122b; outline:none; transition:border-color .15s,background .15s; }
     .inp:focus{ border-color:#5b4be0; background:rgba(91,75,224,.04); }
     .chk{ display:inline-flex; align-items:center; gap:7px; font-size:13px; color:#14122b; cursor:pointer; user-select:none; }
-    .chk input{ width:16px; height:16px; accent-color:#5b4be0; cursor:pointer; }
+    .chk input{ width:16px; height:16px; flex:none; accent-color:#5b4be0; cursor:pointer; }
     #grade-form input{ width:46px; background:#fff; border:1px solid var(--hairline);
           border-radius:8px; padding:5px 2px; font-size:13px; color:#14122b; text-align:center; outline:none; }
     #grade-form input:focus{ border-color:#047857; }
@@ -51,6 +51,18 @@ $me = require_role("ficha");
     .cor-swatch::-webkit-color-swatch-wrapper{ padding:0; }
     .cor-swatch::-webkit-color-swatch{ border:none; border-radius:50%; }
     .cor-swatch::-moz-color-swatch{ border:none; border-radius:50%; }
+    /* Varredura 24/09: este bloco é do "tema claro único" (154) e o escuro (271) só
+       retingiu a .inp em theme.css — no escuro os rótulos das caixas (morder, DTF…) saíam
+       #14122b sobre roxo-escuro, ilegíveis; grade, total e botões ativos idem. A folha
+       (#print-root / ficha-sheet.css) é papel e continua clara de propósito. */
+    html.dark .chk{ color:var(--tx-1); }
+    html.dark .chk input{ accent-color:rgb(var(--brand-blue)); }
+    html.dark .lbl{ color:var(--tx-3); }
+    html.dark #grade-form input{ background:var(--field); color:var(--tx-1); }
+    html.dark #grade-form input:focus{ border-color:rgb(var(--brand-green)); }
+    html.dark #grade-form td.total{ color:rgb(var(--brand-green)); }
+    html.dark .brand-btn.active, html.dark .prio-btn.active{ background:var(--accent-soft); color:rgb(var(--brand-blue)); border-color:rgb(var(--brand-blue)); }
+    html.dark .modelo-btn.active{ background:rgba(52,211,153,.14); color:rgb(var(--brand-green)); border-color:rgb(var(--brand-green)); }
 
     /* Plano 263 — a folha na mesma tela. #preview-pane é sticky com a altura que sobra
        abaixo do header e rola por dentro; `.fit` limita a largura da folha ao que cabe
@@ -227,10 +239,10 @@ HTML,
         <div class="min-w-0">
           <div id="preview-pane"><?php /* Largura cheia é o padrão (decisão do operador, 03/09); "Caber na tela" fica na escolha gravada. */ ?>
             <div class="flex items-center justify-between mb-3 no-print">
-              <h3 class="font-display font-semibold text-white flex items-center gap-2"><i data-lucide="eye" class="w-4 h-4 text-brand-violet"></i> Pré-visualização</h3>
+              <h3 class="font-display font-semibold text-white flex items-center gap-2 whitespace-nowrap"><i data-lucide="eye" class="w-4 h-4 text-brand-violet"></i> Pré-visualização</h3>
               <div class="flex items-center gap-2">
-                <button type="button" id="btn-fit" class="glass rounded-lg px-2 py-1 text-[11px] text-slate-300 hover:text-white inline-flex items-center gap-1" title="Alternar entre caber na tela e largura cheia"><i data-lucide="minimize-2" class="w-3 h-3"></i><span id="btn-fit-label">Caber na tela</span></button>
-                <span class="text-[11px] px-2.5 py-1 rounded-full bg-ink-600/80 text-slate-300 inline-flex items-center gap-1.5 border border-line"><i data-lucide="file" class="w-3 h-3"></i> A4 · 210 × 297 mm</span>
+                <button type="button" id="btn-fit" class="glass rounded-lg px-2 py-1 text-[11px] text-slate-300 hover:text-white inline-flex items-center gap-1 whitespace-nowrap" title="Alternar entre caber na tela e largura cheia"><i data-lucide="minimize-2" class="w-3 h-3"></i><span id="btn-fit-label">Caber na tela</span></button>
+                <span class="text-[11px] px-2.5 py-1 rounded-full bg-ink-600/80 text-slate-300 hidden sm:inline-flex items-center gap-1.5 border border-line whitespace-nowrap"><i data-lucide="file" class="w-3 h-3"></i> A4 · 210 × 297 mm</span>
               </div>
             </div>
             <div class="lg rounded-2xl p-3 sm:p-4">

@@ -62,7 +62,7 @@ function scaffold() {
   // selecionar 7d mostrava "últimos 30 dias (24/06 – 23/07)" por cima de KPIs de 7 dias.
   $('content').innerHTML = `
     <section id="sec-ads-overview" class="scroll-mt-24 space-y-4">
-      <div class="flex items-center gap-2"><i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-blue"></i>
+      <div class="flex items-start gap-2"><i data-lucide="layout-dashboard" class="w-5 h-5 mt-1 shrink-0 text-brand-blue"></i>
         <h2 class="font-display text-lg font-semibold text-white">1 · Visão geral<span id="ads-period"></span></h2></div>
       <p id="ads-range-note" class="text-[12px] text-brand-amber"></p>
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="ads-kpis"></div>
@@ -207,7 +207,8 @@ function render() {
   // Período no título: o da JANELA ativa (ADSW.period), não o da raiz. Com intervalo custom
   // quem manda é o aviso acima, então o título fica limpo para não dizer duas coisas.
   const per = $('ads-period');
-  if (per) per.textContent = (!custom && ADSW && ADSW.period) ? ` · ${ADSW.period}` : '';
+  // o collector manda as datas em ISO ("2026-08-16 – 2026-09-14"); na tela, dd/mm/aaaa como o resto do painel
+  if (per) per.textContent = (!custom && ADSW && ADSW.period) ? ` · ${String(ADSW.period).replace(/(\d{4})-(\d{2})-(\d{2})/g, '$3/$2/$1')}` : '';
   const upTxt = 'Atualizado em ' + new Date(ADS.generated_at).toLocaleString('pt-BR');
   if ($('updated-at')) $('updated-at').textContent = upTxt;
   if ($('updated-at-m')) $('updated-at-m').textContent = upTxt;
@@ -231,13 +232,13 @@ function renderKPIs() {
   const fCol = o.frequency != null && o.frequency >= 3.5 ? C.red : C.slate;
   const cards = [
     ['Investimento', brl(o.spend), 'banknote', C.green],
-    hasRoas ? ['ROAS', (o.roas != null ? o.roas.toFixed(2) + '×' : '—'), 'trending-up', C.violet]
+    hasRoas ? ['ROAS', (o.roas != null ? decBR(o.roas.toFixed(2)) + '×' : '—'), 'trending-up', C.violet]
             : ['Resultados', nf(o.results), 'target', C.violet],
-    ['CTR', o.ctr != null ? o.ctr.toFixed(2) + '%' : '—', 'mouse-pointer-click', C.blue],
+    ['CTR', o.ctr != null ? decBR(o.ctr.toFixed(2)) + '%' : '—', 'mouse-pointer-click', C.blue],
     ['CPC', brl(o.cpc), 'coins', C.amber],
     ['CPM', brl(o.cpm), 'eye', C.cyan],
     ['Alcance', compact(o.reach), 'radar', C.pink],
-    ['Frequência', o.frequency != null ? o.frequency.toFixed(1) + '×' : '—', 'repeat', fCol],
+    ['Frequência', o.frequency != null ? decBR(o.frequency.toFixed(1)) + '×' : '—', 'repeat', fCol],
     ['Cliques', nf(o.clicks), 'pointer', C.blue],
   ];
   const wrap = $('ads-kpis'); wrap.innerHTML = '';
@@ -288,10 +289,10 @@ function renderCampaigns() {
     <td class="py-2 pr-4"><span class="text-[11px] px-2 py-0.5 rounded-full ${c.status === 'ACTIVE' ? 'bg-brand-green/15 text-brand-green' : 'bg-slate-500/15 text-slate-400'}">${c.status || '—'}</span></td>
     <td class="py-2 pr-4 text-slate-300 tnum">${brl(c.spend)}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${c.results != null ? nf(c.results) : '—'}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum">${c.ctr != null ? c.ctr.toFixed(2) + '%' : '—'}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${c.ctr != null ? decBR(c.ctr.toFixed(2)) + '%' : '—'}</td>
     <td class="py-2 pr-4 text-slate-300 tnum">${brl(c.cpc)}</td>
-    <td class="py-2 pr-4 text-slate-300 tnum">${c.roas != null ? c.roas.toFixed(2) + '×' : '—'}</td>
-    <td class="py-2 pr-4 tnum" style="color:${_freqCol(c.frequency)}">${c.frequency != null ? c.frequency.toFixed(1) + '×' : '—'}</td>
+    <td class="py-2 pr-4 text-slate-300 tnum">${c.roas != null ? decBR(c.roas.toFixed(2)) + '×' : '—'}</td>
+    <td class="py-2 pr-4 tnum" style="color:${_freqCol(c.frequency)}">${c.frequency != null ? decBR(c.frequency.toFixed(1)) + '×' : '—'}</td>
     <td class="py-2 text-slate-300 tnum">${compact(c.reach)}</td></tr>`).join('');
   const S = ADS_CAMP_SORT;
   $('ads-campaigns').innerHTML = `${dicaOrdenarHtml()}<table class="w-full text-sm min-w-[720px]">
@@ -315,10 +316,10 @@ function _rankChip(r) {
 
 function adCard(ad) {
   const thumb = ad.thumbnail
-    ? `<img src="${esc(ad.thumbnail)}" alt="Criativo ${esc(ad.nome)}" class="w-full h-32 rounded-lg object-cover bg-ink-500" onerror="this.style.opacity=0.2;this.onerror=null">`
+    ? `<img src="${esc(ad.thumbnail)}" alt="Criativo ${esc(ad.nome)}" class="w-full h-32 rounded-lg object-cover bg-ink-500" onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: this.className }))">`
     : `<div class="w-full h-32 rounded-lg bg-ink-500 grid place-items-center"><i data-lucide="image-off" class="w-6 h-6 text-slate-500"></i></div>`;
   const fCol = _freqCol(ad.frequency);
-  const roas = ad.roas != null ? ad.roas.toFixed(2) + '×' : '—';
+  const roas = ad.roas != null ? decBR(ad.roas.toFixed(2)) + '×' : '—';
   const url = adUrl(ad.ad_id);
   const c = el(url ? 'a' : 'div', 'card rounded-2xl p-3 space-y-2'
     + (url ? ' block hover:border-brand-blue/40 transition-colors cursor-pointer' : ''));
@@ -331,10 +332,10 @@ function adCard(ad) {
     </div>
     <p class="text-sm font-medium text-white truncate" title="${esc(ad.nome)}">${esc(ad.nome || '(anúncio)')}</p>
     <p class="text-[11px] text-slate-500 truncate">${esc(ad.campanha || '')}</p>
-    <div class="grid grid-cols-3 gap-1 pt-1">
-      <div><p class="text-[10px] text-slate-500">ROAS</p><p class="font-display font-bold text-white tnum text-sm">${roas}</p></div>
-      <div><p class="text-[10px] text-slate-500">CTR</p><p class="font-display font-bold text-white tnum text-sm">${ad.ctr != null ? ad.ctr.toFixed(2) + '%' : '—'}</p></div>
-      <div><p class="text-[10px] text-slate-500">Freq.</p><p class="font-display font-bold tnum text-sm" style="color:${fCol}">${ad.frequency != null ? ad.frequency.toFixed(1) + '×' : '—'}</p></div>
+    <div class="grid grid-cols-3 gap-x-2 pt-1">
+      <div><p class="text-[10px] text-slate-500">ROAS</p><p class="font-display font-bold text-white tnum text-xs sm:text-sm">${roas}</p></div>
+      <div><p class="text-[10px] text-slate-500">CTR</p><p class="font-display font-bold text-white tnum text-xs sm:text-sm">${ad.ctr != null ? decBR(ad.ctr.toFixed(2)) + '%' : '—'}</p></div>
+      <div><p class="text-[10px] text-slate-500">Freq.</p><p class="font-display font-bold tnum text-xs sm:text-sm" style="color:${fCol}">${ad.frequency != null ? decBR(ad.frequency.toFixed(1)) + '×' : '—'}</p></div>
     </div>
     <p class="text-[11px] text-slate-500">${brl(ad.spend)} gastos${ad.results ? ` · ${nf(ad.results)} result.` : ''}</p>`;
   return c;
@@ -402,7 +403,7 @@ function renderVideo() {
       <span class="w-9 text-right text-slate-300 tnum">${pct}%</span></div>`;
   arr.slice(0, 8).forEach((v) => {
     const thumb = v.thumbnail
-      ? `<img src="${esc(v.thumbnail)}" alt="Criativo ${esc(v.nome)}" class="w-12 h-12 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+      ? `<img src="${esc(v.thumbnail)}" alt="Criativo ${esc(v.nome)}" class="w-12 h-12 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: this.className }))">`
       : `<div class="w-12 h-12 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="video" class="w-5 h-5 text-slate-500"></i></div>`;
     const c = el('div', 'card rounded-2xl p-4');
     c.innerHTML = `<div class="flex items-center gap-3 mb-3">${thumb}
@@ -440,7 +441,7 @@ function renderAudience() {
 function bridgeCard(p) {
   const col = ADS_FMT_COLOR[p.format] || C.blue;
   const thumb = p.thumbnail
-    ? `<img src="${p.thumbnail}" alt="Conteúdo de ${p.date_label || ''}" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.style.opacity=0.2;this.onerror=null">`
+    ? `<img src="${p.thumbnail}" alt="Conteúdo de ${p.date_label || ''}" class="w-16 h-16 rounded-lg object-cover bg-ink-500 shrink-0" onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: this.className }))">`
     : `<div class="w-16 h-16 rounded-lg bg-ink-500 grid place-items-center shrink-0"><i data-lucide="image-off" class="w-5 h-5 text-slate-500"></i></div>`;
   const a = el('a', 'card rounded-xl p-3 flex gap-3 items-center hover:border-brand-blue/40 transition-colors cursor-pointer');
   if (p.permalink) { a.href = p.permalink; a.target = '_blank'; a.rel = 'noopener'; }
