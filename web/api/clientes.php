@@ -132,11 +132,21 @@ if ($detalhePedido !== '') {
 // passam a falar do mesmo recorte. Sem `canal`, histórico completo (compatível).
 $pedidosDe = (int) ($_GET['pedidos_de'] ?? 0);
 if ($pedidosDe > 0) {
+  /* Plano 292 (T1) — `data_criacao` mistura 4 formatos conforme a origem (`api`
+     "2013-11-24T11:26:57.781235", `bling` "2026-09-14" sem hora, `seed`/`webhook`
+     "2026-09-14T13:47:42"): ORDER BY textual sozinho empata errado entre formatos no
+     mesmo dia. `julianday(substr(..,1,19))` normaliza (corta microssegundos, e uma
+     data sem hora vira meia-noite — cai no início do dia, que é onde pertence) sem
+     mudar o valor exibido. `p.data_criacao DESC` desempata textualmente quando o
+     julianday bater igual (ex. mesma data+hora, microssegundos diferentes já cortados);
+     `p.numero DESC` é o último desempate, estável, nunca `Number(numero)` (é TEXTO:
+     "B60592" vira NaN). */
   $st = $pdo->prepare("
     SELECT numero, data_criacao, situacao, cancelado, forma_pagamento, forma_envio,
            valor_total, cidade, estado, cupom, utm_campaign, rastreamento,
            vendedor, origem
-    FROM pedidos p WHERE p.cliente_id = :cid $canalSql ORDER BY p.data_criacao DESC
+    FROM pedidos p WHERE p.cliente_id = :cid $canalSql
+    ORDER BY julianday(substr(p.data_criacao, 1, 19)) DESC, p.data_criacao DESC, p.numero DESC
   ");
   $st->bindValue(':cid', $pedidosDe, PDO::PARAM_INT);
   $st->execute();
