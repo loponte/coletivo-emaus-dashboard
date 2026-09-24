@@ -25,10 +25,15 @@ function carregaShared(src) {
   return ctx;
 }
 
-function fakeTh(key) {
+/* `tabela`: a <table> do th; `tabela.parentElement.closest('table')` é a de fora quando ela
+   está aninhada (histórico do cliente dentro da linha de Clientes). */
+function fakeTabela(externa = null) {
+  return { parentElement: { closest: (s) => (s === 'table' ? externa : null) } };
+}
+function fakeTh(key, tabela = fakeTabela()) {
   const ouvintes = {};
   return {
-    dataset: { sort: key }, ouvintes,
+    dataset: { sort: key }, ouvintes, closest: (s) => (s === 'table' ? tabela : null),
     addEventListener(tipo, fn) { (ouvintes[tipo] ||= []).push(fn); },
     clicar() {
       let parou = false;
@@ -81,6 +86,22 @@ function bateria({ shared, arquivos, css, shell }) {
   assert.equal(redesenhos, 3);
   assert.equal((th.ouvintes.keydown || []).length, 0, 'Enter/Espaço já viram click no <button>; keydown ordenaria 2×');
 
+  // 5b. tabela aninhada: o contêiner de FORA não liga o th da de dentro (senão o clique no
+  //     histórico reordenava a lista de clientes, que refaz a busca e fecha o cliente aberto)
+  const externa = {};
+  const thDeFora = fakeTh('ultima_compra', fakeTabela(null));
+  const tabInterna = fakeTabela(externa);
+  const thDoHistorico = fakeTh('data', tabInterna);
+  const deFora = { querySelectorAll: () => [thDeFora, thDoHistorico], contains: (x) => x === externa };
+  const deDentro = { querySelectorAll: () => [thDoHistorico], contains: () => false };
+  const sFora = { key: 'ultima_compra', dir: -1 }, sDentro = { key: 'data', dir: -1 };
+  g.bindSort(deFora, sFora, () => {});
+  g.bindSort(deDentro, sDentro, () => {});
+  thDoHistorico.clicar();
+  assert.deepEqual({ ...sFora }, { key: 'ultima_compra', dir: -1 }, 'clicar no histórico não mexe na ordenação de fora');
+  assert.deepEqual({ ...sDentro }, { key: 'data', dir: 1 }, 'e ordena o histórico uma vez só');
+  assert.equal((thDeFora.ouvintes.click || []).length, 1, 'o th da tabela de fora continua ligado');
+
   // 6. dica única
   const dica = g.dicaOrdenarHtml();
   assert.match(dica, /Toque ou clique no nome da coluna para ordenar/);
@@ -132,6 +153,7 @@ const mutantes = {
   'ícone só na coluna ativa': { ...real, shared: troca(real.shared, "const ico = svgOrdem(estado, 'th-sort-ico');", "const ico = active ? svgOrdem(estado, 'th-sort-ico') : '';") },
   'clique vaza para a linha': { ...real, shared: troca(real.shared, '      e.stopPropagation();\n', '') },
   'keydown de volta no th': { ...real, shared: troca(real.shared, "th.addEventListener('click', (e) => {", "th.addEventListener('keydown', () => {}); th.addEventListener('click', (e) => {") },
+  'contêiner de fora liga o th aninhado': { ...real, shared: troca(real.shared, '    if (deFora && container.contains(deFora)) return;\n', '') },
   'Anúncios sem dica': { ...real, arquivos: { ...real.arquivos, 'web/app-anuncios.js': real.arquivos['web/app-anuncios.js'].replaceAll('dicaOrdenarHtml(', 'semDica(') } },
   'alvo de 44px some': { ...real, css: troca(real.css, '.th-sort-btn { min-height: 44px; min-width: 44px; }', '.th-sort-btn { }') },
   'hambúrguer volta a não centralizar': { ...real, shell: troca(real.shell, 'id="hamburger" class="lg:hidden glass inline-flex items-center justify-center rounded-xl', 'id="hamburger" class="lg:hidden glass rounded-xl') },

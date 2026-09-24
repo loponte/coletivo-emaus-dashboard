@@ -324,12 +324,6 @@ function sortRows(rows, state, accessors) {
    de cabeçalho e, com ele, o aria-sort (só vale em columnheader). O alvo de 44px no
    celular e o hover/foco estão em theme.css (.th-sort-*). Coluna alinhada à direita leva
    o ícone à ESQUERDA do rótulo (data-lado), para o texto seguir rente aos números. */
-const ICONE_ORDEM = {
-  neutro: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
-  desc: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
-  asc: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
-};
-const svgOrdem = (estado, classe) => `<svg class="${classe}" data-ordem="${estado}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONE_ORDEM[estado]}</svg>`;
 function sortableTh(label, key, state, extra) {
   const active = state.key === key;
   const estado = active ? (state.dir === -1 ? 'desc' : 'asc') : 'neutro';
@@ -339,9 +333,25 @@ function sortableTh(label, key, state, extra) {
   const lado = /(^|\s)text-right(\s|$)/.test(extra || '') ? ' data-lado="esq"' : '';
   return `<th class="th-sort${active ? ' is-sorted' : ''} pb-2 pr-4 font-medium ${extra || ''}" data-sort="${esc(key)}"${aria}><button type="button" class="th-sort-btn"${lado}>${txt}</button></th>`;
 }
+/* Declarada ENTRE sortableTh e bindSort de propósito: testes do repo extraem esse trecho
+   por regex (test-historico-sort.mjs) e ele precisa sair inteiro, com o ícone junto. */
+function svgOrdem(estado, classe) {
+  const d = {
+    neutro: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+    desc: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+    asc: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  }[estado];
+  return `<svg class="${classe}" data-ordem="${estado}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+}
 function bindSort(container, state, onChange) {
   if (!container) return;
   container.querySelectorAll('th[data-sort]').forEach((th) => {
+    /* Tabela ANINHADA (histórico do cliente dentro da linha de Clientes/Sugestões) tem o
+       próprio bindSort: se o contêiner de fora também ligasse o th dela, o mesmo clique
+       ordenaria as duas — e a de fora refaz a busca e fecha o cliente aberto. */
+    const tabela = th.closest('table');
+    const deFora = tabela && tabela.parentElement && tabela.parentElement.closest('table');
+    if (deFora && container.contains(deFora)) return;
     /* Enter/Espaço chegam aqui como click do <button> — não há keydown próprio (seria 2×).
        stopPropagation: o <th> mora dentro de áreas com clique delegado (linha do cliente
        que abre/fecha, drawers); ordenar não pode disparar o clique de fora. */
