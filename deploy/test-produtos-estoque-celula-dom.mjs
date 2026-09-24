@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
 const src = fs.readFileSync(new URL('../web/app-gestao.js', import.meta.url), 'utf8');
 
 const m = src.match(/function estoqueCelulaHtml\(o, estoqueBling\) \{.*?\n\}/s);
-const mTab = src.match(/function varTableRO\(vars, estoqueBling\) \{.*?\n\}/s);
+const mTab = src.match(/function varTableRO\(vars, estoqueBling(?:, precos)?\) \{.*?\n\}/s);   // Plano 300: 3º parâmetro opcional (preço)
 assert.ok(mTab, 'não achei varTableRO em app-gestao.js (mudou de forma?) — atualize o regex deste teste');
 assert.ok(m, 'não achei estoqueCelulaHtml em app-gestao.js (mudou de forma?) — atualize o regex deste teste');
 

@@ -2602,7 +2602,7 @@ function renderProdutos() {
         </div>
         <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
         <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue text-white hover:bg-brand-blue/90 text-sm">Recarregar</button>
-        ${gesTag('somente leitura', C.cyan)}
+        ${/* Plano 300: quem edita (EDICAO_PRODUTO) não é mais "somente leitura" */ ''}${window.__EDICAO_PRODUTO ? '' : gesTag('somente leitura', C.cyan)}
         <span id="prod-bling-selo">${blingCatalogoIdade(PROD_BLING_SYNC)}</span>
       </div>
       <!-- Plano 295 (T2) — revisão do Planejador (texto ainda misturava fontes: dizia
@@ -2611,9 +2611,9 @@ function renderProdutos() {
            da busca é o Bling; a LI só entra na listagem "sem busca" (principais ao
            vivo) — o parágrafo abaixo diz isso na ordem certa, e o selo que sobra é só
            o do Bling (blingCatalogoIdade, já existia). -->
-      <p class="text-[11px] text-slate-500">Estoque ao vivo do Bling: físico e virtual por tamanho — a Loja Integrada recebe o virtual automaticamente. Sem busca: principais ao vivo da Loja Integrada (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca no catálogo do Bling. Clique no produto para ver o estoque por tamanho. Para alterar produto, use o painel do Bling.</p>
+      <p class="text-[11px] text-slate-500">Estoque ao vivo do Bling: físico e virtual por tamanho — a Loja Integrada recebe o virtual automaticamente. Sem busca: principais ao vivo da Loja Integrada (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca no catálogo do Bling. ${window.__EDICAO_PRODUTO ? 'Clique no produto para ver estoque e preço por tamanho; para mudar nome, preço, estoque ou fotos, abra o produto e clique em <b>Editar produto</b>.' : 'Clique no produto para ver estoque e preço por tamanho. Para alterar produto, use o painel do Bling.'}</p>
     </div>
-    <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
+    <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><p id="prod-preco-frescor" class="text-[11px] text-slate-500 px-2 pb-2 empty:hidden"></p><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
     ${/* Plano 228: "Carregar mais" virou paginação numerada + itens por página, a pedido
           do operador ("fica melhor para visualização"). O seletor 20/50/100 é o mesmo
           componente que app-loja.js já usa em Pedidos e Clientes. */ ''}
@@ -2708,6 +2708,51 @@ async function buscarBlingEspelho(q) {
 /* Lista de resultados da busca no Bling: nome, preço, imagem e estoque VIRTUAL total do
    espelho (soma das variações, ou o próprio produto quando é simples). Sem paginador
    local — o servidor já limita (bling_produtos_buscar_agrupado, até 40). */
+/* === Plano 300: preço no resumo === (deploy/test-produtos-preco-variacao.mjs extrai este bloco)
+   Card fechado da busca: um valor quando todos os tamanhos custam o mesmo, FAIXA quando
+   diferem, "promoção" quando algum tamanho está em promoção (a faixa usa o preço que o
+   cliente paga). Fonte: espelhos locais (api/produtos_preco_bling.php) — catálogo da LI de
+   até 1 dia —, por isso SEM alerta de balcão aqui (só na ficha aberta, ao vivo) e com o
+   frescor à vista. Uma chamada por página (≤ 100 códigos por chamada). */
+function precoResumoHtml(lista) {
+  const efetivo = [], cheios = [];
+  let promo = false;
+  (lista || []).forEach((x) => {
+    if (!x || x.site_cheio == null) return;
+    const c = Number(x.site_cheio), pr = x.site_promocional != null ? Number(x.site_promocional) : null;
+    const emPromo = pr != null && pr > 0 && pr < c;
+    if (emPromo) promo = true;
+    cheios.push(c); efetivo.push(emPromo ? pr : c);
+  });
+  if (!efetivo.length) return null;
+  const min = Math.min(...efetivo), max = Math.max(...efetivo);
+  const faixa = Math.abs(max - min) >= 0.0095 ? `${brl(min)} – ${brl(max)}` : brl(min);
+  return ` · <span class="tnum ${promo ? 'preco-promo font-medium' : 'text-slate-300'}">${faixa}</span>${promo ? ' <span class="preco-promo text-[10px] font-semibold uppercase tracking-wide">promoção</span>' : ''}`;
+}
+async function carregarPrecosResumo(rows) {
+  const codigos = [...new Set(rows.flatMap((p) => p.codigos_variacoes || []).filter(Boolean))];
+  if (!codigos.length) return;
+  const precos = {}; let maisAntigo = null;
+  for (let i = 0; i < codigos.length; i += 100) {
+    const j = await fetch('api/produtos_preco_bling.php?codigos=' + encodeURIComponent(codigos.slice(i, i + 100).join(',')), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (j && j.ok && j.precos) Object.assign(precos, j.precos);
+  }
+  rows.forEach((p, i) => {
+    const lista = (p.codigos_variacoes || []).map((c) => precos[c]);
+    lista.forEach((x) => { if (x && x.site_atualizado_em && (!maisAntigo || x.site_atualizado_em < maisAntigo)) maisAntigo = x.site_atualizado_em; });
+    const html = precoResumoHtml(lista);
+    const slot = document.querySelector(`[data-preco-resumo="${i}"]`);
+    if (slot && html) slot.innerHTML = html;
+  });
+  const fr = $('prod-preco-frescor');
+  if (fr && maisAntigo) {
+    const d = new Date(maisAntigo);
+    fr.textContent = `Preços da lista: catálogo do site de ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} — o preço ao vivo aparece ao abrir o produto.`;
+  }
+}
+/* === fim preço no resumo === */
+
 function drawProdutosBling(rows) {
   PROD_VISTA = rows;
   PROD_MODO_BLING = true;
@@ -2722,7 +2767,7 @@ function drawProdutosBling(rows) {
           <i data-lucide="chevron-right" class="prod-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
           ${/* Plano 299: a imagem ESTÁVEL da LI (achada pelo SKU) antes do link assinado do Bling */ ''}${prodThumbHtml(p.imagem_li || p.imagem)}
           <span class="flex-1 min-w-0"><span class="text-white">${esc(p.nome)}</span>
-            <span class="block text-[11px] text-slate-500">${esc(p.sku)}${p.variacoes ? ` · ${nf(p.variacoes)} variações` : ''}${p.preco != null ? ' · ' + brl(p.preco) : ''}</span></span>
+            <span class="block text-[11px] text-slate-500">${esc(p.sku)}${p.variacoes ? ` · ${nf(p.variacoes)} variações` : ''}<span data-preco-resumo="${i}">${p.preco != null ? ' · ' + brl(p.preco) : ''}</span></span></span>
         </button>
         ${prodBlingTotalHtml(p.estoque_virtual_total)}
       </div>
@@ -2733,6 +2778,7 @@ function drawProdutosBling(rows) {
     node.querySelector('.prod-exp-bling').addEventListener('click', () => toggleProdutoBling(node, row));
   });
   lucide.createIcons();
+  carregarPrecosResumo(rows);   // Plano 300: valor/faixa por página, em lote
 }
 
 /* FrontEnd 295 — total VIRTUAL do espelho na linha da busca. Rotulado (é o virtual, não o
@@ -2771,11 +2817,11 @@ async function toggleProdutoBling(node, row) {
       vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
     }
     if (vars.length) {
-      const estoqueBling = await estoqueBlingDe(vars.map((o) => o.sku).filter(Boolean));
+      const [estoqueBling, precosFicha] = await Promise.all([estoqueBlingDe(vars.map((o) => o.sku).filter(Boolean)), carregarPrecosFicha(vars)]);
       // Plano 296 (T2) — mesmo botão "Editar produto" de toggleProdutoParent; o "pai" aqui
       // vem de produtoPorSku (id, não produto_id) — normaliza pro shape que o modal espera.
       const rowLI = { produto_id: String(pai.id), nome: pai.nome || row.nome };
-      det.innerHTML = produtoEditarBtnHtml() + varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
+      det.innerHTML = produtoEditarBtnHtml() + varTableRO(vars, estoqueBling, precosFicha) + '<div class="prod-correl"></div>';
       peLigarBotaoEditar(det, rowLI, vars, estoqueBling, () => { toggleProdutoBling(node, row); toggleProdutoBling(node, row); });
       carregarCorrelacaoProduto(pai.nome || row.nome, det.querySelector('.prod-correl'));
       return;
@@ -2790,10 +2836,12 @@ async function toggleProdutoBling(node, row) {
     if (slot) slot.outerHTML = prodThumbHtml(j.imagem);
   }
   if (!variacoes.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado.</p>'; return; }
-  const estoqueBling = await estoqueBlingDe(variacoes.map((v) => v.sku).filter(Boolean));
+  // só no Bling: sem id na LI, carregarPrecosFicha traz só o balcão ao vivo (a célula diz "balcão")
+  const varsPreco = variacoes.map((v) => ({ sku: v.sku }));
+  const [estoqueBling, precosFicha] = await Promise.all([estoqueBlingDe(variacoes.map((v) => v.sku).filter(Boolean)), carregarPrecosFicha(varsPreco)]);
   const varsBling = variacoes.map((v) => ({ sku: v.sku, nome: v.nome, ativo: true, _qtd: v.estoque }));
   det.innerHTML = `<p class="text-[11px] mb-2">${gesTag('só no Bling', C.amber)} <span class="text-slate-500">este produto não tem par na Loja Integrada — sem imagem nem link do site.</span></p>`
-    + varTableRO(varsBling, estoqueBling) + '<div class="prod-correl"></div>';
+    + varTableRO(varsBling, estoqueBling, precosFicha) + '<div class="prod-correl"></div>';
   carregarCorrelacaoProduto(row.nome, det.querySelector('.prod-correl'));
 }
 
@@ -2907,6 +2955,7 @@ function drawProdutos(rows) {
      (PROD_ROWS) quanto o resultado de uma busca por nome. */
   PROD_VISTA = rows;
   PROD_MODO_BLING = false;   // Plano 295 (T3) — esta função é sempre catálogo da LI (paginado)
+  const frescor = $('prod-preco-frescor'); if (frescor) frescor.textContent = '';   // Plano 300: o aviso é da busca
   const pager = $('prod-pager'), cont = $('prod-contagem');
   if (!rows.length) {
     list.innerHTML = '<p class="text-sm text-slate-500 p-3">Nenhum produto no filtro.</p>';
@@ -3019,12 +3068,16 @@ async function toggleProdutoParent(node, row) {
      varTableRO() cai de volta no número da LI com a etiqueta "LI" — nunca trava a
      tela por causa do Bling. */
   const skus = vars.map((o) => o.sku).filter(Boolean);
-  const estoqueBling = skus.length ? await fetch('api/produtos_estoque_bling.php?codigos=' + encodeURIComponent(skus.join(',')), { cache: 'no-store' })
-    .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.estoques : null)).catch(() => null) : null;
+  // Plano 300: preço ao vivo (site + balcão) em PARALELO com o estoque — não atrasa a ficha
+  const [estoqueBling, precosFicha] = await Promise.all([
+    skus.length ? fetch('api/produtos_estoque_bling.php?codigos=' + encodeURIComponent(skus.join(',')), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.estoques : null)).catch(() => null) : Promise.resolve(null),
+    carregarPrecosFicha(vars),
+  ]);
   // Plano 296 (T2) — botão "Editar produto" só com window.__EDICAO_PRODUTO; o portão de
   // verdade é no servidor (api/produto_acoes.php), isto só esconde o botão de quem nem
   // deveria ver. peLigarBotaoEditar vem de app-produto-editar.js.
-  det.innerHTML = produtoEditarBtnHtml() + varTableRO(vars, estoqueBling) + '<div class="prod-correl"></div>';
+  det.innerHTML = produtoEditarBtnHtml() + varTableRO(vars, estoqueBling, precosFicha) + '<div class="prod-correl"></div>';
   peLigarBotaoEditar(det, row, vars, estoqueBling, () => { toggleProdutoParent(node, row); toggleProdutoParent(node, row); });
   const tot = vars.reduce((s, o) => s + (o._qtd || 0), 0);
   const totEl = node.querySelector('.es-tot');
@@ -3091,7 +3144,7 @@ function estoqueCelulaHtml(o, estoqueBling) {
   if (s === undefined || s === null) {
     return `<td colspan="2" class="py-2 pr-3 text-right text-[11px] text-slate-500 whitespace-nowrap" title="SKU não encontrado no Bling">— não está no Bling</td>`;
   }
-  const cel = (n, qual) => `<td data-estoque="${qual}" class="py-2 pr-3 text-right tnum whitespace-nowrap ${n < 0 ? 'text-brand-red font-semibold' : n === 0 ? 'text-brand-red' : 'text-slate-200'}"${n < 0 ? ' title="Negativo: já vendeu mais do que tem no físico"' : ''}>${nf(n)}</td>`;
+  const cel = (n, qual) => `<td data-estoque="${qual}" class="py-2 pr-2 sm:pr-3 text-right tnum whitespace-nowrap ${n < 0 ? 'text-brand-red font-semibold' : n === 0 ? 'text-brand-red' : 'text-slate-200'}"${n < 0 ? ' title="Negativo: já vendeu mais do que tem no físico"' : ''}>${nf(n)}</td>`;
   return cel(s.fisico, 'fisico') + cel(s.virtual, 'virtual');
 }
 
@@ -3100,18 +3153,62 @@ function estoqueCelulaHtml(o, estoqueBling) {
 // ficava fora da tela; o SKU desce para baixo do tamanho e a coluna de situação só aparece
 // do sm para cima (no telefone o "inativo" vai para baixo do SKU).
 // `estoqueBling` é opcional — Tráfego × Vendas não manda e a tabela fica como sempre.
-function varTableRO(vars, estoqueBling) {
+/* === Plano 300: preço por variação === (deploy/test-produtos-preco-variacao.mjs extrai este bloco)
+   `precos` (3º argumento de varTableRO): mapa sku -> {cheio, promocional, balcao} com o
+   preço AO VIVO da ficha aberta — site pelo produto_preco da variação (LI), balcão pelo
+   Bling. undefined = não pedido (Tráfego × Vendas): sem coluna. null = falhou: "—".
+   O alerta "balcão R$ X" só existe aqui (dado ao vivo), quando o balcão difere do CHEIO do
+   site em 1 centavo ou mais — decisão do plano; o promocional aparece à parte. */
+const PRECO_DIVERGE = 0.0095;   // 1 centavo ou mais diverge; a folga só cobre o ponto flutuante (177,99 x 178,00 = 0,00999…)
+function precoCelulaHtml(o, precos) {
+  if (precos === undefined) return '';
+  const td = (miolo, t = '') => `<td data-preco class="py-2 pr-1 sm:pr-3 text-right tnum whitespace-nowrap align-top"${t ? ` title="${esc(t)}"` : ''}>${miolo}</td>`;
+  const p = precos ? precos[o.sku || ''] : null;
+  if (!p || (p.cheio == null && p.balcao == null)) return td('<span class="text-slate-500">—</span>', precos ? 'Sem preço para este SKU' : 'Preço indisponível agora');
+  if (p.cheio == null) return td(`<span class="text-slate-300">${brl(p.balcao)}</span><span class="block text-[10px] text-slate-500">balcão</span>`, 'Sem preço no site — este é o de balcão (Bling)');
+  const cheio = Number(p.cheio), promo = p.promocional != null && Number(p.promocional) > 0 && Number(p.promocional) < cheio ? Number(p.promocional) : null;
+  const principal = promo != null
+    ? `<span class="preco-promo font-semibold">${brl(promo)}</span><span class="block text-[10px] text-slate-500 line-through">${brl(cheio)}</span>`
+    : `<span class="text-slate-200">${brl(cheio)}</span>`;
+  const diverge = p.balcao != null && Math.abs(Number(p.balcao) - cheio) >= PRECO_DIVERGE;
+  const alerta = diverge ? `<span class="preco-balcao-diverge block text-[10px] font-medium" data-balcao-diverge>balcão ${brl(Number(p.balcao))}</span>` : '';
+  return td(principal + alerta, diverge ? 'O preço de balcão (Bling) está diferente do cheio do site' : '');
+}
+/* Preço ao vivo da ficha aberta: 1 GET por variação na LI (cache de 60 s no proxy; ficha
+   tem poucas) + 1 GET agregado no Bling. Também atualiza v.preco_cheio/promocional, que o
+   modal "Editar produto" usa como "antes". Falha total -> null (célula "—"). */
+async function carregarPrecosFicha(vars) {
+  const comSku = vars.filter((v) => v.sku);
+  if (!comSku.length) return null;
+  const [sites, balcao] = await Promise.all([
+    Promise.all(comSku.map((v) => (v.id ? lojaProxy('produto_preco/' + v.id).then((j) => (j && j.data) || null).catch(() => null) : Promise.resolve(null)))),
+    fetch('api/produtos_preco_bling_ao_vivo.php?codigos=' + encodeURIComponent(comSku.map((v) => v.sku).join(',')), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.precos : null)).catch(() => null),
+  ]);
+  if (sites.every((x) => !x) && !balcao) return null;
+  const out = {};
+  comSku.forEach((v, i) => {
+    const s = sites[i];
+    const cheio = s && s.cheio != null ? Number(s.cheio) : null, promocional = s && s.promocional != null ? Number(s.promocional) : null;
+    if (s) { v.preco_cheio = cheio; v.preco_promocional = promocional; }
+    out[v.sku] = { cheio, promocional, balcao: balcao && balcao[v.sku] != null ? Number(balcao[v.sku]) : null };
+  });
+  return out;
+}
+/* === fim preço por variação === */
+
+function varTableRO(vars, estoqueBling, precos) {
   const bling = estoqueBling !== undefined && estoqueBling !== null;
   const th = (t, extra = '') => `<th class="pb-1.5 pr-3 font-medium ${extra}">${t}</th>`;
   const cabec = estoqueBling === undefined ? ''
     : `<thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${th('Tamanho')}${
-      bling ? th('Físico', 'text-right') + th('Virtual', 'text-right') : th('Estoque (LI)', 'text-right')}${th('<span class="sr-only">Situação</span>', 'hidden sm:table-cell')}</tr></thead>`;
+      bling ? th('Físico', 'text-right') + th('Virtual', 'text-right') : th('Estoque (LI)', 'text-right')}${precos !== undefined ? th('Preço', 'text-right') : ''}${th('<span class="sr-only">Situação</span>', 'hidden sm:table-cell')}</tr></thead>`;
   const aviso = estoqueBling === null
     ? '<p class="flex items-start gap-1.5 text-[11px] text-amber-400 mb-2" role="note"><svg class="w-3.5 h-3.5 shrink-0 mt-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>O Bling não respondeu agora — os números abaixo são da Loja Integrada (LI), não o estoque ao vivo.</p>' : '';
   const linhas = vars.map((o) => `<tr class="border-t border-line/60">
-      <td class="py-2 pr-3"><div class="flex items-center gap-2 min-w-0"><span class="w-11 shrink-0">${gesTag(sizeLabel(o), C.slate)}</span><span class="text-[11px] text-slate-400 truncate">${esc(o.sku || '')}</span></div>${
+      <td class="py-2 pr-2 sm:pr-3"><div class="flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2 min-w-0"><span class="w-11 shrink-0">${gesTag(sizeLabel(o), C.slate)}</span><span class="text-[10px] sm:text-[11px] text-slate-400 sm:truncate">${esc(o.sku || '')}</span></div>${
         o.ativo ? '' : `<div class="sm:hidden mt-1">${gesTag('inativo', C.red)}</div>`}</td>
-      ${estoqueCelulaHtml(o, estoqueBling)}
+      ${estoqueCelulaHtml(o, estoqueBling)}${precos !== undefined ? precoCelulaHtml(o, precos) : ''}
       <td class="py-2 pl-3 hidden sm:table-cell">${o.ativo ? gesTag('ativo', C.green) : gesTag('inativo', C.red)}</td>
     </tr>`).join('');
   let total;
@@ -3129,7 +3226,7 @@ function varTableRO(vars, estoqueBling) {
   }
   const legenda = bling ? '<p class="text-[11px] text-slate-500 mt-2"><b class="font-semibold text-slate-400">Físico</b> = o que está no estoque · <b class="font-semibold text-slate-400">Virtual</b> = o que ainda dá pra vender (desconta pedidos em aberto)</p>' : '';
   return `${aviso}<div class="overflow-x-auto"><table class="w-full text-sm">${cabec}<tbody>${linhas}
-    <tr class="border-t border-line">${total}<td class="hidden sm:table-cell"></td></tr>
+    <tr class="border-t border-line">${total}${precos !== undefined ? '<td></td>' : ''}<td class="hidden sm:table-cell"></td></tr>
   </tbody></table></div>${legenda}`;
 }
 
