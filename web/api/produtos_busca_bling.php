@@ -14,6 +14,8 @@
    Papel: `loja` — mesma regra de api/loja_proxy.php e api/produtos.php. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/bling_produtos_sync.php';
+require_once __DIR__ . '/../inc/bling_client.php';
+require_once __DIR__ . '/../inc/clientes_db.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -27,10 +29,13 @@ $pdo = db();
 if (isset($_GET['pai'])) {
   $raizId = (int) $_GET['pai'];
   if ($raizId <= 0) { http_response_code(400); exit('{"ok":false,"error":"pai invalido"}'); }
-  echo json_encode(['ok' => true, 'variacoes' => bling_produtos_variacoes($pdo, $raizId)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  // Plano 299 (item d) — produto só no Bling (sem par na LI, é exatamente o caso que
+  // este ramo cobre): busca o link FRESCO sob demanda, cache <= 25 min.
+  echo json_encode(['ok' => true, 'imagem' => bling_produto_imagem_fresca($raizId),
+    'variacoes' => bling_produtos_variacoes($pdo, $raizId)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
   exit;
 }
 
 $q = trim((string) ($_GET['q'] ?? ''));
-$produtos = mb_strlen($q) < 2 ? [] : bling_produtos_buscar_agrupado($pdo, $q);
+$produtos = mb_strlen($q) < 2 ? [] : bling_produtos_buscar_agrupado($pdo, $q, 40, clientes_db());
 echo json_encode(['ok' => true, 'produtos' => $produtos, 'sync' => bling_produtos_estado($pdo)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

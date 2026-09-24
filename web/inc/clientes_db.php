@@ -536,6 +536,26 @@ function _pedidos_numero_e_texto(PDO $pdo): bool {
  *
  * `removido: true` grava removido=1 e NÃO apaga a linha — o painel precisa saber que o
  * produto existiu (ele aparece em pedido antigo). Quem lê filtra. */
+/* Garante a coluna `imagem` em `produtos` (Plano 299) e diz se está disponível.
+ * Mesmo padrão de `_pedido_itens_tem_preco()`: `CREATE TABLE IF NOT EXISTS` não
+ * acrescenta coluna em tabela já existente (o furo do banco de produção, que nasceu
+ * sem ela), e falha de ALTER não pode derrubar o webhook — produto gravado sem
+ * imagem é muito melhor que produto perdido. Par em Python: `clientes_db.migrar_colunas()`. */
+function _produtos_tem_imagem(PDO $pdo): bool {
+  static $cache = [];
+  $k = spl_object_id($pdo);
+  if (isset($cache[$k])) return $cache[$k];
+  try {
+    $cols = [];
+    foreach ($pdo->query("PRAGMA table_info(produtos)") as $c) $cols[] = $c['name'];
+    if (!$cols) return $cache[$k] = false;   // tabela não existe — o CREATE TABLE logo abaixo já a cria com a coluna
+    if (!in_array('imagem', $cols, true)) $pdo->exec("ALTER TABLE produtos ADD COLUMN imagem TEXT");
+    return $cache[$k] = true;
+  } catch (Throwable $e) {
+    return $cache[$k] = false;
+  }
+}
+
 function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
   // Defensivo: aceita array de produtos (o normal) OU um produto solto.
   $itens = array_key_exists('id', $payload) ? [$payload] : $payload;
@@ -561,10 +581,12 @@ function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
       preco_venda        REAL,
       estoque_quantidade INTEGER,
       canonical_path     TEXT,
+      imagem             TEXT,
       data_modificacao   TEXT,
       origem             TEXT NOT NULL DEFAULT 'webhook',
       updated_at         TEXT
     )");
+  _produtos_tem_imagem($pdo);   // tabela pré-existente sem a coluna (deploy antes do Plano 299)
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_sku   ON produtos(sku)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_ativo ON produtos(ativo, removido)");
   $pdo->exec("CREATE INDEX IF NOT EXISTS idx_produtos_pai   ON produtos(pai_id)");
@@ -582,8 +604,8 @@ function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
   $sql = "
     INSERT INTO produtos (id, pai_id, nome, sku, ativo, removido, disponivel,
       preco_cheio, preco_promocional, preco_venda, estoque_quantidade, canonical_path,
-      data_modificacao, origem, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'webhook', datetime('now'))
+      imagem, data_modificacao, origem, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'webhook', datetime('now'))
     ON CONFLICT(id) DO UPDATE SET
       pai_id=excluded.pai_id, nome=excluded.nome, sku=excluded.sku,
       ativo=excluded.ativo, removido=excluded.removido, disponivel=excluded.disponivel,
@@ -594,6 +616,12 @@ function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
          abrir no admin sem ninguém notar. Valor NOVO (slug mudou) continua vencendo; só
          AUSENTE preserva. Nos outros campos NULL é informação (estoque nulo ≠ zero). */
       canonical_path=COALESCE(excluded.canonical_path, produtos.canonical_path),
+      /* Plano 299 — MESMA regra do canonical_path: AUSENTE preserva (a maioria dos hooks,
+         inclusive TODA variação, nunca manda este campo — só o backfill de imagem dos
+         pais manda). '' (string vazia) SOBRESCREVE pra confirmado-sem-imagem: o
+         semeia_produtos.py manda '' quando já checou o pai e a LI não tem foto — nunca
+         manda `null` num pai já checado, senão colidiria com não-perguntei. */
+      imagem=COALESCE(excluded.imagem, produtos.imagem),
       data_modificacao=excluded.data_modificacao, origem='webhook',
       updated_at=datetime('now')
     WHERE excluded.data_modificacao > COALESCE(produtos.data_modificacao, '')";
@@ -620,6 +648,9 @@ function clientes_db_upsert_webhook_produto(PDO $pdo, array $payload): array {
         isset($p['preco_venda']) ? (float)$p['preco_venda'] : null,
         isset($p['estoque_quantidade']) && $p['estoque_quantidade'] !== null ? (int)$p['estoque_quantidade'] : null,
         $p['canonical_path'] ?? null,
+        // Plano 299 — só PAI grava imagem: defesa em profundidade além do semeia_produtos.py
+        // só mandar a chave pra pai (`$pai === null` = este item não tem produto-mãe).
+        $pai === null ? ($p['imagem'] ?? null) : null,
         isset($p['data_modificacao']) ? substr((string)$p['data_modificacao'], 0, 19) : null,
       ]);
       // rowCount()==0 → o WHERE do dedup barrou (hook repetido/mais velho).

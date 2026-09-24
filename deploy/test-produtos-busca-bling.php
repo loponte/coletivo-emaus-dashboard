@@ -29,6 +29,7 @@ file_put_contents("$w/painel-config.php", "<?php return $cfg;");
 putenv("PAINEL_CONFIG=$w/painel-config.php");
 require __DIR__ . '/../web/inc/bootstrap.php';
 require_once __DIR__ . '/../web/inc/bling_produtos_sync.php';
+require_once __DIR__ . '/../web/inc/bling_client.php';
 
 $pdo = db();
 
@@ -88,6 +89,47 @@ $varsSimples = bling_produtos_variacoes($pdo, 20);
 check('produto simples devolve a si mesmo como única "variação"', $varsSimples, [['id' => 20, 'sku' => 'BONE-EMAUS', 'nome' => 'Boné Emaús', 'estoque' => 8.0]]);
 check('id inexistente devolve vazio, não erro', bling_produtos_variacoes($pdo, 99999), []);
 
+echo "\nbling_link_assinado_valido() (Plano 299, item d) — nunca devolve link vencido\n";
+$vencido = 'https://orgbling.s3.amazonaws.com/x.jpg?Expires=' . (time() - 10) . '&Signature=abc';
+$naVirada = 'https://orgbling.s3.amazonaws.com/x.jpg?Expires=' . (time() + 100) . '&Signature=abc';   // < margem de 5 min
+$fresco = 'https://orgbling.s3.amazonaws.com/x.jpg?Expires=' . (time() + 3600) . '&Signature=abc';
+$semAssinatura = 'https://cdn.awsli.com.br/380x380/x/y/foto.png';
+check('vencido -> null', bling_link_assinado_valido($vencido), null);
+check('dentro da margem de 5 min (quase vencendo) -> null', bling_link_assinado_valido($naVirada), null);
+check('fresco (1h de sobra) -> devolve', bling_link_assinado_valido($fresco), $fresco);
+check('sem Expires (não-assinado) -> devolve como está', bling_link_assinado_valido($semAssinatura), $semAssinatura);
+check('vazio/null -> null', bling_link_assinado_valido(null), null);
+check('string vazia -> null', bling_link_assinado_valido(''), null);
+
+echo "\nimagem_li (Plano 299, item c) — junta pelo SKU do PAI em clientes.sqlite\n";
+// MESMO painel-config.php do topo (CLIENTES_DB_PATH="$w/clientes.sqlite") — clientes_db()
+// cacheia a conexão num `static` por processo, então é este arquivo que vale sempre.
+touch("$w/clientes.sqlite");   // clientes_db() exige o arquivo já existir (ver is_file() na função)
+require_once __DIR__ . '/../web/inc/clientes_db.php';
+$cdb = clientes_db();
+clientes_db_upsert_webhook_produto($cdb, [
+  ['id' => 900, 'pai' => null, 'nome' => 'Camiseta Emaús (LI)', 'sku' => 'CAM-EMAUS',
+   'ativo' => true, 'removido' => false, 'imagem' => 'https://cdn.awsli.com.br/foto-li.png',
+   'data_modificacao' => '2026-01-01T00:00:00.000Z'],
+]);
+$r4 = bling_produtos_buscar_agrupado($pdo, 'camiseta emaus', 40, $cdb);
+check('imagem_li achada pelo sku do pai (CAM-EMAUS bate nos dois bancos)', $r4[0]['imagem_li'], 'https://cdn.awsli.com.br/foto-li.png');
+check('sem $cdb -> imagem_li null (não derruba a busca)', bling_produtos_buscar_agrupado($pdo, 'camiseta emaus')[0]['imagem_li'], null);
+$semTabela = new PDO('sqlite::memory:');
+check('$cdb sem a tabela produtos -> imagem_li null, não lança', bling_produtos_buscar_agrupado($pdo, 'camiseta emaus', 40, $semTabela)[0]['imagem_li'], null);
+
+echo "\nbling_produto_imagem_fresca() (Plano 299, item d) — sob demanda, cache <= 25 min\n";
+$chamadas = 0;
+$GLOBALS['BLING_GET_STUB'] = function ($path, $params) use (&$chamadas) {
+  $chamadas++;
+  return ['imagemURL' => 'https://s3/fresco.jpg?Expires=' . (time() + 1800)];
+};
+$img1 = bling_produto_imagem_fresca(555);
+$img2 = bling_produto_imagem_fresca(555);
+check('devolve a URL do GET', $img1, 'https://s3/fresco.jpg?Expires=' . (time() + 1800));
+check('2ª chamada usa o CACHE (1 GET só)', $chamadas, 1);
+unset($GLOBALS['BLING_GET_STUB']);
+
 if ($falhas) { echo "\n$falhas FALHA(S)\n"; exec('rm -rf ' . escapeshellarg($w)); exit(1); }
 
 /* MUTAÇÃO REAL (não simulada) — prova de que o teste morde: gera uma cópia de
@@ -97,7 +139,7 @@ if ($falhas) { echo "\n$falhas FALHA(S)\n"; exec('rm -rf ' . escapeshellarg($w))
    mutada — mostra que a versão OR acha o que a versão AND corretamente não acha. */
 echo "\nMutação real: trocar AND por OR nos termos da busca acha o que não devia\n";
 $syncSrc = file_get_contents(__DIR__ . '/../web/inc/bling_produtos_sync.php');
-$mAgrupado = preg_match('/function bling_produtos_buscar_agrupado\(PDO \$pdo, string \$q, int \$limite = 40\): array \{.*?\n\}/s', $syncSrc, $mm);
+$mAgrupado = preg_match('/function bling_produtos_buscar_agrupado\(PDO \$pdo, string \$q, int \$limite = 40, \?PDO \$cdb = null\): array \{.*?\n\}/s', $syncSrc, $mm);
 if (!$mAgrupado) { echo "  FALHA  mutação: não achei bling_produtos_buscar_agrupado() pra mutar (mudou de forma?)\n"; $falhas++; }
 else {
   $funcaoOriginal = $mm[0];
@@ -119,6 +161,25 @@ else {
     check('mutação (OR): "camiseta bone" passa a achar alguma coisa — a versão AND corretamente não acha nada',
           is_array($rMutado) ? (count($rMutado) > 0) : "SAÍDA INESPERADA: $saida", true);
   }
+}
+
+echo "\nMutação real (Plano 299, item d): tirar a checagem de Expires devolve link VENCIDO\n";
+$alvoExp = 'return $expira > (time() + $margemSeg) ? $url : null;';
+if (substr_count($syncSrc, $alvoExp) !== 1) {
+  echo "  FALHA  mutação: não achei o retorno de bling_link_assinado_valido() pra mutar (mudou de forma?)\n";
+  $falhas++;
+} else {
+  $syncMutadoExp = str_replace($alvoExp, 'return $url;   /* MUTAÇÃO: nunca checa Expires */', $syncSrc);
+  $dirMutante2 = "$w/mutante2"; @mkdir($dirMutante2, 0700, true);
+  file_put_contents("$dirMutante2/bling_produtos_sync.php", $syncMutadoExp);
+  $scriptMutante2 = "$dirMutante2/rodar.php";
+  $vencidoJson = json_encode($vencido);
+  file_put_contents($scriptMutante2, "<?php
+    require " . var_export("$dirMutante2/bling_produtos_sync.php", true) . ";
+    echo bling_link_assinado_valido($vencidoJson) === null ? 'null' : 'VAZOU';
+  ");
+  $saida2 = trim((string) shell_exec('php ' . escapeshellarg($scriptMutante2) . ' 2>&1'));
+  check('MUTAÇÃO CONFIRMADA: sem a checagem, o link VENCIDO passa a vazar (era pra ser null)', $saida2, 'VAZOU');
 }
 
 exec('rm -rf ' . escapeshellarg($w));

@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS produtos (
   preco_venda        REAL,
   estoque_quantidade INTEGER,
   canonical_path     TEXT,
+  imagem             TEXT,     -- só PAI (pai_id IS NULL); URL do detalhe da LI (Plano 299)
   data_modificacao   TEXT,     -- vem da LI; é o relógio do dedup (hooks repetidos)
   origem             TEXT NOT NULL DEFAULT 'webhook',
   updated_at         TEXT
@@ -181,6 +182,7 @@ _COLUNAS_NOVAS = [
     # Plano 276: evidência de envio (NULL = desconhecido, 0 = balcão, 1 = link de
     # pagamento). Espelho de `_pedidos_tem_envio()` em web/inc/clientes_db.php.
     ("pedidos", "envio", "INTEGER"),               # Plano 276
+    ("produtos", "imagem", "TEXT"),                # Plano 299
 ]
 
 
