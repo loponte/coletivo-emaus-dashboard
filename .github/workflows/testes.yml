@@ -168,6 +168,8 @@ jobs:
           # Plano 293: cabeçalho ordenável visível (ícone, aria-sort, <button>, dica, 44px) em
           # todas as tabelas ordenáveis + hambúrguer centrado — com mutantes que têm de cair.
           node deploy/test-ordenacao-cabecalho-dom.mjs
+          # Plano 296 T3: modal "Editar produto" cabe no celular, teclado certo e estado por campo.
+          node deploy/test-produto-editar-layout.mjs
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh

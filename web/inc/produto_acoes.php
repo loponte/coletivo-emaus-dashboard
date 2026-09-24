@@ -1,0 +1,371 @@
+<?php
+/* inc/produto_acoes.php — Plano 296: edição de produto. Preço/nome/ativo/foto pela API
+   da Loja Integrada (PUT/POST/DELETE de verdade); estoque pelo Bling (POST /estoques,
+   lançamento — é o Bling quem manda o virtual pra LI, não o contrário; ver Plano 294/
+   295). Toda função aqui é PURA o bastante pra o teste chamar sem servidor HTTP: quem
+   faz rede é loja_get/loja_write_req (inc/loja_client.php) e bling_request (inc/
+   bling_client.php), as DUAS já com mecanismo de stub pros testes.
+
+   Portão: edicao_produto_liberada() (inc/roles.php) — chamado no api/produto_acoes.php,
+   NUNCA aqui (esta camada assume que quem chegou já passou no portão + CSRF).
+
+   dry_run: cada ação monta [método, url, body] e, se dry_run, devolve isso sem tocar em
+   rede de escrita — GETs de leitura (pra resolver o "atual" da LI/Bling) continuam
+   acontecendo, porque são só leitura e o preview PRECISA do dado real pra mostrar
+   antes→depois. */
+declare(strict_types=1);
+
+require_once __DIR__ . '/loja_client.php';
+require_once __DIR__ . '/bling_client.php';
+
+const PRODUTO_LI_DEPOSITO_BLING = 655950089;
+
+/* Campos que a LI aceita no PUT /v1/produto/{id} (spec: "é necessário enviar TODOS os
+   campos do produto" — comportamento REPLACE, não PATCH). Preço/estoque NÃO entram
+   aqui — a própria doc da LI avisa que só saem por /produto_preco e /produto_estoque
+   (aqui, na prática, o estoque vem do Bling — nunca escrevemos produto_estoque). Campos
+   só-leitura do GET (id, resource_uri, seo, url, datas de sistema quando calculadas,
+   tags, variacoes, grades, preco_*, estoque_*) ficam de FORA de propósito — mandar de
+   volta um campo que a LI não espera no PUT é o tipo de coisa que só se descobre
+   testando contra o Bling real, e o T0 do Planejador é sobre preço, não isto; ficar
+   estritamente na whitelist da spec é o caminho seguro. */
+const PRODUTO_LI_PUT_CAMPOS = [
+  'altura', 'apelido', 'ativo', 'bloqueado', 'categorias', 'data_criacao', 'data_modificacao',
+  'destaque', 'imagem_principal', 'imagens', 'largura', 'marca', 'nome', 'pai', 'peso',
+  'profundidade', 'ncm', 'gtin', 'mpn', 'removido', 'sku', 'tipo', 'url_video_youtube', 'usado',
+];
+
+/** GET /produto/{id} (bruto), filtrado + com as `$mudancas` sobrepostas — o corpo pronto
+    pra ir no PUT. Só os campos da whitelist entram: o resto do GET (preco_*, estoque_*,
+    id, resource_uri, seo, url, tags, variacoes, grades, imagens no formato completo de
+    leitura) NUNCA é reenviado. */
+function produto_li_montar_put(array $atual, array $mudancas): array {
+  $body = [];
+  foreach (PRODUTO_LI_PUT_CAMPOS as $campo) {
+    $body[$campo] = array_key_exists($campo, $atual) ? $atual[$campo] : null;
+  }
+  foreach ($mudancas as $campo => $valor) {
+    if (in_array($campo, PRODUTO_LI_PUT_CAMPOS, true)) $body[$campo] = $valor;
+  }
+  return $body;
+}
+
+/** id inteiro > 0, ou null se o valor não é um id válido (nunca lança). */
+function produto_id_valido($v): ?int {
+  $id = filter_var($v, FILTER_VALIDATE_INT);
+  return ($id !== false && $id > 0) ? $id : null;
+}
+
+/** preco: `cheio` > 0, `promocional` vazio/null OU numérico > 0 e < cheio, `custo`
+    vazio/null OU numérico >= 0. Devolve ['erro'=>?, 'campo'=>?, 'valores'=>[...]]. */
+function produto_validar_preco(array $b): array {
+  $cheio = filter_var($b['cheio'] ?? null, FILTER_VALIDATE_FLOAT);
+  if ($cheio === false || $cheio <= 0) return ['erro' => 'Informe o preço cheio (maior que zero).', 'campo' => 'cheio'];
+  $promocional = null;
+  if (array_key_exists('promocional', $b) && $b['promocional'] !== '' && $b['promocional'] !== null) {
+    $promocional = filter_var($b['promocional'], FILTER_VALIDATE_FLOAT);
+    if ($promocional === false || $promocional <= 0) return ['erro' => 'O preço promocional deve ser maior que zero.', 'campo' => 'promocional'];
+    if ($promocional >= $cheio) return ['erro' => 'O preço promocional tem de ser menor que o preço cheio.', 'campo' => 'promocional'];
+  }
+  $custo = null;
+  if (array_key_exists('custo', $b) && $b['custo'] !== '' && $b['custo'] !== null) {
+    $custo = filter_var($b['custo'], FILTER_VALIDATE_FLOAT);
+    if ($custo === false || $custo < 0) return ['erro' => 'O custo não pode ser negativo.', 'campo' => 'custo'];
+  }
+  return ['erro' => null, 'campo' => null, 'valores' => ['cheio' => $cheio, 'promocional' => $promocional, 'custo' => $custo]];
+}
+
+/** nome do produto (pai): 2–120 caracteres, aparados. */
+function produto_validar_nome($v): array {
+  $nome = trim((string) $v);
+  if (mb_strlen($nome) < 2 || mb_strlen($nome) > 120) return ['erro' => 'O nome precisa ter de 2 a 120 caracteres.', 'campo' => 'nome'];
+  return ['erro' => null, 'campo' => null, 'valores' => ['nome' => $nome]];
+}
+
+/** ativo do produto (pai): qualquer valor "verdadeiro-ish" vira bool — nunca falha. */
+function produto_validar_ativo($v): array {
+  return ['erro' => null, 'campo' => null, 'valores' => ['ativo' => filter_var($v, FILTER_VALIDATE_BOOLEAN)]];
+}
+
+/** estoque (variação, pelo Bling): `balanco` inteiro >= 0, `motivo` 3–120 caracteres
+    (vira `observacoes` do lançamento — sem motivo não tem como auditar por que o
+    estoque mudou, e o Bling pede `observacoes` como texto livre, não estruturado). */
+function produto_validar_estoque(array $b): array {
+  $balanco = filter_var($b['balanco'] ?? null, FILTER_VALIDATE_INT);
+  if ($balanco === false || $balanco < 0) return ['erro' => 'Informe o novo estoque (número inteiro, 0 ou mais).', 'campo' => 'balanco'];
+  $motivo = trim((string) ($b['motivo'] ?? ''));
+  if (mb_strlen($motivo) < 3 || mb_strlen($motivo) > 120) return ['erro' => 'Informe o motivo do ajuste (3 a 120 caracteres).', 'campo' => 'motivo'];
+  return ['erro' => null, 'campo' => null, 'valores' => ['balanco' => $balanco, 'motivo' => $motivo]];
+}
+
+/** URL de imagem: https, pública (sem localhost/IP privado — mesma cautela de SSRF que
+    qualquer "busque esta URL" no backend), até 500 caracteres. */
+function produto_validar_imagem_url($v): array {
+  $url = trim((string) $v);
+  if ($url === '' || mb_strlen($url) > 500 || !filter_var($url, FILTER_VALIDATE_URL)) {
+    return ['erro' => 'Informe uma URL de imagem válida.', 'campo' => 'imagem_url'];
+  }
+  $host = parse_url($url, PHP_URL_HOST);
+  $esquema = parse_url($url, PHP_URL_SCHEME);
+  if ($esquema !== 'https' || !$host) return ['erro' => 'A URL da imagem precisa ser https.', 'campo' => 'imagem_url'];
+  if (filter_var($host, FILTER_VALIDATE_IP)) return ['erro' => 'A URL da imagem não pode apontar direto pra um IP.', 'campo' => 'imagem_url'];
+  if (preg_match('/(^|\.)(localhost|local)$/i', $host) || $host === '127.0.0.1' || str_starts_with($host, '192.168.') || str_starts_with($host, '10.')) {
+    return ['erro' => 'A URL da imagem não pode apontar pra rede interna.', 'campo' => 'imagem_url'];
+  }
+  return ['erro' => null, 'campo' => null, 'valores' => ['imagem_url' => $url]];
+}
+
+/** id do Bling pra um SKU de variação: espelho local primeiro (rápido, sem GET), só
+    paga bling_produtos_por_codigos() pro que não achar. Devolve 0 se não achar em
+    lugar nenhum — quem chama decide o erro (nunca lança). */
+function produto_bling_id_por_sku(PDO $pdo, string $sku): int {
+  $st = $pdo->prepare('SELECT id FROM bling_produtos WHERE codigo = ? COLLATE NOCASE LIMIT 1');
+  $st->execute([$sku]);
+  $id = (int) ($st->fetchColumn() ?: 0);
+  if ($id > 0) return $id;
+  $achado = bling_produtos_por_codigos([$sku]);
+  $chave = strtoupper($sku);
+  return (int) ($achado[$chave]['id'] ?? 0);
+}
+
+/** Apaga o cache de LEITURA do loja_proxy (arquivo, chave = sha1 do path) pros 3
+    recursos que uma edição pode invalidar — só os paths SEM querystring, que é como
+    a ficha do produto de fato chama (produto/{id}, produto_estoque/{id},
+    produto_preco/{id}; ver api/loja_proxy.php e app-gestao.js:fetchVariacoes). */
+function produto_li_cache_invalidar(int $id): void {
+  $dir = loja_cache_dir();
+  foreach (["produto/$id", "produto_estoque/$id", "produto_preco/$id"] as $path) {
+    @unlink($dir . sha1($path) . '.json');
+  }
+}
+
+/** Apaga do bling_cache (app.sqlite) toda chave `estoques_saldos:...` que contenha
+    este id do Bling — o cache de 60s do T1 (Plano 295) não pode continuar mostrando o
+    saldo de ANTES do lançamento. */
+function produto_bling_cache_invalidar(PDO $pdo, int $idBling): void {
+  $pdo->prepare("DELETE FROM bling_cache WHERE chave LIKE 'estoques_saldos:%' AND
+    (chave = ? OR chave LIKE ? OR chave LIKE ? OR chave LIKE ?)")
+    ->execute(["estoques_saldos:$idBling", "estoques_saldos:$idBling,%", "%,$idBling,%", "%,$idBling"]);
+}
+
+/** Ação 'nome'/'ativo' (pai, LI): GET produto/{id}, mescla, PUT. Devolve
+    ['status'=>int,'ok'=>bool,'preview'=>?['method','url','body'],'erro'=>?,'antes'=>?,'depois'=>?]. */
+function produto_li_editar_campo(int $liId, array $mudancas, bool $dryRun): array {
+  [$gst, $atual] = loja_get("produto/$liId");
+  if ($gst !== 200 || !is_array($atual)) {
+    return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui ler o produto na Loja Integrada.'];
+  }
+  $body = produto_li_montar_put($atual, $mudancas);
+  $url = "produto/$liId";
+  if ($dryRun) return ['status' => 200, 'ok' => true, 'preview' => ['method' => 'PUT', 'url' => $url, 'body' => $body], 'antes' => $atual];
+  [$wst, $wj] = loja_write_req('PUT', $url, $body);
+  $ok = $wst >= 200 && $wst < 300;
+  if ($ok) produto_li_cache_invalidar($liId);
+  return ['status' => $ok ? 200 : 502, 'ok' => $ok, 'erro' => $ok ? null : "A Loja Integrada recusou (HTTP $wst).", 'antes' => $atual, 'depois' => $body];
+}
+
+/** Ação 'preco' (variação) — monta o corpo do PUT /produto_preco/{id} da LI a partir do
+    GET real (`$atual`, a resposta de produto_preco/{id}): a spec devolve o objeto
+    INTEIRO (cheio, custo, promocional, sob_consulta), então o PUT também precisa ir
+    inteiro — mandar só {cheio} arrisca a LI tratar o resto como AUSENTE e ZERAR custo
+    e promocional (achado do Planejador na bancada de produção, 24/09, SKU com custo de
+    R$ 30 em risco). `$valores['custo']`/`['promocional']` só pisam no valor atual
+    quando o operador de fato informou algo (não são campos editáveis nesta tela hoje —
+    ficam aqui pra já aceitar se um dia entrarem); `cheio` é sempre o novo valor (é o
+    campo que a ação sempre muda) e `sob_consulta` sempre PRESERVA o que já estava. */
+function produto_li_preco_montar_put(array $atual, array $valores): array {
+  $custoAtual = array_key_exists('custo', $atual) && $atual['custo'] !== null ? (float) $atual['custo'] : null;
+  $promoAtual = array_key_exists('promocional', $atual) && $atual['promocional'] !== null ? (float) $atual['promocional'] : null;
+  return [
+    'cheio' => $valores['cheio'],
+    'custo' => $valores['custo'] ?? $custoAtual,
+    'promocional' => $valores['promocional'] ?? $promoAtual,
+    'sob_consulta' => (bool) ($atual['sob_consulta'] ?? false),
+  ];
+}
+
+/** GET /produtos/lojas?idProduto={idBling} no Bling, devolve o vínculo cujo `codigo`
+    é o id da variação na LI (`$liId`) — achado do Planejador na bancada de produção
+    (24/09): BLING_LOJA_ID NÃO existe em produção, e não dá pra criar essa chave porque
+    ela já é usada por inc/cadastro.php como loja do PEDIDO de balcão (preenchê-la com o
+    id da loja do site atribuiria venda de balcão ao canal errado). O vínculo já carrega
+    o id da LI no próprio `codigo` — não precisa de config nenhuma. Sem match: null, quem
+    chama decide o erro (nada é escrito). */
+function produto_bling_vinculo_buscar(int $idBling, int $liId): ?array {
+  $lista = bling_get('produtos/lojas', ['idProduto' => $idBling]);
+  if (!is_array($lista)) return null;
+  foreach ($lista as $v) {
+    if ((string) ($v['codigo'] ?? '') === (string) $liId) return $v;
+  }
+  return null;
+}
+
+/** PATCH /produtos/{idBling} — preço BASE (balcão) do Bling. A spec do endpoint diz
+    "altera parcialmente — só os campos informados": diferente do PUT (REPLACE) usado
+    no resto deste arquivo, aqui manda SÓ `{preco}` — nunca o produto inteiro (mandar
+    mais que isso arrisca um PATCH virar um PUT disfarçado, e é exatamente o formato
+    que o falso de teste rejeita de propósito). */
+function produto_bling_editar_preco_base(int $idBling, float $preco, bool $dryRun): array {
+  $url = "produtos/$idBling";
+  $body = ['preco' => $preco];
+  if ($dryRun) return ['ok' => true, 'preview' => ['method' => 'PATCH', 'url' => $url, 'body' => $body]];
+  $r = bling_request('PATCH', $url, $body);
+  return ['ok' => $r['erro'] === null, 'erro' => $r['erro'], 'depois' => $body];
+}
+
+/** Ação 'preco' (variação) — TRIPLO-WRITE (decisão do Loponte, 24/09, depois do T0): a
+    API não sincroniza preço entre LI e Bling em NENHUM sentido (medido em produção, 15
+    min) — então o preço muda SEMPRE nos TRÊS lugares juntos: (1) a LI (PUT
+    produto_preco/{liId}, o "site"); (2) o preço da LOJA no vínculo do Bling (PUT
+    produtos/lojas/{idVinculo}, achado por GET produtos/lojas?idProduto={idBling} — o
+    body é o vínculo INTEIRO sem 'id', com 'preco' novo); (3) o preço BASE/balcão do
+    Bling (PATCH produtos/{idBling}, só `{preco}`). Não existe mais um interruptor pro
+    passo 3 — antes existia (PRECO_ATUALIZA_BALCAO), o Loponte decidiu que não faz
+    sentido os três ficarem diferentes.
+
+    Ordem fixa — LI → vínculo → base — porque só assim dá pra dizer com certeza qual
+    degrau ficou gravado se outro falhar: NUNCA desfaz às cegas; devolve erro explícito
+    nomeando o que já foi salvo e o que recusou; quem chama audita com o `depois`
+    parcial (o que chegou a gravar antes da falha). */
+function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, bool $dryRun): array {
+  $idBling = produto_bling_id_por_sku($pdo, $sku);
+  if ($idBling <= 0) return ['status' => 404, 'ok' => false, 'erro' => 'SKU não encontrado no Bling — não dá pra gravar o preço do vínculo da loja.'];
+
+  /* GET do preço atual — SEMPRE, dry_run ou não: é leitura, e o corpo do PUT da LI
+     precisa dela pra não zerar custo/promocional (ver produto_li_preco_montar_put). */
+  [$gst, $atualPreco] = loja_get("produto_preco/$liId");
+  if ($gst !== 200 || !is_array($atualPreco)) {
+    return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui ler o preço atual na Loja Integrada.'];
+  }
+  $liBody = produto_li_preco_montar_put($atualPreco, $valores);
+  $liUrl = "produto_preco/$liId";
+
+  /* dry_run: a ordem de ESCRITA não se aplica (nada escreve) — os três GETs de leitura
+     acontecem juntos só pra montar o preview antes→depois. */
+  if ($dryRun) {
+    $vinculo = produto_bling_vinculo_buscar($idBling, $liId);
+    if ($vinculo === null || !isset($vinculo['id'])) {
+      return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui achar o vínculo da loja no Bling.'];
+    }
+    $idVinculo = (int) $vinculo['id'];
+    $blingBody = $vinculo;
+    unset($blingBody['id']);
+    $blingBody['preco'] = $valores['cheio'];
+    $blingUrl = "produtos/lojas/$idVinculo";
+    $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], true);
+    $preview = ['li' => ['method' => 'PUT', 'url' => $liUrl, 'body' => $liBody],
+                'bling_vinculo' => ['method' => 'PUT', 'url' => $blingUrl, 'body' => $blingBody],
+                'bling_base' => $base['preview']];
+    return ['status' => 200, 'ok' => true, 'preview' => $preview, 'antes' => ['li' => $atualPreco, 'bling_vinculo' => $vinculo]];
+  }
+
+  /* Degrau 1 — LI (site). SEMPRE primeiro: nenhuma chamada ao Bling acontece antes
+     disto, nem para ler o vínculo — só assim "o degrau 1 falhou" quer dizer de
+     verdade que nada do Bling foi tocado. */
+  [$liSt] = loja_write_req('PUT', $liUrl, $liBody);
+  if (!($liSt >= 200 && $liSt < 300)) {
+    return ['status' => 502, 'ok' => false, 'erro' => "A Loja Integrada recusou (HTTP $liSt). Nada foi gravado."];
+  }
+  produto_li_cache_invalidar($liId);
+
+  /* Degrau 2 — vínculo da loja no Bling. */
+  $vinculo = produto_bling_vinculo_buscar($idBling, $liId);
+  if ($vinculo === null || !isset($vinculo['id'])) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => 'Preço gravado na Loja Integrada (site), mas não consegui achar o vínculo da loja no Bling. ' .
+                'O site já mudou e o Bling ficou DIFERENTE — confira e corrija manualmente.',
+      'depois' => ['li' => $liBody]];
+  }
+  $idVinculo = (int) $vinculo['id'];
+  $blingBody = $vinculo;
+  unset($blingBody['id']);
+  $blingBody['preco'] = $valores['cheio'];
+  $blingUrl = "produtos/lojas/$idVinculo";
+  $blingR = bling_request('PUT', $blingUrl, $blingBody);
+  if ($blingR['erro'] !== null) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => "Preço gravado na Loja Integrada (site), mas o Bling recusou o vínculo da loja: {$blingR['erro']}. " .
+                'O site já mudou e o Bling ficou DIFERENTE — confira e corrija manualmente.',
+      'depois' => ['li' => $liBody]];
+  }
+
+  /* Degrau 3 — preço BASE/balcão do Bling. */
+  $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], false);
+  if (!$base['ok']) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => "Preço gravado na LI e no vínculo do Bling; o preço BASE (balcão) recusou: {$base['erro']}. " .
+                'Site e loja já ficaram iguais; o balcão ficou DIFERENTE — confira manualmente.',
+      'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody]];
+  }
+
+  return ['status' => 200, 'ok' => true, 'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody, 'bling_base' => $base['depois']]];
+}
+
+/** Ação 'estoque' (variação, BLING): POST /estoques, balanço (operacao='B' fixa o
+    saldo absoluto em N — é "ajustar para", não somar/subtrair), depósito único da
+    conta, observações com quem fez e por quê (auditoria dentro do próprio Bling). */
+function produto_bling_ajustar_estoque(PDO $pdo, int $idBling, int $balanco, string $motivo, string $email, bool $dryRun): array {
+  $body = [
+    'produto' => ['id' => $idBling],
+    'deposito' => ['id' => PRODUTO_LI_DEPOSITO_BLING],
+    'operacao' => 'B',
+    'quantidade' => $balanco,
+    'observacoes' => "painel $email: $motivo",
+  ];
+  if ($dryRun) return ['status' => 200, 'ok' => true, 'preview' => ['method' => 'POST', 'url' => 'estoques', 'body' => $body]];
+  $r = bling_request('POST', 'estoques', $body);
+  $ok = $r['erro'] === null;
+  if ($ok) produto_bling_cache_invalidar($pdo, $idBling);
+  return ['status' => $ok ? 200 : ($r['status'] ?: 502), 'ok' => $ok, 'erro' => $ok ? null : $r['erro'], 'depois' => $body];
+}
+
+/** Ação 'imagem_add' (pai, LI): POST /produto_imagem. `principal=true` exige
+    `posicao=0` (regra da própria API). */
+function produto_li_adicionar_imagem(int $liId, string $imagemUrl, bool $principal, string $mime, bool $dryRun): array {
+  $body = ['imagem_url' => $imagemUrl, 'produto' => "/api/v1/produto/$liId", 'principal' => $principal,
+    'posicao' => $principal ? 0 : 1, 'mime' => $mime];
+  $url = 'produto_imagem/';
+  if ($dryRun) return ['status' => 200, 'ok' => true, 'preview' => ['method' => 'POST', 'url' => $url, 'body' => $body]];
+  [$wst, $wj] = loja_write_req('POST', $url, $body);
+  $ok = $wst >= 200 && $wst < 300;
+  if ($ok) produto_li_cache_invalidar($liId);
+  return ['status' => $ok ? 200 : 502, 'ok' => $ok, 'erro' => $ok ? null : "A Loja Integrada recusou (HTTP $wst).", 'depois' => $body, 'resposta' => $wj];
+}
+
+/* Plano 296 (T1b) — upload de foto: identifica o tipo pelos MAGIC BYTES do arquivo
+   (nunca pela extensão do nome, que o navegador manda sem checar nada), pra travar o
+   que de fato entra na pasta pública. Só jpg/png/webp. */
+function produto_imagem_tipo_por_magic_bytes(string $caminho): ?array {
+  $fh = @fopen($caminho, 'rb');
+  if (!$fh) return null;
+  $inicio = fread($fh, 12);
+  fclose($fh);
+  if ($inicio === false || strlen($inicio) < 4) return null;
+  if (substr($inicio, 0, 3) === "\xFF\xD8\xFF") return ['ext' => 'jpg', 'mime' => 'image/jpeg'];
+  if (substr($inicio, 0, 8) === "\x89PNG\r\n\x1a\n") return ['ext' => 'png', 'mime' => 'image/png'];
+  if (strlen($inicio) >= 12 && substr($inicio, 0, 4) === 'RIFF' && substr($inicio, 8, 4) === 'WEBP') return ['ext' => 'webp', 'mime' => 'image/webp'];
+  return null;
+}
+
+/** Plano 296 (revisão do Planejador) — o upload SÓ apaga o arquivo em sucesso/dry_run;
+    uma falha da LI (rede fora, recusa) preserva de propósito pro operador tentar de
+    novo, e isso deixa lixo PÚBLICO em web/uploads-tmp/ se ninguém tentar de novo.
+    Chamada a cada upload: varre a pasta e apaga jpg/png/webp com mais de 1h (nunca o
+    .htaccess) — best-effort, nunca lança (limpeza não pode derrubar o upload atual). */
+function produto_uploads_tmp_limpar_antigos(string $pastaPublica, int $maxIdadeSegundos = 3600): void {
+  $agora = time();
+  foreach (glob("$pastaPublica/*.{jpg,jpeg,png,webp}", GLOB_BRACE) ?: [] as $arq) {
+    $m = @filemtime($arq);
+    if ($m !== false && ($agora - $m) > $maxIdadeSegundos) @unlink($arq);
+  }
+}
+
+/** Ação 'imagem_remover' (LI): DELETE /produto_imagem/{imagem_id}. Sem body. */
+function produto_li_remover_imagem(int $liId, int $imagemId, bool $dryRun): array {
+  $url = "produto_imagem/$imagemId";
+  if ($dryRun) return ['status' => 200, 'ok' => true, 'preview' => ['method' => 'DELETE', 'url' => $url, 'body' => null]];
+  [$wst, $wj] = loja_write_req('DELETE', $url, []);
+  $ok = $wst >= 200 && $wst < 300;
+  if ($ok) produto_li_cache_invalidar($liId);
+  return ['status' => $ok ? 200 : 502, 'ok' => $ok, 'erro' => $ok ? null : "A Loja Integrada recusou (HTTP $wst)."];
+}

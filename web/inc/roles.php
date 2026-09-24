@@ -260,6 +260,28 @@ function pode_receita(string $role): bool {
   return tem_papel($role, ['admin', 'gestor', 'vendedor', 'anuncios']);
 }
 
+/* Plano 296 — quem pode EDITAR produto (preço/nome/ativo/foto pela LI, estoque pelo
+   Bling). Const explícita, não um item de ACCESS: a checagem tem de valer no MESMO
+   papel do CSV, com tem_papel() — NUNCA um `in_array($u['role'], [...])` cru contra o
+   CSV inteiro, que é exatamente o portão errado que api/loja_write.php carrega hoje
+   (papel 'vendedor,gestor' nunca bateria contra 'gestor' sozinho num in_array). */
+const PRODUTO_EDITORES = ['admin', 'gestor'];
+
+/** Chave EDICAO_PRODUTO no painel-config.php — feature flag de 3 estados, PADRÃO
+    FECHADO: sem a chave (ou qualquer valor que não seja 'admin'/'on'), NINGUÉM edita —
+    o guard do servidor (api/produto_acoes.php) é quem de fato recusa; window.__EDICAO_PRODUTO
+    só existe pra esconder o botão, nunca é a trava real.
+      'off'   (padrão)      -> ninguém.
+      'admin'               -> só o papel admin (liberação inicial, controlada).
+      'on'                  -> PRODUTO_EDITORES (admin/gestor).
+    Fonte ÚNICA da regra — o endpoint usa esta MESMA função, nunca reimplementa. */
+function edicao_produto_liberada(string $role): bool {
+  $modo = (string) ($GLOBALS['CFG']['EDICAO_PRODUTO'] ?? 'off');
+  if ($modo === 'on') return tem_papel($role, PRODUTO_EDITORES);
+  if ($modo === 'admin') return tem_papel($role, ['admin']);
+  return false;
+}
+
 /** Plano 252/255: portão comum das APIs consumidas pelas páginas de abas
     (clientes/contatos/correlacao servem Gestão, Vendas E a página Clientes & Vendas). */
 function pode_gestao_ou_vendas(string $role): bool {

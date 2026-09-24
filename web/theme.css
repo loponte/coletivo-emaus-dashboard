@@ -447,3 +447,20 @@ html.dark .th-sort.is-sorted .th-sort-btn { color: var(--tx-1); }
      `th.th-sort` para vencer o .pb-2 que o Play CDN injeta depois deste arquivo. */
   th.th-sort { padding-bottom: 0; }
 }
+
+/* ===== Plano 296 (T3) — modal "Editar produto" (app-produto-editar.js) ===== */
+/* topo fixo (título + Fechar) sobre o conteúdo que rola: opaco, senão o texto de baixo
+   aparece através dele */
+#produto-modal .pe-topo { background: var(--surface); }
+html.dark #produto-modal .pe-topo { background: #140e27; }
+/* estado por campo (peTravar/peErro): erro em alerta, "Enviando…" discreto */
+#produto-modal [data-pe-msg="erro"] { color: rgb(var(--brand-red)); }
+#produto-modal [data-pe-msg="enviando"] { color: #63698a; }
+html.dark #produto-modal [data-pe-msg="enviando"] { color: var(--tx-3); }
+#produto-modal .pe-btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+/* remover foto: 32px visíveis, 44px de toque (pseudo-elemento, sem empurrar a grade) */
+#produto-modal .pe-img-remover::after { content: ""; position: absolute; inset: -6px; }
+@media (max-width: 1023.98px) {
+  /* .inp tem 2,75rem (41px) fixos; no toque o campo precisa dos 44 */
+  #produto-modal .inp:not(textarea) { height: 44px; }
+}

@@ -97,6 +97,10 @@ function nav_script(array $me): void {
         devolve TELEFONE. Quem não o tem não deve ver o painel nem os chips — um bloco
         que sempre responde "ninguém chamado" mente sobre o motivo. */
      . ';window.__CHAMADOS=' . json_encode(gestao_sub_can($role, 'sugestoes'))
+     /* Plano 296 — só esconde/mostra o botão "Editar" na ficha do produto. A trava DE
+        VERDADE é o guard do servidor em api/produto_acoes.php (edicao_produto_liberada(),
+        a MESMA função) — este flag nunca é, sozinho, o que autoriza uma escrita. */
+     . ';window.__EDICAO_PRODUTO=' . json_encode(edicao_produto_liberada($role))
      . ';window.__NAV='  . json_encode($nav, JSON_UNESCAPED_UNICODE)
      . ';window.__USER=' . json_encode(['name' => $me['name'], 'email' => $me['email']], JSON_UNESCAPED_UNICODE)
      . ';window.__CSRF=' . json_encode(csrf_token())
