@@ -52,10 +52,11 @@ cat > "$W/painel-config.php" <<PHP
  'BLING_CLIENT_ID'=>'cid','BLING_CLIENT_SECRET'=>'secret','BLING_API_BASE'=>'http://127.0.0.1:$BLING_PORT',
  'BLING_TOKEN_PATH'=>'$W/bling_token.json','BLING_LOJA_ID'=>203136992,'BLING_THROTTLE_S'=>0.001,
  'BLING_VENDEDORES'=>[],
- 'EDICAO_PRODUTO'=>'EDICAO_PRODUTO_PLACEHOLDER',
+ 'EDICAO_PRODUTO'=>'EDICAO_PRODUTO_PLACEHOLDER','PRECO_ATUALIZA_BALCAO'=>false,
 ];
 PHP
 set_edicao(){ sed -i '' "s/'EDICAO_PRODUTO'=>'[a-zA-Z_]*'/'EDICAO_PRODUTO'=>'$1'/" "$W/painel-config.php"; }
+set_atualiza_balcao(){ sed -i '' -E "s/'PRECO_ATUALIZA_BALCAO'=>(true|false)/'PRECO_ATUALIZA_BALCAO'=>$1/" "$W/painel-config.php"; }
 set_edicao 'off'
 printf '%s' '{"access_token":"tok","refresh_token":"ref","expires_in":21600,"obtido_em":9999999999}' > "$W/bling_token.json"
 
@@ -153,6 +154,41 @@ if ($m === 'POST' && $path === '/estoques') {
   file_put_contents("$w/bling/post-estoques.json", json_encode($body));
   out(['data' => ['id' => 999]], 201);
 }
+// Plano 296 (adendo T0) — vínculo da loja: GET pra achar o id do vínculo, PUT pra mudar
+// o preço. O fake REJEITA um PUT sem 'loja'/'produto' no body (formato errado).
+if ($m === 'GET' && $path === '/produtos/lojas') {
+  parse_str($_SERVER['QUERY_STRING'] ?? '', $q);
+  $idProduto = (int) ($q['idProduto'] ?? 0);
+  if ($idProduto === 501) {
+    out(['data' => [['id' => 8001, 'preco' => 79.9, 'loja' => ['id' => 203136992],
+      'produto' => ['id' => 501], 'promocao' => null]]]);
+  }
+  if ($idProduto === 503) {
+    // vínculo existe (GET ok), mas o PUT vai recusar de propósito — simula a LI já ter
+    // gravado e o Bling falhar DEPOIS (para provar o erro explícito sem desfazer às cegas).
+    out(['data' => [['id' => 8003, 'preco' => 50.0, 'loja' => ['id' => 203136992],
+      'produto' => ['id' => 503], 'promocao' => null]]]);
+  }
+  out(['data' => []]);
+}
+if ($m === 'PUT' && preg_match('#^/produtos/lojas/(\d+)$#', $path, $x)) {
+  if ((int) $x[1] === 8003) out(['error' => ['description' => 'recusado de propósito (teste de falha pós-LI)']], 400);
+  $body = json_decode(file_get_contents('php://input'), true) ?: [];
+  if (array_key_exists('id', $body)) out(['error' => ['description' => "formato errado: 'id' não pode voltar no PUT do vínculo"]], 400);
+  if (!isset($body['loja']['id']) || !isset($body['produto']['id'])) out(['error' => ['description' => "formato errado: falta 'loja'/'produto' no body do vínculo"]], 400);
+  if (!isset($body['preco']) || !is_numeric($body['preco'])) out(['error' => ['description' => 'formato errado: preco ausente/não numérico']], 400);
+  file_put_contents("$w/bling/put-vinculo-{$x[1]}.json", json_encode($body));
+  out(['data' => ['id' => (int) $x[1]] + $body], 200);
+}
+if ($m === 'GET' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
+  out(['data' => ['id' => (int) $x[1], 'nome' => 'Camiseta Emaús G', 'preco' => 89.9, 'formato' => 'V']]);
+}
+if ($m === 'PUT' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
+  $body = json_decode(file_get_contents('php://input'), true) ?: [];
+  if (array_key_exists('id', $body)) out(['error' => ['description' => "formato errado: 'id' não pode voltar no PUT do produto"]], 400);
+  file_put_contents("$w/bling/put-produto-base-{$x[1]}.json", json_encode($body));
+  out(['data' => ['id' => (int) $x[1]] + $body], 200);
+}
 out(['error' => ['description' => 'rota desconhecida']], 404);
 PHP
 
@@ -196,11 +232,39 @@ check 'PUT NÃO tem preco_cheio (o fake teria rejeitado se tivesse)' "$(jv "$W/l
 check 'audit gravou nome' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='produto_editar_nome'")" 1
 check 'nome curto (1 char) -> 400 sem chamar a LI' "$(post '{"action":"nome","produto_id":501,"nome":"A","csrf":"csrf296"}')" 400
 
-echo "-- preco (variação): PUT parcial, fake rejeita campo extra e cheio inválido"
-check 'preço válido -> 200' "$(post '{"action":"preco","produto_id":501,"cheio":89.90,"promocional":79.90,"csrf":"csrf296"}')" 200
-check 'PUT só cheio+promocional (sem campo extra)' "$(jv "$W/li/put-preco-501.json" "sorted(d.keys())")" "['cheio', 'promocional']"
-check 'cheio<=0 -> 400 sem chamar a LI' "$(post '{"action":"preco","produto_id":501,"cheio":0,"csrf":"csrf296"}')" 400
-check 'promocional >= cheio -> 400' "$(post '{"action":"preco","produto_id":501,"cheio":50,"promocional":60,"csrf":"csrf296"}')" 400
+echo "-- preco (variação): DUAL-WRITE — LI (site) + vínculo da loja no Bling (adendo T0)"
+check 'sem sku -> 400' "$(post '{"action":"preco","produto_id":501,"cheio":89.90,"csrf":"csrf296"}')" 400
+check 'preço válido -> 200' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":89.90,"promocional":79.90,"csrf":"csrf296"}')" 200
+check 'PUT na LI só cheio+promocional (sem campo extra)' "$(jv "$W/li/put-preco-501.json" "sorted(d.keys())")" "['cheio', 'promocional']"
+check 'GET produtos/lojas achou o vínculo' "$(grep -cF 'GET /produtos/lojas' "$W/bling/log.txt")" 1
+check 'PUT do vínculo SEM id' "$(jv "$W/bling/put-vinculo-8001.json" "'id' in d")" False
+check 'PUT do vínculo preservou loja/produto' "$(jv "$W/bling/put-vinculo-8001.json" "d['loja']['id']")" 203136992
+check 'PUT do vínculo tem o preço novo' "$(jv "$W/bling/put-vinculo-8001.json" "d['preco']")" 89.9
+check 'PRECO_ATUALIZA_BALCAO=false (padrão): NÃO mexeu no preço base' "$([ -f "$W/bling/put-produto-base-501.json" ] && echo sim || echo nao)" nao
+check 'cheio<=0 -> 400 sem chamar a LI' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":0,"csrf":"csrf296"}')" 400
+check 'promocional >= cheio -> 400' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":50,"promocional":60,"csrf":"csrf296"}')" 400
+check 'sku que não existe no espelho do Bling -> 404, sem quebrar' "$(post '{"action":"preco","produto_id":501,"sku":"SKU-FANTASMA","cheio":10,"csrf":"csrf296"}')" 404
+
+echo "-- preco: sku existe mas SEM vínculo de loja no Bling -> 502 ANTES de escrever (GET é leitura)"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(502,'CAM-SEM-VINCULO','Camiseta sem vínculo','camiseta sem vinculo',50,'A','V')"
+rm -f "$W/li/put-preco-502.json"
+check 'vínculo não encontrado -> 502' "$(post '{"action":"preco","produto_id":502,"sku":"CAM-SEM-VINCULO","cheio":99.90,"csrf":"csrf296"}')" 502
+check 'a LI NÃO chegou a ser chamada (falhou na leitura, antes de qualquer escrita)' "$([ -f "$W/li/put-preco-502.json" ] && echo sim || echo nao)" nao
+
+echo "-- preco: falha do lado Bling DEPOIS da LI já ter gravado -> erro explícito, sem desfazer"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(503,'CAM-PUT-FALHA','Camiseta PUT falha','camiseta put falha',50,'A','V')"
+rm -f "$W/li/put-preco-503.json"
+R="$(post '{"action":"preco","produto_id":503,"sku":"CAM-PUT-FALHA","cheio":99.90,"csrf":"csrf296"}')"
+check 'Bling recusou o PUT do vínculo -> 502' "$R" 502
+check 'a LI JÁ tinha gravado (PUT chegou) antes do Bling falhar' "$([ -f "$W/li/put-preco-503.json" ] && echo sim || echo nao)" sim
+check 'mensagem nomeia o lado que gravou (LI/site)' "$(jv "$J" "'Loja Integrada' in d['erro'] or 'site' in d['erro']")" True
+
+echo "-- PRECO_ATUALIZA_BALCAO=true: grava também o preço BASE do Bling"
+set_atualiza_balcao true
+check 'preço com balcão ligado -> 200' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":95.00,"csrf":"csrf296"}')" 200
+check 'preço BASE do Bling foi gravado' "$([ -f "$W/bling/put-produto-base-501.json" ] && echo sim || echo nao)" sim
+check 'preço BASE tem o valor novo' "$(jv "$W/bling/put-produto-base-501.json" "d['preco']")" 95
+check 'preço BASE SEM id' "$(jv "$W/bling/put-produto-base-501.json" "'id' in d")" False
 
 echo "-- estoque (variação, pelo BLING): resolve SKU pelo espelho, POST /estoques"
 check 'estoque válido -> 200' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":12,"motivo":"contagem fisica","csrf":"csrf296"}')" 200

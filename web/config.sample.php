@@ -94,6 +94,12 @@ return [
   //   'on'    -> PRODUTO_EDITORES (admin/gestor — ver inc/roles.php).
   'EDICAO_PRODUTO' => 'off',
 
+  // Plano 296 (adendo T0, 24/09) — a ação 'preco' sempre grava a LI (site) e o vínculo
+  // da loja no Bling (os dois nunca sincronizam sozinhos, medido em produção). Esta
+  // chave controla um TERCEIRO alvo: o preço BASE do Bling (balcão) — decisão pendente
+  // do Loponte, então PADRÃO FECHADO (false = balcão não muda pela edição do painel).
+  'PRECO_ATUALIZA_BALCAO' => false,
+
   // Login com Google — só o CLIENT ID (público). O client_secret NÃO é usado neste fluxo.
   // Origem JS autorizada no Google Cloud deve ser https://painelemaus.site
   'GOOGLE_CLIENT_ID' => '978074046802-ghim26c0p6u8bkh7vv7lvgovdiuqg91i.apps.googleusercontent.com',

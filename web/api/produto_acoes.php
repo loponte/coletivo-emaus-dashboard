@@ -45,9 +45,11 @@ if ($acao === 'nome') {
 } elseif ($acao === 'preco') {
   $liId = produto_id_valido($b['produto_id'] ?? null);
   if (!$liId) json_out(['ok' => false, 'message' => 'produto_id inválido.'], 400);
+  $sku = trim((string) ($b['sku'] ?? ''));
+  if ($sku === '') json_out(['ok' => false, 'message' => 'Informe o SKU da variação.', 'campo' => 'sku'], 400);
   $v = produto_validar_preco($b);
   if ($v['erro']) json_out(['ok' => false, 'message' => $v['erro'], 'campo' => $v['campo']], 400);
-  $r = produto_li_editar_preco($liId, $v['valores'], $dryRun);
+  $r = produto_preco_editar($pdo, $liId, $sku, $v['valores'], $dryRun);
 } elseif ($acao === 'estoque') {
   $sku = trim((string) ($b['sku'] ?? ''));
   if ($sku === '') json_out(['ok' => false, 'message' => 'Informe o SKU da variação.', 'campo' => 'sku'], 400);
