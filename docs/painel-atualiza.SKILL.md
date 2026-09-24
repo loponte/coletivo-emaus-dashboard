@@ -69,6 +69,33 @@ chamar nenhuma API; `--apply-ai` só faz merge de JSON, também sem API. A gera�
 você mesmo (Claude Code), lendo os prompts e escrevendo as respostas — é isso que faz o custo
 ser zero.
 
+## Passo 0 — conferir que está no Mac do operador (senão, PARE)
+
+Esta skill só funciona no Mac, onde estão as três coisas de que ela depende:
+
+- as credenciais da coleta (`collector/.env`: Instagram, Loja, Anúncios, GA4);
+- os JSON do painel em `web/data/` (gitignored — não vêm num `git clone`);
+- a chave de publicação em `~/.emaus-deploy/` (usada pelo `deploy-data.sh`).
+
+Antes do passo 1, confira:
+```
+test -d /Users/mac/Documents/Emaus/Dashboard/web/data \
+  && test -f /Users/mac/Documents/Emaus/Dashboard/collector/.env \
+  && test -f ~/.emaus-deploy/secrets.env && echo OK-MAC
+```
+Se não imprimir `OK-MAC` — por exemplo, no Claude Code na nuvem (claude.ai/code), num
+clone novo, ou em outra máquina — **não rode `--emit-ai` e não tente contornar**:
+- sem credencial, a coleta falha no Instagram, não sai prompt de `organico`, e Loja/
+  Anúncios gravam `awaiting_credentials` (prompt nenhum para gerar);
+- sem `web/data/`, não há de onde tirar os números, e escrever diagnóstico sem eles é
+  inventar número;
+- sem `~/.emaus-deploy/`, não há como publicar.
+
+Avise o operador que a IA do painel precisa ser gerada no Mac (terminal local do Claude
+Code, com `/painel-atualiza`) e encerre. Não copie credencial para a nuvem para "fazer
+funcionar". Em especial, não baixe `loja.json` do servidor para outro lugar: ele carrega
+dado pessoal de cliente.
+
 ## Passos
 
 1. **Refrescar números + despejar os prompts** (zero chamada à API):
@@ -167,9 +194,10 @@ ser zero.
   quando a IA falhava). Os dois primeiros TÊM que casar: se o schema exigir o que o
   prompt não pede, todo `--apply-ai` aborta sem gravar. Coberto por
   `deploy/test-sem-roteiros.sh`.
-- Se `--emit-ai` não encontrar credencial de Instagram/Loja/Anúncios, ele ainda roda (o
-  coletor é tolerante a credencial faltando) — só a seção correspondente vem com dados mais
-  pobres; siga em frente com o que tiver.
+- Se faltar a credencial de UMA fonte (ex.: token do Instagram expirado) no Mac, o
+  `--emit-ai` ainda roda (o coletor é tolerante) e a seção dela simplesmente não vem em
+  `ai_prompts.json`; gere as que vieram. O `--apply-ai` aceita um subconjunto das três
+  e não mexe nas outras. Faltar TUDO (nenhum prompt) é o caso do Passo 0: pare.
 - Esta skill pode usar MCPs/skills disponíveis (ex. para consultar contexto extra), mas a
   ESCRITA das 3 respostas de IA é sempre feita por você (Claude Code), nunca via chamada de
   API. Hoje o código também impede: a API paga está atrás de `IA_VIA_API=1` no `llm.py` e vem
