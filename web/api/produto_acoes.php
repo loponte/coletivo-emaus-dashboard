@@ -58,6 +58,8 @@ if ($acao === 'nome') {
   if ($sku === '') json_out(['ok' => false, 'message' => 'Informe o SKU da variação.', 'campo' => 'sku'], 400);
   $v = produto_validar_estoque($b);
   if ($v['erro']) json_out(['ok' => false, 'message' => $v['erro'], 'campo' => $v['campo']], 400);
+  $bloqueio = produto_estoque_bloqueado_por_composicao($pdo, $sku);
+  if ($bloqueio) json_out(['ok' => false, 'message' => $bloqueio], 400);
   $idBling = produto_bling_id_por_sku($pdo, $sku);
   if ($idBling <= 0) json_out(['ok' => false, 'message' => 'SKU não encontrado no Bling.'], 404);
   $r = produto_bling_ajustar_estoque($pdo, $idBling, $v['valores']['balanco'], $v['valores']['motivo'], $email, $dryRun);

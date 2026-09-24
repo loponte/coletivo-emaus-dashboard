@@ -55,6 +55,10 @@ PAINEL_CONFIG="$W/painel-config.php" php -r 'require $argv[1]; db();' "$WEB/inc/
 for i in 601 602 603 604 605 606 607 701 702 703 704 705 706 707; do
   sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES($i,'CAM-T$i','Camiseta T$i','camiseta t$i',59.9,'A','V')"
 done
+# item (d), Plano 298 — uma variação com COMPOSIÇÃO (formato 'E') + o componente (a
+# camiseta lisa) que o lote tem de RECUSAR se vier no bloco "estoques".
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(608,'CAM-T608-COMP','Camiseta T608 (estampa)','camiseta t608 estampa',69.9,'A','E')"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(777,'CAM-LISA-PP','Camiseta Lisa Branca PP','camiseta lisa branca pp',30,'A','S')"
 sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES('admin@t.local','Admin','admin',1)"
 mk_session(){ local now; now="$(date +%s)"; printf 'uid|i:%s;login_at|i:%s;seen_at|i:%s;csrf|s:7:"csrf297";' "$2" "$now" "$now" > "$1"; }
 mk_session "$W/sessions/sess_admin" "$(sqlite3 "$W/app.sqlite" "SELECT id FROM users WHERE email='admin@t.local'")"
@@ -135,7 +139,10 @@ if ($m === 'PUT' && preg_match('#^/produtos/lojas/(\d+)$#', $path, $x)) {
 // (formato + preço anterior) ANTES de qualquer escrita. Todo SKU deste teste é
 // formato SIMPLES ('S') — o de composição tem teste próprio em test-produto-acoes.sh.
 if ($m === 'GET' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
-  out(['data' => ['id' => (int) $x[1], 'formato' => 'S', 'preco' => 59.9]]);
+  $id = (int) $x[1];
+  if ($id === 608) out(['data' => ['id' => $id, 'formato' => 'E', 'preco' => 69.9,
+    'estrutura' => ['tipoEstoque' => 'V', 'lancamentoEstoque' => false, 'componentes' => [['produto' => ['id' => 777], 'quantidade' => 1]]]]]);
+  out(['data' => ['id' => $id, 'formato' => 'S', 'preco' => 59.9]]);
 }
 if ($m === 'PATCH' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
   $id = (int) $x[1];
@@ -204,6 +211,21 @@ check 'o item do preço 604 diz o que JÁ gravou (li) antes de falhar' "$(jv "$J
 check 'o preço 605 (item seguinte) AINDA foi tentado e gravou' "$(jv "$J" "[i for i in d['itens'] if i.get('alvo')=='CAM-T605'][0]['ok']")" True
 check 'o estoque de CAM-T605 (item depois do preço que falhou) AINDA gravou' "$([ -f "$W/bling/post-estoques-605.json" ] && echo sim || echo nao)" sim
 check 'o nome (item ANTES na ordem) também gravou' "$([ -f "$W/li/put-produto-501.json" ] && echo sim || echo nao)" sim
+
+echo "-- lote: estoque de variação com COMPOSIÇÃO (item d) — o servidor RECUSA esse item, os OUTROS continuam"
+rm -f "$W/bling/post-estoques-601.json" "$W/li/put-produto-501.json"
+LOTE_COMPOSICAO='{"action":"lote","produto_id_pai":501,"mudancas":{
+  "nome":"Camiseta com Item de Composição",
+  "estoques":[{"sku":"CAM-T608-COMP","balanco":40},{"sku":"CAM-T601","balanco":11}],
+  "motivo":"tentativa indevida"
+},"csrf":"csrf297"}'
+check 'lote com item de composição -> AINDA 200 (item independente, não é erro de requisição)' "$(post "$LOTE_COMPOSICAO")" 200
+check 'ok:false (o item da composição falhou)' "$(jv "$J" "d['ok']")" False
+check 'o item CAM-T608-COMP falhou' "$(jv "$J" "[i for i in d['itens'] if i.get('alvo')=='CAM-T608-COMP'][0]['ok']")" False
+check 'a mensagem cita a camiseta lisa componente' "$(jv "$J" "'Camiseta Lisa Branca PP' in [i for i in d['itens'] if i.get('alvo')=='CAM-T608-COMP'][0]['erro']")" True
+check 'NADA foi ao Bling pra esse SKU' "$([ -f "$W/bling/post-estoques-608.json" ] && echo sim || echo nao)" nao
+check 'o OUTRO estoque do mesmo lote (CAM-T601) gravou normalmente' "$([ -f "$W/bling/post-estoques-601.json" ] && echo sim || echo nao)" sim
+check 'o nome (item independente) também gravou' "$([ -f "$W/li/put-produto-501.json" ] && echo sim || echo nao)" sim
 
 echo "-- lote: dry_run não escreve nada, cada item tem preview"
 rm -f "$W"/li/put-preco-60*.json "$W"/bling/post-estoques-60*.json

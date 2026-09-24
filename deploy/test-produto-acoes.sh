@@ -33,7 +33,7 @@ W="$(mktemp -d)"; PORT="${PROD_ACOES_PORT:-8296}"; BLING_PORT="${PROD_ACOES_BLIN
 for pt in "$PORT" "$BLING_PORT" "$LI_PORT"; do
   if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use PROD_ACOES_PORT/PROD_ACOES_BLING_PORT/PROD_ACOES_LI_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV_MUT2_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${WM2:-}"' EXIT
+trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV_MUT2_PID:-0}" "${SRV_MUT3_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${WM2:-}" "${WM3:-}"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling" "$W/li"
 falhas=0
 check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
@@ -411,6 +411,14 @@ check 'motivo com 121 chars -> 400 (limite máximo continua)' "$(post "{\"action
 check 'balanco negativo -> 400' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":-1,"motivo":"contagem","csrf":"csrf296"}')" 400
 check 'sku que não existe no Bling -> 404' "$(post '{"action":"estoque","sku":"SKU-FANTASMA","balanco":5,"motivo":"contagem","csrf":"csrf296"}')" 404
 
+echo "-- estoque: variação com COMPOSIÇÃO (formato 'E', item d) — o servidor RECUSA (defesa em profundidade, nunca só o front)"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(777,'CAM-LISA-PP','Camiseta Lisa Branca PP','camiseta lisa branca pp',30,'A','S')"
+rm -f "$W/bling/post-estoques.json"; : > "$W/bling/log.txt"
+R="$(post '{"action":"estoque","sku":"CAM-COMPOSTO","balanco":20,"motivo":"tentativa indevida","csrf":"csrf296"}')"
+check 'estoque em variação com composição -> 400' "$R" 400
+check 'mensagem cita a camiseta lisa componente (777)' "$(jv "$J" "'Camiseta Lisa Branca PP' in d['message']")" True
+check 'NADA foi ao Bling — nem chegou a tentar o POST /estoques' "$(grep -cF 'POST /estoques' "$W/bling/log.txt")" 0
+
 echo "-- imagem_add/imagem_remover (LI): principal exige posicao=0, URL tem de ser https"
 check 'imagem_add https -> 200' "$(post '{"action":"imagem_add","produto_id":501,"imagem_url":"https://cdn.exemplo.com/foto.jpg","principal":true,"csrf":"csrf296"}')" 200
 check 'POST imagem tem posicao=0 (principal)' "$(jv "$W/li/post-imagem.json" "d['posicao']")" 0
@@ -519,6 +527,42 @@ if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT2") 2>/dev/null; then echo "porta $PORT_M
   kill "$SRV_MUT2_PID" 2>/dev/null || true
 fi
 rm -rf "$WM2"
+
+echo "-- Mutação real (item d): tirar a recusa de estoque em variação COMPOSIÇÃO — a ação 'estoque' volta a gravar"
+# Prova a defesa em profundidade: com produto_estoque_bloqueado_por_composicao() sempre
+# devolvendo null, o POST /estoques do Bling passa a ser chamado mesmo pra uma variação
+# 'E' — exatamente o que o item (d) existe pra impedir (o front sozinho não basta).
+WM3="$(mktemp -d)"; cp -R "$WEB" "$WM3/web"
+cat > "$WM3/mutar.php" <<'PHPMUT'
+<?php
+$caminho = $argv[1];
+$src = file_get_contents($caminho);
+$alvo = <<<'PHP'
+function produto_estoque_bloqueado_por_composicao(PDO $pdo, string $sku): ?string {
+  if (produto_bling_formato_por_sku($pdo, $sku) !== 'E') return null;
+PHP;
+$mutado = <<<'PHP'
+function produto_estoque_bloqueado_por_composicao(PDO $pdo, string $sku): ?string {
+  return null;   /* MUTAÇÃO — nunca bloqueia, nem em formato 'E' */
+  if (produto_bling_formato_por_sku($pdo, $sku) !== 'E') return null;
+PHP;
+if (substr_count($src, $alvo) !== 1) { fwrite(STDERR, "mutação: não achei produto_estoque_bloqueado_por_composicao() pra tirar (o código mudou de forma?)\n"); exit(1); }
+file_put_contents($caminho, str_replace($alvo, $mutado, $src));
+PHPMUT
+php "$WM3/mutar.php" "$WM3/web/inc/produto_acoes.php"
+PORT_MUT3="${PROD_ACOES_PORT_MUT3:-8397}"
+if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT3") 2>/dev/null; then echo "porta $PORT_MUT3 ocupada — use PROD_ACOES_PORT_MUT3"; falhas=$((falhas+1)); else
+  PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT_MUT3" -t "$WM3/web" >>"$W/srv.log" 2>&1 & SRV_MUT3_PID=$!
+  for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$PORT_MUT3) 2>/dev/null; then break; fi; sleep .1; done
+  BASE_MUT3="http://127.0.0.1:$PORT_MUT3/api/produto_acoes.php"
+  rm -f "$W/bling/post-estoques.json"; : > "$W/bling/log.txt"
+  R_MUT3="$(curl -s -o "$J" -w '%{http_code}' -b PAINELSID=admin -H 'Content-Type: application/json' \
+    --data-binary '{"action":"estoque","sku":"CAM-COMPOSTO","balanco":30,"motivo":"mutacao","csrf":"csrf296"}' "$BASE_MUT3")"
+  check 'MUTAÇÃO CONFIRMADA: sem a recusa, a variação composta -> 200 (gravou)' "$R_MUT3" 200
+  check 'MUTAÇÃO CONFIRMADA: o POST /estoques chegou no Bling (o defeito que o item d evita)' "$([ -f "$W/bling/post-estoques.json" ] && echo sim || echo nao)" sim
+  kill "$SRV_MUT3_PID" 2>/dev/null || true
+fi
+rm -rf "$WM3"
 
 echo "$falhas FALHA(S)"
 [ "$falhas" -eq 0 ] && echo "test-produto-acoes: TODOS OS CHECKS PASSARAM"

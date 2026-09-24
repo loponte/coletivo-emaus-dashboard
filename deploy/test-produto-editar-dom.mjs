@@ -60,17 +60,22 @@ const PAI = { id: 501, nome: 'Camiseta Emaús G', ativo: true, imagens: [] };
 
 /** Monta um contexto vm com jsdom + mocks configuráveis, roda a fonte REAL (ou
     mutada, via `fonte`) e devolve o contexto + os registros dos mocks. */
-function montar({ fonte = srcPe, edicaoProduto = true, confirmar = true, loteResposta = null } = {}) {
+function montar({ fonte = srcPe, edicaoProduto = true, confirmar = true, loteResposta = null, origemResposta = {} } = {}) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
   const win = dom.window;
   const confirmarChamadas = [];
   const fetchChamadas = [];
   const lojaProxyChamadas = [];
   const ctx = {
-    console, window: win, document: win.document,
+    console, window: win, document: win.document, Event: win.Event,
     confirmarAcao: (opts) => { confirmarChamadas.push(opts); return Promise.resolve(typeof confirmar === 'function' ? confirmar(opts) : confirmar); },
     lojaProxy: async (path) => { lojaProxyChamadas.push(path); return { data: PAI }; },
     fetch: async (url, opts) => {
+      // Plano 298 (item d) — peCarregarCorpo() sempre consulta a origem do estoque
+      // (formato/componente) pra cada variação; é um GET de leitura à parte, alheio
+      // ao que estes testes de fluxo do "Salvar tudo" verificam — não entra na
+      // contagem de fetchChamadas (senão "0 fetch"/"1 fetch" quebrariam à toa).
+      if (url.startsWith('api/produto_estoque_origem.php')) return { ok: true, status: 200, json: async () => ({ ok: true, origem: origemResposta }) };
       fetchChamadas.push({ url, opts, body: opts && opts.body ? JSON.parse(opts.body) : null });
       if (url.startsWith('api/produto_acoes.php') && loteResposta) return loteResposta(url, opts);
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
@@ -91,8 +96,8 @@ console.log('1. botão "Editar produto" só existe com __EDICAO_PRODUTO=true');
   check('com a flag: botão existe', /data-produto-editar/.test(montar({ edicaoProduto: true }).ctx.produtoEditarBtnHtml()), true);
 }
 
-async function abrirModal({ confirmar = true, loteResposta = null, fonte = srcPe, vars = varsPadrao() } = {}) {
-  const m = montar({ confirmar, loteResposta, fonte });
+async function abrirModal({ confirmar = true, loteResposta = null, fonte = srcPe, vars = varsPadrao(), origemResposta = {} } = {}) {
+  const m = montar({ confirmar, loteResposta, fonte, origemResposta });
   let reabrirChamado = 0;
   m.ctx.abrirEdicaoProduto(ROW, vars, null, () => { reabrirChamado++; });
   await flush();
@@ -344,6 +349,51 @@ console.log('12. confirmação GRITA quando muda MAIS DE 1 tamanho; com 1 tamanh
   check('N=1: sem o aviso de vários tamanhos no texto', /muda o preço de/.test(conf.texto), false);
 }
 
+// ---------- 13. estoque de variação com COMPOSIÇÃO (item d): campo só leitura + atalho ----------
+console.log('13. variação com COMPOSIÇÃO (formato \'E\'): estoque só leitura, aviso e atalho pra ficha da lisa');
+{
+  const varsComposicao = () => [
+    { id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 },
+    { id: 7002, sku: 'CAM-COMPOSTO-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 7 },
+  ];
+  const origemResposta = {
+    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
+  };
+  const m = await abrirModal({ confirmar: true, vars: varsComposicao(), origemResposta });
+  const linhaBloqueada = m.win.document.querySelector('[data-pe-estoque-bloqueado][data-pe-sku="CAM-COMPOSTO-G"]');
+  check('variação \'E\': a linha vem marcada como bloqueada', !!linhaBloqueada, true);
+  check('variação \'E\': o campo de estoque vem DESABILITADO', linhaBloqueada && linhaBloqueada.querySelector('input').disabled, true);
+  check('variação \'E\': o aviso cita o nome da camiseta lisa', /Camiseta Lisa Branca PP/.test(linhaBloqueada ? linhaBloqueada.textContent : ''), true);
+  const atalho = linhaBloqueada ? linhaBloqueada.querySelector('[data-pe-abrir-componente]') : null;
+  check('variação \'E\': o atalho aponta pro código do componente', atalho && atalho.dataset.peAbrirComponente, 'COD2022-pp');
+  check('variação \'S\' (sem origem \'E\'): continua editável, sem bloqueio', !!m.win.document.querySelector('[data-pe-estoque-bloqueado][data-pe-sku="CAM-COMPOSTO-M"]'), false);
+  check('variação \'S\': tem o campo normal data-pe-estoque-i', !!m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-M"]'), true);
+
+  // "Salvar tudo": a linha bloqueada nunca entra no diff (nem que o disabled seja burlado)
+  const inpBloqueado = linhaBloqueada.querySelector('input');
+  inpBloqueado.value = '999';   // mesmo forçando o valor, a linha não tem data-pe-estoque-i
+  m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-M"] [data-pe-balanco]').value = '9';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const body = bodyDoLote(m);
+  check('diff do lote: só o item editável (M) entra, o bloqueado (G) fica de fora', body.mudancas.estoques.map((e) => e.sku), ['CAM-COMPOSTO-M']);
+}
+{
+  // atalho: fecha o modal e dispara a busca da página Produtos pelo código do componente
+  const origemResposta = {
+    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
+  };
+  const m = await abrirModal({ confirmar: true, vars: [{ id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 }], origemResposta });
+  const busca = m.win.document.createElement('input');
+  busca.id = 'prod-busca';
+  m.win.document.body.appendChild(busca);
+  let inputDisparado = null;
+  busca.addEventListener('input', () => { inputDisparado = busca.value; });
+  m.win.document.querySelector('[data-pe-abrir-componente]').click();
+  check('atalho: modal fecha', !!m.win.document.getElementById('produto-modal'), false);
+  check('atalho: #prod-busca recebe o código do componente e dispara "input"', inputDisparado, 'COD2022-pp');
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
 if (falhas) process.exit(1);
 
@@ -435,6 +485,28 @@ console.log('\nMutação (Plano 298): ignorar N>1 tamanhos — a confirmação p
   await flush();
   check('mutação: SEM o aviso, muda 2 tamanhos e o botão continua "Salvar tudo" (o grito sumiu)',
     m.confirmarChamadas[0].continuar, 'Salvar tudo');
+}
+
+console.log('\nMutação (Plano 298, item d): ignorar formato \'E\' — o estoque da composição volta a ficar editável');
+{
+  const mutada = srcPe.replace(
+    "if (origem && origem.formato === 'E') {",
+    "if (false) {   /* MUTAÇÃO: nunca trata como composição */"
+  );
+  assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar o bloqueio de estoque por composição (o código mudou de forma?)');
+  const origemResposta = {
+    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
+  };
+  const vars = [{ id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 }];
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars, origemResposta });
+  const inp = m.win.document.querySelector('[data-pe-estoque-i="0"] [data-pe-balanco]');
+  check('mutação: SEM o bloqueio, o campo da composição volta a vir EDITÁVEL', !!inp, true);
+  inp.value = '20';
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const body = bodyDoLote(m);
+  check('mutação: SEM o bloqueio, o ajuste de estoque da composição SAI no lote (o defeito que a defesa em profundidade evita)',
+    (body && body.mudancas.estoques || []).some((e) => e.sku === 'CAM-COMPOSTO-G'), true);
 }
 
 console.log('\nTudo certo (mutações confirmadas).');

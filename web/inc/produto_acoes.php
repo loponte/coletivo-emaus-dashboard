@@ -130,6 +130,72 @@ function produto_bling_id_por_sku(PDO $pdo, string $sku): int {
   return (int) ($achado[$chave]['id'] ?? 0);
 }
 
+/** Formato Bling ('S' simples, 'E' com estrutura/composição, ou '' se não achar) pra
+    um SKU — do espelho local bling_produtos (sincronizado direto do Bling, ver
+    bling_produtos_sync.php — a coluna já vem do campo `formato` da API). Plano 298
+    (item d): a estampa com composição usa o estoque da camiseta LISA componente —
+    ajustar o estoque aqui seria mentira (o virtual dela é o da lisa). */
+function produto_bling_formato_por_sku(PDO $pdo, string $sku): string {
+  $st = $pdo->prepare('SELECT formato FROM bling_produtos WHERE codigo = ? COLLATE NOCASE LIMIT 1');
+  $st->execute([$sku]);
+  return (string) ($st->fetchColumn() ?: '');
+}
+
+/** Dados do componente (a camiseta LISA) de uma variação com COMPOSIÇÃO (formato
+    'E') — Plano 298 (d). Lê a variação no Bling (estrutura.componentes[0]) e resolve
+    nome/código pelo espelho local (bling_produtos). Cache de 1h em bling_cache: é uma
+    chamada de rede só pra mostrar um AVISO, não vale a pena repetir a cada ficha
+    aberta — a composição de uma estampa não muda todo dia. Devolve null se não for
+    composição ou não achar o componente (nunca lança). */
+function produto_bling_componente_info(PDO $pdo, int $idBling): ?array {
+  $cache = bling_cache_lembrar("produto_componente:$idBling", 3600, function () use ($idBling, $pdo) {
+    $variacao = produto_bling_variacao_ler($idBling);
+    if ($variacao === null || ($variacao['formato'] ?? null) !== 'E') return ['achou' => false];
+    $primeiro = ($variacao['estrutura']['componentes'] ?? [])[0] ?? null;
+    $idComponente = (int) ($primeiro['produto']['id'] ?? 0);
+    if ($idComponente <= 0) return ['achou' => false];
+    $st = $pdo->prepare('SELECT codigo, nome FROM bling_produtos WHERE id = ? LIMIT 1');
+    $st->execute([$idComponente]);
+    $row = $st->fetch();
+    if (!$row) return ['achou' => false];
+    return ['achou' => true, 'id' => $idComponente, 'codigo' => (string) $row['codigo'], 'nome' => (string) $row['nome']];
+  });
+  return !empty($cache['achou']) ? ['id' => $cache['id'], 'codigo' => $cache['codigo'], 'nome' => $cache['nome']] : null;
+}
+
+/** Bloqueia ajuste de estoque em variação com COMPOSIÇÃO (formato 'E' — 1.043 das
+    1.722 variações, inclusive a FREEDOM): o estoque virtual dela É o da camiseta
+    LISA componente, ajustar aqui seria mentira (decisão do Loponte, Plano 298 item
+    d). Defesa em profundidade — o front já trava o campo, isto trava de novo no
+    servidor pra quem burlar o front (ou chamar a API direto). Devolve a mensagem de
+    erro, ou null se pode seguir (formato 'S', ou SKU não achado — aí quem chama
+    decide o 404 de sempre). */
+function produto_estoque_bloqueado_por_composicao(PDO $pdo, string $sku): ?string {
+  if (produto_bling_formato_por_sku($pdo, $sku) !== 'E') return null;
+  $idBling = produto_bling_id_por_sku($pdo, $sku);
+  $componente = $idBling > 0 ? produto_bling_componente_info($pdo, $idBling) : null;
+  $nome = $componente['nome'] ?? null;
+  return $nome !== null
+    ? "O estoque desta estampa vem da camiseta lisa $nome — ajuste lá."
+    : 'O estoque desta variação vem de um componente (camiseta lisa) — ajuste o estoque lá, não aqui.';
+}
+
+/** Formato + componente por SKU, pra tela travar o campo de estoque de variações com
+    COMPOSIÇÃO (Plano 298, item d) — a mesma checagem de
+    produto_estoque_bloqueado_por_composicao(), só que devolvendo os DADOS (não uma
+    mensagem pronta) pra api/produto_estoque_origem.php servir a ficha. */
+function produto_estoque_origem_resolver(PDO $pdo, array $skus): array {
+  $out = [];
+  foreach ($skus as $sku) {
+    $formato = produto_bling_formato_por_sku($pdo, $sku);
+    if ($formato !== 'E') { $out[$sku] = null; continue; }
+    $idBling = produto_bling_id_por_sku($pdo, $sku);
+    $componente = $idBling > 0 ? produto_bling_componente_info($pdo, $idBling) : null;
+    $out[$sku] = ['formato' => 'E', 'componente' => $componente];
+  }
+  return $out;
+}
+
 /** Apaga o cache de LEITURA do loja_proxy (arquivo, chave = sha1 do path) pros 3
     recursos que uma edição pode invalidar — só os paths SEM querystring, que é como
     a ficha do produto de fato chama (produto/{id}, produto_estoque/{id},
@@ -482,6 +548,11 @@ function produto_lote_executar(PDO $pdo, int $liIdPai, array $mudancas, string $
     $balanco = filter_var($e['balanco'] ?? null, FILTER_VALIDATE_INT);
     if ($balanco === false || $balanco < 0) {
       $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => 'Informe o novo estoque (número inteiro, 0 ou mais).'];
+      continue;
+    }
+    $bloqueio = produto_estoque_bloqueado_por_composicao($pdo, $sku);
+    if ($bloqueio) {
+      $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => $bloqueio];
       continue;
     }
     $idBling = produto_bling_id_por_sku($pdo, $sku);
