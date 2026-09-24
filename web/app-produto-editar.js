@@ -369,7 +369,7 @@ function peSecaoEstoque(vars, estoqueBling, origemPorSku) {
 function peSecaoFotos(row, pai) {
   const imgs = pai.imagens || [];
   const lista = imgs.length ? imgs.map((im) => `<div class="relative" data-pe-img="${esc(im.id)}">
-      <img src="${esc(im.pequena || im.media || '')}" alt="" class="block w-full aspect-square rounded-xl object-cover bg-ink-700/60 border border-line ${im.principal ? 'ring-2 ring-brand-blue' : ''}">
+      <img src="${esc(im.pequena || im.media || '')}" alt="" loading="lazy" onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement('div'), { className: this.className }))" class="block w-full aspect-square rounded-xl object-cover bg-ink-700/60 border border-line ${im.principal ? 'ring-2 ring-brand-blue' : ''}">
       ${im.principal ? '<span class="absolute left-1.5 bottom-1.5 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-brand-blue text-white">principal</span>' : ''}
       <button type="button" data-pe-img-remover="${esc(im.id)}" class="pe-img-remover absolute top-1 right-1 w-8 h-8 grid place-items-center rounded-full bg-black/60 text-white hover:bg-brand-red" aria-label="Remover foto">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>

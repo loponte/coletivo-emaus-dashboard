@@ -610,7 +610,10 @@ def fetch_catalog() -> dict:
                     # '/camiseta-street-jesus-is-king'. E não existe forma por id
                     # (`/produto/<id>`, `/produto/<id>.html` e `/<id>` todos dão 404).
                     "url": p.get("url") or "",
-                    "cats": [_last_seg(u) for u in (p.get("categorias") or []) if _last_seg(u)]}
+                    "cats": [_last_seg(u) for u in (p.get("categorias") or []) if _last_seg(u)],
+                    # Plano 299 — relógio de "mudou" pro backfill de imagem (fetch_imagens_pais):
+                    # sem chamada nova, a listagem `produto/` já traz o campo.
+                    "data_modificacao": p.get("data_modificacao") or ""}
     return cat
 
 
@@ -632,6 +635,30 @@ def fetch_vitrine() -> dict:
                            "ativo": bool(p.get("ativo")),
                            "removido": bool(p.get("removido"))}
             for p in _fetch_all_parallel("produto/") if p.get("id") is not None}
+
+
+def _extrai_imagem(produto: dict) -> str | None:
+    """URL da imagem de UM produto-pai (Plano 299), do formato do `GET /v1/produto/{id}`
+    (a listagem `produto/` não traz imagem — só o detalhe). Medida 380x380 em
+    cdn.awsli.com.br, SEM assinatura (link estável, ao contrário do Bling — ver
+    bling_produtos_sync.php). Prefere `imagem_principal.media`; sem ela, a primeira de
+    `imagens[].media`. `None` = produto sem foto cadastrada na Loja Integrada."""
+    principal = produto.get("imagem_principal")
+    if isinstance(principal, dict) and principal.get("media"):
+        return str(principal["media"])
+    imagens = produto.get("imagens") or []
+    if imagens and isinstance(imagens[0], dict) and imagens[0].get("media"):
+        return str(imagens[0]["media"])
+    return None
+
+
+def fetch_imagens_pais(ids: list[str]) -> dict[str, str | None]:
+    """{produto_id: url|None} — 1 GET de DETALHE por id (Plano 299; a listagem não traz
+    imagem). Usa `_fetch_por_id` (paralelo, MESMO throttle de sempre — não é um caminho
+    de rede novo, é o mesmo já usado pra completar preço em fetch_catalog()). Id que
+    falhar (rede/404) fica de fora do resultado — o chamador decide o que fazer."""
+    detalhes = _fetch_por_id("produto/%s/", ids)
+    return {pid: _extrai_imagem(d) for pid, d in detalhes.items()}
 
 
 def fetch_categorias() -> dict:

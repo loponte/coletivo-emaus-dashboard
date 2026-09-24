@@ -56,6 +56,14 @@ load_dotenv(_HERE / ".env", override=False)
 CACHE = _HERE / "data" / "loja_cache.json"
 SENTINELA = "0000-01-01T00:00:01"
 
+# Plano 299 — estado do backfill de imagem: {produto_id: {"imagem": url|"", "data_modificacao": str}}.
+# "" (não None) = já checamos e o produto NÃO tem foto na LI — distingue de "nunca checamos"
+# (ausente do dict), que é o que faz o PHP (COALESCE) preservar o valor antigo em vez de apagar.
+# Fica em data/cache/ (repo_root), a MESMA pasta que o workflow já cacheia entre runs
+# ("Cache dos caches do collector" em coleta-diaria.yml) — sem isso, o backfill (~1.363 pais
+# ativos) recomeçaria do zero TODO dia, um runner efêmero não tem outra memória.
+ESTADO_IMAGENS = _HERE.parent / "data" / "cache" / "produtos_imagens.json"
+
 # ⚠️ O ModSecurity da HostGator devolve **406 Not Acceptable** para o User-Agent default do
 # requests ("python-requests/2.x"). Medido em 27/07/2026: com UA de navegador, 400 itens
 # (101 KB) passam em HTTP 200; com o UA do requests, até UM item de 250 B toma 406. Não é
@@ -98,9 +106,52 @@ def _path_da_url(url: str) -> str | None:
     return p or None
 
 
-def monta_payload(catalog: dict, stock: dict, sentinela: str = SENTINELA) -> list[dict]:
-    """Converte o catálogo cacheado para o formato do Webhook Produtos da LI."""
+def _carrega_estado_imagens() -> dict:
+    if not ESTADO_IMAGENS.is_file():
+        return {}
+    try:
+        estado = json.loads(ESTADO_IMAGENS.read_text(encoding="utf-8"))
+        return estado if isinstance(estado, dict) else {}
+    except Exception:
+        return {}
+
+
+def _grava_estado_imagens(estado: dict) -> None:
+    ESTADO_IMAGENS.parent.mkdir(parents=True, exist_ok=True)
+    ESTADO_IMAGENS.write_text(json.dumps(estado, ensure_ascii=False), encoding="utf-8")
+
+
+def _pais_ativos(catalog: dict, pais_map: dict) -> list[str]:
+    """Ids dos "pais" (não-variação, ver `_mapa_pai`) ATIVOS — só estes valem o GET de
+    detalhe (Plano 299: ~1.363 dos 4.563 pais no diagnóstico de 24/09)."""
+    return [pid for pid, m in catalog.items()
+            if isinstance(m, dict) and m.get("ativo") and pid not in pais_map]
+
+
+def _pendentes_imagem(pais_ids: list[str], catalog: dict, estado: dict, limite: int) -> list[str]:
+    """Quem precisa de um GET de detalhe nesta rodada: NUNCA checado (backfill) primeiro,
+    depois quem MUDOU (`data_modificacao` diferente do que está no estado) — cabe no
+    `limite` do lote (o job não pode gastar os ~16 min de todo o backfill de uma vez;
+    ver o comentário do --imagem-lote). Quem não mudou nunca entra de novo."""
+    novos = [pid for pid in pais_ids if pid not in estado]
+    mudados = [pid for pid in pais_ids if pid in estado
+               and (catalog.get(pid, {}).get("data_modificacao") or "")
+                   != (estado.get(pid, {}).get("data_modificacao") or "")]
+    fila = novos + mudados
+    return fila[:limite] if limite else fila
+
+
+def monta_payload(catalog: dict, stock: dict, sentinela: str = SENTINELA,
+                   imagens: dict[str, str] | None = None) -> list[dict]:
+    """Converte o catálogo cacheado para o formato do Webhook Produtos da LI.
+
+    `imagens` = {produto_id: url|""} (Plano 299), só dos PAIS que já checamos alguma vez
+    (ver ESTADO_IMAGENS). A chave `imagem` só entra no item quando `pid` está no dict —
+    ausente = "nunca checamos", e é isso que faz o servidor PRESERVAR o que já tinha
+    (COALESCE em clientes_db.php) em vez de apagar a imagem de um pai que não foi
+    reprocessado nesta rodada. Variação NUNCA carrega `imagem` (só pai tem a coluna)."""
     pais = _mapa_pai(catalog)
+    imagens = imagens or {}
     out = []
     for pid, m in catalog.items():
         if not isinstance(m, dict):
@@ -110,7 +161,7 @@ def monta_payload(catalog: dict, stock: dict, sentinela: str = SENTINELA) -> lis
         # `promocional: 0.0` no cache significa SEM promoção, não "de graça". Mesmo cuidado
         # que o loja_viva.js do bot precisou (preço promocional já cotou errado uma vez).
         promo = promo if promo else None
-        out.append({
+        item = {
             "id": int(pid),
             "pai": pais.get(pid),
             "nome": m.get("nome"),
@@ -123,7 +174,10 @@ def monta_payload(catalog: dict, stock: dict, sentinela: str = SENTINELA) -> lis
             "estoque_quantidade": stock.get(str(pid)),
             "canonical_path": _path_da_url(m.get("url") or ""),
             "data_modificacao": sentinela,
-        })
+        }
+        if pais.get(pid) is None and pid in imagens:
+            item["imagem"] = imagens[pid]
+        out.append(item)
     return out
 
 
@@ -138,6 +192,13 @@ def main() -> int:
                     help="não chama fetch_stock() (semeia só catálogo/preço)")
     ap.add_argument("--sem-url", action="store_true",
                     help="não busca a vitrine (url/ativo/removido) — semeia só do cache")
+    ap.add_argument("--sem-imagem", action="store_true",
+                    help="não busca/envia imagem dos pais (Plano 299) — pula o GET de detalhe")
+    ap.add_argument("--imagem-lote", type=int, default=300,
+                    help="máximo de GETs de detalhe (imagem) por execução, default 300 "
+                         "(~3,5 min a 0,7 s/req) — o backfill inicial (~1.363 pais ativos, "
+                         "diagnóstico de 24/09) se espalha por vários dias pra não estourar "
+                         "o tempo do job (ver coleta-diaria.yml)")
     ap.add_argument("--sentinela", default=SENTINELA,
                     help="data_modificacao da semente. Só mexa para CORRIGIR linhas já "
                          "semeadas com valor errado: o dedup ignora data igual, então "
@@ -199,12 +260,42 @@ def main() -> int:
     elif not tem_url:
         print("· `url` ausente e --sem-url pedido: produto ATIVO vai linkar na LI, não no site")
 
-    payload = monta_payload(catalog, stock, args.sentinela)
+    # Plano 299 — imagem dos pais: só busca de verdade em --aplicar (a simulação não pode
+    # gastar orçamento de rede/rate-limit da LI só pra mostrar um preview).
+    imagens_por_pai: dict[str, str] = {}
+    if args.sem_imagem:
+        print("· imagem: PULADA (--sem-imagem)")
+    elif not args.aplicar:
+        print("· imagem: pulada na simulação (só busca em --aplicar)")
+    else:
+        try:
+            import loja_api
+            pais_map = _mapa_pai(catalog)
+            pais_ativos = _pais_ativos(catalog, pais_map)
+            estado = _carrega_estado_imagens()
+            pendentes = _pendentes_imagem(pais_ativos, catalog, estado, args.imagem_lote)
+            print(f"· imagem: {len(pais_ativos)} pai(s) ativo(s) · {len(pendentes)} pendente(s) "
+                  f"nesta rodada (lote máx. {args.imagem_lote}) · {len(estado)} já conhecido(s)")
+            if pendentes:
+                novas = loja_api.fetch_imagens_pais(pendentes)
+                for pid, url in novas.items():
+                    estado[pid] = {"imagem": url or "",
+                                    "data_modificacao": catalog.get(pid, {}).get("data_modificacao") or ""}
+                _grava_estado_imagens(estado)
+                achadas = sum(1 for v in novas.values() if v)
+                print(f"  {achadas}/{len(novas)} com imagem encontrada na LI "
+                      f"({len(pendentes) - len(novas)} falharam o GET e ficam pendentes de novo)")
+            imagens_por_pai = {pid: v.get("imagem", "") for pid, v in estado.items()}
+        except Exception as exc:
+            print(f"  [imagem] falhou, semeando sem imagem: {exc}", file=sys.stderr)
+
+    payload = monta_payload(catalog, stock, args.sentinela, imagens_por_pai)
     com_estoque = sum(1 for p in payload if p["estoque_quantidade"] is not None)
     com_link = sum(1 for p in payload if p["canonical_path"])
+    com_imagem = sum(1 for p in payload if p.get("imagem"))
     ativos = sum(1 for p in payload if p["ativo"])
     print(f"· payload: {len(payload)} produtos · {ativos} ativos · {com_estoque} com estoque "
-          f"· {com_link} com link de vitrine")
+          f"· {com_link} com link de vitrine · {com_imagem} com imagem")
 
     if not args.aplicar:
         print("\n(simulação — nada enviado). Exemplo do 1º item:")

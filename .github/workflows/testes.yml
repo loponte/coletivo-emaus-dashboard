@@ -77,8 +77,11 @@ jobs:
           # Bling resolvida pelo catálogo de Vendas, com cache inclusive de falha).
           # 23 -> 24 no Plano 280 (test_ga4_canais_paginas.py, canal × página do GA4
           # reduzido a top-N com produto casado; RAW antigo sem a chave não quebra).
-          if [ "$count" -ne 24 ]; then
-            echo "::error::esperava exatamente 24 arquivos de teste (test_*.py), achou $count"
+          # 24 -> 25 no Plano 299 (test_produtos_imagem.py, backfill de imagem dos
+          # produtos-pai: prioridade imagem_principal/imagens[0], fila novos-antes-de-
+          # mudados do backfill, e a chave `imagem` só em pai já conhecido).
+          if [ "$count" -ne 25 ]; then
+            echo "::error::esperava exatamente 25 arquivos de teste (test_*.py), achou $count"
             exit 1
           fi
 
@@ -269,6 +272,12 @@ jobs:
           echo "::endgroup::"
           echo "::group::test-produtos-busca-bling.php"
           php deploy/test-produtos-busca-bling.php
+          echo "::endgroup::"
+          echo "::group::test-produtos-imagens.sh"
+          bash deploy/test-produtos-imagens.sh
+          # Plano 299 (FrontEnd): miniatura em todos os produtos — link do Bling vencido e foto que falha
+          # viram a marca, carga em lote ≤ 80 com cache, imagem_li primeiro (mutantes em texto fixo).
+          node deploy/test-produtos-miniatura.mjs
           echo "::endgroup::"
           echo "::group::test-produtos-corrida-busca-dom.mjs"
           node deploy/test-produtos-corrida-busca-dom.mjs

@@ -23,3 +23,18 @@ Pedido do Loponte (24/09/2026). Fila: DEPOIS do 298 (no ar) e do 299 (miniaturas
   alerta de balcão divergente, promocional. Teste de layout registrado.
 - **Planejador:** validação com dado real (produto com tamanhos de preços iguais, um com preços diferentes, e um
   com balcão divergente do relatório de SKUs).
+
+## Revisão do Planejador (24/09) — frescor do preço
+O catálogo local da LI (clientes.sqlite.produtos) vive do seed DIÁRIO (a LI nunca entregou webhook de produto —
+memória webhook-produto-no-ar-e-gotchas) e o espelho do Bling só muda no sync. Logo:
+- **Ficha aberta:** site e balcão AO VIVO (LI produto_preco da variação pelo loja_proxy; Bling 1 GET agregado por
+  codigos); o alerta "balcão diverge" só com dado ao vivo.
+- **Resumo/lista:** espelhos locais, SEM alerta de divergência, com frescor visível.
+- **Depois de editar preço pelo painel:** atualizar os espelhos locais da variação (produtos.preco_* e
+  bling_produtos.preco) para a lista não voltar ao valor antigo.
+- Decisão aprovada: o balcão é comparado com o preço CHEIO do site; o promocional aparece à parte.
+
+## Acréscimo (Planejador, 24/09) — texto desatualizado na página Produtos
+O topo da página ainda diz "somente leitura" e "Para alterar produto, use o painel do Bling", mas desde o 296-298 admin/gestor
+editam pelo próprio painel (EDICAO_PRODUTO=on). FrontEnd: texto condicionado a window.__EDICAO_PRODUTO (quem edita vê
+"clique no produto e em Editar produto"; quem não edita continua vendo "somente leitura").

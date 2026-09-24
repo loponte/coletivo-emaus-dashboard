@@ -75,6 +75,37 @@ function bling_produtos_sincronizar(PDO $pdo, int $orcamentoSeg = 20): array {
   }
 }
 
+/* Plano 299 — o link do Bling é uma URL S3 ASSINADA que vale só 30 MINUTOS (query
+   `Expires=<epoch unix>`; medido em produção 24/09: os 1.980 links do espelho venciam
+   30 min depois do sync e quebravam pelo resto do dia — a FREEDOM do diagnóstico).
+   NUNCA devolver vencido: margem de 5 min (padrão) pro link não morrer entre a
+   resposta sair daqui e o navegador terminar de renderizar. Sem `Expires` na query =
+   link não-assinado (permanente) — devolve como está. */
+function bling_link_assinado_valido(?string $url, int $margemSeg = 300): ?string {
+  if (!$url) return null;
+  $query = parse_url($url, PHP_URL_QUERY);
+  if (!$query) return $url;
+  parse_str($query, $params);
+  if (!isset($params['Expires'])) return $url;
+  $expira = (int) $params['Expires'];
+  return $expira > (time() + $margemSeg) ? $url : null;
+}
+
+/* Plano 299 (item d) — produto SÓ NO BLING (sem par na Loja Integrada, ver
+   bling_produtos_variacoes()): busca o link FRESCO na hora (GET do produto), com
+   cache de NO MÁXIMO 25 min — a assinatura vale 30, a margem evita servir um link
+   que vence antes do operador terminar de olhar a ficha. `bling_cache_lembrar` não
+   cacheia vazio (produto sem imagem tenta de novo na próxima chamada — é só
+   sob demanda, nunca em lote). */
+function bling_produto_imagem_fresca(int $id): ?string {
+  $cache = bling_cache_lembrar("produto_imagem_fresca:$id", 1500, function () use ($id) {
+    $r = bling_get("produtos/$id");
+    $url = is_array($r) ? (string) ($r['imagemURL'] ?? '') : '';
+    return $url !== '' ? ['url' => $url] : [];
+  });
+  return !empty($cache['url']) ? (string) $cache['url'] : null;
+}
+
 function bling_produtos_estado(PDO $pdo): array {
   $pdo->exec('INSERT OR IGNORE INTO bling_produtos_sync(id) VALUES(1)');
   $st = $pdo->query('SELECT concluido_em,total,lock_ate,erro FROM bling_produtos_sync WHERE id=1');
@@ -106,7 +137,7 @@ function bling_produtos_buscar(PDO $pdo, string $q, int $limite = 60): array {
    pai — pode ser um pai de verdade com filhos, ou um produto simples sem variação).
    `estoque_virtual_total` = soma do `estoque` das variações quando existem; senão, o
    próprio estoque da raiz. */
-function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40): array {
+function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40, ?PDO $cdb = null): array {
   $termos = array_values(array_filter(preg_split('/\s+/', _bp_normalizar($q)) ?: []));
   if (!$termos) return [];
   $where = ["situacao='A'"]; $vals = [];
@@ -145,12 +176,39 @@ function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40): 
       'sku' => (string) ($raiz['codigo'] ?? ''),
       'nome' => (string) ($raiz['nome'] ?? ''),
       'preco' => $raiz['preco'] === null ? null : (float) $raiz['preco'],
-      'imagem' => !empty($raiz['imagem']) ? $raiz['imagem'] : null,
+      /* Plano 299 (item d) — nunca devolver o link assinado vencido do Bling. */
+      'imagem' => bling_link_assinado_valido(!empty($raiz['imagem']) ? $raiz['imagem'] : null),
       'estoque_virtual_total' => $var ? $var['soma'] : (float) ($raiz['estoque'] ?? $a['estoque'] ?? 0),
       'variacoes' => $var ? $var['n'] : 0,
     ];
     if (count($out) >= $limite) break;
   }
+
+  /* Plano 299 (item c) — cada resultado ganha `imagem_li`: a imagem ESTÁVEL da Loja
+     Integrada (achada pelo SKU do pai em clientes.sqlite.produtos), pro front preferir
+     essa em vez do link assinado do Bling. `$cdb` é opcional (o banco de clientes pode
+     não estar publicado ainda) — sem ele, ou se a tabela não existir, todo mundo sai
+     com `imagem_li: null` (o front cai pro `imagem` do Bling ou pro substituto). */
+  if ($out) {
+    $imgPorSku = [];
+    if ($cdb) {
+      try {
+        $tem = $cdb->query("SELECT name FROM sqlite_master WHERE type='table' AND name='produtos'")->fetch();
+        if ($tem) {
+          $skus = array_values(array_unique(array_column($out, 'sku')));
+          $ph = implode(',', array_fill(0, count($skus), '?'));
+          $st = $cdb->prepare("SELECT sku, imagem FROM produtos WHERE sku IN ($ph) AND pai_id IS NULL");
+          $st->execute($skus);
+          foreach ($st as $r) {
+            if (!empty($r['imagem'])) $imgPorSku[(string) $r['sku']] = (string) $r['imagem'];
+          }
+        }
+      } catch (Throwable $e) { /* clientes.sqlite indisponível — imagem_li fica null, não derruba a busca */ }
+    }
+    foreach ($out as &$o) { $o['imagem_li'] = $imgPorSku[$o['sku']] ?? null; }
+    unset($o);
+  }
+
   return $out;
 }
 
