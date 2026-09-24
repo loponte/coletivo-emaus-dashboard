@@ -41,7 +41,7 @@ require __DIR__ . "/inc/guard.php"; $me = require_role("produtos"); ?>
       </div>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
-        <p class="mt-3">Produtos · espelho da Loja Integrada, somente leitura</p>
+        <p class="mt-3">Produtos · catálogo e estoque ao vivo do Bling, somente leitura</p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
