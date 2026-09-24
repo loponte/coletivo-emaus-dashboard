@@ -33,7 +33,7 @@ W="$(mktemp -d)"; PORT="${PROD_ACOES_PORT:-8296}"; BLING_PORT="${PROD_ACOES_BLIN
 for pt in "$PORT" "$BLING_PORT" "$LI_PORT"; do
   if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use PROD_ACOES_PORT/PROD_ACOES_BLING_PORT/PROD_ACOES_LI_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling" "$W/li"
 falhas=0
 check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
@@ -52,11 +52,10 @@ cat > "$W/painel-config.php" <<PHP
  'BLING_CLIENT_ID'=>'cid','BLING_CLIENT_SECRET'=>'secret','BLING_API_BASE'=>'http://127.0.0.1:$BLING_PORT',
  'BLING_TOKEN_PATH'=>'$W/bling_token.json','BLING_LOJA_ID'=>203136992,'BLING_THROTTLE_S'=>0.001,
  'BLING_VENDEDORES'=>[],
- 'EDICAO_PRODUTO'=>'EDICAO_PRODUTO_PLACEHOLDER','PRECO_ATUALIZA_BALCAO'=>false,
+ 'EDICAO_PRODUTO'=>'EDICAO_PRODUTO_PLACEHOLDER',
 ];
 PHP
 set_edicao(){ sed -i '' "s/'EDICAO_PRODUTO'=>'[a-zA-Z_]*'/'EDICAO_PRODUTO'=>'$1'/" "$W/painel-config.php"; }
-set_atualiza_balcao(){ sed -i '' -E "s/'PRECO_ATUALIZA_BALCAO'=>(true|false)/'PRECO_ATUALIZA_BALCAO'=>$1/" "$W/painel-config.php"; }
 set_edicao 'off'
 printf '%s' '{"access_token":"tok","refresh_token":"ref","expires_in":21600,"obtido_em":9999999999}' > "$W/bling_token.json"
 
@@ -110,6 +109,9 @@ if ($m === 'PUT' && preg_match('#^/produto/(\d+)$#', $path, $x)) {
 }
 if ($m === 'PUT' && preg_match('#^/produto_preco/(\d+)$#', $path, $x)) {
   $id = (int) $x[1];
+  // Plano 296 (decisão do Loponte, 24/09) — id 999 simula o degrau 1 (LI) falhando, pra
+  // provar que nada mais é gravado quando o PRIMEIRO passo já recusa.
+  if ($id === 999) out(['error' => ['description' => 'recusado de propósito (teste de falha no degrau 1 — LI)']], 400);
   $body = json_decode(file_get_contents('php://input'), true) ?: [];
   $permitidas = ['cheio', 'promocional', 'custo', 'sob_consulta'];
   foreach (array_keys($body) as $k) if (!in_array($k, $permitidas, true)) out(['error' => ['description' => "formato errado: campo extra '$k' não é da spec de produto_preco"]], 400);
@@ -154,8 +156,9 @@ if ($m === 'POST' && $path === '/estoques') {
   file_put_contents("$w/bling/post-estoques.json", json_encode($body));
   out(['data' => ['id' => 999]], 201);
 }
-// Plano 296 (adendo T0) — vínculo da loja: GET pra achar o id do vínculo, PUT pra mudar
-// o preço. O fake REJEITA um PUT sem 'loja'/'produto' no body (formato errado).
+// Plano 296 (decisão do Loponte, 24/09) — vínculo da loja: GET pra achar o id do
+// vínculo, PUT pra mudar o preço da loja. O fake REJEITA um PUT sem 'loja'/'produto'
+// no body (formato errado).
 if ($m === 'GET' && $path === '/produtos/lojas') {
   parse_str($_SERVER['QUERY_STRING'] ?? '', $q);
   $idProduto = (int) ($q['idProduto'] ?? 0);
@@ -164,15 +167,21 @@ if ($m === 'GET' && $path === '/produtos/lojas') {
       'produto' => ['id' => 501], 'promocao' => null]]]);
   }
   if ($idProduto === 503) {
-    // vínculo existe (GET ok), mas o PUT vai recusar de propósito — simula a LI já ter
-    // gravado e o Bling falhar DEPOIS (para provar o erro explícito sem desfazer às cegas).
+    // vínculo existe (GET ok), mas o PUT vai recusar de propósito — simula o degrau 2
+    // (vínculo) falhando DEPOIS do degrau 1 (LI) já ter gravado.
     out(['data' => [['id' => 8003, 'preco' => 50.0, 'loja' => ['id' => 203136992],
       'produto' => ['id' => 503], 'promocao' => null]]]);
+  }
+  if ($idProduto === 504) {
+    // vínculo existe e o PUT vai FUNCIONAR — quem falha aqui é o degrau 3 (PATCH da
+    // base), simulando os dois primeiros já gravados.
+    out(['data' => [['id' => 8004, 'preco' => 60.0, 'loja' => ['id' => 203136992],
+      'produto' => ['id' => 504], 'promocao' => null]]]);
   }
   out(['data' => []]);
 }
 if ($m === 'PUT' && preg_match('#^/produtos/lojas/(\d+)$#', $path, $x)) {
-  if ((int) $x[1] === 8003) out(['error' => ['description' => 'recusado de propósito (teste de falha pós-LI)']], 400);
+  if ((int) $x[1] === 8003) out(['error' => ['description' => 'recusado de propósito (teste de falha no degrau 2 — vínculo)']], 400);
   $body = json_decode(file_get_contents('php://input'), true) ?: [];
   if (array_key_exists('id', $body)) out(['error' => ['description' => "formato errado: 'id' não pode voltar no PUT do vínculo"]], 400);
   if (!isset($body['loja']['id']) || !isset($body['produto']['id'])) out(['error' => ['description' => "formato errado: falta 'loja'/'produto' no body do vínculo"]], 400);
@@ -180,14 +189,18 @@ if ($m === 'PUT' && preg_match('#^/produtos/lojas/(\d+)$#', $path, $x)) {
   file_put_contents("$w/bling/put-vinculo-{$x[1]}.json", json_encode($body));
   out(['data' => ['id' => (int) $x[1]] + $body], 200);
 }
-if ($m === 'GET' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
-  out(['data' => ['id' => (int) $x[1], 'nome' => 'Camiseta Emaús G', 'preco' => 89.9, 'formato' => 'V']]);
-}
-if ($m === 'PUT' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
+// Degrau 3 — PATCH do preço BASE/balcão: a spec do endpoint é "altera parcialmente, só
+// os campos informados" — o fake REJEITA qualquer campo além de 'preco' (ninguém pode
+// mandar o produto inteiro por engano, isso seria um PUT disfarçado) e REJEITA preco
+// como string (tem de ser numérico de verdade).
+if ($m === 'PATCH' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
+  $id = (int) $x[1];
+  if ($id === 504) out(['error' => ['description' => 'recusado de propósito (teste de falha no degrau 3 — base/balcão)']], 400);
   $body = json_decode(file_get_contents('php://input'), true) ?: [];
-  if (array_key_exists('id', $body)) out(['error' => ['description' => "formato errado: 'id' não pode voltar no PUT do produto"]], 400);
-  file_put_contents("$w/bling/put-produto-base-{$x[1]}.json", json_encode($body));
-  out(['data' => ['id' => (int) $x[1]] + $body], 200);
+  if (array_keys($body) !== ['preco']) out(['error' => ['description' => "formato errado: o PATCH só pode ter 'preco' — " . implode(',', array_keys($body)) . ' veio a mais']], 400);
+  if (!is_numeric($body['preco']) || is_string($body['preco'])) out(['error' => ['description' => 'formato errado: preco tem de ser numérico, não string']], 400);
+  file_put_contents("$w/bling/patch-base-$id.json", json_encode($body));
+  out(['data' => ['id' => $id, 'preco' => $body['preco']]], 200);
 }
 out(['error' => ['description' => 'rota desconhecida']], 404);
 PHP
@@ -232,7 +245,7 @@ check 'PUT NÃO tem preco_cheio (o fake teria rejeitado se tivesse)' "$(jv "$W/l
 check 'audit gravou nome' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='produto_editar_nome'")" 1
 check 'nome curto (1 char) -> 400 sem chamar a LI' "$(post '{"action":"nome","produto_id":501,"nome":"A","csrf":"csrf296"}')" 400
 
-echo "-- preco (variação): DUAL-WRITE — LI (site) + vínculo da loja no Bling (adendo T0)"
+echo "-- preco (variação): TRIPLO-WRITE — LI (site) + vínculo do Bling + preço BASE/balcão (PATCH)"
 check 'sem sku -> 400' "$(post '{"action":"preco","produto_id":501,"cheio":89.90,"csrf":"csrf296"}')" 400
 check 'preço válido -> 200' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":89.90,"promocional":79.90,"csrf":"csrf296"}')" 200
 check 'PUT na LI só cheio+promocional (sem campo extra)' "$(jv "$W/li/put-preco-501.json" "sorted(d.keys())")" "['cheio', 'promocional']"
@@ -240,31 +253,51 @@ check 'GET produtos/lojas achou o vínculo' "$(grep -cF 'GET /produtos/lojas' "$
 check 'PUT do vínculo SEM id' "$(jv "$W/bling/put-vinculo-8001.json" "'id' in d")" False
 check 'PUT do vínculo preservou loja/produto' "$(jv "$W/bling/put-vinculo-8001.json" "d['loja']['id']")" 203136992
 check 'PUT do vínculo tem o preço novo' "$(jv "$W/bling/put-vinculo-8001.json" "d['preco']")" 89.9
-check 'PRECO_ATUALIZA_BALCAO=false (padrão): NÃO mexeu no preço base' "$([ -f "$W/bling/put-produto-base-501.json" ] && echo sim || echo nao)" nao
+check 'PATCH do preço BASE aconteceu (sem interruptor — é sempre os 3)' "$([ -f "$W/bling/patch-base-501.json" ] && echo sim || echo nao)" sim
+check 'PATCH do preço BASE só tem "preco" (nada de produto inteiro)' "$(jv "$W/bling/patch-base-501.json" "list(d.keys())")" "['preco']"
+check 'PATCH do preço BASE tem o valor novo' "$(jv "$W/bling/patch-base-501.json" "d['preco']")" 89.9
 check 'cheio<=0 -> 400 sem chamar a LI' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":0,"csrf":"csrf296"}')" 400
 check 'promocional >= cheio -> 400' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":50,"promocional":60,"csrf":"csrf296"}')" 400
 check 'sku que não existe no espelho do Bling -> 404, sem quebrar' "$(post '{"action":"preco","produto_id":501,"sku":"SKU-FANTASMA","cheio":10,"csrf":"csrf296"}')" 404
 
-echo "-- preco: sku existe mas SEM vínculo de loja no Bling -> 502 ANTES de escrever (GET é leitura)"
+echo "-- preco: sku existe mas SEM vínculo de loja no Bling -> LI (degrau 1) JÁ grava; Bling é o que falta"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(502,'CAM-SEM-VINCULO','Camiseta sem vínculo','camiseta sem vinculo',50,'A','V')"
 rm -f "$W/li/put-preco-502.json"
-check 'vínculo não encontrado -> 502' "$(post '{"action":"preco","produto_id":502,"sku":"CAM-SEM-VINCULO","cheio":99.90,"csrf":"csrf296"}')" 502
-check 'a LI NÃO chegou a ser chamada (falhou na leitura, antes de qualquer escrita)' "$([ -f "$W/li/put-preco-502.json" ] && echo sim || echo nao)" nao
+R="$(post '{"action":"preco","produto_id":502,"sku":"CAM-SEM-VINCULO","cheio":99.90,"csrf":"csrf296"}')"
+check 'vínculo não encontrado -> 502' "$R" 502
+check 'a LI JÁ TINHA gravado (ordem fixa: degrau 1 sempre primeiro)' "$([ -f "$W/li/put-preco-502.json" ] && echo sim || echo nao)" sim
+check 'mensagem nomeia o lado que gravou (LI/site)' "$(jv "$J" "'Loja Integrada' in d['erro'] or 'site' in d['erro']")" True
 
-echo "-- preco: falha do lado Bling DEPOIS da LI já ter gravado -> erro explícito, sem desfazer"
+echo "-- preco: degrau 1 (LI) falha -> NADA foi gravado (nem vínculo, nem base)"
+rm -f "$W/li/put-preco-999.json"; rm -f "$W"/bling/put-vinculo-*.json "$W"/bling/patch-base-*.json
+GETS_LOJAS_ANTES="$(grep -cF 'GET /produtos/lojas' "$W/bling/log.txt")"
+R="$(post '{"action":"preco","produto_id":999,"sku":"CAM-EMAUS-G","cheio":10.00,"csrf":"csrf296"}')"
+check 'LI recusou -> 502' "$R" 502
+check 'mensagem diz que NADA foi gravado' "$(jv "$J" "'Nada foi gravado' in d['erro']")" True
+GETS_LOJAS_DEPOIS="$(grep -cF 'GET /produtos/lojas' "$W/bling/log.txt")"
+check 'o Bling NEM CHEGOU a ser consultado (LI falhou primeiro, ordem fixa)' "$GETS_LOJAS_DEPOIS" "$GETS_LOJAS_ANTES"
+
+echo "-- preco: degrau 2 (vínculo) falha DEPOIS do degrau 1 (LI) já ter gravado -> erro explícito, sem desfazer"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(503,'CAM-PUT-FALHA','Camiseta PUT falha','camiseta put falha',50,'A','V')"
 rm -f "$W/li/put-preco-503.json"
 R="$(post '{"action":"preco","produto_id":503,"sku":"CAM-PUT-FALHA","cheio":99.90,"csrf":"csrf296"}')"
 check 'Bling recusou o PUT do vínculo -> 502' "$R" 502
 check 'a LI JÁ tinha gravado (PUT chegou) antes do Bling falhar' "$([ -f "$W/li/put-preco-503.json" ] && echo sim || echo nao)" sim
 check 'mensagem nomeia o lado que gravou (LI/site)' "$(jv "$J" "'Loja Integrada' in d['erro'] or 'site' in d['erro']")" True
+check 'o PATCH da base NEM CHEGOU a acontecer (parou no degrau 2)' "$([ -f "$W/bling/patch-base-503.json" ] && echo sim || echo nao)" nao
 
-echo "-- PRECO_ATUALIZA_BALCAO=true: grava também o preço BASE do Bling"
-set_atualiza_balcao true
-check 'preço com balcão ligado -> 200' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":95.00,"csrf":"csrf296"}')" 200
-check 'preço BASE do Bling foi gravado' "$([ -f "$W/bling/put-produto-base-501.json" ] && echo sim || echo nao)" sim
-check 'preço BASE tem o valor novo' "$(jv "$W/bling/put-produto-base-501.json" "d['preco']")" 95
-check 'preço BASE SEM id' "$(jv "$W/bling/put-produto-base-501.json" "'id' in d")" False
+echo "-- preco: degrau 3 (base/balcão) falha DEPOIS dos degraus 1 e 2 já terem gravado"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(504,'CAM-BASE-FALHA','Camiseta base falha','camiseta base falha',60,'A','V')"
+rm -f "$W/li/put-preco-504.json" "$W/bling/put-vinculo-8004.json"
+R="$(post '{"action":"preco","produto_id":504,"sku":"CAM-BASE-FALHA","cheio":77.00,"csrf":"csrf296"}')"
+check 'Bling (base) recusou -> 502' "$R" 502
+check 'a LI já tinha gravado' "$([ -f "$W/li/put-preco-504.json" ] && echo sim || echo nao)" sim
+check 'o vínculo já tinha gravado' "$([ -f "$W/bling/put-vinculo-8004.json" ] && echo sim || echo nao)" sim
+check 'mensagem nomeia LI e vínculo como já gravados, e o balcão como o que faltou' "$(jv "$J" "'LI' in d['erro'] and 'vínculo' in d['erro'] and 'balcão' in d['erro']")" True
+
+echo "-- preco: fake do Bling rejeita PATCH com campo extra e preco como string"
+check '(sanidade do fake) PATCH com campo extra -> 400' "$(curl -s -o /dev/null -w '%{http_code}' -X PATCH -H 'Authorization: Bearer tok' -H 'Content-Type: application/json' -d '{"preco":10,"nome":"x"}' "http://127.0.0.1:$BLING_PORT/produtos/501")" 400
+check '(sanidade do fake) PATCH com preco string -> 400' "$(curl -s -o /dev/null -w '%{http_code}' -X PATCH -H 'Authorization: Bearer tok' -H 'Content-Type: application/json' -d '{"preco":"10.00"}' "http://127.0.0.1:$BLING_PORT/produtos/501")" 400
 
 echo "-- estoque (variação, pelo BLING): resolve SKU pelo espelho, POST /estoques"
 check 'estoque válido -> 200' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":12,"motivo":"contagem fisica","csrf":"csrf296"}')" 200
@@ -297,6 +330,53 @@ check 'PUT de ativo chegou' "$(jv "$W/li/put-produto-501.json" "d['ativo']")" Fa
 check 'cache do loja_proxy foi apagado' "$([ -f "$CACHE_DIR/$(php -r "echo sha1('produto/501');").json" ] && echo sim || echo nao)" nao
 post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":7,"motivo":"invalida cache","csrf":"csrf296"}' >/dev/null
 check 'bling_cache estoques_saldos:501 foi apagado' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM bling_cache WHERE chave='estoques_saldos:501'")" 0
+
+echo "-- Mutação real: tirar o degrau 3 (PATCH da base/balcão) — o check de sanidade cai"
+# Copia a ÁRVORE inteira (não um trecho em string) pra um painel MUTANTE de verdade,
+# tira só o degrau 3 de produto_preco_editar() e roda o MESMO fluxo HTTP contra as
+# MESMAS LI/Bling falsas já no ar. Prova que, sem o PATCH, o preço muda em LI+vínculo e
+# o balcão (que devia mudar TAMBÉM) fica pra trás — exatamente o defeito que a decisão
+# do Loponte (24/09) veio consertar.
+WM="$(mktemp -d)"; cp -R "$WEB" "$WM/web"
+cat > "$WM/mutar.php" <<'PHPMUT'
+<?php
+$caminho = $argv[1];
+$src = file_get_contents($caminho);
+$alvo = <<<'PHP'
+  /* Degrau 3 — preço BASE/balcão do Bling. */
+  $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], false);
+  if (!$base['ok']) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => "Preço gravado na LI e no vínculo do Bling; o preço BASE (balcão) recusou: {$base['erro']}. " .
+                'Site e loja já ficaram iguais; o balcão ficou DIFERENTE — confira manualmente.',
+      'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody]];
+  }
+
+  return ['status' => 200, 'ok' => true, 'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody, 'bling_base' => $base['depois']]];
+PHP;
+$mutado = <<<'PHP'
+  /* MUTAÇÃO — degrau 3 (PATCH da base) removido de propósito. */
+  return ['status' => 200, 'ok' => true, 'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody]];
+PHP;
+if (substr_count($src, $alvo) !== 1) { fwrite(STDERR, "mutação: não achei o degrau 3 pra tirar (o código mudou de forma?)\n"); exit(1); }
+file_put_contents($caminho, str_replace($alvo, $mutado, $src));
+PHPMUT
+php "$WM/mutar.php" "$WM/web/inc/produto_acoes.php"
+PORT_MUT="${PROD_ACOES_PORT_MUT:-8395}"
+if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT") 2>/dev/null; then echo "porta $PORT_MUT ocupada — use PROD_ACOES_PORT_MUT"; falhas=$((falhas+1)); else
+  PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT_MUT" -t "$WM/web" >>"$W/srv.log" 2>&1 & SRV_MUT_PID=$!
+  for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$PORT_MUT) 2>/dev/null; then break; fi; sleep .1; done
+  BASE_MUT="http://127.0.0.1:$PORT_MUT/api/produto_acoes.php"
+  rm -f "$W/bling/patch-base-501.json"
+  R_MUT="$(curl -s -o "$J" -w '%{http_code}' -b PAINELSID=admin -H 'Content-Type: application/json' \
+    --data-binary '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":66.60,"csrf":"csrf296"}' "$BASE_MUT")"
+  check 'mutante: preço "funciona" (200) mesmo sem o degrau 3' "$R_MUT" 200
+  check 'mutante: LI+vínculo gravaram (não é isto que a mutação tira)' "$(jv "$W/li/put-preco-501.json" "d['cheio']")" 66.6
+  check 'MUTAÇÃO CONFIRMADA: sem o degrau 3, o preço BASE/balcão NÃO muda (regressão que o teste real pegaria)' \
+    "$([ -f "$W/bling/patch-base-501.json" ] && echo sim || echo nao)" nao
+  kill "$SRV_MUT_PID" 2>/dev/null || true
+fi
+rm -rf "$WM"
 
 echo "$falhas FALHA(S)"
 [ "$falhas" -eq 0 ] && echo "test-produto-acoes: TODOS OS CHECKS PASSARAM"

@@ -185,96 +185,99 @@ function produto_bling_vinculo_buscar(int $idBling): ?array {
   return null;
 }
 
-/** PUT /produtos/{idBling} — preço BASE (balcão) do Bling, atrás da chave
-    PRECO_ATUALIZA_BALCAO (padrão desligado). Mesmo padrão GET+mescla+PUT dos outros
-    escritores do Bling (bling_contato_atualizar, bling_pedido_atualizar): a API não
-    documenta um PATCH parcial pra /produtos, então lê o produto inteiro, troca só o
-    preco e devolve tudo — mais seguro que arriscar um corpo parcial num endpoint que
-    a gente não testou em produção fora do preço. */
+/** PATCH /produtos/{idBling} — preço BASE (balcão) do Bling. A spec do endpoint diz
+    "altera parcialmente — só os campos informados": diferente do PUT (REPLACE) usado
+    no resto deste arquivo, aqui manda SÓ `{preco}` — nunca o produto inteiro (mandar
+    mais que isso arrisca um PATCH virar um PUT disfarçado, e é exatamente o formato
+    que o falso de teste rejeita de propósito). */
 function produto_bling_editar_preco_base(int $idBling, float $preco, bool $dryRun): array {
-  $atual = bling_get("produtos/$idBling");
-  if (!is_array($atual)) {
-    return ['ok' => false, 'erro' => 'Não consegui ler o produto no Bling (preço base).'];
-  }
-  $body = $atual;
-  unset($body['id']);
-  $body['preco'] = $preco;
   $url = "produtos/$idBling";
-  if ($dryRun) return ['ok' => true, 'preview' => ['method' => 'PUT', 'url' => $url, 'body' => $body]];
-  $r = bling_request('PUT', $url, $body);
+  $body = ['preco' => $preco];
+  if ($dryRun) return ['ok' => true, 'preview' => ['method' => 'PATCH', 'url' => $url, 'body' => $body]];
+  $r = bling_request('PATCH', $url, $body);
   return ['ok' => $r['erro'] === null, 'erro' => $r['erro'], 'depois' => $body];
 }
 
-/** Ação 'preco' (variação) — DUAL-WRITE (adendo T0, 24/09): a API não sincroniza preço
-    entre LI e Bling em NENHUM sentido (medido em produção, 15 min) — então esta função
-    grava os DOIS lados: a LI (PUT produto_preco/{liId}, o "site") e o preço da LOJA no
-    vínculo do Bling (PUT produtos/lojas/{idVinculo}, achado por GET produtos/lojas?
-    idProduto={idBling} — o body é o vínculo INTEIRO sem 'id', com 'preco' novo). O
-    preço BASE do Bling (balcão) só muda se PRECO_ATUALIZA_BALCAO estiver ligado
-    (config, padrão false).
+/** Ação 'preco' (variação) — TRIPLO-WRITE (decisão do Loponte, 24/09, depois do T0): a
+    API não sincroniza preço entre LI e Bling em NENHUM sentido (medido em produção, 15
+    min) — então o preço muda SEMPRE nos TRÊS lugares juntos: (1) a LI (PUT
+    produto_preco/{liId}, o "site"); (2) o preço da LOJA no vínculo do Bling (PUT
+    produtos/lojas/{idVinculo}, achado por GET produtos/lojas?idProduto={idBling} — o
+    body é o vínculo INTEIRO sem 'id', com 'preco' novo); (3) o preço BASE/balcão do
+    Bling (PATCH produtos/{idBling}, só `{preco}`). Não existe mais um interruptor pro
+    passo 3 — antes existia (PRECO_ATUALIZA_BALCAO), o Loponte decidiu que não faz
+    sentido os três ficarem diferentes.
 
-    Ordem fixa — LI primeiro, Bling depois — porque só assim dá pra dizer com certeza
-    qual lado ficou gravado se o outro falhar: NUNCA desfaz às cegas; devolve erro
-    explícito nomeando o lado que gravou e o lado que recusou; quem chama audita com
-    o `depois` parcial. */
+    Ordem fixa — LI → vínculo → base — porque só assim dá pra dizer com certeza qual
+    degrau ficou gravado se outro falhar: NUNCA desfaz às cegas; devolve erro explícito
+    nomeando o que já foi salvo e o que recusou; quem chama audita com o `depois`
+    parcial (o que chegou a gravar antes da falha). */
 function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, bool $dryRun): array {
   $idBling = produto_bling_id_por_sku($pdo, $sku);
   if ($idBling <= 0) return ['status' => 404, 'ok' => false, 'erro' => 'SKU não encontrado no Bling — não dá pra gravar o preço do vínculo da loja.'];
 
-  $vinculo = produto_bling_vinculo_buscar($idBling);
-  if ($vinculo === null || !isset($vinculo['id'])) {
-    return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui achar o vínculo da loja no Bling.'];
-  }
-  $idVinculo = (int) $vinculo['id'];
-  $blingBody = $vinculo;
-  unset($blingBody['id']);
-  $blingBody['preco'] = $valores['cheio'];
-  $blingUrl = "produtos/lojas/$idVinculo";
-
   $liBody = produto_li_preco_corpo($valores);
   $liUrl = "produto_preco/$liId";
 
-  $atualizaBalcao = (bool) ($GLOBALS['CFG']['PRECO_ATUALIZA_BALCAO'] ?? false);
-
+  /* dry_run: a ordem de ESCRITA não se aplica (nada escreve) — os três GETs de leitura
+     acontecem juntos só pra montar o preview antes→depois. */
   if ($dryRun) {
-    $preview = ['li' => ['method' => 'PUT', 'url' => $liUrl, 'body' => $liBody],
-                'bling_vinculo' => ['method' => 'PUT', 'url' => $blingUrl, 'body' => $blingBody]];
-    if ($atualizaBalcao) {
-      $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], true);
-      if (isset($base['preview'])) $preview['bling_base'] = $base['preview'];
+    $vinculo = produto_bling_vinculo_buscar($idBling);
+    if ($vinculo === null || !isset($vinculo['id'])) {
+      return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui achar o vínculo da loja no Bling.'];
     }
+    $idVinculo = (int) $vinculo['id'];
+    $blingBody = $vinculo;
+    unset($blingBody['id']);
+    $blingBody['preco'] = $valores['cheio'];
+    $blingUrl = "produtos/lojas/$idVinculo";
+    $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], true);
+    $preview = ['li' => ['method' => 'PUT', 'url' => $liUrl, 'body' => $liBody],
+                'bling_vinculo' => ['method' => 'PUT', 'url' => $blingUrl, 'body' => $blingBody],
+                'bling_base' => $base['preview']];
     return ['status' => 200, 'ok' => true, 'preview' => $preview, 'antes' => ['bling_vinculo' => $vinculo]];
   }
 
+  /* Degrau 1 — LI (site). SEMPRE primeiro: nenhuma chamada ao Bling acontece antes
+     disto, nem para ler o vínculo — só assim "o degrau 1 falhou" quer dizer de
+     verdade que nada do Bling foi tocado. */
   [$liSt] = loja_write_req('PUT', $liUrl, $liBody);
   if (!($liSt >= 200 && $liSt < 300)) {
     return ['status' => 502, 'ok' => false, 'erro' => "A Loja Integrada recusou (HTTP $liSt). Nada foi gravado."];
   }
   produto_li_cache_invalidar($liId);
 
+  /* Degrau 2 — vínculo da loja no Bling. */
+  $vinculo = produto_bling_vinculo_buscar($idBling);
+  if ($vinculo === null || !isset($vinculo['id'])) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => 'Preço gravado na Loja Integrada (site), mas não consegui achar o vínculo da loja no Bling. ' .
+                'O site já mudou e o Bling ficou DIFERENTE — confira e corrija manualmente.',
+      'depois' => ['li' => $liBody]];
+  }
+  $idVinculo = (int) $vinculo['id'];
+  $blingBody = $vinculo;
+  unset($blingBody['id']);
+  $blingBody['preco'] = $valores['cheio'];
+  $blingUrl = "produtos/lojas/$idVinculo";
   $blingR = bling_request('PUT', $blingUrl, $blingBody);
   if ($blingR['erro'] !== null) {
     return ['status' => 502, 'ok' => false,
       'erro' => "Preço gravado na Loja Integrada (site), mas o Bling recusou o vínculo da loja: {$blingR['erro']}. " .
-                'Os dois lados ficaram DIFERENTES — confira e corrija manualmente.',
+                'O site já mudou e o Bling ficou DIFERENTE — confira e corrija manualmente.',
       'depois' => ['li' => $liBody]];
   }
 
-  $depois = ['li' => $liBody, 'bling_vinculo' => $blingBody];
-
-  if ($atualizaBalcao) {
-    $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], false);
-    if (!$base['ok']) {
-      $depois['bling_base_falhou'] = $base['erro'];
-      return ['status' => 502, 'ok' => false,
-        'erro' => "Preço gravado na LI e no vínculo do Bling; o preço BASE (balcão) recusou: {$base['erro']}. " .
-                  'LI e vínculo ficaram iguais; o balcão ficou DIFERENTE — confira manualmente.',
-        'depois' => $depois];
-    }
-    $depois['bling_base'] = $base['depois'];
+  /* Degrau 3 — preço BASE/balcão do Bling. */
+  $base = produto_bling_editar_preco_base($idBling, $valores['cheio'], false);
+  if (!$base['ok']) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => "Preço gravado na LI e no vínculo do Bling; o preço BASE (balcão) recusou: {$base['erro']}. " .
+                'Site e loja já ficaram iguais; o balcão ficou DIFERENTE — confira manualmente.',
+      'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody]];
   }
 
-  return ['status' => 200, 'ok' => true, 'depois' => $depois];
+  return ['status' => 200, 'ok' => true, 'depois' => ['li' => $liBody, 'bling_vinculo' => $blingBody, 'bling_base' => $base['depois']]];
 }
 
 /** Ação 'estoque' (variação, BLING): POST /estoques, balanço (operacao='B' fixa o

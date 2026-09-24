@@ -92,13 +92,10 @@ return [
   //   'off'   -> ninguém edita (padrão de deploy — nada muda pra ninguém).
   //   'admin' -> só o papel admin (liberação controlada, 1ª etapa em produção).
   //   'on'    -> PRODUTO_EDITORES (admin/gestor — ver inc/roles.php).
+  // Decisão do Loponte (24/09, pós-T0): a ação 'preco' sempre grava os TRÊS lugares
+  // juntos — LI (site), vínculo da loja no Bling e preço base/balcão do Bling — sem
+  // interruptor nenhum pro terceiro (existiu um, PRECO_ATUALIZA_BALCAO, foi removido).
   'EDICAO_PRODUTO' => 'off',
-
-  // Plano 296 (adendo T0, 24/09) — a ação 'preco' sempre grava a LI (site) e o vínculo
-  // da loja no Bling (os dois nunca sincronizam sozinhos, medido em produção). Esta
-  // chave controla um TERCEIRO alvo: o preço BASE do Bling (balcão) — decisão pendente
-  // do Loponte, então PADRÃO FECHADO (false = balcão não muda pela edição do painel).
-  'PRECO_ATUALIZA_BALCAO' => false,
 
   // Login com Google — só o CLIENT ID (público). O client_secret NÃO é usado neste fluxo.
   // Origem JS autorizada no Google Cloud deve ser https://painelemaus.site
