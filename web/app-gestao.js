@@ -626,6 +626,32 @@ function ordenarPedidosHist(pedidos, sort) {
   });
   return out;
 }
+
+/* Plano 294 — "Vendas OFF": a linha do cliente já mostra só o balcão (correção
+   Todos+OFF, #146), mas os títulos não avisavam. Com CLI_CANAL==='off' os rótulos de
+   "Última compra"/"Sem comprar" ganham "no balcão", e uma nota abaixo da data avisa
+   quando a compra do SITE (api/clientes.php manda `ultima_compra_site` só nesse canal)
+   é mais recente que a do balcão. */
+function rotUltimaCompra() { return CLI_CANAL === 'off' ? 'Última compra no balcão' : 'Última compra'; }
+function rotSemComprar() { return CLI_CANAL === 'off' ? 'Sem comprar no balcão' : 'Sem comprar'; }
+/** "DD/MM" (ou "DD/MM/AAAA" se o ano não for o corrente) — mais curto que dmy() de
+    propósito: é uma NOTA, não o dado principal da coluna. */
+function dmCurto(iso) {
+  const m = String(iso || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '—';
+  return Number(m[1]) === new Date().getFullYear() ? `${m[3]}/${m[2]}` : `${m[3]}/${m[2]}/${m[1]}`;
+}
+/** nota "última no site: DD/MM" — só em OFF, só quando o site é de fato MAIS RECENTE que
+    o balcão (comparação por data normalizada, nunca string crua — pedHistDataChave() é
+    o mesmo normalizador do Plano 292 T1/T2, corta microssegundos e trata data sem hora
+    como meia-noite). Sem `ultima_compra_site` (site nunca comprou, ou canal !== 'off'):
+    nada. */
+function notaUltimaSiteHtml(c) {
+  if (CLI_CANAL !== 'off' || !c.ultima_compra_site) return '';
+  if (pedHistDataChave(c.ultima_compra_site) <= pedHistDataChave(c.ultima_compra)) return '';
+  return `<span class="block text-[11px] text-slate-500">última no site: ${dmCurto(c.ultima_compra_site)}</span>`;
+}
+
 let CLI_PER = 25;
 let CLI_PAGE = 1;
 let CLI_RANGE = { min: null, max: null };   // preenchido pelo 1º fetch (limites reais do banco)
@@ -1320,7 +1346,7 @@ function drawClientesTable(estado) {
       <td class="py-2 pr-4">${tipoTag(c)}</td>
       <td class="py-2 pr-4 text-slate-400">${esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—')}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${diasTxt(c)}</td>
-      <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}</td>
+      <td class="py-2 pr-4 text-slate-400 whitespace-nowrap">${dmy(c.ultima_compra)}${notaUltimaSiteHtml(c)}</td>
       <td class="py-2 pr-4 text-slate-300 tnum">${nf(c.total_pedidos)}</td>
       ${VER_RECEITA ? `<td class="py-2 text-slate-300 tnum">${brl(c.total_gasto)}</td>` : ''}</tr>`;
     if (!aberto) return main;
@@ -1343,8 +1369,8 @@ function drawClientesTable(estado) {
       </div>
       <div class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
         ${par('Local', esc([c.local_cidade, c.local_estado].filter(Boolean).join(' / ') || '—'))}
-        ${par('Sem comprar', diasTxt(c))}
-        ${par('Última compra', dmy(c.ultima_compra))}
+        ${par(rotSemComprar(), diasTxt(c))}
+        ${par(rotUltimaCompra(), dmy(c.ultima_compra) + notaUltimaSiteHtml(c))}
         ${par('Pedidos', nf(c.total_pedidos))}
         ${VER_RECEITA ? par('Total gasto', brl(c.total_gasto)) : ''}
       </div>
@@ -1363,8 +1389,8 @@ function drawClientesTable(estado) {
     <table class="hidden md:table w-full text-sm min-w-[720px]">
     <thead class="cli-thead-ext"><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       <th class="pb-2 pr-4 font-medium">Cliente</th><th class="pb-2 pr-4 font-medium">Tipo</th>
-      <th class="pb-2 pr-4 font-medium">Local</th>${sortableTh('Sem comprar', 'dias_sem_comprar', CLI_SORT)}
-      ${sortableTh('Última compra', 'ultima_compra', CLI_SORT)}${sortableTh('Pedidos', 'total_pedidos', CLI_SORT)}
+      <th class="pb-2 pr-4 font-medium">Local</th>${sortableTh(rotSemComprar(), 'dias_sem_comprar', CLI_SORT)}
+      ${sortableTh(rotUltimaCompra(), 'ultima_compra', CLI_SORT)}${sortableTh('Pedidos', 'total_pedidos', CLI_SORT)}
       ${VER_RECEITA ? sortableTh('Total gasto', 'total_gasto', CLI_SORT) : ''}</tr></thead><tbody>${body}</tbody></table>`;
 
   // Clique na linha do cliente expande/recolhe os pedidos dele (Plano 062 —
@@ -1773,8 +1799,8 @@ async function exportClientesCSV() {
     ['Atacado', (c) => (c.atacado ? 'Sim' : 'Não')],
     ['Cidade', (c) => c.cidade || ''],
     ['Estado', (c) => c.estado || ''],
-    ['Dias sem comprar', (c) => (c.dias_sem_comprar ?? '')],
-    ['Última compra', (c) => dmy(c.ultima_compra)],
+    [CLI_CANAL === 'off' ? 'Dias sem comprar no balcão' : 'Dias sem comprar', (c) => (c.dias_sem_comprar ?? '')],
+    [rotUltimaCompra(), (c) => dmy(c.ultima_compra)],
     ['Pedidos', (c) => (c.total_pedidos ?? '')],
   ];
   // Plano 257: o CSV é uma saída de dado como a tela — quem não vê receita não a exporta.

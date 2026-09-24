@@ -920,6 +920,38 @@ foreach ($params as $k => $v) {
 }
 $rowsSt->execute();
 $rows = $rowsSt->fetchAll();
+
+/* Plano 294 — só com "Vendas OFF" ligado: a linha do cliente já mostra só o balcão
+   (correção Todos+OFF, #146), mas os títulos não avisavam. Cada linha ganha
+   `ultima_compra_site` = a compra mais recente do cliente FORA do balcão (mesmo
+   predicado de `canal=site` acima: `p.origem != 'bling'`), com o MESMO critério de
+   "compra" do agg (cancelado=0, período :de/:ate) — SEM `$vendedorSql`: o vendedor só
+   existe em pedido do Bling, aplicá-lo aqui zeraria toda venda de site quando o
+   operador filtra por vendedor. `canal=todos`/`site` não entram aqui: resposta
+   idêntica à de hoje, sem a chave nova.
+   Calculado só para os ids da PÁGINA (≤ $per), não o universo: IN() usa
+   idx_pedidos_cliente (EXPLAIN QUERY PLAN: "SEARCH p USING INDEX idx_pedidos_cliente
+   (cliente_id=?)" — conferido em deploy/test-clientes-off-ultima-site.php). */
+if ($canal === 'off' && $rows) {
+  $ids = array_values(array_unique(array_map(static fn($r) => (int) $r['cliente_id'], $rows)));
+  $ph = implode(',', array_fill(0, count($ids), '?'));
+  $siteSt = $pdo->prepare("
+    SELECT p.cliente_id AS cid, MAX(p.data_criacao) AS ultima_compra_site
+    FROM pedidos p
+    WHERE p.cliente_id IN ($ph)
+      AND p.cancelado = 0
+      AND p.origem != 'bling'
+      AND (? IS NULL OR substr(p.data_criacao,1,10) >= ?)
+      AND (? IS NULL OR substr(p.data_criacao,1,10) <= ?)
+    GROUP BY p.cliente_id
+  ");
+  $siteSt->execute([...$ids, $de, $de, $ate, $ate]);
+  $siteMap = [];
+  foreach ($siteSt->fetchAll() as $sr) $siteMap[(int) $sr['cid']] = $sr['ultima_compra_site'];
+  foreach ($rows as &$rr) $rr['ultima_compra_site'] = $siteMap[(int) $rr['cliente_id']] ?? null;
+  unset($rr);
+}
+
 if ($isTop) $total = count($rows);
 elseif ($contaComJanela) {
   if ($rows) {
