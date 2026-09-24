@@ -26,6 +26,18 @@ ele digitou no campo da aba "Todos os tamanhos" (vazio, "—") achando que era o
   Planejador provar. Teste de "balcão falha → site/loja intocados" + mutação.
 - Registrar todo teste novo em `.github/workflows/testes.yml` (memória `teste-novo-fora-do-ci`).
 
+## (d) Estoque de produto com composição — decisão do Loponte (opção A, 24/09)
+Achado: 1.043 das 1.722 variações são composição (`formato:'E'`): estampa = camiseta LISA componente + estampa;
+o estoque virtual da estampa É o da lisa (FREEDOM PP → COD2022-pp "CAMISETA OVERSIZED LISA PRETA Tamanho:PP").
+- Na tela: para variação 'E', o campo de estoque fica SÓ LEITURA com o aviso "o estoque desta estampa vem da
+  camiseta lisa <nome> — ajuste lá" e um ATALHO que abre a ficha da lisa na própria página Produtos (busca pelo
+  código do componente). Variação 'S' continua editável.
+- No servidor: a ação `lote` (e a unitária `estoque`) RECUSA ajuste de estoque em variação 'E' com essa mensagem
+  (defesa em profundidade — nunca confiar só no front).
+- Dado necessário: formato + componente (id, código, nome) por variação — do espelho `bling_produtos` (tem
+  `formato`) e do GET da variação (`estrutura.componentes`), com cache; a API de estoque da ficha pode devolver isso.
+- Testes: 'E' não envia estoque e mostra o aviso; servidor recusa; 'S' segue normal; mutação.
+
 ## Liberação
 Merge com edição OFF. Planejador faz 1 edição real pela tela? Não — o Loponte, em 'admin', num produto de teste
 (HEW8DPUST reativado? decisão dele) antes da FREEDOM. `on` só com OK do Loponte.
