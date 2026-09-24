@@ -448,16 +448,22 @@ html.dark .th-sort.is-sorted .th-sort-btn { color: var(--tx-1); }
   th.th-sort { padding-bottom: 0; }
 }
 
-/* ===== Plano 296 (T3) — modal "Editar produto" (app-produto-editar.js) ===== */
-/* topo fixo (título + Fechar) sobre o conteúdo que rola: opaco, senão o texto de baixo
-   aparece através dele */
-#produto-modal .pe-topo { background: var(--surface); }
-html.dark #produto-modal .pe-topo { background: #140e27; }
-/* estado por campo (peTravar/peErro): erro em alerta, "Enviando…" discreto */
-#produto-modal [data-pe-msg="erro"] { color: rgb(var(--brand-red)); }
-#produto-modal [data-pe-msg="enviando"] { color: #63698a; }
-html.dark #produto-modal [data-pe-msg="enviando"] { color: var(--tx-3); }
-#produto-modal .pe-btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+/* ===== Planos 296/297 (T3) — modal "Editar produto" (app-produto-editar.js) =====
+   297: cabeçalho e rodapé FIXOS, só o corpo rola (painel flex-col + overflow-hidden; o
+   overflow-y mora em [data-pe-rolagem], nunca no card). A página de trás não rola com o
+   modal aberto — a barra dela aparecia na borda da tela, "vazando" fora do card. */
+html.pe-modal-aberto, html.pe-modal-aberto body { overflow: hidden; }
+#produto-modal [data-pe-rolagem] { scrollbar-gutter: stable; }
+/* campo alterado: borda âmbar + "era N" (peMarcarAlterados) — marca visual, não é o diff */
+#produto-modal [data-pe-alterado] .inp, #produto-modal .inp[data-pe-alterado] { border-color: rgb(var(--brand-amber)) !important; background: rgb(var(--brand-amber) / .06) !important; }
+#produto-modal label[data-pe-campo][data-pe-alterado] { background: rgb(var(--brand-amber) / .08); box-shadow: inset 3px 0 0 rgb(var(--brand-amber)); }
+#produto-modal .pe-linha .pe-era { display: none; }
+#produto-modal .pe-linha[data-pe-alterado] .pe-era { display: block; color: rgb(var(--brand-amber)); }
+/* resultado de falha parcial, no rodapé */
+#produto-modal .pe-resultado { border-color: rgb(var(--brand-red) / .35); background: rgb(var(--brand-red) / .06); }
+/* fotos: ação imediata, visual próprio (âmbar), fora do "Salvar tudo" */
+#produto-modal .pe-img-add { border-color: rgb(var(--brand-amber) / .55); color: rgb(var(--brand-amber)); background: rgb(var(--brand-amber) / .06); }
+#produto-modal #pe-salvar-tudo[aria-busy="true"] { cursor: progress; }
 /* remover foto: 32px visíveis, 44px de toque (pseudo-elemento, sem empurrar a grade) */
 #produto-modal .pe-img-remover::after { content: ""; position: absolute; inset: -6px; }
 @media (max-width: 1023.98px) {

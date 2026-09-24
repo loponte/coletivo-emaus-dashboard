@@ -193,6 +193,9 @@ jobs:
           # fluxo "Salvar tudo") cobre o comportamento; o FrontEnd escreve um teste de
           # LAYOUT novo pro T3 deste plano quando fizer as abas/inline/rodapé fixo.
           node deploy/test-produto-editar-dom.mjs
+          # Plano 297 T3 (FrontEnd): o teste de LAYOUT novo — 1 botão de salvar, rodapé fixo, só o
+          # corpo rola, página de trás travada, resultado parcial no rodapé (mutantes em texto fixo).
+          node deploy/test-produto-editar-layout.mjs
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh

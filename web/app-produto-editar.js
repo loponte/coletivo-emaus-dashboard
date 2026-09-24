@@ -93,17 +93,27 @@ function abrirEdicaoProduto(row, vars, estoqueBling, reabrir) {
           <p class="text-xs text-slate-400 truncate">${esc(row.nome || '')}</p></div>
         <button type="button" id="produto-modal-fechar" class="glass rounded-xl min-h-11 px-4 shrink-0" aria-label="Fechar edição do produto">Fechar</button>
       </div>
-      <div class="px-4 sm:px-5 overflow-y-auto flex-1 min-h-0">
-        <p id="pe-modal-erro" class="text-sm text-brand-red empty:hidden mt-3" role="alert"></p>
-        <div id="pe-lote-resultado" class="text-sm space-y-0.5 empty:hidden mt-3"></div>
+      <div data-pe-rolagem class="pe-corpo-rola px-4 sm:px-5 overflow-y-auto overscroll-contain flex-1 min-h-0">
         <div id="pe-corpo" class="space-y-5 mt-3 pb-4"><p class="text-xs text-slate-500 py-2">Carregando dados atuais…</p></div>
       </div>
-      <div class="pe-rodape px-4 sm:px-5 py-3 border-t border-line shrink-0">
-        <button type="button" id="pe-salvar-tudo" data-pe-salvar class="w-full bg-brand-blue text-white rounded-xl min-h-11 px-5 text-sm font-semibold disabled:opacity-50">Salvar tudo</button>
+      ${/* FrontEnd 297 — mensagem e resultado moram no RODAPÉ fixo, colados ao botão: no topo do
+            corpo eles ficavam fora da tela de quem acabou de apertar "Salvar tudo" lá embaixo. */ ''}
+      <div data-pe-rodape class="pe-rodape px-4 sm:px-5 pt-2.5 pb-3 border-t border-line shrink-0 space-y-2">
+        <p id="pe-modal-erro" class="text-sm text-brand-red empty:hidden" role="alert"></p>
+        <div id="pe-lote-resultado" class="empty:hidden max-h-[30dvh] overflow-y-auto"></div>
+        <div class="flex items-center gap-3">
+          <span id="pe-contador" class="text-[11px] text-slate-500 tnum shrink-0" aria-live="polite">Nada alterado</span>
+          <button type="button" id="pe-salvar-tudo" data-pe-salvar class="flex-1 bg-brand-blue text-white rounded-xl min-h-11 px-5 text-sm font-semibold disabled:opacity-50">Salvar tudo</button>
+        </div>
       </div>
     </div>`;
   document.body.appendChild(box);
+  // a página de trás não rola com o modal aberto (a barra dela aparecia na borda, fora do card)
+  document.documentElement.classList.add('pe-modal-aberto');
   box.addEventListener('click', (e) => e.stopPropagation());
+  // marca "alterado" e conta as mudanças enquanto digita (só visual; o diff do salvar é peLerMudancas)
+  box.addEventListener('input', peMarcarAlterados);
+  box.addEventListener('change', peMarcarAlterados);
   $('produto-modal-fechar').onclick = fecharEdicaoProduto;
   $('produto-modal-bg').onclick = fecharEdicaoProduto;
   box.onkeydown = (e) => {
@@ -124,6 +134,7 @@ function fecharEdicaoProduto() {
   if (PE_SALVANDO) return;
   const box = $('produto-modal'); if (!box) return;
   box.remove();
+  document.documentElement.classList.remove('pe-modal-aberto');
   if (PE_RETORNO && PE_RETORNO.focus) PE_RETORNO.focus();
   PE_RETORNO = null;
 }
@@ -143,14 +154,40 @@ async function peCarregarCorpo(row, vars, estoqueBling) {
     + peSecaoFotos(row, pai);
   peLigarPrecosAbas();
   peLigarFotos(row, pai);
+  peMarcarAlterados();
   const foco = $('pe-nome'); if (foco) foco.focus();
+}
+
+/* FrontEnd 297 — "alterado": cada campo que carrega o valor atual (data-pe-atual, ou o nome/
+   ativo de PE_INICIAL) ganha data-pe-alterado na linha quando o valor digitado difere, e o
+   rodapé conta quantos. Não decide o que é enviado — isso continua em peLerMudancas(). */
+function peMarcarAlterados() {
+  const corpo = $('pe-corpo'); if (!corpo || !PE_INICIAL) return;
+  const marca = (alvo, on) => { if (!alvo) return; if (on) alvo.setAttribute('data-pe-alterado', ''); else alvo.removeAttribute('data-pe-alterado'); };
+  const nome = $('pe-nome'), ativo = $('pe-ativo');
+  marca(nome && nome.closest('[data-pe-campo]'), !!nome && nome.value.trim() !== '' && nome.value.trim() !== PE_INICIAL.nome);
+  marca(ativo && ativo.closest('[data-pe-campo]'), !!ativo && ativo.checked !== PE_INICIAL.ativo);
+  corpo.querySelectorAll('[data-pe-estoque-i], [data-pe-preco-i]').forEach((linha) => {
+    // mesma regra do salvar: cheio/estoque VAZIO é ignorado; promocional apagado conta
+    const mudou = [...linha.querySelectorAll('input[data-pe-atual]')].some((i) => {
+      const v = i.value.trim(), atual = i.dataset.peAtual || '';
+      if (v === '') return i.matches('[data-pe-promo]') && atual !== '';
+      return v !== atual;
+    });
+    marca(linha, mudou);
+  });
+  const todos = ['pe-todos-cheio', 'pe-todos-promo'].some((id) => $(id) && $(id).value.trim() !== '');
+  marca(corpo.querySelector('[data-pe-aba-painel="todos"]'), todos);
+  const n = corpo.querySelectorAll('[data-pe-alterado]').length;
+  const cont = $('pe-contador');
+  if (cont) cont.textContent = n ? `${n} ${n === 1 ? 'alteração' : 'alterações'}` : 'Nada alterado';
 }
 
 /* Duas zonas com cabeçalho próprio: o que muda o SITE na hora (catálogo, na LI) e o
    que muda o ESTOQUE (Bling, chega ao site depois). */
 function peZona(tipo, titulo, destino, corpo) {
-  const cor = tipo === 'estoque' ? 'bg-brand-green' : 'bg-brand-blue';
-  return `<section class="pe-zona rounded-2xl border border-line p-3 sm:p-4 space-y-4" data-pe-zona="${tipo}" aria-label="${titulo}">
+  const cor = tipo === 'estoque' ? 'bg-brand-green' : tipo === 'fotos' ? 'bg-brand-amber' : 'bg-brand-blue';
+  return `<section class="pe-zona rounded-2xl border ${tipo === 'fotos' ? 'border-dashed' : ''} border-line p-3 sm:p-4 space-y-4" data-pe-zona="${tipo}" aria-label="${titulo}">
     <header class="flex items-center gap-2"><span class="w-1.5 h-5 rounded-full ${cor}" aria-hidden="true"></span>
       <h4 class="text-sm font-semibold text-white">${titulo}</h4><span class="text-[11px] text-slate-500">${destino}</span></header>
     ${corpo}</section>`;
@@ -160,11 +197,11 @@ const peTamHtml = (v) => `<span class="w-11 shrink-0"><span class="inline-flex i
 /* ---------- nome / ativo (pai) — sem botão próprio, entra no "Salvar tudo" ---------- */
 function peSecaoNomeAtivo(pai) {
   return `<div class="space-y-3">
-    <div>
+    <div data-pe-campo>
       <label for="pe-nome" class="block text-xs text-slate-400 mb-1">Nome do produto</label>
       <input id="pe-nome" class="inp" value="${esc(pai.nome || '')}" maxlength="120" autocomplete="off">
     </div>
-    <label class="flex items-center gap-3 min-h-11 cursor-pointer">
+    <label data-pe-campo class="flex items-center gap-3 min-h-11 cursor-pointer rounded-xl -mx-2 px-2">
       <input type="checkbox" id="pe-ativo" class="w-5 h-5 shrink-0" ${pai.ativo ? 'checked' : ''}>
       <span class="min-w-0"><span class="block text-sm text-slate-200">Produto ativo</span><span class="block text-[11px] text-slate-500">visível e à venda no site</span></span>
     </label>
@@ -175,42 +212,47 @@ function peSecaoNomeAtivo(pai) {
    variações) e "Por tamanho" (ajuste individual, sem botão — como o resto, entra no
    "Salvar tudo"). A aba ATIVA no momento de salvar é a que vale. ---------- */
 function peSecaoPrecosAbas(vars) {
-  const abaBtn = (aba, label) => `<button type="button" data-pe-preco-aba="${aba}" class="pe-tab min-h-11 px-3 text-xs font-medium rounded-lg ${PE_ABA_PRECO === aba ? 'bg-brand-blue text-white' : 'text-slate-400'}">${label}</button>`;
+  /* FrontEnd 297 — controle segmentado de largura cheia no telefone, 44px, papel de aba
+     (role=tab + aria-selected); "Preço" vira título acima em vez de disputar a linha. */
+  const abaBtn = (aba, label) => `<button type="button" role="tab" id="pe-aba-${aba}" aria-controls="pe-painel-${aba}" aria-selected="${PE_ABA_PRECO === aba}" data-pe-preco-aba="${aba}" class="pe-tab min-h-11 px-3 text-xs font-medium rounded-lg ${PE_ABA_PRECO === aba ? 'bg-brand-blue text-white' : 'text-slate-400'}">${label}</button>`;
   return `<div>
-    <div class="flex items-center justify-between gap-2 mb-2">
-      <p class="text-xs font-medium text-slate-300">Preço</p>
-      <div class="flex gap-1" role="tablist" aria-label="Aba de preço">${abaBtn('todos', 'Todos os tamanhos')}${abaBtn('tamanho', 'Por tamanho')}</div>
-    </div>
-    <div data-pe-aba-painel="todos" ${PE_ABA_PRECO === 'todos' ? '' : 'hidden'}>${peAbaTodosHtml()}</div>
-    <div data-pe-aba-painel="tamanho" ${PE_ABA_PRECO === 'tamanho' ? '' : 'hidden'}>${peAbaPorTamanhoHtml(vars)}</div>
-    <p class="text-[11px] text-slate-500 mt-1">Muda os três preços juntos: o do site (Loja Integrada), o da loja no Bling e o de balcão da loja física.</p>
+    <p class="text-xs font-medium text-slate-300 mb-1.5">Preço</p>
+    <div class="glass grid grid-cols-2 sm:inline-grid gap-1 p-1 rounded-xl mb-3" role="tablist" aria-label="Como aplicar o preço">${abaBtn('todos', 'Todos os tamanhos')}${abaBtn('tamanho', 'Por tamanho')}</div>
+    <div data-pe-aba-painel="todos" id="pe-painel-todos" role="tabpanel" aria-labelledby="pe-aba-todos" ${PE_ABA_PRECO === 'todos' ? '' : 'hidden'}>${peAbaTodosHtml(vars)}</div>
+    <div data-pe-aba-painel="tamanho" id="pe-painel-tamanho" role="tabpanel" aria-labelledby="pe-aba-tamanho" ${PE_ABA_PRECO === 'tamanho' ? '' : 'hidden'}>${peAbaPorTamanhoHtml(vars)}</div>
+    <p class="text-[11px] text-slate-500 mt-2">Muda os três preços juntos: o do site (Loja Integrada), o da loja no Bling e o de balcão da loja física.</p>
   </div>`;
 }
-function peAbaTodosHtml() {
-  return `<div class="grid grid-cols-2 gap-2">
-    <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Cheio (R$) — todos os tamanhos</span>
-      <input id="pe-todos-cheio" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
-    <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Promocional (R$) — todos</span>
-      <input id="pe-todos-promo" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+function peAbaTodosHtml(vars) {
+  const n = (vars || []).filter((v) => v.sku).length;
+  return `<div class="pe-aba-todos rounded-xl">
+    <div class="grid grid-cols-2 gap-2">
+      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Cheio (R$)</span>
+        <input id="pe-todos-cheio" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1">Promocional (R$)</span>
+        <input id="pe-todos-promo" class="inp tnum" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+    </div>
+    <p class="text-[11px] text-slate-500 mt-1.5">Vale para ${n ? `os ${n} tamanhos` : 'todos os tamanhos'} de uma vez. Em branco, nada muda.</p>
   </div>`;
 }
 function peAbaPorTamanhoHtml(vars) {
-  const COLS = 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)]';
-  const linhas = vars.map((v, i) => `<div class="border-t border-line/60 py-2.5" data-pe-preco-i="${i}" data-pe-sku="${esc(v.sku || '')}">
-    <div class="grid ${COLS} gap-x-2 gap-y-1.5 items-end">
-      <div class="col-span-2 sm:col-span-1 flex items-center gap-2 min-w-0 sm:self-center">${peTamHtml(v)}</div>
-      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1 sm:sr-only">Cheio (R$)</span>
-        <input data-pe-cheio class="inp tnum" inputmode="decimal" autocomplete="off" aria-label="Preço cheio ${esc(sizeLabel(v))}"
-          data-pe-atual="${v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : ''}"
-          value="${v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : ''}"></label>
-      <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1 sm:sr-only">Promocional (R$)</span>
-        <input data-pe-promo class="inp tnum" inputmode="decimal" autocomplete="off" aria-label="Preço promocional ${esc(sizeLabel(v))}" placeholder="—"
-          data-pe-atual="${v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : ''}"
-          value="${v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : ''}"></label>
+  /* uma linha por tamanho, também no telefone: crachá | Cheio | Promocional (o SKU aparece
+     do sm para cima) — em 3 linhas por tamanho, 7 tamanhos passavam de uma tela. */
+  const COLS = 'grid-cols-[3.25rem_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)]';
+  const linhas = vars.map((v, i) => {
+    const cheio = v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : '';
+    const promo = v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : '';
+    return `<div class="pe-linha border-t border-line/60 py-2" data-pe-preco-i="${i}" data-pe-sku="${esc(v.sku || '')}">
+    <div class="grid ${COLS} gap-x-2 items-center">
+      <div class="flex items-center gap-2 min-w-0">${peTamHtml(v)}</div>
+      <input data-pe-cheio class="inp tnum" inputmode="decimal" autocomplete="off" aria-label="Preço cheio ${esc(sizeLabel(v))}" data-pe-atual="${cheio}" value="${cheio}">
+      <input data-pe-promo class="inp tnum" inputmode="decimal" autocomplete="off" aria-label="Preço promocional ${esc(sizeLabel(v))}" placeholder="—" data-pe-atual="${promo}" value="${promo}">
     </div>
-  </div>`).join('');
-  return `<div class="hidden sm:grid ${COLS} gap-x-2 pb-1.5 text-[11px] uppercase tracking-wide text-slate-500" aria-hidden="true">
-      <span>Tamanho</span><span>Cheio (R$)</span><span>Promocional (R$)</span></div>${linhas}`;
+    <p class="pe-era text-[11px] text-slate-500 mt-1 pl-[3.75rem] sm:pl-[10.5rem]">era ${cheio ? esc(cheio.replace('.', ',')) : '—'}${promo ? ` · promo ${esc(promo.replace('.', ','))}` : ''}</p>
+  </div>`;
+  }).join('');
+  return `<div class="grid ${COLS} gap-x-2 pb-1.5 text-[11px] uppercase tracking-wide text-slate-500" aria-hidden="true">
+      <span>Tam.</span><span>Cheio (R$)</span><span>Promocional</span></div>${linhas}`;
 }
 function peLigarPrecosAbas() {
   document.querySelectorAll('[data-pe-preco-aba]').forEach((btn) => {
@@ -229,6 +271,7 @@ function peLigarPrecosAbas() {
       document.querySelectorAll('[data-pe-preco-aba]').forEach((b) => {
         const on = b.dataset.pePrecoAba === alvo;
         b.classList.toggle('bg-brand-blue', on); b.classList.toggle('text-white', on); b.classList.toggle('text-slate-400', !on);
+        b.setAttribute('aria-selected', String(on));
       });
       document.querySelectorAll('[data-pe-aba-painel]').forEach((p) => { p.hidden = p.dataset.peAbaPainel !== alvo; });
     };
@@ -244,27 +287,28 @@ function peEstoqueAtualNumero(v, estoqueBling) {
   return v._qtd != null ? Number(v._qtd) : null;
 }
 function peSecaoEstoque(vars, estoqueBling) {
-  const COLS = 'grid-cols-[minmax(0,1fr)]  sm:grid-cols-[10rem_minmax(0,1fr)]';
+  /* FrontEnd 297 — uma linha por tamanho (crachá · SKU | campo com o físico atual), inclusive
+     no telefone; quando o número muda, a linha ganha data-pe-alterado (borda e "era N"). */
+  const COLS = 'grid-cols-[minmax(0,1fr)_6.5rem] sm:grid-cols-[minmax(0,1fr)_8rem]';
   const linhas = vars.map((v, i) => {
     const atual = peEstoqueAtualNumero(v, estoqueBling);
     const atualTxt = atual != null ? String(atual) : '';
-    return `<div class="border-t border-line/60 py-2.5" data-pe-bloco data-pe-estoque-i="${i}" data-pe-sku="${esc(v.sku || '')}">
-      <div class="grid ${COLS} gap-x-2 gap-y-1.5 items-end">
-        <div class="flex items-center gap-2 min-w-0 sm:self-center">${peTamHtml(v)}</div>
-        <label class="min-w-0"><span class="block text-[11px] text-slate-500 mb-1 sm:sr-only">Estoque físico</span>
-          <input data-pe-balanco class="inp tnum" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
-            aria-label="Estoque físico ${esc(sizeLabel(v))}" data-pe-atual="${atualTxt}" value="${atualTxt}" placeholder="${atual == null ? '—' : ''}"></label>
+    return `<div class="pe-linha border-t border-line/60 py-2" data-pe-bloco data-pe-estoque-i="${i}" data-pe-sku="${esc(v.sku || '')}">
+      <div class="grid ${COLS} gap-x-3 items-center">
+        <div class="flex items-center gap-2 min-w-0">${peTamHtml(v)}</div>
+        <input data-pe-balanco class="inp tnum text-right" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+          aria-label="Estoque físico ${esc(sizeLabel(v))}" data-pe-atual="${atualTxt}" value="${atualTxt}" placeholder="${atual == null ? '—' : ''}">
       </div>
+      <p class="pe-era text-[11px] text-slate-500 mt-1 text-right">era ${atual == null ? '—' : esc(atualTxt)}</p>
     </div>`;
   }).join('');
   return `<div>
-    <p class="text-xs font-medium text-slate-300 mb-1">Estoque físico por tamanho</p>
-    <div class="hidden sm:grid ${COLS} gap-x-2 pb-1.5 text-[11px] uppercase tracking-wide text-slate-500" aria-hidden="true">
-      <span>Tamanho</span><span>Estoque físico</span></div>
+    <div class="grid ${COLS} gap-x-3 pb-1.5 text-[11px] uppercase tracking-wide text-slate-500" aria-hidden="true">
+      <span>Tamanho</span><span class="text-right">Físico</span></div>
     ${linhas}
-    <label class="block mt-3"><span class="block text-[11px] text-slate-500 mb-1">Motivo do ajuste (opcional)</span>
-      <input id="pe-motivo" class="inp" maxlength="120" autocomplete="off" placeholder="ex.: contagem física — em branco vira &quot;ajuste pelo painel&quot;"></label>
-    <p class="text-[11px] text-slate-500 mt-1">Muda o físico no Bling (balanço). Chega ao site (virtual) em alguns minutos.</p>
+    <label class="block mt-3"><span class="block text-[11px] text-slate-500 mb-1">Motivo do ajuste <span class="normal-case">(opcional)</span></span>
+      <input id="pe-motivo" class="inp" maxlength="120" autocomplete="off" placeholder="ex.: contagem física"></label>
+    <p class="text-[11px] text-slate-500 mt-1">Vale para todos os ajustes deste salvamento; em branco vira "ajuste pelo painel". O físico muda no Bling (balanço) e chega ao site (virtual) em alguns minutos.</p>
   </div>`;
 }
 
@@ -277,7 +321,7 @@ function peSecaoFotos(row, pai) {
       <button type="button" data-pe-img-remover="${esc(im.id)}" class="pe-img-remover absolute top-1 right-1 w-8 h-8 grid place-items-center rounded-full bg-black/60 text-white hover:bg-brand-red" aria-label="Remover foto">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>`).join('') : '<p class="text-xs text-slate-500 col-span-full">Sem fotos.</p>';
-  return peZona('fotos', 'Fotos', 'salva na hora — não entra no "Salvar tudo"', `<div data-pe-bloco>
+  return peZona('fotos', 'Fotos', 'grava na hora, sozinha — o "Salvar tudo" não inclui fotos', `<div data-pe-bloco>
     <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">${lista}</div>
     <div class="mt-3 space-y-2">
       <div class="flex items-center gap-2 min-w-0">
@@ -289,7 +333,7 @@ function peSecaoFotos(row, pai) {
         <input id="pe-img-url" class="inp mt-1" inputmode="url" autocomplete="off" placeholder="https://…"></label>
       <div class="flex items-center gap-2">
         <label class="flex items-center gap-2 min-h-11 text-xs text-slate-300 cursor-pointer"><input type="checkbox" id="pe-img-principal" class="w-5 h-5 shrink-0">Usar como principal</label>
-        <button type="button" id="pe-img-add" class="glass rounded-xl min-h-11 px-4 text-xs font-medium ml-auto">Adicionar foto</button>
+        <button type="button" id="pe-img-add" class="pe-img-add rounded-xl min-h-11 px-4 text-xs font-semibold ml-auto border">Adicionar foto agora</button>
       </div>
     </div>
   </div>`);
@@ -424,7 +468,19 @@ function peResumoMudancas(mudancas, vars) {
 function peMostrarResultadoParcial(itens) {
   const el = $('pe-lote-resultado'); if (!el) return;
   const rotulo = (it) => it.tipo === 'nome' ? 'Nome' : it.tipo === 'ativo' ? 'Ativo' : it.tipo === 'preco' ? `Preço ${it.alvo}` : `Estoque ${it.alvo}`;
-  el.innerHTML = itens.map((it) => `<p class="${it.ok ? 'text-brand-green' : 'text-brand-red'}">${it.ok ? '✓' : '✗'} ${esc(rotulo(it))}${it.ok ? ' — gravado' : ` — ${esc(it.erro || 'falhou')}`}</p>`).join('');
+  /* FrontEnd 297 — o que falhou primeiro e em destaque, depois o que gravou; o aviso diz que
+     a tela já mostra os valores RELIDOS (o que está gravado de verdade agora). */
+  const falhou = itens.filter((it) => !it.ok), gravou = itens.filter((it) => it.ok);
+  const ico = (ok) => ok
+    ? '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
+    : '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  const item = (it) => `<li class="flex items-start gap-1.5 ${it.ok ? 'text-slate-300' : 'text-slate-200'}">${ico(it.ok)}<span class="min-w-0"><b class="font-medium">${esc(rotulo(it))}</b>${it.ok ? ' — gravado' : ` — <span class="text-brand-red">${esc(it.erro || 'falhou')}</span>`}</span></li>`;
+  el.innerHTML = `<div class="pe-resultado rounded-xl border p-3 text-xs space-y-2" role="status">
+    <p class="text-sm font-semibold text-white">${falhou.length ? `${falhou.length} de ${itens.length} ${itens.length === 1 ? 'mudança' : 'mudanças'} ${falhou.length === 1 ? 'não foi gravada' : 'não foram gravadas'}` : 'Tudo gravado'}</p>
+    ${falhou.length ? `<ul class="space-y-1">${falhou.map(item).join('')}</ul>` : ''}
+    ${gravou.length ? `<ul class="space-y-1 pt-1 ${falhou.length ? 'border-t border-line/60' : ''}">${gravou.map(item).join('')}</ul>` : ''}
+    <p class="text-[11px] text-slate-500">Os campos acima foram relidos do site e do Bling — mostram o que está gravado agora.</p>
+  </div>`;
 }
 
 /** Depois de uma falha parcial: relê o preço/estoque REAL de cada variação (nunca
