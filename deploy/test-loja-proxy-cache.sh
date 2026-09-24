@@ -125,6 +125,16 @@ envelhecer "$FILE_C" 70   # produto_estoque tem TTL de 60s — 70s atrás já ve
 check "cache vencido (>60s) -> X-Cache: MISS" \
   "$(xcache "http://127.0.0.1:$PORT/api/loja_proxy.php?path=produto_estoque/3")" "MISS"
 
+### 8) produto_preco (Plano 300) tem o MESMO TTL curto de produto_estoque (60s) — a
+### ficha lê preço AO VIVO por essa rota, e "diverge" só é confiável com dado fresco.
+BODY_D='{"ok":true,"status":200,"data":{"id":4,"cheio":"79.90"}}'
+FILE_D="$(seed "produto_preco/4" "$BODY_D")"
+check "produto_preco: dentro do TTL -> X-Cache: HIT" \
+  "$(xcache "http://127.0.0.1:$PORT/api/loja_proxy.php?path=produto_preco/4")" "HIT"
+envelhecer "$FILE_D" 70
+check "produto_preco: cache vencido (>60s) -> X-Cache: MISS (mesmo TTL de produto_estoque)" \
+  "$(xcache "http://127.0.0.1:$PORT/api/loja_proxy.php?path=produto_preco/4")" "MISS"
+
 if [ "$falhas" = 0 ]; then echo "test-loja-proxy-cache: TODOS OS CHECKS PASSARAM"; else echo "test-loja-proxy-cache: $falhas CHECK(S) FALHARAM"; exit 1; fi
 
 # PROVA POR MUTAÇÃO (à mão, fora do CI):

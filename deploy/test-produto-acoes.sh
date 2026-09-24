@@ -33,7 +33,7 @@ W="$(mktemp -d)"; PORT="${PROD_ACOES_PORT:-8296}"; BLING_PORT="${PROD_ACOES_BLIN
 for pt in "$PORT" "$BLING_PORT" "$LI_PORT"; do
   if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use PROD_ACOES_PORT/PROD_ACOES_BLING_PORT/PROD_ACOES_LI_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV_MUT2_PID:-0}" "${SRV_MUT3_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${WM2:-}" "${WM3:-}"' EXIT
+trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV_MUT2_PID:-0}" "${SRV_MUT3_PID:-0}" "${SRV_MUT4_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${WM2:-}" "${WM3:-}" "${WM4:-}"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling" "$W/li"
 falhas=0
 check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
@@ -60,6 +60,16 @@ set_edicao 'off'
 printf '%s' '{"access_token":"tok","refresh_token":"ref","expires_in":21600,"obtido_em":9999999999}' > "$W/bling_token.json"
 
 sqlite3 "$W/clientes.sqlite" "CREATE TABLE clientes(id INTEGER PRIMARY KEY,email TEXT,nome TEXT,tipo TEXT,origem TEXT)"
+# Plano 300 — semeia o ESPELHO local do site (clientes.sqlite.produtos), pelo MESMO
+# caminho de produção (clientes_db_upsert_webhook_produto), pra provar que uma edição
+# de preço atualiza esse espelho na hora (produto_precos_mirror_atualizar()).
+PAINEL_CONFIG="$W/painel-config.php" php -r '
+  require $argv[1] . "/inc/bootstrap.php";
+  require $argv[1] . "/inc/clientes_db.php";
+  clientes_db_upsert_webhook_produto(clientes_db(), [["id" => 501, "pai" => null,
+    "nome" => "Camiseta Emaús G", "sku" => "CAM-EMAUS-G", "ativo" => true, "removido" => false,
+    "preco_cheio" => 79.9, "data_modificacao" => "2026-01-01T00:00:00.000Z"]]);
+' "$WEB"
 PAINEL_CONFIG="$W/painel-config.php" php -r 'require $argv[1]; db();' "$WEB/inc/bootstrap.php"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(501,'CAM-EMAUS-G','Camiseta Emaús G','camiseta emaus g',79.9,'A','V')"
 sqlite3 "$W/app.sqlite" "INSERT INTO users(email,name,role,active) VALUES('admin@t.local','Admin','admin',1),('gestor@t.local','Gestor','gestor',1),('vend@t.local','Vendedor','vendedor',1)"
@@ -186,6 +196,7 @@ $VINCULOS = [
   604 => ['id' => 8604, 'codigo' => '604'],
   605 => ['id' => 8605, 'codigo' => '605'],
   506 => ['id' => 8506, 'codigo' => '506'],
+  990 => ['id' => 8990, 'codigo' => '990'],   // Plano 300 — fixture da mutação do espelho local
 ];
 if ($m === 'GET' && $path === '/produtos/lojas') {
   parse_str($_SERVER['QUERY_STRING'] ?? '', $q);
@@ -314,6 +325,13 @@ check 'PUT do vínculo tem o preço novo' "$(jv "$W/bling/put-vinculo-8001.json"
 check 'PATCH do preço BASE aconteceu (sem interruptor — é sempre os 3)' "$([ -f "$W/bling/patch-base-501.json" ] && echo sim || echo nao)" sim
 check 'PATCH do preço BASE (formato simples) só tem "preco"' "$(jv "$W/bling/patch-base-501.json" "list(d.keys())")" "['preco']"
 check 'PATCH do preço BASE tem o valor novo' "$(jv "$W/bling/patch-base-501.json" "d['preco']")" 89.9
+
+echo "-- preco: ESPELHOS LOCAIS atualizados NA HORA (Plano 300 — sem isto, o resumo mostraria o preço velho até o seed/sync do dia seguinte)"
+check 'espelho do Bling (bling_produtos.preco) já mostra o valor NOVO' "$(sqlite3 "$W/app.sqlite" "SELECT preco FROM bling_produtos WHERE id=501")" 89.9
+check 'espelho do site (clientes.sqlite.produtos.preco_cheio) já mostra o valor NOVO' "$(sqlite3 "$W/clientes.sqlite" "SELECT preco_cheio FROM produtos WHERE id=501")" 89.9
+check 'preco_promocional do espelho do site também atualizou' "$(sqlite3 "$W/clientes.sqlite" "SELECT preco_promocional FROM produtos WHERE id=501")" 79.9
+check 'preco_venda do espelho do site = o promocional (é o que a LI cobra)' "$(sqlite3 "$W/clientes.sqlite" "SELECT preco_venda FROM produtos WHERE id=501")" 79.9
+
 check 'cheio<=0 -> 400 sem chamar a LI' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":0,"csrf":"csrf296"}')" 400
 check 'promocional >= cheio -> 400' "$(post '{"action":"preco","produto_id":501,"sku":"CAM-EMAUS-G","cheio":50,"promocional":60,"csrf":"csrf296"}')" 400
 check 'sku que não existe no espelho do Bling -> 404, sem quebrar' "$(post '{"action":"preco","produto_id":501,"sku":"SKU-FANTASMA","cheio":10,"csrf":"csrf296"}')" 404
@@ -352,6 +370,7 @@ check 'mensagem diz que o balcão foi DESFEITO' "$(jv "$J" "'DESFEITO' in d['err
 check 'o balcão foi escrito duas vezes: gravou o novo, depois desfez pro anterior (40.0)' "$(jv "$W/bling/patch-base-602.json" "d['preco']")" 40
 check 'a LI NUNCA gravou (a escrita foi recusada)' "$([ -f "$W/li/put-preco-999.json" ] && echo sim || echo nao)" nao
 check 'a loja (vínculo) NUNCA foi tentada — parou no degrau 2' "$([ -f "$W/bling/put-vinculo-8602.json" ] && echo sim || echo nao)" nao
+check 'Plano 300: desfazer funcionou -> o ESPELHO local também volta pro anterior (40.0), não fica no valor transiente (88.0)' "$(sqlite3 "$W/app.sqlite" "SELECT preco FROM bling_produtos WHERE id=602")" 40.0
 
 echo "-- preco: DEGRAU 2 (site) falha E o desfazer do balcão TAMBÉM falha — o pior caso"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(603,'CAM-SITE-DESFAZ-FALHA','Camiseta site desfaz falha','camiseta site desfaz falha',60,'A','V')"
@@ -360,6 +379,7 @@ R="$(post '{"action":"preco","produto_id":998,"sku":"CAM-SITE-DESFAZ-FALHA","che
 check 'site (LI) recusou -> 502' "$R" 502
 check 'mensagem AVISA que o desfazer FALHOU (ATENÇÃO)' "$(jv "$J" "'ATENÇÃO' in d['erro'] and 'não consegui desfazer' in d['erro']")" True
 check 'o balcão FICOU no valor NOVO (90.0) — o desfazer foi recusado, nunca sobrescreveu o arquivo' "$(jv "$W/bling/patch-base-603.json" "d['preco']")" 90
+check 'Plano 300: desfazer FALHOU -> o ESPELHO fica no valor NOVO (90.0) — é o que está DE VERDADE no Bling' "$(sqlite3 "$W/app.sqlite" "SELECT preco FROM bling_produtos WHERE id=603")" 90.0
 
 echo "-- preco: DEGRAU 3 (loja/vínculo) falha DEPOIS de balcão+site já terem gravado — desfazer FUNCIONA"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(604,'CAM-VINCULO-DESFAZ-OK','Camiseta vínculo desfaz ok','camiseta vinculo desfaz ok',60,'A','V')"
@@ -370,6 +390,7 @@ check 'mensagem diz que o balcão foi DESFEITO e o site FICOU com o preço novo'
 check 'o site (LI) JÁ TINHA gravado' "$([ -f "$W/li/put-preco-604.json" ] && echo sim || echo nao)" sim
 check 'o balcão voltou pro anterior (42.0) — desfeito' "$(jv "$W/bling/patch-base-604.json" "d['preco']")" 42
 check 'a loja (vínculo) NUNCA gravou (foi recusada)' "$([ -f "$W/bling/put-vinculo-8604.json" ] && echo sim || echo nao)" nao
+check 'Plano 300: desfazer funcionou -> o ESPELHO volta pro anterior (42.0)' "$(sqlite3 "$W/app.sqlite" "SELECT preco FROM bling_produtos WHERE id=604")" 42.0
 
 echo "-- preco: DEGRAU 3 (loja/vínculo) falha E o desfazer do balcão TAMBÉM falha — o pior caso"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(605,'CAM-VINCULO-DESFAZ-FALHA','Camiseta vínculo desfaz falha','camiseta vinculo desfaz falha',60,'A','V')"
@@ -379,6 +400,7 @@ check 'loja (vínculo) recusou -> 502' "$R" 502
 check 'mensagem AVISA que o desfazer FALHOU (ATENÇÃO)' "$(jv "$J" "'ATENÇÃO' in d['erro'] and 'não consegui desfazer' in d['erro']")" True
 check 'o site (LI) JÁ TINHA gravado' "$([ -f "$W/li/put-preco-605.json" ] && echo sim || echo nao)" sim
 check 'o balcão FICOU no valor NOVO (97.0) — desfazer recusado' "$(jv "$W/bling/patch-base-605.json" "d['preco']")" 97
+check 'Plano 300: desfazer FALHOU -> o ESPELHO fica no valor NOVO (97.0)' "$(sqlite3 "$W/app.sqlite" "SELECT preco FROM bling_produtos WHERE id=605")" 97.0
 
 echo "-- preco: produto COMPOSIÇÃO (formato 'E', achado real de produção 24/09) — PATCH leva a estrutura inteira"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(506,'CAM-COMPOSTO','Camiseta composta (estampa)','camiseta composta',60,'A','E')"
@@ -563,6 +585,48 @@ if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT3") 2>/dev/null; then echo "porta $PORT_M
   kill "$SRV_MUT3_PID" 2>/dev/null || true
 fi
 rm -rf "$WM3"
+
+echo "-- Mutação real (Plano 300): tirar produto_precos_mirror_atualizar() deixa o ESPELHO velho depois de editar o preço"
+WM4="$(mktemp -d)"; cp -R "$WEB" "$WM4/web"
+cat > "$WM4/mutar.php" <<'PHPMUT'
+<?php
+$caminho = $argv[1];
+$src = file_get_contents($caminho);
+$alvo = 'function produto_precos_mirror_atualizar(int $idBling, ?float $balcaoAtual, ?int $liId, ?array $siteValores): void {';
+$mutado = 'function produto_precos_mirror_atualizar(int $idBling, ?float $balcaoAtual, ?int $liId, ?array $siteValores): void {
+  return;   /* MUTAÇÃO — nunca atualiza o espelho, mesmo com escrita real bem-sucedida */';
+if (substr_count($src, $alvo) !== 1) { fwrite(STDERR, "mutação: não achei produto_precos_mirror_atualizar() pra tirar (o código mudou de forma?)\n"); exit(1); }
+file_put_contents($caminho, str_replace($alvo, $mutado, $src));
+PHPMUT
+php "$WM4/mutar.php" "$WM4/web/inc/produto_acoes.php"
+PORT_MUT4="${PROD_ACOES_PORT_MUT4:-8398}"
+if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT4") 2>/dev/null; then echo "porta $PORT_MUT4 ocupada — use PROD_ACOES_PORT_MUT4"; falhas=$((falhas+1)); else
+  PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT_MUT4" -t "$WM4/web" >>"$W/srv.log" 2>&1 & SRV_MUT4_PID=$!
+  for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$PORT_MUT4) 2>/dev/null; then break; fi; sleep .1; done
+  BASE_MUT4="http://127.0.0.1:$PORT_MUT4/api/produto_acoes.php"
+  # Fixture PRÓPRIA (id 990), nunca tocada por nenhum teste/mutação anterior — o id 501
+  # já foi editado várias vezes neste arquivo (inclusive pela mutação 2, que também
+  # mexe no balcão dele via rollback) e reaproveitá-lo aqui contaminaria o "antes".
+  sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(990,'CAM-MUTACAO-ESPELHO','Camiseta mutação espelho','camiseta mutacao espelho',70.0,'A','V')"
+  PAINEL_CONFIG="$W/painel-config.php" php -r '
+    require $argv[1] . "/inc/bootstrap.php";
+    require $argv[1] . "/inc/clientes_db.php";
+    clientes_db_upsert_webhook_produto(clientes_db(), [["id" => 990, "pai" => null,
+      "nome" => "Camiseta mutação espelho", "sku" => "CAM-MUTACAO-ESPELHO", "ativo" => true,
+      "removido" => false, "preco_cheio" => 70.0, "data_modificacao" => "2026-01-01T00:00:00.000Z"]]);
+  ' "$WEB"
+  # Edita pra 120.00 contra o servidor MUTANTE — se a mutação funcionar, os dois espelhos
+  # TÊM de ficar presos em 70.0, mesmo a escrita real (fakes) tendo aceitado 120.00.
+  R_MUT4="$(curl -s -o "$J" -w '%{http_code}' -b PAINELSID=admin -H 'Content-Type: application/json' \
+    --data-binary '{"action":"preco","produto_id":990,"sku":"CAM-MUTACAO-ESPELHO","cheio":120.00,"csrf":"csrf296"}' "$BASE_MUT4")"
+  check 'mutante: a escrita real ainda funciona (200) — só o espelho é que para de acompanhar' "$R_MUT4" 200
+  check 'MUTAÇÃO CONFIRMADA: o espelho do Bling FICOU no valor velho (70.0), não seguiu a escrita real (120.0)' \
+    "$(sqlite3 "$W/app.sqlite" "SELECT preco FROM bling_produtos WHERE id=990")" 70.0
+  check 'MUTAÇÃO CONFIRMADA: o espelho do site TAMBÉM ficou no valor velho (70.0)' \
+    "$(sqlite3 "$W/clientes.sqlite" "SELECT preco_cheio FROM produtos WHERE id=990")" 70.0
+  kill "$SRV_MUT4_PID" 2>/dev/null || true
+fi
+rm -rf "$WM4"
 
 echo "$falhas FALHA(S)"
 [ "$falhas" -eq 0 ] && echo "test-produto-acoes: TODOS OS CHECKS PASSARAM"

@@ -193,6 +193,8 @@ check 'item nome gravou' "$(jv "$J" "[i for i in d['itens'] if i['tipo']=='nome'
 check 'item ativo gravou' "$(jv "$J" "[i for i in d['itens'] if i['tipo']=='ativo'][0]['gravado']")" li
 check 'item preco (CAM-T601) gravou os 3 degraus' "$(jv "$J" "[i for i in d['itens'] if i.get('alvo')=='CAM-T601'][0]['gravado']")" balcao+li+vinculo
 check 'PATCH da base aconteceu pros 3 preços' "$([ -f "$W/bling/patch-base-601.json" ] && [ -f "$W/bling/patch-base-602.json" ] && [ -f "$W/bling/patch-base-603.json" ] && echo sim || echo nao)" sim
+check 'Plano 300: preço via LOTE também atualiza o ESPELHO local na hora (mesma produto_preco_editar())' \
+  "$(sqlite3 "$W/app.sqlite" "SELECT preco FROM bling_produtos WHERE id=601")" 69.9
 check 'motivo vazio virou "ajuste pelo painel"' "$(jv "$W/bling/post-estoques-601.json" "'ajuste pelo painel' in d['observacoes']")" True
 check 'audit gravou o lote' "$(sqlite3 "$W/app.sqlite" "SELECT COUNT(*) FROM audit WHERE action='produto_editar_lote'")" 1
 

@@ -17,6 +17,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/loja_client.php';
 require_once __DIR__ . '/bling_client.php';
+require_once __DIR__ . '/clientes_db.php';
 
 const PRODUTO_LI_DEPOSITO_BLING = 655950089;
 
@@ -309,6 +310,42 @@ function produto_bling_editar_preco_base(array $atual, int $idBling, float $prec
   return ['ok' => $r['erro'] === null, 'erro' => $r['erro'], 'depois' => $body];
 }
 
+/** Plano 300 (achado do Planejador, 24/09) — reflete no ESPELHO LOCAL o preço que
+    REALMENTE ficou gravado, na hora, sem esperar o próximo sync/seed. Existe porque a
+    premissa "o site fica em tempo real em clientes.sqlite" era FALSA: o Webhook
+    Produtos da LI nunca entregou nada em produção (memória: 0 hooks de produto contra
+    milhares de pedido) — quem mantém a tabela é o SEED DIÁRIO (coleta-diaria.yml). O
+    espelho bling_produtos também só atualiza entre syncs. Sem isto, editar um preço
+    pelo painel faria o RESUMO/LISTA (produtos_preco_resolver()) continuar mostrando o
+    valor VELHO por até 1 dia — o oposto do que "editar produto" devia fazer.
+
+    Chamada nos pontos de produto_preco_editar() onde cada degrau REALMENTE mudou (ou
+    REALMENTE voltou, no desfazer) — nunca no fim, porque a função tem 4 caminhos de
+    retorno com combinações diferentes de "o que ficou". `$balcaoAtual` = o preço que
+    está DE VERDADE no Bling agora (novo, ou o anterior se foi desfeito) — null pula
+    essa parte; `$siteValores` = os valores que a LI aceitou (ou null pra pular). Nunca
+    lança: espelho é conveniência de LEITURA, uma falha aqui não pode desfazer nem
+    mascarar a escrita real que já aconteceu (a fonte da verdade é sempre a LI/Bling —
+    ver painel-x-bling-a-ponte-de-agosto na memória do projeto). */
+function produto_precos_mirror_atualizar(int $idBling, ?float $balcaoAtual, ?int $liId, ?array $siteValores): void {
+  try {
+    if ($balcaoAtual !== null) {
+      db()->prepare('UPDATE bling_produtos SET preco = ?, atualizado_em = ? WHERE id = ?')
+        ->execute([$balcaoAtual, date('c'), $idBling]);
+    }
+    if ($liId !== null && $siteValores !== null) {
+      $cdb = clientes_db();
+      if ($cdb) {
+        $cheio = isset($siteValores['cheio']) ? (float) $siteValores['cheio'] : null;
+        $promo = isset($siteValores['promocional']) ? (float) $siteValores['promocional'] : null;
+        $venda = $promo ?? $cheio;
+        $cdb->prepare('UPDATE produtos SET preco_cheio = ?, preco_promocional = ?, preco_venda = ?, updated_at = datetime(\'now\') WHERE id = ?')
+          ->execute([$cheio, $promo, $venda, $liId]);
+      }
+    }
+  } catch (Throwable $e) { /* espelho é conveniência de leitura — nunca derruba a escrita real */ }
+}
+
 /** Ação 'preco' (variação) — TRIPLO-WRITE, agora TUDO-OU-NADA no balcão (Plano 298,
     incidente de 24/09 — a FREEDOM mudou de preço nos 5 tamanhos e o balcão recusou,
     deixando site/loja e balcão DIFERENTES sem aviso). Ordem NOVA: pré-checagem (só
@@ -363,12 +400,17 @@ function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, 
     return ['status' => 502, 'ok' => false,
       'erro' => "O preço BASE (balcão) do Bling recusou: {$base['erro']}. Nada foi gravado — site e loja continuam como estavam."];
   }
+  // Plano 300 — o balcão REALMENTE mudou: reflete no espelho AGORA, não espera o sync.
+  produto_precos_mirror_atualizar($idBling, $valores['cheio'], null, null);
 
   /* Degrau 2 — LI (site). Falhou depois do balcão já ter gravado: DESFAZ o balcão. */
   [$liSt] = loja_write_req('PUT', $liUrl, $liBody);
   if (!($liSt >= 200 && $liSt < 300)) {
     $desfeito = produto_bling_editar_preco_base($variacaoBling, $idBling, $precoBaseAnterior ?? 0.0, false);
     $desfezOk = $precoBaseAnterior !== null && $desfeito['ok'];
+    // Plano 300 — o balcão VOLTOU (desfazer funcionou): o espelho tem de acompanhar,
+    // senão mostraria o preço novo que na verdade foi desfeito no Bling de verdade.
+    if ($desfezOk) produto_precos_mirror_atualizar($idBling, $precoBaseAnterior, null, null);
     return ['status' => 502, 'ok' => false,
       'erro' => "O balcão (Bling) já tinha gravado; a Loja Integrada (site) recusou (HTTP $liSt). " .
                 ($desfezOk ? 'O balcão foi DESFEITO (voltou pro preço anterior).'
@@ -376,6 +418,9 @@ function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, 
       'depois' => ['bling_base' => $base['depois'], 'bling_base_desfeito' => $desfezOk]];
   }
   produto_li_cache_invalidar($liId);
+  // Plano 300 — o site REALMENTE mudou: reflete no espelho AGORA (o Webhook Produtos
+  // da LI nunca chega — ver o comentário de produto_precos_mirror_atualizar()).
+  produto_precos_mirror_atualizar($idBling, null, $liId, $valores);
 
   /* Degrau 3 — vínculo (loja) do Bling. Falhou depois de balcão+site já gravados:
      DESFAZ o balcão (o site já mudou e fica assim — não existe "desfazer a LI" aqui,
@@ -384,6 +429,7 @@ function produto_preco_editar(PDO $pdo, int $liId, string $sku, array $valores, 
   if ($blingR['erro'] !== null) {
     $desfeito = produto_bling_editar_preco_base($variacaoBling, $idBling, $precoBaseAnterior ?? 0.0, false);
     $desfezOk = $precoBaseAnterior !== null && $desfeito['ok'];
+    if ($desfezOk) produto_precos_mirror_atualizar($idBling, $precoBaseAnterior, null, null);
     return ['status' => 502, 'ok' => false,
       'erro' => "Balcão e site já tinham gravado; o Bling recusou o vínculo da loja: {$blingR['erro']}. " .
                 ($desfezOk ? 'O balcão foi DESFEITO. O site continua com o preço novo — confira e corrija manualmente.'
