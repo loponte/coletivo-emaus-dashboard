@@ -7,9 +7,12 @@
    {method,url,body} SEM rede de escrita (GETs de leitura continuam, pro preview mostrar
    o "antes" de verdade). Toda escrita real é auditada com antes/depois.
 
-   Ações: nome, ativo (produto PAI, LI — GET+mescla+PUT); preco (variação, LI — PUT
-   parcial); estoque (variação, BLING — POST /estoques, balanço); imagem_add,
-   imagem_remover (produto PAI, LI). */
+   Ações: nome, ativo (produto PAI, LI — GET+mescla+PUT); preco (variação — triplo LI+
+   vínculo+balcão); estoque (variação, BLING — POST /estoques, balanço, motivo agora
+   OPCIONAL); imagem_add, imagem_remover (produto PAI, LI); lote (Plano 297, "Salvar
+   tudo" — nome→ativo→preços→estoques num POST só, itens independentes, ver
+   produto_lote_executar em inc/produto_acoes.php). Fotos NÃO entram no lote — o
+   upload/remoção continua imediato pelas ações próprias. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/produto_acoes.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -71,14 +74,33 @@ if ($acao === 'nome') {
   $imagemId = produto_id_valido($b['imagem_id'] ?? null);
   if (!$liId || !$imagemId) json_out(['ok' => false, 'message' => 'produto_id/imagem_id inválidos.'], 400);
   $r = produto_li_remover_imagem($liId, $imagemId, $dryRun);
+} elseif ($acao === 'lote') {
+  // Plano 297 ("Salvar tudo") — nome → ativo → preços (triplo) → estoques, itens
+  // independentes. HTTP 200 mesmo com falha parcial (ver produto_lote_executar); erro
+  // de REQUISIÇÃO (produto_id_pai inválido, mudancas ausente/vazio) continua 4xx aqui.
+  $liId = produto_id_valido($b['produto_id_pai'] ?? null);
+  if (!$liId) json_out(['ok' => false, 'message' => 'produto_id_pai inválido.'], 400);
+  $mudancas = $b['mudancas'] ?? null;
+  if (!is_array($mudancas)) json_out(['ok' => false, 'message' => 'Informe as mudanças do lote.'], 400);
+  $temAlgo = array_key_exists('nome', $mudancas) || array_key_exists('ativo', $mudancas)
+    || !empty($mudancas['precos']) || !empty($mudancas['estoques']);
+  if (!$temAlgo) json_out(['ok' => false, 'message' => 'Nada para gravar.'], 400);
+  $r = produto_lote_executar($pdo, $liId, $mudancas, $email, $dryRun);
 } else {
   json_out(['ok' => false, 'message' => 'Ação desconhecida.'], 400);
 }
 
 if (!$dryRun) {
-  $detalhe = ($acao === 'estoque' ? "sku=$sku " : "produto_id=" . ($liId ?? '?') . ' ')
-    . 'antes=' . substr(json_encode($r['antes'] ?? null, JSON_UNESCAPED_UNICODE), 0, 150)
-    . ' depois=' . substr(json_encode($r['depois'] ?? null, JSON_UNESCAPED_UNICODE), 0, 150);
-  audit('produto_editar_' . $acao, $email, substr($detalhe, 0, 300));
+  if ($acao === 'lote') {
+    $okCount = count(array_filter($r['itens'], fn($it) => $it['ok']));
+    $total = count($r['itens']);
+    audit('produto_editar_lote', $email,
+      substr("produto_id_pai=$liId itens=$total ok=$okCount " . json_encode($r['itens'], JSON_UNESCAPED_UNICODE), 0, 500));
+  } else {
+    $detalhe = ($acao === 'estoque' ? "sku=$sku " : "produto_id=" . ($liId ?? '?') . ' ')
+      . 'antes=' . substr(json_encode($r['antes'] ?? null, JSON_UNESCAPED_UNICODE), 0, 150)
+      . ' depois=' . substr(json_encode($r['depois'] ?? null, JSON_UNESCAPED_UNICODE), 0, 150);
+    audit('produto_editar_' . $acao, $email, substr($detalhe, 0, 300));
+  }
 }
 json_out(array_merge(['ok' => $r['ok']], $r), (int) ($r['status'] ?? 200));
