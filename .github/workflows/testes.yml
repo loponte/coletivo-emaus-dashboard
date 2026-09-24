@@ -199,6 +199,9 @@ jobs:
           # Plano 297 T3 (FrontEnd): o teste de LAYOUT novo — 1 botão de salvar, rodapé fixo, só o
           # corpo rola, página de trás travada, resultado parcial no rodapé (mutantes em texto fixo).
           node deploy/test-produto-editar-layout.mjs
+          # Varredura visual 24/09: tema escuro das telas antigas, checkbox do Admin, vírgula decimal,
+          # título da Produção — cada mutante (texto fixo) tem de reprovar.
+          node deploy/test-varredura-visual.mjs
           bash deploy/test-contatos-remover.sh
           # Plano 251: espelho local, sync/lock, inclusão e baixa de conta a pagar.
           bash deploy/test-financeiro-espelho.sh
