@@ -65,5 +65,22 @@ console.log('\nMutação: inverter fresco/velho no selo do Bling');
   check('mutação: velho deixa de ter cor de alerta — a asserção correta pegaria isso', velhoMutado.includes('text-amber-400'), false);
 }
 
+// FrontEnd 295 — total VIRTUAL da linha da busca: rotulado e negativo como está
+console.log('\nprodBlingTotalHtml(): total virtual na lista da busca');
+{
+  const mTot = src.match(/function prodBlingTotalHtml\(v\) \{.*?\n\}/s);
+  assert.ok(mTot, 'não achei prodBlingTotalHtml em app-gestao.js (mudou de forma?)');
+  const NF = "function nf(n) { return String(Math.round(n)); }";
+  const { prodBlingTotalHtml } = carregar(mTot[0], NF);
+  check('rótulo "virtual"', prodBlingTotalHtml(7).includes('>virtual<'), true);
+  check('positivo: 7 un', prodBlingTotalHtml(7).includes('>7 un<'), true);
+  check('negativo aparece como está (-1 un), em alerta', /text-brand-red[^"]*">-1 un</.test(prodBlingTotalHtml(-1)), true);
+  check('zero: esgotado', prodBlingTotalHtml(0).includes('esgotado'), true);
+  const de = "${n === 0 ? 'esgotado' : nf(n) + ' un'}", para = "${n <= 0 ? 'esgotado' : nf(n) + ' un'}";
+  assert.equal(mTot[0].split(de).length - 1, 1, 'mutação sem alvo (o trecho mudou de forma?)');
+  const { prodBlingTotalHtml: mut } = carregar(mTot[0].replace(de, para), NF);
+  check('mutação: negativo virando "esgotado" é pego', /-1 un</.test(mut(-1)), false);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
 process.exit(falhas ? 1 : 0);

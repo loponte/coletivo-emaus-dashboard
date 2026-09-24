@@ -64,6 +64,12 @@ function bateria({ shared, arquivos, css, shell }) {
   assert.match(asc, /aria-sort="ascending"/);
   assert.match(asc, /data-ordem="asc"/);
 
+  // 2b. o ícone vai colado à palavra da ponta (rótulo em 2 linhas, OFF a 768): não fica solto
+  const longo = g.sortableTh('Última compra no balcão', 'ultima_compra', { key: null, dir: -1 });
+  assert.match(longo, /<span class="whitespace-nowrap">balcão<svg class="th-sort-ico"/, 'ícone colado à última palavra');
+  const longoDir = g.sortableTh('Total gasto', 'total', { key: null, dir: -1 }, 'text-right');
+  assert.match(longoDir, /<span class="whitespace-nowrap"><svg class="th-sort-ico"[^]*<\/svg>Total<\/span> gasto/, 'à direita: colado à primeira palavra');
+
   // 3. coluna à direita leva o ícone do lado do rótulo que não encosta nos números
   assert.match(g.sortableTh('Valor', 'valor', { key: null, dir: -1 }, 'text-right'), /data-lado="esq"/);
   assert.doesNotMatch(g.sortableTh('Valor', 'valor', { key: null, dir: -1 }, 'pl-3'), /data-lado/);
@@ -120,7 +126,7 @@ function bateria({ shared, arquivos, css, shell }) {
   const media = css.lastIndexOf('@media (max-width: 1023.98px)');
   const alvo = css.indexOf('.th-sort-btn { min-height: 44px; min-width: 44px; }');
   assert.ok(alvo > media && media > 0, 'alvo de 44px dentro do corte <1024');
-  assert.match(css, /\.th-sort-ico \{\s*position: absolute;/, 'ícone absoluto: coluna pede só a largura do rótulo');
+  assert.match(css, /\.th-sort-ico \{\s*display: inline-block; vertical-align: -1px; margin: 0 -15px 0 3px;/, 'ícone pendurado no respiro (margem -15px): coluna pede só a largura do rótulo');
   assert.match(css, /html:not\(\.dark\) \.th-sort\.is-sorted \.th-sort-btn/);
   assert.match(css, /html\.dark \.th-sort\.is-sorted \.th-sort-btn/);
   assert.match(css, /\.th-sort-btn:focus-visible \{ outline: 2px solid/);
@@ -156,6 +162,7 @@ assert.ok(iTh > 0 && iSvg > iTh && iBind > iSvg && fimBind > iBind, 'mutante sem
 const sharedAntigo = real.shared.slice(0, iTh) + SORT_ANTIGO + '\n' + real.shared.slice(iSvg, iBind) + real.shared.slice(fimBind);
 const mutantes = {
   'sortableTh/bindSort de antes do 293 (seta só na ativa, role=button)': { ...real, shared: sharedAntigo },
+  'ícone solto do texto': { ...real, shared: troca(real.shared, '<span class="whitespace-nowrap">${esc(pal.at(-1))}${ico}</span>', '${esc(pal.at(-1))}</span>${ico}<span>') },
   'sem aria-sort': { ...real, shared: troca(real.shared, 'const aria = active ?', 'const aria = false ?') },
   'ícone só na coluna ativa': { ...real, shared: troca(real.shared, "const ico = svgOrdem(estado, 'th-sort-ico');", "const ico = active ? svgOrdem(estado, 'th-sort-ico') : '';") },
   'clique vaza para a linha': { ...real, shared: troca(real.shared, '      e.stopPropagation();\n', '') },
