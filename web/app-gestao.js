@@ -1524,7 +1524,7 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
     const vendedor = String(p.vendedor || '').trim();
     const aberto = String(pedAberto) === String(p.numero);
     const main = `<tr class="ped-row border-t border-line/60 cursor-pointer hover:bg-ink-700/40" data-num="${esc(p.numero)}">
-      <td class="py-1.5 pr-4 text-white tnum"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
+      <td class="py-1.5 pr-4 text-white tnum whitespace-nowrap"><i data-lucide="chevron-right" class="w-3.5 h-3.5 inline text-slate-500 transition-transform ${aberto ? 'rotate-90 text-brand-blue' : ''}"></i>
         <span data-ped-copia-grupo class="inline-flex items-center gap-1 align-middle">
           <span data-ped-numero class="select-text cursor-text">${esc(p.numero)}</span>
           <button type="button" data-ped-copiar="${esc(p.numero)}" class="inline-flex items-center justify-center min-w-11 min-h-11 md:min-w-8 md:min-h-8 rounded-lg hover:bg-ink-700/70" aria-label="Copiar número do pedido" title="Copiar número do pedido"><i data-lucide="copy" class="w-4 h-4"></i></button>
@@ -1542,7 +1542,12 @@ function pedidosDoClienteHtml(cid, pedExpandido, canal = null) {
   // Plano 292 (T2) — `ped-hist-table` identifica esta tabela para o bindSort() de fora
   // (drawClientesTable/drawContato), sem confundir com a tabela EXTERNA que já tem o
   // próprio bindSort(tbl, CLI_SORT/CONT_SORT, ...) no mesmo container.
-  return cabecalho + `<div class="overflow-x-auto"><table class="w-full text-sm ped-hist-table">
+  /* Plano 293 (passada mobile): no cartão de 360–390 as 4 colunas não cabem (só Pedido,
+     com o copiar de 44px, ocupa ~115px) — a tabela rola dentro do cartão, e sem aviso
+     Situação/Total simplesmente não existiam para quem não arrastasse. Mesmo aviso do
+     Financeiro e do popup do Tráfego. */
+  const avisoRolar = `<p class="md:hidden text-[11px] text-slate-500 mb-1.5">Role a tabela pro lado para ver ${VER_RECEITA ? 'Situação e Total' : 'a Situação'}.</p>`;
+  return cabecalho + dicaOrdenarHtml() + avisoRolar + `<div class="overflow-x-auto"><table class="w-full text-sm ped-hist-table">
     <thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
       ${sortableTh('Pedido', 'numero', PED_HIST_SORT)}${sortableTh('Data', 'data', PED_HIST_SORT)}
       ${sortableTh('Situação', 'situacao', PED_HIST_SORT)}${VER_RECEITA ? sortableTh('Total', 'total', PED_HIST_SORT) : ''}</tr></thead>

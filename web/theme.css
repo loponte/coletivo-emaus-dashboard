@@ -442,4 +442,7 @@ html.dark .th-sort.is-sorted .th-sort-btn { color: var(--tx-1); }
    cabeçalho não cresce: a densidade de Clientes/Gestão fica como era. */
 @media (max-width: 1023.98px) {
   .th-sort-btn { min-height: 44px; min-width: 44px; }
+  /* o botão de 44px já é o respiro: somado ao pb-2 sobravam ~30px de vão sob o rótulo.
+     `th.th-sort` para vencer o .pb-2 que o Play CDN injeta depois deste arquivo. */
+  th.th-sort { padding-bottom: 0; }
 }
