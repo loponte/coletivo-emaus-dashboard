@@ -8,7 +8,7 @@ W="$(mktemp -d)"; PORT="${MENU_266_PORT:-8266}"
 if (echo >/dev/tcp/127.0.0.1/"$PORT") 2>/dev/null; then
   echo "porta $PORT ocupada — use MENU_266_PORT"; exit 1
 fi
-trap 'kill "${SRV_PID:-0}" 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'for _p in "${SRV_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data"
 
 falhas=0

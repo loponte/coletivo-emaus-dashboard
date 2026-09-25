@@ -23,7 +23,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
 W="$(mktemp -d)"; PORT=8191; PORT2=8192
-trap 'kill "${SRV_PID:-0}" "${SRV2_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'for _p in "${SRV_PID:-}" "${SRV2_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/serve"
 
 total=0; falhas=0

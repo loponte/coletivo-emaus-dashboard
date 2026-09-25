@@ -8,7 +8,7 @@ W="$(mktemp -d)"; PORT="${CADASTRO_PORT:-8250}"; BLING_PORT="${CADASTRO_BLING_PO
 for pt in "$PORT" "$BLING_PORT"; do
   if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use CADASTRO_PORT/CADASTRO_BLING_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'for _p in "${SRV_PID:-}" "${BLING_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling"
 
 falhas=0

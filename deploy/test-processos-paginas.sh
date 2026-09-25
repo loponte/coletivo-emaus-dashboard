@@ -5,7 +5,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 WEB="$ROOT/web"
 W="$(mktemp -d)"; PORT=8228
-trap 'kill "${SRV_PID:-0}" 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'for _p in "${SRV_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data"
 
 total=0; falhas=0

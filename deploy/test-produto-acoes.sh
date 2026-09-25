@@ -33,7 +33,7 @@ W="$(mktemp -d)"; PORT="${PROD_ACOES_PORT:-8296}"; BLING_PORT="${PROD_ACOES_BLIN
 for pt in "$PORT" "$BLING_PORT" "$LI_PORT"; do
   if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use PROD_ACOES_PORT/PROD_ACOES_BLING_PORT/PROD_ACOES_LI_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV_MUT2_PID:-0}" "${SRV_MUT3_PID:-0}" "${SRV_MUT3B_PID:-0}" "${SRV_MUT4_PID:-0}" "${SRV_MUT3C_PID:-0}" "${SRV_MUT3D_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${WM2:-}" "${WM3:-}" "${WM3B:-}" "${WM4:-}" "${WM3C:-}" "${WM3D:-}"' EXIT
+trap 'for _p in "${SRV_PID:-}" "${BLING_PID:-}" "${LI_PID:-}" "${SRV_MUT_PID:-}" "${SRV_MUT2_PID:-}" "${SRV_MUT3_PID:-}" "${SRV_MUT3B_PID:-}" "${SRV_MUT4_PID:-}" "${SRV_MUT3C_PID:-}" "${SRV_MUT3D_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; rm -rf "$W" "${WM:-}" "${WM2:-}" "${WM3:-}" "${WM3B:-}" "${WM4:-}" "${WM3C:-}" "${WM3D:-}"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling" "$W/li"
 falhas=0
 check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
