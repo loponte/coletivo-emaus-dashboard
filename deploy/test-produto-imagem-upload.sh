@@ -12,7 +12,7 @@ W="$(mktemp -d)"; PORT="${PROD_UP_PORT:-8299}"; LI_PORT="${PROD_UP_LI_PORT:-8300
 for pt in "$PORT" "$LI_PORT"; do
   if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use PROD_UP_PORT/PROD_UP_LI_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${LI_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'for _p in "${SRV_PID:-}" "${LI_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/li"
 falhas=0
 check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }

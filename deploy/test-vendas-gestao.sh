@@ -11,7 +11,7 @@ W="$(mktemp -d)"; PORT="${VENDAS_GESTAO_PORT:-8252}"
 if (echo >/dev/tcp/127.0.0.1/"$PORT") 2>/dev/null; then
   echo "porta $PORT ocupada — use VENDAS_GESTAO_PORT"; exit 1
 fi
-trap 'kill "${SRV_PID:-0}" 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'for _p in "${SRV_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; rm -rf "$W"' EXIT
 mkdir -p "$W/sessions" "$W/data"
 
 falhas=0

@@ -9,7 +9,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB="$(cd "$DIR/.." && pwd)/web"
 W="$(mktemp -d)"; PORT="${PROD_IMG_PORT:-8299}"
 if (echo >/dev/tcp/127.0.0.1/"$PORT") 2>/dev/null; then echo "porta $PORT ocupada — use PROD_IMG_PORT"; exit 1; fi
-trap 'kill "${SRV_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV2_PID:-0}" "${SRV_MUT2_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${W2:-}" "${WM2:-}" "${W3:-}"' EXIT
+trap 'for _p in "${SRV_PID:-}" "${SRV_MUT_PID:-}" "${SRV2_PID:-}" "${SRV_MUT2_PID:-}"; do [ -n "$_p" ] && kill "$_p" 2>/dev/null || true; done; rm -rf "$W" "${WM:-}" "${W2:-}" "${WM2:-}" "${W3:-}"' EXIT
 mkdir -p "$W/sessions" "$W/data"
 
 falhas=0
