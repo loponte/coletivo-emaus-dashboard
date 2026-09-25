@@ -15,7 +15,7 @@ texto "O estoque desta estampa vem da camiseta lisa X — ajuste lá".
 - Hoje o balanço (`POST /estoques`, operação B) numa variação 'E' é bloqueado pelo painel
   (`produto_estoque_bloqueado_por_composicao`, Plano 298 d).
 
-## Passo 0 — PROVA REAL num produto de teste (antes de qualquer código) — precisa de OK
+## Passo 0 — PROVA REAL num produto de teste (antes de qualquer código) — FEITO, ver resultado abaixo
 Lição do incidente de 24/09: escrita nova em API externa só se prova com escrita real em produto de teste.
 Falso e `dry_run` não pegam. Prova, feita pelo Planejador, com todas as escritas registradas em log:
 1. Criar no Bling um produto de teste **INATIVO** "TESTE-PAINEL-303 NÃO VENDER", `formato 'E'`, 1 componente
@@ -35,22 +35,42 @@ Falso e `dry_run` não pegam. Prova, feita pelo Planejador, com todas as escrita
 Critério para seguir: 2, 3 e 4 funcionando. Se a troca de tipo não for possível pela API → parar e
 reportar. Alternativa que exigiria nova decisão: `formato 'S'`, sem composição.
 
+## Resultado do Passo 0 (FEITO 25/09 02:04–02:06, produto de teste 16710664928, já apagado)
+Log de cada escrita: `~/.emaus-deploy/relatorios/teste-303-estampa-2026-09-25-escritas.log`.
+- **Caminho que funciona:** `PATCH /produtos/{id}` com
+  `{estrutura:{tipoEstoque:'F', lancamentoEstoque:'P', componentes:[...os mesmos do GET...]}}` → 200.
+  - Com `lancamentoEstoque:''` → **400** "Opção lançar estoque inválida. Os valores aceitos são P (produto),
+    M (componente) e A (produto e componente)". **Use 'P'**: a estampa lança no próprio estoque e a lisa não
+    é tocada.
+  - Com `tipoEstoque:'V'`, o Bling ignora `lancamentoEstoque` e devolve um warning. Mande `''`.
+- **Balanço:** `POST /estoques {produto:{id}, deposito:{id:655950089}, operacao:'B', quantidade:5}` → 201. A
+  estampa ficou 5/5 e a lisa ficou em 0/0 (inalterada).
+- **Desfazer:** `PATCH` de volta para `{tipoEstoque:'V', lancamentoEstoque:'', componentes}` → 200. O saldo
+  volta a ser o da lisa.
+- **O Bling GUARDA o saldo próprio entre as trocas:** voltar para 'F' fez o 5 reaparecer. Na primeira
+  troca de uma estampa real, o saldo próprio de partida é o que existir no histórico dela (provavelmente 0).
+  Por isso o balanço vem LOGO em seguida, na mesma ação. Entre os dois passos (segundos), o site pode ver o
+  número antigo; é aceitável.
+- `GET /produtos?idComponente=` NÃO é confiável (devolveu 1 estampa para uma lisa que tem pelo menos 5). Não
+  use.
+- **Não testado:** venda e reserva. Com 'P', a venda deve baixar só a estampa. Confere-se no degrau 2 da
+  liberação, com a primeira estampa real.
+
 ## Backend (Programador) — depois do Passo 0
 Em `web/inc/produto_acoes.php`:
 - `produto_estoque_bloqueado_por_composicao` deixa de bloquear.
 - Nova `produto_estampa_estoque_proprio(PDO, sku, novoFisico)`:
   1. GET do produto;
   2. se já é `'F'` → só o balanço;
-  3. se é `'V'` → troca para `'F'` pelo caminho provado no Passo 0 (copiando componentes e demais campos do
-     GET, como o PATCH de preço do Plano 298 já faz com `estrutura`);
+  3. se é `'V'` → `PATCH` para `{tipoEstoque:'F', lancamentoEstoque:'P', componentes do GET}` (Passo 0);
   4. `POST /estoques` B com o valor digitado;
   5. se o balanço falhar → volta para `'V'` (tudo-ou-nada, como o preço). A estampa nunca fica com
      estoque 0 por erro no meio.
 - Espelho: atualizar `bling_produtos.estoque` da estampa na hora (mesma ideia do espelho de preço do 300).
 - Log de auditoria: "estampa passou a estoque próprio: <sku> (era componente <lisa>)".
 
-Testes com Bling FALSO que REJEITE o formato errado, como o real: PATCH só `{estrutura:{tipoEstoque}}` sem
-componentes = 400, se o Passo 0 mostrar isso. Cobrir:
+Testes com Bling FALSO que REJEITE o que o real rejeita: `tipoEstoque 'F'` com `lancamentoEstoque` fora de
+P/M/A → 400. Cobrir:
 - estampa 'V' → troca + balanço;
 - estampa 'F' → só balanço;
 - balanço falha → volta a 'V';
