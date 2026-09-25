@@ -46,6 +46,12 @@ key('Tab'); assert.equal(document.activeElement, box.cancel, 'foco preso ao avan
 click(box.accept); assert.equal(await p, true); assert.equal(document.activeElement, opener);
 assert.equal(listeners.has('keydown'), false, 'listener removido');
 
+// Plano 303 — `nota` opcional: linha discreta abaixo do texto, escapada; sem nota, não existe
+assert.doesNotMatch(box.innerHTML, /data-confirmar-nota/, 'sem nota: nenhum parágrafo de nota');
+p = ctx.confirmarAcao({ titulo: 'Salvar tudo', texto: 'Estoque G: 12 → 20 un', nota: 'Passa a ter <estoque> próprio' });
+assert.match(box.innerHTML, /<p data-confirmar-nota class="text-xs text-slate-400[^"]*">Passa a ter &lt;estoque&gt; próprio<\/p>/, 'nota: parágrafo discreto e escapado');
+click(box.cancel); assert.equal(await p, false);
+
 p = ctx.confirmarAcao({ titulo: 'Situação', texto: 'Muda situação' });
 click(box.cancel); assert.equal(await p, false); assert.equal(document.activeElement, opener);
 

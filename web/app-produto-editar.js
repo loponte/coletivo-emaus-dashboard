@@ -22,6 +22,7 @@ let PE_SALVANDO = false;
 let PE_RETORNO = null;
 let PE_REABRIR = null;   // função que fecha+reabre a linha do produto na listagem
 let PE_INICIAL = null;   // {nome, ativo} capturado ao carregar/recarregar o corpo — baseline do diff
+let PE_ORIGEM = {};      // Plano 303 — sku -> {formato, componente, tipo_estoque} (api/produto_estoque_origem.php)
 /* Aba padrão do preço — história: até 24/09 era sempre 'todos', com o campo VAZIO e "—";
    o Loponte digitou ali achando que era o campo do PP e mudou os 5 tamanhos da FREEDOM
    (incidente de 24/09). O Plano 298 passou o padrão a 'tamanho', pré-preencheu a aba
@@ -169,21 +170,22 @@ async function peCarregarCorpo(row, vars, estoqueBling) {
   const box = $('produto-modal'); if (!box) return;   // fechado enquanto carregava
   if (!pai) { $('pe-corpo').innerHTML = '<p class="text-sm text-brand-red py-2">Não consegui ler o produto na Loja Integrada agora.</p>'; return; }
   PE_INICIAL = { nome: pai.nome || row.nome || '', ativo: !!pai.ativo };
-  // Plano 298 (item d) — formato Bling + componente por SKU, pra travar o campo de
-  // estoque das variações com COMPOSIÇÃO (o estoque delas é o da camiseta lisa).
+  // Plano 298 (item d) / 303 — formato Bling + tipo de estoque por SKU. Desde o 303 o campo
+  // da estampa (formato 'E') é EDITÁVEL; a origem só decide a linha da confirmação
+  // "passa a ter estoque próprio" (peNotaEstoqueProprio).
   const skus = vars.map((v) => v.sku).filter(Boolean);
   const origemPorSku = skus.length
     ? await fetch('api/produto_estoque_origem.php?codigos=' + encodeURIComponent(skus.join(',')), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.ok ? j.origem : {})).catch(() => ({}))
     : {};
   const box2 = $('produto-modal'); if (!box2) return;   // fechado enquanto carregava a origem
+  PE_ORIGEM = origemPorSku || {};
   $('pe-corpo').innerHTML = peZona('catalogo', 'Catálogo', 'vai para o site (Loja Integrada)',
       peSecaoNomeAtivo(pai) + peSecaoPrecosAbas(vars))
-    + peZona('estoque', 'Estoque', 'vai para o Bling · chega ao site em alguns minutos', peSecaoEstoque(vars, estoqueBling, origemPorSku))
+    + peZona('estoque', 'Estoque', 'vai para o Bling · chega ao site em alguns minutos', peSecaoEstoque(vars, estoqueBling))
     + peSecaoFotos(row, pai);
   peLigarPrecosAbas();
   peLigarFotos(row, pai);
-  peLigarAtalhosComponente();
   peMarcarAlterados();
   const foco = $('pe-nome'); if (foco) foco.focus();
 }
@@ -341,28 +343,16 @@ function peEstoqueAtualNumero(v, estoqueBling) {
   if (e && e.fisico != null) return Number(e.fisico);
   return v._qtd != null ? Number(v._qtd) : null;
 }
-function peSecaoEstoque(vars, estoqueBling, origemPorSku) {
+function peSecaoEstoque(vars, estoqueBling) {
   /* FrontEnd 297 — uma linha por tamanho (crachá · SKU | campo com o físico atual), inclusive
      no telefone; quando o número muda, a linha ganha data-pe-alterado (borda e "era N").
-     Plano 298 (item d) — variação com COMPOSIÇÃO (formato 'E', origemPorSku[sku] truthy):
-     campo SÓ LEITURA — o estoque virtual dela É o da camiseta lisa componente, editar
-     aqui seria mentira. Mostra um aviso + atalho que abre a ficha da lisa. */
+     Plano 303 — a estampa de composição (formato 'E') também é campo NORMAL: o servidor
+     troca ela para estoque próprio no Bling ao gravar (o 298 travava o campo e mandava
+     ajustar a camiseta lisa). O valor inicial é o físico atual (ainda o da lisa). */
   const COLS = 'grid-cols-[minmax(0,1fr)_6.5rem] sm:grid-cols-[minmax(0,1fr)_8rem]';
   const linhas = vars.map((v, i) => {
     const atual = peEstoqueAtualNumero(v, estoqueBling);
     const atualTxt = atual != null ? String(atual) : '';
-    const origem = (origemPorSku && v.sku) ? origemPorSku[v.sku] : null;
-    if (origem && origem.formato === 'E') {
-      const c = origem.componente;
-      const nomeComp = c ? (c.nome || c.codigo) : 'outro produto';
-      return `<div class="pe-linha border-t border-line/60 py-2" data-pe-estoque-bloqueado data-pe-sku="${esc(v.sku || '')}">
-        <div class="grid ${COLS} gap-x-3 items-center">
-          <div class="flex items-center gap-2 min-w-0">${peTamHtml(v)}</div>
-          <input class="inp tnum text-right opacity-60" type="text" disabled aria-label="Estoque físico ${esc(sizeLabel(v))} (só leitura — vem do componente)" value="${atualTxt}" placeholder="${atual == null ? '—' : ''}">
-        </div>
-        <p class="text-[11px] text-brand-amber mt-1">O estoque desta estampa vem da camiseta lisa ${esc(nomeComp)} — ajuste lá.${c ? ` <button type="button" data-pe-abrir-componente="${esc(c.codigo)}" class="text-brand-cyan hover:underline">Abrir ficha →</button>` : ''}</p>
-      </div>`;
-    }
     return `<div class="pe-linha border-t border-line/60 py-2" data-pe-bloco data-pe-estoque-i="${i}" data-pe-sku="${esc(v.sku || '')}">
       <div class="grid ${COLS} gap-x-3 items-center">
         <div class="flex items-center gap-2 min-w-0">${peTamHtml(v)}</div>
@@ -408,24 +398,6 @@ function peSecaoFotos(row, pai) {
     </div>
   </div>`);
 }
-/* Plano 298 (item d) — "Abrir ficha →" de uma variação com COMPOSIÇÃO: fecha o modal
-   (não faz sentido editar estoque de uma estampa com a ficha da lisa aberta atrás) e
-   reaproveita a busca da própria página Produtos (app-gestao.js: #prod-busca dispara
-   buscarBlingEspelho() no 'input') — sem rota nova, sem duplicar lógica de busca. */
-function peLigarAtalhosComponente() {
-  document.querySelectorAll('[data-pe-abrir-componente]').forEach((b) => {
-    b.onclick = () => {
-      const codigo = b.dataset.peAbrirComponente;
-      fecharEdicaoProduto();
-      const busca = document.getElementById('prod-busca');
-      if (!busca) return;
-      busca.value = codigo;
-      busca.dispatchEvent(new Event('input', { bubbles: true }));
-      busca.focus();
-    };
-  });
-}
-
 function peLigarFotos(row, pai) {
   const arq = $('pe-img-arquivo'), arqNome = $('pe-img-arquivo-nome');
   if (arq && arqNome) arq.addEventListener('change', () => { const f = arq.files[0]; arqNome.textContent = f ? f.name : 'jpg, png ou webp · até 5 MB'; });
@@ -643,6 +615,19 @@ function peAvisoVariosTamanhos(mudancas, vars) {
   return { n, texto: `ATENÇÃO: isto muda o preço de ${n} tamanhos (${tamanhos}) de uma vez. `, rotulo: `Mudar ${n} tamanhos` };
 }
 
+/* Plano 303 — a 1ª gravação de estoque numa estampa que ainda acompanha a camiseta base
+   (formato 'E', tipo_estoque 'V') a troca para estoque PRÓPRIO no Bling — mudança que não
+   se desfaz sozinha. A confirmação ganha UMA linha discreta, sem detalhe técnico (pedido do
+   Loponte). tipo_estoque null (origem não lida) conta como 'V': na dúvida, avisa. Estampa
+   já 'F' e produto simples não geram linha nenhuma. */
+function peNotaEstoqueProprio(mudancas) {
+  const vira = (mudancas.estoques || []).some((e) => {
+    const o = PE_ORIGEM[e.sku];
+    return !!o && o.formato === 'E' && o.tipo_estoque !== 'F';
+  });
+  return vira ? 'Este produto passa a ter estoque próprio (deixa de acompanhar a camiseta base).' : '';
+}
+
 async function peSalvarTudo(row, vars) {
   peErro('');
   const mudancas = peLerMudancas(vars);
@@ -652,6 +637,7 @@ async function peSalvarTudo(row, vars) {
   const ok = await confirmarAcao({
     titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',
     texto: (aviso ? aviso.texto : '') + resumo,
+    nota: peNotaEstoqueProprio(mudancas),
     continuar: aviso ? aviso.rotulo : 'Salvar tudo',
     perigo: !!aviso,
   });

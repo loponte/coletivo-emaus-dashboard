@@ -142,49 +142,64 @@ function produto_bling_formato_por_sku(PDO $pdo, string $sku): string {
   return (string) ($st->fetchColumn() ?: '');
 }
 
-/** Dados do componente (a camiseta LISA) de uma variação com COMPOSIÇÃO (formato
-    'E') — Plano 298 (d). Lê a variação no Bling (estrutura.componentes[0]) e resolve
-    nome/código pelo espelho local (bling_produtos). Cache de 1h em bling_cache: é uma
-    chamada de rede só pra mostrar um AVISO, não vale a pena repetir a cada ficha
-    aberta — a composição de uma estampa não muda todo dia. Devolve null se não for
-    composição ou não achar o componente (nunca lança). */
-function produto_bling_componente_info(PDO $pdo, int $idBling): ?array {
-  $cache = bling_cache_lembrar("produto_componente:$idBling", 3600, function () use ($idBling, $pdo) {
+/** Cache 1h COMPARTILHADO (bling_cache, chave produto_componente:{id}) entre o
+    componente (a camiseta LISA, Plano 298 d) e o tipoEstoque (Plano 303) de uma
+    variação com COMPOSIÇÃO — MESMA chave, MESMO closure: consultar os dois (como
+    api/produto_estoque_origem.php faz a cada modal aberto) paga UM GET só, nunca
+    dois. Achado do Planejador na bancada (25/09): sem este compartilhamento, cada
+    abertura de modal batia num GET AO VIVO no Bling só pra saber o tipoEstoque —
+    tomou 429 várias vezes (e 429 aqui virava `tipo_estoque: null`, escondendo o
+    aviso "passa a ter estoque próprio" às vezes). Nunca lança. */
+function _produto_bling_estrutura_cache(PDO $pdo, int $idBling): array {
+  return bling_cache_lembrar("produto_componente:$idBling", 3600, function () use ($idBling, $pdo) {
     $variacao = produto_bling_variacao_ler($idBling);
     if ($variacao === null || ($variacao['formato'] ?? null) !== 'E') return ['achou' => false];
+    $tipoEstoque = (string) ($variacao['estrutura']['tipoEstoque'] ?? '');
     $primeiro = ($variacao['estrutura']['componentes'] ?? [])[0] ?? null;
     $idComponente = (int) ($primeiro['produto']['id'] ?? 0);
-    if ($idComponente <= 0) return ['achou' => false];
+    if ($idComponente <= 0) return ['achou' => false, 'tipo_estoque' => $tipoEstoque];
     $st = $pdo->prepare('SELECT codigo, nome FROM bling_produtos WHERE id = ? LIMIT 1');
     $st->execute([$idComponente]);
     $row = $st->fetch();
-    if (!$row) return ['achou' => false];
-    return ['achou' => true, 'id' => $idComponente, 'codigo' => (string) $row['codigo'], 'nome' => (string) $row['nome']];
+    if (!$row) return ['achou' => false, 'tipo_estoque' => $tipoEstoque];
+    return ['achou' => true, 'id' => $idComponente, 'codigo' => (string) $row['codigo'],
+      'nome' => (string) $row['nome'], 'tipo_estoque' => $tipoEstoque];
   });
+}
+
+/** Dados do componente (a camiseta LISA) de uma variação com COMPOSIÇÃO (formato
+    'E') — Plano 298 (d). Devolve null se não for composição ou não achar o
+    componente (nunca lança). */
+function produto_bling_componente_info(PDO $pdo, int $idBling): ?array {
+  $cache = _produto_bling_estrutura_cache($pdo, $idBling);
   return !empty($cache['achou']) ? ['id' => $cache['id'], 'codigo' => $cache['codigo'], 'nome' => $cache['nome']] : null;
 }
 
-/** Bloqueia ajuste de estoque em variação com COMPOSIÇÃO (formato 'E' — 1.043 das
-    1.722 variações, inclusive a FREEDOM): o estoque virtual dela É o da camiseta
-    LISA componente, ajustar aqui seria mentira (decisão do Loponte, Plano 298 item
-    d). Defesa em profundidade — o front já trava o campo, isto trava de novo no
-    servidor pra quem burlar o front (ou chamar a API direto). Devolve a mensagem de
-    erro, ou null se pode seguir (formato 'S', ou SKU não achado — aí quem chama
-    decide o 404 de sempre). */
-function produto_estoque_bloqueado_por_composicao(PDO $pdo, string $sku): ?string {
-  if (produto_bling_formato_por_sku($pdo, $sku) !== 'E') return null;
-  $idBling = produto_bling_id_por_sku($pdo, $sku);
-  $componente = $idBling > 0 ? produto_bling_componente_info($pdo, $idBling) : null;
-  $nome = $componente['nome'] ?? null;
-  return $nome !== null
-    ? "O estoque desta estampa vem da camiseta lisa $nome — ajuste lá."
-    : 'O estoque desta variação vem de um componente (camiseta lisa) — ajuste o estoque lá, não aqui.';
+/** tipoEstoque ('V' puxa da lisa, 'F' já é próprio) de uma variação com COMPOSIÇÃO —
+    Plano 303. MESMO cache de produto_bling_componente_info() (ver acima) — nunca é
+    um GET a mais. */
+function produto_bling_tipo_estoque_cache(PDO $pdo, int $idBling): ?string {
+  $cache = _produto_bling_estrutura_cache($pdo, $idBling);
+  return !empty($cache['tipo_estoque']) ? $cache['tipo_estoque'] : null;
 }
 
-/** Formato + componente por SKU, pra tela travar o campo de estoque de variações com
-    COMPOSIÇÃO (Plano 298, item d) — a mesma checagem de
-    produto_estoque_bloqueado_por_composicao(), só que devolvendo os DADOS (não uma
-    mensagem pronta) pra api/produto_estoque_origem.php servir a ficha. */
+/** Limpa o cache de componente/tipoEstoque de uma variação (Plano 303) — chamada
+    depois de trocar a estrutura de verdade (troca pra 'F' ou desfazer pra 'V'),
+    senão a próxima leitura (e o aviso "passa a ter estoque próprio" do front)
+    ficaria presa no valor de ANTES da troca por até 1h. */
+function produto_bling_estrutura_cache_invalidar(int $idBling): void {
+  try { db()->prepare('DELETE FROM bling_cache WHERE chave = ?')->execute(["produto_componente:$idBling"]); }
+  catch (Throwable $e) { /* cache é conveniência de leitura — nunca derruba a escrita real */ }
+}
+
+/** Formato + componente + tipoEstoque por SKU, pra ficha saber (Plano 303) se uma
+    variação com COMPOSIÇÃO (formato 'E') ainda puxa o estoque da camiseta LISA
+    ('V') ou já tem estoque PRÓPRIO ('F') — é essa distinção que decide se o front
+    mostra a confirmação de "passa a ter estoque próprio" (só na 1ª troca). Até o
+    Plano 298 (d) esta função alimentava um BLOQUEIO do campo de estoque; o Plano 303
+    (decisão do Loponte, 25/09, opção 2) removeu o bloqueio — a estampa edita como
+    qualquer produto, só que por baixo troca o tipo de estoque na 1ª vez (ver
+    produto_estampa_estoque_proprio(), abaixo). */
 function produto_estoque_origem_resolver(PDO $pdo, array $skus): array {
   $out = [];
   foreach ($skus as $sku) {
@@ -192,7 +207,8 @@ function produto_estoque_origem_resolver(PDO $pdo, array $skus): array {
     if ($formato !== 'E') { $out[$sku] = null; continue; }
     $idBling = produto_bling_id_por_sku($pdo, $sku);
     $componente = $idBling > 0 ? produto_bling_componente_info($pdo, $idBling) : null;
-    $out[$sku] = ['formato' => 'E', 'componente' => $componente];
+    $tipoEstoque = $idBling > 0 ? produto_bling_tipo_estoque_cache($pdo, $idBling) : null;
+    $out[$sku] = ['formato' => 'E', 'componente' => $componente, 'tipo_estoque' => $tipoEstoque];
   }
   return $out;
 }
@@ -458,6 +474,109 @@ function produto_bling_ajustar_estoque(PDO $pdo, int $idBling, int $balanco, str
   return ['status' => $ok ? 200 : ($r['status'] ?: 502), 'ok' => $ok, 'erro' => $ok ? null : $r['erro'], 'depois' => $body];
 }
 
+/** Monta o corpo do PATCH /produtos/{idBling} pra trocar a estrutura de estoque de uma
+    estampa (Plano 303) — MESMOS componentes do GET, só tipoEstoque/lancamentoEstoque
+    mudam. 'F' (estoque PRÓPRIO) exige lancamentoEstoque 'P' (achado real, prova do
+    Passo 0: '' dá 400 "Opção lançar estoque inválida"); 'V' (puxa da lisa) volta com
+    lancamentoEstoque ''. */
+function produto_estampa_estrutura_corpo(array $componentes, string $tipoEstoque): array {
+  return ['estrutura' => [
+    'tipoEstoque' => $tipoEstoque,
+    'lancamentoEstoque' => $tipoEstoque === 'F' ? 'P' : '',
+    'componentes' => $componentes,
+  ]];
+}
+
+/** Espelho local (Plano 300/303 — mesma ideia do preço): reflete na hora o estoque que
+    REALMENTE ficou gravado no Bling, sem esperar o próximo sync. Nunca lança — espelho
+    é conveniência de leitura, não pode mascarar a escrita real que já aconteceu. */
+function produto_estampa_estoque_mirror_atualizar(int $idBling, float $novoEstoque): void {
+  try {
+    db()->prepare('UPDATE bling_produtos SET estoque = ?, atualizado_em = ? WHERE id = ?')
+      ->execute([$novoEstoque, date('c'), $idBling]);
+  } catch (Throwable $e) { /* espelho é conveniência de leitura — nunca derruba a escrita real */ }
+}
+
+/** Ação 'estoque' numa estampa de COMPOSIÇÃO (formato 'E') — Plano 303 (decisão do
+    Loponte, 25/09, opção 2, provada de verdade no Bling antes de qualquer código: ver
+    o Passo 0 no plano). Até aqui, editar o estoque de uma estampa 'E' era BLOQUEADO
+    (Plano 298 d) — a estampa puxava o saldo da camiseta LISA componente. Agora ela
+    ganha estoque PRÓPRIO na 1ª edição, tudo-ou-nada como o preço (Plano 298):
+      1. GET da variação (formato/estrutura/tipoEstoque de verdade — nunca inventado);
+      2. já é 'F' -> só o balanço, sem trocar nada;
+      3. é 'V' (puxa da lisa) -> PATCH pra {tipoEstoque:'F', lancamentoEstoque:'P',
+         MESMOS componentes} — a estampa passa a lançar no PRÓPRIO estoque, sem tocar
+         a lisa (achado real: com lancamentoEstoque vazio o Bling recusa com 400);
+      4. POST /estoques B com o valor digitado;
+      5. se o balanço falhar DEPOIS da troca (degrau 3) -> desfaz (PATCH de volta pra
+         'V') — a estampa nunca fica em estoque próprio com valor indefinido por erro
+         no meio; se o desfazer TAMBÉM falhar, avisa explicitamente (ATENÇÃO), mesmo
+         vocabulário do preço (Plano 298/300).
+    Nunca chamada pra formato 'S' — essas seguem produto_bling_ajustar_estoque() direto
+    (nunca tiveram bloqueio nenhum, nada muda pra elas). */
+function produto_estampa_estoque_proprio(PDO $pdo, int $idBling, string $sku, int $balanco, string $motivo, string $email, bool $dryRun): array {
+  $atual = produto_bling_variacao_ler($idBling);
+  if ($atual === null) {
+    return ['status' => 502, 'ok' => false, 'erro' => 'Não consegui ler a variação no Bling.'];
+  }
+  $tipoAtual = (string) ($atual['estrutura']['tipoEstoque'] ?? '');
+  $componentes = $atual['estrutura']['componentes'] ?? [];
+  $precisaTrocar = $tipoAtual !== 'F';
+
+  /* Guarda (Planejador, 25/09) — se for trocar de estrutura, a variação PRECISA vir do
+     GET com tipoEstoque 'V' (o único valor de origem que sabemos tratar) e com
+     componentes de verdade: mandar {componentes:[]} no PATCH real APAGARIA a
+     composição da estampa no Bling. Recusa ANTES de qualquer escrita — nem o dry_run
+     mostra um preview mentiroso (é por isso que este check vem antes do `if ($dryRun)`). */
+  if ($precisaTrocar && ($tipoAtual !== 'V' || !$componentes)) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => 'Não consegui ler a composição desta estampa no Bling; nada foi gravado.'];
+  }
+
+  if ($dryRun) {
+    $preview = ['bling_estoque' => ['method' => 'POST', 'url' => 'estoques', 'body' => [
+      'produto' => ['id' => $idBling], 'deposito' => ['id' => PRODUTO_LI_DEPOSITO_BLING],
+      'operacao' => 'B', 'quantidade' => $balanco, 'observacoes' => "painel $email: $motivo",
+    ]]];
+    if ($precisaTrocar) {
+      $preview['bling_estrutura'] = ['method' => 'PATCH', 'url' => "produtos/$idBling",
+        'body' => produto_estampa_estrutura_corpo($componentes, 'F')];
+    }
+    return ['status' => 200, 'ok' => true, 'preview' => $preview];
+  }
+
+  if ($precisaTrocar) {
+    $troca = bling_request('PATCH', "produtos/$idBling", produto_estampa_estrutura_corpo($componentes, 'F'));
+    if ($troca['erro'] !== null) {
+      return ['status' => 502, 'ok' => false,
+        'erro' => "Não consegui passar a estampa pra estoque próprio: {$troca['erro']}. Nada foi gravado."];
+    }
+    produto_bling_estrutura_cache_invalidar($idBling);
+    $componente = produto_bling_componente_info($pdo, $idBling);
+    audit('estampa_estoque_proprio', $email, "sku=$sku (era componente " . ($componente['nome'] ?? 'desconhecida') . ')');
+  }
+
+  $balancoR = produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, false);
+  if ($balancoR['ok']) {
+    produto_estampa_estoque_mirror_atualizar($idBling, (float) $balanco);
+    return ['status' => 200, 'ok' => true,
+      'depois' => ['bling_estrutura' => $precisaTrocar ? 'F' : null, 'bling_estoque' => $balancoR['depois']]];
+  }
+
+  // Balanço falhou. Se JÁ era 'F' (não trocamos nada agora), não há o que desfazer.
+  if (!$precisaTrocar) {
+    return ['status' => 502, 'ok' => false, 'erro' => "O balanço recusou: {$balancoR['erro']}."];
+  }
+  // Trocamos pra 'F' AGORA e o balanço falhou — tudo-ou-nada: desfaz de volta pra 'V'.
+  $desfeito = bling_request('PATCH', "produtos/$idBling", produto_estampa_estrutura_corpo($componentes, 'V'));
+  $desfezOk = $desfeito['erro'] === null;
+  produto_bling_estrutura_cache_invalidar($idBling);   // o real pode estar em F OU V agora — nunca serve cache velho
+  return ['status' => 502, 'ok' => false,
+    'erro' => "A troca pra estoque próprio funcionou, mas o balanço recusou: {$balancoR['erro']}. " .
+              ($desfezOk ? 'A estampa foi DEVOLVIDA a puxar o estoque da camiseta lisa (desfeito).'
+                         : 'ATENÇÃO: não consegui desfazer a troca — confira e corrija manualmente.')];
+}
+
 /** Ação 'imagem_add' (pai, LI): POST /produto_imagem. `principal=true` exige
     `posicao=0` (regra da própria API). */
 function produto_li_adicionar_imagem(int $liId, string $imagemUrl, bool $principal, string $mime, bool $dryRun): array {
@@ -596,17 +715,15 @@ function produto_lote_executar(PDO $pdo, int $liIdPai, array $mudancas, string $
       $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => 'Informe o novo estoque (número inteiro, 0 ou mais).'];
       continue;
     }
-    $bloqueio = produto_estoque_bloqueado_por_composicao($pdo, $sku);
-    if ($bloqueio) {
-      $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => $bloqueio];
-      continue;
-    }
     $idBling = produto_bling_id_por_sku($pdo, $sku);
     if ($idBling <= 0) {
       $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => 'SKU não encontrado no Bling.'];
       continue;
     }
-    $r = produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, $dryRun);
+    // Plano 303 — mesma regra da ação unitária: estampa 'E' ganha estoque próprio.
+    $r = produto_bling_formato_por_sku($pdo, $sku) === 'E'
+      ? produto_estampa_estoque_proprio($pdo, $idBling, $sku, $balanco, $motivo, $email, $dryRun)
+      : produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, $dryRun);
     $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => $r['ok'], 'erro' => $r['erro'] ?? null,
       'gravado' => $r['ok'] ? 'bling' : null, 'preview' => $r['preview'] ?? null];
   }
