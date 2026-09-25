@@ -1,0 +1,176 @@
+<?php
+/* Plano 302 (pedido do Loponte, 25/09) — "só quero os produtos que estão na LI e no
+   Bling sincronizados". Testa produtos_alinhamento_resolver() (inc/produtos_alinhamento.php)
+   direto — função pura (recebe os dois PDO), sem servidor HTTP.
+
+   Fixture cobre (pedido do plano):
+     · tamanho só na LI (sem par no Bling) — não conta como alinhado;
+     · tamanho só no Bling (sem par na LI) — idem;
+     · caixa diferente ('D8XPC69AD-G' no Bling contra '-g' na LI) — tem de bater;
+     · produto SEM variação (alinhado e desalinhado);
+     · variação SOLTA com pai_id NULL (a armadilha: ~960 linhas assim no catálogo real —
+       NUNCA pode virar "produto sem variação alinhado");
+     · produto 100% desalinhado (nenhum tamanho bate) — some da lista de pais;
+     · Bling com situação 'E' (excluído) não conta como existência — mas 'I' (inativo)
+       CONTINUA contando (a aba Inativos tem de seguir mostrando o que existe).
+
+   Rodar: php deploy/test-produtos-alinhamento.php */
+declare(strict_types=1);
+
+$w = sys_get_temp_dir() . '/produtos-alinhamento-' . getmypid();
+@mkdir($w, 0700, true);
+@mkdir("$w/sessions", 0700, true);
+$cfg = var_export([
+  'APP_NAME' => 't', 'OWNER_EMAIL' => 't@t.t', 'OWNER_NAME' => 't',
+  'DB_PATH' => "$w/app.sqlite", 'DATA_DIR' => $w, 'PRIV_DIR' => $w, 'FICHA_DIR' => $w,
+  'CLIENTES_DB_PATH' => "$w/clientes.sqlite", 'LOJA_WEBHOOK_TOKEN' => 't',
+  'OP_TOKEN_SECRET' => 't', 'OP_BASE_URL' => 'http://127.0.0.1:1/op.php',
+  'SESSION_NAME' => 'PAINELSID', 'SESSION_IDLE' => 86400, 'SESSION_ABSOLUTE' => 86400,
+  'SESSION_PATH' => "$w/sessions", 'OTP_PEPPER' => 'p', 'OTP_TTL' => 600,
+  'OTP_MAX_ATTEMPTS' => 5, 'OTP_MAX_SENDS' => 5, 'OTP_RESEND_WINDOW' => 3600,
+  'LOJA_API_KEY' => '', 'LOJA_APP_KEY' => '', 'GOOGLE_CLIENT_ID' => 'x',
+  'MAIL' => ['PROVIDER' => 'log', 'FROM_EMAIL' => 'a@b.c', 'FROM_NAME' => 'x', 'RESEND_API_KEY' => '', 'BREVO_API_KEY' => ''],
+], true);
+file_put_contents("$w/painel-config.php", "<?php return $cfg;");
+putenv("PAINEL_CONFIG=$w/painel-config.php");
+require __DIR__ . '/../web/inc/bootstrap.php';
+require_once __DIR__ . '/../web/inc/clientes_db.php';
+require_once __DIR__ . '/../web/inc/produtos_alinhamento.php';
+
+$app = db();          // migra bling_produtos
+touch("$w/clientes.sqlite");
+$cdb = clientes_db();
+
+$falhas = 0;
+function check(string $nome, $got, $esperado): void {
+  global $falhas;
+  if ($got === $esperado) { echo "  ok  $nome\n"; return; }
+  echo "  FALHA  $nome: got=" . json_encode($got) . " esperado=" . json_encode($esperado) . "\n";
+  $falhas++;
+}
+
+// ---------------- Bling (app.sqlite.bling_produtos) ----------------
+$insBling = $app->prepare('INSERT INTO bling_produtos (id,id_pai,codigo,nome,busca,preco,estoque,situacao,formato) VALUES (?,?,?,?,?,?,?,?,?)');
+// pai 100 com 3 tamanhos: P alinhado, M só-Bling (sem par na LI), G excluído no Bling ('E' — não conta)
+$insBling->execute([100, null, 'CAM-100', 'Camiseta 100', 'camiseta 100', 79.9, 5, 'A', 'V']);
+$insBling->execute([101, 100, 'CAM-100-P', 'Camiseta 100 P', 'camiseta 100 p', 79.9, 5, 'A', 'V']);
+$insBling->execute([102, 100, 'CAM-100-M', 'Camiseta 100 M', 'camiseta 100 m', 79.9, 3, 'A', 'V']);   // só Bling
+$insBling->execute([103, 100, 'CAM-100-G', 'Camiseta 100 G', 'camiseta 100 g', 79.9, 0, 'E', 'V']);   // excluído no Bling
+// caixa diferente: Bling maiúsculo, LI minúsculo — tem de bater mesmo assim
+$insBling->execute([110, null, 'D8XPC69AD-G', 'Produto Caixa', 'produto caixa', 59.9, 2, 'A', 'V']);
+// produto sem variação ALINHADO
+$insBling->execute([120, null, 'BONE-ALINHADO', 'Boné Alinhado', 'bone alinhado', 49.9, 8, 'A', '']);
+// produto sem variação DESALINHADO (só existe no Bling)
+$insBling->execute([130, null, 'BONE-SO-BLING', 'Boné Só Bling', 'bone so bling', 39.9, 1, 'A', '']);
+// pai 100% desalinhado (nenhum filho bate) — some da lista
+$insBling->execute([140, null, 'CAM-140', 'Camiseta 140', 'camiseta 140', 69.9, 4, 'A', 'V']);
+$insBling->execute([141, 140, 'CAM-140-P', 'Camiseta 140 P', 'camiseta 140 p', 69.9, 4, 'A', 'V']);
+// tamanho INATIVO no Bling ('I') mas EXISTE — tem de continuar contando (aba Inativos)
+$insBling->execute([150, null, 'CAM-150', 'Camiseta 150', 'camiseta 150', 89.9, 0, 'I', 'V']);
+$insBling->execute([151, 150, 'CAM-150-P', 'Camiseta 150 P', 'camiseta 150 p', 89.9, 0, 'I', 'V']);
+
+// ---------------- LI (clientes.sqlite.produtos) ----------------
+$prodLi = function (array $over = []): array {
+  return $over + ['ativo' => true, 'removido' => false, 'data_modificacao' => '2026-01-01T00:00:00.000Z'];
+};
+clientes_db_upsert_webhook_produto($cdb, [
+  $prodLi(['id' => 100, 'pai' => null, 'nome' => 'Camiseta 100', 'sku' => 'CAM-100']),
+  $prodLi(['id' => 101, 'pai' => 100, 'nome' => 'Camiseta 100 P', 'sku' => 'CAM-100-P']),   // alinhado
+  $prodLi(['id' => 199, 'pai' => 100, 'nome' => 'Camiseta 100 XG (só LI)', 'sku' => 'CAM-100-XG']),   // só LI
+  // caixa diferente: minúsculo na LI, maiúsculo no Bling.
+  $prodLi(['id' => 110, 'pai' => null, 'nome' => 'Produto Caixa', 'sku' => 'd8xpc69ad-g']),
+  $prodLi(['id' => 120, 'pai' => null, 'nome' => 'Boné Alinhado', 'sku' => 'BONE-ALINHADO']),
+  // 140/141 propositalmente AUSENTES da LI — produto 100% desalinhado.
+  $prodLi(['id' => 150, 'pai' => null, 'nome' => 'Camiseta 150', 'sku' => 'CAM-150']),
+  $prodLi(['id' => 151, 'pai' => 150, 'nome' => 'Camiseta 150 P', 'sku' => 'CAM-150-P']),
+  // A ARMADILHA: variação SOLTA, pai_id NULL (a LI não mandou `pai`), sku com sufixo de
+  // tamanho ("-g") cuja BASE ("CAM-SOLTA") existe como outro produto vivo — nunca pode
+  // virar "produto sem variação alinhado" nem entrar em `pais` com o PRÓPRIO id.
+  $prodLi(['id' => 900, 'pai' => null, 'nome' => 'Camiseta Solta (base)', 'sku' => 'CAM-SOLTA']),
+  $prodLi(['id' => 901, 'pai' => null, 'nome' => 'Camiseta Solta G (variação, pai_id NULL)', 'sku' => 'CAM-SOLTA-G']),
+]);
+// o Bling TEM o código da variação solta — se a proteção falhar, ela vira "alinhada"
+// como PRODUTO PRÓPRIO (id 901 entraria em `pais`), o defeito que o plano pede pra evitar.
+$insBling->execute([901, null, 'CAM-SOLTA-G', 'Camiseta Solta G (Bling)', 'camiseta solta g', 44.9, 2, 'A', 'V']);
+// a BASE (CAM-SOLTA) não tem par no Bling — não é ela que devia aparecer, é só o teste
+// de que a variação não vira produto por conta própria.
+
+$r = produtos_alinhamento_resolver($app, $cdb);
+
+echo "produtos_alinhamento_resolver()\n";
+check('ok', $r['ok'], true);
+check('CAM-100-P (tamanho alinhado) entra em skus', in_array('CAM-100-P', $r['skus'], true), true);
+check('CAM-100-M (só no Bling) NÃO entra em skus', in_array('CAM-100-M', $r['skus'], true), false);
+check('CAM-100-XG (só na LI) NÃO entra em skus', in_array('CAM-100-XG', $r['skus'], true), false);
+check('CAM-100-G (excluído \'E\' no Bling) NÃO entra em skus, mesmo existindo na LI', in_array('CAM-100-G', $r['skus'], true), false);
+check('caixa diferente (D8XPC69AD-G x d8xpc69ad-g) BATE — entra em skus', in_array('D8XPC69AD-G', $r['skus'], true), true);
+check('produto pai 100 tem 1 tamanho alinhado -> entra em pais', in_array(100, $r['pais'], true), true);
+check('produto caixa-diferente (id 110, sem variação) entra em pais', in_array(110, $r['pais'], true), true);
+check('produto sem variação ALINHADO (120) entra em pais', in_array(120, $r['pais'], true), true);
+check('produto sem variação DESALINHADO (130, só Bling) NÃO entra em pais', in_array(130, $r['pais'], true), false);
+check('pai 100% desalinhado (140) NÃO entra em pais (nenhum filho bate)', in_array(140, $r['pais'], true), false);
+check('pai 150: tamanho INATIVO (\'I\') no Bling CONTINUA contando como existente -> entra em pais', in_array(150, $r['pais'], true), true);
+check('CAM-150-P (via situação I) entra em skus', in_array('CAM-150-P', $r['skus'], true), true);
+check('ARMADILHA: a variação solta (901, pai_id NULL) NÃO vira "produto sem variação" -> id 901 NUNCA em pais', in_array(901, $r['pais'], true), false);
+check('mas o SKU dela (CAM-SOLTA-G) ainda entra em skus (ela está alinhada, só não vira produto)', in_array('CAM-SOLTA-G', $r['skus'], true), true);
+check('a base da variação solta (900, CAM-SOLTA, sem par no Bling) também NÃO entra em pais', in_array(900, $r['pais'], true), false);
+
+if ($falhas) { echo "\n$falhas FALHA(S)\n"; exec('rm -rf ' . escapeshellarg($w)); exit(1); }
+
+/* MUTAÇÃO REAL #1 (pedido do plano) — tirar o upper() reprova o caso de caixa diferente
+   ('D8XPC69AD-G' no Bling x 'd8xpc69ad-g' na LI deixam de bater). */
+echo "\nMutação real 1 (Plano 302): tirar o upper() (_pa_normaliza) reprova o caso de caixa diferente\n";
+$incSrc = file_get_contents(__DIR__ . '/../web/inc/produtos_alinhamento.php');
+$alvo1 = 'function _pa_normaliza(string $s): string {
+  return strtoupper(trim($s));
+}';
+if (substr_count($incSrc, $alvo1) !== 1) {
+  echo "  FALHA  mutação 1: não achei _pa_normaliza() pra mutar (mudou de forma?)\n";
+  $falhas++;
+} else {
+  $mutado1 = str_replace($alvo1, 'function _pa_normaliza(string $s): string {
+  return trim($s);   /* MUTAÇÃO: sem upper() */
+}', $incSrc);
+  $dirM1 = "$w/mutante1"; @mkdir($dirM1, 0700, true);
+  file_put_contents("$dirM1/produtos_alinhamento.php", $mutado1);
+  $script1 = "$dirM1/rodar.php";
+  file_put_contents($script1, '<?php
+    putenv(' . var_export('PAINEL_CONFIG=' . "$w/painel-config.php", true) . ');
+    require ' . var_export(__DIR__ . '/../web/inc/bootstrap.php', true) . ';
+    require ' . var_export(__DIR__ . '/../web/inc/clientes_db.php', true) . ';
+    require ' . var_export("$dirM1/produtos_alinhamento.php", true) . ';
+    $r = produtos_alinhamento_resolver(db(), clientes_db());
+    echo json_encode(in_array("D8XPC69AD-G", $r["skus"], true));
+  ');
+  $saida1 = trim((string) shell_exec('php ' . escapeshellarg($script1) . ' 2>&1'));
+  check('MUTAÇÃO 1 CONFIRMADA: sem upper(), o caso de caixa diferente deixa de bater', $saida1, 'false');
+}
+
+/* MUTAÇÃO REAL #2 (pedido do plano) — tratar TODO pai_id NULL como pai (sem a proteção
+   de _pa_parece_variacao_solta) reprova a variação solta: ela viraria "produto sem
+   variação alinhado" com o PRÓPRIO id (901) em `pais`. */
+echo "\nMutação real 2 (Plano 302): tratar pai_id NULL como pai reprova a variação solta\n";
+$alvo2 = 'if (_pa_parece_variacao_solta($sku, $skusVivos)) continue;';
+if (substr_count($incSrc, $alvo2) !== 1) {
+  echo "  FALHA  mutação 2: não achei a proteção da variação solta pra tirar (mudou de forma?)\n";
+  $falhas++;
+} else {
+  $mutado2 = str_replace($alvo2, '/* MUTAÇÃO: nunca protege — todo pai_id NULL childless vira "produto sem variação" */', $incSrc);
+  $dirM2 = "$w/mutante2"; @mkdir($dirM2, 0700, true);
+  file_put_contents("$dirM2/produtos_alinhamento.php", $mutado2);
+  $script2 = "$dirM2/rodar.php";
+  file_put_contents($script2, '<?php
+    putenv(' . var_export('PAINEL_CONFIG=' . "$w/painel-config.php", true) . ');
+    require ' . var_export(__DIR__ . '/../web/inc/bootstrap.php', true) . ';
+    require ' . var_export(__DIR__ . '/../web/inc/clientes_db.php', true) . ';
+    require ' . var_export("$dirM2/produtos_alinhamento.php", true) . ';
+    $r = produtos_alinhamento_resolver(db(), clientes_db());
+    echo json_encode(in_array(901, $r["pais"], true));
+  ');
+  $saida2 = trim((string) shell_exec('php ' . escapeshellarg($script2) . ' 2>&1'));
+  check('MUTAÇÃO 2 CONFIRMADA: sem a proteção, a variação solta (901) vaza como "produto" em pais', $saida2, 'true');
+}
+
+exec('rm -rf ' . escapeshellarg($w));
+echo $falhas ? "\n$falhas FALHA(S)\n" : "\nTudo certo.\n";
+exit($falhas ? 1 : 0);

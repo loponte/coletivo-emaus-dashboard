@@ -288,6 +288,9 @@ jobs:
           echo "::group::test-produtos-preco-bling.php"
           php deploy/test-produtos-preco-bling.php
           echo "::endgroup::"
+          echo "::group::test-produtos-alinhamento.php"
+          php deploy/test-produtos-alinhamento.php
+          echo "::endgroup::"
           echo "::group::test-produtos-estoque-celula-dom.mjs"
           node deploy/test-produtos-estoque-celula-dom.mjs
           echo "::endgroup::"
