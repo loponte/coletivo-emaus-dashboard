@@ -259,13 +259,19 @@ $antesOrder = (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchC
 [$code, $out] = hook($port, $env('order.created', magro(99999, 1, 99999)), $secret);
 check('sonda: order.* (tem cliente) NUNCA grava amostra', (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn(), $antesOrder);
 
-// teto de 200 linhas — a 201a chamada não pode gravar.
+// teto de 60 POR EVENTO (conserto do Planejador, 25/09 — não é um teto global: senão
+// os ~2.000 virtual_stock.updated/dia lotariam sozinhos em poucas horas e nunca sobraria
+// linha pros ~35 stock.*/dia nem pros product.*). A 61a chamada do MESMO evento não
+// grava, mas um evento DIFERENTE continua gravando normalmente.
 db()->exec('DELETE FROM webhook_amostras');
 $insAmostra = db()->prepare('INSERT INTO webhook_amostras (ts, evento, payload) VALUES (?,?,?)');
-for ($i = 0; $i < 200; $i++) $insAmostra->execute([date('c'), 'stock.updated', "{\"i\":$i}"]);
+for ($i = 0; $i < 60; $i++) $insAmostra->execute([date('c'), 'stock.updated', "{\"i\":$i}"]);
 [$code, $out] = hook($port, ['event' => 'stock.updated', 'data' => ['id' => 999]], $secret);
-check('sonda: 201a amostra -> resposta normal (200), mas NAO grava (teto de 200)',
-  [$code, (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn()], [200, 200]);
+check('sonda: 61a amostra do MESMO evento -> resposta normal (200), mas NAO grava (teto de 60 por evento)',
+  [$code, (int) db()->query("SELECT COUNT(*) FROM webhook_amostras WHERE evento='stock.updated'")->fetchColumn()], [200, 60]);
+[$code, $out] = hook($port, ['event' => 'product.updated', 'data' => ['id' => 1]], $secret);
+check('sonda: outro evento (product.updated) AINDA grava, mesmo com stock.updated no teto',
+  [$code, (int) db()->query("SELECT COUNT(*) FROM webhook_amostras WHERE evento='product.updated'")->fetchColumn()], [200, 1]);
 
 // tabela apagada não pode derrubar o webhook — o CREATE TABLE IF NOT EXISTS recria sozinha.
 db()->exec('DROP TABLE webhook_amostras');
