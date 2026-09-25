@@ -387,49 +387,50 @@ console.log('12. confirmação GRITA quando muda MAIS DE 1 tamanho; com 1 tamanh
   check('N=1: sem o aviso de vários tamanhos no texto', /muda o preço de/.test(conf.texto), false);
 }
 
-// ---------- 13. estoque de variação com COMPOSIÇÃO (item d): campo só leitura + atalho ----------
-console.log('13. variação com COMPOSIÇÃO (formato \'E\'): estoque só leitura, aviso e atalho pra ficha da lisa');
-{
-  const varsComposicao = () => [
-    { id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 },
-    { id: 7002, sku: 'CAM-COMPOSTO-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 7 },
-  ];
-  const origemResposta = {
-    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
-  };
-  const m = await abrirModal({ confirmar: true, vars: varsComposicao(), origemResposta });
-  const linhaBloqueada = m.win.document.querySelector('[data-pe-estoque-bloqueado][data-pe-sku="CAM-COMPOSTO-G"]');
-  check('variação \'E\': a linha vem marcada como bloqueada', !!linhaBloqueada, true);
-  check('variação \'E\': o campo de estoque vem DESABILITADO', linhaBloqueada && linhaBloqueada.querySelector('input').disabled, true);
-  check('variação \'E\': o aviso cita o nome da camiseta lisa', /Camiseta Lisa Branca PP/.test(linhaBloqueada ? linhaBloqueada.textContent : ''), true);
-  const atalho = linhaBloqueada ? linhaBloqueada.querySelector('[data-pe-abrir-componente]') : null;
-  check('variação \'E\': o atalho aponta pro código do componente', atalho && atalho.dataset.peAbrirComponente, 'COD2022-pp');
-  check('variação \'S\' (sem origem \'E\'): continua editável, sem bloqueio', !!m.win.document.querySelector('[data-pe-estoque-bloqueado][data-pe-sku="CAM-COMPOSTO-M"]'), false);
-  check('variação \'S\': tem o campo normal data-pe-estoque-i', !!m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-M"]'), true);
-
-  // "Salvar tudo": a linha bloqueada nunca entra no diff (nem que o disabled seja burlado)
-  const inpBloqueado = linhaBloqueada.querySelector('input');
-  inpBloqueado.value = '999';   // mesmo forçando o valor, a linha não tem data-pe-estoque-i
-  m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-M"] [data-pe-balanco]').value = '9';
+// ---------- 13. Plano 303: estampa de COMPOSIÇÃO (formato 'E') tem estoque EDITÁVEL ----------
+// (o 298 (d) travava o campo e mandava ajustar a camiseta lisa; o 303 troca a estampa para
+// estoque próprio no Bling ao gravar). A 1ª vez (tipo_estoque 'V' ou não lido) ganha UMA
+// linha discreta na confirmação; estampa já 'F' e produto simples, nenhuma.
+const NOTA_303 = 'Este produto passa a ter estoque próprio (deixa de acompanhar a camiseta base).';
+const varsEstampa303 = () => [
+  { id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 },
+  { id: 7002, sku: 'CAM-COMPOSTO-M', nome: 'Tamanho:M', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 7 },
+];
+const origem303 = (tipo) => ({ 'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' }, tipo_estoque: tipo } });
+async function salvarEstoque303(m, sku, valor) {
+  m.win.document.querySelector(`[data-pe-estoque-i][data-pe-sku="${sku}"] [data-pe-balanco]`).value = valor;
   m.win.document.getElementById('pe-salvar-tudo').click();
   await flush();
-  const body = bodyDoLote(m);
-  check('diff do lote: só o item editável (M) entra, o bloqueado (G) fica de fora', body.mudancas.estoques.map((e) => e.sku), ['CAM-COMPOSTO-M']);
+  return m.confirmarChamadas[0] || {};
 }
+console.log('13a. estampa \'E\' ainda acompanhando a lisa (tipo_estoque V): campo NORMAL; salvar mostra a linha do estoque próprio');
 {
-  // atalho: fecha o modal e dispara a busca da página Produtos pelo código do componente
-  const origemResposta = {
-    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
-  };
-  const m = await abrirModal({ confirmar: true, vars: [{ id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 }], origemResposta });
-  const busca = m.win.document.createElement('input');
-  busca.id = 'prod-busca';
-  m.win.document.body.appendChild(busca);
-  let inputDisparado = null;
-  busca.addEventListener('input', () => { inputDisparado = busca.value; });
-  m.win.document.querySelector('[data-pe-abrir-componente]').click();
-  check('atalho: modal fecha', !!m.win.document.getElementById('produto-modal'), false);
-  check('atalho: #prod-busca recebe o código do componente e dispara "input"', inputDisparado, 'COD2022-pp');
+  const m = await abrirModal({ confirmar: true, vars: varsEstampa303(), origemResposta: origem303('V') });
+  const inp = m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-G"] [data-pe-balanco]');
+  check('estampa: tem o campo normal, habilitado, com o físico atual (12)', [!!inp, inp && inp.disabled, inp && inp.value], [true, false, '12']);
+  const zona = m.win.document.querySelector('[data-pe-zona="estoque"]').textContent;
+  check('estampa: sem o aviso "vem da camiseta lisa" e sem o atalho "Abrir ficha"', [/camiseta lisa/i.test(zona), /Abrir ficha/.test(zona), !!m.win.document.querySelector('[data-pe-abrir-componente], [data-pe-estoque-bloqueado]')], [false, false, false]);
+  const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
+  check('confirmação: a linha discreta aparece (e só ela — nada de detalhe técnico)', conf.nota, NOTA_303);
+  check('lote: o estoque da estampa SAI (o servidor faz a troca)', (bodyDoLote(m).mudancas.estoques || []).map((e) => [e.sku, e.balanco]), [['CAM-COMPOSTO-G', 20]]);
+}
+console.log('13b. estampa já com estoque próprio (tipo_estoque F): salvar NÃO mostra a linha');
+{
+  const m = await abrirModal({ confirmar: true, vars: varsEstampa303(), origemResposta: origem303('F') });
+  const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
+  check('estampa F: sem nota', conf.nota, '');
+}
+console.log('13c. tipo_estoque não lido (null): conta como V — mostra a linha (lado seguro)');
+{
+  const m = await abrirModal({ confirmar: true, vars: varsEstampa303(), origemResposta: origem303(null) });
+  const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
+  check('tipo null: a linha aparece', conf.nota, NOTA_303);
+}
+console.log('13d. só o tamanho SIMPLES mudou (a estampa V ficou igual): sem a linha');
+{
+  const m = await abrirModal({ confirmar: true, vars: varsEstampa303(), origemResposta: origem303('V') });
+  const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-M', '9');
+  check('estampa intocada: sem nota', conf.nota, '');
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
@@ -452,7 +453,7 @@ console.log('\nMutação: tirar a checagem de "nada mudou" — POST sai mesmo se
 console.log('\nMutação: tirar o confirmarAcao de peSalvarTudo — POST sai sem confirmar');
 {
   const mutada = srcPe.replace(
-    "  const resumo = peResumoMudancas(mudancas, vars);\n  const aviso = peAvisoVariosTamanhos(mudancas, vars);\n  const ok = await confirmarAcao({\n    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',\n    texto: (aviso ? aviso.texto : '') + resumo,\n    continuar: aviso ? aviso.rotulo : 'Salvar tudo',\n    perigo: !!aviso,\n  });\n  if (!ok) return;\n",
+    "  const resumo = peResumoMudancas(mudancas, vars);\n  const aviso = peAvisoVariosTamanhos(mudancas, vars);\n  const ok = await confirmarAcao({\n    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',\n    texto: (aviso ? aviso.texto : '') + resumo,\n    nota: peNotaEstoqueProprio(mudancas),\n    continuar: aviso ? aviso.rotulo : 'Salvar tudo',\n    perigo: !!aviso,\n  });\n  if (!ok) return;\n",
     '  /* MUTAÇÃO: sem confirmarAcao */\n'
   );
   assert.notEqual(mutada, srcPe, 'mutação: não consegui tirar o confirmarAcao de peSalvarTudo (o código mudou de forma?)');
@@ -538,26 +539,30 @@ console.log('\nMutação (Plano 298): ignorar N>1 tamanhos — a confirmação p
     m.confirmarChamadas[0].continuar, 'Salvar tudo');
 }
 
-console.log('\nMutação (Plano 298, item d): ignorar formato \'E\' — o estoque da composição volta a ficar editável');
+const NOTA_REAL_303 = "    return !!o && o.formato === 'E' && o.tipo_estoque !== 'F';";
+console.log('\nMutação (Plano 303): a linha aparece também para estampa JÁ própria (F) — reprova o 13b');
 {
-  const mutada = srcPe.replace(
-    "if (origem && origem.formato === 'E') {",
-    "if (false) {   /* MUTAÇÃO: nunca trata como composição */"
-  );
-  assert.notEqual(mutada, srcPe, 'mutação: não consegui neutralizar o bloqueio de estoque por composição (o código mudou de forma?)');
-  const origemResposta = {
-    'CAM-COMPOSTO-G': { formato: 'E', componente: { id: 3001, codigo: 'COD2022-pp', nome: 'Camiseta Lisa Branca PP' } },
-  };
-  const vars = [{ id: 7001, sku: 'CAM-COMPOSTO-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 89.9, preco_promocional: null, _qtd: 12 }];
-  const m = await abrirModal({ confirmar: true, fonte: mutada, vars, origemResposta });
-  const inp = m.win.document.querySelector('[data-pe-estoque-i="0"] [data-pe-balanco]');
-  check('mutação: SEM o bloqueio, o campo da composição volta a vir EDITÁVEL', !!inp, true);
-  inp.value = '20';
-  m.win.document.getElementById('pe-salvar-tudo').click();
-  await flush();
-  const body = bodyDoLote(m);
-  check('mutação: SEM o bloqueio, o ajuste de estoque da composição SAI no lote (o defeito que a defesa em profundidade evita)',
-    (body && body.mudancas.estoques || []).some((e) => e.sku === 'CAM-COMPOSTO-G'), true);
+  const mutada = srcPe.replace(NOTA_REAL_303, "    return !!o && o.formato === 'E';   /* MUTAÇÃO: ignora tipo_estoque */");
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a regra de peNotaEstoqueProprio (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars: varsEstampa303(), origemResposta: origem303('F') });
+  const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
+  check('mutação: estampa F ganha a linha — o 13b (espera sem nota) reprovaria', conf.nota, NOTA_303);
+}
+console.log('\nMutação (Plano 303): tipo não lido (null) tratado como F — reprova o 13c');
+{
+  const mutada = srcPe.replace(NOTA_REAL_303, "    return !!o && o.formato === 'E' && o.tipo_estoque === 'V';   /* MUTAÇÃO: null = F */");
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a regra de peNotaEstoqueProprio (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars: varsEstampa303(), origemResposta: origem303(null) });
+  const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
+  check('mutação: tipo null some a linha — o 13c (espera a linha) reprovaria', conf.nota, '');
+}
+console.log('\nMutação (Plano 303): a confirmação sem a nota — reprova o 13a');
+{
+  const mutada = srcPe.replace('    nota: peNotaEstoqueProprio(mudancas),\n', '');
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a nota em peSalvarTudo (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars: varsEstampa303(), origemResposta: origem303('V') });
+  const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
+  check('mutação: sem a nota, a estampa V vira estoque próprio calada — o 13a reprovaria', conf.nota, undefined);
 }
 
 console.log('\nTudo certo (mutações confirmadas).');

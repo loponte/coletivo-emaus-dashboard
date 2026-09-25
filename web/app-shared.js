@@ -52,7 +52,7 @@ const PAGES = [
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
 // Confirmações de ações que escrevem em serviços externos.
-function confirmarAcao({ titulo, texto, continuar = 'Continuar', cancelar = 'Cancelar', perigo = false }) {
+function confirmarAcao({ titulo, texto, nota = '', continuar = 'Continuar', cancelar = 'Cancelar', perigo = false }) {
   return new Promise((resolve) => {
     const retorno = document.activeElement;
     const box = document.createElement('div');
@@ -64,6 +64,7 @@ function confirmarAcao({ titulo, texto, continuar = 'Continuar', cancelar = 'Can
       <div class="relative lg-strong rounded-2xl w-full max-w-md max-h-[calc(100dvh-3rem)] overflow-y-auto p-5 space-y-4">
         <h3 id="confirmar-acao-titulo" class="text-base font-semibold text-white">${esc(titulo)}</h3>
         <p id="confirmar-acao-texto" class="text-sm text-slate-300 leading-relaxed">${esc(texto)}</p>
+        ${/* Plano 303 — `nota` opcional: uma linha discreta abaixo do texto (sem nota, nada muda) */ ''}${nota ? `<p data-confirmar-nota class="text-xs text-slate-400 leading-relaxed">${esc(nota)}</p>` : ''}
         <div class="flex flex-wrap justify-end gap-2">
           <button type="button" data-confirmar-cancelar class="glass rounded-xl min-h-11 px-4">${esc(cancelar)}</button>
           <button type="button" data-confirmar-continuar class="${perigo ? 'bg-brand-red' : 'bg-brand-blue'} text-white rounded-xl min-h-11 px-4">${esc(continuar)}</button>
