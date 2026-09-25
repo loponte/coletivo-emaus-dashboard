@@ -7,7 +7,10 @@
      2. na ficha, tamanho fora de `skus` não aparece — nem na tabela nem no modal —, com
         a comparação sem caixa (`X-p` na LI contra `X-P` no alinhamento);
      3. falha do endpoint mostra TUDO, com o aviso "mostrando tudo";
-     4. aviso de ocultos pela aba (formato novo ativos/inativos; Todos = soma) e no formato antigo.
+     1b. 1º bloco filtrado menor que a página -> a carga inicial completa a página antes de
+         desenhar; 1c. bloco extra em voo de uma carga velha é descartado;
+     4. aviso de ocultos pela aba (Ativos/Inativos: produtos + tamanhos; Todos: só produtos,
+        ativos e inativos separados) e no formato antigo.
    Cada mutante é texto FIXO aplicado ao código atual e tem de reprovar.
    Rodar: node deploy/test-produtos-alinhamento-dom.mjs */
 import fs from 'node:fs';
@@ -23,11 +26,13 @@ function codigo(fonte) {
     pega(fonte, /let PROD_FILTRO = [\s\S]*?let PROD_CARGA_SEQ = 0;/, 'o estado PROD_*'),
     bloco(fonte, '/* === Plano 302: só o alinhado entre LI e Bling ===', '/* === fim alinhamento === */'),
     pega(fonte, /function produtosTemMais\(\) \{[\s\S]*?\n\}/, 'produtosTemMais'),
+    pega(fonte, /async function carregarBlocoProdutos\(reset, seqDoLaco\) \{[\s\S]*?\n\}/, 'carregarBlocoProdutos'),
     pega(fonte, /async function carregarProdutos\(reset\) \{[\s\S]*?\n\}/, 'carregarProdutos'),
     pega(fonte, /async function garantirProdutosAte\(page\) \{[\s\S]*?\n\}/, 'garantirProdutosAte'),
     pega(fonte, /function drawProdutos\(rows\) \{[\s\S]*?\n\}/, 'drawProdutos'),
     pega(fonte, /async function toggleProdutoParent\(node, row\) \{[\s\S]*?\n\}/, 'toggleProdutoParent'),
-    'globalThis.__estado = () => ({ PROD_ROWS, PROD_PER, PROD_ALINH });',
+    'globalThis.__estado = () => ({ PROD_ROWS, PROD_PER, PROD_ALINH, PROD_OFFSET });',
+    'globalThis.__outraCarga = () => { ++PROD_CARGA_SEQ; };   // simula outra carga/busca começando',
   ].join('\n');
 }
 
@@ -46,7 +51,7 @@ const ALINH_OK = { ok: true, pais: PAIS_OK, skus: ['X-P', 'X-G', ...LI.map((p) =
 // na ficha: a LI grava o P em minúsculas; M não existe no Bling
 const VARS_FICHA = [{ id: 11, sku: 'X-p', _qtd: 2 }, { id: 12, sku: 'X-M', _qtd: 1 }, { id: 13, sku: 'X-G', _qtd: 4 }];
 
-function montar(fonte, alinhResposta) {
+function montar(fonte, alinhResposta, { li = LI, aoPedirLi = null } = {}) {
   const dom = new JSDOM(`<!doctype html><body><input id="prod-busca" value=""><p id="prod-alinh-aviso"></p><p id="prod-preco-frescor"></p>
     <div id="prod-list"></div><div id="prod-pager"></div><span id="prod-contagem"></span></body>`);
   const doc = dom.window.document;
@@ -54,14 +59,15 @@ function montar(fonte, alinhResposta) {
   const ctx = {
     console, window: dom.window, document: doc, Set, Map, Promise, setTimeout,
     $: (id) => doc.getElementById(id),
-    esc: (x) => String(x == null ? '' : x), nf: (n) => String(n), nBR: (n) => String(n),
+    esc: (x) => String(x == null ? '' : x), nf: (n) => new Intl.NumberFormat('pt-BR').format(n), nBR: (n) => String(n),
     gesTag: (t) => `<span>${t}</span>`, C: { green: 'g', red: 'r' }, pagerHtml: () => '',
     prodNome: (o) => o.nome, prodThumbHtml: () => '', prodLinkIcone: () => '', PROD_IMG: new Map(),
     lucide: { createIcons() {} }, atualizarEstoqueTotaisVisiveis() {}, carregarMiniaturas() {},
     lojaProxy: async (path) => {
       reg.lojaPaths.push(path);
+      if (aoPedirLi) aoPedirLi(reg.lojaPaths.length, ctx);
       const m = /offset=(\d+)/.exec(path); const off = m ? +m[1] : 0;
-      return { data: { objects: LI.slice(off, off + 80), meta: { total_count: TOTAL } } };
+      return { data: { objects: li.slice(off, off + 80), meta: { total_count: li.length } } };
     },
     fetch: async (url) => {
       if (url.startsWith('api/produtos_alinhamento.php')) { reg.alinhChamadas++; return alinhResposta(); }
@@ -79,11 +85,14 @@ function montar(fonte, alinhResposta) {
   vm.runInContext(codigo(fonte), ctx);
   return { ctx, doc, reg };
 }
+// catálogo ESPARSO: 300 produtos, só os múltiplos de 10 alinhados -> o 1º bloco de 80 vira 8 linhas
+const LI_ESPARSO = Array.from({ length: 300 }, (_, k) => ({ id: k + 1, nome: `E${k + 1}`, sku: `E${k + 1}`, ativo: true, tipo: 'atributo', removido: false, filhos: [] }));
+const respEsparso = () => ({ ok: true, json: async () => ({ ok: true, pais: LI_ESPARSO.filter((p) => p.id % 10 === 0).map((p) => p.id), skus: [], ocultos: null }) });
 const respOk = () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(ALINH_OK)) });
 const respFalha = () => ({ ok: false, status: 500, json: async () => null });
 
-async function abrirLista(fonte, resp) {
-  const m = montar(fonte, resp);
+async function abrirLista(fonte, resp, opcoes) {
+  const m = montar(fonte, resp, opcoes);
   m.ctx.carregarAlinhamento();
   await m.ctx.carregarProdutos(true);
   return m;
@@ -104,7 +113,21 @@ async function bateria(fonte) {
     await m.ctx.garantirProdutosAte(4);
     const rows = m.ctx.__estado().PROD_ROWS;
     check('garantirProdutosAte(4): carrega até esgotar a LI e ainda só alinhados', [rows.length, rows.some((r) => +r.produto_id % 3 === 0)], [PAIS_OK.length, false]);
-    check('aviso na aba Todos: soma de ativos e inativos', m.doc.getElementById('prod-alinh-aviso').textContent, '15 produtos e 35 tamanhos ocultos por não baterem entre Loja Integrada e Bling.');
+    check('aviso na aba Todos: só produtos, ativos e inativos separados', m.doc.getElementById('prod-alinh-aviso').textContent, '12 produtos ativos e 3 inativos ocultos por não baterem entre Loja Integrada e Bling.');
+  }
+  // 1b. 1º bloco filtrado menor que a página: a carga inicial completa ANTES de desenhar
+  {
+    const m = await abrirLista(fonte, respEsparso, { li: LI_ESPARSO });
+    const ids = linhasNaTela(m.doc);
+    check('página curta: a 1ª página sai com os 20 prometidos (8 por bloco -> 3 blocos)', [ids.length, m.reg.lojaPaths.length], [20, 3]);
+    check('página curta: contagem "1–20", nunca "1–8 de 8+"', m.doc.getElementById('prod-contagem').textContent.startsWith('1–20 de'), true);
+  }
+  // 1c. corrida: outra carga começa com um bloco extra em voo -> a resposta dele é descartada
+  {
+    const m = await abrirLista(fonte, respEsparso, { li: LI_ESPARSO, aoPedirLi: (n, ctx) => { if (n === 2) ctx.__outraCarga(); } });
+    const st = m.ctx.__estado();
+    check('corrida: o bloco em voo NÃO entra em PROD_ROWS/PROD_OFFSET da carga nova', [st.PROD_ROWS.length, st.PROD_OFFSET, m.reg.lojaPaths.length], [8, 80, 2]);
+    check('corrida: a carga velha não desenha', linhasNaTela(m.doc).length, 0);
   }
   // 2. ficha: só tamanho alinhado, sem caixa, na tabela E no modal
   {
@@ -129,6 +152,10 @@ async function bateria(fonte) {
   {
     const { ctx } = montar(fonte, respOk);
     const al = { ok: true, ocultos: ALINH_OK.ocultos };
+    check('aba Todos, números de produção (55/2.840)', ctx.avisoAlinhamentoTexto({ ok: true, ocultos: { ativos: { produtos: 55, tamanhos: 400 }, inativos: { produtos: 2840, tamanhos: 9848 } } }, 'todos'),
+      '55 produtos ativos e 2.840 inativos ocultos por não baterem entre Loja Integrada e Bling.');
+    check('aba Todos só com inativos ocultos', ctx.avisoAlinhamentoTexto({ ok: true, ocultos: { ativos: { produtos: 0, tamanhos: 3 }, inativos: { produtos: 1, tamanhos: 2 } } }, 'todos'),
+      '1 produto inativo oculto por não baterem entre Loja Integrada e Bling.');
     check('aviso na aba Ativos', ctx.avisoAlinhamentoTexto(al, 'ativos'), '12 produtos e 30 tamanhos ocultos por não baterem entre Loja Integrada e Bling.');
     check('aviso na aba Inativos', ctx.avisoAlinhamentoTexto(al, 'inativos'), '3 produtos e 5 tamanhos ocultos por não baterem entre Loja Integrada e Bling.');
     check('formato antigo {produtos, tamanhos}', ctx.avisoAlinhamentoTexto({ ok: true, ocultos: { produtos: 1, tamanhos: 0 } }, 'ativos'), '1 produto oculto por não baterem entre Loja Integrada e Bling.');
@@ -148,7 +175,9 @@ const mutantes = {
   'SKU comparado COM caixa': troca('PROD_ALINH.skus.has(String(v.sku).toUpperCase())', 'PROD_ALINH.skus.has(String(v.sku))'),
   'falha esconde tudo': troca('  if (!PROD_ALINH || !PROD_ALINH.ok) return rows;', '  if (!PROD_ALINH || !PROD_ALINH.ok) return [];'),
   'ficha sem o filtro de tamanho': troca('  vars = filtrarVarsAlinhadas(vars);   // Plano 302: ficha, preços e modal só com o tamanho alinhado\n', ''),
-  'aba Todos só com os ativos': troca('    return { produtos: a.produtos + i.produtos, tamanhos: a.tamanhos + i.tamanhos };', '    return a;'),
+  'carga inicial sem completar a 1ª página': troca('    if (!(await carregarBlocoProdutos(false, seq))) break;', '    break;'),
+  'bloco em voo da carga velha aplicado na nova': troca('  if (seqDoLaco != null && seqDoLaco !== PROD_CARGA_SEQ) return 0;\n', ''),
+  'aba Todos volta a somar produtos e tamanhos': troca("  if (novo && filtro !== 'ativos' && filtro !== 'inativos') {", '  if (false) {'),
 };
 for (const [nome, fonte] of Object.entries(mutantes)) {
   assert.notEqual(fonte, src, `mutante "${nome}" não mudou nada`);

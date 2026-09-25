@@ -2891,29 +2891,32 @@ function filtrarVarsAlinhadas(vars) {
   if (!PROD_ALINH || !PROD_ALINH.ok) return vars;
   return vars.filter((v) => v.sku && PROD_ALINH.skus.has(String(v.sku).toUpperCase()));
 }
-/* Quantos ficaram de fora, pela aba: o formato novo separa ativos/inativos (Todos = soma);
-   o antigo ({produtos, tamanhos}) vale para qualquer aba. */
-function ocultosDaAba(ocultos, filtro) {
-  if (!ocultos) return null;
-  const n = (o) => ({ produtos: Number((o && o.produtos) || 0), tamanhos: Number((o && o.tamanhos) || 0) });
-  if (ocultos.ativos || ocultos.inativos) {
-    const a = n(ocultos.ativos), i = n(ocultos.inativos);
-    if (filtro === 'ativos') return a;
-    if (filtro === 'inativos') return i;
-    return { produtos: a.produtos + i.produtos, tamanhos: a.tamanhos + i.tamanhos };
-  }
-  return n(ocultos);
-}
+/* Aviso de quantos ficaram de fora, pela aba. Formato novo {ativos:{produtos,tamanhos},
+   inativos:{...}}: Ativos e Inativos dizem produtos + tamanhos da própria aba; Todos diz só
+   os PRODUTOS, separando ativos de inativos — revisão do Planejador com dado real: a soma
+   ("2.895 produtos e 10.248 tamanhos") era quase toda rascunho/produto antigo INATIVO da LI
+   e assustava. Formato antigo {produtos, tamanhos}: o mesmo número em qualquer aba. */
+const prodAlinhPlural = (n, um, varios) => `${nf(n)} ${n === 1 ? um : varios}`;
 function avisoAlinhamentoTexto(alinh, filtro) {
   if (!alinh) return '';
   if (!alinh.ok) return 'Não consegui conferir o alinhamento entre Loja Integrada e Bling agora — mostrando tudo.';
-  const o = ocultosDaAba(alinh.ocultos, filtro);
-  if (!o || (!o.produtos && !o.tamanhos)) return '';
-  const partes = [];
-  if (o.produtos) partes.push(`${nf(o.produtos)} ${o.produtos === 1 ? 'produto' : 'produtos'}`);
-  if (o.tamanhos) partes.push(`${nf(o.tamanhos)} ${o.tamanhos === 1 ? 'tamanho' : 'tamanhos'}`);
-  const um = (o.produtos || 0) + (o.tamanhos || 0) === 1;
-  return `${partes.join(' e ')} ${um ? 'oculto' : 'ocultos'} por não baterem entre Loja Integrada e Bling.`;
+  const oc = alinh.ocultos;
+  if (!oc) return '';
+  const fim = (total) => ` ${total === 1 ? 'oculto' : 'ocultos'} por não baterem entre Loja Integrada e Bling.`;
+  const num = (x) => Number(x || 0);
+  const novo = !!(oc.ativos || oc.inativos);
+  if (novo && filtro !== 'ativos' && filtro !== 'inativos') {
+    const a = num(oc.ativos && oc.ativos.produtos), i = num(oc.inativos && oc.inativos.produtos);
+    if (!a && !i) return '';
+    const partes = a && i ? `${prodAlinhPlural(a, 'produto ativo', 'produtos ativos')} e ${prodAlinhPlural(i, 'inativo', 'inativos')}`
+      : a ? prodAlinhPlural(a, 'produto ativo', 'produtos ativos') : prodAlinhPlural(i, 'produto inativo', 'produtos inativos');
+    return partes + fim(a + i);
+  }
+  const o = novo ? (filtro === 'ativos' ? oc.ativos : oc.inativos) || {} : oc;
+  const p = num(o.produtos), t = num(o.tamanhos);
+  if (!p && !t) return '';
+  const partes = [p ? prodAlinhPlural(p, 'produto', 'produtos') : '', t ? prodAlinhPlural(t, 'tamanho', 'tamanhos') : ''].filter(Boolean).join(' e ');
+  return partes + fim(p + t);
 }
 function mostrarAvisoAlinhamento() {
   const el = $('prod-alinh-aviso'); if (!el) return;
@@ -2929,16 +2932,18 @@ function produtosTemMais() {
   return PROD_TOTAL != null ? PROD_OFFSET < PROD_TOTAL : PROD_ULTIMO_CHEIO;
 }
 
-// carrega principais ao vivo, paginando por offset. reset=true zera e busca a 1ª página.
-async function carregarProdutos(reset) {
-  const seq = ++PROD_CARGA_SEQ;
-  if (reset) { PROD_ROWS = []; PROD_OFFSET = 0; PROD_TOTAL = null; PROD_PAGE = 1; PROD_ULTIMO_CHEIO = true; }
-  if (reset && !PROD_MODO_BLING) $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
+/* um bloco de 80 da LI (principais, já filtrados pelo alinhamento) acrescentado a PROD_ROWS.
+   `seqDoLaco` (só nos blocos extras da 1ª página): se outra carga começou enquanto este
+   bloco voava, a resposta é descartada inteira — senão entraria no PROD_ROWS/PROD_OFFSET
+   da carga NOVA (outra aba, outro offset). */
+async function carregarBlocoProdutos(reset, seqDoLaco) {
   const limit = 80;
   let path = `produto/?limit=${limit}&offset=${PROD_OFFSET}`;
   if (PROD_FILTRO === 'ativos') path += '&ativo=true';
   if (PROD_FILTRO === 'inativos') path += '&ativo=false';
   const j = await lojaProxy(path);
+  if (PROD_ALINH_P) await PROD_ALINH_P;
+  if (seqDoLaco != null && seqDoLaco !== PROD_CARGA_SEQ) return 0;
   const objs = (j && j.data && j.data.objects) || [];
   const meta = j && j.data && j.data.meta;
   if (meta && typeof meta.total_count === 'number') PROD_TOTAL = meta.total_count;
@@ -2947,10 +2952,26 @@ async function carregarProdutos(reset) {
   // só produtos principais: normal + pai (atributo). Esconde filhos (atributo_opcao) e removidos (lixeira).
   const principais = objs.filter((o) => o.tipo !== 'atributo_opcao' && !o.removido)
     .map((o) => ({ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }));
-  // Plano 302: só o pai alinhado LI×Bling — ANTES de paginar (garantirProdutosAte conta o filtrado)
-  if (PROD_ALINH_P) await PROD_ALINH_P;
+  // Plano 302: só o pai alinhado LI×Bling (esperado acima) — ANTES de paginar
   const novos = filtrarPaisAlinhados(principais);
   PROD_ROWS = reset ? novos : PROD_ROWS.concat(novos);
+  return objs.length;
+}
+
+// carrega principais ao vivo, paginando por offset. reset=true zera e busca a 1ª página.
+async function carregarProdutos(reset) {
+  const seq = ++PROD_CARGA_SEQ;
+  if (reset) { PROD_ROWS = []; PROD_OFFSET = 0; PROD_TOTAL = null; PROD_PAGE = 1; PROD_ULTIMO_CHEIO = true; }
+  if (reset && !PROD_MODO_BLING) $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
+  await carregarBlocoProdutos(reset);
+  /* Plano 302 (revisão do Planejador, dado real): com o filtro do alinhamento, o 1º bloco
+     de 80 da LI virava 13 linhas e a 1ª página nascia "1–13 de 13+". Na carga inicial,
+     busca mais blocos ANTES de desenhar até a página encher — mesma trava dupla do
+     garantirProdutosAte (LI esgotada / bloco vazio / 40 voltas), sem desenhar no meio e
+     parando na hora se outra carga ou uma busca começar (PROD_CARGA_SEQ mudou). */
+  for (let guarda = 0; reset && seq === PROD_CARGA_SEQ && PROD_ROWS.length < PROD_PER && produtosTemMais() && guarda < 40; guarda++) {
+    if (!(await carregarBlocoProdutos(false, seq))) break;
+  }
   /* Plano 295 — corrida achada pelo Planejador no navegador (dado real): se o operador
      digita uma busca no Bling ANTES desta carga (os "principais ao vivo" da LI, mais
      lenta) terminar, ela chegava DEPOIS e sobrescrevia o resultado da busca — "digitei

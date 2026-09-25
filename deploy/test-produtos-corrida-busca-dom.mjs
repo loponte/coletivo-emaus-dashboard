@@ -27,6 +27,11 @@ const mBusca = src.match(/async function buscarBlingEspelho\(q\) \{.*?\n\}/s);
 assert.ok(mBusca, 'não achei buscarBlingEspelho() em app-gestao.js (mudou de forma?) — atualize o regex deste teste');
 const mCarrega = src.match(/async function carregarProdutos\(reset\) \{.*?\n\}/s);
 assert.ok(mCarrega, 'não achei carregarProdutos() em app-gestao.js (mudou de forma?) — atualize o regex deste teste');
+// Plano 302: carregarProdutos passou a buscar cada bloco por carregarBlocoProdutos (e completa a 1ª página)
+const mBloco = src.match(/async function carregarBlocoProdutos\(reset, seqDoLaco\) \{.*?\n\}/s);
+assert.ok(mBloco, 'não achei carregarBlocoProdutos() em app-gestao.js (mudou de forma?) — atualize o regex deste teste');
+const mTemMais = src.match(/function produtosTemMais\(\) \{.*?\n\}/s);
+assert.ok(mTemMais, 'não achei produtosTemMais() em app-gestao.js (mudou de forma?) — atualize o regex deste teste');
 
 let seq = 0;
 const tmpFiles = [];
@@ -52,7 +57,7 @@ function montarModulo({ carregaProdutosTrecho }) {
     function prodNome(o) { return o.nome || ''; }
     function blingCatalogoIdade() { return ''; }
     // Plano 302: carregarProdutos espera o alinhamento LI×Bling e filtra os pais — aqui neutro (sem alinhamento = sem filtro)
-    let PROD_ALINH_P = null;
+    let PROD_ALINH_P = null, PROD_PER = 20;
     function filtrarPaisAlinhados(rows) { return rows; }
     let __resolverLi;
     const __liPromise = new Promise((res) => { __resolverLi = res; });
@@ -66,6 +71,8 @@ function montarModulo({ carregaProdutosTrecho }) {
     }
     ${mVoltar[0]}
     ${mBusca[0]}
+    ${mBloco[0]}
+    ${mTemMais[0]}
     ${carregaProdutosTrecho}
     module.exports = {
       liberarLi: () => __resolverLi(),
