@@ -33,7 +33,7 @@ W="$(mktemp -d)"; PORT="${PROD_ACOES_PORT:-8296}"; BLING_PORT="${PROD_ACOES_BLIN
 for pt in "$PORT" "$BLING_PORT" "$LI_PORT"; do
   if (echo >/dev/tcp/127.0.0.1/"$pt") 2>/dev/null; then echo "porta $pt ocupada — use PROD_ACOES_PORT/PROD_ACOES_BLING_PORT/PROD_ACOES_LI_PORT"; exit 1; fi
 done
-trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV_MUT2_PID:-0}" "${SRV_MUT3_PID:-0}" "${SRV_MUT3B_PID:-0}" "${SRV_MUT4_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${WM2:-}" "${WM3:-}" "${WM3B:-}" "${WM4:-}"' EXIT
+trap 'kill "${SRV_PID:-0}" "${BLING_PID:-0}" "${LI_PID:-0}" "${SRV_MUT_PID:-0}" "${SRV_MUT2_PID:-0}" "${SRV_MUT3_PID:-0}" "${SRV_MUT3B_PID:-0}" "${SRV_MUT4_PID:-0}" "${SRV_MUT3C_PID:-0}" "${SRV_MUT3D_PID:-0}" 2>/dev/null || true; rm -rf "$W" "${WM:-}" "${WM2:-}" "${WM3:-}" "${WM3B:-}" "${WM4:-}" "${WM3C:-}" "${WM3D:-}"' EXIT
 mkdir -p "$W/sessions" "$W/data" "$W/bling" "$W/li"
 falhas=0
 check() { if [ "$2" = "$3" ]; then echo "  ok  $1"; else echo "  FALHA  $1: got='$2' esperado='$3'"; falhas=$((falhas+1)); fi; }
@@ -243,10 +243,23 @@ $ESTRUTURAS_ESTOQUE = [
   701 => ['tipoEstoque' => 'F', 'lancamentoEstoque' => 'P', 'componentes' => [['produto' => ['id' => 777], 'quantidade' => 1]]],
   702 => ['tipoEstoque' => 'V', 'lancamentoEstoque' => '', 'componentes' => [['produto' => ['id' => 777], 'quantidade' => 1]]],
   703 => ['tipoEstoque' => 'V', 'lancamentoEstoque' => '', 'componentes' => [['produto' => ['id' => 777], 'quantidade' => 1]]],
+  // Plano 303 (conserto do Planejador) — 704 vem do GET SEM componentes (a guarda tem
+  // de recusar antes de mandar {componentes:[]} pro Bling — isso apagaria a composição
+  // de verdade); 705/706 são só pro teste de cache do tipoEstoque (item 2 do conserto).
+  704 => ['tipoEstoque' => 'V', 'lancamentoEstoque' => '', 'componentes' => []],
+  705 => ['tipoEstoque' => 'V', 'lancamentoEstoque' => '', 'componentes' => [['produto' => ['id' => 777], 'quantidade' => 1]]],
+  706 => ['tipoEstoque' => 'V', 'lancamentoEstoque' => '', 'componentes' => [['produto' => ['id' => 777], 'quantidade' => 1]]],
 ];
 if ($m === 'GET' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
   $id = (int) $x[1];
-  if (isset($ESTRUTURAS_ESTOQUE[$id])) out(['data' => ['id' => $id, 'formato' => 'E', 'preco' => 60.0, 'estrutura' => $ESTRUTURAS_ESTOQUE[$id]]]);
+  if (isset($ESTRUTURAS_ESTOQUE[$id])) {
+    // Plano 303 (teste de cache) — se já existe um PATCH de estrutura gravado pra este
+    // id, o GET devolve o estado NOVO (o real Bling lembra a troca); sem isso o fake
+    // fica estático e o teste de invalidação de cache nunca veria a mudança de verdade.
+    $estruturaArquivo = "$w/bling/patch-estrutura-$id.json";
+    $estrutura = file_exists($estruturaArquivo) ? (json_decode(file_get_contents($estruturaArquivo), true)['estrutura'] ?? $ESTRUTURAS_ESTOQUE[$id]) : $ESTRUTURAS_ESTOQUE[$id];
+    out(['data' => ['id' => $id, 'formato' => 'E', 'preco' => 60.0, 'estrutura' => $estrutura]]);
+  }
   $preco = $ANTERIORES[$id] ?? 79.9;
   if ($id === 506) out(['data' => ['id' => $id, 'formato' => 'E', 'preco' => $preco, 'estrutura' => $ESTRUTURA_506]]);
   out(['data' => ['id' => $id, 'formato' => 'S', 'preco' => $preco]]);
@@ -469,6 +482,9 @@ sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,s
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(701,'CAM-ESTAMPA-F','Estampa (já própria)','estampa ja propria',60,'A','E')"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(702,'CAM-ESTAMPA-BALANCO-FALHA','Estampa balanço falha','estampa balanco falha',60,'A','E')"
 sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(703,'CAM-ESTAMPA-TROCA-FALHA','Estampa troca falha','estampa troca falha',60,'A','E')"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(704,'CAM-ESTAMPA-SEM-COMPONENTES','Estampa sem componentes','estampa sem componentes',60,'A','E')"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(705,'CAM-ESTAMPA-CACHE','Estampa cache','estampa cache',60,'A','E')"
+sqlite3 "$W/app.sqlite" "INSERT INTO bling_produtos(id,codigo,nome,busca,preco,situacao,formato) VALUES(706,'CAM-ESTAMPA-CACHE-MUT','Estampa cache mutante','estampa cache mutante',60,'A','E')"
 
 echo "  api/produto_estoque_origem.php: tipo_estoque diz pro front se é a 1a vez (Plano 303)"
 ORIGEM="$(curl -s -b PAINELSID=admin "http://127.0.0.1:$PORT/api/produto_estoque_origem.php?codigos=CAM-ESTAMPA-V,CAM-ESTAMPA-F")"
@@ -511,6 +527,27 @@ check 'troca de estrutura recusada -> 502' "$R" 502
 check 'mensagem diz que NADA foi gravado' "$(jv "$J" "'Nada foi gravado' in d['erro']")" True
 check 'NENHUM PATCH de estrutura gravou (a recusa não escreve arquivo)' "$([ -f "$W/bling/patch-estrutura-703.json" ] && echo sim || echo nao)" nao
 check 'o balanço NUNCA foi tentado (a troca falhou primeiro)' "$(grep -cF 'POST /estoques' "$W/bling/log.txt")" 0
+
+echo "  conserto do Planejador (1): GET sem componentes -> RECUSA, nunca manda {componentes:[]} pro Bling"
+rm -f "$W/bling/patch-estrutura-704.json" "$W/bling/post-estoques.json"; : > "$W/bling/log.txt"
+R="$(post '{"action":"estoque","sku":"CAM-ESTAMPA-SEM-COMPONENTES","balanco":6,"motivo":"vai recusar","csrf":"csrf296"}')"
+check 'sem componentes -> 502' "$R" 502
+check 'mensagem diz que não deu pra ler a composição, nada gravado' "$(jv "$J" "'não consegui ler a composição' in d['erro'].lower() and 'nada foi gravado' in d['erro'].lower()")" True
+check 'NENHUM PATCH de estrutura foi tentado (a guarda barra ANTES da escrita)' "$([ -f "$W/bling/patch-estrutura-704.json" ] && echo sim || echo nao)" nao
+check 'o balanço também NUNCA foi tentado' "$(grep -cF 'POST /estoques' "$W/bling/log.txt")" 0
+check 'dry_run também recusa (preview nunca mentiroso)' "$(post '{"action":"estoque","sku":"CAM-ESTAMPA-SEM-COMPONENTES","balanco":6,"motivo":"x","csrf":"csrf296","dry_run":true}')" 502
+
+echo "  conserto do Planejador (2): tipoEstoque compartilha o cache do componente — 2a leitura não bate no Bling; depois da troca, a leitura já diz F"
+: > "$W/bling/log.txt"
+O1="$(curl -s -b PAINELSID=admin "http://127.0.0.1:$PORT/api/produto_estoque_origem.php?codigos=CAM-ESTAMPA-CACHE")"; echo "$O1" > "$J"
+check '1a leitura: tipo_estoque = V' "$(jv "$J" "d['origem']['CAM-ESTAMPA-CACHE']['tipo_estoque']")" V
+check '1a leitura: 1 GET no Bling' "$(grep -cF 'GET /produtos/705' "$W/bling/log.txt")" 1
+O2="$(curl -s -b PAINELSID=admin "http://127.0.0.1:$PORT/api/produto_estoque_origem.php?codigos=CAM-ESTAMPA-CACHE")"; echo "$O2" > "$J"
+check '2a leitura: MESMO resultado' "$(jv "$J" "d['origem']['CAM-ESTAMPA-CACHE']['tipo_estoque']")" V
+check '2a leitura: NENHUM GET novo no Bling (veio do cache)' "$(grep -cF 'GET /produtos/705' "$W/bling/log.txt")" 1
+post '{"action":"estoque","sku":"CAM-ESTAMPA-CACHE","balanco":11,"motivo":"editando","csrf":"csrf296"}' > /dev/null
+O3="$(curl -s -b PAINELSID=admin "http://127.0.0.1:$PORT/api/produto_estoque_origem.php?codigos=CAM-ESTAMPA-CACHE")"; echo "$O3" > "$J"
+check 'depois da troca: a leitura já diz F (o cache foi invalidado na hora, não ficou preso por 1h)' "$(jv "$J" "d['origem']['CAM-ESTAMPA-CACHE']['tipo_estoque']")" F
 
 echo "-- imagem_add/imagem_remover (LI): principal exige posicao=0, URL tem de ser https"
 check 'imagem_add https -> 200' "$(post '{"action":"imagem_add","produto_id":501,"imagem_url":"https://cdn.exemplo.com/foto.jpg","principal":true,"csrf":"csrf296"}')" 200
@@ -667,6 +704,7 @@ $alvo = <<<'PHP'
       return ['status' => 502, 'ok' => false,
         'erro' => "Não consegui passar a estampa pra estoque próprio: {$troca['erro']}. Nada foi gravado."];
     }
+    produto_bling_estrutura_cache_invalidar($idBling);
     $componente = produto_bling_componente_info($pdo, $idBling);
     audit('estampa_estoque_proprio', $email, "sku=$sku (era componente " . ($componente['nome'] ?? 'desconhecida') . ')');
   }
@@ -682,6 +720,7 @@ $mutado = <<<'PHP'
       return ['status' => 502, 'ok' => false,
         'erro' => "Não consegui passar a estampa pra estoque próprio: {$troca['erro']}. Nada foi gravado."];
     }
+    produto_bling_estrutura_cache_invalidar($idBling);
     $componente = produto_bling_componente_info($pdo, $idBling);
     audit('estampa_estoque_proprio', $email, "sku=$sku (era componente " . ($componente['nome'] ?? 'desconhecida') . ')');
   }
@@ -705,6 +744,75 @@ if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT3B") 2>/dev/null; then echo "porta $PORT_
   kill "$SRV_MUT3B_PID" 2>/dev/null || true
 fi
 rm -rf "$WM3B"
+
+echo "-- Mutação real 3 (conserto do Planejador): tirar a guarda de componentes deixa mandar {componentes:[]} pro Bling"
+WM3C="$(mktemp -d)"; cp -R "$WEB" "$WM3C/web"
+cat > "$WM3C/mutar.php" <<'PHPMUT'
+<?php
+$caminho = $argv[1];
+$src = file_get_contents($caminho);
+$alvo = <<<'PHP'
+  if ($precisaTrocar && ($tipoAtual !== 'V' || !$componentes)) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => 'Não consegui ler a composição desta estampa no Bling; nada foi gravado.'];
+  }
+PHP;
+$mutado = '  /* MUTAÇÃO — sem a guarda de componentes/tipoEstoque */';
+if (substr_count($src, $alvo) !== 1) { fwrite(STDERR, "mutação 3: não achei a guarda pra tirar (o código mudou de forma?)\n"); exit(1); }
+file_put_contents($caminho, str_replace($alvo, $mutado, $src));
+PHPMUT
+php "$WM3C/mutar.php" "$WM3C/web/inc/produto_acoes.php"
+PORT_MUT3C="${PROD_ACOES_PORT_MUT3C:-8394}"
+if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT3C") 2>/dev/null; then echo "porta $PORT_MUT3C ocupada — use PROD_ACOES_PORT_MUT3C"; falhas=$((falhas+1)); else
+  PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT_MUT3C" -t "$WM3C/web" >>"$W/srv.log" 2>&1 & SRV_MUT3C_PID=$!
+  for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$PORT_MUT3C) 2>/dev/null; then break; fi; sleep .1; done
+  BASE_MUT3C="http://127.0.0.1:$PORT_MUT3C/api/produto_acoes.php"
+  rm -f "$W/bling/patch-estrutura-704.json"
+  R_MUT3C="$(curl -s -o "$J" -w '%{http_code}' -b PAINELSID=admin -H 'Content-Type: application/json' \
+    --data-binary '{"action":"estoque","sku":"CAM-ESTAMPA-SEM-COMPONENTES","balanco":6,"motivo":"mutacao","csrf":"csrf296"}' "$BASE_MUT3C")"
+  check 'MUTAÇÃO CONFIRMADA: sem a guarda, o PATCH sai mesmo assim (o Bling FALSO aceita — o real apagaria a composição)' \
+    "$([ -f "$W/bling/patch-estrutura-704.json" ] && echo sim || echo nao)" sim
+  check 'o body do PATCH tem componentes VAZIO (o defeito que a guarda evita)' "$(jv "$W/bling/patch-estrutura-704.json" "d['estrutura']['componentes']")" "[]"
+  kill "$SRV_MUT3C_PID" 2>/dev/null || true
+fi
+rm -rf "$WM3C"
+
+echo "-- Mutação real 4 (conserto do Planejador): tirar o cache COMPARTILHADO do tipoEstoque volta a pagar 1 GET por leitura"
+WM3D="$(mktemp -d)"; cp -R "$WEB" "$WM3D/web"
+cat > "$WM3D/mutar.php" <<'PHPMUT'
+<?php
+$caminho = $argv[1];
+$src = file_get_contents($caminho);
+$alvo = <<<'PHP'
+function produto_bling_tipo_estoque_cache(PDO $pdo, int $idBling): ?string {
+  $cache = _produto_bling_estrutura_cache($pdo, $idBling);
+  return !empty($cache['tipo_estoque']) ? $cache['tipo_estoque'] : null;
+}
+PHP;
+$mutado = <<<'PHP'
+function produto_bling_tipo_estoque_cache(PDO $pdo, int $idBling): ?string {
+  /* MUTAÇÃO — GET ao vivo, sem cache nenhum (o defeito que tomou 429 na bancada) */
+  $variacao = produto_bling_variacao_ler($idBling);
+  $t = $variacao['estrutura']['tipoEstoque'] ?? null;
+  return ($t !== null && $t !== '') ? (string) $t : null;
+}
+PHP;
+if (substr_count($src, $alvo) !== 1) { fwrite(STDERR, "mutação 4: não achei produto_bling_tipo_estoque_cache() pra tirar o cache (o código mudou de forma?)\n"); exit(1); }
+file_put_contents($caminho, str_replace($alvo, $mutado, $src));
+PHPMUT
+php "$WM3D/mutar.php" "$WM3D/web/inc/produto_acoes.php"
+PORT_MUT3D="${PROD_ACOES_PORT_MUT3D:-8393}"
+if (echo >/dev/tcp/127.0.0.1/"$PORT_MUT3D") 2>/dev/null; then echo "porta $PORT_MUT3D ocupada — use PROD_ACOES_PORT_MUT3D"; falhas=$((falhas+1)); else
+  PAINEL_CONFIG="$W/painel-config.php" php -S "127.0.0.1:$PORT_MUT3D" -t "$WM3D/web" >>"$W/srv.log" 2>&1 & SRV_MUT3D_PID=$!
+  for _ in $(seq 1 50); do if (echo >/dev/tcp/127.0.0.1/$PORT_MUT3D) 2>/dev/null; then break; fi; sleep .1; done
+  : > "$W/bling/log.txt"
+  curl -s -b PAINELSID=admin "http://127.0.0.1:$PORT_MUT3D/api/produto_estoque_origem.php?codigos=CAM-ESTAMPA-CACHE-MUT" > /dev/null
+  curl -s -b PAINELSID=admin "http://127.0.0.1:$PORT_MUT3D/api/produto_estoque_origem.php?codigos=CAM-ESTAMPA-CACHE-MUT" > /dev/null
+  check 'MUTAÇÃO CONFIRMADA: sem o cache compartilhado, a 2ª leitura bate no Bling de novo (3 GETs no total, não 1 — componente ainda cacheia, tipoEstoque não)' \
+    "$(grep -cF 'GET /produtos/706' "$W/bling/log.txt")" 3
+  kill "$SRV_MUT3D_PID" 2>/dev/null || true
+fi
+rm -rf "$WM3D"
 
 echo "-- Mutação real (Plano 300): tirar produto_precos_mirror_atualizar() deixa o ESPELHO velho depois de editar o preço"
 WM4="$(mktemp -d)"; cp -R "$WEB" "$WM4/web"

@@ -142,26 +142,54 @@ function produto_bling_formato_por_sku(PDO $pdo, string $sku): string {
   return (string) ($st->fetchColumn() ?: '');
 }
 
-/** Dados do componente (a camiseta LISA) de uma variação com COMPOSIÇÃO (formato
-    'E') — Plano 298 (d). Lê a variação no Bling (estrutura.componentes[0]) e resolve
-    nome/código pelo espelho local (bling_produtos). Cache de 1h em bling_cache: é uma
-    chamada de rede só pra mostrar um AVISO, não vale a pena repetir a cada ficha
-    aberta — a composição de uma estampa não muda todo dia. Devolve null se não for
-    composição ou não achar o componente (nunca lança). */
-function produto_bling_componente_info(PDO $pdo, int $idBling): ?array {
-  $cache = bling_cache_lembrar("produto_componente:$idBling", 3600, function () use ($idBling, $pdo) {
+/** Cache 1h COMPARTILHADO (bling_cache, chave produto_componente:{id}) entre o
+    componente (a camiseta LISA, Plano 298 d) e o tipoEstoque (Plano 303) de uma
+    variação com COMPOSIÇÃO — MESMA chave, MESMO closure: consultar os dois (como
+    api/produto_estoque_origem.php faz a cada modal aberto) paga UM GET só, nunca
+    dois. Achado do Planejador na bancada (25/09): sem este compartilhamento, cada
+    abertura de modal batia num GET AO VIVO no Bling só pra saber o tipoEstoque —
+    tomou 429 várias vezes (e 429 aqui virava `tipo_estoque: null`, escondendo o
+    aviso "passa a ter estoque próprio" às vezes). Nunca lança. */
+function _produto_bling_estrutura_cache(PDO $pdo, int $idBling): array {
+  return bling_cache_lembrar("produto_componente:$idBling", 3600, function () use ($idBling, $pdo) {
     $variacao = produto_bling_variacao_ler($idBling);
     if ($variacao === null || ($variacao['formato'] ?? null) !== 'E') return ['achou' => false];
+    $tipoEstoque = (string) ($variacao['estrutura']['tipoEstoque'] ?? '');
     $primeiro = ($variacao['estrutura']['componentes'] ?? [])[0] ?? null;
     $idComponente = (int) ($primeiro['produto']['id'] ?? 0);
-    if ($idComponente <= 0) return ['achou' => false];
+    if ($idComponente <= 0) return ['achou' => false, 'tipo_estoque' => $tipoEstoque];
     $st = $pdo->prepare('SELECT codigo, nome FROM bling_produtos WHERE id = ? LIMIT 1');
     $st->execute([$idComponente]);
     $row = $st->fetch();
-    if (!$row) return ['achou' => false];
-    return ['achou' => true, 'id' => $idComponente, 'codigo' => (string) $row['codigo'], 'nome' => (string) $row['nome']];
+    if (!$row) return ['achou' => false, 'tipo_estoque' => $tipoEstoque];
+    return ['achou' => true, 'id' => $idComponente, 'codigo' => (string) $row['codigo'],
+      'nome' => (string) $row['nome'], 'tipo_estoque' => $tipoEstoque];
   });
+}
+
+/** Dados do componente (a camiseta LISA) de uma variação com COMPOSIÇÃO (formato
+    'E') — Plano 298 (d). Devolve null se não for composição ou não achar o
+    componente (nunca lança). */
+function produto_bling_componente_info(PDO $pdo, int $idBling): ?array {
+  $cache = _produto_bling_estrutura_cache($pdo, $idBling);
   return !empty($cache['achou']) ? ['id' => $cache['id'], 'codigo' => $cache['codigo'], 'nome' => $cache['nome']] : null;
+}
+
+/** tipoEstoque ('V' puxa da lisa, 'F' já é próprio) de uma variação com COMPOSIÇÃO —
+    Plano 303. MESMO cache de produto_bling_componente_info() (ver acima) — nunca é
+    um GET a mais. */
+function produto_bling_tipo_estoque_cache(PDO $pdo, int $idBling): ?string {
+  $cache = _produto_bling_estrutura_cache($pdo, $idBling);
+  return !empty($cache['tipo_estoque']) ? $cache['tipo_estoque'] : null;
+}
+
+/** Limpa o cache de componente/tipoEstoque de uma variação (Plano 303) — chamada
+    depois de trocar a estrutura de verdade (troca pra 'F' ou desfazer pra 'V'),
+    senão a próxima leitura (e o aviso "passa a ter estoque próprio" do front)
+    ficaria presa no valor de ANTES da troca por até 1h. */
+function produto_bling_estrutura_cache_invalidar(int $idBling): void {
+  try { db()->prepare('DELETE FROM bling_cache WHERE chave = ?')->execute(["produto_componente:$idBling"]); }
+  catch (Throwable $e) { /* cache é conveniência de leitura — nunca derruba a escrita real */ }
 }
 
 /** Formato + componente + tipoEstoque por SKU, pra ficha saber (Plano 303) se uma
@@ -179,9 +207,8 @@ function produto_estoque_origem_resolver(PDO $pdo, array $skus): array {
     if ($formato !== 'E') { $out[$sku] = null; continue; }
     $idBling = produto_bling_id_por_sku($pdo, $sku);
     $componente = $idBling > 0 ? produto_bling_componente_info($pdo, $idBling) : null;
-    $variacao = $idBling > 0 ? produto_bling_variacao_ler($idBling) : null;
-    $out[$sku] = ['formato' => 'E', 'componente' => $componente,
-      'tipo_estoque' => $variacao['estrutura']['tipoEstoque'] ?? null];
+    $tipoEstoque = $idBling > 0 ? produto_bling_tipo_estoque_cache($pdo, $idBling) : null;
+    $out[$sku] = ['formato' => 'E', 'componente' => $componente, 'tipo_estoque' => $tipoEstoque];
   }
   return $out;
 }
@@ -496,6 +523,16 @@ function produto_estampa_estoque_proprio(PDO $pdo, int $idBling, string $sku, in
   $componentes = $atual['estrutura']['componentes'] ?? [];
   $precisaTrocar = $tipoAtual !== 'F';
 
+  /* Guarda (Planejador, 25/09) — se for trocar de estrutura, a variação PRECISA vir do
+     GET com tipoEstoque 'V' (o único valor de origem que sabemos tratar) e com
+     componentes de verdade: mandar {componentes:[]} no PATCH real APAGARIA a
+     composição da estampa no Bling. Recusa ANTES de qualquer escrita — nem o dry_run
+     mostra um preview mentiroso (é por isso que este check vem antes do `if ($dryRun)`). */
+  if ($precisaTrocar && ($tipoAtual !== 'V' || !$componentes)) {
+    return ['status' => 502, 'ok' => false,
+      'erro' => 'Não consegui ler a composição desta estampa no Bling; nada foi gravado.'];
+  }
+
   if ($dryRun) {
     $preview = ['bling_estoque' => ['method' => 'POST', 'url' => 'estoques', 'body' => [
       'produto' => ['id' => $idBling], 'deposito' => ['id' => PRODUTO_LI_DEPOSITO_BLING],
@@ -514,6 +551,7 @@ function produto_estampa_estoque_proprio(PDO $pdo, int $idBling, string $sku, in
       return ['status' => 502, 'ok' => false,
         'erro' => "Não consegui passar a estampa pra estoque próprio: {$troca['erro']}. Nada foi gravado."];
     }
+    produto_bling_estrutura_cache_invalidar($idBling);
     $componente = produto_bling_componente_info($pdo, $idBling);
     audit('estampa_estoque_proprio', $email, "sku=$sku (era componente " . ($componente['nome'] ?? 'desconhecida') . ')');
   }
@@ -532,6 +570,7 @@ function produto_estampa_estoque_proprio(PDO $pdo, int $idBling, string $sku, in
   // Trocamos pra 'F' AGORA e o balanço falhou — tudo-ou-nada: desfaz de volta pra 'V'.
   $desfeito = bling_request('PATCH', "produtos/$idBling", produto_estampa_estrutura_corpo($componentes, 'V'));
   $desfezOk = $desfeito['erro'] === null;
+  produto_bling_estrutura_cache_invalidar($idBling);   // o real pode estar em F OU V agora — nunca serve cache velho
   return ['status' => 502, 'ok' => false,
     'erro' => "A troca pra estoque próprio funcionou, mas o balanço recusou: {$balancoR['erro']}. " .
               ($desfezOk ? 'A estampa foi DEVOLVIDA a puxar o estoque da camiseta lisa (desfeito).'
