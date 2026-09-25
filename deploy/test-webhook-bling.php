@@ -245,6 +245,42 @@ $antes = (int)db()->query("SELECT COUNT(*) FROM audit")->fetchColumn();
 [$code, $out] = hook($port, ['event' => 'virtual_stock.updated', 'data' => ['id' => 26787584312, 'estoque' => 3]], $secret);
 check('e2e: virtual_stock.updated -> 200 skip', [$code, $out['skip'] ?? null], [200, 'virtual_stock.updated']);
 check('e2e: virtual_stock.updated sem linha de audit', (int)db()->query("SELECT COUNT(*) FROM audit")->fetchColumn(), $antes);
+
+echo "== Plano 304: sonda de 24h (stock./virtual_stock./product. gravam amostra CRUA) ==\n";
+$antesAmostras = (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn();
+[$code, $out] = hook($port, ['event' => 'stock.updated', 'data' => ['id' => 1, 'saldoFisicoTotal' => 5]], $secret);
+check('sonda: stock.updated -> 200 skip (comportamento normal preservado)', [$code, $out['skip'] ?? null], [200, 'stock.updated']);
+check('sonda: stock.updated grava 1 amostra a mais', (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn() - $antesAmostras, 1);
+$ultimaAmostra = db()->query("SELECT evento, payload FROM webhook_amostras ORDER BY id DESC LIMIT 1")->fetch();
+check('sonda: amostra guarda o evento certo', $ultimaAmostra['evento'] ?? null, 'stock.updated');
+check('sonda: amostra guarda o payload CRU (corpo inteiro, sem interpretar)', str_contains((string) $ultimaAmostra['payload'], '"saldoFisicoTotal":5'), true);
+
+$antesOrder = (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn();
+[$code, $out] = hook($port, $env('order.created', magro(99999, 1, 99999)), $secret);
+check('sonda: order.* (tem cliente) NUNCA grava amostra', (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn(), $antesOrder);
+
+// teto de 200 linhas — a 201a chamada não pode gravar.
+db()->exec('DELETE FROM webhook_amostras');
+$insAmostra = db()->prepare('INSERT INTO webhook_amostras (ts, evento, payload) VALUES (?,?,?)');
+for ($i = 0; $i < 200; $i++) $insAmostra->execute([date('c'), 'stock.updated', "{\"i\":$i}"]);
+[$code, $out] = hook($port, ['event' => 'stock.updated', 'data' => ['id' => 999]], $secret);
+check('sonda: 201a amostra -> resposta normal (200), mas NAO grava (teto de 200)',
+  [$code, (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn()], [200, 200]);
+
+// tabela apagada não pode derrubar o webhook — o CREATE TABLE IF NOT EXISTS recria sozinha.
+db()->exec('DROP TABLE webhook_amostras');
+[$code, $out] = hook($port, ['event' => 'product.updated', 'data' => ['id' => 1]], $secret);
+check('sonda: tabela ausente -> resposta normal (200), a sonda recria a tabela sozinha', [$code, $out['produto'] ?? null], [200, true]);
+check('sonda: depois de recriar sozinha, volta a gravar', (int) db()->query("SELECT COUNT(*) FROM webhook_amostras")->fetchColumn(), 1);
+
+// erro de banco DE VERDADE (não só tabela ausente): app.sqlite somente-leitura por um
+// instante — o INSERT tem de falhar, o try/catch tem de engolir, resposta continua 200.
+db()->exec('DELETE FROM webhook_amostras');
+chmod("$W/app.sqlite", 0444);
+[$code, $out] = hook($port, ['event' => 'stock.updated', 'data' => ['id' => 2]], $secret);
+chmod("$W/app.sqlite", 0644);
+check('sonda: erro de banco de verdade (arquivo somente-leitura) NAO muda a resposta 200', [$code, $out['skip'] ?? null], [200, 'stock.updated']);
+
 // Plano 273 — resolução real via HTTP, reparo das linhas antigas e fallback preservado.
 [$code, $out] = hook($port, $env('order.created', magro(65087, 888, 65087,
   ['situacao' => ['id' => 778862, 'valor' => 1]])), $secret);
