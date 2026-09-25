@@ -22,12 +22,28 @@ let PE_SALVANDO = false;
 let PE_RETORNO = null;
 let PE_REABRIR = null;   // função que fecha+reabre a linha do produto na listagem
 let PE_INICIAL = null;   // {nome, ativo} capturado ao carregar/recarregar o corpo — baseline do diff
-/* Plano 298 (incidente de 24/09) — o padrão ERA 'todos'. O Loponte digitou ali achando
-   que era o campo do PP (a aba "Todos os tamanhos" nasce com placeholder "—", igual a
-   um campo vazio de verdade) e mudou o preço dos 5 tamanhos da FREEDOM de uma vez. Com
-   'tamanho' como padrão, TODO campo já mostra o preço ATUAL daquele tamanho — não tem
-   "—" pra confundir com "campo vazio, digite aqui". */
-let PE_ABA_PRECO = 'tamanho';   // 'todos' | 'tamanho' — Plano 298: padrão mudou de 'todos'
+/* Aba padrão do preço — história: até 24/09 era sempre 'todos', com o campo VAZIO e "—";
+   o Loponte digitou ali achando que era o campo do PP e mudou os 5 tamanhos da FREEDOM
+   (incidente de 24/09). O Plano 298 passou o padrão a 'tamanho', pré-preencheu a aba
+   "Todos" quando os tamanhos concordam e pôs a confirmação vermelha "Mudar N tamanhos".
+   Plano 301 (pedido do Loponte, 25/09): com esses dois itens no lugar, volta a abrir em
+   'todos' — MAS só quando o campo nasce com o preço que já vale para todos (peAbaPadrao).
+   Preços diferentes entre tamanhos, ou preço não lido, abrem em 'tamanho': ali a aba
+   "Todos" nasceria vazia, que é o cenário do incidente. */
+let PE_ABA_PRECO = 'tamanho';   // 'todos' | 'tamanho' — o valor real é decidido em abrirEdicaoProduto (peAbaPadrao)
+
+/** Plano 301 — 'todos' quando TODAS as variações com SKU têm o MESMO cheio (e ele foi
+    lido) e o MESMO promocional; senão 'tamanho'. Mesma comparação de peAbaTodosHtml
+    (toFixed(2), só variações com SKU), mais a exigência de cheio lido: sem ele a aba
+    "Todos" nasceria vazia com "—". */
+function peAbaPadrao(vars) {
+  const comSku = (vars || []).filter((v) => v.sku);
+  if (!comSku.length) return 'tamanho';
+  const cheios = comSku.map((v) => (v.preco_cheio != null ? Number(v.preco_cheio).toFixed(2) : null));
+  const promos = comSku.map((v) => (v.preco_promocional != null ? Number(v.preco_promocional).toFixed(2) : ''));
+  const iguais = cheios[0] !== null && cheios.every((c) => c === cheios[0]) && promos.every((x) => x === promos[0]);
+  return iguais ? 'todos' : 'tamanho';
+}
 
 function produtoEditarBtnHtml() {
   if (!window.__EDICAO_PRODUTO) return '';
@@ -87,7 +103,7 @@ function abrirEdicaoProduto(row, vars, estoqueBling, reabrir) {
   fecharEdicaoProduto();
   PE_REABRIR = reabrir || null;
   PE_RETORNO = document.activeElement;
-  PE_ABA_PRECO = 'tamanho';   // Plano 298: abre em "Por tamanho" (era 'todos' — ver o comentário na declaração)
+  PE_ABA_PRECO = peAbaPadrao(vars);   // Plano 301: "Todos" se os preços batem, "Por tamanho" se diferem (ver a declaração)
   const box = document.createElement('div');
   box.id = 'produto-modal'; box.className = 'fixed inset-0 z-[60] grid place-items-center px-3 py-4 sm:px-4 sm:py-6';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', `Editar produto ${row.nome}`);
@@ -243,7 +259,8 @@ function peSecaoPrecosAbas(vars) {
     <p class="text-[11px] text-slate-500 mt-2">Muda os três preços juntos: o do site (Loja Integrada), o da loja no Bling e o de balcão da loja física.</p>
   </div>`;
 }
-/* Plano 298 — a aba "Todos os tamanhos" pré-preenche com o preço atual QUANDO todos os
+/* Plano 298 (e Plano 301: é por isso que ela pode voltar a ser a aba padrão — só quando
+   pré-preenchida, ver peAbaPadrao) — a aba "Todos os tamanhos" pré-preenche com o preço atual QUANDO todos os
    tamanhos concordam (mesmo cheio/promocional); se DIVERGEM, o campo fica vazio de
    propósito (não dá pra "pré-preencher" um valor que não existe), mas com um AVISO
    explícito — nunca só "—" solto, que foi o que pareceu "campo vazio, digite aqui" no

@@ -14,6 +14,7 @@
      3. confirmarAcao chamado ANTES do fetch; cancelar barra o fetch;
      4. aba "Todos os tamanhos" gera um item de preço por VARIAÇÃO com sku;
      5. aba "Por tamanho" gera um item só pra variação que mudou;
+     10. aba padrão (Plano 301): "Todos" quando os preços batem, "Por tamanho" quando diferem;
      6. estoque inline: editar o campo (que já mostra o atual) gera 1 item; motivo
         opcional só entra se preenchido;
      7. sucesso total: fecha o modal e chama `reabrir`; falha PARCIAL: o modal continua
@@ -153,7 +154,7 @@ console.log('3. confirmarAcao ANTES do fetch; cancelar barra o fetch por complet
 console.log('4. aba "Todos os tamanhos": um preço pra TODAS as variações com sku');
 {
   const m = await abrirModal({ confirmar: true });
-  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();   // Plano 298: padrão agora é "tamanho"
+  m.win.document.querySelector('[data-pe-preco-aba="todos"]').click();   // varsPadrao() diverge -> abre em "Por tamanho" (Plano 301)
   m.win.document.getElementById('pe-todos-cheio').value = '99.90';
   m.win.document.getElementById('pe-todos-promo').value = '89.90';
   m.win.document.getElementById('pe-salvar-tudo').click();
@@ -289,15 +290,52 @@ console.log('9. título distingue "parcial" (já mudou algo) de "não foi gravad
 // ---------- 10/11/12. Plano 298 (incidente de 24/09): aba padrão, pré-preenchimento e
 // aviso de "muda N tamanhos" — o Loponte digitou no campo vazio "—" da aba "Todos os
 // tamanhos" (que era o padrão) achando que era o PP, e mudou 5 tamanhos de uma vez. ----------
-console.log('10. aba padrão é "Por tamanho", com CADA campo pré-preenchido com o preço atual (nunca "—")');
+const VARS_IGUAIS_301 = () => [
+  { id: 6101, sku: 'FREEDOM-P', nome: 'Tamanho:P', ativo: true, preco_cheio: 178, preco_promocional: null, _qtd: 3 },
+  { id: 6102, sku: 'FREEDOM-M', nome: 'Tamanho:M', ativo: true, preco_cheio: '178.00', preco_promocional: null, _qtd: 4 },
+  { id: 6103, sku: 'FREEDOM-G', nome: 'Tamanho:G', ativo: true, preco_cheio: 178, preco_promocional: null, _qtd: 2 },
+];
+const abaSelecionada = (m) => m.win.document.querySelector('[data-pe-preco-aba][aria-selected="true"]').dataset.pePrecoAba;
+// Plano 301 (pedido do Loponte, 25/09): a aba padrão volta a ser "Todos os tamanhos" QUANDO os
+// preços batem (o campo nasce com o preço que já vale pra todos) e fica "Por tamanho" quando
+// diferem ou não foram lidos (ali a aba "Todos" nasceria vazia — o cenário do incidente).
+console.log('10a. preços IGUAIS entre tamanhos: abre em "Todos os tamanhos", campo pré-preenchido; sem digitar = nada alterado');
 {
-  const m = await abrirModal({ confirmar: true });
-  const tabTamanho = m.win.document.querySelector('[data-pe-preco-aba="tamanho"]');
-  check('aba "Por tamanho" nasce SELECIONADA', tabTamanho.getAttribute('aria-selected'), 'true');
-  check('o painel "Por tamanho" nasce VISÍVEL (sem hidden)', m.win.document.querySelector('[data-pe-aba-painel="tamanho"]').hidden, false);
-  check('o painel "Todos os tamanhos" nasce ESCONDIDO', m.win.document.querySelector('[data-pe-aba-painel="todos"]').hidden, true);
-  const cheioG = m.win.document.querySelector('[data-pe-preco-i="0"] [data-pe-cheio]');
-  check('campo do tamanho G já vem com o preço ATUAL (79.90), nunca vazio/"—"', cheioG.value, '79.90');
+  const m = await abrirModal({ confirmar: true, vars: VARS_IGUAIS_301() });
+  check('aba "Todos os tamanhos" nasce SELECIONADA', abaSelecionada(m), 'todos');
+  check('o painel "Todos" nasce VISÍVEL e o "Por tamanho" ESCONDIDO',
+    [m.win.document.querySelector('[data-pe-aba-painel="todos"]').hidden, m.win.document.querySelector('[data-pe-aba-painel="tamanho"]').hidden], [false, true]);
+  check('campo "todos" já vem com o preço de todos (178.00), nunca vazio/"—"', m.win.document.getElementById('pe-todos-cheio').value, '178.00');
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  check('sem digitar nada: "Nada foi alterado." e nenhum POST', [m.win.document.getElementById('pe-modal-erro').textContent, m.fetchChamadas.length], ['Nada foi alterado.', 0]);
+}
+console.log('10b. preços DIFERENTES entre tamanhos: abre em "Por tamanho", cada campo com o preço atual');
+{
+  const m = await abrirModal({ confirmar: true });   // varsPadrao(): G=79.9, M=69.9
+  check('aba "Por tamanho" nasce SELECIONADA', abaSelecionada(m), 'tamanho');
+  check('o painel "Por tamanho" nasce VISÍVEL e o "Todos" ESCONDIDO',
+    [m.win.document.querySelector('[data-pe-aba-painel="tamanho"]').hidden, m.win.document.querySelector('[data-pe-aba-painel="todos"]').hidden], [false, true]);
+  check('campo do tamanho G já vem com o preço ATUAL (79.90)', m.win.document.querySelector('[data-pe-preco-i="0"] [data-pe-cheio]').value, '79.90');
+}
+{
+  const vars = VARS_IGUAIS_301(); vars[1].preco_promocional = 148;   // mesmo cheio, promocional diferente num tamanho
+  const m = await abrirModal({ confirmar: true, vars });
+  check('mesmo cheio mas PROMOCIONAL diferente: também abre em "Por tamanho"', abaSelecionada(m), 'tamanho');
+}
+{
+  const vars = VARS_IGUAIS_301().map((v) => ({ ...v, preco_cheio: null }));   // preço não lido (falha de rede na ficha)
+  const m = await abrirModal({ confirmar: true, vars });
+  check('preço NÃO lido em nenhum tamanho: abre em "Por tamanho" (a aba "Todos" nasceria vazia com "—")', abaSelecionada(m), 'tamanho');
+}
+console.log('10c. na aba padrão "Todos", digitar um valor e salvar pede a confirmação VERMELHA "Mudar N tamanhos"');
+{
+  const m = await abrirModal({ confirmar: true, vars: VARS_IGUAIS_301() });
+  m.win.document.getElementById('pe-todos-cheio').value = '188.00';   // SEM clicar na aba: é a padrão
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush();
+  const conf = m.confirmarChamadas[0] || {};
+  check('confirmação: "Mudar 3 tamanhos", marcada como perigo', [conf.continuar, conf.perigo], ['Mudar 3 tamanhos', true]);
 }
 console.log('11. aba "Todos os tamanhos": pré-preenche quando os tamanhos CONCORDAM; avisa (sem "—") quando DIVERGEM');
 {
@@ -455,16 +493,29 @@ console.log('\nMutação: tirar o "antes" do resumo de estoque — a confirmaç�
   check('mutação: SEM o "antes", a confirmação some (o teste real pegaria)', m.confirmarChamadas[0].texto.includes('Estoque G: 10 → 15 un'), false);
 }
 
-console.log('\nMutação (Plano 298): aba padrão volta a ser "todos" — o defeito do incidente de 24/09');
+const ABA_PADRAO_REAL = "  PE_ABA_PRECO = peAbaPadrao(vars);   // Plano 301: \"Todos\" se os preços batem, \"Por tamanho\" se diferem (ver a declaração)";
+console.log('\nMutação (Plano 301): sempre "Por tamanho" — reprova o 10a');
 {
-  const mutada = srcPe.replace(
-    "PE_ABA_PRECO = 'tamanho';   // Plano 298: abre em \"Por tamanho\" (era 'todos' — ver o comentário na declaração)",
-    "PE_ABA_PRECO = 'todos';   /* MUTAÇÃO: volta pro padrão que causou o incidente */"
-  );
-  assert.notEqual(mutada, srcPe, 'mutação: não consegui reverter PE_ABA_PRECO (o código mudou de forma?)');
+  const mutada = srcPe.replace(ABA_PADRAO_REAL, "  PE_ABA_PRECO = 'tamanho';   /* MUTAÇÃO: sempre Por tamanho (o padrão do 298) */");
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a linha do peAbaPadrao em abrirEdicaoProduto (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars: VARS_IGUAIS_301() });
+  check('mutação: com preços IGUAIS a aba abre em "tamanho" — o 10a (espera "todos") reprovaria', abaSelecionada(m), 'tamanho');
+}
+console.log('\nMutação (Plano 301): sempre "Todos os tamanhos" — reprova o 10b (volta o cenário do incidente)');
+{
+  const mutada = srcPe.replace(ABA_PADRAO_REAL, "  PE_ABA_PRECO = 'todos';   /* MUTAÇÃO: sempre Todos, mesmo com preços diferentes */");
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a linha do peAbaPadrao em abrirEdicaoProduto (o código mudou de forma?)');
   const m = await abrirModal({ confirmar: true, fonte: mutada });
-  check('mutação: SEM o fix, a aba "todos" volta a nascer selecionada (regressão do incidente)',
-    m.win.document.querySelector('[data-pe-preco-aba="todos"]').getAttribute('aria-selected'), 'true');
+  check('mutação: com preços DIFERENTES a aba abre em "todos", com o campo vazio — o 10b (espera "tamanho") reprovaria',
+    [abaSelecionada(m), m.win.document.getElementById('pe-todos-cheio').value], ['todos', '']);
+}
+console.log('\nMutação (Plano 301): sem exigir cheio lido — preço não lido abre em "Todos" vazio');
+{
+  const mutada = srcPe.replace("const iguais = cheios[0] !== null && cheios.every(", "const iguais = cheios.every(");
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a exigência de cheio lido em peAbaPadrao (o código mudou de forma?)');
+  const m = await abrirModal({ confirmar: true, fonte: mutada, vars: VARS_IGUAIS_301().map((v) => ({ ...v, preco_cheio: null })) });
+  check('mutação: sem a exigência, preço não lido abre em "todos" com o campo vazio — o 10b (3º caso) reprovaria',
+    [abaSelecionada(m), m.win.document.getElementById('pe-todos-cheio').value], ['todos', '']);
 }
 
 console.log('\nMutação (Plano 298): ignorar N>1 tamanhos — a confirmação para de gritar');
