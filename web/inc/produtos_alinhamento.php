@@ -16,10 +16,17 @@
    ARMADILHA (cuidado extra, achado na varredura de 25/09): ~960 linhas de VARIAÇÃO no
    catálogo local (clientes.sqlite.produtos) têm `pai_id` NULL — a listagem da LI não
    manda o campo `pai` pra elas. Uma linha `pai_id IS NULL` só é tratada como "produto
-   SEM variação" se, além de não ter nenhum filho declarado, o próprio SKU dela NÃO se
-   parecer com uma variação solta (sufixo de tamanho — "-p", "-g", "-xg" etc. — cuja
-   BASE existe como outro produto vivo no catálogo). Sem essa checagem, cada uma dessas
-   ~960 linhas viraria um "produto" fantasma na lista. */
+   SEM variação" se, além de não ter nenhum filho declarado, passar em DUAS travas:
+     1ª (nome) — produto_nome_parece_principal() (inc/util.php, MESMA regra do
+        $FILTRO_INDICE de api/produtos.php): reprova nome vazio/"(sem nome)"/"Tamanho:"/
+        "teste". Achado numa 2ª varredura contra produção (ainda 25/09): boa parte
+        dessas ~960 linhas tem nome LITERAL "(sem nome)" e um sufixo de SKU que a 2ª
+        trava (abaixo) não reconhece ("…-cinza-claro-xg", "…-tamanho-unico",
+        "E8CLCC63A-8" com base inexistente) — sem esta 1ª trava elas inflavam
+        ocultos.ativos.produtos de ~55 pra 963.
+     2ª (sufixo do sku) — _pa_parece_variacao_solta(), abaixo: reprova sku com sufixo de
+        tamanho ("-p", "-g", "-xg" etc.) cuja BASE existe como outro produto vivo.
+   Sem as duas, cada uma dessas linhas viraria um "produto" fantasma na lista. */
 declare(strict_types=1);
 
 function _pa_normaliza(string $s): string {
@@ -54,7 +61,7 @@ function produtos_alinhamento_resolver(PDO $app, PDO $cdb): array {
     $blingCodigos[_pa_normaliza((string) $r['codigo'])] = true;
   }
 
-  $liRows = $cdb->query("SELECT id, pai_id, sku, ativo FROM produtos WHERE removido = 0 AND sku IS NOT NULL AND trim(sku) <> ''")->fetchAll();
+  $liRows = $cdb->query("SELECT id, pai_id, sku, ativo, nome FROM produtos WHERE removido = 0 AND sku IS NOT NULL AND trim(sku) <> ''")->fetchAll();
 
   $skusVivos = [];    // sku (maiúsculo) -> true, toda linha VIVA (não removida) da LI
   $temFilhos = [];    // id do pai -> true, pra quem TEM pelo menos 1 filho declarado
@@ -94,9 +101,11 @@ function produtos_alinhamento_resolver(PDO $app, PDO $cdb): array {
       continue;
     }
     // pai_id NULL e sem filho nenhum: só vira "produto sem variação" (e só ela mesma é
-    // o tamanho) se NÃO parecer uma variação solta (a armadilha do topo do arquivo).
-    // Variação solta AINDA conta como tamanho alinhado (linha acima, $skusAlinhados) —
-    // só não abre grupo próprio nenhum.
+    // o tamanho) se passar nas DUAS travas do topo do arquivo — nome de produto
+    // principal E não parecer uma variação solta pelo sufixo do sku. Reprovada em
+    // qualquer uma delas, o sku AINDA conta como tamanho alinhado (linha acima,
+    // $skusAlinhados) — só não abre grupo próprio nenhum.
+    if (!produto_nome_parece_principal($r['nome'] ?? null)) continue;
     if (_pa_parece_variacao_solta($sku, $skusVivos)) continue;
     if (!isset($grupos[$id])) $grupos[$id] = ['ativo' => $ativoPorId[$id] ?? false, 'total' => 0, 'alinhados' => 0];
     $grupos[$id]['total']++;

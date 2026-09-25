@@ -98,6 +98,12 @@ clientes_db_upsert_webhook_produto($cdb, [
   // ocultos.inativos, NUNCA em ativos (pedido explícito do Planejador).
   $prodLi(['id' => 170, 'pai' => null, 'nome' => 'Camiseta 170 (ativa, só LI)', 'sku' => 'CAM-170']),
   $prodLi(['id' => 180, 'pai' => null, 'nome' => 'Camiseta 180 (INATIVA, só LI)', 'sku' => 'CAM-180', 'ativo' => false]),
+  // 2ª varredura de produção (conserto do Planejador): variação solta com nome LITERAL
+  // "(sem nome)" e sufixo de sku ESTRANHO que a heurística de sufixo NÃO reconhece
+  // ("-CLARO-XG" tem base "MJ39CWZ59-CINZA-CLARO", que não existe como outro produto) —
+  // só a trava do NOME pega esta. Bling tem o código (pra provar que "alinhado" não
+  // basta: mesmo batendo no Bling, "(sem nome)" nunca pode virar produto próprio).
+  $prodLi(['id' => 500, 'pai' => null, 'nome' => '(sem nome)', 'sku' => 'MJ39CWZ59-CINZA-CLARO-XG']),
   // A ARMADILHA: variação SOLTA, pai_id NULL (a LI não mandou `pai`), sku com sufixo de
   // tamanho ("-g") cuja BASE ("CAM-SOLTA") existe como outro produto vivo — nunca pode
   // virar "produto sem variação alinhado" nem entrar em `pais` com o PRÓPRIO id.
@@ -109,10 +115,22 @@ clientes_db_upsert_webhook_produto($cdb, [
 $insBling->execute([901, null, 'CAM-SOLTA-G', 'Camiseta Solta G (Bling)', 'camiseta solta g', 44.9, 2, 'A', 'V']);
 // a BASE (CAM-SOLTA) não tem par no Bling — não é ela que devia aparecer, é só o teste
 // de que a variação não vira produto por conta própria.
+// A linha "(sem nome)" TAMBÉM bate no Bling (pra provar que "alinhado" sozinho não basta).
+$insBling->execute([500, null, 'MJ39CWZ59-CINZA-CLARO-XG', 'Sem nome no Bling', 'sem nome', 29.9, 1, 'A', 'V']);
+
+echo "produto_nome_parece_principal() (inc/util.php) — mesma regra do \$FILTRO_INDICE de api/produtos.php\n";
+check('nome normal -> true', produto_nome_parece_principal('Camiseta Emaús'), true);
+check('vazio -> false', produto_nome_parece_principal(''), false);
+check('null -> false', produto_nome_parece_principal(null), false);
+check('"(sem nome)" -> false', produto_nome_parece_principal('(sem nome)'), false);
+check('"Tamanho: G" -> false', produto_nome_parece_principal('Tamanho: G'), false);
+check('"teste" sozinho -> false', produto_nome_parece_principal('teste'), false);
+check('"Produto Teste" (palavra inteira) -> false', produto_nome_parece_principal('Produto Teste'), false);
+check('"Testemunha do Evangelho" (não é a palavra "teste") -> true', produto_nome_parece_principal('Testemunha do Evangelho'), true);
 
 $r = produtos_alinhamento_resolver($app, $cdb);
 
-echo "produtos_alinhamento_resolver()\n";
+echo "\nprodutos_alinhamento_resolver()\n";
 check('ok', $r['ok'], true);
 check('CAM-100-P (tamanho alinhado) entra em skus', in_array('CAM-100-P', $r['skus'], true), true);
 check('CAM-100-M (só no Bling) NÃO entra em skus', in_array('CAM-100-M', $r['skus'], true), false);
@@ -130,6 +148,8 @@ check('ARMADILHA: a variação solta (901, pai_id NULL) NÃO vira "produto sem v
 check('mas o SKU dela (CAM-SOLTA-G) ainda entra em skus (ela está alinhada, só não vira produto)', in_array('CAM-SOLTA-G', $r['skus'], true), true);
 check('a base da variação solta (900, CAM-SOLTA, sem par no Bling) também NÃO entra em pais', in_array(900, $r['pais'], true), false);
 check('pai 200: código da RAIZ não bate, mas o do FILHO sim -> grupo alinhado mesmo assim', in_array(200, $r['pais'], true), true);
+check('conserto do Planejador: linha "(sem nome)" com sufixo estranho NÃO conta como produto, mesmo alinhada no Bling', in_array(500, $r['pais'], true), false);
+check('mas o sku dela ainda entra em skus (está alinhada — só não vira produto)', in_array('MJ39CWZ59-CINZA-CLARO-XG', $r['skus'], true), true);
 
 echo "\nocultos: 'tamanhos' NUNCA conta raiz nem variação solta; separado por ativo do GRUPO (conserto do Planejador, 25/09)\n";
 // Grupos ocultos (alinhados=0) entre os ATIVOS: 900 (CAM-SOLTA, sem par no Bling) e 170
@@ -233,6 +253,31 @@ if (substr_count($incSrc, $alvo3) !== 1) {
     $saida3 = trim((string) shell_exec('php ' . escapeshellarg($script3) . ' 2>&1'));
     check('MUTAÇÃO 3 CONFIRMADA: contando a raiz, ocultos.ativos.tamanhos infla de 3 pra 4', $saida3, '4');
   }
+}
+
+/* MUTAÇÃO REAL #4 (pedido do Planejador, 25/09, 2ª correção) — tirar o critério de nome
+   (produto_nome_parece_principal) reprova a linha "(sem nome)" com sufixo estranho: ela
+   voltaria a virar "produto sem variação" (id 500 apareceria em pais). */
+echo "\nMutação real 4 (conserto do Planejador): tirar o critério de nome deixa \"(sem nome)\" virar produto\n";
+$alvo4 = "if (!produto_nome_parece_principal(\$r['nome'] ?? null)) continue;\n    if (_pa_parece_variacao_solta(\$sku, \$skusVivos)) continue;";
+if (substr_count($incSrc, $alvo4) !== 1) {
+  echo "  FALHA  mutação 4: não achei o critério de nome pra tirar (mudou de forma?)\n";
+  $falhas++;
+} else {
+  $mutado4 = str_replace($alvo4, "/* MUTAÇÃO: sem o critério de nome */\n    if (_pa_parece_variacao_solta(\$sku, \$skusVivos)) continue;", $incSrc);
+  $dirM4 = "$w/mutante4"; @mkdir($dirM4, 0700, true);
+  file_put_contents("$dirM4/produtos_alinhamento.php", $mutado4);
+  $script4 = "$dirM4/rodar.php";
+  file_put_contents($script4, '<?php
+    putenv(' . var_export('PAINEL_CONFIG=' . "$w/painel-config.php", true) . ');
+    require ' . var_export(__DIR__ . '/../web/inc/bootstrap.php', true) . ';
+    require ' . var_export(__DIR__ . '/../web/inc/clientes_db.php', true) . ';
+    require ' . var_export("$dirM4/produtos_alinhamento.php", true) . ';
+    $r = produtos_alinhamento_resolver(db(), clientes_db());
+    echo json_encode(in_array(500, $r["pais"], true));
+  ');
+  $saida4 = trim((string) shell_exec('php ' . escapeshellarg($script4) . ' 2>&1'));
+  check('MUTAÇÃO 4 CONFIRMADA: sem o critério de nome, "(sem nome)" vira produto (id 500 vaza em pais)', $saida4, 'true');
 }
 
 exec('rm -rf ' . escapeshellarg($w));
