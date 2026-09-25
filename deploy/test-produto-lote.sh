@@ -147,6 +147,12 @@ if ($m === 'GET' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
 if ($m === 'PATCH' && preg_match('#^/produtos/(\d+)$#', $path, $x)) {
   $id = (int) $x[1];
   $body = json_decode(file_get_contents('php://input'), true) ?: [];
+  // Plano 303 — PATCH SÓ de estrutura (sem 'preco'): troca de tipoEstoque da estampa
+  // (estoque próprio, mesma regra de test-produto-acoes.sh).
+  if (!array_key_exists('preco', $body) && array_key_exists('estrutura', $body)) {
+    file_put_contents("$w/bling/patch-estrutura-$id.json", json_encode($body));
+    out(['data' => ['id' => $id, 'estrutura' => $body['estrutura']]], 200);
+  }
   if (array_keys($body) !== ['preco']) out(['error' => ['description' => "formato errado: só 'preco'"]], 400);
   file_put_contents("$w/bling/patch-base-$id.json", json_encode($body));
   out(['data' => ['id' => $id, 'preco' => $body['preco']]], 200);
@@ -214,18 +220,18 @@ check 'o preço 605 (item seguinte) AINDA foi tentado e gravou' "$(jv "$J" "[i f
 check 'o estoque de CAM-T605 (item depois do preço que falhou) AINDA gravou' "$([ -f "$W/bling/post-estoques-605.json" ] && echo sim || echo nao)" sim
 check 'o nome (item ANTES na ordem) também gravou' "$([ -f "$W/li/put-produto-501.json" ] && echo sim || echo nao)" sim
 
-echo "-- lote: estoque de variação com COMPOSIÇÃO (item d) — o servidor RECUSA esse item, os OUTROS continuam"
-rm -f "$W/bling/post-estoques-601.json" "$W/li/put-produto-501.json"
+echo "-- lote: estoque de estampa de COMPOSIÇÃO (Plano 303) — ganha estoque PRÓPRIO junto com os outros itens"
+rm -f "$W/bling/post-estoques-601.json" "$W/bling/post-estoques-608.json" "$W/bling/patch-estrutura-608.json" "$W/li/put-produto-501.json"
 LOTE_COMPOSICAO='{"action":"lote","produto_id_pai":501,"mudancas":{
   "nome":"Camiseta com Item de Composição",
   "estoques":[{"sku":"CAM-T608-COMP","balanco":40},{"sku":"CAM-T601","balanco":11}],
-  "motivo":"tentativa indevida"
+  "motivo":"edicao pelo lote"
 },"csrf":"csrf297"}'
-check 'lote com item de composição -> AINDA 200 (item independente, não é erro de requisição)' "$(post "$LOTE_COMPOSICAO")" 200
-check 'ok:false (o item da composição falhou)' "$(jv "$J" "d['ok']")" False
-check 'o item CAM-T608-COMP falhou' "$(jv "$J" "[i for i in d['itens'] if i.get('alvo')=='CAM-T608-COMP'][0]['ok']")" False
-check 'a mensagem cita a camiseta lisa componente' "$(jv "$J" "'Camiseta Lisa Branca PP' in [i for i in d['itens'] if i.get('alvo')=='CAM-T608-COMP'][0]['erro']")" True
-check 'NADA foi ao Bling pra esse SKU' "$([ -f "$W/bling/post-estoques-608.json" ] && echo sim || echo nao)" nao
+check 'lote com item de composição -> 200' "$(post "$LOTE_COMPOSICAO")" 200
+check 'ok:true (Plano 303 — composição não bloqueia mais, todos os itens gravam)' "$(jv "$J" "d['ok']")" True
+check 'o item CAM-T608-COMP gravou' "$(jv "$J" "[i for i in d['itens'] if i.get('alvo')=='CAM-T608-COMP'][0]['ok']")" True
+check 'PATCH de estrutura aconteceu (troca pra estoque próprio)' "$([ -f "$W/bling/patch-estrutura-608.json" ] && echo sim || echo nao)" sim
+check 'o balanço da estampa chegou no Bling, com o valor digitado (40)' "$(jv "$W/bling/post-estoques-608.json" "d['quantidade']")" 40
 check 'o OUTRO estoque do mesmo lote (CAM-T601) gravou normalmente' "$([ -f "$W/bling/post-estoques-601.json" ] && echo sim || echo nao)" sim
 check 'o nome (item independente) também gravou' "$([ -f "$W/li/put-produto-501.json" ] && echo sim || echo nao)" sim
 

@@ -58,11 +58,14 @@ if ($acao === 'nome') {
   if ($sku === '') json_out(['ok' => false, 'message' => 'Informe o SKU da variação.', 'campo' => 'sku'], 400);
   $v = produto_validar_estoque($b);
   if ($v['erro']) json_out(['ok' => false, 'message' => $v['erro'], 'campo' => $v['campo']], 400);
-  $bloqueio = produto_estoque_bloqueado_por_composicao($pdo, $sku);
-  if ($bloqueio) json_out(['ok' => false, 'message' => $bloqueio], 400);
   $idBling = produto_bling_id_por_sku($pdo, $sku);
   if ($idBling <= 0) json_out(['ok' => false, 'message' => 'SKU não encontrado no Bling.'], 404);
-  $r = produto_bling_ajustar_estoque($pdo, $idBling, $v['valores']['balanco'], $v['valores']['motivo'], $email, $dryRun);
+  // Plano 303 — estampa de composição (formato 'E') ganha estoque PRÓPRIO na 1ª
+  // edição (troca de estrutura + balanço, tudo-ou-nada); formato 'S' segue direto,
+  // como sempre (nunca teve bloqueio nenhum).
+  $r = produto_bling_formato_por_sku($pdo, $sku) === 'E'
+    ? produto_estampa_estoque_proprio($pdo, $idBling, $sku, $v['valores']['balanco'], $v['valores']['motivo'], $email, $dryRun)
+    : produto_bling_ajustar_estoque($pdo, $idBling, $v['valores']['balanco'], $v['valores']['motivo'], $email, $dryRun);
 } elseif ($acao === 'imagem_add') {
   $liId = produto_id_valido($b['produto_id'] ?? null);
   if (!$liId) json_out(['ok' => false, 'message' => 'produto_id inválido.'], 400);

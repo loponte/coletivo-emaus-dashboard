@@ -1,16 +1,18 @@
 <?php
-/* api/produto_estoque_origem.php — Plano 298 (item d): formato Bling + componente
-   (a camiseta LISA) por SKU, pra travar o campo de estoque na ficha de edição quando
-   a variação é COMPOSIÇÃO (formato 'E' — 1.043 das 1.722, inclusive a FREEDOM do
-   incidente de 24/09): o estoque virtual dela É o do componente, editar aqui seria
-   mentira. SOMENTE LEITURA — nenhuma escrita no Bling. Mesmo portão da edição de
-   produto (não o papel genérico 'loja'): esta informação só importa pra quem vê o
-   modal "Editar produto".
+/* api/produto_estoque_origem.php — Plano 298 (item d) + Plano 303: formato Bling,
+   componente (a camiseta LISA) e tipoEstoque por SKU. Até o Plano 298 esta informação
+   travava o campo de estoque de uma variação COMPOSIÇÃO (formato 'E'); o Plano 303
+   (decisão do Loponte, 25/09) removeu o bloqueio — a estampa edita normal e ganha
+   estoque PRÓPRIO na 1ª troca (produto_estampa_estoque_proprio(), inc/produto_acoes.php).
+   O `tipo_estoque` ('V' puxa da lisa, 'F' já é próprio) é o que o FRONT usa pra saber
+   se é a 1ª vez — só nesse caso mostra a confirmação "passa a ter estoque próprio".
+   SOMENTE LEITURA — nenhuma escrita no Bling. Mesmo portão da edição de produto (não
+   o papel genérico 'loja'): esta informação só importa pra quem vê o modal "Editar
+   produto".
 
    GET ?codigos=SKU1,SKU2,... -> {ok:true, origem:{"SKU1":{formato,componente:{id,
-   codigo,nome}}|null, ...}} — null = formato SIMPLES ('S') ou SKU não encontrado
-   (produto_estoque_bloqueado_por_composicao() trata os dois como "pode editar", o
-   404 de sempre fica por conta da ação de estoque). Até 100 códigos por chamada. */
+   codigo,nome},tipo_estoque:'V'|'F'|null}|null, ...}} — null = formato SIMPLES ('S')
+   ou SKU não encontrado. Até 100 códigos por chamada. */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/produto_acoes.php';
 header('Content-Type: application/json; charset=utf-8');
