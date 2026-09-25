@@ -173,6 +173,25 @@ function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40, ?
   $codigosPorRaiz = [];
   foreach ($stVarCodigos->fetchAll() as $r) $codigosPorRaiz[(int) $r['id_pai']][] = (string) $r['codigo'];
 
+  /* Plano 302 (pedido do Loponte, 25/09) — "só quero o que está sincronizado nos dois
+     lados": a raiz só entra se pelo menos 1 código dela existir vivo (não removido) na
+     LI, e `codigos_variacoes` passa a trazer só os alinhados (mesma comparação sem
+     caixa da regra de alinhamento — ver inc/produtos_alinhamento.php). SEM `$cdb`
+     (clientes.sqlite ainda não publicado, ou tabela ausente) NENHUMA raiz é excluída
+     aqui — falta de dado nunca vira "esconder", só a confirmação de que não existe. */
+  $liSkus = null;
+  if ($cdb) {
+    try {
+      $tem = $cdb->query("SELECT name FROM sqlite_master WHERE type='table' AND name='produtos'")->fetch();
+      if ($tem) {
+        $liSkus = [];
+        foreach ($cdb->query("SELECT sku FROM produtos WHERE removido = 0 AND sku IS NOT NULL AND trim(sku) <> ''") as $r) {
+          $liSkus[strtoupper(trim((string) $r['sku']))] = true;
+        }
+      }
+    } catch (Throwable $e) { $liSkus = null; }
+  }
+
   $out = []; $vistos = [];
   foreach ($achados as $a) {
     $raizId = (int) ($a['id_pai'] ?: $a['id']);
@@ -180,6 +199,12 @@ function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40, ?
     $vistos[$raizId] = true;
     $raiz = $raizPorId[$raizId] ?? $a;
     $var = $variacoesPorRaiz[$raizId] ?? null;
+    // produto SIMPLES (sem filho) -> o próprio código, único item da "faixa".
+    $codigosBrutos = $codigosPorRaiz[$raizId] ?? [(string) ($raiz['codigo'] ?? '')];
+    $codigosAlinhados = $liSkus === null
+      ? $codigosBrutos
+      : array_values(array_filter($codigosBrutos, fn($c) => isset($liSkus[strtoupper(trim($c))])));
+    if ($liSkus !== null && !$codigosAlinhados) continue;   // nenhum código dela existe na LI
     $out[] = [
       'id' => $raizId,
       'sku' => (string) ($raiz['codigo'] ?? ''),
@@ -189,8 +214,7 @@ function bling_produtos_buscar_agrupado(PDO $pdo, string $q, int $limite = 40, ?
       'imagem' => bling_link_assinado_valido(!empty($raiz['imagem']) ? $raiz['imagem'] : null),
       'estoque_virtual_total' => $var ? $var['soma'] : (float) ($raiz['estoque'] ?? $a['estoque'] ?? 0),
       'variacoes' => $var ? $var['n'] : 0,
-      // produto SIMPLES (sem filho) -> o próprio código, único item da "faixa".
-      'codigos_variacoes' => $codigosPorRaiz[$raizId] ?? [(string) ($raiz['codigo'] ?? '')],
+      'codigos_variacoes' => $codigosAlinhados,
     ];
     if (count($out) >= $limite) break;
   }

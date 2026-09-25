@@ -66,7 +66,9 @@ $ATIVO = empty($_GET['incluir_inativo']) ? ' AND ativo = 1' : '';
        do sufixo do sku, que é o mesmo critério do collector (`_is_variacao`).
      · nome vazio / "(sem nome)" / "Tamanho:" / "teste" → lixo de cadastro (Plano 032/051).
        `\bteste\b` do collector vira LIKE com espaço nas bordas — o LIKE do SQLite não faz
-       borda de palavra, e sem os espaços "Camiseta" casaria com "teste". */
+       borda de palavra, e sem os espaços "Camiseta" casaria com "teste".
+       MESMA regra em PHP: produto_nome_parece_principal() (inc/util.php, Plano 302) —
+       se mudar uma cópia, mude a outra. */
 $FILTRO_INDICE = "
   AND pai_id IS NULL
   AND nome IS NOT NULL AND trim(nome) <> ''

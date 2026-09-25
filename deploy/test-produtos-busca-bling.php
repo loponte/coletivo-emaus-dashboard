@@ -114,12 +114,32 @@ clientes_db_upsert_webhook_produto($cdb, [
   ['id' => 900, 'pai' => null, 'nome' => 'Camiseta Emaús (LI)', 'sku' => 'CAM-EMAUS',
    'ativo' => true, 'removido' => false, 'imagem' => 'https://cdn.awsli.com.br/foto-li.png',
    'data_modificacao' => '2026-01-01T00:00:00.000Z'],
+  // Plano 302 — pelo menos 1 tamanho vivo na LI, senão a raiz some do resultado (a
+  // regra nova de alinhamento) e este teste (que é sobre imagem_li, não alinhamento)
+  // ficaria sem nada pra checar.
+  ['id' => 901, 'pai' => 900, 'nome' => 'Camiseta Emaús (LI) G', 'sku' => 'CAM-EMAUS-G',
+   'ativo' => true, 'removido' => false, 'data_modificacao' => '2026-01-01T00:00:00.000Z'],
 ]);
 $r4 = bling_produtos_buscar_agrupado($pdo, 'camiseta emaus', 40, $cdb);
 check('imagem_li achada pelo sku do pai (CAM-EMAUS bate nos dois bancos)', $r4[0]['imagem_li'], 'https://cdn.awsli.com.br/foto-li.png');
 check('sem $cdb -> imagem_li null (não derruba a busca)', bling_produtos_buscar_agrupado($pdo, 'camiseta emaus')[0]['imagem_li'], null);
 $semTabela = new PDO('sqlite::memory:');
 check('$cdb sem a tabela produtos -> imagem_li null, não lança', bling_produtos_buscar_agrupado($pdo, 'camiseta emaus', 40, $semTabela)[0]['imagem_li'], null);
+
+echo "\nPlano 302 (pedido do Loponte) — a busca some com quem não existe na LI; codigos_variacoes só os alinhados\n";
+check('codigos_variacoes com $cdb: só CAM-EMAUS-G (P e M não existem na LI, ficam de fora)',
+  $r4[0]['codigos_variacoes'], ['CAM-EMAUS-G']);
+check('SEM $cdb, codigos_variacoes vem inteiro (P, M e G) — sem dado não filtra',
+  bling_produtos_buscar_agrupado($pdo, 'camiseta emaus')[0]['codigos_variacoes'], ['CAM-EMAUS-G', 'CAM-EMAUS-M', 'CAM-EMAUS-P']);
+check('produto SIMPLES (Boné) sem nenhum código na LI -> some da busca com $cdb',
+  bling_produtos_buscar_agrupado($pdo, 'bone', 40, $cdb), []);
+check('o mesmo Boné, SEM $cdb, continua aparecendo (sem dado não filtra)',
+  count(bling_produtos_buscar_agrupado($pdo, 'bone')), 1);
+$ins->execute([40, null, 'SO-BLING', 'Só existe no Bling', 'so existe no bling', 59.9, 4, 'A', '', '']);
+check('produto que só existe no Bling (nenhum código na LI) some da busca com $cdb',
+  bling_produtos_buscar_agrupado($pdo, 'so existe no bling', 40, $cdb), []);
+check('o mesmo produto, SEM $cdb, continua aparecendo (é o comportamento de ANTES do 302)',
+  count(bling_produtos_buscar_agrupado($pdo, 'so existe no bling')), 1);
 
 echo "\nbling_produto_imagem_fresca() (Plano 299, item d) — sob demanda, cache <= 25 min\n";
 $chamadas = 0;
@@ -186,12 +206,12 @@ if (substr_count($syncSrc, $alvoExp) !== 1) {
 }
 
 echo "\nMutação real (Plano 300): tirar o fallback de codigos_variacoes deixa produto SIMPLES sem nenhum código\n";
-$alvoCod = "'codigos_variacoes' => \$codigosPorRaiz[\$raizId] ?? [(string) (\$raiz['codigo'] ?? '')],";
+$alvoCod = "\$codigosBrutos = \$codigosPorRaiz[\$raizId] ?? [(string) (\$raiz['codigo'] ?? '')];";
 if (substr_count($syncSrc, $alvoCod) !== 1) {
   echo "  FALHA  mutação: não achei o fallback de codigos_variacoes pra tirar (mudou de forma?)\n";
   $falhas++;
 } else {
-  $syncMutadoCod = str_replace($alvoCod, "'codigos_variacoes' => \$codigosPorRaiz[\$raizId] ?? [],   /* MUTAÇÃO: sem fallback */", $syncSrc);
+  $syncMutadoCod = str_replace($alvoCod, "\$codigosBrutos = \$codigosPorRaiz[\$raizId] ?? [];   /* MUTAÇÃO: sem fallback */", $syncSrc);
   $dirMutante3 = "$w/mutante3"; @mkdir($dirMutante3, 0700, true);
   file_put_contents("$dirMutante3/bling_produtos_sync.php", $syncMutadoCod);
   $scriptMutante3 = "$dirMutante3/rodar.php";
@@ -203,6 +223,27 @@ if (substr_count($syncSrc, $alvoCod) !== 1) {
   ');
   $saida3 = trim((string) shell_exec('php ' . escapeshellarg($scriptMutante3) . ' 2>&1'));
   check('MUTAÇÃO CONFIRMADA: sem o fallback, produto SIMPLES (Boné) fica com codigos_variacoes VAZIO', $saida3, '[]');
+}
+
+echo "\nMutação real (Plano 302): tirar a exclusão por alinhamento deixa vazar quem só existe no Bling\n";
+$alvoAlin = 'if ($liSkus !== null && !$codigosAlinhados) continue;   // nenhum código dela existe na LI';
+if (substr_count($syncSrc, $alvoAlin) !== 1) {
+  echo "  FALHA  mutação: não achei a exclusão por alinhamento pra tirar (mudou de forma?)\n";
+  $falhas++;
+} else {
+  $syncMutadoAlin = str_replace($alvoAlin, '/* MUTAÇÃO: nunca exclui por alinhamento */', $syncSrc);
+  $dirMutante4 = "$w/mutante4"; @mkdir($dirMutante4, 0700, true);
+  file_put_contents("$dirMutante4/bling_produtos_sync.php", $syncMutadoAlin);
+  $scriptMutante4 = "$dirMutante4/rodar.php";
+  file_put_contents($scriptMutante4, '<?php
+    putenv(' . var_export('PAINEL_CONFIG=' . "$w/painel-config.php", true) . ');
+    require ' . var_export(__DIR__ . '/../web/inc/bootstrap.php', true) . ';
+    require ' . var_export("$dirMutante4/bling_produtos_sync.php", true) . ';
+    require ' . var_export(__DIR__ . '/../web/inc/clientes_db.php', true) . ';
+    echo json_encode(count(bling_produtos_buscar_agrupado(db(), "so existe no bling", 40, clientes_db())));
+  ');
+  $saida4 = trim((string) shell_exec('php ' . escapeshellarg($scriptMutante4) . ' 2>&1'));
+  check('MUTAÇÃO CONFIRMADA: sem a exclusão, quem só existe no Bling volta a aparecer', $saida4, '1');
 }
 
 exec('rm -rf ' . escapeshellarg($w));

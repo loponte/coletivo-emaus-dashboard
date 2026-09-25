@@ -2613,7 +2613,7 @@ function renderProdutos() {
            o do Bling (blingCatalogoIdade, já existia). -->
       <p class="text-[11px] text-slate-500">Estoque ao vivo do Bling: físico e virtual por tamanho — a Loja Integrada recebe o virtual automaticamente. Sem busca: principais ao vivo da Loja Integrada (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca no catálogo do Bling. ${window.__EDICAO_PRODUTO ? 'Clique no produto para ver estoque e preço por tamanho; para mudar nome, preço, estoque ou fotos, abra o produto e clique em <b>Editar produto</b>.' : 'Clique no produto para ver estoque e preço por tamanho. Para alterar produto, use o painel do Bling.'}</p>
     </div>
-    <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><p id="prod-preco-frescor" class="text-[11px] text-slate-500 px-2 pb-2 empty:hidden"></p><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
+    <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><p id="prod-alinh-aviso" class="text-[11px] text-slate-500 px-2 pb-2 empty:hidden" role="status"></p><p id="prod-preco-frescor" class="text-[11px] text-slate-500 px-2 pb-2 empty:hidden"></p><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
     ${/* Plano 228: "Carregar mais" virou paginação numerada + itens por página, a pedido
           do operador ("fica melhor para visualização"). O seletor 20/50/100 é o mesmo
           componente que app-loja.js já usa em Pedidos e Clientes. */ ''}
@@ -2632,6 +2632,7 @@ function renderProdutos() {
     // filtro é do CATÁLOGO — sai do modo busca (senão carregarProdutos() descartaria a
     // própria resposta por achar que uma busca ainda está ativa).
     $('prod-busca').value = ''; PROD_MODO_BLING = false;
+    mostrarAvisoAlinhamento();   // Plano 302: ocultos da aba escolhida
     carregarProdutos(true);
   }));
   $('prod-recarregar').addEventListener('click', () => { $('prod-busca').value = ''; PROD_MODO_BLING = false; carregarProdutos(true); });
@@ -2660,6 +2661,7 @@ function renderProdutos() {
     buscarBlingEspelho(q);
   });
   atualizarSeloBling();   // frescor do espelho, independente de o operador já ter buscado
+  carregarAlinhamento();   // Plano 302: uma vez por carregamento, em paralelo com a 1ª carga da LI
   carregarProdutos(true);
 }
 
@@ -2820,6 +2822,8 @@ async function toggleProdutoBling(node, row) {
       vars = [{ ...pai, _qtd: e ? qtdDe(e) : null }];
     }
     if (vars.length) {
+      vars = filtrarVarsAlinhadas(vars);   // Plano 302: só o tamanho alinhado na ficha e no modal
+      if (!vars.length) { det.innerHTML = PROD_SEM_TAMANHO_ALINHADO; return; }
       const [estoqueBling, precosFicha] = await Promise.all([estoqueBlingDe(vars.map((o) => o.sku).filter(Boolean)), carregarPrecosFicha(vars)]);
       // Plano 296 (T2) — mesmo botão "Editar produto" de toggleProdutoParent; o "pai" aqui
       // vem de produtoPorSku (id, não produto_id) — normaliza pro shape que o modal espera.
@@ -2831,6 +2835,10 @@ async function toggleProdutoBling(node, row) {
     }
   }
 
+  /* Plano 302: a busca já não devolve produto "só no Bling" (bling_produtos_buscar_agrupado
+     filtra no servidor), então este ramo deixou de ser o caminho normal. Fica como rede de
+     segurança: se produtoPorSku falhar (LI fora do ar) a ficha ainda mostra o estoque do Bling,
+     em vez de "Produto não encontrado". */
   const j = await fetch('api/produtos_busca_bling.php?pai=' + encodeURIComponent(row.id), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
   const variacoes = (j && j.ok && j.variacoes) || [];
   // Plano 299 (d): só no Bling — o ramo ?pai= traz o link FRESCO; a miniatura da linha usa ele
@@ -2848,10 +2856,106 @@ async function toggleProdutoBling(node, row) {
   carregarCorrelacaoProduto(row.nome, det.querySelector('.prod-correl'));
 }
 
+/* === Plano 302: só o alinhado entre LI e Bling === (deploy/test-produtos-alinhamento-dom.mjs extrai este bloco)
+   Pedido do Loponte (25/09): a página Produtos mostra só o que existe NOS DOIS lados.
+   api/produtos_alinhamento.php (lê os dois espelhos locais) -> {ok, skus:[MAIÚSCULAS],
+   pais:[ids LI], ocultos, atualizado_em}. Uma chamada por carregamento da página, em
+   paralelo com a primeira carga da LI. Regras do front:
+     · a linha (pai) fora de `pais` sai ANTES de paginar (em carregarProdutos), senão a
+       página nasceria menor do que promete;
+     · na ficha e no modal só entram os tamanhos cujo SKU (sem caixa) está em `skus`;
+     · falha do endpoint = NÃO filtra nada, e o aviso diz isso — nunca esconder tudo. */
+let PROD_ALINH = null;           // null = ainda não respondeu; {ok:false} = falhou; {ok:true, pais:Set, skus:Set, ...}
+let PROD_ALINH_P = null;         // a promessa da chamada, pra carregarProdutos esperar sem chamar de novo
+const PROD_SEM_TAMANHO_ALINHADO = '<p class="text-xs text-slate-500 py-2">Nenhum tamanho deste produto bate entre Loja Integrada e Bling agora.</p>';
+function carregarAlinhamento() {
+  PROD_ALINH = null;
+  PROD_ALINH_P = fetch('api/produtos_alinhamento.php', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((j) => {
+      PROD_ALINH = j && j.ok && Array.isArray(j.pais) && Array.isArray(j.skus)
+        ? { ok: true, pais: new Set(j.pais.map(String)), skus: new Set(j.skus.map((x) => String(x).toUpperCase())), ocultos: j.ocultos || null, atualizado_em: j.atualizado_em || null }
+        : { ok: false };
+      mostrarAvisoAlinhamento();
+      return PROD_ALINH;
+    });
+  return PROD_ALINH_P;
+}
+// linhas da listagem da LI: fica só o pai que tem >= 1 tamanho alinhado (sem alinhamento: todas)
+function filtrarPaisAlinhados(rows) {
+  if (!PROD_ALINH || !PROD_ALINH.ok) return rows;
+  return rows.filter((r) => PROD_ALINH.pais.has(String(r.produto_id)));
+}
+// tamanhos da ficha/modal: só SKU alinhado, comparado sem caixa (sem alinhamento: todos)
+function filtrarVarsAlinhadas(vars) {
+  if (!PROD_ALINH || !PROD_ALINH.ok) return vars;
+  return vars.filter((v) => v.sku && PROD_ALINH.skus.has(String(v.sku).toUpperCase()));
+}
+/* Aviso de quantos ficaram de fora, pela aba. Formato novo {ativos:{produtos,tamanhos},
+   inativos:{...}}: Ativos e Inativos dizem produtos + tamanhos da própria aba; Todos diz só
+   os PRODUTOS, separando ativos de inativos — revisão do Planejador com dado real: a soma
+   ("2.895 produtos e 10.248 tamanhos") era quase toda rascunho/produto antigo INATIVO da LI
+   e assustava. Formato antigo {produtos, tamanhos}: o mesmo número em qualquer aba. */
+const prodAlinhPlural = (n, um, varios) => `${nf(n)} ${n === 1 ? um : varios}`;
+function avisoAlinhamentoTexto(alinh, filtro) {
+  if (!alinh) return '';
+  if (!alinh.ok) return 'Não consegui conferir o alinhamento entre Loja Integrada e Bling agora — mostrando tudo.';
+  const oc = alinh.ocultos;
+  if (!oc) return '';
+  const fim = (total) => ` ${total === 1 ? 'oculto' : 'ocultos'} por não baterem entre Loja Integrada e Bling.`;
+  const num = (x) => Number(x || 0);
+  const novo = !!(oc.ativos || oc.inativos);
+  if (novo && filtro !== 'ativos' && filtro !== 'inativos') {
+    const a = num(oc.ativos && oc.ativos.produtos), i = num(oc.inativos && oc.inativos.produtos);
+    if (!a && !i) return '';
+    const partes = a && i ? `${prodAlinhPlural(a, 'produto ativo', 'produtos ativos')} e ${prodAlinhPlural(i, 'inativo', 'inativos')}`
+      : a ? prodAlinhPlural(a, 'produto ativo', 'produtos ativos') : prodAlinhPlural(i, 'produto inativo', 'produtos inativos');
+    return partes + fim(a + i);
+  }
+  const o = novo ? (filtro === 'ativos' ? oc.ativos : oc.inativos) || {} : oc;
+  const p = num(o.produtos), t = num(o.tamanhos);
+  if (!p && !t) return '';
+  const partes = [p ? prodAlinhPlural(p, 'produto', 'produtos') : '', t ? prodAlinhPlural(t, 'tamanho', 'tamanhos') : ''].filter(Boolean).join(' e ');
+  return partes + fim(p + t);
+}
+function mostrarAvisoAlinhamento() {
+  const el = $('prod-alinh-aviso'); if (!el) return;
+  el.textContent = avisoAlinhamentoTexto(PROD_ALINH, PROD_FILTRO);
+  const falhou = !!(PROD_ALINH && !PROD_ALINH.ok);   // a falha em âmbar (troca a cor, não soma — senão o cinza vence)
+  el.classList.toggle('text-brand-amber', falhou); el.classList.toggle('text-slate-500', !falhou);
+}
+/* === fim alinhamento === */
+
 /* Plano 228 — true enquanto a API ainda tem produto para dar.
    Sem meta.total_count: heurística — última página cheia sugere que há mais (plano 051). */
 function produtosTemMais() {
   return PROD_TOTAL != null ? PROD_OFFSET < PROD_TOTAL : PROD_ULTIMO_CHEIO;
+}
+
+/* um bloco de 80 da LI (principais, já filtrados pelo alinhamento) acrescentado a PROD_ROWS.
+   `seqDoLaco` (só nos blocos extras da 1ª página): se outra carga começou enquanto este
+   bloco voava, a resposta é descartada inteira — senão entraria no PROD_ROWS/PROD_OFFSET
+   da carga NOVA (outra aba, outro offset). */
+async function carregarBlocoProdutos(reset, seqDoLaco) {
+  const limit = 80;
+  let path = `produto/?limit=${limit}&offset=${PROD_OFFSET}`;
+  if (PROD_FILTRO === 'ativos') path += '&ativo=true';
+  if (PROD_FILTRO === 'inativos') path += '&ativo=false';
+  const j = await lojaProxy(path);
+  if (PROD_ALINH_P) await PROD_ALINH_P;
+  if (seqDoLaco != null && seqDoLaco !== PROD_CARGA_SEQ) return 0;
+  const objs = (j && j.data && j.data.objects) || [];
+  const meta = j && j.data && j.data.meta;
+  if (meta && typeof meta.total_count === 'number') PROD_TOTAL = meta.total_count;
+  PROD_OFFSET += objs.length;
+  PROD_ULTIMO_CHEIO = objs.length === limit;
+  // só produtos principais: normal + pai (atributo). Esconde filhos (atributo_opcao) e removidos (lixeira).
+  const principais = objs.filter((o) => o.tipo !== 'atributo_opcao' && !o.removido)
+    .map((o) => ({ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }));
+  // Plano 302: só o pai alinhado LI×Bling (esperado acima) — ANTES de paginar
+  const novos = filtrarPaisAlinhados(principais);
+  PROD_ROWS = reset ? novos : PROD_ROWS.concat(novos);
+  return objs.length;
 }
 
 // carrega principais ao vivo, paginando por offset. reset=true zera e busca a 1ª página.
@@ -2859,20 +2963,15 @@ async function carregarProdutos(reset) {
   const seq = ++PROD_CARGA_SEQ;
   if (reset) { PROD_ROWS = []; PROD_OFFSET = 0; PROD_TOTAL = null; PROD_PAGE = 1; PROD_ULTIMO_CHEIO = true; }
   if (reset && !PROD_MODO_BLING) $('prod-list').innerHTML = '<p class="text-sm text-slate-500 p-3">Carregando…</p>';
-  const limit = 80;
-  let path = `produto/?limit=${limit}&offset=${PROD_OFFSET}`;
-  if (PROD_FILTRO === 'ativos') path += '&ativo=true';
-  if (PROD_FILTRO === 'inativos') path += '&ativo=false';
-  const j = await lojaProxy(path);
-  const objs = (j && j.data && j.data.objects) || [];
-  const meta = j && j.data && j.data.meta;
-  if (meta && typeof meta.total_count === 'number') PROD_TOTAL = meta.total_count;
-  PROD_OFFSET += objs.length;
-  PROD_ULTIMO_CHEIO = objs.length === limit;
-  // só produtos principais: normal + pai (atributo). Esconde filhos (atributo_opcao) e removidos (lixeira).
-  const novos = objs.filter((o) => o.tipo !== 'atributo_opcao' && !o.removido)
-    .map((o) => ({ produto_id: String(o.id), nome: prodNome(o), sku: o.sku || '', ativo: !!o.ativo, comVariacao: o.tipo === 'atributo', filhos: o.filhos || [] }));
-  PROD_ROWS = reset ? novos : PROD_ROWS.concat(novos);
+  await carregarBlocoProdutos(reset);
+  /* Plano 302 (revisão do Planejador, dado real): com o filtro do alinhamento, o 1º bloco
+     de 80 da LI virava 13 linhas e a 1ª página nascia "1–13 de 13+". Na carga inicial,
+     busca mais blocos ANTES de desenhar até a página encher — mesma trava dupla do
+     garantirProdutosAte (LI esgotada / bloco vazio / 40 voltas), sem desenhar no meio e
+     parando na hora se outra carga ou uma busca começar (PROD_CARGA_SEQ mudou). */
+  for (let guarda = 0; reset && seq === PROD_CARGA_SEQ && PROD_ROWS.length < PROD_PER && produtosTemMais() && guarda < 40; guarda++) {
+    if (!(await carregarBlocoProdutos(false, seq))) break;
+  }
   /* Plano 295 — corrida achada pelo Planejador no navegador (dado real): se o operador
      digita uma busca no Bling ANTES desta carga (os "principais ao vivo" da LI, mais
      lenta) terminar, ela chegava DEPOIS e sobrescrevia o resultado da busca — "digitei
@@ -3066,6 +3165,8 @@ async function toggleProdutoParent(node, row) {
     }
   }
   if (!vars.length) { det.innerHTML = '<p class="text-xs text-slate-500 py-2">Produto não encontrado ao vivo.</p>'; return; }
+  vars = filtrarVarsAlinhadas(vars);   // Plano 302: ficha, preços e modal só com o tamanho alinhado
+  if (!vars.length) { det.innerHTML = PROD_SEM_TAMANHO_ALINHADO; return; }
   /* Plano 295 (T1) — físico/virtual AO VIVO do Bling, por SKU de variação. Falha
      inteira (fetch caiu, 403, JSON quebrado etc.): `estoqueBling` fica null e
      varTableRO() cai de volta no número da LI com a etiqueta "LI" — nunca trava a

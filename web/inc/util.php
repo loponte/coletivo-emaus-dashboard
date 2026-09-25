@@ -71,3 +71,20 @@ function produto_link(?int $id, ?string $canonical_path, $ativo): ?string {
   }
   return $id ? LI_PAINEL_URL . '/catalogo/produto/' . $id . '/editar' : null;
 }
+
+/* "Nome de produto PRINCIPAL", não lixo de cadastro (Plano 032/051) — mesma regra do
+   $FILTRO_INDICE em api/produtos.php (lá em SQL, aqui em PHP — se mudar uma, mude a
+   outra): vazio, "(sem nome)", "Tamanho:" ou "teste" como PALAVRA INTEIRA reprovam.
+   Achado do Plano 302 (25/09, contra o catálogo real de produção): ~950 VARIAÇÕES
+   soltas (pai_id NULL, nome literal "(sem nome)") com sufixo que a heurística de
+   `_pa_parece_variacao_solta()` não pega ("MJ39CWZ59-cinza-claro-xg", "…-tamanho-unico")
+   inflavam o aviso de "produtos ocultos" — o nome é a segunda trava (a heurística de
+   sufixo continua sendo a primeira/já existente, ver inc/produtos_alinhamento.php). */
+function produto_nome_parece_principal(?string $nome): bool {
+  $n = trim((string) $nome);
+  if ($n === '') return false;
+  if (stripos($n, '(sem nome)') !== false) return false;
+  if (stripos($n, 'Tamanho:') !== false) return false;
+  if (preg_match('/(?:^|\s)teste(?:\s|$)/iu', $n)) return false;
+  return true;
+}
