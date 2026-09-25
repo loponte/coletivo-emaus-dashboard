@@ -51,6 +51,9 @@ function montarModulo({ carregaProdutosTrecho }) {
     function drawProdutosBling(rows) { globalThis['${chave}'].drawProdutosBling++; PROD_MODO_BLING = true; }
     function prodNome(o) { return o.nome || ''; }
     function blingCatalogoIdade() { return ''; }
+    // Plano 302: carregarProdutos espera o alinhamento LI×Bling e filtra os pais — aqui neutro (sem alinhamento = sem filtro)
+    let PROD_ALINH_P = null;
+    function filtrarPaisAlinhados(rows) { return rows; }
     let __resolverLi;
     const __liPromise = new Promise((res) => { __resolverLi = res; });
     // a LI só "responde" quando o teste chama liberarLi() — é isso que simula a demora
