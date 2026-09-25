@@ -1,5 +1,14 @@
 # Plano 304 — Produtos 2.0 (nota BriefingProdutos2, 25/09)
 
+> **DECISÕES DO LOPONTE (25/09):**
+> - Padrão da tela = Ativos + mais recentes primeiro.
+> - Número único APROVADO (grava físico = N + reservas).
+> - Sonda de 24 h APROVADA.
+> - Pedidos "Em aberto" dos donos: **manter como estão** — não sugerir nem fazer baixa (um colaborador cuida de
+>   estoque). A "pergunta ao Loponte" da Parte B está respondida; a confirmação só informa as reservas, sem
+>   recomendar baixa.
+> - Tudo liberado: 304-A, 304-B (número único) e 304-C (espelho incremental, depois da sonda).
+
 Quatro frentes. **Parte A (itens 2 e 3): executar.** **Parte B (itens 1 e 4): proposta técnica que precisa de
 aprovação do Loponte antes de implementar.** O prompts-chat foi consultado (tabela de produtos/inventário,
 sincronização incremental de espelho) e não tem nada aplicável. Seguimos os padrões do próprio painel:
