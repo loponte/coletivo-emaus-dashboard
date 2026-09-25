@@ -36,56 +36,86 @@ function _pa_parece_variacao_solta(string $skuMaiusculo, array $skusVivos): bool
 
 /** Lê os dois espelhos locais e devolve o alinhamento. `$app` = db() (bling_produtos);
     `$cdb` = clientes_db() (catálogo da LI, seed diário). Nunca lança — quem chama decide
-    o que fazer com uma PDOException (o endpoint devolve ok:false). */
+    o que fazer com uma PDOException (o endpoint devolve ok:false).
+
+    Conserto do Planejador (25/09, contra dado real de produção): `ocultos.tamanhos`
+    batia 13.719 porque contava a linha da RAIZ (que não é um tamanho, é o container) e
+    a variação solta (que nunca devia contar como produto próprio, mas seu SKU ainda é
+    um tamanho de verdade — só não tem grupo visível dela mesma; ver a armadilha acima).
+    E `ocultos.produtos` batia 4.122 porque somava TODO produto inativo antigo do
+    catálogo — a tela só quer o que está oculto ENTRE OS ATIVOS (a aba Inativos já
+    mostra os inativos por definição, existência não é "ativo"). Por isso `ocultos`
+    agora vem separado por `ativos`/`inativos` (o "ativo" é do GRUPO — o pai, pra quem
+    tem pai; o próprio produto, pra quem é sem variação) — o front soma os dois na aba
+    Todos e usa só `ativos` no aviso padrão. */
 function produtos_alinhamento_resolver(PDO $app, PDO $cdb): array {
   $blingCodigos = [];
   foreach ($app->query("SELECT codigo FROM bling_produtos WHERE situacao <> 'E' AND codigo IS NOT NULL AND trim(codigo) <> ''") as $r) {
     $blingCodigos[_pa_normaliza((string) $r['codigo'])] = true;
   }
 
-  $liRows = $cdb->query("SELECT id, pai_id, sku FROM produtos WHERE removido = 0 AND sku IS NOT NULL AND trim(sku) <> ''")->fetchAll();
+  $liRows = $cdb->query("SELECT id, pai_id, sku, ativo FROM produtos WHERE removido = 0 AND sku IS NOT NULL AND trim(sku) <> ''")->fetchAll();
 
   $skusVivos = [];    // sku (maiúsculo) -> true, toda linha VIVA (não removida) da LI
   $temFilhos = [];    // id do pai -> true, pra quem TEM pelo menos 1 filho declarado
+  $ativoPorId = [];   // id -> bool, o `ativo` da PRÓPRIA linha (usado como "ativo do grupo")
   foreach ($liRows as $r) {
     $skusVivos[_pa_normaliza((string) $r['sku'])] = true;
     if ($r['pai_id'] !== null) $temFilhos[(int) $r['pai_id']] = true;
+    $ativoPorId[(int) $r['id']] = (bool) $r['ativo'];
   }
 
-  $totalSkus = 0; $totalAlinhados = 0;
-  $grupos = [];   // id do "produto" (pai com filhos OU produto sem variação) -> tem >=1 sku alinhado?
+  $skusAlinhados = [];   // sku (maiúsculo) -> true, TODO sku vivo que bate no Bling (inclui variação solta)
+  // grupo (id do pai OU do produto sem variação) -> ['ativo'=>bool,'total'=>n,'alinhados'=>n]
+  $grupos = [];
 
   foreach ($liRows as $r) {
     $id = (int) $r['id'];
     $paiId = $r['pai_id'] !== null ? (int) $r['pai_id'] : null;
     $sku = _pa_normaliza((string) $r['sku']);
     $alinhado = isset($blingCodigos[$sku]);
-    $totalSkus++;
-    if ($alinhado) $totalAlinhados++;
+    if ($alinhado) $skusAlinhados[$sku] = true;
 
     if ($paiId !== null) {
-      // filho DECLARADO — conta pro grupo do pai (mesmo que o pai não tenha sku próprio).
-      if (!array_key_exists($paiId, $grupos)) $grupos[$paiId] = false;
-      if ($alinhado) $grupos[$paiId] = true;
+      // filho DECLARADO — é um TAMANHO de verdade; conta pro grupo do pai (o `ativo`
+      // do grupo é o do PAI, não o do filho — pode não ter sido varrido ainda, por
+      // isso o default entra como false e só é corrigido se/quando o pai aparecer).
+      if (!isset($grupos[$paiId])) $grupos[$paiId] = ['ativo' => $ativoPorId[$paiId] ?? false, 'total' => 0, 'alinhados' => 0];
+      $grupos[$paiId]['total']++;
+      if ($alinhado) $grupos[$paiId]['alinhados']++;
       continue;
     }
     if (isset($temFilhos[$id])) {
-      // raiz COM filhos — o grupo já existe (ou vai existir quando os filhos forem
-      // varridos, em qualquer ordem); a raiz em si não soma sku próprio aqui.
-      if (!array_key_exists($id, $grupos)) $grupos[$id] = false;
+      // raiz COM filhos — é o CONTAINER, não um tamanho: não soma total/alinhados
+      // aqui (os filhos já somam, em qualquer ordem de varredura); só garante que o
+      // `ativo` do grupo reflita o da própria raiz assim que ela for varrida.
+      if (!isset($grupos[$id])) $grupos[$id] = ['ativo' => $ativoPorId[$id] ?? false, 'total' => 0, 'alinhados' => 0];
+      $grupos[$id]['ativo'] = $ativoPorId[$id];
       continue;
     }
-    // pai_id NULL e sem filho nenhum: só vira "produto sem variação" se NÃO parecer
-    // uma variação solta (a armadilha do comentário no topo do arquivo).
+    // pai_id NULL e sem filho nenhum: só vira "produto sem variação" (e só ela mesma é
+    // o tamanho) se NÃO parecer uma variação solta (a armadilha do topo do arquivo).
+    // Variação solta AINDA conta como tamanho alinhado (linha acima, $skusAlinhados) —
+    // só não abre grupo próprio nenhum.
     if (_pa_parece_variacao_solta($sku, $skusVivos)) continue;
-    if (!array_key_exists($id, $grupos)) $grupos[$id] = false;
-    if ($alinhado) $grupos[$id] = true;
+    if (!isset($grupos[$id])) $grupos[$id] = ['ativo' => $ativoPorId[$id] ?? false, 'total' => 0, 'alinhados' => 0];
+    $grupos[$id]['total']++;
+    if ($alinhado) $grupos[$id]['alinhados']++;
   }
 
-  $pais = array_values(array_map('intval', array_keys(array_filter($grupos))));
+  $pais = [];
+  $ocultos = ['ativos' => ['produtos' => 0, 'tamanhos' => 0], 'inativos' => ['produtos' => 0, 'tamanhos' => 0]];
+  foreach ($grupos as $id => $g) {
+    $alinhadoGrupo = $g['alinhados'] > 0;
+    if ($alinhadoGrupo) $pais[] = $id;
+    $bucket = $g['ativo'] ? 'ativos' : 'inativos';
+    if (!$alinhadoGrupo) $ocultos[$bucket]['produtos']++;
+    $ocultos[$bucket]['tamanhos'] += $g['total'] - $g['alinhados'];
+  }
+  $pais = array_values(array_map('intval', $pais));
   sort($pais);
 
-  $skus = array_values(array_filter(array_keys($skusVivos), fn($s) => isset($blingCodigos[$s])));
+  $skus = array_values(array_keys($skusAlinhados));
   sort($skus);
 
   $estado = null;
@@ -98,7 +128,7 @@ function produtos_alinhamento_resolver(PDO $app, PDO $cdb): array {
     'ok' => true,
     'skus' => $skus,
     'pais' => $pais,
-    'ocultos' => ['produtos' => count($grupos) - count($pais), 'tamanhos' => $totalSkus - $totalAlinhados],
+    'ocultos' => $ocultos,
     'atualizado_em' => $estado,
   ];
 }
