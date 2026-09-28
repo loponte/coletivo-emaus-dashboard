@@ -213,7 +213,9 @@ function plClique(e) {
 
 function renderProdutosLista() {
   const edita = !!window.__EDICAO_PRODUTO;
-  const chips = PL_CHIPS.map(([k, rot]) => `<button type="button" data-f="${k}" aria-pressed="false" class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">${rot}<span id="pl-n-${k}" class="ml-1 text-[11px] tnum opacity-75 empty:hidden"></span></button>`).join('');
+  /* Varredura 28/09: o contador herda a cor do chip, sem opacidade — com opacity-75 dava
+     4,10:1 no chip claro e 3,50:1 no roxo do chip ativo. O tamanho menor já o separa do rótulo. */
+  const chips = PL_CHIPS.map(([k, rot]) => `<button type="button" data-f="${k}" aria-pressed="false" class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">${rot}<span id="pl-n-${k}" class="ml-1 text-[11px] tnum empty:hidden"></span></button>`).join('');
   $('ges-body').innerHTML = `<div id="pl-raiz">
     <div class="card rounded-2xl p-4 space-y-3">
       <div class="flex flex-wrap gap-2 items-center">

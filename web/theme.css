@@ -500,10 +500,3 @@ html.pe-modal-aberto, html.pe-modal-aberto body { overflow: hidden; }
    --brand-* já trocam de tom no escuro. */
 .preco-promo { color: rgb(var(--brand-green)); }
 .preco-balcao-diverge { color: rgb(var(--brand-amber)); }
-
-/* Varredura 28/09 — lista de Produtos abaixo de 1024: o ícone "Abrir no site" tem 22px. A área
-   de toque cresce por pseudo-elemento (44px) sem empurrar o nome, como o remover foto acima. */
-.prod-link { position: relative; }
-@media (max-width: 1023.98px) {
-  .prod-link::after { content: ""; position: absolute; inset: -11px; }
-}

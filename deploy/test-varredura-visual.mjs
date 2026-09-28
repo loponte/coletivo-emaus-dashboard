@@ -1,7 +1,7 @@
 /* Varredura visual de 24/09/2026 — guarda os consertos que a auditoria no navegador mediu
    (checkbox espremido, tema escuro das telas antigas, título atropelando o logo, vírgula
    decimal, valor partido no meio) e, desde 28/09, as telas novas de Produtos (texto branco
-   sobre roxo/vermelho no escuro, X da foto, alvos de 44px da lista). Sem navegador: carrega app-shared.js num node:vm para o
+   sobre roxo/vermelho no escuro, X da foto) e o contador dos chips da tabela do 304-A. Sem navegador: carrega app-shared.js num node:vm para o
    que é comportamento (deltaBadge) e confere a marcação/CSS do resto. Cada mutante é texto
    FIXO aplicado ao código atual — nunca referência git que se move — e tem de reprovar. */
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ const ler = (p) => fs.readFileSync(RAIZ + p, 'utf8');
 const real = {
   shared: ler('web/app-shared.js'), drawer: ler('web/app-trafego-drawer.js'), admin: ler('web/admin.php'),
   adminJs: ler('web/app-admin.js'), ficha: ler('web/ficha.php'), producao: ler('web/producao.php'),
-  theme: ler('web/theme.css'), organico: ler('web/app-organico.js'), gestao: ler('web/app-gestao.js'),
+  theme: ler('web/theme.css'), organico: ler('web/app-organico.js'), lista: ler('web/app-produtos-lista.js'),
 };
 
 function bateria(f) {
@@ -40,10 +40,10 @@ function bateria(f) {
   assert.match(f.theme, /html\.dark :is\(\.bg-brand-blue, \.bg-brand-red[^)]*\)\.text-white,/, 'texto branco puro sobre roxo/vermelho no escuro');
   assert.match(f.theme, /html\.dark \.bg-brand-red[^{]*\{ background-color: rgb\(185 28 28\) !important; \}/, 'botão de perigo escurecido no escuro');
   assert.match(f.theme, /#produto-modal \.pe-img-remover \{ color: #ffffff !important; \}/, 'X de remover foto branco no claro');
-  assert.match(f.theme, /\.prod-link::after \{ content: ""; position: absolute; inset: -11px; \}/, 'ícone "Abrir no site" com 44px de toque');
-  assert.match(f.gestao, /class="prod-link shrink-0/, 'ícone da lista com a classe da área de toque');
-  assert.match(f.gestao, /<button class="prod-exp flex[^"]*\bmin-h-11\b/, 'linha da lista com 44px');
-  assert.match(f.gestao, /<button class="prod-exp-bling flex[^"]*\bmin-h-11\b/, 'linha da busca no Bling com 44px');
+  // Varredura 28/09, depois do 304-A — contador do chip da tabela de Produtos herda a cor do chip
+  const contador = (f.lista.match(/<span id="pl-n-\$\{k\}" class="([^"]*)"/) || [])[1];
+  assert.ok(contador, 'contador do chip encontrado');
+  assert.doesNotMatch(contador, /\b(opacity-\d+|text-(slate|white|ink|brand)[\w-]*)\b/, 'contador do chip sem opacidade nem cor própria');
 }
 
 bateria(real);
@@ -63,10 +63,9 @@ const mutantes = {
   'ranking branco no escuro': { ...real, theme: troca(real.theme, 'html.dark .on-accent { color: #0b0716 !important; }', 'html.dark .on-accent { color: #fff !important; }') },
   'Salvar tudo com #f4f1ff no escuro': { ...real, theme: troca(real.theme, 'html.dark :is(.bg-brand-blue, .bg-brand-red, .bg-brand-blue\\/90).text-white,', 'html.dark .nada,') },
   'perigo em vermelho claro': { ...real, theme: troca(real.theme, '{ background-color: rgb(185 28 28) !important; }', '{ }') },
+  'contador do chip a 75%': { ...real, lista: troca(real.lista, 'class="ml-1 text-[11px] tnum empty:hidden"', 'class="ml-1 text-[11px] tnum opacity-75 empty:hidden"') },
+  'contador do chip em cinza fixo': { ...real, lista: troca(real.lista, 'class="ml-1 text-[11px] tnum empty:hidden"', 'class="ml-1 text-[11px] tnum text-slate-500 empty:hidden"') },
   'X da foto escuro no claro': { ...real, theme: troca(real.theme, '#produto-modal .pe-img-remover { color: #ffffff !important; }', '') },
-  'link de 22px': { ...real, gestao: troca(real.gestao, 'class="prod-link shrink-0', 'class="shrink-0') },
-  'linha da lista de 41px': { ...real, gestao: troca(real.gestao, '<button class="prod-exp flex items-center gap-2 sm:gap-3 flex-1 min-w-0 min-h-11', '<button class="prod-exp flex items-center gap-2 sm:gap-3 flex-1 min-w-0') },
-  'linha da busca de 41px': { ...real, gestao: troca(real.gestao, '<button class="prod-exp-bling flex items-center gap-2 sm:gap-3 flex-1 min-w-0 min-h-11', '<button class="prod-exp-bling flex items-center gap-2 sm:gap-3 flex-1 min-w-0') },
 };
 for (const [nome, m] of Object.entries(mutantes)) {
   let motivo = null;
