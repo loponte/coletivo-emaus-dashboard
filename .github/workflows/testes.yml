@@ -301,6 +301,10 @@ jobs:
           echo "::group::test-produtos-tabela-dom.mjs"
           node deploy/test-produtos-tabela-dom.mjs
           echo "::endgroup::"
+          # Plano 304-B × 304-A: gravou o estoque na ficha -> a linha da tabela mostra o número do espelho atualizado
+          echo "::group::test-produtos-estoque-apos-gravar.mjs"
+          node deploy/test-produtos-estoque-apos-gravar.mjs
+          echo "::endgroup::"
           echo "::group::test-produtos-estoque-celula-dom.mjs"
           node deploy/test-produtos-estoque-celula-dom.mjs
           echo "::endgroup::"

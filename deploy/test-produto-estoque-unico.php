@@ -28,6 +28,10 @@
      M3 estampa pula a troca do 303           → "estampa V: grava 8 (N 7 + 1 reserva PRÓPRIA)"
      M4 dry_run grava de verdade              → "dry_run S: nenhum POST/PATCH"
      M5 leitura falhou e grava assim mesmo    → "GET ao vivo falhou: nenhuma escrita"
+     M6 espelho com o número digitado         → "pedido entrou: espelho com o virtual RELIDO (4), não o digitado (5)"
+     M7 sem atualizar o espelho               → "S: espelho local fica com o virtual relido (5)"
+   O espelho (bling_produtos.estoque) é de onde a tabela de Produtos do 304-A tira a coluna
+   Estoque: sem M6/M7 a linha ficaria velha até o sync de 6 h.
 
    Modo interno: `--web=<dir> --rodar` executa os cenários contra aquele web/ e imprime
    JSON; o modo normal roda contra o web/ do repositório e depois contra cada mutante. */
@@ -70,6 +74,12 @@ $MUTANTES = [
     "  if (\$saldo === null) {\n    return ['status' => 502, 'ok' => false, 'falha' => 'Não consegui ler o estoque atual no Bling'];\n  }",
     "  if (\$saldo === null) \$saldo = ['fisico' => 0, 'virtual' => 0];   /* MUTAÇÃO */",
     'GET ao vivo falhou: nenhuma escrita'],
+  ['M6 espelho com o número digitado, não o relido', 'produto_estoque_unico.php',
+    'produto_estoque_mirror_atualizar($idBling, (float) ($real ?? $n));', 'produto_estoque_mirror_atualizar($idBling, (float) $n);   /* MUTAÇÃO */',
+    'pedido entrou: espelho com o virtual RELIDO (4), não o digitado (5)'],
+  ['M7 sem atualizar o espelho', 'produto_estoque_unico.php',
+    'produto_estoque_mirror_atualizar($idBling, (float) ($real ?? $n));', '/* MUTAÇÃO: sem espelho */',
+    'S: espelho local fica com o virtual relido (5)'],
 ];
 echo "\nMutantes (cada um TEM de derrubar o check citado)\n";
 foreach ($MUTANTES as [$rotulo, $arquivo, $alvo, $mutado, $checkQueCai]) {
@@ -216,6 +226,8 @@ function rodar_cenarios(string $web): void {
   $check('pedido entrou: gravou 7 e continua ok', ($B['postou'][103][0] ?? null) === 7 && $r['ok'] === true, $r);
   $check('pedido entrou: estoque real 4 e aviso com o número', ($r['estoque_real'] ?? null) === 4
     && str_contains((string) ($r['aviso'] ?? ''), 'Entrou um pedido agora; o estoque ficou 4'), $r);
+  $check('pedido entrou: espelho com o virtual RELIDO (4), não o digitado (5)',
+    (float) $pdo->query('SELECT estoque FROM bling_produtos WHERE id=103')->fetchColumn() === 4.0);
 
   // 5. estampa 'V': troca pra 'F' (303) ANTES de ler; a conta usa o saldo PRÓPRIO (3/2),
   //    não o da lisa (12/10).

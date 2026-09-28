@@ -58,6 +58,33 @@ async function plCarregar() {
   plDesenhar();
 }
 
+/* Plano 304-B — depois de gravar um estoque na ficha, a linha tem de mostrar o número novo.
+   A coluna Estoque vem do espelho bling_produtos, que o servidor já atualizou com o estoque
+   RELIDO do Bling (produto_estoque_mirror_atualizar). Aqui relê a MESMA página e troca só a
+   célula Estoque de cada linha, sem redesenhar a tabela: a ficha aberta fica onde está.
+   Linha cuja ficha da LI escreveu o total ao vivo (data-expandido, toggleProdutoParent)
+   não é tocada. Chamada por peSalvarTudo() (app-produto-editar.js). */
+async function plAtualizarEstoques() {
+  if (!$('pl-tabela') || !PL.carregou) return;   // saiu da página ou a tabela nem carregou
+  const seq = PL.seq;
+  const j = await fetch('api/produtos_lista.php?' + plParams(), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // filtro/página trocados no meio: a carga nova já veio do espelho atualizado
+  if (seq !== PL.seq || !j || !j.ok || !Array.isArray(j.produtos)) return;
+  const chave = (p) => `${p.id_bling ?? ''}|${p.id_li ?? ''}`;
+  const novos = new Map(j.produtos.map((p) => [chave(p), p]));
+  const tabela = $('pl-tabela'); if (!tabela) return;
+  tabela.querySelectorAll('.pl-grupo').forEach((g) => {
+    const p = PL.rows[Number(g.dataset.i)];
+    const novo = p && novos.get(chave(p));
+    if (!novo) return;
+    p.estoque = novo.estoque;
+    if (g.dataset.expandido) return;
+    const el = g.querySelector('.pl-linha .es-tot');
+    if (el) el.outerHTML = plEstoqueHtml(novo.estoque);
+  });
+}
+
 function plEscolherFiltro(f) {
   if (!PL_CHIPS.some(([k]) => k === f)) return;
   PL.filtro = f; PL.pagina = 1;

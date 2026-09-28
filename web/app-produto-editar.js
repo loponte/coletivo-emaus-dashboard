@@ -681,6 +681,9 @@ async function peSalvarTudo(row, vars) {
   peTravar(true);
   try {
     const r = await peAcaoLote({ action: 'lote', produto_id_pai: row.produto_id, mudancas });
+    // Plano 304-B — a tabela de Produtos (304-A) lê o estoque do espelho, que o servidor
+    // acabou de atualizar: a linha passa a mostrar o número novo sem esperar o sync de 6 h.
+    if (mudancas.estoques && mudancas.estoques.length && typeof plAtualizarEstoques === 'function') plAtualizarEstoques();
     // Plano 304-B — gravou, mas o estoque relido é outro (entrou um pedido no meio): o
     // modal fica aberto com o aviso e o número real, igual à falha parcial.
     const avisoEstoque = (r.itens || []).some((it) => it.ok && it.aviso);
