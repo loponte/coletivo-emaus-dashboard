@@ -127,3 +127,15 @@ caso é o de hoje (6 h).
 ## Ordem de execução
 1. Parte A (304-A): backend `produtos_lista` → front da tabela → validação → merge.
 2. Aprovação da Parte B → sonda de 24 h (se aprovada) → 304-B (estoque único) e 304-C (espelho incremental).
+
+## Estado em 28/09 (orquestração)
+- 304-A NO AR (#169). 304-B em PR draft #168, CI verde, aguardando a prova real no Bling. Varredura #155
+  rebaseada sobre o 304-A (draft, CI verde).
+- **Sonda no ar desde 28/09 17:56 BRT (#167)** — os 3 dias anteriores ela ficou só no PR, sem deploy.
+- **Resultado parcial (28/09 18:14):** `virtual_stock.updated` JÁ TRAZ O SALDO — `data.produto.id`,
+  `saldoFisicoTotal`, `saldoVirtualTotal`, `vinculoComplexo` e `depositos[{id, saldoFisico, saldoVirtual}]`.
+  O 304-C não precisa de `GET /estoques/saldos` para esse evento: grava o virtual direto no espelho (com
+  dedupe pelo `eventId` e sem regredir por `date`). Um pedido (65355) gerou 60 eventos em 3 s, vários com o
+  mesmo 40/36 (estampas sobre a mesma lisa). O teto de 60 do `virtual_stock` lotou nessa rajada.
+- Ainda sem amostra de `stock.*` e `product.*`: ler a tabela `webhook_amostras` de novo depois de
+  29/09 18h, então remover a sonda junto com o 304-C.
