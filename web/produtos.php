@@ -35,16 +35,17 @@ $edita = edicao_produto_liberada((string) $me['role']); ?>
       <?php shell_header($me, [
         'sub' => 'Produtos',
         'title' => 'Produtos',
-        'subtitle' => $edita ? 'Catálogo e estoque ao vivo do Bling · físico, virtual e preço por tamanho'
-                              : 'Catálogo e estoque ao vivo do Bling · físico e virtual por tamanho · leitura',
+        /* Plano 304 (A): tabela com todos os produtos; texto sem jargão (nada de físico/virtual) */
+        'subtitle' => $edita ? 'Todos os produtos · estoque e preço por tamanho'
+                              : 'Todos os produtos · estoque e preço por tamanho · leitura',
       ]); ?>
 
       <div class="px-5 sm:px-8 py-6 space-y-12 max-w-[1400px] mx-auto" id="content">
-        <!-- Conteúdo injetado por app-gestao.js -->
+        <!-- Conteúdo injetado por app-gestao.js + app-produtos-lista.js -->
       </div>
 
       <footer class="px-5 sm:px-8 pt-6 pb-12 text-center text-xs text-slate-500 border-t border-line max-w-[1400px] mx-auto">
-        <p class="mt-3">Produtos · catálogo e estoque ao vivo do Bling<?= $edita ? '' : ', somente leitura' ?></p>
+        <p class="mt-3">Produtos · todos os produtos da loja<?= $edita ? '' : ', somente leitura' ?></p>
         <p class="mt-3">criado por <a href="https://instagram.com/byloponte" target="_blank" rel="noopener noreferrer" class="text-brand-blue hover:text-brand-violet transition-colors cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue/50 rounded">loponte</a></p>
       </footer>
     </main>
@@ -57,6 +58,8 @@ $edita = edicao_produto_liberada((string) $me['role']); ?>
   <?php nav_script($me); ?>
   <script src="app-shared.js"></script>
   <script>window.__PAGE='produtos'</script>
+  <!-- Plano 304 (A): a tabela nova; ANTES de app-gestao.js, que chama renderProdutosLista() no boot -->
+  <script src="app-produtos-lista.js"></script>
   <script src="app-gestao.js"></script>
   <script src="app-pedido-detalhe.js"></script>
   <script src="app-produto-editar.js"></script>

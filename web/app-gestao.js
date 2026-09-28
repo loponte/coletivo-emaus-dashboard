@@ -2591,89 +2591,12 @@ function pintaContChips() {
 /* Plano 251 — implementação isolada em app-financeiro.js. */
 function renderFinanceiro() { return FinanceiroUI.render(); }
 
-function renderProdutos() {
-  $('ges-body').innerHTML = `
-    <div class="card rounded-2xl p-4 space-y-3">
-      <div class="flex flex-wrap gap-2 items-center">
-        <div class="flex gap-1" id="prod-filtros">
-          <button data-f="todos"    class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg bg-brand-blue text-white">Todos</button>
-          <button data-f="ativos"   class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Ativos</button>
-          <button data-f="inativos" class="pf-btn cursor-pointer px-3 py-1.5 text-sm rounded-lg text-slate-400">Inativos</button>
-        </div>
-        <input id="prod-busca" placeholder="buscar por nome ou SKU · Enter busca no catálogo" class="flex-1 min-w-[200px] bg-ink-700/60 border border-line rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-blue">
-        <button id="prod-recarregar" class="cursor-pointer px-3 py-2 rounded-lg bg-brand-blue text-white hover:bg-brand-blue/90 text-sm">Recarregar</button>
-        ${/* Plano 300: quem edita (EDICAO_PRODUTO) não é mais "somente leitura" */ ''}${window.__EDICAO_PRODUTO ? '' : gesTag('somente leitura', C.cyan)}
-        <span id="prod-bling-selo">${blingCatalogoIdade(PROD_BLING_SYNC)}</span>
-      </div>
-      <!-- Plano 295 (T2) — revisão do Planejador (texto ainda misturava fontes: dizia
-           "Espelho da Loja Integrada" logo de cara e trazia o selo de frescor da LI
-           (catalogoIdade/LOJA_MTIME) ao lado do "somente leitura"). Fonte do estoque e
-           da busca é o Bling; a LI só entra na listagem "sem busca" (principais ao
-           vivo) — o parágrafo abaixo diz isso na ordem certa, e o selo que sobra é só
-           o do Bling (blingCatalogoIdade, já existia). -->
-      <p class="text-[11px] text-slate-500">Estoque ao vivo do Bling: físico e virtual por tamanho — a Loja Integrada recebe o virtual automaticamente. Sem busca: principais ao vivo da Loja Integrada (use <b>Ativos</b> p/ evitar rascunhos). Digitando: busca no catálogo do Bling. ${window.__EDICAO_PRODUTO ? 'Clique no produto para ver estoque e preço por tamanho; para mudar nome, preço, estoque ou fotos, abra o produto e clique em <b>Editar produto</b>.' : 'Clique no produto para ver estoque e preço por tamanho. Para alterar produto, use o painel do Bling.'}</p>
-    </div>
-    <div class="card rounded-2xl p-2 sm:p-4 mt-3 overflow-x-auto"><p id="prod-alinh-aviso" class="text-[11px] text-slate-500 px-2 pb-2 empty:hidden" role="status"></p><p id="prod-preco-frescor" class="text-[11px] text-slate-500 px-2 pb-2 empty:hidden"></p><div id="prod-list"><p class="text-sm text-slate-500 p-3">Carregando…</p></div></div>
-    ${/* Plano 228: "Carregar mais" virou paginação numerada + itens por página, a pedido
-          do operador ("fica melhor para visualização"). O seletor 20/50/100 é o mesmo
-          componente que app-loja.js já usa em Pedidos e Clientes. */ ''}
-    <div class="flex flex-wrap items-center gap-2 mt-3">
-      <label class="text-xs text-slate-400">por página
-        <select id="prod-per" class="ml-1 min-h-9 bg-ink-700/60 border border-line rounded-lg px-2 py-1 text-sm text-white cursor-pointer">
-          ${[20, 50, 100].map((n) => `<option value="${n}"${n === PROD_PER ? ' selected' : ''}>${n}</option>`).join('')}
-        </select>
-      </label>
-      <span id="prod-contagem" class="text-[11px] text-slate-500"></span>
-      <div id="prod-pager" class="flex flex-wrap items-center gap-1 ml-auto"></div>
-    </div>`;
-  document.querySelectorAll('.pf-btn').forEach((b) => b.addEventListener('click', () => {
-    PROD_FILTRO = b.dataset.f;
-    document.querySelectorAll('.pf-btn').forEach((x) => { const on = x.dataset.f === PROD_FILTRO; x.classList.toggle('bg-brand-blue', on); x.classList.toggle('text-white', on); x.classList.toggle('text-slate-400', !on); });
-    // filtro é do CATÁLOGO — sai do modo busca (senão carregarProdutos() descartaria a
-    // própria resposta por achar que uma busca ainda está ativa).
-    $('prod-busca').value = ''; PROD_MODO_BLING = false;
-    mostrarAvisoAlinhamento();   // Plano 302: ocultos da aba escolhida
-    carregarProdutos(true);
-  }));
-  $('prod-recarregar').addEventListener('click', () => { $('prod-busca').value = ''; PROD_MODO_BLING = false; carregarProdutos(true); });
-  $('prod-per').addEventListener('change', (e) => {
-    if (PROD_MODO_BLING) return;         // busca no Bling é lista curta, sem paginador local
-    PROD_PER = parseInt(e.target.value, 10) || 20;
-    PROD_PAGE = 1;                       // trocar o tamanho da página invalida o número dela
-    drawProdutos(PROD_VISTA);
-  });
-  /* Plano 295 (T3) — a busca por nome/SKU passou a consultar o espelho do Bling
-     (api/produtos_busca_bling.php), não mais o índice local da LI. Debounce de 250ms no
-     "digitando" pra não disparar 1 request por tecla; Enter pula a espera. Campo vazio
-     volta pro catálogo ao vivo da LI (PROD_ROWS), sem chamar o Bling à toa. */
-  $('prod-busca').addEventListener('input', () => {
-    const q = $('prod-busca').value.trim();
-    PROD_PAGE = 1;
-    clearTimeout(PROD_BUSCA_DEBOUNCE);
-    if (!q) { voltarAoCatalogo(); return; }
-    PROD_BUSCA_DEBOUNCE = setTimeout(() => buscarBlingEspelho(q), 250);
-  });
-  $('prod-busca').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    clearTimeout(PROD_BUSCA_DEBOUNCE);
-    const q = $('prod-busca').value.trim();
-    if (!q) { voltarAoCatalogo(); return; }
-    buscarBlingEspelho(q);
-  });
-  atualizarSeloBling();   // frescor do espelho, independente de o operador já ter buscado
-  carregarAlinhamento();   // Plano 302: uma vez por carregamento, em paralelo com a 1ª carga da LI
-  carregarProdutos(true);
-}
-
-/* Frescor do espelho do Bling, mostrado assim que a página abre — sem esperar a
-   primeira busca (o operador pode querer saber se vale a pena buscar antes de digitar). */
-async function atualizarSeloBling() {
-  const j = await fetch('api/produtos_busca_bling.php?q=', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-  if (!j || !j.ok) return;
-  PROD_BLING_SYNC = j.sync || null;
-  const selo = $('prod-bling-selo');
-  if (selo) selo.innerHTML = blingCatalogoIdade(PROD_BLING_SYNC);
-}
+/* Plano 304 (Parte A): a página Produtos é a tabela de app-produtos-lista.js (todos os
+   produtos, dos espelhos locais). A lista antiga da LI ao vivo abaixo (carregarProdutos,
+   drawProdutos, buscarBlingEspelho…) ficou SEM chamador — continua aqui só porque os testes
+   do 295/299/302 a extraem; sai junto com eles num PR de limpeza. A ficha
+   (toggleProdutoParent/toggleProdutoBling) segue em uso pela tabela nova. */
+function renderProdutos() { return renderProdutosLista(); }
 
 /* Plano 295 (T3) — busca no ESPELHO do Bling (bling_produtos), agrupada por pai. Troca
    a antiga busca local (buscarIndice/idxToProdutoRow, índice da LI) — o catálogo de
