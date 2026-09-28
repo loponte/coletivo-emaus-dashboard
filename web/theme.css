@@ -333,6 +333,14 @@ html.dark .inp:focus { border-color: rgb(var(--brand-blue)); }
 /* Varredura 24/09: no escuro a paleta C (fundo destes círculos de ranking) é de tons CLAROS —
    branco sobre #8b7cff dava 3,27:1. Texto escuro dá ~5,7:1. Único uso: o nº do ranking. */
 html.dark .on-accent { color: #0b0716 !important; }
+/* Varredura 28/09 (telas novas de Produtos): a regra "texto branco sobre fundo de marca" lá em
+   cima perdia para `html.dark .text-white` (#f4f1ff), e sobre o canto claro do degradê roxo dava
+   4,40:1 (Salvar tudo, aba de preço ativa, selo "principal"). Branco puro dá os 4,9:1 previstos.
+   O vermelho sólido do escuro é claro (#f87171): branco sobre ele dava 2,49:1 no botão de perigo
+   do confirmarAcao ("Mudar 5 tamanhos"); no escuro ele usa o vermelho do tema claro (6,5:1). */
+html.dark :is(.bg-brand-blue, .bg-brand-red, .bg-brand-blue\/90).text-white,
+html.dark :is(.bg-brand-blue, .bg-brand-red, .bg-brand-blue\/90) .text-white { color: #ffffff !important; }
+html.dark .bg-brand-red, html.dark .hover\:bg-brand-red:hover { background-color: rgb(185 28 28) !important; }
 /* Varredura 24/09: --surface no escuro é 80% opaco e o backdrop-filter saiu do tema. Sobre o
    fundo liso não se nota; mas o que fica POR CIMA de conteúdo que rola (header sticky, gaveta
    do menu, drawers/modais, barras fixas da ficha) deixava o texto de baixo legível através
@@ -479,6 +487,9 @@ html.pe-modal-aberto, html.pe-modal-aberto body { overflow: hidden; }
 #produto-modal #pe-salvar-tudo[aria-busy="true"] { cursor: progress; }
 /* remover foto: 32px visíveis, 44px de toque (pseudo-elemento, sem empurrar a grade) */
 #produto-modal .pe-img-remover::after { content: ""; position: absolute; inset: -6px; }
+/* Varredura 28/09: o círculo é preto/60 sobre a FOTO nos dois temas, mas no claro o
+   `text-white` vira texto escuro (#14122b) e o X sumia no círculo. */
+#produto-modal .pe-img-remover { color: #ffffff !important; }
 @media (max-width: 1023.98px) {
   /* .inp tem 2,75rem (41px) fixos; no toque o campo precisa dos 44 */
   #produto-modal .inp:not(textarea) { height: 44px; }
@@ -489,3 +500,10 @@ html.pe-modal-aberto, html.pe-modal-aberto body { overflow: hidden; }
    --brand-* já trocam de tom no escuro. */
 .preco-promo { color: rgb(var(--brand-green)); }
 .preco-balcao-diverge { color: rgb(var(--brand-amber)); }
+
+/* Varredura 28/09 — lista de Produtos abaixo de 1024: o ícone "Abrir no site" tem 22px. A área
+   de toque cresce por pseudo-elemento (44px) sem empurrar o nome, como o remover foto acima. */
+.prod-link { position: relative; }
+@media (max-width: 1023.98px) {
+  .prod-link::after { content: ""; position: absolute; inset: -11px; }
+}

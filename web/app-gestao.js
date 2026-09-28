@@ -429,7 +429,7 @@ function prodLinkIcone(p) {
   if (!href) return '';
   const titulo = p.ativo ? 'Abrir no site' : 'Abrir cadastro na Loja Integrada';
   return `<a href="${href}" target="_blank" rel="noopener noreferrer" title="${titulo}"
-    class="shrink-0 p-1 rounded hover:bg-ink-700/40" aria-label="${titulo}"
+    class="prod-link shrink-0 p-1 rounded hover:bg-ink-700/40" aria-label="${titulo}"
     ><i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-500 hover:text-brand-cyan"></i></a>`;
 }
 
@@ -2691,7 +2691,7 @@ function drawProdutosBling(rows) {
   list.innerHTML = rows.map((p, i) => `
     <div class="prod-parent-bling border-b border-line" data-i="${i}">
       <div class="flex items-center gap-2 sm:gap-3 py-3 px-2">
-        <button class="prod-exp-bling flex items-center gap-2 sm:gap-3 flex-1 min-w-0 text-left cursor-pointer hover:opacity-80">
+        <button class="prod-exp-bling flex items-center gap-2 sm:gap-3 flex-1 min-w-0 min-h-11 text-left cursor-pointer hover:opacity-80">
           <i data-lucide="chevron-right" class="prod-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
           ${/* Plano 299: a imagem ESTÁVEL da LI (achada pelo SKU) antes do link assinado do Bling */ ''}${prodThumbHtml(p.imagem_li || p.imagem)}
           <span class="flex-1 min-w-0"><span class="text-white">${esc(p.nome)}</span>
@@ -3017,7 +3017,7 @@ function drawProdutos(rows) {
   list.innerHTML = rows.map((p, i) => `
     <div class="prod-parent border-b border-line" data-sku="${esc(p.sku)}" data-id="${esc(p.produto_id)}" data-i="${i}">
       <div class="flex items-center gap-3 py-3 px-2">
-        <button class="prod-exp flex items-center gap-2 sm:gap-3 flex-1 min-w-0 text-left cursor-pointer hover:opacity-80">
+        <button class="prod-exp flex items-center gap-2 sm:gap-3 flex-1 min-w-0 min-h-11 text-left cursor-pointer hover:opacity-80">
           <i data-lucide="chevron-right" class="prod-chev w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
           ${prodThumbHtml(PROD_IMG.get(String(p.produto_id)), p.produto_id)}
           <span class="flex-1 min-w-0"><span class="text-white break-words">${esc(p.nome)}</span>

@@ -1,6 +1,7 @@
 /* Varredura visual de 24/09/2026 — guarda os consertos que a auditoria no navegador mediu
    (checkbox espremido, tema escuro das telas antigas, título atropelando o logo, vírgula
-   decimal, valor partido no meio). Sem navegador: carrega app-shared.js num node:vm para o
+   decimal, valor partido no meio) e, desde 28/09, as telas novas de Produtos (texto branco
+   sobre roxo/vermelho no escuro, X da foto, alvos de 44px da lista). Sem navegador: carrega app-shared.js num node:vm para o
    que é comportamento (deltaBadge) e confere a marcação/CSS do resto. Cada mutante é texto
    FIXO aplicado ao código atual — nunca referência git que se move — e tem de reprovar. */
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ const ler = (p) => fs.readFileSync(RAIZ + p, 'utf8');
 const real = {
   shared: ler('web/app-shared.js'), drawer: ler('web/app-trafego-drawer.js'), admin: ler('web/admin.php'),
   adminJs: ler('web/app-admin.js'), ficha: ler('web/ficha.php'), producao: ler('web/producao.php'),
-  theme: ler('web/theme.css'), organico: ler('web/app-organico.js'),
+  theme: ler('web/theme.css'), organico: ler('web/app-organico.js'), gestao: ler('web/app-gestao.js'),
 };
 
 function bateria(f) {
@@ -35,6 +36,14 @@ function bateria(f) {
   // superfícies por cima de conteúdo são opacas no escuro
   assert.match(f.theme, /html\.dark header\.lg-strong, html\.dark #drawer-panel,[^{]*\.lg-strong\.sticky \{ background: #140e27; \}/, 'header/gaveta/drawers opacos no escuro');
   assert.match(f.theme, /html\.dark \.on-accent \{ color: #0b0716 !important; \}/, 'nº do ranking legível no escuro');
+  // Varredura 28/09 — telas novas de Produtos (edição, confirmação, lista/busca)
+  assert.match(f.theme, /html\.dark :is\(\.bg-brand-blue, \.bg-brand-red[^)]*\)\.text-white,/, 'texto branco puro sobre roxo/vermelho no escuro');
+  assert.match(f.theme, /html\.dark \.bg-brand-red[^{]*\{ background-color: rgb\(185 28 28\) !important; \}/, 'botão de perigo escurecido no escuro');
+  assert.match(f.theme, /#produto-modal \.pe-img-remover \{ color: #ffffff !important; \}/, 'X de remover foto branco no claro');
+  assert.match(f.theme, /\.prod-link::after \{ content: ""; position: absolute; inset: -11px; \}/, 'ícone "Abrir no site" com 44px de toque');
+  assert.match(f.gestao, /class="prod-link shrink-0/, 'ícone da lista com a classe da área de toque');
+  assert.match(f.gestao, /<button class="prod-exp flex[^"]*\bmin-h-11\b/, 'linha da lista com 44px');
+  assert.match(f.gestao, /<button class="prod-exp-bling flex[^"]*\bmin-h-11\b/, 'linha da busca no Bling com 44px');
 }
 
 bateria(real);
@@ -52,6 +61,12 @@ const mutantes = {
   'título da Produção no telefone': { ...real, producao: troca(real.producao, '<div class="min-w-0 hidden lg:block">', '<div class="min-w-0">') },
   'header translúcido': { ...real, theme: troca(real.theme, 'html.dark header.lg-strong, ', '') },
   'ranking branco no escuro': { ...real, theme: troca(real.theme, 'html.dark .on-accent { color: #0b0716 !important; }', 'html.dark .on-accent { color: #fff !important; }') },
+  'Salvar tudo com #f4f1ff no escuro': { ...real, theme: troca(real.theme, 'html.dark :is(.bg-brand-blue, .bg-brand-red, .bg-brand-blue\\/90).text-white,', 'html.dark .nada,') },
+  'perigo em vermelho claro': { ...real, theme: troca(real.theme, '{ background-color: rgb(185 28 28) !important; }', '{ }') },
+  'X da foto escuro no claro': { ...real, theme: troca(real.theme, '#produto-modal .pe-img-remover { color: #ffffff !important; }', '') },
+  'link de 22px': { ...real, gestao: troca(real.gestao, 'class="prod-link shrink-0', 'class="shrink-0') },
+  'linha da lista de 41px': { ...real, gestao: troca(real.gestao, '<button class="prod-exp flex items-center gap-2 sm:gap-3 flex-1 min-w-0 min-h-11', '<button class="prod-exp flex items-center gap-2 sm:gap-3 flex-1 min-w-0') },
+  'linha da busca de 41px': { ...real, gestao: troca(real.gestao, '<button class="prod-exp-bling flex items-center gap-2 sm:gap-3 flex-1 min-w-0 min-h-11', '<button class="prod-exp-bling flex items-center gap-2 sm:gap-3 flex-1 min-w-0') },
 };
 for (const [nome, m] of Object.entries(mutantes)) {
   let motivo = null;
