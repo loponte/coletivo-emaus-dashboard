@@ -58,12 +58,12 @@ function peErro(msg) {
   const res = $('pe-lote-resultado'); if (res && msg) res.innerHTML = '';
 }
 
-function peTravar(trava) {
+function peTravar(trava, rotulo = 'Salvando…') {
   PE_SALVANDO = trava;
   const b = $('pe-salvar-tudo');
   if (!b) return;
   b.disabled = trava;
-  if (trava) { b.dataset.peRotulo = b.textContent; b.textContent = 'Salvando…'; b.setAttribute('aria-busy', 'true'); }
+  if (trava) { b.dataset.peRotulo = b.textContent; b.textContent = rotulo; b.setAttribute('aria-busy', 'true'); }
   else { if (b.dataset.peRotulo) { b.textContent = b.dataset.peRotulo; delete b.dataset.peRotulo; } b.removeAttribute('aria-busy'); }
 }
 
@@ -337,18 +337,20 @@ function peLigarPrecosAbas() {
 
 /* ---------- estoque inline (variação, BLING): o campo JÁ mostra o valor atual —
    editar o número É o ajuste, sem coluna "Novo". Motivo é UM campo só, opcional, pro
-   lote inteiro. ---------- */
+   lote inteiro. Plano 304-B (número único): o campo é o "Estoque" = o VIRTUAL, o mesmo
+   número do site e do Bling. A pessoa digita o estoque que quer ver; o servidor grava
+   físico = N + reservas por baixo. ---------- */
 function peEstoqueAtualNumero(v, estoqueBling) {
   const e = estoqueBling && v.sku ? estoqueBling[v.sku] : null;
-  if (e && e.fisico != null) return Number(e.fisico);
+  if (e && e.virtual != null) return Number(e.virtual);
   return v._qtd != null ? Number(v._qtd) : null;
 }
 function peSecaoEstoque(vars, estoqueBling) {
-  /* FrontEnd 297 — uma linha por tamanho (crachá · SKU | campo com o físico atual), inclusive
+  /* FrontEnd 297 — uma linha por tamanho (crachá · SKU | campo com o estoque atual), inclusive
      no telefone; quando o número muda, a linha ganha data-pe-alterado (borda e "era N").
      Plano 303 — a estampa de composição (formato 'E') também é campo NORMAL: o servidor
      troca ela para estoque próprio no Bling ao gravar (o 298 travava o campo e mandava
-     ajustar a camiseta lisa). O valor inicial é o físico atual (ainda o da lisa). */
+     ajustar a camiseta lisa). O valor inicial é o estoque atual (ainda o da lisa). */
   const COLS = 'grid-cols-[minmax(0,1fr)_6.5rem] sm:grid-cols-[minmax(0,1fr)_8rem]';
   const linhas = vars.map((v, i) => {
     const atual = peEstoqueAtualNumero(v, estoqueBling);
@@ -357,18 +359,18 @@ function peSecaoEstoque(vars, estoqueBling) {
       <div class="grid ${COLS} gap-x-3 items-center">
         <div class="flex items-center gap-2 min-w-0">${peTamHtml(v)}</div>
         <input data-pe-balanco class="inp tnum text-right" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
-          aria-label="Estoque físico ${esc(sizeLabel(v))}" data-pe-atual="${atualTxt}" value="${atualTxt}" placeholder="${atual == null ? '—' : ''}">
+          aria-label="Estoque ${esc(sizeLabel(v))}" data-pe-atual="${atualTxt}" value="${atualTxt}" placeholder="${atual == null ? '—' : ''}">
       </div>
       <p class="pe-era text-[11px] text-slate-500 mt-1 text-right">era ${atual == null ? '—' : esc(atualTxt)}</p>
     </div>`;
   }).join('');
   return `<div>
     <div class="grid ${COLS} gap-x-3 pb-1.5 text-[11px] uppercase tracking-wide text-slate-500" aria-hidden="true">
-      <span>Tamanho</span><span class="text-right">Físico</span></div>
+      <span>Tamanho</span><span class="text-right">Estoque</span></div>
     ${linhas}
     <label class="block mt-3"><span class="block text-[11px] text-slate-500 mb-1">Motivo do ajuste <span class="normal-case">(opcional)</span></span>
       <input id="pe-motivo" class="inp" maxlength="120" autocomplete="off" placeholder="ex.: contagem física"></label>
-    <p class="text-[11px] text-slate-500 mt-1">Vale para todos os ajustes deste salvamento; em branco vira "ajuste pelo painel". O físico muda no Bling (balanço) e chega ao site (virtual) em alguns minutos.</p>
+    <p class="text-[11px] text-slate-500 mt-1">Vale para todos os ajustes deste salvamento; em branco vira "ajuste pelo painel". Digite o estoque que deve aparecer no site: muda no Bling na hora e chega ao site em alguns minutos.</p>
   </div>`;
 }
 
@@ -521,7 +523,7 @@ function peResumoMudancas(mudancas, vars) {
     const idx = vars.findIndex((x) => x.sku === e.sku);
     const v = idx >= 0 ? vars[idx] : { sku: e.sku };
     // o "antes" mora em data-pe-atual do próprio campo (o estado já carregado,
-    // achado do Planejador na bancada: faltava o físico atual, só aparecia o "→ N").
+    // achado do Planejador na bancada: faltava o estoque atual, só aparecia o "→ N").
     const linha = idx >= 0 ? document.querySelector(`[data-pe-estoque-i="${idx}"]`) : null;
     const inp = linha && linha.querySelector('[data-pe-balanco]');
     const atualTxt = inp ? inp.dataset.peAtual : '';
@@ -566,20 +568,24 @@ function peMostrarResultadoParcial(itens) {
   const falhouTotal = itens.filter((it) => !it.ok && !ehParcial(it));
   const falhouParcial = itens.filter((it) => ehParcial(it));
   const gravou = itens.filter((it) => it.ok);
+  const comAviso = gravou.filter((it) => it.aviso);   // Plano 304-B: gravou, mas o número relido é outro
   const ico = (ok, parcial) => ok
     ? '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
     : parcial
       ? '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>'
       : '<svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   const item = (it) => {
-    const parcial = ehParcial(it);
-    const texto = it.ok ? 'gravado' : `<span class="${parcial ? 'text-brand-amber' : 'text-brand-red'}">${esc(parcial ? peMsgFalhaPreco(it) : (it.erro || 'falhou'))}</span>`;
-    return `<li class="flex items-start gap-1.5 ${it.ok ? 'text-slate-300' : 'text-slate-200'}">${ico(it.ok, parcial)}<span class="min-w-0"><b class="font-medium">${esc(rotulo(it))}</b> — ${texto}</span></li>`;
+    const parcial = ehParcial(it) || (it.ok && !!it.aviso);
+    const texto = it.ok
+      ? (it.aviso ? `<span class="text-brand-amber">gravado — ${esc(it.aviso)}</span>` : 'gravado')
+      : `<span class="${parcial ? 'text-brand-amber' : 'text-brand-red'}">${esc(parcial ? peMsgFalhaPreco(it) : (it.erro || 'falhou'))}</span>`;
+    return `<li class="flex items-start gap-1.5 ${it.ok ? 'text-slate-300' : 'text-slate-200'}">${ico(it.ok && !it.aviso, parcial)}<span class="min-w-0"><b class="font-medium">${esc(rotulo(it))}</b> — ${texto}</span></li>`;
   };
   const partesTitulo = [];
   if (falhouTotal.length) partesTitulo.push(`${falhouTotal.length} ${falhouTotal.length === 1 ? 'não foi gravada' : 'não foram gravadas'}`);
   if (falhouParcial.length) partesTitulo.push(`${falhouParcial.length} ${falhouParcial.length === 1 ? 'ficou parcial' : 'ficaram parciais'}`);
-  const titulo = partesTitulo.length ? `${itens.length} ${itens.length === 1 ? 'mudança' : 'mudanças'}: ${partesTitulo.join(' · ')}` : 'Tudo gravado';
+  const titulo = partesTitulo.length ? `${itens.length} ${itens.length === 1 ? 'mudança' : 'mudanças'}: ${partesTitulo.join(' · ')}`
+    : comAviso.length ? 'Tudo gravado — confira o estoque' : 'Tudo gravado';
   el.innerHTML = `<div class="pe-resultado rounded-xl border p-3 text-xs space-y-2" role="status">
     <p class="text-sm font-semibold text-white">${esc(titulo)}</p>
     ${falhouTotal.length ? `<ul class="space-y-1">${falhouTotal.map(item).join('')}</ul>` : ''}
@@ -628,16 +634,46 @@ function peNotaEstoqueProprio(mudancas) {
   return vira ? 'Este produto passa a ter estoque próprio (deixa de acompanhar a camiseta base).' : '';
 }
 
+/* Plano 304-B — a pessoa digita o estoque que quer VER; o servidor grava o físico com as
+   peças já reservadas em pedidos em aberto por cima. Se houver reservas, a confirmação diz
+   isso em UMA linha, sem jargão físico/virtual e sem sugerir baixa nos pedidos (decisão do
+   Loponte, 25/09: os pedidos "Em aberto" dos donos ficam como estão). */
+function peNotaReservas(reservas) {
+  if (!(reservas > 0)) return '';
+  return reservas === 1
+    ? '1 peça está reservada em pedidos em aberto — o Bling fica com 1 a mais guardada para eles.'
+    : `${nf(reservas)} peças estão reservadas em pedidos em aberto — o Bling fica com ${nf(reservas)} a mais guardadas para eles.`;
+}
+
+/* Plano 304-B — ANTES da confirmação, pede ao servidor a conta de cada estoque (dry_run:
+   lê o saldo ao vivo no Bling, não grava nada) pra mostrar as reservas. Devolve o total de
+   reservas, ou lança se o Bling não respondeu (a gravação recusaria do mesmo jeito: sem a
+   leitura ao vivo, nada é gravado). Sem estoque mudando, nenhum POST sai. */
+async function pePreviaReservas(row, mudancas) {
+  if (!(mudancas.estoques && mudancas.estoques.length)) return 0;
+  const r = await peAcaoLote({ action: 'lote', produto_id_pai: row.produto_id, dry_run: true,
+    mudancas: { estoques: mudancas.estoques, ...(mudancas.motivo ? { motivo: mudancas.motivo } : {}) } });
+  const itens = r.itens || [];
+  const falhou = itens.find((it) => !it.ok);
+  if (falhou) throw new Error(`Estoque ${falhou.alvo}: ${falhou.erro || 'não consegui ler o estoque atual no Bling'}`);
+  return itens.reduce((acc, it) => acc + (it.conta && it.conta.reservas > 0 ? Number(it.conta.reservas) : 0), 0);
+}
+
 async function peSalvarTudo(row, vars) {
   peErro('');
   const mudancas = peLerMudancas(vars);
   if (!peTemMudancas(mudancas)) { peErro('Nada foi alterado.'); return; }
+  let reservas = 0;
+  peTravar(true, 'Conferindo…');
+  try { reservas = await pePreviaReservas(row, mudancas); }
+  catch (err) { peTravar(false); peErro(err.message); return; }
+  peTravar(false);
   const resumo = peResumoMudancas(mudancas, vars);
   const aviso = peAvisoVariosTamanhos(mudancas, vars);
   const ok = await confirmarAcao({
     titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',
     texto: (aviso ? aviso.texto : '') + resumo,
-    nota: peNotaEstoqueProprio(mudancas),
+    nota: [peNotaEstoqueProprio(mudancas), peNotaReservas(reservas)].filter(Boolean).join(' '),
     continuar: aviso ? aviso.rotulo : 'Salvar tudo',
     perigo: !!aviso,
   });
@@ -645,7 +681,10 @@ async function peSalvarTudo(row, vars) {
   peTravar(true);
   try {
     const r = await peAcaoLote({ action: 'lote', produto_id_pai: row.produto_id, mudancas });
-    if (r.ok) {
+    // Plano 304-B — gravou, mas o estoque relido é outro (entrou um pedido no meio): o
+    // modal fica aberto com o aviso e o número real, igual à falha parcial.
+    const avisoEstoque = (r.itens || []).some((it) => it.ok && it.aviso);
+    if (r.ok && !avisoEstoque) {
       peRecarregarFicha();
     } else {
       peMostrarResultadoParcial(r.itens || []);

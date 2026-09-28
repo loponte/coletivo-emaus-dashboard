@@ -80,8 +80,10 @@ function bateria(fonte, folha) {
 
   // 6. estoque inline e abas
   const est = ctx.peSecaoEstoque([{ sku: 'X-P', nome: 'X Tamanho: P' }], { 'X-P': { fisico: 12, virtual: 9 } });
-  assert.match(est, /data-pe-balanco[^>]*data-pe-atual="12" value="12"/, 'o campo já mostra o físico atual');
-  assert.match(est, /class="pe-era[^"]*"[^>]*>era 12</, 'marca "era N" para quando mudar');
+  // Plano 304-B (número único): o campo é o "Estoque" = o virtual (9), nunca o físico (12)
+  assert.match(est, /data-pe-balanco[^>]*data-pe-atual="9" value="9"/, 'o campo já mostra o estoque atual (virtual)');
+  assert.match(est, /class="pe-era[^"]*"[^>]*>era 9</, 'marca "era N" para quando mudar');
+  assert.doesNotMatch(est, /Físico|físico/, 'sem a palavra físico no modal');
   assert.match(est, /Motivo do ajuste <span[^>]*>\(opcional\)/, 'motivo opcional');
   const precos = ctx.peSecaoPrecosAbas([{ sku: 'X-P', nome: 'X Tamanho: P' }]);
   assert.equal((precos.match(/role="tab"/g) || []).length, 2, 'duas abas com papel de aba');
@@ -117,6 +119,8 @@ const mutantes = {
   'resultado volta para o topo do corpo': [troca(troca(src, '<div id="pe-lote-resultado" class="empty:hidden max-h-[30dvh] overflow-y-auto"></div>\n', ''),
     '<div id="pe-corpo" class="space-y-5 mt-3 pb-4">', '<div id="pe-lote-resultado"></div><div id="pe-corpo" class="space-y-5 mt-3 pb-4">'), css],
   'estoque sem o valor atual no campo': [troca(src, 'data-pe-atual="${atualTxt}" value="${atualTxt}"', 'data-pe-atual="${atualTxt}" value=""'), css],
+  'campo volta a mostrar o físico (304-B)': [troca(src, 'if (e && e.virtual != null) return Number(e.virtual);', 'if (e && e.fisico != null) return Number(e.fisico);'), css],
+  'cabeçalho volta a dizer Físico (304-B)': [troca(src, '<span>Tamanho</span><span class="text-right">Estoque</span>', '<span>Tamanho</span><span class="text-right">Físico</span>'), css],
 };
 for (const [nome, [fonte, folha]] of Object.entries(mutantes)) {
   let motivo = null;

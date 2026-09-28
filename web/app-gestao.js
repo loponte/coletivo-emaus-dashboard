@@ -3156,11 +3156,12 @@ function correlacaoProdutoHtml(j) {
         reusa varTableRO() sem o 2º argumento) -> número da LI de sempre, sem etiqueta.
      2. `estoqueBling === null` — a chamada ao Bling falhou inteira -> número da LI COM a
         etiqueta "LI" (a tabela também avisa em texto, acima).
-     3. mapa sku => {fisico, virtual}|null -> DUAS células, Físico e Virtual, sob o
-        cabeçalho da tabela (FrontEnd, 295: o rótulo repetido em cada linha desalinhava os
-        números). SKU sem par no Bling: "— não está no Bling" em texto (title não existe
-        no toque). Virtual NEGATIVO aparece como está (já vendeu mais do que tem) — nunca
-        vira 0; <= 0 em cor de alerta, negativo também em negrito. */
+     3. mapa sku => {fisico, virtual}|null -> UMA célula, "Estoque" = o VIRTUAL (Plano
+        304-B, número único: é o mesmo número do site e do Bling; o físico saiu da tela e
+        a edição grava físico = N + reservas por baixo). SKU sem par no Bling: "— não está
+        no Bling" em texto (title não existe no toque). Estoque NEGATIVO aparece como está
+        (já vendeu mais do que tem) — nunca vira 0; <= 0 em cor de alerta, negativo também
+        em negrito. */
 function estoqueCelulaHtml(o, estoqueBling) {
   if (estoqueBling === undefined || estoqueBling === null) {
     const qtd = o._qtd || 0;
@@ -3169,10 +3170,10 @@ function estoqueCelulaHtml(o, estoqueBling) {
   }
   const s = estoqueBling[o.sku || ''];
   if (s === undefined || s === null) {
-    return `<td colspan="2" class="py-2 pr-3 text-right text-[11px] text-slate-500 whitespace-nowrap" title="SKU não encontrado no Bling">— não está no Bling</td>`;
+    return `<td class="py-2 pr-3 text-right text-[11px] text-slate-500 whitespace-nowrap" title="SKU não encontrado no Bling">— não está no Bling</td>`;
   }
-  const cel = (n, qual) => `<td data-estoque="${qual}" class="py-2 pr-2 sm:pr-3 text-right tnum whitespace-nowrap ${n < 0 ? 'text-brand-red font-semibold' : n === 0 ? 'text-brand-red' : 'text-slate-200'}"${n < 0 ? ' title="Negativo: já vendeu mais do que tem no físico"' : ''}>${nf(n)}</td>`;
-  return cel(s.fisico, 'fisico') + cel(s.virtual, 'virtual');
+  const cel = (n, qual) => `<td data-estoque="${qual}" class="py-2 pr-2 sm:pr-3 text-right tnum whitespace-nowrap ${n < 0 ? 'text-brand-red font-semibold' : n === 0 ? 'text-brand-red' : 'text-slate-200'}"${n < 0 ? ' title="Negativo: já vendeu mais do que tem"' : ''}>${nf(n)}</td>`;
+  return cel(s.virtual, 'virtual');
 }
 
 // Tabela de variações SOMENTE LEITURA (Planos 051/050): tamanho · SKU · estoque · status.
@@ -3229,7 +3230,7 @@ function varTableRO(vars, estoqueBling, precos) {
   const th = (t, extra = '') => `<th class="pb-1.5 pr-3 font-medium ${extra}">${t}</th>`;
   const cabec = estoqueBling === undefined ? ''
     : `<thead><tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">${th('Tamanho')}${
-      bling ? th('Físico', 'text-right') + th('Virtual', 'text-right') : th('Estoque (LI)', 'text-right')}${precos !== undefined ? th('Preço', 'text-right') : ''}${th('<span class="sr-only">Situação</span>', 'hidden sm:table-cell')}</tr></thead>`;
+      bling ? th('Estoque', 'text-right') : th('Estoque (LI)', 'text-right')}${precos !== undefined ? th('Preço', 'text-right') : ''}${th('<span class="sr-only">Situação</span>', 'hidden sm:table-cell')}</tr></thead>`;
   const aviso = estoqueBling === null
     ? '<p class="flex items-start gap-1.5 text-[11px] text-amber-400 mb-2" role="note"><svg class="w-3.5 h-3.5 shrink-0 mt-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>O Bling não respondeu agora — os números abaixo são da Loja Integrada (LI), não o estoque ao vivo.</p>' : '';
   const linhas = vars.map((o) => `<tr class="border-t border-line/60">
@@ -3242,19 +3243,19 @@ function varTableRO(vars, estoqueBling, precos) {
   if (bling) {
     const ok = vars.map((o) => estoqueBling[o.sku || '']).filter(Boolean);
     const soma = (k) => ok.reduce((acc, e) => acc + (Number(e[k]) || 0), 0);
-    const tf = soma('fisico'), tv = soma('virtual');
+    const tv = soma('virtual');
     const cor = (n) => (n < 0 ? 'text-brand-red' : n === 0 ? 'text-brand-red' : 'text-white');
     total = `<td class="py-2 pr-3 text-[11px] text-slate-500">total${ok.length < vars.length ? ' (no Bling)' : ''}</td>
-      <td class="py-2 pr-3 text-right tnum font-semibold ${cor(tf)}">${nf(tf)}</td><td class="py-2 pr-3 text-right tnum font-semibold ${cor(tv)}">${nf(tv)}</td>`;
+      <td class="py-2 pr-3 text-right tnum font-semibold ${cor(tv)}">${nf(tv)}</td>`;
   } else {
     const tot = vars.reduce((acc, o) => acc + (o._qtd || 0), 0);
     total = `<td class="py-2 pr-3 text-[11px] text-slate-500">total${estoqueBling === null ? ' (LI)' : ''}</td>
       <td class="py-2 pr-3 text-right tnum font-semibold ${tot <= 0 ? 'text-brand-red' : 'text-white'}">${nf(tot)} un</td>`;
   }
-  const legenda = bling ? '<p class="text-[11px] text-slate-500 mt-2"><b class="font-semibold text-slate-400">Físico</b> = o que está no estoque · <b class="font-semibold text-slate-400">Virtual</b> = o que ainda dá pra vender (desconta pedidos em aberto)</p>' : '';
+  // Plano 304-B — sem legenda físico/virtual: a ficha mostra um número só ("Estoque").
   return `${aviso}<div class="overflow-x-auto"><table class="w-full text-sm">${cabec}<tbody>${linhas}
     <tr class="border-t border-line">${total}${precos !== undefined ? '<td></td>' : ''}<td class="hidden sm:table-cell"></td></tr>
-  </tbody></table></div>${legenda}`;
+  </tbody></table></div>`;
 }
 
 /* ====================== PROCESSOS (Plano 111) — relatórios de produção.

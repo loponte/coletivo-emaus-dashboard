@@ -166,7 +166,24 @@ if ($m === 'POST' && $path === '/estoques') {
   if ($erros) out(['error' => ['description' => 'formato errado: ' . implode(',', $erros)]], 400);
   $id = (int) $body['produto']['id'];
   file_put_contents("$w/bling/post-estoques-$id.json", json_encode($body));
+  file_put_contents("$w/bling/saldo-$id.txt", (string) $body['quantidade']);
   out(['data' => ['id' => 999000 + $id]], 201);
+}
+// Plano 304-B — GET /estoques/saldos: a ação de estoque lê o saldo AO VIVO antes do
+// balanço e relê depois. Aqui as reservas são 0 (físico = virtual = último balanço, 0
+// antes do primeiro): este teste prova o caminho HTTP; a conta das reservas tem teste
+// próprio (test-produto-estoque-unico.php). Rejeita o colchete em dobro, como o real.
+if ($m === 'GET' && $path === '/estoques/saldos') {
+  $qs = $_SERVER['QUERY_STRING'] ?? '';
+  if (str_contains($qs, '%5B%5D%5B') || !preg_match('/idsProdutos%5B\d+%5D=/', $qs)) out(['error' => ['description' => 'formato errado: idsProdutos']], 400);
+  parse_str($qs, $q);
+  $rows = [];
+  foreach ((array) ($q['idsProdutos'] ?? []) as $idSaldo) {
+    $idSaldo = (int) $idSaldo;
+    $f = is_file("$w/bling/saldo-$idSaldo.txt") ? (int) file_get_contents("$w/bling/saldo-$idSaldo.txt") : 0;
+    $rows[] = ['produto' => ['id' => $idSaldo], 'saldoFisicoTotal' => $f, 'saldoVirtualTotal' => $f];
+  }
+  out(['data' => $rows]);
 }
 out(['error' => ['description' => 'rota desconhecida']], 404);
 PHP

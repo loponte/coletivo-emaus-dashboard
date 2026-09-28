@@ -189,6 +189,9 @@ jobs:
           php deploy/test-produto-acoes-validacoes.php
           bash deploy/test-produto-imagem-upload.sh
           bash deploy/test-produto-lote.sh
+          # Plano 304-B — estoque com um número só: N = o estoque que se quer ver, grava
+          # físico = N + reservas lidas AO VIVO no Bling e relê (Bling falso com estado + 5 mutantes).
+          php deploy/test-produto-estoque-unico.php
           # test-produto-editar-layout.mjs (Plano 296 T3) testava o modal de UM botão
           # por campo — Plano 297 substituiu esse desenho por "Salvar tudo" (abas de
           # preço, estoque inline); o arquivo antigo foi REMOVIDO por testar uma

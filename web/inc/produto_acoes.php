@@ -18,6 +18,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/loja_client.php';
 require_once __DIR__ . '/bling_client.php';
 require_once __DIR__ . '/clientes_db.php';
+require_once __DIR__ . '/produto_estoque_unico.php';   // Plano 304-B: número único de estoque
 
 const PRODUTO_LI_DEPOSITO_BLING = 655950089;
 
@@ -88,7 +89,8 @@ function produto_validar_ativo($v): array {
   return ['erro' => null, 'campo' => null, 'valores' => ['ativo' => filter_var($v, FILTER_VALIDATE_BOOLEAN)]];
 }
 
-/** estoque (variação, pelo Bling): `balanco` inteiro >= 0. `motivo` (Plano 297, pedido
+/** estoque (variação, pelo Bling): `balanco` inteiro >= 0 — desde o Plano 304-B é o
+    estoque que a pessoa quer VER (o virtual), não o físico. `motivo` (Plano 297, pedido
     do Loponte) virou OPCIONAL — 0–120 caracteres; vazio vira "ajuste pelo painel" (o
     Bling exige `observacoes` como texto livre e não aceita vazio, então o painel
     sempre manda ALGO, só que o operador não é mais obrigado a digitar). */
@@ -487,16 +489,6 @@ function produto_estampa_estrutura_corpo(array $componentes, string $tipoEstoque
   ]];
 }
 
-/** Espelho local (Plano 300/303 — mesma ideia do preço): reflete na hora o estoque que
-    REALMENTE ficou gravado no Bling, sem esperar o próximo sync. Nunca lança — espelho
-    é conveniência de leitura, não pode mascarar a escrita real que já aconteceu. */
-function produto_estampa_estoque_mirror_atualizar(int $idBling, float $novoEstoque): void {
-  try {
-    db()->prepare('UPDATE bling_produtos SET estoque = ?, atualizado_em = ? WHERE id = ?')
-      ->execute([$novoEstoque, date('c'), $idBling]);
-  } catch (Throwable $e) { /* espelho é conveniência de leitura — nunca derruba a escrita real */ }
-}
-
 /** Ação 'estoque' numa estampa de COMPOSIÇÃO (formato 'E') — Plano 303 (decisão do
     Loponte, 25/09, opção 2, provada de verdade no Bling antes de qualquer código: ver
     o Passo 0 no plano). Até aqui, editar o estoque de uma estampa 'E' era BLOQUEADO
@@ -507,13 +499,15 @@ function produto_estampa_estoque_mirror_atualizar(int $idBling, float $novoEstoq
       3. é 'V' (puxa da lisa) -> PATCH pra {tipoEstoque:'F', lancamentoEstoque:'P',
          MESMOS componentes} — a estampa passa a lançar no PRÓPRIO estoque, sem tocar
          a lisa (achado real: com lancamentoEstoque vazio o Bling recusa com 400);
-      4. POST /estoques B com o valor digitado;
-      5. se o balanço falhar DEPOIS da troca (degrau 3) -> desfaz (PATCH de volta pra
+      4. Plano 304-B: a conta do número único com o saldo PRÓPRIO, lido depois da troca
+         (produto_estoque_numero_unico_gravar(): lê ao vivo, grava físico = N + reservas,
+         relê). Ler antes da troca traria o saldo da lisa, com reservas que não são dela;
+      5. se o degrau 4 falhar DEPOIS da troca (leitura ou balanço) -> desfaz (PATCH de volta pra
          'V') — a estampa nunca fica em estoque próprio com valor indefinido por erro
          no meio; se o desfazer TAMBÉM falhar, avisa explicitamente (ATENÇÃO), mesmo
          vocabulário do preço (Plano 298/300).
-    Nunca chamada pra formato 'S' — essas seguem produto_bling_ajustar_estoque() direto
-    (nunca tiveram bloqueio nenhum, nada muda pra elas). */
+    Nunca chamada pra formato 'S' — essas vão direto pela conta do número único
+    (produto_estoque_definir(), inc/produto_estoque_unico.php). */
 function produto_estampa_estoque_proprio(PDO $pdo, int $idBling, string $sku, int $balanco, string $motivo, string $email, bool $dryRun): array {
   $atual = produto_bling_variacao_ler($idBling);
   if ($atual === null) {
@@ -534,15 +528,20 @@ function produto_estampa_estoque_proprio(PDO $pdo, int $idBling, string $sku, in
   }
 
   if ($dryRun) {
-    $preview = ['bling_estoque' => ['method' => 'POST', 'url' => 'estoques', 'body' => [
-      'produto' => ['id' => $idBling], 'deposito' => ['id' => PRODUTO_LI_DEPOSITO_BLING],
-      'operacao' => 'B', 'quantidade' => $balanco, 'observacoes' => "painel $email: $motivo",
-    ]]];
-    if ($precisaTrocar) {
-      $preview['bling_estrutura'] = ['method' => 'PATCH', 'url' => "produtos/$idBling",
-        'body' => produto_estampa_estrutura_corpo($componentes, 'F')];
-    }
-    return ['status' => 200, 'ok' => true, 'preview' => $preview];
+    // Já é 'F': o saldo lido agora é o próprio, a prévia faz a conta inteira.
+    if (!$precisaTrocar) return produto_estoque_previa($pdo, $idBling, $balanco, $motivo, $email);
+    /* Ainda 'V': o saldo próprio só existe depois da troca (antes dela o Bling devolve o
+       da lisa), então as reservas ficam em aberto na prévia. A confirmação mostra a linha
+       "passa a ter estoque próprio" e a conta acontece na gravação, logo após a troca. */
+    return ['status' => 200, 'ok' => true,
+      'conta' => ['estoque' => $balanco, 'reservas' => null, 'fisico_atual' => null, 'virtual_atual' => null, 'fisico_gravar' => null],
+      'preview' => [
+        'bling_estrutura' => ['method' => 'PATCH', 'url' => "produtos/$idBling", 'body' => produto_estampa_estrutura_corpo($componentes, 'F')],
+        'bling_estoque' => ['method' => 'POST', 'url' => 'estoques', 'body' => [
+          'produto' => ['id' => $idBling], 'deposito' => ['id' => PRODUTO_LI_DEPOSITO_BLING], 'operacao' => 'B',
+          'quantidade' => null, 'observacoes' => "painel $email: $motivo"]],
+        'nota' => 'quantidade = N + reservas próprias, lidas logo depois da troca'],
+    ];
   }
 
   if ($precisaTrocar) {
@@ -556,23 +555,23 @@ function produto_estampa_estoque_proprio(PDO $pdo, int $idBling, string $sku, in
     audit('estampa_estoque_proprio', $email, "sku=$sku (era componente " . ($componente['nome'] ?? 'desconhecida') . ')');
   }
 
-  $balancoR = produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, false);
+  $balancoR = produto_estoque_numero_unico_gravar($pdo, $idBling, $balanco, $motivo, $email);
   if ($balancoR['ok']) {
-    produto_estampa_estoque_mirror_atualizar($idBling, (float) $balanco);
-    return ['status' => 200, 'ok' => true,
+    return ['status' => 200, 'ok' => true, 'conta' => $balancoR['conta'],
+      'estoque_real' => $balancoR['estoque_real'], 'aviso' => $balancoR['aviso'], 'antes' => $balancoR['antes'],
       'depois' => ['bling_estrutura' => $precisaTrocar ? 'F' : null, 'bling_estoque' => $balancoR['depois']]];
   }
 
-  // Balanço falhou. Se JÁ era 'F' (não trocamos nada agora), não há o que desfazer.
+  // Leitura ou balanço falhou. Se JÁ era 'F' (não trocamos nada agora), não há o que desfazer.
   if (!$precisaTrocar) {
-    return ['status' => 502, 'ok' => false, 'erro' => "O balanço recusou: {$balancoR['erro']}."];
+    return ['status' => 502, 'ok' => false, 'erro' => "{$balancoR['falha']}; nada foi gravado."];
   }
   // Trocamos pra 'F' AGORA e o balanço falhou — tudo-ou-nada: desfaz de volta pra 'V'.
   $desfeito = bling_request('PATCH', "produtos/$idBling", produto_estampa_estrutura_corpo($componentes, 'V'));
   $desfezOk = $desfeito['erro'] === null;
   produto_bling_estrutura_cache_invalidar($idBling);   // o real pode estar em F OU V agora — nunca serve cache velho
   return ['status' => 502, 'ok' => false,
-    'erro' => "A troca pra estoque próprio funcionou, mas o balanço recusou: {$balancoR['erro']}. " .
+    'erro' => "A troca pra estoque próprio funcionou, mas o estoque não foi gravado ({$balancoR['falha']}). " .
               ($desfezOk ? 'A estampa foi DEVOLVIDA a puxar o estoque da camiseta lisa (desfeito).'
                          : 'ATENÇÃO: não consegui desfazer a troca — confira e corrija manualmente.')];
 }
@@ -720,12 +719,12 @@ function produto_lote_executar(PDO $pdo, int $liIdPai, array $mudancas, string $
       $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => false, 'erro' => 'SKU não encontrado no Bling.'];
       continue;
     }
-    // Plano 303 — mesma regra da ação unitária: estampa 'E' ganha estoque próprio.
-    $r = produto_bling_formato_por_sku($pdo, $sku) === 'E'
-      ? produto_estampa_estoque_proprio($pdo, $idBling, $sku, $balanco, $motivo, $email, $dryRun)
-      : produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, $dryRun);
+    // Plano 304-B — mesma regra da ação unitária: N = o estoque que a pessoa quer ver
+    // (grava físico = N + reservas); estampa 'E' passa antes pela troca do Plano 303.
+    $r = produto_estoque_definir($pdo, $idBling, $sku, $balanco, $motivo, $email, $dryRun);
     $itens[] = ['tipo' => 'estoque', 'alvo' => $sku, 'ok' => $r['ok'], 'erro' => $r['erro'] ?? null,
-      'gravado' => $r['ok'] ? 'bling' : null, 'preview' => $r['preview'] ?? null];
+      'gravado' => $r['ok'] ? 'bling' : null, 'preview' => $r['preview'] ?? null,
+      'conta' => $r['conta'] ?? null, 'estoque_real' => $r['estoque_real'] ?? null, 'aviso' => $r['aviso'] ?? null];
   }
 
   $todosOk = true;

@@ -1,10 +1,11 @@
-/* Plano 295 (T1, front) — célula "Físico N · Virtual N" na ficha do produto
-   (estoqueCelulaHtml/varTableRO, app-gestao.js). Extrai o código real por regex.
+/* Plano 295 (T1, front) — célula de estoque na ficha do produto (estoqueCelulaHtml/
+   varTableRO, app-gestao.js). Extrai o código real por regex. Plano 304-B (número
+   único): a ficha mostra UM número, "Estoque" = o virtual; a coluna Físico saiu.
 
    Cobre os 4 estados: Bling nem tentado (Tráfego × Vendas, sem 2º argumento) -> número
    da LI sem etiqueta; Bling tentado e FALHOU (null) -> número da LI COM etiqueta "LI";
-   SKU não existe no Bling -> "—" com dica; resolvido -> "Físico N · Virtual N", com
-   VIRTUAL NEGATIVO aparecendo como está (nunca vira 0).
+   SKU não existe no Bling -> "—" com dica; resolvido -> uma célula "Estoque" com o
+   virtual, NEGATIVO aparecendo como está (nunca vira 0).
 
    Rodar: node deploy/test-produtos-estoque-celula-dom.mjs */
 import fs from 'node:fs';
@@ -70,23 +71,25 @@ const oComEstoque = { sku: 'SKU-B', _qtd: 10 };
   check('3. sku sem par no Bling: NÃO mostra o número da LI', html.includes('un'), false);
 }
 
-// 4 — resolvido: duas células (Físico | Virtual, sob o cabeçalho), virtual NEGATIVO como está
-const FIS = /data-estoque="fisico"[^>]*>5</, VIRT_NEG = /data-estoque="virtual" class="[^"]*text-brand-red[^"]*"[^>]*>-3</;
+// 4 — resolvido: UMA célula (Estoque = virtual), NEGATIVO como está. Plano 304-B: o
+//     físico não aparece mais — nem como célula, nem como número solto.
+const FIS = /data-estoque="fisico"/, VIRT_NEG = /data-estoque="virtual" class="[^"]*text-brand-red[^"]*"[^>]*>-3</;
 {
   const html = estoqueCelulaHtml(oComEstoque, { 'SKU-B': { fisico: 5, virtual: -3 } });
-  check('4. célula Físico = 5', FIS.test(html), true);
-  check('4. célula Virtual = -3 (negativo, NUNCA vira 0), em cor de alerta', VIRT_NEG.test(html), true);
+  check('4. sem célula de físico (Plano 304-B)', FIS.test(html) || />5</.test(html), false);
+  check('4. uma célula só', (html.match(/<td/g) || []).length, 1);
+  check('4. célula Estoque = -3 (virtual negativo, NUNCA vira 0), em cor de alerta', VIRT_NEG.test(html), true);
   check('4. NÃO cai no número da LI', html.includes('un<'), false);
 }
 
-// 5 — a tabela: cabeçalho Físico/Virtual e legenda só com o Bling; aviso em texto se falhou;
-//     total soma o Bling (não a LI) e só o que o Bling resolveu
+// 5 — a tabela: cabeçalho "Estoque" (Plano 304-B, sem Físico/Virtual nem legenda); aviso
+//     em texto se falhou; total soma o virtual do Bling (não a LI) e só o que o Bling resolveu
 {
   const vars = [{ sku: 'X-P', _qtd: 9, ativo: true }, { sku: 'X-M', _qtd: 0, ativo: true }, { sku: 'X-GG', _qtd: 4, ativo: false }];
   const ok = varTableRO(vars, { 'X-P': { fisico: 12, virtual: 9 }, 'X-M': { fisico: 3, virtual: -2 }, 'X-GG': null });
-  check('5. cabeçalho Físico e Virtual', />Físico</.test(ok) && />Virtual</.test(ok), true);
-  check('5. legenda curta junto da tabela', ok.includes('o que ainda dá pra vender (desconta pedidos em aberto)'), true);
-  check('5. total do Bling = 15 físico e 7 virtual (sem o GG, que não está no Bling)', />15</.test(ok) && />7</.test(ok) && ok.includes('total (no Bling)'), true);
+  check('5. cabeçalho Estoque', />Estoque<\/th>/.test(ok), true);
+  check('5. sem Físico/Virtual na tela (nem cabeçalho nem legenda)', /Físico|Virtual|físico|virtual</.test(ok) || ok.includes('desconta pedidos'), false);
+  check('5. total do Bling = 7 (virtual, sem o GG, que não está no Bling) e nada do físico (15)', />7</.test(ok) && !/>15</.test(ok) && ok.includes('total (no Bling)'), true);
   check('5. SKU fora do Bling diz em texto', ok.includes('— não está no Bling'), true);
   const falhou = varTableRO(vars, null);
   // frase só do aviso ("não respondeu" também está no title da etiqueta LI e passaria sem aviso)
@@ -107,9 +110,19 @@ const muta = (de, para, alvo = m[0]) => { assert.equal(alvo.split(de).length - 1
   check('mutação: virtual clampado em 0 some com o -3', VIRT_NEG.test(mut(oComEstoque, { 'SKU-B': { fisico: 5, virtual: -3 } })), false);
 }
 { // total voltando a somar a LI com o Bling na tela
-  const { varTableRO: mut } = carregar(m[0] + '\n' + muta("const tf = soma('fisico'), tv = soma('virtual');", "const tf = vars.reduce((a, o) => a + (o._qtd || 0), 0), tv = tf;", mTab[0]));
+  const { varTableRO: mut } = carregar(m[0] + '\n' + muta("const tv = soma('virtual');", "const tv = vars.reduce((a, o) => a + (o._qtd || 0), 0);", mTab[0]));
   const html = mut([{ sku: 'X-P', _qtd: 9, ativo: true }, { sku: 'X-M', _qtd: 0, ativo: true }], { 'X-P': { fisico: 12, virtual: 9 }, 'X-M': { fisico: 3, virtual: -2 } });
-  check('mutação: total da LI no lugar do Bling é pego', />15</.test(html) && />7</.test(html), false);
+  check('mutação: total da LI no lugar do Bling é pego', />7</.test(html), false);
+}
+{ // Plano 304-B: a célula voltando a mostrar o físico (o número que confundia o Loponte)
+  const { estoqueCelulaHtml: mut } = carregar(muta("return cel(s.virtual, 'virtual');", "return cel(s.fisico, 'fisico') + cel(s.virtual, 'virtual');") + '\n' + mTab[0]);
+  const html = mut(oComEstoque, { 'SKU-B': { fisico: 5, virtual: -3 } });
+  check('mutação: coluna Físico de volta é pega', !(FIS.test(html) || />5</.test(html)), false);
+}
+{ // Plano 304-B: o total somando o FÍSICO em vez do estoque que aparece no site
+  const { varTableRO: mut } = carregar(m[0] + '\n' + muta("const tv = soma('virtual');", "const tv = soma('fisico');", mTab[0]));
+  const html = mut([{ sku: 'X-P', _qtd: 9, ativo: true }, { sku: 'X-M', _qtd: 0, ativo: true }], { 'X-P': { fisico: 12, virtual: 9 }, 'X-M': { fisico: 3, virtual: -2 } });
+  check('mutação: total do físico (15) no lugar do estoque (7) é pego', />7</.test(html) && !/>15</.test(html), false);
 }
 { // aviso de falha removido
   const { varTableRO: mut } = carregar(m[0] + '\n' + muta("const aviso = estoqueBling === null", "const aviso = false", mTab[0]));

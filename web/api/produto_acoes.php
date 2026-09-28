@@ -8,8 +8,9 @@
    o "antes" de verdade). Toda escrita real é auditada com antes/depois.
 
    Ações: nome, ativo (produto PAI, LI — GET+mescla+PUT); preco (variação — triplo LI+
-   vínculo+balcão); estoque (variação, BLING — POST /estoques, balanço, motivo agora
-   OPCIONAL); imagem_add, imagem_remover (produto PAI, LI); lote (Plano 297, "Salvar
+   vínculo+balcão); estoque (variação, BLING — Plano 304-B: N = estoque que se quer ver,
+   GET /estoques/saldos ao vivo + POST /estoques balanço físico = N + reservas + releitura;
+   motivo OPCIONAL); imagem_add, imagem_remover (produto PAI, LI); lote (Plano 297, "Salvar
    tudo" — nome→ativo→preços→estoques num POST só, itens independentes, ver
    produto_lote_executar em inc/produto_acoes.php). Fotos NÃO entram no lote — o
    upload/remoção continua imediato pelas ações próprias. */
@@ -60,12 +61,11 @@ if ($acao === 'nome') {
   if ($v['erro']) json_out(['ok' => false, 'message' => $v['erro'], 'campo' => $v['campo']], 400);
   $idBling = produto_bling_id_por_sku($pdo, $sku);
   if ($idBling <= 0) json_out(['ok' => false, 'message' => 'SKU não encontrado no Bling.'], 404);
-  // Plano 303 — estampa de composição (formato 'E') ganha estoque PRÓPRIO na 1ª
-  // edição (troca de estrutura + balanço, tudo-ou-nada); formato 'S' segue direto,
-  // como sempre (nunca teve bloqueio nenhum).
-  $r = produto_bling_formato_por_sku($pdo, $sku) === 'E'
-    ? produto_estampa_estoque_proprio($pdo, $idBling, $sku, $v['valores']['balanco'], $v['valores']['motivo'], $email, $dryRun)
-    : produto_bling_ajustar_estoque($pdo, $idBling, $v['valores']['balanco'], $v['valores']['motivo'], $email, $dryRun);
+  // Plano 304-B — `balanco` é o estoque que a pessoa quer VER (o virtual): o servidor lê
+  // o saldo ao vivo e grava físico = N + reservas (inc/produto_estoque_unico.php). A
+  // estampa de composição (formato 'E') passa antes pela troca pra estoque próprio do
+  // Plano 303. dry_run devolve a conta sem gravar.
+  $r = produto_estoque_definir($pdo, $idBling, $sku, $v['valores']['balanco'], $v['valores']['motivo'], $email, $dryRun);
 } elseif ($acao === 'imagem_add') {
   $liId = produto_id_valido($b['produto_id'] ?? null);
   if (!$liId) json_out(['ok' => false, 'message' => 'produto_id inválido.'], 400);

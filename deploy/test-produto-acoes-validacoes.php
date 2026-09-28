@@ -129,6 +129,7 @@ file_put_contents("$w/produto_acoes.php", $srcMutado);
 copy(__DIR__ . '/../web/inc/loja_client.php', "$w/loja_client.php");
 copy(__DIR__ . '/../web/inc/bling_client.php', "$w/bling_client.php");
 copy(__DIR__ . '/../web/inc/clientes_db.php', "$w/clientes_db.php");
+copy(__DIR__ . '/../web/inc/produto_estoque_unico.php', "$w/produto_estoque_unico.php");   // Plano 304-B: produto_acoes.php requer
 $script = "$w/rodar.php";
 file_put_contents($script, '<?php
   require ' . var_export("$w/produto_acoes.php", true) . ';
@@ -165,6 +166,7 @@ file_put_contents("$w2/produto_acoes.php", $srcMutado2);
 copy(__DIR__ . '/../web/inc/loja_client.php', "$w2/loja_client.php");
 copy(__DIR__ . '/../web/inc/bling_client.php', "$w2/bling_client.php");
 copy(__DIR__ . '/../web/inc/clientes_db.php', "$w2/clientes_db.php");
+copy(__DIR__ . '/../web/inc/produto_estoque_unico.php', "$w2/produto_estoque_unico.php");   // Plano 304-B: produto_acoes.php requer
 $pasta2 = sys_get_temp_dir() . '/produto-uploads-tmp-mutante-' . getmypid();
 @mkdir($pasta2, 0700, true);
 file_put_contents("$pasta2/recem-chegada.jpg", 'x');

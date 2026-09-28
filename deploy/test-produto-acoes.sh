@@ -182,7 +182,24 @@ if ($m === 'POST' && $path === '/estoques') {
   if (empty($body['observacoes'])) $erros[] = 'observacoes (obrigatório — é a auditoria dentro do próprio Bling)';
   if ($erros) out(['error' => ['description' => 'formato errado: ' . implode(' · ', $erros)]], 400);
   file_put_contents("$w/bling/post-estoques.json", json_encode($body));
+  file_put_contents("$w/bling/saldo-{$body['produto']['id']}.txt", (string) $body['quantidade']);
   out(['data' => ['id' => 999]], 201);
+}
+// Plano 304-B — GET /estoques/saldos: a ação de estoque lê o saldo AO VIVO antes do
+// balanço e relê depois. Aqui as reservas são 0 (físico = virtual = último balanço, 0
+// antes do primeiro): este teste prova o caminho HTTP; a conta das reservas tem teste
+// próprio (test-produto-estoque-unico.php). Rejeita o colchete em dobro, como o real.
+if ($m === 'GET' && $path === '/estoques/saldos') {
+  $qs = $_SERVER['QUERY_STRING'] ?? '';
+  if (str_contains($qs, '%5B%5D%5B') || !preg_match('/idsProdutos%5B\d+%5D=/', $qs)) out(['error' => ['description' => 'formato errado: idsProdutos']], 400);
+  parse_str($qs, $q);
+  $rows = [];
+  foreach ((array) ($q['idsProdutos'] ?? []) as $idSaldo) {
+    $idSaldo = (int) $idSaldo;
+    $f = is_file("$w/bling/saldo-$idSaldo.txt") ? (int) file_get_contents("$w/bling/saldo-$idSaldo.txt") : 0;
+    $rows[] = ['produto' => ['id' => $idSaldo], 'saldoFisicoTotal' => $f, 'saldoVirtualTotal' => $f];
+  }
+  out(['data' => $rows]);
 }
 // Plano 296 (decisão do Loponte, 24/09) — vínculo da loja: GET pra achar o id do
 // vínculo, PUT pra mudar o preço da loja. O fake REJEITA um PUT sem 'loja'/'produto'
@@ -462,13 +479,20 @@ check '(sanidade do fake) formato E: PATCH só {preco} (sem estrutura) -> 400, �
 check '(sanidade do fake) formato E sem estrutura: mensagem é o VALIDATION_ERROR real' "$(jv "$J" "'VALIDATION_ERROR' in d['error']['description'] and 'tipoEstoque' in d['error']['description']")" True
 
 echo "-- estoque (variação, pelo BLING): resolve SKU pelo espelho, POST /estoques"
+: > "$W/bling/log.txt"   # Plano 304-B: conta só as leituras de saldo desta ação
 check 'estoque válido -> 200' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":12,"motivo":"contagem fisica","csrf":"csrf296"}')" 200
 check 'POST chegou no Bling' "$([ -f "$W/bling/post-estoques.json" ] && echo sim || echo nao)" sim
 check 'produto.id resolvido pelo espelho' "$(jv "$W/bling/post-estoques.json" "d['produto']['id']")" 501
 check 'deposito.id certo' "$(jv "$W/bling/post-estoques.json" "d['deposito']['id']")" 655950089
 check 'operacao B (balanço)' "$(jv "$W/bling/post-estoques.json" "d['operacao']")" B
 check 'quantidade' "$(jv "$W/bling/post-estoques.json" "d['quantidade']")" 12
+# Plano 304-B — a resposta HTTP traz a conta do número único e o virtual relido.
+check 'resposta traz a conta (N 12, 0 reservas) e o estoque real relido (12)' "$(jv "$J" "d['conta']['estoque']==12 and d['conta']['reservas']==0 and d['estoque_real']==12 and d['aviso'] is None")" True
+check 'o Bling foi LIDO ao vivo antes do balanço e RELIDO depois' "$(grep -cF 'GET /estoques/saldos' "$W/bling/log.txt")" 2
 check 'observacoes tem o e-mail e o motivo' "$(jv "$W/bling/post-estoques.json" "'admin@t.local' in d['observacoes'] and 'contagem fisica' in d['observacoes']")" True
+rm -f "$W/bling/post-estoques.json"
+check 'estoque dry_run -> 200' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":3,"motivo":"previa","csrf":"csrf296","dry_run":true}')" 200
+check 'dry_run devolve a conta (físico a gravar 3) e NÃO posta' "$(jv "$J" "d['conta']['fisico_gravar']==3")$([ -f "$W/bling/post-estoques.json" ] && echo sim || echo nao)" Truenao
 check 'motivo curto (2 chars) -> 200, é válido agora (Plano 297: motivo virou opcional)' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":5,"motivo":"xx","csrf":"csrf296"}')" 200
 check 'motivo VAZIO -> 200, vira "ajuste pelo painel"' "$(post '{"action":"estoque","sku":"CAM-EMAUS-G","balanco":6,"motivo":"","csrf":"csrf296"}')" 200
 check 'observacoes com motivo vazio usa o default' "$(jv "$W/bling/post-estoques.json" "'ajuste pelo painel' in d['observacoes']")" True
@@ -709,11 +733,11 @@ $alvo = <<<'PHP'
     audit('estampa_estoque_proprio', $email, "sku=$sku (era componente " . ($componente['nome'] ?? 'desconhecida') . ')');
   }
 
-  $balancoR = produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, false);
+  $balancoR = produto_estoque_numero_unico_gravar($pdo, $idBling, $balanco, $motivo, $email);
 PHP;
 $mutado = <<<'PHP'
   /* MUTAÇÃO — balanço ANTES da troca de estrutura */
-  $balancoR = produto_bling_ajustar_estoque($pdo, $idBling, $balanco, $motivo, $email, false);
+  $balancoR = produto_estoque_numero_unico_gravar($pdo, $idBling, $balanco, $motivo, $email);
   if ($precisaTrocar) {
     $troca = bling_request('PATCH', "produtos/$idBling", produto_estampa_estrutura_corpo($componentes, 'F'));
     if ($troca['erro'] !== null) {

@@ -104,8 +104,9 @@ async function abrirModal({ confirmar = true, loteResposta = null, fonte = srcPe
   await flush();
   return { ...m, vars, get reabrirChamado() { return reabrirChamado; } };
 }
+// o lote que GRAVA — o dry_run da prévia de reservas (Plano 304-B) sai antes e não conta
 const bodyDoLote = (m) => {
-  const chamada = m.fetchChamadas.find((c) => c.url === 'api/produto_acoes.php' && c.body && c.body.action === 'lote');
+  const chamada = m.fetchChamadas.find((c) => c.url === 'api/produto_acoes.php' && c.body && c.body.action === 'lote' && !c.body.dry_run);
   return chamada ? chamada.body : null;
 };
 
@@ -195,7 +196,7 @@ console.log('6. estoque inline (campo já mostra o atual); motivo só entra se p
   check('estoque: balanco novo', body.mudancas.estoques[0].balanco, 15);
   check('motivo preenchido entra no body', body.mudancas.motivo, 'contagem');
   // Plano 297 (revisão do Planejador, bancada): a confirmação tem de mostrar o ANTES
-  // (o físico já carregado), não só "→ N" — e o rótulo do TAMANHO, não o SKU cru.
+  // (o estoque já carregado), não só "→ N" — e o rótulo do TAMANHO, não o SKU cru.
   check('confirmação: estoque mostra "antes → depois" com o rótulo do tamanho', m.confirmarChamadas[0].texto.includes('Estoque G: 10 → 15 un'), true);
 }
 {
@@ -407,7 +408,7 @@ console.log('13a. estampa \'E\' ainda acompanhando a lisa (tipo_estoque V): camp
 {
   const m = await abrirModal({ confirmar: true, vars: varsEstampa303(), origemResposta: origem303('V') });
   const inp = m.win.document.querySelector('[data-pe-estoque-i][data-pe-sku="CAM-COMPOSTO-G"] [data-pe-balanco]');
-  check('estampa: tem o campo normal, habilitado, com o físico atual (12)', [!!inp, inp && inp.disabled, inp && inp.value], [true, false, '12']);
+  check('estampa: tem o campo normal, habilitado, com o estoque atual (12)', [!!inp, inp && inp.disabled, inp && inp.value], [true, false, '12']);
   const zona = m.win.document.querySelector('[data-pe-zona="estoque"]').textContent;
   check('estampa: sem o aviso "vem da camiseta lisa" e sem o atalho "Abrir ficha"', [/camiseta lisa/i.test(zona), /Abrir ficha/.test(zona), !!m.win.document.querySelector('[data-pe-abrir-componente], [data-pe-estoque-bloqueado]')], [false, false, false]);
   const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
@@ -433,6 +434,95 @@ console.log('13d. só o tamanho SIMPLES mudou (a estampa V ficou igual): sem a l
   check('estampa intocada: sem nota', conf.nota, '');
 }
 
+
+// ---------- 14. Plano 304-B: número único — prévia das reservas antes da confirmação ----------
+// A pessoa digita o estoque que quer VER. Antes de confirmar, a tela pede a conta ao servidor
+// (lote com dry_run, só os estoques) e, se houver reservas, a confirmação diz em UMA linha,
+// sem jargão físico/virtual e sem sugerir baixa. Depois de gravar, se o número relido for
+// outro (entrou um pedido no meio), o modal fica aberto com o aviso.
+const NOTA_RES_3 = '3 peças estão reservadas em pedidos em aberto — o Bling fica com 3 a mais guardadas para eles.';
+const respLote304 = ({ previa, grava }) => (url, opts) => {
+  const b = JSON.parse(opts.body);
+  const j = b.dry_run ? previa(b) : grava(b);
+  return { ok: true, status: 200, json: async () => j };
+};
+const previaCom = (res) => (b) => ({ ok: true, itens: b.mudancas.estoques.map((e) => ({ tipo: 'estoque', alvo: e.sku, ok: true,
+  conta: { estoque: e.balanco, reservas: res[e.sku] ?? 0 } })) });
+const gravaCom = (real = {}) => (b) => {
+  const itens = (b.mudancas.estoques || []).map((e) => {
+    const r = real[e.sku] ?? e.balanco;
+    return { tipo: 'estoque', alvo: e.sku, ok: true, estoque_real: r, aviso: r === e.balanco ? null : `Entrou um pedido agora; o estoque ficou ${r}.` };
+  });
+  return { ok: true, itens };
+};
+async function salvar304(m, valores) {
+  for (const [i, v] of Object.entries(valores)) m.win.document.querySelector(`[data-pe-estoque-i="${i}"] [data-pe-balanco]`).value = v;
+  m.win.document.getElementById('pe-salvar-tudo').click();
+  await flush(); await flush(); await flush();
+}
+const lotes304 = (m) => m.fetchChamadas.filter((c) => c.url === 'api/produto_acoes.php' && c.body && c.body.action === 'lote');
+async function cenario304a(fonte = srcPe) {
+  const m = await abrirModal({ confirmar: true, fonte, loteResposta: respLote304({ previa: previaCom({ 'CAM-EMAUS-G': 3 }), grava: gravaCom() }) });
+  await salvar304(m, { 0: '15' });
+  return m;
+}
+console.log('14a. 3 reservas: a prévia (dry_run) sai ANTES da confirmação e a nota diz em uma linha');
+{
+  const m = await cenario304a();
+  const l = lotes304(m);
+  check('prévia: 1º lote é dry_run só com os estoques', [l[0] && l[0].body.dry_run, l[0] && Object.keys(l[0].body.mudancas)], [true, ['estoques']]);
+  check('confirmação: a linha das reservas, exata', m.confirmarChamadas[0] && m.confirmarChamadas[0].nota, NOTA_RES_3);
+  check('confirmação: sem físico/virtual e sem sugerir baixa', /f[íi]sico|virtual|baixa/i.test(JSON.stringify(m.confirmarChamadas[0] || {})), false);
+  check('gravação: o 2º lote grava (sem dry_run) o número digitado', [l.length, l[1] && !l[1].body.dry_run, l[1] && l[1].body.mudancas.estoques[0].balanco], [2, true, 15]);
+  check('sem aviso: o modal fecha e a ficha recarrega', [m.reabrirChamado, !!m.win.document.getElementById('produto-modal')], [1, false]);
+}
+console.log('14b. 1 reserva: singular');
+{
+  const m = await abrirModal({ confirmar: true, loteResposta: respLote304({ previa: previaCom({ 'CAM-EMAUS-G': 1 }), grava: gravaCom() }) });
+  await salvar304(m, { 0: '15' });
+  check('nota no singular', m.confirmarChamadas[0] && m.confirmarChamadas[0].nota, '1 peça está reservada em pedidos em aberto — o Bling fica com 1 a mais guardada para eles.');
+}
+console.log('14c. sem reservas: nenhuma linha');
+{
+  const m = await abrirModal({ confirmar: true, loteResposta: respLote304({ previa: previaCom({}), grava: gravaCom() }) });
+  await salvar304(m, { 0: '15' });
+  check('reservas 0: nota vazia', m.confirmarChamadas[0] && m.confirmarChamadas[0].nota, '');
+}
+console.log('14d. dois tamanhos com reservas (2 + 1): a linha soma');
+{
+  const m = await abrirModal({ confirmar: true, loteResposta: respLote304({ previa: previaCom({ 'CAM-EMAUS-G': 2, 'CAM-EMAUS-M': 1 }), grava: gravaCom() }) });
+  await salvar304(m, { 0: '15', 1: '7' });
+  check('soma das reservas', m.confirmarChamadas[0] && m.confirmarChamadas[0].nota, NOTA_RES_3);
+}
+console.log('14e. a prévia falhou (Bling não respondeu): nada de confirmação, nada gravado');
+{
+  const m = await abrirModal({ confirmar: true, loteResposta: respLote304({
+    previa: (b) => ({ ok: false, itens: [{ tipo: 'estoque', alvo: 'CAM-EMAUS-G', ok: false, erro: 'Não consegui ler o estoque atual no Bling; nada foi gravado.' }] }),
+    grava: gravaCom() }) });
+  await salvar304(m, { 0: '15' });
+  check('prévia falhou: 0 confirmação e só o dry_run saiu', [m.confirmarChamadas.length, lotes304(m).length, bodyDoLote(m)], [0, 1, null]);
+  check('prévia falhou: a mensagem aparece', m.win.document.getElementById('pe-modal-erro').textContent.includes('Não consegui ler o estoque atual no Bling'), true);
+}
+console.log('14f. cancelar depois da prévia: só o dry_run saiu');
+{
+  const m = await abrirModal({ confirmar: false, loteResposta: respLote304({ previa: previaCom({ 'CAM-EMAUS-G': 3 }), grava: gravaCom() }) });
+  await salvar304(m, { 0: '15' });
+  check('cancelou: nenhuma gravação', [lotes304(m).length, bodyDoLote(m)], [1, null]);
+}
+async function cenario304g(fonte = srcPe) {
+  const m = await abrirModal({ confirmar: true, fonte, loteResposta: respLote304({ previa: previaCom({ 'CAM-EMAUS-G': 3 }), grava: gravaCom({ 'CAM-EMAUS-G': 14 }) }) });
+  await salvar304(m, { 0: '15' });
+  await flush();
+  return m;
+}
+console.log('14g. entrou um pedido no meio (relido 14, pedido 15): o modal fica aberto com o aviso');
+{
+  const m = await cenario304g();
+  const res = m.win.document.getElementById('pe-lote-resultado').textContent;
+  check('aviso: modal continua aberto, sem recarregar a ficha', [!!m.win.document.getElementById('produto-modal'), m.reabrirChamado], [true, 0]);
+  check('aviso: "entrou um pedido agora; o estoque ficou 14"', res.includes('Entrou um pedido agora; o estoque ficou 14.'), true);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
 if (falhas) process.exit(1);
 
@@ -453,7 +543,7 @@ console.log('\nMutação: tirar a checagem de "nada mudou" — POST sai mesmo se
 console.log('\nMutação: tirar o confirmarAcao de peSalvarTudo — POST sai sem confirmar');
 {
   const mutada = srcPe.replace(
-    "  const resumo = peResumoMudancas(mudancas, vars);\n  const aviso = peAvisoVariosTamanhos(mudancas, vars);\n  const ok = await confirmarAcao({\n    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',\n    texto: (aviso ? aviso.texto : '') + resumo,\n    nota: peNotaEstoqueProprio(mudancas),\n    continuar: aviso ? aviso.rotulo : 'Salvar tudo',\n    perigo: !!aviso,\n  });\n  if (!ok) return;\n",
+    "  const resumo = peResumoMudancas(mudancas, vars);\n  const aviso = peAvisoVariosTamanhos(mudancas, vars);\n  const ok = await confirmarAcao({\n    titulo: aviso ? `Mudar ${aviso.n} tamanhos` : 'Salvar tudo',\n    texto: (aviso ? aviso.texto : '') + resumo,\n    nota: [peNotaEstoqueProprio(mudancas), peNotaReservas(reservas)].filter(Boolean).join(' '),\n    continuar: aviso ? aviso.rotulo : 'Salvar tudo',\n    perigo: !!aviso,\n  });\n  if (!ok) return;\n",
     '  /* MUTAÇÃO: sem confirmarAcao */\n'
   );
   assert.notEqual(mutada, srcPe, 'mutação: não consegui tirar o confirmarAcao de peSalvarTudo (o código mudou de forma?)');
@@ -558,11 +648,34 @@ console.log('\nMutação (Plano 303): tipo não lido (null) tratado como F — r
 }
 console.log('\nMutação (Plano 303): a confirmação sem a nota — reprova o 13a');
 {
-  const mutada = srcPe.replace('    nota: peNotaEstoqueProprio(mudancas),\n', '');
+  const mutada = srcPe.replace("    nota: [peNotaEstoqueProprio(mudancas), peNotaReservas(reservas)].filter(Boolean).join(' '),\n", '');
   assert.notEqual(mutada, srcPe, 'mutação: não achei a nota em peSalvarTudo (o código mudou de forma?)');
   const m = await abrirModal({ confirmar: true, fonte: mutada, vars: varsEstampa303(), origemResposta: origem303('V') });
   const conf = await salvarEstoque303(m, 'CAM-COMPOSTO-G', '20');
   check('mutação: sem a nota, a estampa V vira estoque próprio calada — o 13a reprovaria', conf.nota, undefined);
+}
+
+const NOTA_304 = "    nota: [peNotaEstoqueProprio(mudancas), peNotaReservas(reservas)].filter(Boolean).join(' '),";
+console.log('\nMutação (Plano 304-B): a confirmação sem a linha das reservas — reprova o 14a');
+{
+  const mutada = srcPe.replace(NOTA_304, '    nota: peNotaEstoqueProprio(mudancas),   /* MUTAÇÃO */');
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a nota de peSalvarTudo (o código mudou de forma?)');
+  const m = await cenario304a(mutada);
+  check('mutação: sem a linha das reservas, a nota fica vazia — o 14a reprovaria', m.confirmarChamadas[0] && m.confirmarChamadas[0].nota, '');
+}
+console.log('\nMutação (Plano 304-B): sem a prévia (reservas sempre 0) — reprova o 14a');
+{
+  const mutada = srcPe.replace('  try { reservas = await pePreviaReservas(row, mudancas); }', '  try { reservas = 0; }   /* MUTAÇÃO */');
+  assert.notEqual(mutada, srcPe, 'mutação: não achei a prévia em peSalvarTudo (o código mudou de forma?)');
+  const m = await cenario304a(mutada);
+  check('mutação: sem prévia, nenhum dry_run sai e a nota some', [lotes304(m)[0] && lotes304(m)[0].body.dry_run, m.confirmarChamadas[0] && m.confirmarChamadas[0].nota], [undefined, '']);
+}
+console.log('\nMutação (Plano 304-B): ignorar o aviso do número relido — reprova o 14g');
+{
+  const mutada = srcPe.replace('    if (r.ok && !avisoEstoque) {', '    if (r.ok) {   /* MUTAÇÃO */');
+  assert.notEqual(mutada, srcPe, 'mutação: não achei o teste do aviso em peSalvarTudo (o código mudou de forma?)');
+  const m = await cenario304g(mutada);
+  check('mutação: com o aviso ignorado, o modal fecha calado — o 14g reprovaria', !!m.win.document.getElementById('produto-modal'), false);
 }
 
 console.log('\nTudo certo (mutações confirmadas).');
