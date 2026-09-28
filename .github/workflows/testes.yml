@@ -291,6 +291,13 @@ jobs:
           echo "::group::test-produtos-alinhamento.php"
           php deploy/test-produtos-alinhamento.php
           echo "::endgroup::"
+          echo "::group::test-produtos-lista.php"
+          php deploy/test-produtos-lista.php
+          echo "::endgroup::"
+          # Plano 304 (A, front): tabela nova — padrão Ativos + recentes, bindSort, chip Desalinhados, ficha
+          echo "::group::test-produtos-tabela-dom.mjs"
+          node deploy/test-produtos-tabela-dom.mjs
+          echo "::endgroup::"
           echo "::group::test-produtos-estoque-celula-dom.mjs"
           node deploy/test-produtos-estoque-celula-dom.mjs
           echo "::endgroup::"

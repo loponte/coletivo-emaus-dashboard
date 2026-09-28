@@ -269,11 +269,11 @@ html:not(.dark) textarea:focus, html:not(.dark) select:focus, html:not(.dark) .i
   .cli-letra, .cont-letra { min-width: 44px !important; min-height: 44px !important; justify-content: center; }
   .cli-ficha, .cont-ficha, [id^="cham-btn-"],
   .pf-btn, .cli-btn, .pan-aba, .prod-filter-btn, .cli-vend, .cont-vend, .cham-fil,
-  .cli-page, .ped-page, .fin-page, .cont-page,
+  .cli-page, .ped-page, .fin-page, .cont-page, .pl-page,
   #ped-clear, #export-pedidos, #export-clientes, #prod-recarregar, #meta-mes-salvar,
   #prod-busca, #prod-per, #ped-per, #cli-per, #meta-mes-in,
   [id^="pf-"]:is(input, select) { min-height: 44px !important; }
-  .cli-page, .ped-page, .fin-page, .cont-page { min-width: 44px !important; }
+  .cli-page, .ped-page, .fin-page, .cont-page, .pl-page { min-width: 44px !important; }
   .prio-btn, .brand-btn, .modelo-btn, #btn-fit, .img-pick, #btn-new-m, #btn-save-m, #btn-pdf-m { min-height: 44px !important; }
   #btn-add, #user-rows .edit, #user-rows .del { min-height: 44px !important; min-width: 44px !important; }
   details > summary { min-height: 44px !important; }

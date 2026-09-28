@@ -7,13 +7,15 @@
        só no Bling mostra o balcão rotulado; falha -> "—"; coluna só existe quando pedida;
      - resumo: um valor quando os tamanhos batem, FAIXA quando diferem, "promoção" marcada,
        carga em lote (≤ 100 códigos por chamada, uma chamada por página);
-     - texto do topo condicionado a window.__EDICAO_PRODUTO.
+     - texto do topo condicionado a window.__EDICAO_PRODUTO (desde o Plano 304 ele mora em
+       web/app-produtos-lista.js, a tabela nova — o teste lê de lá).
    Cada mutante é texto FIXO aplicado ao código atual e tem de reprovar. */
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
 const src = fs.readFileSync(new URL('../web/app-gestao.js', import.meta.url), 'utf8');
+const lista = fs.readFileSync(new URL('../web/app-produtos-lista.js', import.meta.url), 'utf8');
 const bloco = (fonte, ini, fim) => { const i = fonte.indexOf(ini), f = fonte.indexOf(fim); assert.ok(i >= 0 && f > i, `bloco sumiu: ${ini}`); return fonte.slice(i, f); };
 const func = (fonte, re) => { const m = fonte.match(re); assert.ok(m, `função sumiu: ${re}`); return m[0]; };
 const HELPERS = "const esc = (s) => String(s == null ? '' : s).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n"
@@ -45,7 +47,7 @@ function carregar(fonte) {
   return { ctx, chamadas, slots, frescor };
 }
 
-async function bateria(fonte) {
+async function bateria(fonte, topo = lista) {
   const { ctx, chamadas, slots, frescor } = carregar(fonte);
   const cel = (p) => ctx.precoCelulaHtml({ sku: 'X-P' }, { 'X-P': p });
 
@@ -113,8 +115,10 @@ async function bateria(fonte) {
   assert.match(ctx.varTableRO(vf.map((v) => ({ ...v, _qtd: 0, ativo: true })), {}, pf), /data-balcao-diverge>balcão R\$ 170,00</, 'alerta na ficha com o balcão ao vivo');
 
   // 6. texto do topo
-  assert.match(fonte, /\$\{window\.__EDICAO_PRODUTO \? '' : gesTag\('somente leitura', C\.cyan\)\}/, 'quem edita não vê "somente leitura"');
-  assert.match(fonte, /window\.__EDICAO_PRODUTO \? 'Clique no produto[^']*clique em <b>Editar produto<\/b>\.' : '[^']*use o painel do Bling\.'/, 'texto de quem edita x de quem não edita');
+  // Plano 304: o topo mora em app-produtos-lista.js, com `edita = !!window.__EDICAO_PRODUTO`
+  assert.match(topo, /const edita = !!window\.__EDICAO_PRODUTO;/, 'topo lê window.__EDICAO_PRODUTO');
+  assert.match(topo, /\$\{edita \? '' : gesTag\('somente leitura', C\.cyan\)\}/, 'quem edita não vê "somente leitura"');
+  assert.match(topo, /\$\{edita\s*\? 'Clique no produto[^']*clique em <b>Editar produto<\/b>\.'\s*: '[^']*use o painel do Bling\.'\}/, 'texto de quem edita x de quem não edita');
 }
 
 await bateria(src);
@@ -133,11 +137,13 @@ const mutantes = {
     "    Promise.all(comSku.map((v) => fetch('api/produtos_preco_bling_ao_vivo.php?codigos=' + encodeURIComponent(v.sku), { cache: 'no-store' }).then((r) => r.json()).then((j) => j.precos))).then((ps) => Object.assign({}, ...ps)).catch(() => null),"),
   'sem guarda de corrida no resumo': troca('  if (PROD_VISTA !== rows) return;\n', ''),
   'coluna sempre presente': troca("${precos !== undefined ? th('Preço', 'text-right') : ''}", "${th('Preço', 'text-right')}"),
-  '"somente leitura" para quem edita': troca("${window.__EDICAO_PRODUTO ? '' : gesTag('somente leitura', C.cyan)}", "${gesTag('somente leitura', C.cyan)}"),
 };
+// Plano 304: o mutante do topo é no arquivo da tabela nova (app-produtos-lista.js)
+const trocaTopo = (de, para) => { assert.equal(lista.split(de).length - 1, 1, `mutante sem alvo único: ${de.slice(0, 70)}`); return [src, lista.replace(de, para)]; };
+mutantes['"somente leitura" para quem edita'] = trocaTopo("${edita ? '' : gesTag('somente leitura', C.cyan)}", "${gesTag('somente leitura', C.cyan)}");
 for (const [nome, fonte] of Object.entries(mutantes)) {
   let motivo = null;
-  try { await bateria(fonte); } catch (e) { motivo = String(e.message).split('\n')[0]; }
+  try { await (Array.isArray(fonte) ? bateria(...fonte) : bateria(fonte)); } catch (e) { motivo = String(e.message).split('\n')[0]; }
   assert.ok(motivo, `mutante "${nome}" PASSOU — o teste não pega essa regressão`);
   console.log(`  ok  mutante reprovado: ${nome} — ${motivo}`);
 }
@@ -145,7 +151,7 @@ for (const [nome, fonte] of Object.entries(mutantes)) {
 const php = fs.readFileSync(new URL('../web/produtos.php', import.meta.url), 'utf8');
 const checaPhp = (f) => {
   assert.match(f, /\$edita = edicao_produto_liberada\(\(string\) \$me\['role'\]\);/, 'produtos.php calcula $edita com a função do servidor');
-  assert.match(f, /Produtos · catálogo e estoque ao vivo do Bling<\?= \$edita \? '' : ', somente leitura' \?>/, 'rodapé: "somente leitura" só para quem não edita');
+  assert.match(f, /Produtos · todos os produtos da loja<\?= \$edita \? '' : ', somente leitura' \?>/, 'rodapé: "somente leitura" só para quem não edita');
   assert.match(f, /'subtitle' => \$edita \? '[^']*preço por tamanho'\s*: '[^']*· leitura',/, 'subtítulo: "leitura" só para quem não edita');
 };
 checaPhp(php);
