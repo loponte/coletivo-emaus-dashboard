@@ -75,6 +75,34 @@ if (!is_array($payload)) {
 // companyId, data}. `data` é o pedido de venda MAGRO (ver cabeçalho).
 $evento = (string)($payload['event'] ?? '?');
 $data = $payload['data'] ?? null;
+
+/* Plano 304 — SONDA TEMPORÁRIA (remover após a leitura; pedido do Planejador, 25/09).
+   A doc oficial do Bling NÃO documenta o formato REAL de stock./virtual_stock./product. —
+   mesma lição do webhook da LI e do pedido magro (Plano 244): o que chega difere do
+   documentado. Guarda os primeiros payloads CRUS numa tabela de amostra pra descobrir o
+   formato de verdade; depois disso a sonda é removida. order. e invoice. NUNCA entram
+   aqui (têm cliente — evento de estoque/produto não tem PII nenhuma).
+   Teto de 60 linhas POR EVENTO (não um teto global — conserto do Planejador, 25/09: chegam
+   ~2.000 virtual_stock.updated/dia contra ~35 stock.* e poucos product.*; um teto
+   compartilhado de 200 lotaria só de virtual_stock em ~2,5 h e nunca sobraria linha pros
+   outros eventos). 1 COUNT (por evento) + 1 INSERT, tudo num try/catch que nunca muda a
+   resposta nem o status — o webhook tem de responder em até 5 s, e tabela ausente ou erro
+   de banco não pode derrubar o fluxo normal abaixo. */
+if (str_starts_with($evento, 'stock.') || str_starts_with($evento, 'virtual_stock.') || str_starts_with($evento, 'product.')) {
+  try {
+    $appPdo = db();
+    $appPdo->exec("CREATE TABLE IF NOT EXISTS webhook_amostras (
+      id INTEGER PRIMARY KEY, ts TEXT, evento TEXT, payload TEXT
+    )");
+    $stAmostrasEvento = $appPdo->prepare('SELECT COUNT(*) FROM webhook_amostras WHERE evento = ?');
+    $stAmostrasEvento->execute([$evento]);
+    if ((int) $stAmostrasEvento->fetchColumn() < 60) {
+      $appPdo->prepare('INSERT INTO webhook_amostras (ts, evento, payload) VALUES (?,?,?)')
+        ->execute([date('c'), $evento, $raw]);
+    }
+  } catch (Throwable $e) { /* sonda nunca derruba o webhook nem muda a resposta */ }
+}
+
 /* Plano 265 — produto.* só invalida/cutuca o espelho; o payload não é interpretado.
    05/09/2026: em produção o Bling manda os nomes em INGLÊS (`product.created`,
    `stock.updated`, `virtual_stock.updated`, `invoice.updated`) — medido no audit:
