@@ -29,6 +29,16 @@
    `ativo` do PAI na LI de qualquer sku da raiz/variações que bata (nunca o `ativo` de um
    tamanho isolado); sem nenhum match (so_bling), cai em situacao==='A' do Bling.
 
+   `recente` (ordem "mais recentes primeiro") NÃO é o id bruto: id da LI (~15 mi) e id do
+   Bling (~16 bi) têm escalas diferentes, e com o id bruto toda linha só-LI caía no fim.
+   É o PERCENTIL do id dentro do próprio sistema (posição entre os ids daquele sistema /
+   total, calculado uma vez por chamada); linha com os dois ids fica com o maior. `novidade`
+   é a posição nessa ordem entre TODOS os produtos (1 = o mais novo), para a coluna da tela.
+
+   filtro=ativos é a vista padrão e continua sendo a do Plano 302 (decisão de 28/09): ativo
+   E alinhado ('ok'/'parcial'). O ativo só-LI/só-Bling sai daqui e aparece em Desalinhados;
+   `contagens` (por chip, depois da busca) traz quantos são — `ativos_fora` — para o aviso.
+
    Requer inc/produtos_alinhamento.php já incluído (produto_nome_parece_principal() mora em
    inc/util.php, _pa_parece_variacao_solta() mora em inc/produtos_alinhamento.php). */
 declare(strict_types=1);
@@ -39,6 +49,16 @@ const PRODUTOS_LISTA_ORDENS = ['nome', 'estoque', 'preco', 'ativo'];   // 'recen
 const PRODUTOS_LISTA_FILTROS = ['ativos', 'inativos', 'sem_estoque', 'desalinhados'];   // 'todos' é o padrão
 
 function _pl_normaliza(string $s): string { return strtoupper(trim($s)); }
+
+/** id -> percentil (0,1] do id entre todos os ids do MESMO sistema (1.0 = o mais novo). */
+function _pl_percentis(array $ids): array {
+  $ids = array_values(array_unique($ids));
+  sort($ids, SORT_NUMERIC);
+  $n = count($ids);
+  $out = [];
+  foreach ($ids as $i => $id) $out[$id] = ($i + 1) / $n;
+  return $out;
+}
 
 /** [min,max] ignorando null; [null,null] se não sobrar nenhum valor. */
 function _pl_faixa(array $valores): array {
@@ -80,6 +100,8 @@ function produtos_lista_montar(PDO $app, PDO $cdb, array $opcoes = []): array {
   $liFilhosPorPai = [];        // pai_id -> [row, ...]
   $liPorId = [];                // id -> row
   $liSkuUpperToPaiAtivo = [];  // sku maiúsculo -> bool (ativo do PAI, ou do próprio se standalone)
+  $liSkuUpperToPaiId = [];     // sku maiúsculo -> id do PAI (ou o próprio, se standalone)
+  $liIdsPai = [];              // ids de pai/standalone da LI — a população do percentil LI
   foreach ($liRows as $r) {
     $sku = _pl_normaliza((string) $r['sku']);
     $skusVivos[$sku] = true;
@@ -92,7 +114,11 @@ function produtos_lista_montar(PDO $app, PDO $cdb, array $opcoes = []): array {
     $sku = _pl_normaliza((string) $r['sku']);
     $paiId = $r['pai_id'] !== null ? (int) $r['pai_id'] : (int) $r['id'];
     $liSkuUpperToPaiAtivo[$sku] = $ativoPorId[$paiId] ?? (bool) $r['ativo'];
+    $liSkuUpperToPaiId[$sku] = $paiId;
+    if ($r['pai_id'] === null) $liIdsPai[] = (int) $r['id'];
   }
+  $pctLi = _pl_percentis($liIdsPai);
+  $pctBling = _pl_percentis(array_keys($blingRaizes));
 
   // grupos LI, MESMA regra do Plano 302 (inc/produtos_alinhamento.php) — usada aqui só pra
   // decidir quem é 'so_li' (alinhados=0) vs quem já está representado por uma raiz do
@@ -140,9 +166,11 @@ function produtos_lista_montar(PDO $app, PDO $cdb, array $opcoes = []): array {
     $precos = [];
     $estoqueTotal = 0.0; $temEstoque = false;
     $ativo = null;
+    $liPaiId = null;
     foreach ($itens as $it) {
       $sku = _pl_normaliza((string) ($it['codigo'] ?? ''));
       if (isset($skusVivos[$sku])) $alinhados++;
+      if ($liPaiId === null && isset($liSkuUpperToPaiId[$sku])) $liPaiId = $liSkuUpperToPaiId[$sku];
       if ($it['preco'] !== null) $precos[] = (float) $it['preco'];
       if ($it['estoque'] !== null) { $estoqueTotal += (float) $it['estoque']; $temEstoque = true; }
       if ($ativo === null && isset($liSkuUpperToPaiAtivo[$sku])) $ativo = $liSkuUpperToPaiAtivo[$sku];
@@ -160,7 +188,7 @@ function produtos_lista_montar(PDO $app, PDO $cdb, array $opcoes = []): array {
       'estoque' => $temEstoque ? $estoqueTotal : null,
       'preco_min' => $precoMin, 'preco_max' => $precoMax,
       'variacoes' => count($filhos), 'alinhamento' => $alinhamento,
-      'recente' => $raizId,
+      'recente' => max($pctBling[$raizId] ?? 0.0, $liPaiId !== null ? ($pctLi[$liPaiId] ?? 0.0) : 0.0),
     ];
   }
 
@@ -180,9 +208,14 @@ function produtos_lista_montar(PDO $app, PDO $cdb, array $opcoes = []): array {
       'estoque' => null,
       'preco_min' => $precoMin, 'preco_max' => $precoMax,
       'variacoes' => count($filhos), 'alinhamento' => 'so_li',
-      'recente' => $id,
+      'recente' => $pctLi[$id] ?? 0.0,
     ];
   }
+
+  // novidade: posição na ordem "mais recentes primeiro" entre TODOS (antes da busca/filtro)
+  $porRecente = array_keys($linhas);
+  usort($porRecente, fn($a, $b) => $linhas[$b]['recente'] <=> $linhas[$a]['recente']);
+  foreach ($porRecente as $pos => $k) $linhas[$k]['novidade'] = $pos + 1;
 
   // ---------------- busca (q) ----------------
   if ($q !== '') {
@@ -191,10 +224,21 @@ function produtos_lista_montar(PDO $app, PDO $cdb, array $opcoes = []): array {
     }));
   }
 
+  // ---------------- contagens por chip (depois da busca, antes do filtro) ----------------
+  $alinhada = static fn(array $l): bool => $l['alinhamento'] === 'ok' || $l['alinhamento'] === 'parcial';
+  $contagens = ['todos' => count($linhas), 'ativos' => 0, 'inativos' => 0, 'sem_estoque' => 0, 'desalinhados' => 0, 'ativos_fora' => 0];
+  foreach ($linhas as $l) {
+    if ($l['ativo'] === true && $alinhada($l)) $contagens['ativos']++;
+    if ($l['ativo'] === true && !$alinhada($l)) $contagens['ativos_fora']++;
+    if ($l['ativo'] === false) $contagens['inativos']++;
+    if ($l['estoque'] !== null && $l['estoque'] <= 0) $contagens['sem_estoque']++;
+    if ($l['alinhamento'] !== 'ok') $contagens['desalinhados']++;
+  }
+
   // ---------------- filtro ----------------
-  $linhas = array_values(array_filter($linhas, function ($l) use ($filtro) {
+  $linhas = array_values(array_filter($linhas, function ($l) use ($filtro, $alinhada) {
     switch ($filtro) {
-      case 'ativos': return $l['ativo'] === true;
+      case 'ativos': return $l['ativo'] === true && $alinhada($l);   // vista do Plano 302
       case 'inativos': return $l['ativo'] === false;
       case 'sem_estoque': return $l['estoque'] !== null && $l['estoque'] <= 0;
       case 'desalinhados': return $l['alinhamento'] !== 'ok';
@@ -231,6 +275,7 @@ function produtos_lista_montar(PDO $app, PDO $cdb, array $opcoes = []): array {
   return [
     'ok' => true, 'produtos' => $pagina2, 'total' => $total,
     'pagina' => $pagina, 'por_pagina' => $porPagina,
+    'contagens' => $contagens,
     'estoque_atualizado_em' => $atualizado,
   ];
 }

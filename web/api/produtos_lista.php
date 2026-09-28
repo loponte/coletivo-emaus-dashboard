@@ -8,7 +8,8 @@
    GET ?q=&filtro=todos|ativos|inativos|sem_estoque|desalinhados
        &ordem=recente|nome|estoque|preco|ativo&dir=asc|desc&pagina=1&por_pagina=50
      -> {ok:true, produtos:[{id_li,id_bling,nome,sku,imagem,ativo,estoque,preco_min,
-         preco_max,variacoes,alinhamento,recente}], total, pagina, por_pagina,
+         preco_max,variacoes,alinhamento,recente,novidade}], total, pagina, por_pagina,
+         contagens:{todos,ativos,inativos,sem_estoque,desalinhados,ativos_fora},
          estoque_atualizado_em}
 
    Papel: `produtos` (mesma página do Plano 302/api/produtos_alinhamento.php). */

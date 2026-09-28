@@ -16,6 +16,9 @@
      · nome ruim ("(sem nome)", 500) NUNCA vira linha, mesmo sem conflito de sufixo;
      · todos os filtros (todos/ativos/inativos/sem_estoque/desalinhados);
      · ordem padrão (recente, id decrescente) e cada `ordem` (nome/estoque/preco/ativo);
+     · (28/09) filtro=ativos = ativo E alinhado (ok/parcial, a vista do Plano 302);
+       `contagens` por chip; `recente` = PERCENTIL do id no próprio sistema (fixture à
+       parte, em memória: id da LI e do Bling em escalas diferentes, como em produção);
      · busca por nome/sku;
      · paginação no servidor com total.
 
@@ -143,7 +146,15 @@ check('a raiz do Bling 500 (mesmo sku do "(sem nome)" na LI) vira linha normalme
 
 echo "\nfiltros\n";
 $rAtivos = produtos_lista_montar($app, $cdb, ['filtro' => 'ativos', 'por_pagina' => 100]);
-check('filtro=ativos -> 7 (100,200,300,500,901,400,900 — 500/901 do Bling casam com pai ativo por padrão na LI)', $rAtivos['total'], 7);
+check('filtro=ativos -> 4 (100 parcial, 200/500/901 ok — ativo E alinhado; 300 so_bling e 400/900 so_li ficam de fora)', $rAtivos['total'], 4);
+check('filtro=ativos: ativo só-LI (400) fica de fora da vista padrão', acha($rAtivos['produtos'], 400, null) === null, true);
+check('filtro=ativos: ativo só-Bling (300) fica de fora da vista padrão', acha($rAtivos['produtos'], null, 300) === null, true);
+check('filtro=ativos: parcial (100) continua (o 302 mostrava o pai com >= 1 tamanho alinhado)', acha($rAtivos['produtos'], null, 100) !== null, true);
+check('contagens por chip', $rTodos['contagens'] ?? null,
+  ['todos' => 9, 'ativos' => 4, 'inativos' => 2, 'sem_estoque' => 1, 'desalinhados' => 6, 'ativos_fora' => 3]);
+$rBuscaCont = produtos_lista_montar($app, $cdb, ['q' => 'Zeta', 'filtro' => 'ativos', 'por_pagina' => 100]);
+check('contagens seguem a busca (q=Zeta: 400 e 410, os dois só-LI)', $rBuscaCont['contagens'] ?? null,
+  ['todos' => 2, 'ativos' => 0, 'inativos' => 1, 'sem_estoque' => 0, 'desalinhados' => 2, 'ativos_fora' => 1]);
 $rInativos = produtos_lista_montar($app, $cdb, ['filtro' => 'inativos', 'por_pagina' => 100]);
 check('filtro=inativos -> 2 (310,410)', $rInativos['total'], 2);
 $rSemEstoque = produtos_lista_montar($app, $cdb, ['filtro' => 'sem_estoque', 'por_pagina' => 100]);
@@ -157,6 +168,8 @@ check('filtro desconhecido cai em todos -> 9', $rTodosFiltro['total'], 9);
 
 echo "\nordem\n";
 check('ordem padrão (recente, desc): 1a linha é a de maior id entre as 9 (raiz Bling 901)', $rTodos['produtos'][0]['id_bling'] ?? null, 901);
+check('novidade: a 1a da ordem padrão é a nº 1', $rTodos['produtos'][0]['novidade'] ?? null, 1);
+check('novidade conta TODOS, não só o filtro (a 1a de Inativos não é a nº 1)', ($rInativos['produtos'][0]['novidade'] ?? 1) > 1, true);
 $rNome = produtos_lista_montar($app, $cdb, ['ordem' => 'nome', 'por_pagina' => 100]);
 check('ordem=nome (asc): 1a linha é "Bone Inativo So Bling" (310)', $rNome['produtos'][0]['id_bling'] ?? null, 310);
 $rPreco = produtos_lista_montar($app, $cdb, ['ordem' => 'preco', 'por_pagina' => 100]);
@@ -183,6 +196,41 @@ check('página 1: 4 linhas', count($pg1['produtos']), 4);
 check('página 2: 4 linhas', count($pg2['produtos']), 4);
 check('página 3: 1 linha (resto)', count($pg3['produtos']), 1);
 check('página 1 e 2 não repetem linha (recente decrescente contínuo)', $pg1['produtos'][3]['recente'] > $pg2['produtos'][0]['recente'], true);
+
+/* PERCENTIL (28/09) — fixture à parte, em memória, com as ESCALAS de produção: id da LI na
+   casa dos milhões, id do Bling na casa dos bilhões. Com o id bruto, a POLO (só-LI, o
+   cadastro MAIS NOVO da LI) cairia atrás do café antigo (só-Bling, o MAIS VELHO do Bling).
+   O mesmo arquivo é usado pelo mutante 3 (id bruto de volta). */
+$fixturePct = "$w/fixture-percentil.php";
+file_put_contents($fixturePct, <<<'PHPF'
+<?php
+function fixture_percentil(): array {
+  $app = new PDO('sqlite::memory:'); $cdb = new PDO('sqlite::memory:');
+  foreach ([$app, $cdb] as $pdo) { $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC); }
+  $app->exec("CREATE TABLE bling_produtos (id INTEGER PRIMARY KEY, id_pai INTEGER, codigo TEXT, nome TEXT, preco REAL, estoque REAL, situacao TEXT, imagem TEXT)");
+  $cdb->exec("CREATE TABLE produtos (id INTEGER PRIMARY KEY, pai_id INTEGER, nome TEXT, sku TEXT, ativo INTEGER, preco_cheio REAL, imagem TEXT, removido INTEGER DEFAULT 0)");
+  $b = $app->prepare('INSERT INTO bling_produtos (id,id_pai,codigo,nome,preco,estoque,situacao) VALUES (?,?,?,?,?,?,?)');
+  $b->execute([16000000001, null, 'CAFE-VELHO', 'Cafe Velho (so Bling)', 10.0, 3, 'A']);        // o MAIS VELHO do Bling
+  $b->execute([16600000000, null, 'CAM-MEIO', 'Camiseta Meio', 90.0, 4, 'A']);
+  $b->execute([16690675046, null, 'FREEDOM', 'Camiseta Freedom', 99.0, 41, 'A']);             // o MAIS NOVO do Bling
+  $l = $cdb->prepare('INSERT INTO produtos (id,pai_id,nome,sku,ativo,preco_cheio) VALUES (?,?,?,?,?,?)');
+  $l->execute([6078425, null, 'Camiseta Meio', 'CAM-MEIO', 1, 90.0]);
+  $l->execute([7000000, null, 'Camiseta Freedom', 'FREEDOM', 1, 99.0]);
+  $l->execute([14813553, null, 'Polo Feminina Preta', 'POLO-PRETA', 1, 120.0]);             // o MAIS NOVO da LI, sem par no Bling
+  return [$app, $cdb];
+}
+PHPF);
+require $fixturePct;
+echo "\nrecente = percentil do id dentro do próprio sistema\n";
+[$appP, $cdbP] = fixture_percentil();
+$rPct = produtos_lista_montar($appP, $cdbP, ['filtro' => 'todos', 'por_pagina' => 100]);
+$ordemPct = array_map(fn($p) => $p['nome'], $rPct['produtos']);
+$posPolo = array_search('Polo Feminina Preta', $ordemPct, true);
+$posCafe = array_search('Cafe Velho (so Bling)', $ordemPct, true);
+check('só-LI com id LI alto (POLO) vem ANTES de só-Bling com id Bling baixo (café)', $posPolo !== false && $posCafe !== false && $posPolo < $posCafe, true);
+// FREEDOM e POLO empatam em 1.0 (cada um é o cadastro mais novo do próprio sistema)
+check('FREEDOM (o mais novo do Bling) continua no topo (entre os 2 primeiros, empatada com a POLO)', in_array('Camiseta Freedom', array_slice($ordemPct, 0, 2), true), true);
+check('café velho (o mais velho do Bling) é o último', end($ordemPct), 'Cafe Velho (so Bling)');
 
 if ($falhas) { echo "\n$falhas FALHA(S)\n"; exec('rm -rf ' . escapeshellarg($w)); exit(1); }
 
@@ -220,7 +268,7 @@ if (substr_count($incSrc, $alvo1) !== 1) {
 /* MUTAÇÃO REAL 2 (pedido do plano) — filtro=ativos IGNORADO (sempre devolve true): a
    contagem de filtro=ativos deixa de ser 5 e passa a ser 7 (todo mundo). */
 echo "\nMutação real 2 (Plano 304): filtro de ativos ignorado (sempre passa)\n";
-$alvo2 = "case 'ativos': return \$l['ativo'] === true;";
+$alvo2 = "case 'ativos': return \$l['ativo'] === true && \$alinhada(\$l);";
 if (substr_count($incSrc, $alvo2) !== 1) {
   echo "  FALHA  mutação 2: não achei o case 'ativos' pra mutar (mudou de forma?)\n";
   $falhas++;
@@ -239,8 +287,37 @@ if (substr_count($incSrc, $alvo2) !== 1) {
     echo json_encode($r["total"]);
   ');
   $saida2 = trim((string) shell_exec('php ' . escapeshellarg($script2) . ' 2>&1'));
-  check('MUTAÇÃO 2 CONFIRMADA: sem o filtro, filtro=ativos devolve 9 (todo mundo) em vez de 7', $saida2, '9');
+  check('MUTAÇÃO 2 CONFIRMADA: sem o filtro, filtro=ativos devolve 9 (todo mundo) em vez de 4', $saida2, '9');
 }
+
+/* MUTAÇÕES de 28/09 — mesmo esquema (cópia mutada do inc/, rodada num php à parte). */
+function rodar_mutante(string $w, string $incSrc, string $nome, string $alvo, string $troca, string $corpo): ?string {
+  if (substr_count($incSrc, $alvo) !== 1) { echo "  FALHA  $nome: alvo não achado (mudou de forma?)\n"; return null; }
+  $dir = "$w/" . md5($nome); @mkdir($dir, 0700, true);
+  file_put_contents("$dir/produtos_lista.php", str_replace($alvo, $troca, $incSrc));
+  file_put_contents("$dir/rodar.php", '<?php
+    putenv(' . var_export('PAINEL_CONFIG=' . "$w/painel-config.php", true) . ');
+    require ' . var_export(__DIR__ . '/../web/inc/bootstrap.php', true) . ';
+    require_once ' . var_export(__DIR__ . '/../web/inc/clientes_db.php', true) . ';
+    require_once ' . var_export(__DIR__ . '/../web/inc/produtos_alinhamento.php', true) . ';
+    require_once ' . var_export("$dir/produtos_lista.php", true) . ';
+    require_once ' . var_export("$w/fixture-percentil.php", true) . ';
+    ' . $corpo);
+  return trim((string) shell_exec('php ' . escapeshellarg("$dir/rodar.php") . ' 2>&1'));
+}
+
+echo "\nMutação real 3 (28/09): Ativos volta a incluir o desalinhado\n";
+$saida3 = rodar_mutante($w, $incSrc, 'mutante3', $alvo2, "case 'ativos': return \$l['ativo'] === true;   /* MUTAÇÃO */",
+  '$r = produtos_lista_montar(db(), clientes_db(), ["filtro" => "ativos", "por_pagina" => 100]); echo json_encode($r["total"]);');
+if ($saida3 === null) $falhas++;
+else check('MUTAÇÃO 3 CONFIRMADA: sem a condição de alinhamento, filtro=ativos volta a 7 (só-LI/só-Bling na vista padrão)', $saida3, '7');
+
+echo "\nMutação real 4 (28/09): recente volta para o id BRUTO\n";
+$saida4 = rodar_mutante($w, $incSrc, 'mutante4', '  foreach ($ids as $i => $id) $out[$id] = ($i + 1) / $n;', '  foreach ($ids as $i => $id) $out[$id] = (float) $id;   /* MUTAÇÃO */',
+  '[$a, $c] = fixture_percentil(); $r = produtos_lista_montar($a, $c, ["por_pagina" => 100]); $n = array_column($r["produtos"], "nome");
+   echo json_encode(array_search("Polo Feminina Preta", $n, true) < array_search("Cafe Velho (so Bling)", $n, true));');
+if ($saida4 === null) $falhas++;
+else check('MUTAÇÃO 4 CONFIRMADA: com o id bruto, a POLO (só-LI, a mais nova da LI) cai atrás do café velho do Bling', $saida4, 'false');
 
 exec('rm -rf ' . escapeshellarg($w));
 echo $falhas ? "\n$falhas FALHA(S)\n" : "\nTudo certo.\n";
