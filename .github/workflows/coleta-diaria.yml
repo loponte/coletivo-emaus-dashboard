@@ -13,9 +13,10 @@ name: Coleta diária do painel
 # está publicado agora: baixar de lá dá ao CI o mesmo ponto de partida que o Mac
 # do operador tem.
 #
-# Este workflow NÃO gera texto de IA: isso continua manual, feito pelo operador
-# via skill local (Claude Code, plano Max). Por isso a coleta roda com a flag
-# --no-ai e a chave paga da API da Anthropic/Claude nunca entra neste ambiente.
+# Este workflow NÃO gera texto de IA: isso é da rotina semanal do Claude na nuvem
+# (plano 305, via branch ia/prompts → aplicar-ia.yml) ou da skill local. Por isso a
+# coleta roda com --emit-ai (sem API) e a chave paga da API da Anthropic/Claude
+# nunca entra neste ambiente.
 # Também não roda o script de mesclagem do banco de clientes (sqlite): proibido
 # aqui porque no CI esse banco está sempre frio, e a primeira-semente sobrescreveria
 # dado real de produção. E não publica código — isso é o workflow de deploy do
@@ -175,6 +176,11 @@ jobs:
           restore-keys: |
             coleta-cache-
 
+      # `--emit-ai` em vez de `--no-ai` (plano 305): é a MESMA coleta (main() força
+      # no_ai=True e _ai_a_gravar() preserva a IA restaurada do mesmo jeito), só que
+      # também despeja os 3 prompts em collector/data/ai_prompts.json. A rotina semanal
+      # do Claude (segunda 07:00) lê esses prompts do branch `ia/prompts` e escreve o
+      # texto — sem segunda coleta no dia (que perde story, ver history/stories.jsonl).
       - name: Coletar (Instagram + GA4 + Meta Ads + Loja) — sem IA
         working-directory: collector
         env:
@@ -187,7 +193,32 @@ jobs:
           ADS_ACCOUNT_ID: ${{ secrets.ADS_ACCOUNT_ID }}
           GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
           GA4_SA_JSON_B64: ${{ secrets.GA4_SA_JSON_B64 }}
-        run: uv run collect.py --no-ai
+        run: uv run collect.py --emit-ai data/ai_prompts.json
+
+      # Plano 305 — entrega os prompts à rotina semanal do Claude na nuvem, que não tem
+      # credencial nenhuma para coletar sozinha. Branch órfão com UM commit, reescrito
+      # todo dia (force): não acumula histórico. Sem PII — `_loja_payload_geral()` tira
+      # o nome dos clientes inativos antes do prompt existir (Plano 139).
+      # `continue-on-error`: o objetivo deste job é publicar os números; sem isto a
+      # rotina só não acha prompt de hoje e avisa.
+      - name: Publicar prompts de IA no branch ia/prompts
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -s collector/data/ai_prompts.json ] || { echo "sem ai_prompts.json — nada a publicar"; exit 0; }
+          tmp="$(mktemp -d)"
+          cp collector/data/ai_prompts.json "$tmp/ai_prompts.json"
+          TZ=America/Sao_Paulo date +%F > "$tmp/DATA"
+          cd "$tmp"
+          git init -q -b ia/prompts
+          git config user.name "emaus-dashboard-bot"
+          git config user.email "bot@coletivoemaus.com"
+          git add ai_prompts.json DATA
+          git commit -q -m "prompts de IA de $(cat DATA)"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ia/prompts
+          echo "prompts de $(cat DATA) publicados em ia/prompts"
 
       # Plano 192 — ANTES de conferir a IA e ANTES de publicar, com if: always().
       #
