@@ -612,12 +612,19 @@ def _loja_payload_win(loja_body: dict, label: str) -> str:
 def _loja_payload_geral(loja_body: dict) -> str:
     """Estado atual da loja (não varia por janela): estoque e clientes inativos."""
     est = loja_body.get("estoque", {})
+    # Sem nome de cliente (plano 305): o prompt sai do CI para a rotina semanal na nuvem
+    # pelo branch `ia/prompts`, e PII de cliente não entra no git (Plano 139). A
+    # recomendação não precisa do nome — ticket, dias sem comprar e o id bastam.
+    inativos = [
+        {k: v for k, v in c.items() if k != "nome_completo"}
+        for c in (loja_body.get("clientes_inativos") or [])[:5]
+    ]
     ctx = {
         "estoque_zerado": est.get("zerado"),
         "estoque_baixo": est.get("baixo"),
         "estoque_parado": est.get("parado"),
         "clientes_inativos_qtd": len(loja_body.get("clientes_inativos") or []),
-        "clientes_inativos_top": (loja_body.get("clientes_inativos") or [])[:5],
+        "clientes_inativos_top": inativos,
     }
     return json.dumps(ctx, ensure_ascii=False, indent=1)
 

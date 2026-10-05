@@ -1,0 +1,146 @@
+name: Aplicar texto de IA da rotina semanal
+
+# Plano 305. A rotina do Claude na nuvem (segunda 07:00, claude.ai/code/routines) lê os
+# prompts que o coleta-diaria.yml publica no branch `ia/prompts`, escreve as 3 seções de
+# IA (Orgânico, Loja, Anúncios) e sobe `ia/ai_answers.json` no branch `claude/ia-semanal`.
+# Este workflow pega esse push e faz o que a rotina não pode fazer (não tem chave SFTP):
+#   restaurar credenciais -> restaurar web/data/ do servidor -> conferir a IA restaurada
+#   -> --apply-ai (NÃO coleta; recusa resposta sem chave ou sem as 5 janelas) -> conferir
+#   que o texto novo entrou -> publicar com deploy/deploy-data.sh.
+# Não coleta e não mexe em data/history/: a coleta do dia é só a do coleta-diaria.yml.
+
+on:
+  push:
+    branches: ["claude/ia-semanal"]
+    paths: ["ia/ai_answers.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Mesmo grupo da coleta: as duas baixam e publicam web/data/ — se rodassem juntas,
+  # a que terminasse por último apagaria o que a outra publicou.
+  group: coleta-diaria
+  cancel-in-progress: false
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+
+      # Materializa os 3 arquivos que deploy/deploy-data.sh espera encontrar em
+      # ~/.emaus-deploy/. A chave FICA com a passphrase: é o próprio script que a
+      # remove, numa cópia efêmera, na hora de publicar (Plano 170).
+      - name: Restaurar credenciais de deploy (~/.emaus-deploy/)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.emaus-deploy"
+          chmod 700 "$HOME/.emaus-deploy"
+          # Aspas simples + escape (plano 180): este arquivo é lido com `source`
+          # pelo deploy-data.sh, ou seja, é EXECUTADO como shell. Com `%s` cru,
+          # uma passphrase com espaço quebra o source, e com backtick, $(...) ou
+          # ';' o VALOR DO SEGREDO executa comandos dentro do processo que segura
+          # a chave de deploy. Hoje não dispara — é armadilha guardada para a
+          # próxima rotação de senha.
+          esc() { printf "%s" "$1" | sed "s/'/'\\\\''/g"; }
+          {
+            printf "SSH_HOST='%s'\n"       "$(esc "$SSH_HOST")"
+            printf "SSH_USER='%s'\n"       "$(esc "$SSH_USER")"
+            printf "SSH_PORT='%s'\n"       "$(esc "$SSH_PORT")"
+            printf "SSH_PASSPHRASE='%s'\n" "$(esc "$SSH_PASSPHRASE")"
+          } > "$HOME/.emaus-deploy/secrets.env"
+          chmod 600 "$HOME/.emaus-deploy/secrets.env"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.emaus-deploy/id_deploy"
+          chmod 600 "$HOME/.emaus-deploy/id_deploy"
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > "$HOME/.emaus-deploy/known_hosts" 2>/dev/null
+
+      # 🔴 O passo que faz este workflow existir: sem isto, `_ai_a_gravar()` não
+      # encontra o texto anterior no disco e o coletor gravaria "ai": null.
+      - name: Restaurar web/data/ do servidor (ponto de partida da IA)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          mkdir -p web/data
+          TMP_KEY="$(mktemp)"
+          cp "$HOME/.emaus-deploy/id_deploy" "$TMP_KEY"
+          chmod 600 "$TMP_KEY"
+          # Cópia efêmera sem passphrase, só para esta conexão — a chave original
+          # em ~/.emaus-deploy/id_deploy não é tocada (deploy-data.sh precisa dela
+          # intacta mais tarde, no passo de publicação).
+          ssh-keygen -p -P "$SSH_PASSPHRASE" -N "" -f "$TMP_KEY" >/dev/null
+          CONN="set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.emaus-deploy/known_hosts -p ${SSH_PORT:-22}'; set net:timeout 25;"
+          # Mirror de DESCIDA (sem -R): source = remoto, target = local. Publicar é o
+          # inverso (feito só por deploy/deploy-data.sh, nunca por este passo).
+          lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
+            ${CONN}
+            mirror --verbose --no-perms --ignore-time --transfer-all public_html/data/ ./web/data/;
+            bye
+          "
+          rm -f "$TMP_KEY"
+
+      # Prova positiva de que a restauração trouxe IA de verdade — não só que os
+      # arquivos existem. Se qualquer um faltar ou vier sem _source claude/gemini,
+      # falha aqui e NÃO segue para a coleta (a ordem é a segurança).
+      - name: Conferir que a IA restaurada é real (senão, não coletar)
+        run: |
+          set -euo pipefail
+          command -v jq >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq jq)
+          erro=0
+          for nome in dashboard.json loja.json ads.json; do
+            arq="web/data/$nome"
+            if [ ! -f "$arq" ]; then
+              echo "ERRO: $nome não veio do servidor na restauração." >&2
+              erro=1
+              continue
+            fi
+            fonte="$(jq -r '.ai._source // ""' "$arq")"
+            case "$fonte" in
+              claude*|gemini*) echo "OK -> $nome: _source=$fonte" ;;
+              *) echo "ERRO: $nome restaurado sem IA autoral (_source=$fonte)." >&2; erro=1 ;;
+            esac
+          done
+          if [ "$erro" -eq 1 ]; then
+            echo "Restauração de web/data/ incompleta — não seguindo para a coleta." >&2
+            exit 1
+          fi
+
+      - name: Aplicar as respostas (--apply-ai, sem coleta)
+        working-directory: collector
+        run: uv run collect.py --apply-ai ../ia/ai_answers.json
+
+      - name: Conferir que o texto da rotina entrou (antes de publicar)
+        run: |
+          set -euo pipefail
+          for id in $(jq -r '.[].id' ia/ai_answers.json); do
+            case "$id" in
+              organico) arq=web/data/dashboard.json ;;
+              loja)     arq=web/data/loja.json ;;
+              ads)      arq=web/data/ads.json ;;
+              *) echo "ERRO: id desconhecido $id" >&2; exit 1 ;;
+            esac
+            fonte="$(jq -r '.ai._source // ""' "$arq")"
+            [ "$fonte" = "claude:code-max" ] || { echo "ERRO: $arq com _source=$fonte" >&2; exit 1; }
+            echo "OK -> $arq: _source=$fonte"
+          done
+
+      # Mesma regra do coleta-diaria.yml: se a guarda recusar, investigar — nunca --force.
+      - name: Publicar dados (deploy/deploy-data.sh)
+        run: ./deploy/deploy-data.sh
