@@ -2,7 +2,7 @@ name: Aplicar texto de IA da rotina semanal
 
 # Plano 305. A rotina do Claude na nuvem (segunda 07:00, claude.ai/code/routines) lê os
 # prompts que o coleta-diaria.yml publica no branch `ia/prompts`, escreve as 3 seções de
-# IA (Orgânico, Loja, Anúncios) e sobe `ia/ai_answers.json` no branch `claude/ia-semanal`.
+# IA (Orgânico, Loja, Anúncios) e sobe `ia/ai_answers.json` num branch `claude/ia-semanal-AAAA-MM-DD`.
 # Este workflow pega esse push e faz o que a rotina não pode fazer (não tem chave SFTP):
 #   restaurar credenciais -> restaurar web/data/ do servidor -> conferir a IA restaurada
 #   -> --apply-ai (NÃO coleta; recusa resposta sem chave ou sem as 5 janelas) -> conferir
@@ -11,7 +11,7 @@ name: Aplicar texto de IA da rotina semanal
 
 on:
   push:
-    branches: ["claude/ia-semanal"]
+    branches: ["claude/ia-semanal-*"]   # um branch por semana: claude/ia-semanal-AAAA-MM-DD
     paths: ["ia/ai_answers.json"]
   workflow_dispatch:
 
