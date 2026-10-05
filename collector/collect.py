@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -1014,6 +1015,23 @@ _AI_REQUIRED_KEYS: dict[str, set[str]] = {
 }
 
 
+_TOKEN_CLIENTE = re.compile(r"\[cliente:(\d+)\]")
+
+
+def _preencher_nomes_clientes(valor, nomes: dict[str, str]):
+    """Troca `[cliente:<id>]` pelo nome do cliente em todo texto da resposta (plano 305).
+    O prompt de IA não leva nome de cliente porque passa pelo git (branch ia/prompts,
+    Plano 139); o nome vem do loja.json que está sendo gravado, que já o traz da API da
+    Loja Integrada. Id sem nome conhecido vira "cliente #<id>" — nunca fica o token cru."""
+    if isinstance(valor, str):
+        return _TOKEN_CLIENTE.sub(lambda m: nomes.get(m.group(1)) or f"cliente #{m.group(1)}", valor)
+    if isinstance(valor, list):
+        return [_preencher_nomes_clientes(v, nomes) for v in valor]
+    if isinstance(valor, dict):
+        return {k: _preencher_nomes_clientes(v, nomes) for k, v in valor.items()}
+    return valor
+
+
 def apply_ai(answers_path: str) -> int:
     """--apply-ai: NÃO coleta nada. Injeta respostas de IA geradas fora da API (Claude Code,
     plano Max) nos 3 JSON publicados, reusando a mesma preservação de roteiros do fluxo normal
@@ -1064,6 +1082,11 @@ def apply_ai(answers_path: str) -> int:
                 ai["_roteiros_author"] = "claude"
             elif ai.get("roteiros"):
                 ai["_roteiros_author"] = "claude"
+        if aid == "loja":
+            nomes = {str(c.get("cliente_id")): c.get("nome_completo")
+                     for c in (doc.get("clientes_inativos") or []) + (doc.get("clientes") or [])
+                     if isinstance(c, dict) and c.get("cliente_id") and c.get("nome_completo")}
+            ai = _preencher_nomes_clientes(ai, nomes)
         doc["ai"] = ai
         _write_json(target, doc)
         print(f"  apply-ai: {aid} -> {target} (_source=claude:code-max)")

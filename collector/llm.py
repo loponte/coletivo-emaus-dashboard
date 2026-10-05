@@ -614,7 +614,7 @@ def _loja_payload_geral(loja_body: dict) -> str:
     est = loja_body.get("estoque", {})
     # Sem nome de cliente (plano 305): o prompt sai do CI para a rotina semanal na nuvem
     # pelo branch `ia/prompts`, e PII de cliente não entra no git (Plano 139). A
-    # recomendação não precisa do nome — ticket, dias sem comprar e o id bastam.
+    # IA cita o cliente como [cliente:<id>] e o --apply-ai troca pelo nome do loja.json.
     inativos = [
         {k: v for k, v in c.items() if k != "nome_completo"}
         for c in (loja_body.get("clientes_inativos") or [])[:5]
@@ -650,7 +650,9 @@ def build_loja(loja_body: dict) -> tuple[str, dict, str]:
           "recorte em vez de repetir a janela ao lado. Cada recomendação distinta: acao, "
           "justificativa (ancorada nos números DAQUELA janela), impacto. O bloco de estoque e "
           "clientes é o mesmo para todas as janelas: use-o como estado atual, nunca o descreva "
-          "como se tivesse variado dentro da janela."
+          "como se tivesse variado dentro da janela. Ao citar um cliente inativo, escreva "
+          "exatamente [cliente:<cliente_id>] (ex.: [cliente:93061400]) — o nome é preenchido "
+          "na publicação."
     )
     return prompt, _LOJA_SCHEMA_V2, ""
 
