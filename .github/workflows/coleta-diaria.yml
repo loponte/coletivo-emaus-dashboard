@@ -34,6 +34,11 @@ on:
     # mundo agenda e o GitHub atrasa a fila de runners.
     - cron: "13 9 * * *"
   workflow_dispatch:
+    inputs:
+      origem:
+        description: "manual = coleta sempre; gatilho = pula se o dia já teve coleta"
+        required: false
+        default: manual
 
 permissions:
   contents: write   # precisa para commitar data/history/
@@ -45,12 +50,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Uma coleta por dia, venha de onde vier. O disparo pontual é o gatilho-coleta.yml
+  # (06:13, via rotina na nuvem); o cron abaixo do `on:` fica de reserva, porque o
+  # GitHub atrasa schedule em 4-9 h (medido de 24/09 a 05/10/2026). Quando a reserva
+  # chega e o dia já teve coleta com sucesso, ela não coleta de novo — segunda coleta
+  # no mesmo dia perde story (ver history/stories.jsonl).
+  checar:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      rodar: ${{ steps.hoje.outputs.rodar }}
+    steps:
+      - id: hoje
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          hoje="$(date -u +%F)"
+          feitas="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/coleta-diaria.yml/runs?created=${hoje}&status=success&per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID})] | length")"
+          origem="${{ github.event_name }}/${{ inputs.origem || '' }}"
+          if [ "$origem" != "workflow_dispatch/manual" ] && [ "$feitas" -gt 0 ]; then
+            echo "Já houve coleta com sucesso hoje (${hoje}) — esta (${origem}) não coleta de novo."
+            echo "rodar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rodar=true" >> "$GITHUB_OUTPUT"
+          fi
+
   coleta:
+    needs: checar
+    if: needs.checar.outputs.rodar == 'true'
     runs-on: ubuntu-latest
     # Teto de tempo (plano 176): o próprio plano 172 registra 10-12 min com cache
-    # frio; 45 min é folga larga sem deixar um servidor fora do ar consumir as 6 h
+    # frio; mais as esperas do deploy-data-tentativas.sh (2+5+10 min) quando a
+    # HostGator recusa. 70 min ainda impede um servidor fora do ar de consumir as 6 h
     # do runner e, com cancel-in-progress: false, enfileirar o dia seguinte atrás.
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -120,6 +156,8 @@ jobs:
           # inverso (feito só por deploy/deploy-data.sh, nunca por este passo).
           lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
             ${CONN}
+            set net:max-retries 6; set net:reconnect-interval-base 20;
+            set net:reconnect-interval-multiplier 2; set net:reconnect-interval-max 240;
             mirror --verbose --no-perms --ignore-time --transfer-all public_html/data/ ./web/data/;
             bye
           "
@@ -297,7 +335,9 @@ jobs:
       # ("RECUSADO" no log), a resposta é investigar a restauração, nunca passar a
       # flag que ignora a guarda.
       - name: Publicar dados (deploy/deploy-data.sh)
-        run: ./deploy/deploy-data.sh
+        # Repete só falha de CONEXÃO (exit 75), com esperas de 2/5/10 min — em 05/10/2026
+        # a HostGator recusou o runner uma vez e o job morreu sem tentar de novo.
+        run: ./deploy/deploy-data-tentativas.sh
 
       # Plano 241 — repopula a tabela `produtos` do servidor (o espelho que
       # api/produtos.php serve).

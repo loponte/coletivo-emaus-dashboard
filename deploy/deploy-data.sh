@@ -26,6 +26,10 @@
 #                1 = publicar apagaria texto autoral.
 #   --force      publica mesmo que a guarda recusasse, imprimindo o que seria
 #                sobrescrito. NÃO ignora falha de download (essa continua abortando).
+#
+# Códigos de saída: 0 = publicado (ou, com --checar-ia, seguro publicar);
+# 1 = recusado pela guarda ou erro de uso; 75 = não conectou no servidor (falha
+# PASSAGEIRA — quem chama pode repetir; ver deploy/deploy-data-tentativas.sh).
 
 set -euo pipefail
 
@@ -88,6 +92,9 @@ CONN="set sftp:connect-program 'ssh -a -x -i ${TMP_KEY} -o IdentitiesOnly=yes -o
 # horas. O mirror de publicação de verdade mantém o retry generoso do lftp — uma
 # transferência grande merece tolerar uma soluço de rede, a checagem não.
 CONN_CHECK="${CONN} set net:max-retries 2;"
+# Falha de conexão (servidor recusou/derrubou) sai com 75 (EX_TEMPFAIL), distinta do
+# 1 da guarda: repetir uma RECUSA não adianta, repetir uma conexão recusada sim.
+EXIT_CONEXAO=75
 
 AI_FILES=(dashboard.json loja.json ads.json)
 
@@ -112,43 +119,46 @@ AI_FILES=(dashboard.json loja.json ads.json)
 # dos dois; por isso cada comando arriscado já nasce dentro do seu próprio `if`.
 verificar_ia() {
   local force_ativo="$1"
-  local listagem arquivo destino saida_get
+  local listagem arquivo destino saida="" gets=""
 
-  if listagem="$(lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
+  # UMA conexão só para listar e baixar os três arquivos. Antes eram quatro sessões
+  # SSH abertas em poucos segundos (cls + um get por arquivo) e, em 05/10/2026, a
+  # HostGator recusou o runner do GitHub justamente no meio dessa rajada ("Connection
+  # closed" no 2º login, "Connection refused" no 4º). Um `get` de arquivo ausente
+  # falha sem derrubar a sessão (cmd:fail-exit é false por padrão no lftp), e a
+  # listagem continua sendo a prova positiva do que existe lá.
+  for arquivo in "${AI_FILES[@]}"; do
+    gets+="get public_html/data/${arquivo} -o ${TMP_CHECK_DIR}/${arquivo}; "
+  done
+  if saida="$(lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
       ${CONN_CHECK}
       cls public_html/data/;
+      ${gets}
       bye
     " 2>&1)"; then
     :
-  else
-    listagem=""
   fi
+  listagem="$(printf '%s\n' "$saida" | grep -E '^public_html/data/' || true)"
   if [ -z "$listagem" ]; then
     echo "ERRO: não consegui listar public_html/data/ no servidor para checar a IA." >&2
+    printf '%s\n' "$saida" >&2
     echo "Falhando fechado: sem confirmar o estado do servidor, este script não publica." >&2
     echo "Repita depois que a conexão estiver ok — --force NÃO contorna esta falha." >&2
-    return 1
+    return "$EXIT_CONEXAO"
   fi
 
   for arquivo in "${AI_FILES[@]}"; do
-    if ! printf '%s\n' "$listagem" | grep -qxF "public_html/data/${arquivo}"; then
-      continue   # ausente no servidor (confirmado pela listagem): primeira publicação, sem risco
-    fi
-
     destino="${TMP_CHECK_DIR}/${arquivo}"
-    if saida_get="$(lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
-        ${CONN_CHECK}
-        get public_html/data/${arquivo} -o ${destino};
-        bye
-      " 2>&1)"; then
-      :
+    if ! printf '%s\n' "$listagem" | grep -qxF "public_html/data/${arquivo}"; then
+      rm -f "$destino"
+      continue   # ausente no servidor (confirmado pela listagem): primeira publicação, sem risco
     fi
     if [ ! -s "$destino" ]; then
       echo "ERRO: a listagem mostrou ${arquivo} no servidor, mas o download não trouxe nada." >&2
-      printf '%s\n' "${saida_get:-}" >&2
+      printf '%s\n' "$saida" >&2
       echo "Falhando fechado: sem confirmar o conteúdo, este script não publica." >&2
       echo "Repita depois que a conexão estiver ok — --force NÃO contorna esta falha." >&2
-      return 1
+      return "$EXIT_CONEXAO"
     fi
   done
 
@@ -211,20 +221,29 @@ PYEOF
 }
 
 if [ "$CHECAR_IA" -eq 1 ]; then
-  verificar_ia 0
-  exit $?
+  rc=0; verificar_ia 0 || rc=$?
+  exit "$rc"
 fi
 
+rc=0
 if [ "$FORCE" -eq 1 ]; then
-  verificar_ia 1 || exit 1
+  verificar_ia 1 || rc=$?
 else
-  verificar_ia 0 || exit 1
+  verificar_ia 0 || rc=$?
 fi
+[ "$rc" -eq 0 ] || exit "$rc"
 
 echo "==> Publicando web/data/ -> ${SSH_HOST}:public_html/data/ ..."
-lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
+# Retry do mirror com teto (~13 min de espera no total): o default do lftp (1000
+# tentativas) segurava o job até o timeout do runner quando o host recusava.
+if ! lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
   ${CONN}
+  set net:max-retries 6; set net:reconnect-interval-base 20;
+  set net:reconnect-interval-multiplier 2; set net:reconnect-interval-max 240;
   mirror -R --verbose --ignore-time --transfer-all --no-perms ./web/data/ public_html/data/;
   bye
-"
+"; then
+  echo "ERRO: o envio para public_html/data/ não terminou (conexão com o servidor)." >&2
+  exit "$EXIT_CONEXAO"
+fi
 echo "==> Deploy dos dados concluído."
