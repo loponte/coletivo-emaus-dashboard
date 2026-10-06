@@ -27,7 +27,7 @@ concurrency:
 jobs:
   aplicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -91,6 +91,8 @@ jobs:
           # inverso (feito só por deploy/deploy-data.sh, nunca por este passo).
           lftp -u "${SSH_USER}," "sftp://${SSH_HOST}" -e "
             ${CONN}
+            set net:max-retries 6; set net:reconnect-interval-base 20;
+            set net:reconnect-interval-multiplier 2; set net:reconnect-interval-max 240;
             mirror --verbose --no-perms --ignore-time --transfer-all public_html/data/ ./web/data/;
             bye
           "
@@ -143,4 +145,6 @@ jobs:
 
       # Mesma regra do coleta-diaria.yml: se a guarda recusar, investigar — nunca --force.
       - name: Publicar dados (deploy/deploy-data.sh)
-        run: ./deploy/deploy-data.sh
+        # Repete só falha de CONEXÃO (exit 75), com esperas de 2/5/10 min — em 05/10/2026
+        # a HostGator recusou o runner uma vez e o job morreu sem tentar de novo.
+        run: ./deploy/deploy-data-tentativas.sh

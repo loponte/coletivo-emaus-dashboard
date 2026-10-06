@@ -1,0 +1,33 @@
+name: Gatilho pontual da coleta diária
+
+# O `schedule` do GitHub atrasa 4-9 h a coleta das 06:13 (medido de 24/09 a
+# 05/10/2026: rodou sempre entre 10h40 e 15h40 de Brasília). Para o painel amanhecer
+# atualizado, uma rotina do Claude na nuvem (claude.ai/code/routines, 06:13 BRT, essa
+# sim pontual) só faz push de um branch vazio `claude/gatilho-coleta-AAAA-MM-DD`.
+# Este workflow reage na hora: dispara a coleta-diaria.yml na main e apaga o branch.
+# A rotina não tem credencial nenhuma — quem coleta e publica continua sendo o
+# Actions, com os secrets de sempre.
+
+on:
+  push:
+    branches: ["claude/gatilho-coleta-*"]
+
+permissions:
+  actions: write    # gh workflow run
+  contents: write   # apagar o branch-gatilho
+
+jobs:
+  disparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Disparar a coleta diária na main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run coleta-diaria.yml --repo "$GITHUB_REPOSITORY" --ref main -f origem=gatilho
+
+      - name: Apagar o branch-gatilho
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${GITHUB_REF_NAME}" || true
