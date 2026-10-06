@@ -65,7 +65,12 @@ jobs:
           chmod 600 "$HOME/.emaus-deploy/secrets.env"
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.emaus-deploy/id_deploy"
           chmod 600 "$HOME/.emaus-deploy/id_deploy"
-          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > "$HOME/.emaus-deploy/known_hosts" 2>/dev/null
+          # Chave do host FIXA no repo (deploy/known_hosts_producao), não ssh-keyscan:
+          # o keyscan era uma conexão a mais, sem retry, e em 06/10/2026 a HostGator a
+          # recusou e derrubou o aplicar-ia antes de qualquer outra coisa. Fixar também
+          # é mais seguro (keyscan confia em quem responder). Se o servidor trocar de
+          # chave, o deploy falha com "Host key verification failed": atualize o arquivo.
+          cp deploy/known_hosts_producao "$HOME/.emaus-deploy/known_hosts"
 
       # 🔴 O passo que faz este workflow existir: sem isto, `_ai_a_gravar()` não
       # encontra o texto anterior no disco e o coletor gravaria "ai": null.
