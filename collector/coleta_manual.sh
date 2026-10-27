@@ -16,7 +16,7 @@
 set -uo pipefail
 
 COLLECTOR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-UV="$(command -v uv || echo /Users/mac/.local/bin/uv)"
+UV="${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}"
 cd "$COLLECTOR" || { echo "ERRO: cd $COLLECTOR"; exit 1; }
 
 echo "== coleta completa (orgânico + loja + anúncios + GA4) =="

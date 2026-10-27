@@ -35,12 +35,16 @@ UID_N="$(id -u)"
 mkdir -p "$STATE_DIR" "$AGENTS"
 
 echo "==> copiando scripts para $STATE_DIR"
-cp "$REPO/automation/run_daily.sh" "$REPO/automation/run_sync_clientes.sh" "$STATE_DIR/"
+for s in run_daily.sh run_sync_clientes.sh; do
+  # a cópia mora fora do repo: fixa DASH no caminho absoluto do repo
+  sed "s|^DASH=.*|DASH=\"$REPO\"|" "$REPO/automation/$s" > "$STATE_DIR/$s"
+done
 chmod +x "$STATE_DIR"/run_*.sh
 
 echo "==> instalando plists em $AGENTS"
-cp "$REPO/automation/com.emaus.dashboard.daily.plist" "$AGENTS/"
-cp "$REPO/automation/com.emaus.clientes.sync.plist"   "$AGENTS/"
+for p in com.emaus.dashboard.daily com.emaus.clientes.sync; do
+  sed "s|{{HOME}}|$HOME|g" "$REPO/automation/$p.plist" > "$AGENTS/$p.plist"
+done
 
 for label in com.emaus.dashboard.daily com.emaus.clientes.sync; do
   launchctl bootout "gui/$UID_N/$label" 2>/dev/null || true

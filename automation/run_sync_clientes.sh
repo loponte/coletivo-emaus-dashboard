@@ -7,15 +7,18 @@
 # só toca o sqlite local. Ver o docstring de collector/sync_pedidos_rapido.py
 # antes de reativar qualquer coisa aqui.
 set -uo pipefail
-export PATH="/Users/mac/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Library/Frameworks/Python.framework/Versions/3.9/bin"
+export PATH="$HOME/.local/bin:$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
+for d in /opt/homebrew/bin /Library/Frameworks/Python.framework/Versions/3.9/bin; do
+  [ -d "$d" ] && PATH="$PATH:$d"
+done
 
-DASH="/Users/mac/Documents/Emaus/Dashboard"
+DASH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # install.sh grava o caminho absoluto na cópia
 COLLECTOR="$DASH/collector"
 # logs fora do ~/Documents (TCC bloqueia o launchd de escrever lá). Ver run_daily.sh.
 STATE_DIR="$HOME/Library/Application Support/emaus-automation"
 mkdir -p "$STATE_DIR"
 LOG="$STATE_DIR/sync_clientes.log"
-UV="$(command -v uv || echo /Users/mac/.local/bin/uv)"
+UV="${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}"
 
 ts() { date "+%Y-%m-%d %H:%M:%S"; }
 

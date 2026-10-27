@@ -2,6 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- ⛔ NÃO INSTALE. Desligado em 05/08/2026 junto com o daily: roda
      sync_pedidos_rapido.py a cada 10 minutos no Mac. Ver automation/install.sh. -->
+<!-- Legado macOS (launchd); no Windows a coleta roda via GitHub Actions. {{HOME}} é substituído por $HOME no automation/install.sh. -->
 <plist version="1.0">
 <dict>
     <key>Label</key>
@@ -12,7 +13,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/mac/Library/Application Support/emaus-automation/run_sync_clientes.sh</string>
+        <string>{{HOME}}/Library/Application Support/emaus-automation/run_sync_clientes.sh</string>
     </array>
 
     <!-- Roda a cada 600s (10min) enquanto o Mac estiver ligado/acordado. -->
@@ -23,8 +24,8 @@
     <true/>
 
     <key>StandardOutPath</key>
-    <string>/Users/mac/Library/Application Support/emaus-automation/sync_clientes.out.log</string>
+    <string>{{HOME}}/Library/Application Support/emaus-automation/sync_clientes.out.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/mac/Library/Application Support/emaus-automation/sync_clientes.err.log</string>
+    <string>{{HOME}}/Library/Application Support/emaus-automation/sync_clientes.err.log</string>
 </dict>
 </plist>

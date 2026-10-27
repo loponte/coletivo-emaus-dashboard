@@ -11,9 +11,12 @@
 set -uo pipefail
 
 # PATHs explícitos (launchd roda com ambiente mínimo)
-export PATH="/Users/mac/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Library/Frameworks/Python.framework/Versions/3.9/bin"
+export PATH="$HOME/.local/bin:$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
+for d in /opt/homebrew/bin /Library/Frameworks/Python.framework/Versions/3.9/bin; do
+  [ -d "$d" ] && PATH="$PATH:$d"
+done
 
-DASH="/Users/mac/Documents/Emaus/Dashboard"
+DASH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # install.sh grava o caminho absoluto na cópia
 COLLECTOR="$DASH/collector"
 # launchd (TCC) não deixa escrever DENTRO de ~/Documents; logs e marcadores vão
 # pra cá. A COLETA em si (collect.py lendo/gravando o Documents) é coberta pelo
@@ -22,7 +25,7 @@ STATE_DIR="$HOME/Library/Application Support/emaus-automation"
 mkdir -p "$STATE_DIR"
 LOG="$STATE_DIR/last_run.log"
 
-UV="$(command -v uv || echo /Users/mac/.local/bin/uv)"
+UV="${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}"
 
 ts() { date "+%Y-%m-%d %H:%M:%S"; }
 
