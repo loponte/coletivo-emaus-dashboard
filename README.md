@@ -18,7 +18,7 @@ Login por **código no e-mail (OTP) + papéis (RBAC)**.
 - **Local (dev):** é PHP, então precisa do servidor do PHP (não serve como
   estático) e de um `painel-config.php` acima do docroot:
   ```bash
-  cd "/Users/mac/Documents/Emaus/Dashboard"
+  # a partir da raiz do repo
   php -S localhost:8100 -t web        # requer painel-config.php configurado
   # abra http://localhost:8100/index.php
   ```
@@ -107,7 +107,7 @@ uv run test_provider.py      # confere que o provedor é Claude e que IA_VIA_API
 > Os scripts de `deploy/` continuam existindo para publicação manual sob demanda:
 > **dado** = `./deploy/deploy-data.sh`, **código** = `./deploy/deploy-manual.sh`.
 >
-> ⚠️ **Não rode `collect.py` no Mac no mesmo dia em que o CI rodou**: os dois
+> ⚠️ **Não rode `collect.py` localmente no mesmo dia em que o CI rodou**: os dois
 > escrevem `data/history/*.jsonl`, que é série acumulada e não regenerável.
 
 Quem mantém o painel atualizado, hoje:

@@ -41,7 +41,7 @@ também não dependem desta skill. Ver o README do repo, seção "Deploy", tabel
 ### 🔴 A coleta é segura para o webhook — e o comando que NÃO é
 
 **`uv run collect.py` NÃO toca o banco de produção.** Ele escreve num sqlite
-**local**, no Mac (`collector/clientes_db.py`, `DB_PATH`). O banco que alimenta o
+**local**, na máquina do operador (`collector/clientes_db.py`, `DB_PATH`). O banco que alimenta o
 painel vive na HostGator e só recebe escrita dos webhooks da Loja Integrada.
 Pode rodar a coleta quantas vezes quiser: pedido, produto e estoque em produção
 não são afetados.
@@ -58,10 +58,13 @@ em receita.
 
 Esta skill publica **só** com `./deploy/deploy-data.sh` (JSON). Nunca banco.
 
-**Versão global.** Esta cópia vive em `~/.claude/skills/` e usa caminhos absolutos, então
-roda de qualquer terminal avulso (não precisa estar dentro do repo). O repositório do
-dashboard é `/Users/mac/Documents/Emaus/Dashboard` — todos os comandos abaixo já
-apontam para lá.
+**Versão global.** Esta cópia pode viver em `~/.claude/skills/` e rodar de qualquer terminal
+(Mac: Terminal/zsh; Windows: Git Bash). Todos os comandos abaixo usam `$DASH`, a raiz do
+repositório do Dashboard — defina-a uma vez no início da sessão:
+```
+DASH="$(git rev-parse --show-toplevel)"   # rodando de dentro do repo do Dashboard
+# fora do repo, aponte à mão: DASH="<caminho da raiz do repo Dashboard>"
+```
 
 **Não usar a API Claude aqui.** Os comandos `--emit-ai`/`--apply-ai` do `collect.py` foram
 feitos exatamente para isso: `--emit-ai` coleta os números frescos e despeja os prompts sem
@@ -69,9 +72,10 @@ chamar nenhuma API; `--apply-ai` só faz merge de JSON, também sem API. A gera�
 você mesmo (Claude Code), lendo os prompts e escrevendo as respostas — é isso que faz o custo
 ser zero.
 
-## Passo 0 — conferir que está no Mac do operador (senão, PARE)
+## Passo 0 — conferir que está na máquina local do operador (senão, PARE)
 
-Esta skill só funciona no Mac, onde estão as três coisas de que ela depende:
+Esta skill só funciona na máquina local do operador (Mac ou Windows com Git Bash), onde
+estão as três coisas de que ela depende:
 
 - as credenciais da coleta (`collector/.env`: Instagram, Loja, Anúncios, GA4);
 - os JSON do painel em `web/data/` (gitignored — não vêm num `git clone`);
@@ -79,11 +83,11 @@ Esta skill só funciona no Mac, onde estão as três coisas de que ela depende:
 
 Antes do passo 1, confira:
 ```
-test -d /Users/mac/Documents/Emaus/Dashboard/web/data \
-  && test -f /Users/mac/Documents/Emaus/Dashboard/collector/.env \
-  && test -f ~/.emaus-deploy/secrets.env && echo OK-MAC
+test -d "$DASH/web/data" \
+  && test -f "$DASH/collector/.env" \
+  && test -f ~/.emaus-deploy/secrets.env && echo OK-LOCAL
 ```
-Se não imprimir `OK-MAC` — por exemplo, no Claude Code na nuvem (claude.ai/code), num
+Se não imprimir `OK-LOCAL` — por exemplo, no Claude Code na nuvem (claude.ai/code), num
 clone novo, ou em outra máquina — **não rode `--emit-ai` e não tente contornar**:
 - sem credencial, a coleta falha no Instagram, não sai prompt de `organico`, e Loja/
   Anúncios gravam `awaiting_credentials` (prompt nenhum para gerar);
@@ -91,7 +95,7 @@ clone novo, ou em outra máquina — **não rode `--emit-ai` e não tente contor
   inventar número;
 - sem `~/.emaus-deploy/`, não há como publicar.
 
-Avise o operador que a IA do painel precisa ser gerada no Mac (terminal local do Claude
+Avise o operador que a IA do painel precisa ser gerada na máquina local do operador (terminal local do Claude
 Code, com `/painel-atualiza`) e encerre. Não copie credencial para a nuvem para "fazer
 funcionar". Em especial, não baixe `loja.json` do servidor para outro lugar: ele carrega
 dado pessoal de cliente.
@@ -100,7 +104,7 @@ dado pessoal de cliente.
 
 1. **Refrescar números + despejar os prompts** (zero chamada à API):
    ```
-   cd /Users/mac/Documents/Emaus/Dashboard/collector && uv run collect.py --emit-ai data/ai_prompts.json
+   cd "$DASH/collector" && uv run collect.py --emit-ai data/ai_prompts.json
    ```
    Isso escreve `collector/data/ai_prompts.json` com 3 entradas, uma por seção:
    `{"id": "organico"|"loja"|"ads", "instrucoes": "<prompt completo>", "voz": "<guia de voz ou vazio>", "schema": {<json schema>}}`.
@@ -119,7 +123,7 @@ dado pessoal de cliente.
    escrevem `data/history/*.jsonl`, que é série acumulada e **não regenerável**.
 
 2. **Gerar as 3 respostas você mesmo.** Leia
-   `/Users/mac/Documents/Emaus/Dashboard/collector/data/ai_prompts.json`. Para CADA
+   `$DASH/collector/data/ai_prompts.json`. Para CADA
    entrada:
    - Leia `instrucoes` (o prompt com os dados reais da janela) e `voz` (guia de tom — para
      "loja" vem vazio, é só análise de números).
@@ -134,7 +138,7 @@ dado pessoal de cliente.
      "reescrever para não perder" — preservar é automático.
    - O campo `voz` ainda vem preenchido para `organico` e `ads`: use-o como referência
      de TOM ao redigir recomendações que sugiram conteúdo. Ler
-     `/Users/mac/Documents/Emaus/Dashboard/collector/narracoes_recentes.md` virou
+     `$DASH/collector/narracoes_recentes.md` virou
      opcional — era pré-requisito só para os roteiros.
    - Responda com um objeto JSON que obedeça EXATAMENTE o `schema` daquela entrada (mesmas
      chaves, mesmos tipos — é o mesmo schema que ia para a API).
@@ -146,7 +150,7 @@ dado pessoal de cliente.
      invente número. Onde faltar dado, diga que falta.
 
    Junte as 3 respostas em
-   `/Users/mac/Documents/Emaus/Dashboard/collector/data/ai_answers.json` no formato:
+   `$DASH/collector/data/ai_answers.json` no formato:
    ```json
    [
      {"id": "organico", "ai": { ...objeto que casa com o schema... }},
@@ -157,7 +161,7 @@ dado pessoal de cliente.
 
 3. **Aplicar as respostas** (não recoleta nada, só faz o merge nos 3 JSON publicados):
    ```
-   cd /Users/mac/Documents/Emaus/Dashboard/collector && uv run collect.py --apply-ai data/ai_answers.json
+   cd "$DASH/collector" && uv run collect.py --apply-ai data/ai_answers.json
    ```
    Isso grava `.ai._source = "claude:code-max"` em `web/data/dashboard.json`,
    `web/data/loja.json` e `web/data/ads.json`, preservando os roteiros autorais que já
@@ -167,7 +171,7 @@ dado pessoal de cliente.
 4. **Mostrar um resumo ao operador e perguntar antes de subir.** Resuma o diagnóstico/maior
    gap de cada seção em poucas linhas. Só depois de aprovado:
    ```
-   cd /Users/mac/Documents/Emaus/Dashboard && ./deploy/deploy-data.sh
+   cd "$DASH" && ./deploy/deploy-data.sh
    ```
    Isso espelha `web/data/` → `public_html/data/` na HostGator por SFTP. **É o único jeito de
    publicar dado.**
@@ -194,7 +198,7 @@ dado pessoal de cliente.
   quando a IA falhava). Os dois primeiros TÊM que casar: se o schema exigir o que o
   prompt não pede, todo `--apply-ai` aborta sem gravar. Coberto por
   `deploy/test-sem-roteiros.sh`.
-- Se faltar a credencial de UMA fonte (ex.: token do Instagram expirado) no Mac, o
+- Se faltar a credencial de UMA fonte (ex.: token do Instagram expirado) na máquina local, o
   `--emit-ai` ainda roda (o coletor é tolerante) e a seção dela simplesmente não vem em
   `ai_prompts.json`; gere as que vieram. O `--apply-ai` aceita um subconjunto das três
   e não mexe nas outras. Faltar TUDO (nenhum prompt) é o caso do Passo 0: pare.
