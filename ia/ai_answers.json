@@ -1,0 +1,699 @@
+[
+ {
+  "id": "organico",
+  "ai": {
+   "por_janela": {
+    "7d": {
+     "diagnostico": {
+      "funcionando": [
+       "Os 2 carrosséis da semana somaram 25.351 de alcance e 2.297 de engajamento (eng_rate 9,06%), com média de 12.676 de alcance por post.",
+       "O carrossel de 06/11 (sexta, 13h) teve 13.116 de alcance e 1.244 de engajamento: é o melhor da semana e coincide com o melhor horário (Sex 13h)."
+      ],
+      "travando": [
+       "Só 2 posts em 7 dias contra 12 na semana anterior (-83,3%): alcance caiu 91,9% (312.979 → 25.351) e engajamento caiu 94,6% (42.896 → 2.297).",
+       "Zero Reels na semana, o formato com maior eng_rate nas outras janelas. Zero posts de baixo desempenho listados, mas a amostra é pequena demais para concluir."
+      ],
+      "maior_gap": "A cadência despencou: 2 posts contra 12 na semana anterior. O que derrubou o alcance foi o volume, e a semana anterior vinha inflada pelo pico de 28–30/10 (Irmãs do Coque e Reforma)."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Voltar à cadência de 5–7 posts por semana, com ao menos 3 Reels.",
+       "justificativa": "Semana atual teve 2 posts contra 12 na anterior; o alcance caiu 91,9% e acompanhou o volume quase na mesma proporção.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Publicar pelo menos 2 Reels nos próximos 7 dias.",
+       "justificativa": "Nenhum Reels foi postado nesta janela. Nas janelas de 14d e 30d, Reels têm eng_rate de 18,31% e 16,11% contra 9,23% e 8,01% dos carrosséis.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reaproveitar a mensagem do carrossel de 06/11 ('procura uma saída onde não existe') em um Reels.",
+       "justificativa": "É o post de maior engajamento da semana (1.244 de engajamento, 13.116 de alcance) e ainda não existe versão em vídeo.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Agendar os posts principais para sexta por volta das 13h.",
+       "justificativa": "Sex 13h é o melhor horário da janela, com 13.116 de alcance médio no post dessa faixa.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Seguir o carrossel de 02/11 (tumba vazia, 1.053 de engajamento) com uma segunda parte em vídeo.",
+       "justificativa": "É o 2º melhor da semana (12.235 de alcance); tema de ressurreição gerou resposta com legenda longa.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Responder comentários e salvar perguntas dos 2 carrosséis nas primeiras horas.",
+       "justificativa": "Com só 2 posts, cada interação pesa mais; o eng_rate caiu de 13,71% para 9,06% (-33,9%).",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Montar um calendário semanal fixo (3 Reels, 2 carrosséis, 1 stories-chave) antes de segunda.",
+       "justificativa": "A queda de 12 para 2 posts indica falta de rotina; sem calendário, a semana seguinte tende a repetir.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Não tirar conclusões de formato com esta amostra de 2 posts.",
+       "justificativa": "Só há dado de Carrossel nesta janela; faltam Reels e Imagem para comparar.",
+       "impacto": "baixo"
+      },
+      {
+       "acao": "Reservar um slot de resposta rápida a datas relevantes da semana.",
+       "justificativa": "O pico anterior veio de datas (Reforma, 31/10); sem data no calendário a semana ficou fraca.",
+       "impacto": "baixo"
+      },
+      {
+       "acao": "Medir a próxima semana comparando alcance por post, não alcance total.",
+       "justificativa": "Alcance total depende do volume (2 vs 12 posts); a média por post (12.676) é a métrica comparável.",
+       "impacto": "baixo"
+      }
+     ]
+    },
+    "14d": {
+     "diagnostico": {
+      "funcionando": [
+       "Alcance de 338.330 (+113,8%) e engajamento de 45.193 (+366,2%) contra os 14 dias anteriores, com o mesmo nº de posts (14).",
+       "Reels com eng_rate de 18,31% contra 9,23% dos carrosséis; o Reels de 28/10 (Irmãs do Coque) fez 82.977 de alcance e 20.374 de engajamento, com 6.133 compartilhamentos."
+      ],
+      "travando": [
+       "Alcance médio por post de Reels (21.977) abaixo do de carrossel (26.356): o Reels engajam mais, mas alcança menos de média.",
+       "Entre os posts fracos, 5 em 10 são Reels, postados em média por volta das 14h."
+      ],
+      "maior_gap": "O resultado de 14d depende de 3 posts (Irmãs do Coque, Reforma Protestante): sem eles a média cai, e o ganho é pontual, não rotina."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Tratar 'Irmãs do Coque' como linha de série e produzir nova parte em Reels.",
+       "justificativa": "Reels de 28/10: 82.977 de alcance, 114.868 views, 6.133 shares e 993 salvamentos; é o melhor post da janela.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Investigar os 5 Reels fracos antes de repetir o formato/horário.",
+       "justificativa": "5 dos 10 posts fracos são Reels e foram postados por volta das 14h; separar problema de gancho do problema de horário.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Testar publicar Reels em horário diferente das 14h por 1 semana.",
+       "justificativa": "O melhor horário de alcance por post é Sex 14h (92.606 do carrossel de 30/10), mas os fracos também se concentram nas ~14h; só 14h não explica sozinho.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Repetir o carrossel de 30/10 (Reforma, 92.606 de alcance) em formato recorrente de datas.",
+       "justificativa": "Carrossel com 10.047 de engajamento, maior alcance individual da janela.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Fazer o Reels de data comemorativa (29/10: 41.837 views, 1.455 shares) com 24h de antecedência.",
+       "justificativa": "Mostra que o público compartilha conteúdo de identidade/História; antecipar amplia a janela de compartilhamento.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Manter paridade de 7 Reels e 7 carrosséis por quinzena.",
+       "justificativa": "Ambos os formatos entregaram: Carrossel 184.492 de alcance e Reels 153.838; abandonar um perde alcance.",
+       "impacto": "baixo"
+      }
+     ]
+    },
+    "30d": {
+     "diagnostico": {
+      "funcionando": [
+       "Alcance de 508.659 (+150,5%) e views de 909.648 (+125%) contra os 30 dias anteriores; engajamento de 55.427 (+391,9%), eng_rate de 10,9% (era 5,55%).",
+       "Reels têm eng_rate de 16,11% contra 8,01% do carrossel; carrosséis têm média de alcance de 21.310 contra 13.186 dos Reels.",
+       "Pico de 28–30/10: Irmãs do Coque (82.977 de alcance), Reforma (92.606 no carrossel)."
+      ],
+      "travando": [
+       "Retenção de vídeo fraca: mediana de 8,9 s assistidos e 14,6% do vídeo; 11 de 19 posts fracos são Reels.",
+       "1 Imagem postada teve eng_rate de 1,45% (4.399 de alcance, 64 de engajamento).",
+       "1 Reels com tempo médio abaixo de 5 s."
+      ],
+      "maior_gap": "Retenção: a mediana de 14,6% assistido mostra que a maioria dos Reels perde o público nos primeiros segundos; só o Reels de 28/10 chega a 38,7%."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Reescrever os primeiros 3 segundos de todos os Reels com cena bíblica/visual forte em vez de intro neutra.",
+       "justificativa": "Mediana de tempo médio é 8,9 s e de % assistido 14,6%; os 5 piores Reels ficam entre 7,4% e 11,5%.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reduzir a duração dos Reels para 45–60 s e testar 30 s.",
+       "justificativa": "Os Reels com pior retenção têm 61–75 s (7,4%–10,6% assistido), enquanto o melhor (28/10, 77 s) reteve 38,7% por ter narrativa completa; duração só ajuda se houver arco.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Replicar a estrutura do Reels de 28/10 (história com personagens e resgate).",
+       "justificativa": "Foi o melhor: 29,9 s de tempo médio, 6.133 shares, 993 salvamentos e eng_rate de 24,55%.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Parar de postar Imagem estática avulsa.",
+       "justificativa": "Única Imagem: eng_rate de 1,45% e 64 de engajamento, contra 8,01% do carrossel.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Priorizar carrossel para alcance e Reels para engajamento/compartilhamento no mix semanal.",
+       "justificativa": "Carrossel: 21.310 de alcance médio; Reels: 16,11% de eng_rate.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Revisar os Reels de 16/10, 25/10, 20/10 e o de 45 s de 28/10 (5,2–6,9 s de tempo médio) e não repetir o formato.",
+       "justificativa": "Todos com 7,4%–11,5% assistido e engajamento baixo (2,56%–5,28%).",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Transformar o carrossel de 15/10 ('Street Fighter da eternidade', 34.476 de alcance) em Reels.",
+       "justificativa": "4.211 de engajamento e eng_rate de 12,21%; tema de batalha espiritual com apelo visual.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Testar legendas curtas vs longas nos Reels.",
+       "justificativa": "Legendas muito curtas ('Só vai!') tiveram 7,4% assistido e legendas longas de contexto alternam resultados; sem dado conclusivo.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Concentrar posts de peso em sexta ~14h.",
+       "justificativa": "Melhor horário de 30d: Sex 14h, com 92.606 de alcance.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Tirar Reels com 'política' (esquerda/direita) da pauta.",
+       "justificativa": "Os de 25/10 e 20/10 têm 9,4% e 10,6% assistido, abaixo da mediana de 14,6%.",
+       "impacto": "baixo"
+      }
+     ]
+    },
+    "60d": {
+     "diagnostico": {
+      "funcionando": [
+       "Alcance de 711.707 (+14,5%) e engajamento 66.694 (+43,6%) com 7,1% menos posts (52 vs 56).",
+       "Eng_rate de 9,37% contra 7,47% no período anterior."
+      ],
+      "travando": [
+       "Views quase estáveis (+5%): o crescimento de alcance não virou visualização.",
+       "17 de 32 posts fracos são Reels; 2 Reels com tempo médio abaixo de 5 s."
+      ],
+      "maior_gap": "O ganho de 60d está concentrado no último mês (alcance de 30d: 508.659 de 711.707, ou 71%); o mês anterior foi fraco."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Comparar o 1º mês (203.048 de alcance) com o 2º (508.659) para achar o que mudou.",
+       "justificativa": "30d anterior teve 22 posts e 203.048 de alcance; o recente teve 30 posts e 508.659; a diferença sugere efeito de volume + picos.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Manter Imagem fora do mix.",
+       "justificativa": "6 Imagens: eng_rate de 4,42% contra 7,85% do carrossel e 13,93% dos Reels.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Aumentar proporção de Reels de 42% para 50% dos posts.",
+       "justificativa": "22 Reels de 52 posts, com eng_rate de 13,93% (maior do mix).",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Corrigir Reels fracos (17 de 32 posts fracos).",
+       "justificativa": "Mais de metade dos posts fracos são Reels; olhar enredo e primeiro segundo.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Usar o carrossel de 15/10 e o de 30/10 como modelo de carrossel de maior alcance.",
+       "justificativa": "Alcance de 34.476 e 92.606; são os de maior alcance fora do pico de 28/10.",
+       "impacto": "baixo"
+      },
+      {
+       "acao": "Medir o retorno em views por post (1.313.871 / 52 ≈ 25.267).",
+       "justificativa": "Views por post é a métrica comparável quando o número de posts muda.",
+       "impacto": "baixo"
+      }
+     ]
+    },
+    "90d": {
+     "diagnostico": {
+      "funcionando": [
+       "108 posts, 1.333.123 de alcance, 2.565.446 de views e 113.127 de engajamento (eng_rate 8,49%).",
+       "Carrossel é o formato de maior alcance médio (16.693 por post, 50 posts); Reels engajam mais (11,04% contra 8,13%).",
+       "Melhor horário em 90d: Qua 16h, com 104.412 de alcance."
+      ],
+      "travando": [
+       "Reels: 47 posts com alcance médio de apenas 7.516 por post; 37 de 58 posts fracos são Reels e 6 Reels têm tempo médio abaixo de 5 s.",
+       "11 Imagens com eng_rate de 4,3%."
+      ],
+      "maior_gap": "Não há comparação com 90d anteriores (sem dado). O maior gap é o Reels: engaja bem, mas o alcance médio é baixo (7.516 por post) e o Reels de 28/10 (82.977) destoa muito da média."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Fazer da combinação 'carrossel de alcance + Reels de compartilhamento' a base do calendário.",
+       "justificativa": "Carrossel: 16.693 de alcance médio; Reels: 11,04% de eng_rate, 39.015 de engajamento.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Testar posts de peso em Qua ~16h além de Sex 14h.",
+       "justificativa": "Melhor horário geral em 90d é Qua 16h (104.412), enquanto 30d–60d apontam Sex 14h.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reaproveitar o carrossel de 19/08 (mesa com o traidor, 125.848 de alcance e 14.173 de engajamento) em série e em Reels.",
+       "justificativa": "É o maior alcance de todo o período.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Cortar Imagem estática do mix.",
+       "justificativa": "11 posts, eng_rate de 4,3% contra 8,13% do carrossel.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Revisar os 6 Reels com tempo médio <5 s para identificar o padrão e eliminá-lo.",
+       "justificativa": "37 dos 58 posts fracos são Reels.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Aumentar o público feminino com pauta direcionada.",
+       "justificativa": "Seguidores: M 142.179, F 99.538, U 22.330; as mulheres são ~37% do total e Irmãs do Coque foi o maior sucesso recente.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Dar atenção ao público de 25–34 (114.922) e 35–44 (70.514) na linguagem e nos temas.",
+       "justificativa": "Juntos são ~70% dos seguidores com idade informada.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Fazer ações regionais em SP (26.911), RJ (11.927) e Curitiba (5.756).",
+       "justificativa": "Maiores cidades por seguidores.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Usar o Reels de 28/10 como modelo para os próximos 5 Reels.",
+       "justificativa": "6.133 shares e 29,9 s de tempo médio.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Registrar, a cada mês, os 3 melhores posts e o que eles têm em comum.",
+       "justificativa": "Evita depender de memória; hoje 5 posts concentram o pico.",
+       "impacto": "baixo"
+      }
+     ]
+    }
+   },
+   "retencao_video": {
+    "por_que_pulam": [
+     "Início sem gancho visual ou emocional: os 5 piores Reels têm 5,2–8,6 s de tempo médio e 7,4%–13,9% assistido.",
+     "Duração longa (61–75 s) sem um arco claro nos primeiros segundos: os Reels de 75,2 s e 73,2 s retiveram 7,4% e 9,4%.",
+     "Legenda/tema genérico ('Só vai! Só vai!', 'Clica onde Cibele?') não promete história, então o espectador sai cedo.",
+     "Temas de posicionamento político (esquerda/direita) puxam clique curioso, mas não seguram o público (9,4% e 10,6% assistido). Isso é inferência.",
+     "Sem dado de curva por segundo no orgânico, tudo isso é inferência."
+    ],
+    "padrao_vencedor": "O Reels de 28/10 (Irmãs do Coque) reteve 29,9 s (38,7% do vídeo), contra a mediana de 8,9 s (14,6%): é uma história com personagens e missão de resgate, com compartilhamento alto (6.133 shares). O de 29/10 (17,6 s, 21,7%) segue a mesma lógica de narrativa de data/história. Também é inferência: não há curva por segundo.",
+    "como_prender": [
+     "Abrir nos 2 primeiros segundos com a imagem/frase mais forte da história, sem logo ou introdução.",
+     "Contar uma história com personagem e conflito (como Irmãs do Coque), em vez de opinião solta.",
+     "Manter 45–60 s com virada no meio, para o espectador querer ver o desfecho.",
+     "Usar legenda que promete o desfecho em vez de frases soltas.",
+     "Comparar os próximos Reels pela métrica '% assistido' (mediana atual 14,6%) e usar 22% (nível do 3º melhor) como meta."
+    ]
+   }
+  }
+ },
+ {
+  "id": "loja",
+  "ai": {
+   "por_janela": {
+    "7d": {
+     "diagnostico": {
+      "funcionando": [
+       "56 pedidos e R$ 11.267,50 em 7 dias, com ticket médio de R$ 201,21 (acima dos R$ 177,62 de 30d) e 1,9 item por pedido (105/56).",
+       "Livre Acesso (m) liderou: 4 un. e R$ 472; Chama (g e m), 3 un. cada; jaquetas Cristo caqui e marinho geraram R$ 298 cada em 1 un."
+      ],
+      "travando": [
+       "Recompra de 0% na semana.",
+       "Chama (g e m) e Irmãs do Coque (gg) entraram no top da semana e estão com estoque zerado; Reformers (m) também zerou."
+      ],
+      "maior_gap": "Venda perdida por ruptura: peças que vendem esta semana (Chama g/m, Irmãs do Coque gg) estão sem estoque."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Repor Chama (g e m) o quanto antes.",
+       "justificativa": "Foram 3 un. de cada em 7d (6 un., R$ 288) e ambos os tamanhos estão com estoque 0.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Repor Irmãs do Coque (g e gg).",
+       "justificativa": "Gg vendeu 2 un. (R$ 196) na semana, e o tema foi o Reels viral de 28/10; g e gg estão com estoque 0.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Repor Reformers (m).",
+       "justificativa": "Vendeu 3 un. em 14d e 4 em 30d; estoque 0 no tamanho m e 1 no g, logo após o conteúdo da Reforma.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Oferecer aviso 'avise-me quando chegar' nos SKUs zerados.",
+       "justificativa": "Vários SKUs de alta saída estão com estoque 0; capturar o interesse em vez de perder a venda.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reativar [cliente:64813996] (88 dias, R$ 975,04, 2 pedidos) com contato pessoal.",
+       "justificativa": "Maior gasto entre os inativos listados e último pedido em 11/08.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reativar [cliente:93626465] (87 dias, R$ 667,25), que retira na loja de Poá.",
+       "justificativa": "Um pedido de alto valor; avisar por WhatsApp das novidades e retirada em Poá.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reativar [cliente:95361026] (63 dias, R$ 562,00) e [cliente:54018631] (77 dias, R$ 560,00).",
+       "justificativa": "Pedidos únicos de ticket alto; o segundo também retira em Poá.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Subir ticket com combo camiseta + boné Stickers.",
+       "justificativa": "Ticket de R$ 201,21; o boné vendeu 2 un. na semana e está com estoque 2, então limitar a oferta ao que há.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Divulgar as jaquetas (Cristo caqui, marinho, bomber) em stories.",
+       "justificativa": "Jaquetas aparecem entre as maiores receitas da semana com 1 un. de R$ 198–298 cada.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Criar recompra pós-compra para os 56 pedidos da semana.",
+       "justificativa": "Recompra em 0%; só aparece (4%) na janela de 30d.",
+       "impacto": "médio"
+      }
+     ]
+    },
+    "14d": {
+     "diagnostico": {
+      "funcionando": [
+       "86 pedidos, R$ 15.552,39, ticket de R$ 180,84. A semana anterior à atual teve cerca de 30 pedidos e R$ 4.284,89 (diferença entre 14d e 7d), então a semana atual foi bem acima.",
+       "Irmãs do Coque (gg) 3 un. e Reformers (m) 3 un.: produtos ligados ao conteúdo de 28–31/10."
+      ],
+      "travando": [
+       "Recompra em 0%.",
+       "Holy Spirit Custom 3.0 (gg) e Holy Spirit Black (p) lideram em receita (R$ 396 e R$ 356) com estoque baixo no Custom gg (4)."
+      ],
+      "maior_gap": "A semana atual concentra 72% da receita de 14d (R$ 11.267 de R$ 15.552): a semana anterior foi fraca, e a oscilação depende de conteúdo."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Repor Reformers (m), Irmãs do Coque (g/gg) e Chama antes do próximo post.",
+       "justificativa": "Itens com 3 un. vendidas em 14d e estoque 0.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reservar estoque de Holy Spirit Custom 3.0 (gg).",
+       "justificativa": "2 un. e R$ 396 em 14d; estoque restante de 4.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Divulgar Boné Stickers com limite de estoque.",
+       "justificativa": "3 un. (R$ 204) em 14d; estoque de 2.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Combinar produtos em destaque com Sacola Emaús como brinde/aditivo.",
+       "justificativa": "Sacola vendeu 3 un. (R$ 36) e é item de baixo valor para fechar frete.",
+       "impacto": "baixo"
+      },
+      {
+       "acao": "Planejar lançamento alinhado a data forte antes da semana vazia.",
+       "justificativa": "Receita da semana anterior (R$ 4.284,89) foi 27% do total de 14d.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Contatar [cliente:95216142] (67 dias, R$ 551,70).",
+       "justificativa": "Inativo com ticket alto, comprou via PAC em 01/09.",
+       "impacto": "médio"
+      }
+     ]
+    },
+    "30d": {
+     "diagnostico": {
+      "funcionando": [
+       "236 pedidos e R$ 41.918,81; Freedom oversized lidera: g 9 un. (R$ 1.622) e m 6 un. (R$ 1.068).",
+       "Recompra de 4% e 1,47 item por pedido."
+      ],
+      "travando": [
+       "A receita de 30d é cerca de 15% menor que a dos 30 dias anteriores (R$ 41.918,81 contra ~R$ 49.381,51, calculado de 60d menos 30d), com ticket médio caindo de ~R$ 205,76 para R$ 177,62.",
+       "20 SKUs com estoque zerado, incluindo Chama, Irmãs do Coque, Reformers, Alva (gg e p), Blessed g e moletons Revival e Metanoia.",
+       "Estoque parado: 82 un. de cada camiseta de linha antiga (Libertará off white m, Água em vinho m, Jesus Saves m, Escândalo m, YHWH DTG m, Vinho Novo m)."
+      ],
+      "maior_gap": "Ruptura nos itens que vendem (20 SKUs zerados) enquanto há ~490 unidades de camisetas antigas encalhadas e 30 clientes inativos."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Repor Freedom oversized em todos os tamanhos, começando pelo gg (estoque 4).",
+       "justificativa": "Maior receita de 30d: 15 un. nos tamanhos g e m somam R$ 2.690; gg com 4 un. restantes.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Repor Alva (gg e p) e Blessed (g).",
+       "justificativa": "Alva vendeu 24 un. em 60d e Blessed g 14 em 90d; ambos zerados.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Repor moletons Revival (p, m) e Metanoia (p) para a estação.",
+       "justificativa": "Moletons estão zerados; Metanoia e Revival aparecem entre as maiores receitas de 90d (R$ 1.386 e R$ 1.188).",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Montar combos para girar as camisetas antigas de 82 un. (Água em vinho, Jesus Saves, Escândalo, YHWH, Vinho Novo).",
+       "justificativa": "Cerca de 492 un. paradas contra 347 itens vendidos em 30d, ou seja, mais de um mês de vendas parado.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Rodar campanha de 'últimas peças' nos itens de estoque baixo com saída: Tetelestai oversized m (3), Livre Acesso g (4), Vila Nazaré gg (3).",
+       "justificativa": "Vendas de 3 un. em 30d cada, com 3–4 un. em estoque.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Atacar a queda de ticket (R$ 177,62) com frete grátis acima de um valor ou kit 2 peças.",
+       "justificativa": "Ticket caiu em relação ao mês anterior e há 1,47 item por pedido.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Fazer reativação em lote dos 30 inativos, priorizando [cliente:64813996] (R$ 975,04) e [cliente:93626465] (R$ 667,25).",
+       "justificativa": "Os de maior gasto vêm primeiro; ambos ficaram mais de 85 dias sem comprar.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Lançar recompra: cupom válido por 15 dias para quem comprou nos 30d.",
+       "justificativa": "Recompra de 4% é baixa.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Usar vale-presente (estoque de 95/92/82/76/72) em campanha de fim de ano.",
+       "justificativa": "Há 417 vales parados e a janela é de presente.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Contar com o conteúdo de 28/10 para repor Irmãs do Coque.",
+       "justificativa": "Vendeu 4 un. gg (R$ 392) e as vendas seguem após o Reels viral.",
+       "impacto": "médio"
+      }
+     ]
+    },
+    "60d": {
+     "diagnostico": {
+      "funcionando": [
+       "476 pedidos e R$ 91.300,32; ticket de R$ 191,81 e recompra de 7%.",
+       "Freedom (g 17, m 10, gg 8) e Alva (g 9, gg 8, p 7) são os campeões de volume."
+      ],
+      "travando": [
+       "O ticket caiu de R$ 191,81 (60d) para R$ 177,62 (30d).",
+       "Alva gg e p estão sem estoque, assim como Chama g/m, ambos com vendas relevantes em 60d."
+      ],
+      "maior_gap": "Alva: 24 un. vendidas em 60d (R$ 3.552) e dois de três tamanhos zerados."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Repor Alva gg e p imediatamente.",
+       "justificativa": "Alva vendeu 9 (g), 8 (gg) e 7 (p) em 60d; gg e p estão com estoque 0.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Planejar nova tiragem de Freedom.",
+       "justificativa": "35 un. vendidas em 60d (R$ 6.250); gg com 4 un.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Lançar kit Freedom + Boné Stickers.",
+       "justificativa": "Boné Stickers vendeu 9 un. (R$ 612) em 60d; Freedom é o carro-chefe.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Repetir a Sacola Emaús como brinde no frete.",
+       "justificativa": "7 un. em 60d com valor baixo.",
+       "impacto": "baixo"
+      },
+      {
+       "acao": "Estudar One oversized (g e gg: 6 un. cada) como candidato a reposição.",
+       "justificativa": "R$ 948 por tamanho em 60d.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Reativar quem comprou entre 60 e 90 dias atrás.",
+       "justificativa": "Recompra de 7%.",
+       "impacto": "médio"
+      }
+     ]
+    },
+    "90d": {
+     "diagnostico": {
+      "funcionando": [
+       "872 pedidos e R$ 160.652,59; ticket de R$ 184,23, 1,45 item por pedido e recompra de 8%.",
+       "Freedom dominou: g 29 un. (R$ 5.182), gg 16 e m 15; Blessed g 14 un.; Tetelestai e Metanoia aparecem entre os mais vendidos."
+      ],
+      "travando": [
+       "Receita por período de 30 dias em queda: ~R$ 69.352 (dias 61–90), ~R$ 49.382 (31–60) e R$ 41.919 (últimos 30), calculado a partir das janelas.",
+       "Blessed g, Heaven Fire (xg, m), moletons e outros best-sellers estão com estoque 0, enquanto camisetas antigas ficam paradas com 82 un."
+      ],
+      "maior_gap": "Queda de receita nos últimos 3 meses (-40% entre o 1º e o 3º período de 30 dias), com ruptura nos best-sellers e estoque encalhado."
+     },
+     "recomendacoes": [
+      {
+       "acao": "Priorizar caixa na reposição de best-sellers (Freedom, Blessed g, Alva, Heaven Fire xg/m, Tetelestai).",
+       "justificativa": "Freedom rende R$ 10.700 em 90d (60 un.); Blessed g tem 14 un. e está zerada.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Liquidar ~490 un. de camisetas antigas com 82 un. em estoque por modelo.",
+       "justificativa": "São capital parado; ofertas de 2 por 1 ou kit.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reposição de moletons: Metanoia (m, p) e Revival (m, p).",
+       "justificativa": "Metanoia m 7 un. (R$ 1.386) e Revival p 6 un. (R$ 1.188) em 90d, com estoque 0 em várias grades.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Criar programa de recompra: recompra em 8% é a principal alavanca.",
+       "justificativa": "872 pedidos geram base ampla de clientes para campanha de e-mail/WhatsApp.",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Reativar os 30 inativos, começando pelos de maior ticket: [cliente:64813996], [cliente:93626465], [cliente:95361026], [cliente:54018631], [cliente:95216142].",
+       "justificativa": "Os 5 somam R$ 3.315,99 em compras (975,04 + 667,25 + 562,00 + 560,00 + 551,70).",
+       "impacto": "alto"
+      },
+      {
+       "acao": "Subir ticket com kits e frete grátis acima de R$ 250.",
+       "justificativa": "Ticket estável em R$ 184,23, com 1,45 item por pedido; margem para kits de 2 peças.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Ligar a produção de roupas ao calendário de conteúdo viral.",
+       "justificativa": "Irmãs do Coque e Reforma foram virais no Instagram em outubro e os SKUs ficaram sem estoque.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Descontinuar modelos sem saída e liberar espaço para novos.",
+       "justificativa": "Linha antiga com 82 un. por modelo sem venda no top 12 dos 90d.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Usar vales-presente de R$ 98 a R$ 498 em campanha de Natal.",
+       "justificativa": "Estoque parado de 72 a 95 un. por valor.",
+       "impacto": "médio"
+      },
+      {
+       "acao": "Acompanhar a recompra por coorte (7d, 30d, 60d, 90d).",
+       "justificativa": "Recompra sobe de 0% (7d) para 8% (90d) por efeito de janela.",
+       "impacto": "baixo"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "id": "ads",
+  "ai": {
+   "diagnostico": {
+    "funcionando": [
+     "ROAS de 4,6 em 30d com R$ 3.114,46 investidos e 88 resultados (CPR R$ 35,39); CTR de 2,22%, CPC de R$ 0,41 e CPM de R$ 9,04.",
+     "Criativos em vídeo com ROAS alto e sem saturação: STREET4 (10,08), TEST776 (9,97), TEST529 (9,21), TEST616 (8,28) e TEST782 (7,70), todos com frequência abaixo de 2,7.",
+     "A campanha 6606170821096 concentra R$ 2.404,02 com ROAS de 5,02 e 74 resultados."
+    ],
+    "travando": [
+     "Frequência agregada de 5,23, bem acima da frequência dos melhores criativos (1,4–2,6), sinal de fadiga do público.",
+     "Campanha 6849331058496 gastou R$ 220,68 com 0 resultados e sem ROAS.",
+     "Retenção de vídeo fraca: hook rate agregado de 3,1%, 1% assistem até o fim e 2,6 s de tempo médio em 39 anúncios em vídeo.",
+     "As 3 campanhas estão com status PAUSED; sem dado sobre qual versão está no ar agora."
+    ],
+    "maior_gap": "Frequência de 5,23 com hook rate de 3,1%: o público está saturado e o início dos vídeos não prende, enquanto os melhores criativos (ROAS 7,7–10,1) recebem verba pequena (R$ 44,63–R$ 117,11 cada)."
+   },
+   "recomendacoes": [
+    {
+     "acao": "Escalar STREET4 — Cópia, o criativo de maior ROAS.",
+     "justificativa": "ROAS de 10,08 com frequência de 2,13 e apenas R$ 115,83 gastos; não está saturado.",
+     "impacto": "alto"
+    },
+    {
+     "acao": "Escalar TEST776 — Cópia e TEST529 — Cópia.",
+     "justificativa": "ROAS de 9,97 e 9,21 com frequência de 1,40 e 1,61 e gasto de R$ 50,74 e R$ 117,11.",
+     "impacto": "alto"
+    },
+    {
+     "acao": "Dar verba a TEST616 — Cópia, que tem o maior CTR do top (3,71%).",
+     "justificativa": "ROAS de 8,28, frequência de 2,61 e R$ 103,08 gastos.",
+     "impacto": "alto"
+    },
+    {
+     "acao": "Reduzir a frequência (5,23) com públicos novos ou exclusão de quem já viu.",
+     "justificativa": "Frequência agregada acima de 5; nas campanhas, 4,84 (6606170821096), 4,00 e 3,03.",
+     "impacto": "alto"
+    },
+    {
+     "acao": "Não reativar a campanha 6849331058496 sem trocar o criativo e o público.",
+     "justificativa": "R$ 220,68 gastos, 0 resultados, 37.452 impressões e CTR de 2,02%.",
+     "impacto": "alto",
+     "economia_projetada": "Evita ~R$ 220,68 por 30 dias que renderam 0 resultados."
+    },
+    {
+     "acao": "Substituir os primeiros 3 segundos dos vídeos: hook rate de 3,1% é baixo.",
+     "justificativa": "39 anúncios em vídeo com 2,6 s de tempo médio e 1% de p100; o melhor hook é 7,7% (TEST782).",
+     "impacto": "alto"
+    },
+    {
+     "acao": "Copiar o início de TEST782 (hook 7,7%, 6,0 s de tempo médio) nos próximos vídeos.",
+     "justificativa": "É o criativo de maior hook rate, e OFF (6,9%) e TEST757 (6,9%) vêm em seguida.",
+     "impacto": "alto"
+    },
+    {
+     "acao": "Testar o Reels de 28/10 (Irmãs do Coque) como anúncio, usando peça real vestida.",
+     "justificativa": "Score 100: 6.133 compartilhamentos, 993 salvamentos, 24,55% de engajamento e 29,9 s assistidos.",
+     "impacto": "alto"
+    },
+    {
+     "acao": "Testar o Reels de 29/10 e o carrossel da Reforma como anúncios.",
+     "justificativa": "Scores 45 e 31; 1.455 shares e 14,95% de engajamento no Reels.",
+     "impacto": "médio"
+    },
+    {
+     "acao": "Vincular os anúncios às peças com estoque: Freedom (best-seller, gg com 4 un.).",
+     "justificativa": "Freedom é o produto mais vendido; Irmãs do Coque está zerada (gg e g) e não deve receber verba sem reposição.",
+     "impacto": "médio"
+    },
+    {
+     "acao": "Ajustar para feminino sem perder o público atual.",
+     "justificativa": "Público alcançado: 75% masculino, 18% feminino; Irmãs do Coque é uma pauta natural para ampliar.",
+     "impacto": "médio"
+    },
+    {
+     "acao": "Priorizar Feed, Reels e Stories de forma equilibrada e testar Reels.",
+     "justificativa": "Posicionamentos: Feed 38%, Reels 28%, Stories 27%; sem CPA por posicionamento, não dá para cortar nenhum.",
+     "impacto": "médio"
+    },
+    {
+     "acao": "Concentrar em 25–34 anos, que são 38% do público dos anúncios.",
+     "justificativa": "25–34: 38%; 35–44: 24%; 18–24: 23%.",
+     "impacto": "médio"
+    },
+    {
+     "acao": "Manter a regra de marca: peça real no corpo, IA só para cenário.",
+     "justificativa": "Regra inegociável do briefing.",
+     "impacto": "baixo"
+    }
+   ]
+  }
+ }
+]
