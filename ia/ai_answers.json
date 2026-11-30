@@ -1,0 +1,762 @@
+[
+  {
+    "id": "organico",
+    "ai": {
+      "por_janela": {
+        "7d": {
+          "diagnostico": {
+            "funcionando": [
+              "Reels dominam: eng_rate de 21,37% (3 posts, reach 52.159) contra 8,47% nos 4 carrosséis.",
+              "Semana forte sobre a anterior: reach 94.902 (+114,9%), engajamento 14.765 (+213,3%), eng_rate 15,56% (vs 10,67%) com 7 posts contra 3.",
+              "Reel de 27/11 (\"Encontrado\"): reach 46.132, engajamento 10.622, 2.989 compartilhamentos, 642 salvamentos e 33,1s de tempo médio."
+            ],
+            "travando": [
+              "Dependência de um post só: o Reel de 27/11 é ≈88% do reach dos Reels; os outros 2 Reels somam 6.027 (≈3 mil cada).",
+              "Reel de 24/11 (detalhes da camiseta Freedom): tempo médio de 7,7s em 64,4s e só 125 de engajamento (reach 3.168).",
+              "Carrossel de 24/11 alcançou 5.406, contra 19.515 do carrossel de 26/11."
+            ],
+            "maior_gap": "Só 1 dos 3 Reels carregou a semana; os outros dois ficaram em ≈3 mil de reach. Falta repetir com consistência a fórmula do Reel \"Encontrado\"."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Repetir nos próximos 2 Reels a linha do \"Encontrado\": cena viva, testemunho e tom de mensagem, sem venda no corpo.",
+              "justificativa": "Esse Reel fez 2.989 compartilhamentos, 642 salvamentos e 33,1s de tempo médio; os outros 2 Reels da semana ficaram em ≈3 mil de reach.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Transformar o Reel de 27/11 em candidato a anúncio/impulsionamento.",
+              "justificativa": "Reach orgânico de 46.132 e eng_rate de 23,03% mostram que já provou aderência; é o melhor ativo para ampliar alcance.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Tirar o \"como a peça é feita\" dos Reels e levar esse conteúdo para carrossel ou para o fecho do testemunho.",
+              "justificativa": "O Reel de detalhes da Freedom (24/11) teve 7,7s de tempo médio em 64,4s e 125 de engajamento, contra 10.622 do \"Encontrado\".",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Publicar o próximo Reel forte na sexta por volta de 12h e repetir o teste por 2 semanas.",
+              "justificativa": "Melhor horário da janela: Sex 12h (avg_reach 46.132), mas é um único post; os posts fracos saem em média por volta das 14h.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Replicar o gancho do carrossel de 26/11 (data/momento + pergunta direta ao leitor).",
+              "justificativa": "Foi o 2º melhor post da semana: reach 19.515 e 1.428 de engajamento, mais que o triplo do alcance do carrossel de 24/11.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Manter a cadência de 7 posts/semana, mas focar em qualidade por post.",
+              "justificativa": "O reach total subiu 114,9% junto com posts (+133,3%), porém o reach médio por post ficou parecido (≈13,6 mil vs ≈14,7 mil): o volume ajudou o total, não o rendimento por post.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Reescrever capa/gancho de carrosséis fracos antes de publicar (ex.: o de 24/11).",
+              "justificativa": "Reach de 5.406 e 459 de engajamento, contra 11.286 e 1.364 do carrossel de 23/11 (lançamento da oversized).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Usar o carrossel de lançamento de 23/11 como modelo: texto lírico e convite curto, produto no fim.",
+              "justificativa": "11.286 de reach e 1.364 de engajamento, 3º melhor da semana.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Fechar Reels com um convite natural a enviar para alguém, sem CTA de venda empilhado.",
+              "justificativa": "O \"Encontrado\" fez 2.989 compartilhamentos (≈28% do engajamento de 10.622): compartilhar é o motor de alcance.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Encurtar a abertura do Reel de 23/11 (missão/cavalos de Jesus).",
+              "justificativa": "Tempo médio de 11,8s em 63,5s e reach de 2.859: o início não prende.",
+              "impacto": "baixo"
+            },
+            {
+              "acao": "Passar a registrar cliques no link/visitas ao site por post.",
+              "justificativa": "O payload não traz cliques nem conversão por post; sem isso não dá para ligar o Reel forte à venda.",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "14d": {
+          "diagnostico": {
+            "funcionando": [
+              "eng_rate de 14,01% contra 8,61% da janela anterior (+62,7%); reach 139.061 (+61,5%) e engajamento 19.478 (+162,6%).",
+              "Carrosséis de tema social/lançamento carregaram a 1ª semana da janela: 20/11 (reach 21.670, eng 2.471) e 16/11 (reach 19.185, eng 2.141)."
+            ],
+            "travando": [
+              "Os 3 Reels da janela são todos dos últimos 7 dias: nenhum Reel entre 8 e 14 dias atrás.",
+              "Reach por post de ≈13,9 mil contra ≈14,4 mil na janela anterior (−3,1%): o ganho veio de volume (10 vs 6 posts) e de engajamento, não de alcance por post.",
+              "3/5 dos posts fracos são carrosséis, publicados em média por volta das 14h."
+            ],
+            "maior_gap": "Cadência irregular de Reels: 3 em 14 dias, todos concentrados na 2ª semana; a 1ª semana ficou só com carrossel."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Garantir pelo menos 1 Reel por semana, sem deixar uma semana inteira só com carrossel.",
+              "justificativa": "Reels renderam 21,37% de eng_rate contra 9,59% dos carrosséis; nos dias 8–14 não houve nenhum.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repetir carrosséis ancorados em data/tema relevante (como o de 20/11).",
+              "justificativa": "Foi o melhor carrossel da janela: reach 21.670 e 2.471 de engajamento.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reutilizar o ângulo de oração/batalha do carrossel de 16/11 (\"Pray and destrói\").",
+              "justificativa": "19.185 de reach e 2.141 de engajamento em um lançamento.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Olhar reach por post, não só o total, ao comparar semanas.",
+              "justificativa": "O total subiu 61,5% mas o reach por post caiu ≈3,1%.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Testar os carrosséis às 12h em vez de ~14h.",
+              "justificativa": "Posts fracos saem em média por volta das 14h; o melhor horário medido é Sex 12h (46.132, post único).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Dividir a semana em 2 Reels + 3–4 carrosséis como rotina de teste.",
+              "justificativa": "7 carrosséis e 3 Reels na janela; os Reels têm engajamento por post bem maior.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Confirmar o horário de sexta com um 2º post antes de tratá-lo como regra.",
+              "justificativa": "O melhor horário (Sex 12h) vem de um único Reel.",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "30d": {
+          "diagnostico": {
+            "funcionando": [
+              "Reels com eng_rate de 20,26% contra 8,98% dos carrosséis; eng_rate geral de 11,75% (+17% sobre 10,04%) mesmo com menos posts.",
+              "Picos: Reel de 27/11 (reach 46.132, eng 10.622) e carrosséis de 06/11 (26.296 / 2.737) e 11/11 (25.118 / 1.920).",
+              "Reel \"Encontrado\" é o que mais segura: 25,9% assistido, 33,1s de tempo médio."
+            ],
+            "travando": [
+              "Volume e alcance caíram: 17 posts vs 37 (−54,1%), reach 233.787 (−60%), views −56,4%, engajamento −53,2%.",
+              "Reach por post de ≈13,8 mil contra ≈15,8 mil (−13%).",
+              "Retenção baixa: mediana de 11,8s e 16,2% assistido; 3 dos 4 Reels ficaram abaixo de 20% assistido.",
+              "4/7 dos posts fracos são carrosséis, publicados em média por volta das 14h."
+            ],
+            "maior_gap": "A frequência de postagem caiu mais da metade (17 vs 37) e o alcance acompanhou; a qualidade por post ficou perto do padrão, o problema é volume."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Voltar a subir a cadência de forma gradual rumo ao patamar anterior (37 posts/30d).",
+              "justificativa": "Com 37 posts o período anterior gerou 584.708 de reach; com 17, 233.787.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Fazer do Reel de mensagem/testemunho o carro-chefe do mês.",
+              "justificativa": "Reels: 20,26% de eng_rate e 11.654 de engajamento com apenas 4 posts; carrosséis: 15.822 com 13 posts.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reproduzir a estrutura do \"Encontrado\" (arco emocional com personagem) nos Reels do mês.",
+              "justificativa": "É o único Reel acima da mediana de retenção: 25,9% assistido vs mediana de 16,2%.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repetir o gancho de alerta/apelo direto do carrossel de 06/11 (\"Cuidado! Essa mensagem é pra vc...\").",
+              "justificativa": "Maior carrossel do mês: reach 26.296 e 2.737 de engajamento.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Usar carrossel (não Reel) para chamadas comerciais com urgência, como a de 11/11 (kit).",
+              "justificativa": "Alcançou 25.118 com 1.920 de engajamento mesmo com CTA de compra.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Parar de produzir Reels de bastidor da peça sem narrativa.",
+              "justificativa": "Reel de 24/11: 7,7s de tempo médio em 64,4s (11,9% assistido), o pior do mês.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reeditar o Reel em 1ª pessoa de 09/11 (caveira) com abertura mais rápida.",
+              "justificativa": "7.852 views e 9,52% de eng_rate, mas só 13,9% assistido em 84,1s.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Testar sexta às 12h contra o horário atual (~14h).",
+              "justificativa": "Melhor horário: Sex 12h (46.132, post único); posts fracos saem por volta das 14h.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Alocar carrossel para alcance e Reel para conexão.",
+              "justificativa": "Alcance médio parecido (13.559 vs 14.379), mas engajamento muito diferente (8,98% vs 20,26%).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Pedir compartilhamento em vez de venda nos Reels de mensagem.",
+              "justificativa": "2.989 compartilhamentos no \"Encontrado\" foram a maior parte do alcance extra.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Acompanhar eng_rate junto com reach nos relatórios.",
+              "justificativa": "eng_rate subiu 17% enquanto o reach caiu 60%: só um dos dois conta a história.",
+              "impacto": "baixo"
+            },
+            {
+              "acao": "Registrar cliques para o site por post.",
+              "justificativa": "Não há dado de clique/conversão por post no payload.",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "60d": {
+          "diagnostico": {
+            "funcionando": [
+              "Pico de 28–30/10: Reel das irmãs do Coque (reach 90.804, eng 22.283, 6.733 compartilhamentos, 1.075 salvamentos), carrossel da Reforma (94.189 / 10.184) e Reel da Reforma (32.949 / 5.061).",
+              "Reels com eng_rate de 16,38% contra 8,18% dos carrosséis; os 22 Reels geram ≈51,6% do engajamento com ≈40,7% dos posts."
+            ],
+            "travando": [
+              "Imagem estática: 3 posts com eng_rate de só 2,1%.",
+              "17/32 dos posts fracos são Reels e 2 Reels ficaram com tempo médio <5s.",
+              "Os 3 posts de 28–30/10 somam ≈217,9 mil de reach (≈26,6% dos 818.495 do período)."
+            ],
+            "maior_gap": "O alcance depende de picos de data (Reforma 28–30/10); fora do pico, o alcance por post gira em torno de 13–14 mil."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Montar calendário de datas cristãs/culturais com 2 semanas de antecedência.",
+              "justificativa": "Os posts da Reforma foram os 3 de maior alcance do período (≈26,6% do reach com 3 de 54 posts).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Replicar o Reel das irmãs do Coque (testemunho de resgate).",
+              "justificativa": "6.733 compartilhamentos e 1.075 salvamentos, o maior engajamento da janela (22.283).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Cortar imagem estática e converter em carrossel.",
+              "justificativa": "3 posts de Imagem tiveram 2,1% de eng_rate, contra 8,18% do carrossel.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Revisar os 2 Reels com tempo médio <5s: gancho nos primeiros segundos.",
+              "justificativa": "17/32 dos posts fracos são Reels; abertura fraca derruba retenção.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Usar carrossel para alcance, já que o avg_reach é maior que o do Reel.",
+              "justificativa": "Carrossel 17.146 vs Reels 12.348 de avg_reach.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Não ler o +301,8% de reach como crescimento.",
+              "justificativa": "A base anterior tem só 22 posts (≈30 dias de dados), então o delta é inflado.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Testar 12h e 14h de sexta em alternância.",
+              "justificativa": "Janela aponta Sex 14h (avg 94.189, post único) enquanto 7d e 30d apontam 12h.",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "90d": {
+          "diagnostico": {
+            "funcionando": [
+              "76 posts, reach 1.022.211, views 1.936.176 e engajamento 101.226 (eng_rate 9,9%).",
+              "eng_rate subiu mês a mês: 7,39% (dias 61–90) → 10,04% (31–60) → 11,75% (últimos 30).",
+              "Reels: 15,02% de eng_rate contra 8,15% dos carrosséis; ≈46,7% do engajamento com ≈38,2% dos posts."
+            ],
+            "travando": [
+              "Imagem estática: 6 posts com 4,42% de eng_rate.",
+              "Reels têm avg_reach menor (10.851) que carrosséis (14.863) e Imagem (16.357).",
+              "Cadência oscilou: 22 posts (dias 61–90), 37 (31–60) e 17 (últimos 30).",
+              "Sem janela anterior para comparar (delta nulo)."
+            ],
+            "maior_gap": "Os Reels engajam quase o dobro mas alcançam menos por post (10.851 vs 14.863): só distribuem bem nos picos (28–29/10 e 27/11)."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Operar com dois motores: carrossel para alcance e Reel para engajamento.",
+              "justificativa": "Carrosséis geram ≈59,6% do reach com ≈53,9% dos posts; Reels ≈46,7% do engajamento com ≈38,2% dos posts.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Padronizar o Reel de testemunho/mensagem como formato principal.",
+              "justificativa": "Os 3 melhores Reels têm 6.733, 2.989 e 1.656 compartilhamentos.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Retomar a cadência próxima a 37 posts/mês.",
+              "justificativa": "Os 31–60 dias, com 37 posts, concentraram o maior reach (584.708).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Programar o calendário de datas fortes.",
+              "justificativa": "28–30/10 somou ≈217,9 mil de reach (≈21,3% do total de 90 dias) em 3 posts.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Eliminar imagem estática ou convertê-la em carrossel.",
+              "justificativa": "6 posts, 4.335 de engajamento e eng_rate 4,42% vs 8,15% dos carrosséis.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reaproveitar os maiores posts em nova roupagem (28/10, 30/10, 15/10 \"Street Fighter da eternidade\").",
+              "justificativa": "Reach de 90.804, 94.189 e 34.568 comprovam o apelo do tema.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Falar com o público adulto: 25–44 anos.",
+              "justificativa": "25–34 são ≈43% e 25–44 ≈70% da audiência; 18–24 são ≈17%.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Priorizar horário de São Paulo (≈10% da audiência) e abrir ações em Rio, Curitiba e BH.",
+              "justificativa": "Top cidades: São Paulo 26.980, Rio 11.988, Curitiba 5.579, BH 4.146.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Fazer teste A/B de horário (12h vs 14h) por 4 semanas.",
+              "justificativa": "90d indica Sex 14h (94.189) e 7d/30d, Sex 12h; ambos de post único.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Comparar mês a mês (7,39% → 10,04% → 11,75%) como rotina.",
+              "justificativa": "Delta de 90d é nulo; a leitura de tendência vem das janelas.",
+              "impacto": "baixo"
+            },
+            {
+              "acao": "Passar a registrar seguidores ganhos por período.",
+              "justificativa": "Só há o total (272.495); não dá para medir crescimento.",
+              "impacto": "baixo"
+            }
+          ]
+        }
+      },
+      "retencao_video": {
+        "por_que_pulam": [
+          "Inferência: Reel de bastidor/processo sem arco emocional (24/11, Freedom): tempo médio de 7,7s em 64,4s (11,9% assistido), o pior do mês.",
+          "Inferência: abertura lenta ou sem tensão em vídeos longos: o Reel de 09/11 (84,1s) retém só 13,9% e o de 23/11 (63,5s), 18,5%.",
+          "Inferência: mensagem genérica/coletiva (\"missão\", \"cavalos de Jesus\") em vez de uma cena com personagem: 11,8s de tempo médio.",
+          "Limite do dado: sem curva por segundo no orgânico; o segundo exato da queda é desconhecido."
+        ],
+        "padrao_vencedor": "O \"Encontrado\" (27/11) segura mais, mesmo sendo o mais longo (128,1s): 33,1s de tempo médio e 25,9% assistido (mediana da conta 16,2%), com 2.989 compartilhamentos e 642 salvamentos. Inferência: narrativa com personagem e arco emocional (ovelha achada), tom de mensagem e produto só no fim; a duração importa menos que a história.",
+        "como_prender": [
+          "Abrir com a cena ou a imagem mais forte nos primeiros segundos, sem apresentação.",
+          "Dar ao vídeo um personagem e um arco (perdido → achado), em vez de lista de detalhes ou conceito.",
+          "Segurar o produto para o fim, como testemunho curto, nunca como assunto central.",
+          "Cortar trechos intermediários nos vídeos acima de 60s e checar o pct_assistido depois de cada Reel contra a mediana de 16,2%.",
+          "Usar o bloco 'reels_que_mais_seguram' como checklist semanal de edição."
+        ]
+      }
+    }
+  },
+  {
+    "id": "loja",
+    "ai": {
+      "por_janela": {
+        "7d": {
+          "diagnostico": {
+            "funcionando": [
+              "83 pedidos e R$ 15.699,37 (≈R$ 2,2 mil/dia), ticket R$ 189,15. A semana anterior (14d − 7d) teve 69 pedidos e R$ 13.064,56: receita +20,2%.",
+              "Oversized Glória de Deus lidera: 9 un em 3 tamanhos (m 4, gg 3, g 2), R$ 1.602,00.",
+              "Jaquetas: 4 vendidas somam R$ 1.212,00 (Bomber Holy Trinity m R$ 318; Cristo black, gelo e caqui R$ 298 cada)."
+            ],
+            "travando": [
+              "Libertará (verde) gg vendeu 3 un na semana e está com estoque 0; Freedom gg está com estoque −1 (venda além do estoque).",
+              "Recompra de 2% e apenas 1,54 itens por pedido (128 itens / 83 pedidos).",
+              "30 clientes inativos; 382 un de camisetas paradas no estoque, fora os vales-presente."
+            ],
+            "maior_gap": "Reposição: o que mais gira está zerado ou no fim (Libertará verde gg 0, Encontrado p 1, Livre Acesso m 2) enquanto há 382 un de camisetas paradas."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Repor Libertará (verde) gg e garantir o m.",
+              "justificativa": "3 un vendidas gg em 7d (R$ 234), estoque 0; o m tem estoque 3 e saiu 2 un (7d) e 7 (30d).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Corrigir o estoque negativo da Freedom gg e travar venda sem saldo.",
+              "justificativa": "Estoque −1 em um SKU que vendeu 7 un em 60d (R$ 1.256).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Antecipar reposição da Glória de Deus (m, g, gg).",
+              "justificativa": "9 un em 7d (R$ 1.602,00) e o gg está com apenas 5 em estoque.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Contato direto com [cliente:86137132] (atacado, 62 dias sem comprar).",
+              "justificativa": "Gastou R$ 4.341,20 em 1 pedido (motoboy); equivale a ≈23 vezes o ticket médio da semana.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reativar [cliente:89814678] e [cliente:95012454] com oferta personalizada.",
+              "justificativa": "R$ 855,98 (63 dias, 1 pedido) e R$ 798,73 (78 dias, 3 pedidos, o mais antigo e recorrente dos top 5).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Subir itens por pedido com kit camiseta + boné/sacola e frete ou brinde acima de um valor ligeiramente maior que o ticket.",
+              "justificativa": "1,54 itens/pedido e ticket de R$ 189,15; a Sacola custa R$ 12 e o Boné Stickers R$ 68 (60d/90d).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repor Livre Acesso m antes de divulgar.",
+              "justificativa": "Estoque 2 e 9 vendas em 30d (≈7 dias de cobertura).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Destacar as jaquetas na home.",
+              "justificativa": "4 un = R$ 1.212,00, com ≈R$ 300 por peça.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Repor Encontrado p (estoque 1) e manter o brown gg (estoque 4).",
+              "justificativa": "Vendeu 2 un cada em 7d (R$ 267 e R$ 284).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Fazer ação de giro para Jesus Saves (m 59, p 22, g 22), Escândalo (m 59, p 22) e Esperança da Glória p (69).",
+              "justificativa": "Maior volume parado entre as camisetas; entrar em combo com o best-seller.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Preparar divulgação de vale-presente para as próximas semanas.",
+              "justificativa": "416 un em estoque (R$ 98 a R$ 498); o payload não traz vendas de vale na janela.",
+              "impacto": "baixo"
+            },
+            {
+              "acao": "Criar fluxo de pós-compra.",
+              "justificativa": "Recompra de 2% na janela.",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "14d": {
+          "diagnostico": {
+            "funcionando": [
+              "152 pedidos e R$ 28.763,93, ticket R$ 189,24; recompra 6%.",
+              "Encontrado (p e brown gg): 6 un, R$ 871; Kintsugi (caramelo) gg: 3 un, R$ 402; Found by Jesus g: 4 un, R$ 392."
+            ],
+            "travando": [
+              "Proclamar a Liberdade (black) gg vendeu 3 un e está com estoque 0.",
+              "Street Emaús 10 Anos (terracota) vende em volume (m 4 un), mas gg está zerado."
+            ],
+            "maior_gap": "Reposição de gg: Proclamar a Liberdade gg, Libertará verde gg e Emaús 10 Anos gg estão sem estoque."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Repor Proclamar a Liberdade (black) gg.",
+              "justificativa": "3 un em 14d (R$ 297) e 5 un em 30d (R$ 495), com estoque 0.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repor Encontrado p e acompanhar o brown gg.",
+              "justificativa": "6 un em 14d (R$ 871); o p tem estoque 1.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Promover Kintsugi (caramelo) gg e Found by Jesus g.",
+              "justificativa": "3 un (R$ 402) e 4 un (R$ 392); nenhum aparece nos alertas de estoque.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Usar Street Emaús 10 Anos como porta de entrada em combos.",
+              "justificativa": "4 un m = R$ 192 (≈R$ 48/un), bem abaixo do ticket de R$ 189,24.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Investigar a queda de ticket nos últimos dias.",
+              "justificativa": "R$ 189,24 em 14d contra R$ 217,92 em 30d.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Programar mensagem para quem comprou há 14 dias.",
+              "justificativa": "Recompra de 6% em 14d.",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "30d": {
+          "diagnostico": {
+            "funcionando": [
+              "306 pedidos, R$ 66.683,81, ticket R$ 217,92 e 562 itens. Comparado com os 30 dias anteriores (60d − 30d): receita +66,7% (R$ 40.001,16) e pedidos +30,2% (235).",
+              "Livre Acesso m é o maior em receita (9 un, R$ 1.062); Oversized ONE g (6 un, R$ 948) e Freedom g (4 un, R$ 752) vêm em seguida."
+            ],
+            "travando": [
+              "O ticket caiu nas duas últimas semanas: dias 15–30: 154 pedidos e ticket R$ 246,23 (2,11 itens/pedido); últimos 14d: 152 pedidos e R$ 189,24 (1,56).",
+              "5 SKUs que estão no top de 30d têm estoque 0: Libertará verde gg, Proclamar black gg, Emaús 10 Anos gg, Missionary Brand m e Good News laranja gg (R$ 1.708 em 30d).",
+              "20 SKUs zerados, 20 com estoque baixo e 30 clientes inativos."
+            ],
+            "maior_gap": "Ticket médio −23% nas últimas duas semanas e best-sellers zerados: venda deixada na mesa e menos itens por pedido."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Repor os 5 SKUs zerados que estão no top de 30d.",
+              "justificativa": "Libertará verde gg (5 un, R$ 390), Proclamar black gg (5 un, R$ 495), Emaús 10 Anos gg (6 un, R$ 288), Missionary m (5 un, R$ 290) e Good News laranja gg (5 un, R$ 245) = R$ 1.708.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repor Livre Acesso m de imediato.",
+              "justificativa": "Maior receita de 30d (R$ 1.062, 9 un) com estoque 2 (≈7 dias de cobertura).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repor Libertará verde m, Tetelestai gg e Encontrado p.",
+              "justificativa": "Estoque 3, 1 e 1 contra 7, 3 e 3 vendas em 30d.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Recuperar o ticket de R$ 246 com kits e brinde/frete progressivo.",
+              "justificativa": "Itens por pedido caíram de 2,11 para 1,56 entre as quinzenas.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reativar os 5 inativos de maior valor: [cliente:86137132], [cliente:89814678], [cliente:95012454], [cliente:88464182] e [cliente:84678998].",
+              "justificativa": "Somam R$ 7.467,89 gastos; 62 a 78 dias sem comprar; 30 inativos no total.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Oferta de atacado para [cliente:86137132] e [cliente:88464182].",
+              "justificativa": "São os 2 atacados do top 5: R$ 4.341,20 e R$ 754,20.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Dar visibilidade à família Oversized ONE.",
+              "justificativa": "g 6 un (R$ 948) + m 4 un (R$ 632) = R$ 1.580; nenhum alerta de estoque.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Fazer ação de giro com os parados.",
+              "justificativa": "382 un de camisetas em 15 itens (Esperança da Glória p 69, Escândalo m 59, Jesus Saves m 59).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Regularizar Holy Spirit Custom 3.0 gg (estoque −1) e manter Holy Spirit Black g.",
+              "justificativa": "Custom 3.0 está −1 e Holy Spirit Black g vendeu 4 un (R$ 712).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Dar destaque à Jaqueta Cristo (caqui) 2.0 g.",
+              "justificativa": "2 un = R$ 596 (R$ 298/un).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Campanha de vale-presente para o fim de ano.",
+              "justificativa": "416 un em estoque (R$ 98 a R$ 498); sem dado de vendas.",
+              "impacto": "baixo"
+            },
+            {
+              "acao": "Fluxo de recompra pós-pedido.",
+              "justificativa": "Recompra de 6% em 30d.",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "60d": {
+          "diagnostico": {
+            "funcionando": [
+              "541 pedidos e R$ 106.684,97, ticket R$ 197,20. Os últimos 30d (R$ 66.683,81, ticket R$ 217,92) superam os 30d anteriores (R$ 40.001,16, ticket R$ 170,22): +66,7% de receita e +28% de ticket.",
+              "Freedom é a linha mais forte: g 14, m 8 e gg 7 = 29 un e R$ 5.252.",
+              "Boné Stickers: 8 un, R$ 544; Sacola Emaús: 7 un, R$ 84."
+            ],
+            "travando": [
+              "Freedom gg com estoque −1 e Holy Spirit Custom 3.0 gg com −1 (R$ 1.584 em 8 un de m e gg).",
+              "Tetelestai oversized gg: 5 un (R$ 801) com estoque 1."
+            ],
+            "maior_gap": "Linhas fortes (Freedom, Holy Spirit Custom 3.0) com estoque inconsistente no gg."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Corrigir e repor Freedom gg.",
+              "justificativa": "7 un (R$ 1.256) em 60d e estoque −1.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Manter Freedom sempre com g, m e gg.",
+              "justificativa": "29 un e R$ 5.252 são a maior linha; priorizar na reposição.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Regularizar Holy Spirit Custom 3.0 gg.",
+              "justificativa": "4 un em m e 4 em gg (R$ 792 cada) e estoque gg −1.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repor Tetelestai oversized gg.",
+              "justificativa": "5 un, R$ 801, estoque 1.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Bundle camiseta + Boné Stickers.",
+              "justificativa": "8 un em 60d, R$ 68/un.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Oferecer Sacola Emaús como brinde/complemento.",
+              "justificativa": "7 un a R$ 12; baixo custo para elevar itens por pedido (1,63).",
+              "impacto": "baixo"
+            }
+          ]
+        },
+        "90d": {
+          "diagnostico": {
+            "funcionando": [
+              "811 pedidos, R$ 160.730,44, ticket R$ 198,19 e 1.298 itens; recompra de 9%.",
+              "Receita por faixa de 30d: R$ 54.045,47 (dias 61–90), R$ 40.001,16 (31–60) e R$ 66.683,81 (últimos 30).",
+              "Freedom: 43 un e R$ 7.744 (g 21, m 13, gg 9), ≈4,8% da receita."
+            ],
+            "travando": [
+              "Alva gg e p zerados, mas o g vendeu 9 un (R$ 1.332) e o gg 8 un (R$ 1.184).",
+              "Freedom gg está −1 (9 un, R$ 1.612 em 90d); Tetelestai oversized gg tem estoque 1.",
+              "382 un de camisetas paradas e 30 clientes inativos."
+            ],
+            "maior_gap": "Dois tropeços repetidos: faltar tamanho gg dos mais vendidos e deixar estoque parado de coleções antigas."
+          },
+          "recomendacoes": [
+            {
+              "acao": "Repor Freedom gg e corrigir o saldo negativo.",
+              "justificativa": "9 un e R$ 1.612 em 90d com estoque −1.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Repor Alva gg e p.",
+              "justificativa": "g e gg somam 17 un e R$ 2.516; ambos os tamanhos zerados.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reforçar a linha Tetelestai (oversized m e gg; street m).",
+              "justificativa": "Oversized m 9 un (R$ 1.602); street m 10 un (R$ 1.070); oversized gg tem estoque 1.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reativar [cliente:86137132] com condição de atacado.",
+              "justificativa": "R$ 4.341,20 equivalem a ≈2,7% da receita de 90d, em 1 pedido.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Reativar os demais inativos de alto valor: [cliente:89814678], [cliente:95012454], [cliente:88464182], [cliente:84678998].",
+              "justificativa": "Somam R$ 3.126,69, entre 63 e 78 dias sem comprar.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Montar programa de recompra.",
+              "justificativa": "Recompra de 9% em 90d.",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Liquidar estoque parado em combos.",
+              "justificativa": "382 un de camisetas (Esperança da Glória p 69, Escândalo m 59, Jesus Saves m 59).",
+              "impacto": "alto"
+            },
+            {
+              "acao": "Usar o Boné Stickers como complemento.",
+              "justificativa": "13 un, R$ 884 (R$ 68/un).",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Oferecer a Sacola Emaús como brinde.",
+              "justificativa": "9 un, R$ 108 (R$ 12/un).",
+              "impacto": "baixo"
+            },
+            {
+              "acao": "Planejar a faixa fraca do ciclo.",
+              "justificativa": "Dias 31–60 renderam R$ 40.001,16 contra R$ 54.045,47 e R$ 66.683,81 das faixas vizinhas, com ticket de R$ 170,22.",
+              "impacto": "médio"
+            },
+            {
+              "acao": "Dar saída ao vale-presente.",
+              "justificativa": "416 un em estoque (R$ 98 a R$ 498); sem dado de venda.",
+              "impacto": "baixo"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ads",
+    "ai": {
+      "diagnostico": {
+        "funcionando": [
+          "Há material orgânico pronto para virar anúncio: o Reel \"Encontrado\" (score 100) tem 2.989 compartilhamentos, 642 salvamentos, 23,03% de eng_rate e 33,1s de tempo médio.",
+          "Carrosséis de mensagem também são candidatos: \"Cuidado! Essa mensagem...\" (258 compartilhamentos, 275 salvamentos, 10,41%) e \"De joelhos travo mais uma batalha\" (215 / 210, 11,16%)."
+        ],
+        "travando": [
+          "Sem verba ativa: nos últimos 30 dias (31/10 a 29/11) spend, impressões e cliques zerados; as 2 campanhas (ambas \"OFF\") estão PAUSED.",
+          "Dado inconsistente: o painel mostra 2 resultados com spend 0 e CPR 0; ROAS nulo. Atribuição precisa ser verificada.",
+          "Os 5 criativos listados (TEST430, 529, 616, 628, 750 — Cópia) têm tudo zerado, não são vídeo, e não há dado de retenção (hook rate 0, 0 anúncios em vídeo) nem de público."
+        ],
+        "maior_gap": "Nenhum anúncio ativo: um Reel com 33,1s de tempo médio e 2.989 compartilhamentos não tem distribuição paga, e não há dado de ROAS/CPA para decidir verba."
+      },
+      "recomendacoes": [
+        {
+          "acao": "Subir o Reel \"Encontrado\" como anúncio de teste de topo de funil, mantendo a peça real e apenas atmosfera de IA se necessário.",
+          "justificativa": "Melhor candidato (score 100): 2.989 compartilhamentos, 642 salvamentos, 23,03% de eng_rate e 33,1s assistidos.",
+          "impacto": "alto"
+        },
+        {
+          "acao": "Antes de religar, verificar pixel/atribuição e a origem dos 2 resultados com spend 0.",
+          "justificativa": "CPR 0 com spend 0 e ROAS nulo indicam dado quebrado; sem isso não há como medir ROAS ou escalar.",
+          "impacto": "alto"
+        },
+        {
+          "acao": "Criar campanha nova com nome claro (ex.: Topo – Reel Encontrado) em vez de reativar as 2 \"OFF\".",
+          "justificativa": "Duas campanhas com o mesmo nome e PAUSED sem histórico no período dificultam leitura e comparação.",
+          "impacto": "alto"
+        },
+        {
+          "acao": "Rodar retargeting para quem engajou/viu o Reel com a peça mais vendida e disponível.",
+          "justificativa": "Público ainda sem dado; o contexto de loja traz Livre Acesso m, Libertará verde m e ONE g como best-sellers de 30d.",
+          "impacto": "alto"
+        },
+        {
+          "acao": "Não anunciar o que está no fim do estoque (Livre Acesso m e Libertará verde m).",
+          "justificativa": "Pelo bloco de estoque da análise de Loja, ficaram com 2 e 3 un; preferir ONE g (R$ 948 em 30d).",
+          "impacto": "alto"
+        },
+        {
+          "acao": "Testar 2 carrosséis de mensagem (\"Cuidado! Essa mensagem...\" e \"De joelhos travo...\") como meio de funil.",
+          "justificativa": "10,41% e 11,16% de eng_rate, com 258 e 215 compartilhamentos.",
+          "impacto": "alto"
+        },
+        {
+          "acao": "Medir retenção desde o 1º dia (hook rate, p100 e tempo médio) e comparar com os 33,1s orgânicos.",
+          "justificativa": "Retenção de anúncios está zerada (0 anúncios em vídeo), então não há base de comparação.",
+          "impacto": "alto"
+        },
+        {
+          "acao": "Definir gatilhos de pausa por frequência e CPA antes de escalar.",
+          "justificativa": "Sem dado de frequência/ROAS no período; sem regra, o gasto pode ir para criativo saturado.",
+          "impacto": "médio"
+        },
+        {
+          "acao": "Arquivar ou renovar os 5 criativos \"TEST... — Cópia\".",
+          "justificativa": "Todos com spend 0, sem vídeo e sem ROAS; ocupam o painel sem dado.",
+          "impacto": "médio"
+        },
+        {
+          "acao": "Manter o tom de mensagem no texto do anúncio, com CTA seco para o site.",
+          "justificativa": "É a linha dos Reels que tiveram melhor retenção (Encontrado, 25,9% assistido).",
+          "impacto": "médio"
+        },
+        {
+          "acao": "Definir públicos de teste a partir do orgânico (25–44 anos e homens).",
+          "justificativa": "A demografia de público de anúncios está vazia; no orgânico, 25–44 anos são ≈70% da audiência.",
+          "impacto": "médio"
+        },
+        {
+          "acao": "Ciclos de teste de 7 dias com uma variável por vez.",
+          "justificativa": "Não há baseline de CTR, CPC, CPM ou frequência para comparar.",
+          "impacto": "médio"
+        },
+        {
+          "acao": "Reaproveitar o Reel \"Toda terra sendo cheia da Glória de Deus\" como 2º teste.",
+          "justificativa": "Score 26, eng_rate 13,89% e 11,8s assistidos; menor prioridade que o Encontrado.",
+          "impacto": "baixo"
+        },
+        {
+          "acao": "Documentar a regra de marca no briefing: a peça no corpo é sempre real.",
+          "justificativa": "A IA só cria cenário e atmosfera, nunca o produto vestido.",
+          "impacto": "baixo"
+        }
+      ]
+    }
+  }
+]
