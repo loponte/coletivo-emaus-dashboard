@@ -1,0 +1,757 @@
+[
+  {
+    "id": "organico",
+    "instrucoes": "Você é analista de social media do Coletivo Emaús (marca streetwear/lifestyle popular, tom de quebrada, carregado de amor). Analise SOMENTE com base nos dados fornecidos. Onde faltar dado, diga que falta — nunca invente número. Escreva em português do Brasil, objetivo e acionável.\n\nDADOS POR JANELA (JSON):\n== Janela 7d ==\n{\n \"perfil\": {\n  \"seguidores\": 272646,\n  \"posts_totais\": 7640\n },\n \"janela\": \"7d\",\n \"visao_geral\": {\n  \"posts\": 7,\n  \"reach\": 83003,\n  \"views\": 176604,\n  \"engagement\": 8514,\n  \"eng_rate\": 10.26,\n  \"delta\": {\n   \"reach\": -35.9,\n   \"views\": -18.2,\n   \"engagement\": -60.6,\n   \"posts\": 0.0,\n   \"eng_rate\": -38.5\n  },\n  \"prev\": {\n   \"posts\": 7,\n   \"reach\": 129526,\n   \"views\": 215943,\n   \"engagement\": 21598,\n   \"eng_rate\": 16.67\n  }\n },\n \"por_formato\": {\n  \"Carrossel\": {\n   \"posts\": 3,\n   \"reach\": 73169,\n   \"engagement\": 8115,\n   \"avg_reach\": 24390,\n   \"eng_rate\": 11.09\n  },\n  \"Reels\": {\n   \"posts\": 4,\n   \"reach\": 9834,\n   \"engagement\": 399,\n   \"avg_reach\": 2458,\n   \"eng_rate\": 4.06\n  }\n },\n \"melhor_formato\": \"Carrossel\",\n \"melhor_horario\": {\n  \"weekday_label\": \"Seg\",\n  \"hour\": 13,\n  \"avg_reach\": 38118\n },\n \"top_por_engajamento\": [\n  {\n   \"data\": \"30/11/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 38118,\n   \"engajamento\": 3834,\n   \"legenda\": \"Pelo q vc tem gastos os seus dias aqui na terra?\"\n  },\n  {\n   \"data\": \"05/12/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 23823,\n   \"engajamento\": 2843,\n   \"legenda\": \"A música do post é melhor que o post! É de chorar só de ouvir. Jesus e @marcotellesbt obrigado por isso!\\n\\nA camiseta é um detalhe, o grande \"\n  },\n  {\n   \"data\": \"02/12/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 11228,\n   \"engajamento\": 1438,\n   \"legenda\": \"Deus é o único q pode trazer liberdade pra nossa vida! Já experimentou isso? \\n\\nEm Gadara vivia um jovem cheio de energia e ao mesmo tempo lo\"\n  },\n  {\n   \"data\": \"04/12/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 5454,\n   \"engajamento\": 199,\n   \"legenda\": \"E agora? Água vira vinho?!?\"\n  },\n  {\n   \"data\": \"04/12/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 1309,\n   \"engajamento\": 122,\n   \"legenda\": \"Recado urgente pra vc que quer produzir as camisetas de carnaval da tua igreja, retiros, conferências e afins…\\nO momento d vc pedir é agora?\"\n  }\n ],\n \"baixo_desempenho\": [\n  \"4/4 dos posts fracos são do formato Reels\",\n  \"publicados em média por volta das 13h\",\n  \"1 Reels com tempo médio de exibição baixo (<5s)\"\n ],\n \"top_3_reels_para_roteiro\": [\n  {\n   \"data\": \"04/12/2026\",\n   \"reach\": 5454,\n   \"views\": 7602,\n   \"engajamento\": 199,\n   \"saves\": 12,\n   \"shares\": 14,\n   \"tempo_medio_ms\": 8539,\n   \"legenda\": \"E agora? Água vira vinho?!?\",\n   \"hipotese\": \"engajamento dentro do padrão para o formato\"\n  },\n  {\n   \"data\": \"04/12/2026\",\n   \"reach\": 1309,\n   \"views\": 1869,\n   \"engajamento\": 122,\n   \"saves\": 4,\n   \"shares\": 78,\n   \"tempo_medio_ms\": 8044,\n   \"legenda\": \"Recado urgente pra vc que quer produzir as camisetas de carnaval da tua igreja, retiros, conferências e afins…\\nO momento d vc pedir é agora?\",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  },\n  {\n   \"data\": \"04/12/2026\",\n   \"reach\": 2181,\n   \"views\": 2956,\n   \"engajamento\": 50,\n   \"saves\": 1,\n   \"shares\": 5,\n   \"tempo_medio_ms\": 4504,\n   \"legenda\": \"Será que o @pretinhorodi_oficial @neymarjr @neymarpai_ usariam? Marca eles ae nos comentários… se essa camiseta chegar neles, o Emaús vai da\",\n   \"hipotese\": \"engajamento dentro do padrão para o formato\"\n  }\n ]\n}\n== Janela 14d ==\n{\n \"perfil\": {\n  \"seguidores\": 272646,\n  \"posts_totais\": 7640\n },\n \"janela\": \"14d\",\n \"visao_geral\": {\n  \"posts\": 14,\n  \"reach\": 212529,\n  \"views\": 392547,\n  \"engagement\": 30112,\n  \"eng_rate\": 14.17,\n  \"delta\": {\n   \"reach\": 133.5,\n   \"views\": 106.2,\n   \"engagement\": 264.9,\n   \"posts\": 100.0,\n   \"eng_rate\": 56.2\n  },\n  \"prev\": {\n   \"posts\": 7,\n   \"reach\": 91035,\n   \"views\": 190414,\n   \"engagement\": 8253,\n   \"eng_rate\": 9.07\n  }\n },\n \"por_formato\": {\n  \"Carrossel\": {\n   \"posts\": 7,\n   \"reach\": 125776,\n   \"engagement\": 12632,\n   \"avg_reach\": 17968,\n   \"eng_rate\": 10.04\n  },\n  \"Reels\": {\n   \"posts\": 7,\n   \"reach\": 86753,\n   \"engagement\": 17480,\n   \"avg_reach\": 12393,\n   \"eng_rate\": 20.15\n  }\n },\n \"melhor_formato\": \"Reels\",\n \"melhor_horario\": {\n  \"weekday_label\": \"Seg\",\n  \"hour\": 13,\n  \"avg_reach\": 38118\n },\n \"top_por_engajamento\": [\n  {\n   \"data\": \"27/11/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 70259,\n   \"engajamento\": 16508,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \"\n  },\n  {\n   \"data\": \"30/11/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 38118,\n   \"engajamento\": 3834,\n   \"legenda\": \"Pelo q vc tem gastos os seus dias aqui na terra?\"\n  },\n  {\n   \"data\": \"05/12/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 23823,\n   \"engajamento\": 2843,\n   \"legenda\": \"A música do post é melhor que o post! É de chorar só de ouvir. Jesus e @marcotellesbt obrigado por isso!\\n\\nA camiseta é um detalhe, o grande \"\n  },\n  {\n   \"data\": \"26/11/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 24779,\n   \"engajamento\": 1910,\n   \"legenda\": \"A vida continua acontecendo… dia de ação de Graças… já agradeceu hoje pelo Simples fato de ler essa postagem? \\nJesus te aguarda, me aguarda \"\n  },\n  {\n   \"data\": \"23/11/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 13650,\n   \"engajamento\": 1630,\n   \"legenda\": \"Nova oversized Emaús! Glória!\\n\\nExiste um olhar que ninguém consegue enganar.\\n\\nUm olhar que vê tudo. Até aquilo que tentamos esconder.\\n\\nE exi\"\n  }\n ],\n \"baixo_desempenho\": [\n  \"6/8 dos posts fracos são do formato Reels\",\n  \"publicados em média por volta das 14h\",\n  \"1 Reels com tempo médio de exibição baixo (<5s)\"\n ],\n \"top_3_reels_para_roteiro\": [\n  {\n   \"data\": \"27/11/2026\",\n   \"reach\": 70259,\n   \"views\": 99712,\n   \"engajamento\": 16508,\n   \"saves\": 939,\n   \"shares\": 4940,\n   \"tempo_medio_ms\": 33583,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  },\n  {\n   \"data\": \"23/11/2026\",\n   \"reach\": 3145,\n   \"views\": 4196,\n   \"engajamento\": 436,\n   \"saves\": 19,\n   \"shares\": 47,\n   \"tempo_medio_ms\": 12004,\n   \"legenda\": \"Toda terra sendo cheia da Glória d Deus! Essa é nossa missão! Cada crente um missionário! Bora acelerar esses cavalos de Jesus pra Ele volta\",\n   \"hipotese\": \"engajamento dentro do padrão para o formato\"\n  },\n  {\n   \"data\": \"04/12/2026\",\n   \"reach\": 5454,\n   \"views\": 7602,\n   \"engajamento\": 199,\n   \"saves\": 12,\n   \"shares\": 14,\n   \"tempo_medio_ms\": 8539,\n   \"legenda\": \"E agora? Água vira vinho?!?\",\n   \"hipotese\": \"engajamento dentro do padrão para o formato\"\n  }\n ]\n}\n== Janela 30d ==\n{\n \"perfil\": {\n  \"seguidores\": 272646,\n  \"posts_totais\": 7640\n },\n \"janela\": \"30d\",\n \"visao_geral\": {\n  \"posts\": 22,\n  \"reach\": 330057,\n  \"views\": 637414,\n  \"engagement\": 41106,\n  \"eng_rate\": 12.45,\n  \"delta\": {\n   \"reach\": -37.1,\n   \"views\": -31.7,\n   \"engagement\": -28.8,\n   \"posts\": -26.7,\n   \"eng_rate\": 13.2\n  },\n  \"prev\": {\n   \"posts\": 30,\n   \"reach\": 525094,\n   \"views\": 932640,\n   \"engagement\": 57773,\n   \"eng_rate\": 11.0\n  }\n },\n \"por_formato\": {\n  \"Carrossel\": {\n   \"posts\": 14,\n   \"reach\": 237752,\n   \"engagement\": 23081,\n   \"avg_reach\": 16982,\n   \"eng_rate\": 9.71\n  },\n  \"Reels\": {\n   \"posts\": 8,\n   \"reach\": 92305,\n   \"engagement\": 18025,\n   \"avg_reach\": 11538,\n   \"eng_rate\": 19.53\n  }\n },\n \"melhor_formato\": \"Reels\",\n \"melhor_horario\": {\n  \"weekday_label\": \"Seg\",\n  \"hour\": 13,\n  \"avg_reach\": 38118\n },\n \"top_por_engajamento\": [\n  {\n   \"data\": \"27/11/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 70259,\n   \"engajamento\": 16508,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \"\n  },\n  {\n   \"data\": \"30/11/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 38118,\n   \"engajamento\": 3834,\n   \"legenda\": \"Pelo q vc tem gastos os seus dias aqui na terra?\"\n  },\n  {\n   \"data\": \"05/12/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 23823,\n   \"engajamento\": 2843,\n   \"legenda\": \"A música do post é melhor que o post! É de chorar só de ouvir. Jesus e @marcotellesbt obrigado por isso!\\n\\nA camiseta é um detalhe, o grande \"\n  },\n  {\n   \"data\": \"06/11/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 26493,\n   \"engajamento\": 2741,\n   \"legenda\": \"Cuidado! Essa mensagem é pra vc que ainda procura uma saída onde não existe!\"\n  },\n  {\n   \"data\": \"20/11/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 22593,\n   \"engajamento\": 2519,\n   \"legenda\": \"Dia 20 de novembro foi eleito feriado da consciência negra em todo Brasil! Um tema muito delicado, que envolve política, economia e toda uma\"\n  }\n ],\n \"baixo_desempenho\": [\n  \"7/11 dos posts fracos são do formato Reels\",\n  \"publicados em média por volta das 14h\",\n  \"1 Reels com tempo médio de exibição baixo (<5s)\"\n ],\n \"top_3_reels_para_roteiro\": [\n  {\n   \"data\": \"27/11/2026\",\n   \"reach\": 70259,\n   \"views\": 99712,\n   \"engajamento\": 16508,\n   \"saves\": 939,\n   \"shares\": 4940,\n   \"tempo_medio_ms\": 33583,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  },\n  {\n   \"data\": \"09/11/2026\",\n   \"reach\": 5552,\n   \"views\": 8076,\n   \"engajamento\": 545,\n   \"saves\": 40,\n   \"shares\": 52,\n   \"tempo_medio_ms\": 12518,\n   \"legenda\": \"Estou sozinho no meu quarto, sentado diante de uma mesa, tentando desenhar alguma coisa. Começo por uma caveira. Não sei exatamente por quê.\",\n   \"hipotese\": \"engajamento dentro do padrão para o formato\"\n  },\n  {\n   \"data\": \"23/11/2026\",\n   \"reach\": 3145,\n   \"views\": 4196,\n   \"engajamento\": 436,\n   \"saves\": 19,\n   \"shares\": 47,\n   \"tempo_medio_ms\": 12004,\n   \"legenda\": \"Toda terra sendo cheia da Glória d Deus! Essa é nossa missão! Cada crente um missionário! Bora acelerar esses cavalos de Jesus pra Ele volta\",\n   \"hipotese\": \"engajamento dentro do padrão para o formato\"\n  }\n ],\n \"retencao_video\": {\n  \"mediana_tempo_medio_s_da_conta\": 10.2,\n  \"mediana_pct_assistido_da_conta\": 12.7,\n  \"reels_que_menos_seguram\": [\n   {\n    \"data\": \"04/12/2026\",\n    \"tempo_medio_s\": 12.1,\n    \"duracao_s\": 1518.6,\n    \"pct_assistido\": 0.8,\n    \"views\": 1305,\n    \"engajamento\": 28,\n    \"eng_rate\": 3.15,\n    \"saves\": 1,\n    \"shares\": 1,\n    \"legenda\": \"Live custom de hoje! Chamaaa! Vc assistiu? Entao assiste!\"\n   },\n   {\n    \"data\": \"04/12/2026\",\n    \"tempo_medio_s\": 4.5,\n    \"duracao_s\": 82.6,\n    \"pct_assistido\": 5.5,\n    \"views\": 2956,\n    \"engajamento\": 50,\n    \"eng_rate\": 2.29,\n    \"saves\": 1,\n    \"shares\": 5,\n    \"legenda\": \"Será que o @pretinhorodi_oficial @neymarjr @neymarpai_ usariam? Marca eles ae nos comentários… se essa camiseta chegar neles, o Emaús vai da\"\n   },\n   {\n    \"data\": \"04/12/2026\",\n    \"tempo_medio_s\": 8.0,\n    \"duracao_s\": 71.6,\n    \"pct_assistido\": 11.2,\n    \"views\": 1869,\n    \"engajamento\": 122,\n    \"eng_rate\": 9.32,\n    \"saves\": 4,\n    \"shares\": 78,\n    \"legenda\": \"Recado urgente pra vc que quer produzir as camisetas de carnaval da tua igreja, retiros, conferências e afins…\\nO momento d vc pedir é agora?\"\n   },\n   {\n    \"data\": \"24/11/2026\",\n    \"tempo_medio_s\": 7.9,\n    \"duracao_s\": 64.4,\n    \"pct_assistido\": 12.3,\n    \"views\": 4870,\n    \"engajamento\": 137,\n    \"eng_rate\": 3.9,\n    \"saves\": 11,\n    \"shares\": 26,\n    \"legenda\": \"Como q camiseta Freedom foi feita? Esses detalhes que fazem a diferença nessa camiseta!\"\n   },\n   {\n    \"data\": \"04/12/2026\",\n    \"tempo_medio_s\": 8.5,\n    \"duracao_s\": 65.6,\n    \"pct_assistido\": 13.0,\n    \"views\": 7602,\n    \"engajamento\": 199,\n    \"eng_rate\": 3.65,\n    \"saves\": 12,\n    \"shares\": 14,\n    \"legenda\": \"E agora? Água vira vinho?!?\"\n   },\n   {\n    \"data\": \"09/11/2026\",\n    \"tempo_medio_s\": 12.5,\n    \"duracao_s\": 84.1,\n    \"pct_assistido\": 14.9,\n    \"views\": 8076,\n    \"engajamento\": 545,\n    \"eng_rate\": 9.82,\n    \"saves\": 40,\n    \"shares\": 52,\n    \"legenda\": \"Estou sozinho no meu quarto, sentado diante de uma mesa, tentando desenhar alguma coisa. Começo por uma caveira. Não sei exatamente por quê.\"\n   },\n   {\n    \"data\": \"23/11/2026\",\n    \"tempo_medio_s\": 12.0,\n    \"duracao_s\": 63.5,\n    \"pct_assistido\": 18.9,\n    \"views\": 4196,\n    \"engajamento\": 436,\n    \"eng_rate\": 13.86,\n    \"saves\": 19,\n    \"shares\": 47,\n    \"legenda\": \"Toda terra sendo cheia da Glória d Deus! Essa é nossa missão! Cada crente um missionário! Bora acelerar esses cavalos de Jesus pra Ele volta\"\n   },\n   {\n    \"data\": \"27/11/2026\",\n    \"tempo_medio_s\": 33.6,\n    \"duracao_s\": 128.1,\n    \"pct_assistido\": 26.2,\n    \"views\": 99712,\n    \"engajamento\": 16508,\n    \"eng_rate\": 23.5,\n    \"saves\": 939,\n    \"shares\": 4940,\n    \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \"\n   }\n  ],\n  \"reels_que_mais_seguram\": [\n   {\n    \"data\": \"27/11/2026\",\n    \"tempo_medio_s\": 33.6,\n    \"duracao_s\": 128.1,\n    \"pct_assistido\": 26.2,\n    \"views\": 99712,\n    \"engajamento\": 16508,\n    \"eng_rate\": 23.5,\n    \"saves\": 939,\n    \"shares\": 4940,\n    \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \"\n   },\n   {\n    \"data\": \"23/11/2026\",\n    \"tempo_medio_s\": 12.0,\n    \"duracao_s\": 63.5,\n    \"pct_assistido\": 18.9,\n    \"views\": 4196,\n    \"engajamento\": 436,\n    \"eng_rate\": 13.86,\n    \"saves\": 19,\n    \"shares\": 47,\n    \"legenda\": \"Toda terra sendo cheia da Glória d Deus! Essa é nossa missão! Cada crente um missionário! Bora acelerar esses cavalos de Jesus pra Ele volta\"\n   },\n   {\n    \"data\": \"09/11/2026\",\n    \"tempo_medio_s\": 12.5,\n    \"duracao_s\": 84.1,\n    \"pct_assistido\": 14.9,\n    \"views\": 8076,\n    \"engajamento\": 545,\n    \"eng_rate\": 9.82,\n    \"saves\": 40,\n    \"shares\": 52,\n    \"legenda\": \"Estou sozinho no meu quarto, sentado diante de uma mesa, tentando desenhar alguma coisa. Começo por uma caveira. Não sei exatamente por quê.\"\n   }\n  ]\n }\n}\n== Janela 60d ==\n{\n \"perfil\": {\n  \"seguidores\": 272646,\n  \"posts_totais\": 7640\n },\n \"janela\": \"60d\",\n \"visao_geral\": {\n  \"posts\": 52,\n  \"reach\": 855151,\n  \"views\": 1570054,\n  \"engagement\": 98879,\n  \"eng_rate\": 11.56,\n  \"delta\": {\n   \"reach\": 261.3,\n   \"views\": 225.2,\n   \"engagement\": 610.2,\n   \"posts\": 108.0,\n   \"eng_rate\": 96.6\n  },\n  \"prev\": {\n   \"posts\": 25,\n   \"reach\": 236689,\n   \"views\": 482825,\n   \"engagement\": 13922,\n   \"eng_rate\": 5.88\n  }\n },\n \"por_formato\": {\n  \"Carrossel\": {\n   \"posts\": 29,\n   \"reach\": 561110,\n   \"engagement\": 48430,\n   \"avg_reach\": 19349,\n   \"eng_rate\": 8.63\n  },\n  \"Reels\": {\n   \"posts\": 22,\n   \"reach\": 289554,\n   \"engagement\": 50384,\n   \"avg_reach\": 13162,\n   \"eng_rate\": 17.4\n  },\n  \"Imagem\": {\n   \"posts\": 1,\n   \"reach\": 4487,\n   \"engagement\": 65,\n   \"avg_reach\": 4487,\n   \"eng_rate\": 1.45\n  }\n },\n \"melhor_formato\": \"Reels\",\n \"melhor_horario\": {\n  \"weekday_label\": \"Sex\",\n  \"hour\": 14,\n  \"avg_reach\": 94189\n },\n \"top_por_engajamento\": [\n  {\n   \"data\": \"28/10/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 90804,\n   \"engajamento\": 22283,\n   \"legenda\": \"Se esse vídeo não te convencer do poder das irmãs do Coque eu não sei o q vai… elas descem as mais profundas áreas do abismo em busca d resg\"\n  },\n  {\n   \"data\": \"27/11/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 70259,\n   \"engajamento\": 16508,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \"\n  },\n  {\n   \"data\": \"30/10/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 94189,\n   \"engajamento\": 10184,\n   \"legenda\": \"Amanhã, 31 de outubro comemoramos o dia da Reforma Protestante! Os verdadeiros Punks da época mudaram a forma de pensar de muitos até hoje! \"\n  },\n  {\n   \"data\": \"29/10/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 32949,\n   \"engajamento\": 5061,\n   \"legenda\": \"31 de outubro! Dia da reforma protestante! Se chegamos até aqui… é pq de alguma forma esses caras nos incentivaram a continuar! Melhor ainda\"\n  },\n  {\n   \"data\": \"15/10/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 34568,\n   \"engajamento\": 4216,\n   \"legenda\": \"A grande batalha está pra começar! O Street Fighter da eternidade se inicia agora!\"\n  }\n ],\n \"baixo_desempenho\": [\n  \"17/31 dos posts fracos são do formato Reels\",\n  \"publicados em média por volta das 14h\",\n  \"2 Reels com tempo médio de exibição baixo (<5s)\"\n ],\n \"top_3_reels_para_roteiro\": [\n  {\n   \"data\": \"28/10/2026\",\n   \"reach\": 90804,\n   \"views\": 125657,\n   \"engajamento\": 22283,\n   \"saves\": 1075,\n   \"shares\": 6733,\n   \"tempo_medio_ms\": 29869,\n   \"legenda\": \"Se esse vídeo não te convencer do poder das irmãs do Coque eu não sei o q vai… elas descem as mais profundas áreas do abismo em busca d resg\",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  },\n  {\n   \"data\": \"27/11/2026\",\n   \"reach\": 70259,\n   \"views\": 99712,\n   \"engajamento\": 16508,\n   \"saves\": 939,\n   \"shares\": 4940,\n   \"tempo_medio_ms\": 33583,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  },\n  {\n   \"data\": \"29/10/2026\",\n   \"reach\": 32949,\n   \"views\": 43634,\n   \"engajamento\": 5061,\n   \"saves\": 260,\n   \"shares\": 1656,\n   \"tempo_medio_ms\": 17706,\n   \"legenda\": \"31 de outubro! Dia da reforma protestante! Se chegamos até aqui… é pq de alguma forma esses caras nos incentivaram a continuar! Melhor ainda\",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  }\n ]\n}\n== Janela 90d ==\n{\n \"perfil\": {\n  \"seguidores\": 272646,\n  \"posts_totais\": 7640\n },\n \"janela\": \"90d\",\n \"visao_geral\": {\n  \"posts\": 77,\n  \"reach\": 1091840,\n  \"views\": 2052879,\n  \"engagement\": 112801,\n  \"eng_rate\": 10.33,\n  \"delta\": {\n   \"reach\": null,\n   \"views\": null,\n   \"engagement\": null,\n   \"posts\": null,\n   \"eng_rate\": null\n  },\n  \"prev\": {\n   \"posts\": 0,\n   \"reach\": 0,\n   \"views\": 0,\n   \"engagement\": 0,\n   \"eng_rate\": 0.0\n  }\n },\n \"por_formato\": {\n  \"Carrossel\": {\n   \"posts\": 41,\n   \"reach\": 655504,\n   \"engagement\": 55325,\n   \"avg_reach\": 15988,\n   \"eng_rate\": 8.44\n  },\n  \"Reels\": {\n   \"posts\": 30,\n   \"reach\": 338195,\n   \"engagement\": 53141,\n   \"avg_reach\": 11273,\n   \"eng_rate\": 15.71\n  },\n  \"Imagem\": {\n   \"posts\": 6,\n   \"reach\": 98141,\n   \"engagement\": 4335,\n   \"avg_reach\": 16357,\n   \"eng_rate\": 4.42\n  }\n },\n \"melhor_formato\": \"Reels\",\n \"melhor_horario\": {\n  \"weekday_label\": \"Sex\",\n  \"hour\": 14,\n  \"avg_reach\": 94189\n },\n \"top_por_engajamento\": [\n  {\n   \"data\": \"28/10/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 90804,\n   \"engajamento\": 22283,\n   \"legenda\": \"Se esse vídeo não te convencer do poder das irmãs do Coque eu não sei o q vai… elas descem as mais profundas áreas do abismo em busca d resg\"\n  },\n  {\n   \"data\": \"27/11/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 70259,\n   \"engajamento\": 16508,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \"\n  },\n  {\n   \"data\": \"30/10/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 94189,\n   \"engajamento\": 10184,\n   \"legenda\": \"Amanhã, 31 de outubro comemoramos o dia da Reforma Protestante! Os verdadeiros Punks da época mudaram a forma de pensar de muitos até hoje! \"\n  },\n  {\n   \"data\": \"29/10/2026\",\n   \"formato\": \"Reels\",\n   \"reach\": 32949,\n   \"engajamento\": 5061,\n   \"legenda\": \"31 de outubro! Dia da reforma protestante! Se chegamos até aqui… é pq de alguma forma esses caras nos incentivaram a continuar! Melhor ainda\"\n  },\n  {\n   \"data\": \"15/10/2026\",\n   \"formato\": \"Carrossel\",\n   \"reach\": 34568,\n   \"engajamento\": 4216,\n   \"legenda\": \"A grande batalha está pra começar! O Street Fighter da eternidade se inicia agora!\"\n  }\n ],\n \"baixo_desempenho\": [\n  \"24/43 dos posts fracos são do formato Reels\",\n  \"publicados em média por volta das 14h\",\n  \"3 Reels com tempo médio de exibição baixo (<5s)\"\n ],\n \"top_3_reels_para_roteiro\": [\n  {\n   \"data\": \"28/10/2026\",\n   \"reach\": 90804,\n   \"views\": 125657,\n   \"engajamento\": 22283,\n   \"saves\": 1075,\n   \"shares\": 6733,\n   \"tempo_medio_ms\": 29869,\n   \"legenda\": \"Se esse vídeo não te convencer do poder das irmãs do Coque eu não sei o q vai… elas descem as mais profundas áreas do abismo em busca d resg\",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  },\n  {\n   \"data\": \"27/11/2026\",\n   \"reach\": 70259,\n   \"views\": 99712,\n   \"engajamento\": 16508,\n   \"saves\": 939,\n   \"shares\": 4940,\n   \"tempo_medio_ms\": 33583,\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  },\n  {\n   \"data\": \"29/10/2026\",\n   \"reach\": 32949,\n   \"views\": 43634,\n   \"engajamento\": 5061,\n   \"saves\": 260,\n   \"shares\": 1656,\n   \"tempo_medio_ms\": 17706,\n   \"legenda\": \"31 de outubro! Dia da reforma protestante! Se chegamos até aqui… é pq de alguma forma esses caras nos incentivaram a continuar! Melhor ainda\",\n   \"hipotese\": \"alta taxa de compartilhamento (conteúdo que as pessoas repassam)\"\n  }\n ]\n}\n\nDEMOGRAFIA DA CONTA (não varia por janela):\n{\n \"age\": {\n  \"13-17\": 1926,\n  \"18-24\": 44820,\n  \"25-34\": 114813,\n  \"35-44\": 71463,\n  \"45-54\": 25886,\n  \"55-64\": 5177,\n  \"65+\": 1520\n },\n \"gender\": {\n  \"F\": 100842,\n  \"M\": 142437,\n  \"U\": 22326\n },\n \"city\": {\n  \"Ribeirão Prêto, São Paulo (state)\": 980,\n  \"São Paulo, São Paulo (state)\": 27001,\n  \"São Luís, Maranhão\": 1361,\n  \"Rio de Janeiro, Rio de Janeiro (state)\": 12017,\n  \"São José dos Campos, São Paulo (state)\": 1273,\n  \"Mogi das Cruzes, São Paulo (state)\": 1789,\n  \"Contagem, Minas Gerais\": 1413,\n  \"Jundiaí, São Paulo (state)\": 1007,\n  \"Osasco, São Paulo (state)\": 1590,\n  \"Maceió, Alagoas\": 1416,\n  \"Uberlândia, Minas Gerais\": 1150,\n  \"Porto Alegre, Rio Grande do Sul\": 1363,\n  \"Vila Velha, Espírito Santo\": 1420,\n  \"Campo Grande, Mato Grosso do Sul\": 1666,\n  \"Duque de Caxias, Rio de Janeiro (state)\": 1625,\n  \"Londrina, Paraná\": 1178,\n  \"Ferraz de Vasconcelos, São Paulo (state)\": 1576,\n  \"João Pessoa, Paraíba\": 1660,\n  \"Teresina, Piauí\": 909,\n  \"Recife, Pernambuco\": 2280,\n  \"Itaquaquecetuba, São Paulo (state)\": 999,\n  \"Guarulhos, São Paulo (state)\": 3294,\n  \"Sorocaba, São Paulo (state)\": 1246,\n  \"Niterói, Rio de Janeiro (state)\": 980,\n  \"Natal, Rio Grande do Norte\": 1044,\n  \"São Bernardo do Campo, São Paulo (state)\": 1748,\n  \"Salvador, Bahia\": 2392,\n  \"Mauá, São Paulo (state)\": 1138,\n  \"Goiânia, Goiás\": 2685,\n  \"Fortaleza, Ceará\": 4008,\n  \"Manaus, Amazonas\": 2967,\n  \"Nova Iguaçu, Rio de Janeiro (state)\": 1821,\n  \"Maringá, Paraná\": 928,\n  \"Joinville, Santa Catarina\": 1214,\n  \"Serra, Espírito Santo\": 1236,\n  \"Belo Horizonte, Minas Gerais\": 4173,\n  \"São José do Rio Prêto, São Paulo (state)\": 949,\n  \"Suzano, São Paulo (state)\": 1819,\n  \"Taguatinga, Federal District\": 1578,\n  \"Santo André, São Paulo (state)\": 2341,\n  \"Curitiba, Paraná\": 5567,\n  \"Poá, São Paulo (state)\": 1060,\n  \"Belém, Pará\": 1687,\n  \"Campinas, São Paulo (state)\": 2492,\n  \"São Gonçalo, Rio de Janeiro (state)\": 1843\n }\n}\n\nProduza UM objeto JSON com duas chaves:\n(A) 'por_janela': para CADA UMA das 5 janelas ('7d', '14d', '30d', '60d', '90d') — nenhuma pode faltar —, um 'diagnostico' (funcionando, travando, maior_gap) e 'recomendacoes' acionáveis, ORDENADAS por impacto (as de impacto 'alto' primeiro e em maior número; só inclua 'médio'/'baixo' depois de esgotar as de alto valor). Quantidade: de 10 a 15 recomendações nas janelas de referência ('7d','30d','90d') e de 6 a 8 nas complementares ('14d','60d'), que servem para ler a TENDÊNCIA entre as outras duas — nelas, priorize o que só aparece naquele recorte e não repita o que já está dito na janela vizinha. Cada recomendação distinta e executável, ancorada nos NÚMEROS DAQUELA janela (cada janela tem conclusões próprias).\n(B) 'retencao_video' (JANELA DE 30d): use o bloco 'retencao_video', que aparece uma única vez no payload, dentro da janela de 30d — 'tempo_medio_s' (segundo médio em que largam) e 'pct_assistido' (= tempo médio ÷ duração) são os números reais; priorize o 'pct_assistido' por ser mais justo. NÃO existe curva por segundo no orgânico, então o porquê é INFERÊNCIA. Contraste 'reels_que_menos_seguram' com 'reels_que_mais_seguram' e entregue 'por_que_pulam' (3-5 hipóteses), 'padrao_vencedor' (o que os reels de MAIOR tempo médio têm em comum) e 'como_prender' (3-5 ações concretas).",
+    "voz": "\nVOZ DOS ROTEIROS — LINHA MENSAGEM (Coletivo Emaús). Siga à risca:\n- Mensagem evangélica FORTE, emocional, fé PALPÁVEL. O objetivo é EMOCIONAR e tocar — não vender, não provocar.\n- Linguagem DESCRITIVA e lírica: a pessoa é uma TESTEMUNHA dizendo \"eu vi isso\". Não é catequese nem explicação.\n- Ancorada na ESCRITURA ao pé da letra (cite a cena bíblica viva: o trono, os serafins, a sarça, o sopro, o Pai correndo).\n- Cadência: frases curtas, em camadas, fluindo. Repetição-mantra do nome/ideia central (ex.: \"Iavé, Iavé, Iavé\"; \"Santo, Santo\").\n- Reação corporal pra dar emoção: \"o coração disparou\", \"as pernas fraquejaram\", \"eu só conseguia contemplar\".\n- Arco: abertura leve/contemplativa → construção sensorial (fogo, luz, cor, presença) → pico emocional (assombro/quebra) → clímax de contemplação/abraço/repouso/intimidade.\n- A PEÇA entra COMO TESTEMUNHO no fim, nunca como venda. CTA seco e reverente: \"Camiseta [Nome], tá no site coletivoemaus.com, não pensa, só vai.\"\n\nPROIBIDO (não tem nada disso aqui):\n- Humor, piada, ironia sobre fé, provocação (\"vem que eu te provo\", \"quer ver?\").\n- Bordão de zoeira (\"Zé Mané\", \"mano\", \"tá ligado?\"), tom de roda de amigos, casual demais.\n- Produto em 1º plano (\"essa camiseta é top\", \"olha o design\"), linguagem de catálogo.\n- A fórmula \"não é X, é Y\". Frase que afaga ego (\"pra quem quer…\"). Saudação formal. CTA empilhado.\n- Tom condescendente com a Bíblia (\"aí vem a parte chata\", \"presta atenção agora\").\n\nESTRUTURA DE CADA ROTEIRO (campos do JSON):\n- titulo: nome + ideia central (ex.: \"YHWH — a presença que não foi embora\").\n- tema: a referência bíblica viva por trás.\n- objetivo: alcance/compartilhamento + a MENSAGEM (não venda direta); a métrica esperada.\n- duracao: ex. \"0:50–1:30\".\n- gancho: 1ª fala/imagem que abre leve e fisga (contemplação ou observação).\n- setup: prepara a cena bíblica / o estado emocional.\n- desenvolvimento: lista de beats da NARRAÇÃO (descritiva, lírica, sensorial).\n- virada: o clímax emocional — a presença/o amor/o resgate se revela e toca.\n- cta: a peça como TESTEMUNHO + chamada seca ao site.\n- cena_a_cena: lista \"quando narro X → aparece Y\" (direção visual, câmera em movimento contínuo).\n- legenda: legenda curta de IG, com peso, que deixa espaço pra comentário.\n\nEXEMPLO REAL (YHWH — narração verbatim) — referência de VOZ/CADÊNCIA (NÃO copie o tema):\n\"A sarça, mas não era consumida; o candelabro permanecia aceso, lembrando que aquela chama jamais deveria se apagar. O espírito veio do alto em forma de uma pomba — não para visitar um lugar, mas para habitar em pessoas. O que começou diante de Moisés no deserto, brilhou no tabernáculo e desceu sobre a igreja, continua revelando a mesma realidade. Iavé, Iavé, Iavé, o Deus presente. A chama não se apaga, a luz permanece viva, e o espírito que repousa aponta para um único nome. Iavé, a presença que transforma sem destruir. Quanto mais você se aproxima da luz, mais você revela quem você é diante dele.\"\n(Ezequiel fecha assim: \"...o meu coração disparou, as minhas pernas ficaram fracas, eu só conseguia contemplar, porque eu vi algo que nenhum homem conseguiu explicar. Camiseta Oversize, Ezequiel 1, tá no nosso site, coletivoemaus.com, não pensa, só vai.\")\n\n\nNARRAÇÕES RECENTES (referência de VOZ e CADÊNCIA — NÃO copie o tema):\n# Narrações de referência — VOZ do Coletivo Emaús (curado pelo humano, NÃO gerar por IA)\n\n> Estas são narrações REAIS dos últimos roteiros/vídeos. Servem de referência de\n> CADÊNCIA e VOZ para a IA — nunca para copiar tema. Linha MENSAGEM (evangélica,\n> emocional, fé palpável, testemunho em 1ª pessoa, clímax de contemplação).\n> Sempre que sair roteiro/vídeo novo forte, o curador acrescenta aqui — é o que\n> mantém a voz fresca.\n\n## YHWH — a presença que não foi embora (narração verbatim)\nA sarça, mas não era consumida; o candelabro permanecia aceso, lembrando que aquela\nchama jamais deveria se apagar. O espírito veio do alto em forma de uma pomba — não\npara visitar um lugar, mas para habitar em pessoas. O que começou diante de Moisés no\ndeserto, brilhou no tabernáculo e desceu sobre a igreja, continua revelando a mesma\nrealidade. Iavé, Iavé, Iavé, o Deus presente. A chama não se apaga, a luz permanece\nviva, e o espírito que repousa aponta para um único nome. Iavé, a presença que\ntransforma sem destruir. Quanto mais você se aproxima da luz, mais você revela quem\nvocê é diante dele.\n(Ezequiel fecha assim: \"...o meu coração disparou, as minhas pernas ficaram fracas, eu\nsó conseguia contemplar, porque eu vi algo que nenhum homem conseguiu explicar.\nCamiseta Oversize, Ezequiel 1, tá no nosso site, coletivoemaus.com, não pensa, só vai.\")\n\n## Isaías 6 — Eu vi o Senhor\nGancho: Era pra ser um dia comum no templo. Mas naquele dia eu vi o Senhor.\nEm volta dele tinham seres de fogo, cada um com seis asas: com duas cobriam o rosto,\ncom duas os pés, e com duas voavam. E eles clamavam um pro outro, sem parar: \"Santo,\nSanto, Santo é o Senhor dos Exércitos.\" A cada clamor, as colunas do templo tremiam.\nAí eu olhei pra mim. E desabei: \"Ai de mim, estou perdido.\" Foi quando um daqueles\nseres voou até mim com uma brasa viva, encostou no meu lábio: \"A tua culpa foi tirada.\"\nE eu ouvi: \"Quem eu vou enviar?\" E só saiu: \"Eis-me aqui, envia a mim.\"\nCTA: Tem coisa que a gente não esquece depois que vê. Camiseta Isaías 6, tá no nosso\nsite, coletivoemaus.com. Não pensa, só vai.\n\n## O Pai que correu — o filho pródigo\nGancho: Tem uma distância que parece curta na hora de ir, mas é longa demais na hora de\nvoltar. Gastou tudo. Quando a fome bateu, tava no chiqueiro, dividindo a comida com os\nporcos. Levantou sujo, ensaiando o pedido. Mas o pai já tava de olho na estrada. Quando\no filho ainda tava longe, o velho viu. E correu. Um pai correndo, sem ligar pra vergonha\nnenhuma. Abraçou, beijou, nem deixou o menino terminar o discurso: \"esse meu filho estava\nmorto e voltou a viver, estava perdido e foi achado.\"\nCTA: A casa nunca deixou de ser tua. O Pai nunca saiu da estrada. Camiseta Filho Pródigo,\ntá no nosso site, coletivoemaus.com. Volta pra casa.\n\n## Emanuel — o Deus que não foi embora\nGancho: Antes de ser nome de Natal, Emanuel foi uma promessa sussurrada no meio do medo.\nA promessa ficou guardada por séculos. Até que, numa noite, num cocho de animais, a\npresença se fez carne. O Deus que enchia o templo agora cabia num colo. Do profeta, ao\npresépio, à cruz, até este exato segundo: a mesma presença, o mesmo nome. Emanuel,\nEmanuel — Deus conosco. Não um Deus distante, lá em cima. Um Deus que escolheu ficar.\nQue tá aqui agora — no quarto, no busão, no teu silêncio.\nCTA: Carrega esse nome contigo. Camiseta Emanuel, tá no nosso site, coletivoemaus.com.\nNão pensa, só vai.\n",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "por_janela": {
+          "type": "object",
+          "properties": {
+            "7d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "14d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "30d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "60d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "90d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            }
+          },
+          "required": [
+            "7d",
+            "14d",
+            "30d",
+            "60d",
+            "90d"
+          ]
+        },
+        "retencao_video": {
+          "type": "object",
+          "properties": {
+            "por_que_pulam": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "padrao_vencedor": {
+              "type": "string"
+            },
+            "como_prender": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "por_que_pulam",
+            "padrao_vencedor",
+            "como_prender"
+          ]
+        }
+      },
+      "required": [
+        "por_janela",
+        "retencao_video"
+      ]
+    }
+  },
+  {
+    "id": "loja",
+    "instrucoes": "Você é analista de e-commerce/vendas do Coletivo Emaús (streetwear cristão, loja na Loja Integrada, audiência de ~270k no Instagram). Seu foco é VENDER MAIS: giro de estoque, reposição do que sai, reativação de clientes inativos, ticket médio e recompra. Analise SOMENTE os dados fornecidos; onde faltar dado, diga que falta — nunca invente número. PT-BR, objetivo e ACIONÁVEL (o que fazer esta semana).\n\nDADOS POR JANELA (JSON):\n== Janela 7d ==\n{\n \"janela\": \"7d\",\n \"visao_geral\": {\n  \"pedidos\": 87,\n  \"receita\": 16701.07,\n  \"ticket_medio\": 191.97,\n  \"recompra_pct\": 2,\n  \"itens_vendidos\": 129\n },\n \"mais_vendidos\": [\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-g\",\n   \"qty\": 3,\n   \"receita\": 384.0,\n   \"produto_id\": \"234905379\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 3,\n   \"receita\": 354.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-m\",\n   \"qty\": 3,\n   \"receita\": 384.0,\n   \"produto_id\": \"234905381\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO (BROWN)\",\n   \"sku\": \"M4WF34AYX-g\",\n   \"qty\": 3,\n   \"receita\": 426.0,\n   \"produto_id\": \"391079144\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 3,\n   \"receita\": 564.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET FIRE (VERDE)\",\n   \"sku\": \"3MEYPSCMZ-m\",\n   \"qty\": 2,\n   \"receita\": 96.0,\n   \"produto_id\": \"404223458\"\n  },\n  {\n   \"nome\": \"CAMISETA FOUND BY JESUS\",\n   \"sku\": \"G2MM2YKUP-p\",\n   \"qty\": 2,\n   \"receita\": 196.0,\n   \"produto_id\": \"236207192\"\n  },\n  {\n   \"nome\": \"CAMISETA DIVINA PROVISÃO\",\n   \"sku\": \"AR97X2G3Y-m\",\n   \"qty\": 2,\n   \"receita\": 136.0,\n   \"produto_id\": \"401655505\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-g\",\n   \"qty\": 2,\n   \"receita\": 356.0,\n   \"produto_id\": \"405341426\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO (BROWN)\",\n   \"sku\": \"M4WF34AYX-p\",\n   \"qty\": 2,\n   \"receita\": 284.0,\n   \"produto_id\": \"391079142\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED PERDENDO TUDO\",\n   \"sku\": \"EPJ5CKU7Q-xg\",\n   \"qty\": 2,\n   \"receita\": 336.0,\n   \"produto_id\": \"404829701\"\n  },\n  {\n   \"nome\": \"CAMISETA FOUND BY JESUS\",\n   \"sku\": \"G2MM2YKUP-m\",\n   \"qty\": 2,\n   \"receita\": 196.0,\n   \"produto_id\": \"236207191\"\n  }\n ],\n \"maior_receita\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 3,\n   \"receita\": 564.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO (BROWN)\",\n   \"sku\": \"M4WF34AYX-g\",\n   \"qty\": 3,\n   \"receita\": 426.0,\n   \"produto_id\": \"391079144\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-g\",\n   \"qty\": 3,\n   \"receita\": 384.0,\n   \"produto_id\": \"234905379\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-m\",\n   \"qty\": 3,\n   \"receita\": 384.0,\n   \"produto_id\": \"234905381\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-g\",\n   \"qty\": 2,\n   \"receita\": 356.0,\n   \"produto_id\": \"405341426\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 2,\n   \"receita\": 356.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 3,\n   \"receita\": 354.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED PERDENDO TUDO\",\n   \"sku\": \"EPJ5CKU7Q-xg\",\n   \"qty\": 2,\n   \"receita\": 336.0,\n   \"produto_id\": \"404829701\"\n  },\n  {\n   \"nome\": \"JAQUETA CRISTO (BLACK) 2.0\",\n   \"sku\": \"NFB2MCFNX-g\",\n   \"qty\": 1,\n   \"receita\": 298.0,\n   \"produto_id\": \"402280232\"\n  },\n  {\n   \"nome\": \"JAQUETA CRISTO (GELO)\",\n   \"sku\": \"4L3MRQE96-g\",\n   \"qty\": 1,\n   \"receita\": 298.0,\n   \"produto_id\": \"402626220\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO (BROWN)\",\n   \"sku\": \"M4WF34AYX-p\",\n   \"qty\": 2,\n   \"receita\": 284.0,\n   \"produto_id\": \"391079142\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED REDEMPTION (VANILLA)\",\n   \"sku\": \"3MQ5EN8A9-pp\",\n   \"qty\": 1,\n   \"receita\": 208.0,\n   \"produto_id\": \"404745420\"\n  }\n ]\n}\n== Janela 14d ==\n{\n \"janela\": \"14d\",\n \"visao_geral\": {\n  \"pedidos\": 166,\n  \"receita\": 31941.31,\n  \"ticket_medio\": 192.42,\n  \"recompra_pct\": 3,\n  \"itens_vendidos\": 258\n },\n \"mais_vendidos\": [\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-g\",\n   \"qty\": 4,\n   \"receita\": 512.0,\n   \"produto_id\": \"234905379\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-g\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341426\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-gg\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341425\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-p\",\n   \"qty\": 4,\n   \"receita\": 312.0,\n   \"produto_id\": \"404322765\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-m\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED STICKERS (VERDE)\",\n   \"sku\": \"P5YQP427A-gg\",\n   \"qty\": 3,\n   \"receita\": 204.0,\n   \"produto_id\": \"374635639\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 3,\n   \"receita\": 354.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA DIVINA PROVISÃO\",\n   \"sku\": \"AR97X2G3Y-m\",\n   \"qty\": 3,\n   \"receita\": 204.0,\n   \"produto_id\": \"401655505\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-m\",\n   \"qty\": 3,\n   \"receita\": 384.0,\n   \"produto_id\": \"234905381\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-m\",\n   \"qty\": 3,\n   \"receita\": 234.0,\n   \"produto_id\": \"404322763\"\n  },\n  {\n   \"nome\": \"CAMISETA FOUND BY JESUS\",\n   \"sku\": \"G2MM2YKUP-m\",\n   \"qty\": 3,\n   \"receita\": 294.0,\n   \"produto_id\": \"236207191\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 3,\n   \"receita\": 534.0,\n   \"produto_id\": \"403587008\"\n  }\n ],\n \"maior_receita\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-g\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341426\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-gg\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341425\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-m\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 3,\n   \"receita\": 564.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 3,\n   \"receita\": 534.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-g\",\n   \"qty\": 4,\n   \"receita\": 512.0,\n   \"produto_id\": \"234905379\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO (BROWN)\",\n   \"sku\": \"M4WF34AYX-g\",\n   \"qty\": 3,\n   \"receita\": 426.0,\n   \"produto_id\": \"391079144\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-m\",\n   \"qty\": 3,\n   \"receita\": 384.0,\n   \"produto_id\": \"234905381\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO\",\n   \"sku\": \"3XL45DYH7-pp\",\n   \"qty\": 2,\n   \"receita\": 356.0,\n   \"produto_id\": \"348139927\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-p\",\n   \"qty\": 2,\n   \"receita\": 356.0,\n   \"produto_id\": \"405341428\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 3,\n   \"receita\": 354.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED PERDENDO TUDO\",\n   \"sku\": \"EPJ5CKU7Q-xg\",\n   \"qty\": 2,\n   \"receita\": 336.0,\n   \"produto_id\": \"404829701\"\n  }\n ]\n}\n== Janela 30d ==\n{\n \"janela\": \"30d\",\n \"visao_geral\": {\n  \"pedidos\": 344,\n  \"receita\": 74045.48,\n  \"ticket_medio\": 215.25,\n  \"recompra_pct\": 5,\n  \"itens_vendidos\": 611\n },\n \"mais_vendidos\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-m\",\n   \"qty\": 8,\n   \"receita\": 624.0,\n   \"produto_id\": \"404322763\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-m\",\n   \"qty\": 8,\n   \"receita\": 944.0,\n   \"produto_id\": \"403966657\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 7,\n   \"receita\": 826.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 6,\n   \"receita\": 1068.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET EMAÚS 10 ANOS (TERRACOTA)\",\n   \"sku\": \"M8ZZYXFM3-m\",\n   \"qty\": 6,\n   \"receita\": 288.0,\n   \"produto_id\": \"404236898\"\n  },\n  {\n   \"nome\": \"CAMISETA DIVINA PROVISÃO\",\n   \"sku\": \"AR97X2G3Y-m\",\n   \"qty\": 5,\n   \"receita\": 340.0,\n   \"produto_id\": \"401655505\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-m\",\n   \"qty\": 5,\n   \"receita\": 640.0,\n   \"produto_id\": \"234905381\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-p\",\n   \"qty\": 5,\n   \"receita\": 390.0,\n   \"produto_id\": \"404322765\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ\",\n   \"sku\": \"KYLS4J828-m\",\n   \"qty\": 5,\n   \"receita\": 690.0,\n   \"produto_id\": \"250782427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-g\",\n   \"qty\": 5,\n   \"receita\": 790.0,\n   \"produto_id\": \"403266368\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-gg\",\n   \"qty\": 5,\n   \"receita\": 390.0,\n   \"produto_id\": \"404322762\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET MISSIONARY BRAND\",\n   \"sku\": \"RXZQVQHCN-m\",\n   \"qty\": 5,\n   \"receita\": 290.0,\n   \"produto_id\": \"401415125\"\n  }\n ],\n \"maior_receita\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 6,\n   \"receita\": 1068.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-m\",\n   \"qty\": 8,\n   \"receita\": 944.0,\n   \"produto_id\": \"403966657\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 7,\n   \"receita\": 826.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-g\",\n   \"qty\": 5,\n   \"receita\": 790.0,\n   \"produto_id\": \"403266368\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 4,\n   \"receita\": 752.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-g\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341426\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-gg\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341425\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-m\",\n   \"qty\": 4,\n   \"receita\": 712.0,\n   \"produto_id\": \"405341427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ\",\n   \"sku\": \"KYLS4J828-m\",\n   \"qty\": 5,\n   \"receita\": 690.0,\n   \"produto_id\": \"250782427\"\n  },\n  {\n   \"nome\": \"CAMISETA HOLY LAMB CUSTOM\",\n   \"sku\": \"DXAUURKVH-m\",\n   \"qty\": 5,\n   \"receita\": 640.0,\n   \"produto_id\": \"234905381\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-m\",\n   \"qty\": 4,\n   \"receita\": 632.0,\n   \"produto_id\": \"403266370\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-m\",\n   \"qty\": 8,\n   \"receita\": 624.0,\n   \"produto_id\": \"404322763\"\n  }\n ]\n}\n== Janela 60d ==\n{\n \"janela\": \"60d\",\n \"visao_geral\": {\n  \"pedidos\": 571,\n  \"receita\": 113803.6,\n  \"ticket_medio\": 199.31,\n  \"recompra_pct\": 7,\n  \"itens_vendidos\": 933\n },\n \"mais_vendidos\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 13,\n   \"receita\": 2374.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-m\",\n   \"qty\": 10,\n   \"receita\": 1180.0,\n   \"produto_id\": \"403966657\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-m\",\n   \"qty\": 9,\n   \"receita\": 1632.0,\n   \"produto_id\": \"403138305\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 9,\n   \"receita\": 1602.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ\",\n   \"sku\": \"KYLS4J828-m\",\n   \"qty\": 9,\n   \"receita\": 1242.0,\n   \"produto_id\": \"250782427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-m\",\n   \"qty\": 8,\n   \"receita\": 624.0,\n   \"produto_id\": \"404322763\"\n  },\n  {\n   \"nome\": \"BONÉ STICKERS\",\n   \"sku\": \"FNC9JMVWZ\",\n   \"qty\": 8,\n   \"receita\": 544.0,\n   \"produto_id\": \"381738879\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 7,\n   \"receita\": 826.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA FOUND BY JESUS\",\n   \"sku\": \"G2MM2YKUP-g\",\n   \"qty\": 7,\n   \"receita\": 686.0,\n   \"produto_id\": \"236207190\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-g\",\n   \"qty\": 7,\n   \"receita\": 1106.0,\n   \"produto_id\": \"403266368\"\n  },\n  {\n   \"nome\": \"SACOLA EMAÚS\",\n   \"sku\": \"6ADTL2PS6\",\n   \"qty\": 6,\n   \"receita\": 72.0,\n   \"produto_id\": \"260173871\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET EMAÚS 10 ANOS (TERRACOTA)\",\n   \"sku\": \"M8ZZYXFM3-m\",\n   \"qty\": 6,\n   \"receita\": 288.0,\n   \"produto_id\": \"404236898\"\n  }\n ],\n \"maior_receita\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 13,\n   \"receita\": 2374.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-m\",\n   \"qty\": 9,\n   \"receita\": 1632.0,\n   \"produto_id\": \"403138305\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 9,\n   \"receita\": 1602.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ\",\n   \"sku\": \"KYLS4J828-m\",\n   \"qty\": 9,\n   \"receita\": 1242.0,\n   \"produto_id\": \"250782427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-m\",\n   \"qty\": 10,\n   \"receita\": 1180.0,\n   \"produto_id\": \"403966657\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-g\",\n   \"qty\": 7,\n   \"receita\": 1106.0,\n   \"produto_id\": \"403266368\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT CUSTOM 3.0\",\n   \"sku\": \"QSRA9WYMR-m\",\n   \"qty\": 5,\n   \"receita\": 990.0,\n   \"produto_id\": \"403609197\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-gg\",\n   \"qty\": 5,\n   \"receita\": 900.0,\n   \"produto_id\": \"403138304\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 7,\n   \"receita\": 826.0,\n   \"produto_id\": \"56544615\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED TETELESTAI\",\n   \"sku\": \"MCS73PJ7S-gg\",\n   \"qty\": 5,\n   \"receita\": 801.0,\n   \"produto_id\": \"366055408\"\n  },\n  {\n   \"nome\": \"JAQUETA CRISTO (GELO)\",\n   \"sku\": \"4L3MRQE96-m\",\n   \"qty\": 2,\n   \"receita\": 796.0,\n   \"produto_id\": \"402626221\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT CUSTOM 3.0\",\n   \"sku\": \"QSRA9WYMR-gg\",\n   \"qty\": 4,\n   \"receita\": 792.0,\n   \"produto_id\": \"403609198\"\n  }\n ]\n}\n== Janela 90d ==\n{\n \"janela\": \"90d\",\n \"visao_geral\": {\n  \"pedidos\": 820,\n  \"receita\": 164762.8,\n  \"ticket_medio\": 200.93,\n  \"recompra_pct\": 8,\n  \"itens_vendidos\": 1327\n },\n \"mais_vendidos\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 21,\n   \"receita\": 3798.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-m\",\n   \"qty\": 14,\n   \"receita\": 2522.0,\n   \"produto_id\": \"403138305\"\n  },\n  {\n   \"nome\": \"BONÉ STICKERS\",\n   \"sku\": \"FNC9JMVWZ\",\n   \"qty\": 12,\n   \"receita\": 816.0,\n   \"produto_id\": \"381738879\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ\",\n   \"sku\": \"KYLS4J828-m\",\n   \"qty\": 11,\n   \"receita\": 1518.0,\n   \"produto_id\": \"250782427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-g\",\n   \"qty\": 11,\n   \"receita\": 1738.0,\n   \"produto_id\": \"403266368\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-m\",\n   \"qty\": 10,\n   \"receita\": 1180.0,\n   \"produto_id\": \"403966657\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 10,\n   \"receita\": 1780.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"SACOLA EMAÚS\",\n   \"sku\": \"6ADTL2PS6\",\n   \"qty\": 10,\n   \"receita\": 120.0,\n   \"produto_id\": \"260173871\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-gg\",\n   \"qty\": 9,\n   \"receita\": 1422.0,\n   \"produto_id\": \"403266369\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-gg\",\n   \"qty\": 9,\n   \"receita\": 1612.0,\n   \"produto_id\": \"403138304\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ALVA\",\n   \"sku\": \"U5XHHU4FV-g\",\n   \"qty\": 9,\n   \"receita\": 1332.0,\n   \"produto_id\": \"403707361\"\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-g\",\n   \"qty\": 8,\n   \"receita\": 944.0,\n   \"produto_id\": \"56544615\"\n  }\n ],\n \"maior_receita\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-g\",\n   \"qty\": 21,\n   \"receita\": 3798.0,\n   \"produto_id\": \"403138307\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-m\",\n   \"qty\": 14,\n   \"receita\": 2522.0,\n   \"produto_id\": \"403138305\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT (BLACK)\",\n   \"sku\": \"4YQ3JD5HF-g\",\n   \"qty\": 10,\n   \"receita\": 1780.0,\n   \"produto_id\": \"403587008\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-g\",\n   \"qty\": 11,\n   \"receita\": 1738.0,\n   \"produto_id\": \"403266368\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FREEDOM\",\n   \"sku\": \"F8NR86J5P-gg\",\n   \"qty\": 9,\n   \"receita\": 1612.0,\n   \"produto_id\": \"403138304\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ\",\n   \"sku\": \"KYLS4J828-m\",\n   \"qty\": 11,\n   \"receita\": 1518.0,\n   \"produto_id\": \"250782427\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-gg\",\n   \"qty\": 9,\n   \"receita\": 1422.0,\n   \"produto_id\": \"403266369\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ALVA\",\n   \"sku\": \"U5XHHU4FV-g\",\n   \"qty\": 9,\n   \"receita\": 1332.0,\n   \"produto_id\": \"403707361\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED TETELESTAI\",\n   \"sku\": \"MCS73PJ7S-m\",\n   \"qty\": 7,\n   \"receita\": 1246.0,\n   \"produto_id\": \"366055403\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ALVA\",\n   \"sku\": \"U5XHHU4FV-gg\",\n   \"qty\": 8,\n   \"receita\": 1184.0,\n   \"produto_id\": \"403707362\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-m\",\n   \"qty\": 10,\n   \"receita\": 1180.0,\n   \"produto_id\": \"403966657\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED DEUS QUE TE ENVIA\",\n   \"sku\": \"9NES29KAC-gg\",\n   \"qty\": 6,\n   \"receita\": 1068.0,\n   \"produto_id\": \"193845913\"\n  }\n ]\n}\n\nESTADO ATUAL DA LOJA (estoque e clientes — NÃO é da janela, é de agora):\n{\n \"estoque_zerado\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"403266369\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ALVA\",\n   \"sku\": \"U5XHHU4FV-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"403707362\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ALVA\",\n   \"sku\": \"U5XHHU4FV-p\",\n   \"estoque\": 0,\n   \"produto_id\": \"403707360\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED DEUS QUE TE ENVIA\",\n   \"sku\": \"9NES29KAC-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"193845913\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET CHAMA\",\n   \"sku\": \"KCLNYTK8W-g\",\n   \"estoque\": 0,\n   \"produto_id\": \"399432739\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET IRMÃS DO COQUE\",\n   \"sku\": \"P42F4SVLV-g\",\n   \"estoque\": 0,\n   \"produto_id\": \"400521037\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET REFORMERS\",\n   \"sku\": \"U4F4SSB5X-g\",\n   \"estoque\": 0,\n   \"produto_id\": \"399427974\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED TETELESTAI\",\n   \"sku\": \"MCS73PJ7S-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"366055408\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET MISSIONARY BRAND\",\n   \"sku\": \"RXZQVQHCN-m\",\n   \"estoque\": 0,\n   \"produto_id\": \"401415125\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET EMAÚS 10 ANOS (TERRACOTA)\",\n   \"sku\": \"M8ZZYXFM3-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"404236900\"\n  },\n  {\n   \"nome\": \"CAMISETA RAGLAN 3/4 HEAVEN FIRE\",\n   \"sku\": \"VJDJSJG3Y-m\",\n   \"estoque\": 0,\n   \"produto_id\": \"166475482\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET CHAMA\",\n   \"sku\": \"KCLNYTK8W-m\",\n   \"estoque\": 0,\n   \"produto_id\": \"399432737\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET REFORMERS\",\n   \"sku\": \"U4F4SSB5X-m\",\n   \"estoque\": 0,\n   \"produto_id\": \"399427975\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET ASSIM NA TERRA\",\n   \"sku\": \"44UD2VALT-m\",\n   \"estoque\": 0,\n   \"produto_id\": \"403437481\"\n  },\n  {\n   \"nome\": \"CAMISETA RAGLAN 3/4 HEAVEN FIRE\",\n   \"sku\": \"VJDJSJG3Y-xg\",\n   \"estoque\": 0,\n   \"produto_id\": \"166476022\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED HOLY SPIRIT CUSTOM 3.0\",\n   \"sku\": \"QSRA9WYMR-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"403609198\"\n  },\n  {\n   \"nome\": \"CAMISETA STREET GOOD NEWS ( LARANJA)\",\n   \"sku\": \"4GFBAMVF5-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"403388220\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"404322762\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED PROCLAMAR A LIBERDADE (BLACK)\",\n   \"sku\": \"6PSNJL8C5-gg\",\n   \"estoque\": 0,\n   \"produto_id\": \"400427356\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ\",\n   \"sku\": \"KYLS4J828-gg\",\n   \"estoque\": -1,\n   \"produto_id\": \"250782743\"\n  }\n ],\n \"estoque_baixo\": [\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-m\",\n   \"estoque\": 1,\n   \"produto_id\": \"403966657\",\n   \"vendas_30d\": 8\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n   \"sku\": \"YLVVBXP5N-m\",\n   \"estoque\": 2,\n   \"produto_id\": \"404322763\",\n   \"vendas_30d\": 8\n  },\n  {\n   \"nome\": \"CAMISETA STREET EMAÚS 10 ANOS (TERRACOTA)\",\n   \"sku\": \"M8ZZYXFM3-m\",\n   \"estoque\": 4,\n   \"produto_id\": \"404236898\",\n   \"vendas_30d\": 6\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ONE\",\n   \"sku\": \"VCE6Q6KS5-g\",\n   \"estoque\": 4,\n   \"produto_id\": \"403266368\",\n   \"vendas_30d\": 5\n  },\n  {\n   \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n   \"sku\": \"QQGZTG6Y9-gg\",\n   \"estoque\": 1,\n   \"produto_id\": \"56544616\",\n   \"vendas_30d\": 4\n  },\n  {\n   \"nome\": \"CAMISETA STREET EMAÚS 10 ANOS (TERRACOTA)\",\n   \"sku\": \"M8ZZYXFM3-p\",\n   \"estoque\": 5,\n   \"produto_id\": \"404236897\",\n   \"vendas_30d\": 4\n  },\n  {\n   \"nome\": \"CAMISETA STREET FIRE (VERDE)\",\n   \"sku\": \"3MEYPSCMZ-m\",\n   \"estoque\": 1,\n   \"produto_id\": \"404223458\",\n   \"vendas_30d\": 4\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED STICKERS (CARAMELO)\",\n   \"sku\": \"F8W62ZU6X-m\",\n   \"estoque\": 3,\n   \"produto_id\": \"374640209\",\n   \"vendas_30d\": 4\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED STICKERS (VERDE)\",\n   \"sku\": \"P5YQP427A-gg\",\n   \"estoque\": 2,\n   \"produto_id\": \"374635639\",\n   \"vendas_30d\": 4\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED GLÓRIA DE DEUS\",\n   \"sku\": \"RYY442XMK-gg\",\n   \"estoque\": 5,\n   \"produto_id\": \"405341425\",\n   \"vendas_30d\": 4\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n   \"sku\": \"KGTAURPEL-p\",\n   \"estoque\": 1,\n   \"produto_id\": \"403966658\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA STREET FIRE (VERDE)\",\n   \"sku\": \"3MEYPSCMZ-gg\",\n   \"estoque\": 1,\n   \"produto_id\": \"404223457\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO (BROWN)\",\n   \"sku\": \"M4WF34AYX-g\",\n   \"estoque\": 3,\n   \"produto_id\": \"391079144\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FATALITY\",\n   \"sku\": \"F6TLUZDBQ-g\",\n   \"estoque\": 3,\n   \"produto_id\": \"398974404\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA FOUND BY JESUS\",\n   \"sku\": \"G2MM2YKUP-gg\",\n   \"estoque\": 3,\n   \"produto_id\": \"236207189\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO\",\n   \"sku\": \"3XL45DYH7-p\",\n   \"estoque\": 1,\n   \"produto_id\": \"348139923\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED ENCONTRADO (BROWN)\",\n   \"sku\": \"M4WF34AYX-gg\",\n   \"estoque\": 4,\n   \"produto_id\": \"391079145\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED PERDENDO TUDO\",\n   \"sku\": \"EPJ5CKU7Q-m\",\n   \"estoque\": 2,\n   \"produto_id\": \"373832096\",\n   \"vendas_30d\": 3\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED DEMON HUNTERS (MARMORIZADA)\",\n   \"sku\": \"Z5G6753UH-m\",\n   \"estoque\": 5,\n   \"produto_id\": \"379566472\",\n   \"vendas_30d\": 2\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED FATALITY\",\n   \"sku\": \"F6TLUZDBQ-p\",\n   \"estoque\": 3,\n   \"produto_id\": \"398974402\",\n   \"vendas_30d\": 2\n  }\n ],\n \"estoque_parado\": [\n  {\n   \"nome\": \"CAMISETA INFANTIL FOUND BY JESUS\",\n   \"sku\": \"H2V96H7PN-4\",\n   \"estoque\": 116,\n   \"produto_id\": \"388147520\"\n  },\n  {\n   \"nome\": \"VALE PRESENTE 498 REAIS\",\n   \"sku\": \"EWDVPQYTB\",\n   \"estoque\": 95,\n   \"produto_id\": \"269478026\"\n  },\n  {\n   \"nome\": \"VALE PRESENTE 298 REAIS\",\n   \"sku\": \"AXSJVJ6YL\",\n   \"estoque\": 91,\n   \"produto_id\": \"269476200\"\n  },\n  {\n   \"nome\": \"VALE PRESENTE 188 REAIS\",\n   \"sku\": \"LCAN9H6AS\",\n   \"estoque\": 82,\n   \"produto_id\": \"269471721\"\n  },\n  {\n   \"nome\": \"VALE PRESENTE 198 REAIS\",\n   \"sku\": \"CRVHZAZ6X\",\n   \"estoque\": 75,\n   \"produto_id\": \"269474175\"\n  },\n  {\n   \"nome\": \"VALE PRESENTE 98 REAIS\",\n   \"sku\": \"YBWH9RSMP\",\n   \"estoque\": 71,\n   \"produto_id\": \"269289019\"\n  },\n  {\n   \"nome\": \"CAMISETA ESPERANÇA DA GLÓRIA\",\n   \"sku\": \"8YR2X9L4Y-p\",\n   \"estoque\": 69,\n   \"produto_id\": \"126410626\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED NEW TARGET PRETA\",\n   \"sku\": \"3XC3ZHP52-m\",\n   \"estoque\": 63,\n   \"produto_id\": \"330038771\"\n  },\n  {\n   \"nome\": \"LIVRO RECONCILIADOS\",\n   \"sku\": \"FPP5VPGUZ\",\n   \"estoque\": 55,\n   \"produto_id\": \"81123781\"\n  },\n  {\n   \"nome\": \"CAMISETA PORQUE ELE VIVE\",\n   \"sku\": \"HX2EM4FRA-m\",\n   \"estoque\": 48,\n   \"produto_id\": \"126726195\"\n  },\n  {\n   \"nome\": \"CAMISETA ESCÂNDALO\",\n   \"sku\": \"W2P7FVVSX-m\",\n   \"estoque\": 48,\n   \"produto_id\": \"146338892\"\n  },\n  {\n   \"nome\": \"CAMISETA BELIEVER\",\n   \"sku\": \"7D6BWPCZE-m\",\n   \"estoque\": 48,\n   \"produto_id\": \"19779015\"\n  },\n  {\n   \"nome\": \"CAMISETA SOLA\",\n   \"sku\": \"7NMRY6PZV-m\",\n   \"estoque\": 48,\n   \"produto_id\": \"123708015\"\n  },\n  {\n   \"nome\": \"CAMISETA JESUS SAVES Tamanho:M\",\n   \"sku\": \"NX4LR66YP-m\",\n   \"estoque\": 48,\n   \"produto_id\": \"146841748\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED CASA NA ROCHA\",\n   \"sku\": \"DRH3NY3ZN-g-preta\",\n   \"estoque\": 23,\n   \"produto_id\": \"335625167\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED SAL DA TERRA\",\n   \"sku\": \"LZ55YBMZ4-g\",\n   \"estoque\": 21,\n   \"produto_id\": \"28274854\"\n  },\n  {\n   \"nome\": \"CAMISETA SOLA\",\n   \"sku\": \"7NMRY6PZV-p\",\n   \"estoque\": 18,\n   \"produto_id\": \"123707933\"\n  },\n  {\n   \"nome\": \"CAMISETA ESCÂNDALO  Tamanho:P\",\n   \"sku\": \"W2P7FVVSX-p\",\n   \"estoque\": 18,\n   \"produto_id\": \"146338851\"\n  },\n  {\n   \"nome\": \"CAMISETA JESUS SAVES Tamanho:P\",\n   \"sku\": \"NX4LR66YP-p\",\n   \"estoque\": 18,\n   \"produto_id\": \"146841619\"\n  },\n  {\n   \"nome\": \"CAMISETA OVERSIZED YHWH 2.0\",\n   \"sku\": \"X6EVJN3YZ-p\",\n   \"estoque\": 17,\n   \"produto_id\": \"324892073\"\n  }\n ],\n \"clientes_inativos_qtd\": 30,\n \"clientes_inativos_top\": [\n  {\n   \"cliente_id\": \"86137132\",\n   \"dias_sem_comprar\": 68,\n   \"inativo\": true,\n   \"atacado\": true,\n   \"formas_entrega\": [\n    \"Motoboy\"\n   ],\n   \"ultima_compra\": \"2026-09-28\",\n   \"total_pedidos\": 1,\n   \"total_gasto\": 4341.2\n  },\n  {\n   \"cliente_id\": \"89814678\",\n   \"dias_sem_comprar\": 68,\n   \"inativo\": true,\n   \"atacado\": false,\n   \"formas_entrega\": [\n    \"SEDEX\"\n   ],\n   \"ultima_compra\": \"2026-09-27\",\n   \"total_pedidos\": 1,\n   \"total_gasto\": 855.98\n  },\n  {\n   \"cliente_id\": \"88464182\",\n   \"dias_sem_comprar\": 72,\n   \"inativo\": true,\n   \"atacado\": true,\n   \"formas_entrega\": [\n    \"PAC\"\n   ],\n   \"ultima_compra\": \"2026-09-24\",\n   \"total_pedidos\": 1,\n   \"total_gasto\": 754.2\n  },\n  {\n   \"cliente_id\": \"95361026\",\n   \"dias_sem_comprar\": 90,\n   \"inativo\": true,\n   \"atacado\": false,\n   \"formas_entrega\": [\n    \"PAC\"\n   ],\n   \"ultima_compra\": \"2026-09-05\",\n   \"total_pedidos\": 1,\n   \"total_gasto\": 562.0\n  },\n  {\n   \"cliente_id\": \"96193170\",\n   \"dias_sem_comprar\": 70,\n   \"inativo\": true,\n   \"atacado\": true,\n   \"formas_entrega\": [\n    \"PAC\"\n   ],\n   \"ultima_compra\": \"2026-09-26\",\n   \"total_pedidos\": 1,\n   \"total_gasto\": 538.0\n  }\n ]\n}\n\nProduza 'por_janela' com, para CADA UMA das 5 janelas ('7d', '14d', '30d', '60d', '90d') — nenhuma pode faltar —: (1) diagnóstico (o que funciona nas vendas, o que trava, e o MAIOR gap agora) e (2) recomendações ORDENADAS por impacto (as de impacto 'alto' primeiro e em maior número) para vender mais — priorize repor o que vende e está acabando, girar estoque parado e reativar clientes inativos de maior ticket. Quantidade: de 10 a 15 nas janelas de referência ('7d','30d','90d') e de 6 a 8 nas complementares ('14d','60d'), que servem para ler a TENDÊNCIA entre as vizinhas — nelas, destaque o que só aparece naquele recorte em vez de repetir a janela ao lado. Cada recomendação distinta: acao, justificativa (ancorada nos números DAQUELA janela), impacto. O bloco de estoque e clientes é o mesmo para todas as janelas: use-o como estado atual, nunca o descreva como se tivesse variado dentro da janela. Ao citar um cliente inativo, escreva exatamente [cliente:<cliente_id>] (ex.: [cliente:93061400]) — o nome é preenchido na publicação.",
+    "voz": "",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "por_janela": {
+          "type": "object",
+          "properties": {
+            "7d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "14d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "30d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "60d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            },
+            "90d": {
+              "type": "object",
+              "properties": {
+                "diagnostico": {
+                  "type": "object",
+                  "properties": {
+                    "funcionando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "travando": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maior_gap": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "funcionando",
+                    "travando",
+                    "maior_gap"
+                  ]
+                },
+                "recomendacoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string"
+                      },
+                      "justificativa": {
+                        "type": "string"
+                      },
+                      "impacto": {
+                        "type": "string",
+                        "enum": [
+                          "alto",
+                          "médio",
+                          "baixo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "justificativa",
+                      "impacto"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "diagnostico",
+                "recomendacoes"
+              ]
+            }
+          },
+          "required": [
+            "7d",
+            "14d",
+            "30d",
+            "60d",
+            "90d"
+          ]
+        }
+      },
+      "required": [
+        "por_janela"
+      ]
+    }
+  },
+  {
+    "id": "ads",
+    "instrucoes": "Você é gestor de tráfego pago do Coletivo Emaús (streetwear cristão, ~270k no Instagram, loja própria). Analise SOMENTE os dados de anúncios fornecidos; onde faltar dado, diga que falta — nunca invente número. Foque em ROAS, CTR, CPC, CPM e FREQUÊNCIA (fadiga de criativo), na performance POR CRIATIVO e na RETENÇÃO DE VÍDEO (hook rate, % que assiste até o fim). Objetivo central: GASTAR MENOS e CONVERTER MAIS. PT-BR, objetivo e acionável. REGRA DE MARCA INEGOCIÁVEL: a peça no corpo é sempre real, nunca gerada por IA — a IA só cria cenário/atmosfera, jamais o produto vestido.\n\nDADOS (JSON):\n{\n \"periodo\": \"últimos 30 dias (2026-11-05 – 2026-12-04)\",\n \"visao_geral\": {\n  \"spend\": 0.0,\n  \"impressions\": 0,\n  \"clicks\": 0,\n  \"ctr\": 0.0,\n  \"cpc\": 0.0,\n  \"cpm\": 0.0,\n  \"reach\": 0,\n  \"frequency\": 0.0,\n  \"roas\": null,\n  \"results\": 0,\n  \"cpr\": null\n },\n \"por_campanha\": [\n  {\n   \"campaign_id\": \"6606170821096\",\n   \"nome\": \"OFF\",\n   \"status\": \"PAUSED\",\n   \"spend\": 0.0,\n   \"impressions\": 0,\n   \"ctr\": 0.0,\n   \"cpc\": 0.0,\n   \"cpm\": 0.0,\n   \"reach\": 0,\n   \"frequency\": 0.0,\n   \"roas\": null,\n   \"results\": 0,\n   \"cpr\": null\n  }\n ],\n \"top_criativos\": [\n  {\n   \"nome\": \"TEST773 — Cópia\",\n   \"roas\": null,\n   \"ctr\": 0.0,\n   \"frequencia\": 0.0,\n   \"spend\": 0.0,\n   \"is_video\": false,\n   \"saturado\": false\n  },\n  {\n   \"nome\": \"TEST783 — Cópia\",\n   \"roas\": null,\n   \"ctr\": 0.0,\n   \"frequencia\": 0.0,\n   \"spend\": 0.0,\n   \"is_video\": false,\n   \"saturado\": false\n  }\n ],\n \"retencao_video\": {\n  \"agregado\": {\n   \"hook_rate\": 0.0,\n   \"p100_pct\": 0,\n   \"avg_watch_s\": 0.0,\n   \"video_ads\": 0\n  },\n  \"top\": []\n },\n \"publico\": {\n  \"age\": {},\n  \"gender\": {},\n  \"placement\": {}\n },\n \"contexto_organico_e_loja\": {\n  \"tom\": \"linha mensagem (YHWH/Ezequiel/Found by Jesus)\",\n  \"melhor_conteudo\": {\n   \"formato\": \"Reels\",\n   \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \"\n  },\n  \"top_reels\": [\n   {\n    \"formato\": \"Reels\",\n    \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá\",\n    \"views\": 99712,\n    \"eng_rate\": 23.5,\n    \"shares\": 4940,\n    \"saved\": 939,\n    \"tempo_medio_s\": 33.6\n   },\n   {\n    \"formato\": \"Reels\",\n    \"legenda\": \"Estou sozinho no meu quarto, sentado diante de uma mesa, tentando desenhar alguma coisa. Começo por uma caveira. Não sei\",\n    \"views\": 8076,\n    \"eng_rate\": 9.82,\n    \"shares\": 52,\n    \"saved\": 40,\n    \"tempo_medio_s\": 12.5\n   },\n   {\n    \"formato\": \"Reels\",\n    \"legenda\": \"Toda terra sendo cheia da Glória d Deus! Essa é nossa missão! Cada crente um missionário! Bora acelerar esses cavalos de\",\n    \"views\": 4196,\n    \"eng_rate\": 13.86,\n    \"shares\": 47,\n    \"saved\": 19,\n    \"tempo_medio_s\": 12.0\n   }\n  ],\n  \"candidatos_anuncio\": [\n   {\n    \"formato\": \"Reels\",\n    \"score\": 100,\n    \"motivo\": \"Reel forte organicamente: 4940 compart., 939 salvos, 23.5% eng., 33.6s assistidos.\",\n    \"legenda\": \"Um dos filmes mais tocantes e profundos que já lançamos! Encontrado! Essa ovelha já deu muito trabalho nessa vida! \\nSerá que vai ter alguém \",\n    \"eng_rate\": 23.5,\n    \"shares\": 4940\n   },\n   {\n    \"formato\": \"Reels\",\n    \"score\": 25,\n    \"motivo\": \"Reel forte organicamente: 47 compart., 19 salvos, 13.86% eng., 12.0s assistidos.\",\n    \"legenda\": \"Toda terra sendo cheia da Glória d Deus! Essa é nossa missão! Cada crente um missionário! Bora acelerar esses cavalos de Jesus pra Ele volta\",\n    \"eng_rate\": 13.86,\n    \"shares\": 47\n   },\n   {\n    \"formato\": \"Carrossel\",\n    \"score\": 21,\n    \"motivo\": \"Carrossel forte organicamente: 370 compart., 316 salvos, 10.06% eng..\",\n    \"legenda\": \"Pelo q vc tem gastos os seus dias aqui na terra?\",\n    \"eng_rate\": 10.06,\n    \"shares\": 370\n   },\n   {\n    \"formato\": \"Reels\",\n    \"score\": 21,\n    \"motivo\": \"Reel forte organicamente: 52 compart., 40 salvos, 9.82% eng., 12.5s assistidos.\",\n    \"legenda\": \"Estou sozinho no meu quarto, sentado diante de uma mesa, tentando desenhar alguma coisa. Começo por uma caveira. Não sei exatamente por quê.\",\n    \"eng_rate\": 9.82,\n    \"shares\": 52\n   },\n   {\n    \"formato\": \"Carrossel\",\n    \"score\": 20,\n    \"motivo\": \"Carrossel forte organicamente: 259 compart., 275 salvos, 10.35% eng..\",\n    \"legenda\": \"Cuidado! Essa mensagem é pra vc que ainda procura uma saída onde não existe!\",\n    \"eng_rate\": 10.35,\n    \"shares\": 259\n   }\n  ],\n  \"best_sellers_loja\": [\n   {\n    \"nome\": \"CAMISETA OVERSIZED LIBERTARÁ (VERDE)\",\n    \"sku\": \"YLVVBXP5N-m\",\n    \"qty\": 8,\n    \"receita\": 624.0,\n    \"produto_id\": \"404322763\"\n   },\n   {\n    \"nome\": \"CAMISETA OVERSIZED LIVRE ACESSO\",\n    \"sku\": \"KGTAURPEL-m\",\n    \"qty\": 8,\n    \"receita\": 944.0,\n    \"produto_id\": \"403966657\"\n   },\n   {\n    \"nome\": \"CAMISETA METANOIA OFF WHITE\",\n    \"sku\": \"QQGZTG6Y9-g\",\n    \"qty\": 7,\n    \"receita\": 826.0,\n    \"produto_id\": \"56544615\"\n   }\n  ]\n }\n}\n\nProduza: (1) diagnóstico (o que funciona, o que trava/desperdiça verba — olhe fadiga por frequência, ROAS baixo e criativos saturados, e o maior gap); (2) de 10 a 15 recomendações ORDENADAS por impacto (as de impacto 'alto' primeiro e em maior número: escalar o criativo de melhor ROAS, pausar/renovar o fatigado, testar novos ângulos, ajustar público/orçamento) — quando der para estimar a verba realocada/economizada A PARTIR DOS NÚMEROS dados, preencha 'economia_projetada' (ex.: 'realoca ~R$X/período do criativo saturado'); senão omita o campo, nunca invente.",
+    "voz": "\nVOZ DOS ROTEIROS — LINHA MENSAGEM (Coletivo Emaús). Siga à risca:\n- Mensagem evangélica FORTE, emocional, fé PALPÁVEL. O objetivo é EMOCIONAR e tocar — não vender, não provocar.\n- Linguagem DESCRITIVA e lírica: a pessoa é uma TESTEMUNHA dizendo \"eu vi isso\". Não é catequese nem explicação.\n- Ancorada na ESCRITURA ao pé da letra (cite a cena bíblica viva: o trono, os serafins, a sarça, o sopro, o Pai correndo).\n- Cadência: frases curtas, em camadas, fluindo. Repetição-mantra do nome/ideia central (ex.: \"Iavé, Iavé, Iavé\"; \"Santo, Santo\").\n- Reação corporal pra dar emoção: \"o coração disparou\", \"as pernas fraquejaram\", \"eu só conseguia contemplar\".\n- Arco: abertura leve/contemplativa → construção sensorial (fogo, luz, cor, presença) → pico emocional (assombro/quebra) → clímax de contemplação/abraço/repouso/intimidade.\n- A PEÇA entra COMO TESTEMUNHO no fim, nunca como venda. CTA seco e reverente: \"Camiseta [Nome], tá no site coletivoemaus.com, não pensa, só vai.\"\n\nPROIBIDO (não tem nada disso aqui):\n- Humor, piada, ironia sobre fé, provocação (\"vem que eu te provo\", \"quer ver?\").\n- Bordão de zoeira (\"Zé Mané\", \"mano\", \"tá ligado?\"), tom de roda de amigos, casual demais.\n- Produto em 1º plano (\"essa camiseta é top\", \"olha o design\"), linguagem de catálogo.\n- A fórmula \"não é X, é Y\". Frase que afaga ego (\"pra quem quer…\"). Saudação formal. CTA empilhado.\n- Tom condescendente com a Bíblia (\"aí vem a parte chata\", \"presta atenção agora\").\n\nESTRUTURA DE CADA ROTEIRO (campos do JSON):\n- titulo: nome + ideia central (ex.: \"YHWH — a presença que não foi embora\").\n- tema: a referência bíblica viva por trás.\n- objetivo: alcance/compartilhamento + a MENSAGEM (não venda direta); a métrica esperada.\n- duracao: ex. \"0:50–1:30\".\n- gancho: 1ª fala/imagem que abre leve e fisga (contemplação ou observação).\n- setup: prepara a cena bíblica / o estado emocional.\n- desenvolvimento: lista de beats da NARRAÇÃO (descritiva, lírica, sensorial).\n- virada: o clímax emocional — a presença/o amor/o resgate se revela e toca.\n- cta: a peça como TESTEMUNHO + chamada seca ao site.\n- cena_a_cena: lista \"quando narro X → aparece Y\" (direção visual, câmera em movimento contínuo).\n- legenda: legenda curta de IG, com peso, que deixa espaço pra comentário.\n\nEXEMPLO REAL (YHWH — narração verbatim) — referência de VOZ/CADÊNCIA (NÃO copie o tema):\n\"A sarça, mas não era consumida; o candelabro permanecia aceso, lembrando que aquela chama jamais deveria se apagar. O espírito veio do alto em forma de uma pomba — não para visitar um lugar, mas para habitar em pessoas. O que começou diante de Moisés no deserto, brilhou no tabernáculo e desceu sobre a igreja, continua revelando a mesma realidade. Iavé, Iavé, Iavé, o Deus presente. A chama não se apaga, a luz permanece viva, e o espírito que repousa aponta para um único nome. Iavé, a presença que transforma sem destruir. Quanto mais você se aproxima da luz, mais você revela quem você é diante dele.\"\n(Ezequiel fecha assim: \"...o meu coração disparou, as minhas pernas ficaram fracas, eu só conseguia contemplar, porque eu vi algo que nenhum homem conseguiu explicar. Camiseta Oversize, Ezequiel 1, tá no nosso site, coletivoemaus.com, não pensa, só vai.\")\n\n\nNARRAÇÕES RECENTES (referência de VOZ e CADÊNCIA — NÃO copie o tema):\n# Narrações de referência — VOZ do Coletivo Emaús (curado pelo humano, NÃO gerar por IA)\n\n> Estas são narrações REAIS dos últimos roteiros/vídeos. Servem de referência de\n> CADÊNCIA e VOZ para a IA — nunca para copiar tema. Linha MENSAGEM (evangélica,\n> emocional, fé palpável, testemunho em 1ª pessoa, clímax de contemplação).\n> Sempre que sair roteiro/vídeo novo forte, o curador acrescenta aqui — é o que\n> mantém a voz fresca.\n\n## YHWH — a presença que não foi embora (narração verbatim)\nA sarça, mas não era consumida; o candelabro permanecia aceso, lembrando que aquela\nchama jamais deveria se apagar. O espírito veio do alto em forma de uma pomba — não\npara visitar um lugar, mas para habitar em pessoas. O que começou diante de Moisés no\ndeserto, brilhou no tabernáculo e desceu sobre a igreja, continua revelando a mesma\nrealidade. Iavé, Iavé, Iavé, o Deus presente. A chama não se apaga, a luz permanece\nviva, e o espírito que repousa aponta para um único nome. Iavé, a presença que\ntransforma sem destruir. Quanto mais você se aproxima da luz, mais você revela quem\nvocê é diante dele.\n(Ezequiel fecha assim: \"...o meu coração disparou, as minhas pernas ficaram fracas, eu\nsó conseguia contemplar, porque eu vi algo que nenhum homem conseguiu explicar.\nCamiseta Oversize, Ezequiel 1, tá no nosso site, coletivoemaus.com, não pensa, só vai.\")\n\n## Isaías 6 — Eu vi o Senhor\nGancho: Era pra ser um dia comum no templo. Mas naquele dia eu vi o Senhor.\nEm volta dele tinham seres de fogo, cada um com seis asas: com duas cobriam o rosto,\ncom duas os pés, e com duas voavam. E eles clamavam um pro outro, sem parar: \"Santo,\nSanto, Santo é o Senhor dos Exércitos.\" A cada clamor, as colunas do templo tremiam.\nAí eu olhei pra mim. E desabei: \"Ai de mim, estou perdido.\" Foi quando um daqueles\nseres voou até mim com uma brasa viva, encostou no meu lábio: \"A tua culpa foi tirada.\"\nE eu ouvi: \"Quem eu vou enviar?\" E só saiu: \"Eis-me aqui, envia a mim.\"\nCTA: Tem coisa que a gente não esquece depois que vê. Camiseta Isaías 6, tá no nosso\nsite, coletivoemaus.com. Não pensa, só vai.\n\n## O Pai que correu — o filho pródigo\nGancho: Tem uma distância que parece curta na hora de ir, mas é longa demais na hora de\nvoltar. Gastou tudo. Quando a fome bateu, tava no chiqueiro, dividindo a comida com os\nporcos. Levantou sujo, ensaiando o pedido. Mas o pai já tava de olho na estrada. Quando\no filho ainda tava longe, o velho viu. E correu. Um pai correndo, sem ligar pra vergonha\nnenhuma. Abraçou, beijou, nem deixou o menino terminar o discurso: \"esse meu filho estava\nmorto e voltou a viver, estava perdido e foi achado.\"\nCTA: A casa nunca deixou de ser tua. O Pai nunca saiu da estrada. Camiseta Filho Pródigo,\ntá no nosso site, coletivoemaus.com. Volta pra casa.\n\n## Emanuel — o Deus que não foi embora\nGancho: Antes de ser nome de Natal, Emanuel foi uma promessa sussurrada no meio do medo.\nA promessa ficou guardada por séculos. Até que, numa noite, num cocho de animais, a\npresença se fez carne. O Deus que enchia o templo agora cabia num colo. Do profeta, ao\npresépio, à cruz, até este exato segundo: a mesma presença, o mesmo nome. Emanuel,\nEmanuel — Deus conosco. Não um Deus distante, lá em cima. Um Deus que escolheu ficar.\nQue tá aqui agora — no quarto, no busão, no teu silêncio.\nCTA: Carrega esse nome contigo. Camiseta Emanuel, tá no nosso site, coletivoemaus.com.\nNão pensa, só vai.\n",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "diagnostico": {
+          "type": "object",
+          "properties": {
+            "funcionando": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "travando": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maior_gap": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "funcionando",
+            "travando",
+            "maior_gap"
+          ]
+        },
+        "recomendacoes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string"
+              },
+              "justificativa": {
+                "type": "string"
+              },
+              "impacto": {
+                "type": "string",
+                "enum": [
+                  "alto",
+                  "médio",
+                  "baixo"
+                ]
+              },
+              "economia_projetada": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "acao",
+              "justificativa",
+              "impacto"
+            ]
+          }
+        }
+      },
+      "required": [
+        "diagnostico",
+        "recomendacoes"
+      ]
+    }
+  }
+]
